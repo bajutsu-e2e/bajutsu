@@ -579,6 +579,61 @@ def test_record_needs_human_handoff_exits_3(
     assert "needs human handoff" in r.output and "re-record interactively" in r.output
 
 
+def test_record_incomplete_exits_1_and_writes_no_scenario(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A recording the agent never finished has no assertion, so the file it would write passes in
+    # `run` whatever the app does: the command writes nothing and exits non-zero instead.
+    import bajutsu.record.cli as rec
+    from bajutsu.common.analytics import usage
+    from bajutsu.common.scenario import Step
+    from bajutsu.record.loop import RecordingIncomplete
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setattr(
+        "bajutsu.common.backend_cli.simctl.resolve_udid", lambda u, run=None: "FAKE-UDID"
+    )
+    monkeypatch.setattr(rec, "make_agent", lambda *a, **k: object())
+    monkeypatch.setattr(rec, "launch_driver", lambda *a, **k: (object(), None))
+    monkeypatch.setattr("bajutsu.cli._shared._start_hooks_or_exit", lambda *a, **k: None)
+
+    def _never_finishes(*_a: object, **_k: object) -> object:
+        # The spend of an unfinished recording is still reported.
+        usage.record({"input_tokens": 7, "output_tokens": 3})
+        raise RecordingIncomplete(
+            "the agent did not finish within 30 turns",
+            [Step.model_validate({"tap": {"id": "go"}})],
+        )
+
+    monkeypatch.setattr(rec, "record_loop", _never_finishes)
+
+    out = tmp_path / "rec.yaml"
+    r = invoke(
+        runner,
+        app,
+        [
+            "record",
+            "--target",
+            "demo",
+            "--backend",
+            "fake",
+            "--goal",
+            "log in",
+            "--out",
+            str(out),
+            "--no-system-alert-handling",
+            "--config",
+            str(_fake_record_config(tmp_path)),
+        ],
+    )
+    assert r.exit_code == 1
+    assert "recording incomplete (the agent did not finish within 30 turns)" in r.output
+    assert "after 1 step(s)" in r.output and "no scenario written" in r.output
+    assert "recorded" not in r.output  # the success line never prints
+    assert "AI usage: 10 tokens over 1 call" in r.output
+    assert not out.exists()
+
+
 def _fake_record_config(tmp_path: Path) -> Path:
     cfg = tmp_path / "bajutsu.config.yaml"
     cfg.write_text(

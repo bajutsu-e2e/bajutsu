@@ -47,7 +47,7 @@ Without `--out`, the tool names the file from the goal under `paths.scenarios`. 
   - value: { sel: { id: counter.value }, equals: '2' }
 ```
 
-The scenario name and `from:` carry the goal. The agent finishes by proposing the `expect` assertions.
+The scenario name and `from:` carry the goal. The agent finishes by proposing the `expect` assertions. A recording that ends without them exits 1 and writes no file ([`record`](../reference/cli.md#record)).
 
 **Secrets.** The tool writes a typed value that equals a declared secret as `${secrets.NAME}`.
 

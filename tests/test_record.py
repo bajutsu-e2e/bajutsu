@@ -14,6 +14,7 @@ from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.handoff import HandoffRequest, HandoffResponse, HumanHandoffUnavailable
 from bajutsu.common.scenario import Assertion, Selector, Step, dump_scenarios, load_scenarios
 from bajutsu.record.loop import (
+    RecordingIncomplete,
     _format_elapsed,
     _is_looping,
     _placeholder_name,
@@ -23,6 +24,10 @@ from bajutsu.record.loop import (
     execute,
     record,
 )
+
+# A finish needs an assertion to end a recording (see `RecordingIncomplete`). A negated check has
+# no element to settle on, so it adds no wait step to the recordings these tests count.
+_VERIFIED = [Assertion.model_validate({"exists": {"id": "gone", "negate": True}})]
 
 
 class FakeAgent:
@@ -146,7 +151,7 @@ def test_record_preserves_selection_across_recording_turns() -> None:
         [
             Proposal(steps=[Step.model_validate({"select": {"into": {"id": "form.note"}}})]),
             Proposal(steps=[Step.model_validate({"copy": {}})]),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
 
@@ -167,7 +172,10 @@ def test_record_capture_video_tags_the_first_step_for_a_scenario_wide_recording(
 
     driver = FakeDriver([_el("go", "Go")])
     agent = FakeAgent(
-        [Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]), Proposal(done=True)]
+        [
+            Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
+            Proposal(done=True, expect=_VERIFIED),
+        ]
     )
     scenario = record(driver, "x", agent, capture_video=True)
     assert scenario.steps[0].capture == ["video"]
@@ -182,7 +190,10 @@ def test_record_without_capture_video_requests_no_interval() -> None:
 
     driver = FakeDriver([_el("go", "Go")])
     agent = FakeAgent(
-        [Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]), Proposal(done=True)]
+        [
+            Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
+            Proposal(done=True, expect=_VERIFIED),
+        ]
     )
     scenario = record(driver, "x", agent)  # default: no video
     assert scenario.steps[0].capture is None
@@ -251,7 +262,7 @@ def test_record_hands_off_on_needs_human_then_resumes() -> None:
         [
             Proposal(needs_human=True, human_prompt="solve the CAPTCHA"),
             Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(acted=True)])
@@ -271,7 +282,7 @@ def test_record_records_a_manual_takeover_marker_on_acted() -> None:
     agent = FakeAgent(
         [
             Proposal(needs_human=True, human_prompt="solve the CAPTCHA"),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(acted=True)])
@@ -299,7 +310,7 @@ def test_record_marks_a_takeover_bypassable_when_the_agent_proposes_one() -> Non
                 human_prompt="approve the Face ID prompt",
                 human_bypass="disable biometrics behind a test flag",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(acted=True)])
@@ -326,7 +337,7 @@ def test_record_masks_a_secret_in_the_takeover_bypass() -> None:
                 human_prompt="approve the Face ID prompt",
                 human_bypass="disable biometrics with token s3cr3t",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(acted=True)])
@@ -360,7 +371,7 @@ def test_record_does_not_record_a_marker_for_a_bare_resume() -> None:
         [
             Proposal(needs_human=True, human_prompt="have a look"),
             Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse()])  # acted=False, no values → a bare resume
@@ -377,7 +388,7 @@ def test_record_does_not_record_a_marker_for_a_fieldless_value_response() -> Non
         [
             Proposal(needs_human=True, human_prompt="enter the OTP"),
             Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["999111"])])
@@ -395,7 +406,7 @@ def test_record_does_not_fabricate_a_marker_when_a_value_rides_along_with_acted(
         [
             Proposal(needs_human=True, human_prompt="enter the OTP"),
             Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["999111"], acted=True)])
@@ -415,7 +426,7 @@ def test_record_offers_a_takeover_when_a_target_cannot_be_resolved() -> None:
         [
             Proposal(steps=[Step.model_validate({"tap": {"id": "ghost"}})]),  # no such element
             Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(acted=True)])
@@ -438,19 +449,20 @@ def test_record_stops_when_an_unresolved_target_takeover_is_cancelled() -> None:
     driver = FakeDriver([_el("go", "Go")])
     agent = FakeAgent([Proposal(steps=[Step.model_validate({"tap": {"id": "ghost"}})])])
     handoff = RecordingHandoff([HandoffResponse(cancelled=True)])
-    scenario = record(driver, "x", agent, handoff=handoff)
+    with pytest.raises(RecordingIncomplete, match="takeover not completed") as stopped:
+        record(driver, "x", agent, handoff=handoff)
     assert len(handoff.requests) == 1
-    assert scenario.steps == []
+    assert stopped.value.steps == []
 
 
 def test_record_still_stops_on_an_unresolved_target_without_a_handoff() -> None:
-    # Unchanged non-interactive / CI behavior: with no responder an unresolved first step just stops
-    # cleanly — it never guesses, hangs, or fabricates a marker.
+    # Non-interactive / CI behavior: with no responder an unresolved first step stops the recording
+    # as incomplete — it never guesses, hangs, or fabricates a marker.
     driver = FakeDriver([_el("go", "Go")])
     agent = FakeAgent([Proposal(steps=[Step.model_validate({"tap": {"id": "ghost"}})])])
-    scenario = record(driver, "x", agent)  # no handoff responder
-    assert scenario.steps == []
-    assert not [s for s in scenario.steps if s.manual is not None]
+    with pytest.raises(RecordingIncomplete, match="could not resolve that target") as stopped:
+        record(driver, "x", agent)  # no handoff responder
+    assert stopped.value.steps == []
 
 
 def test_record_loop_takeover_honors_cancel_over_a_concurrent_acted_flag() -> None:
@@ -460,9 +472,10 @@ def test_record_loop_takeover_honors_cancel_over_a_concurrent_acted_flag() -> No
     driver = FakeDriver([_el("go", "Go")])
     agent = FakeAgent([Proposal(steps=[Step.model_validate({"tap": {"id": "ghost"}})])])
     handoff = RecordingHandoff([HandoffResponse(cancelled=True, acted=True)])
-    scenario = record(driver, "x", agent, handoff=handoff)
+    with pytest.raises(RecordingIncomplete) as stopped:
+        record(driver, "x", agent, handoff=handoff)
     assert len(handoff.requests) == 1
-    assert scenario.steps == []  # cancel wins — no fabricated manual marker
+    assert stopped.value.steps == []  # cancel wins — no fabricated manual marker
 
 
 def test_record_loop_takeover_does_not_fabricate_a_marker_for_a_bare_resume() -> None:
@@ -474,9 +487,10 @@ def test_record_loop_takeover_does_not_fabricate_a_marker_for_a_bare_resume() ->
     agent = FakeAgent([Proposal(steps=[Step.model_validate({"tap": {"id": "ghost"}})])])
     handoff = RecordingHandoff([HandoffResponse()])  # acted=False, no values, no cancel
     messages: list[str] = []
-    scenario = record(driver, "x", agent, handoff=handoff, report=messages.append)
+    with pytest.raises(RecordingIncomplete) as stopped:
+        record(driver, "x", agent, handoff=handoff, report=messages.append)
     assert len(handoff.requests) == 1
-    assert scenario.steps == []  # no fabricated marker for a takeover that never happened
+    assert stopped.value.steps == []  # no fabricated marker for a takeover that never happened
     assert not any("could not resolve that target" in m for m in messages)
 
 
@@ -488,18 +502,20 @@ def test_record_narrates_a_cancelled_loop_takeover_distinctly_from_no_responder(
     agent = FakeAgent([Proposal(steps=[Step.model_validate({"tap": {"id": "ghost"}})])])
 
     cancelled: list[str] = []
-    record(
-        driver,
-        "x",
-        FakeAgent([Proposal(steps=[Step.model_validate({"tap": {"id": "ghost"}})])]),
-        handoff=RecordingHandoff([HandoffResponse(cancelled=True)]),
-        report=cancelled.append,
-    )
+    with pytest.raises(RecordingIncomplete):
+        record(
+            driver,
+            "x",
+            FakeAgent([Proposal(steps=[Step.model_validate({"tap": {"id": "ghost"}})])]),
+            handoff=RecordingHandoff([HandoffResponse(cancelled=True)]),
+            report=cancelled.append,
+        )
     assert any("takeover not completed" in m for m in cancelled)
     assert not any("could not resolve that target" in m for m in cancelled)
 
     no_responder: list[str] = []
-    record(driver, "x", agent, report=no_responder.append)  # no handoff responder
+    with pytest.raises(RecordingIncomplete):
+        record(driver, "x", agent, report=no_responder.append)  # no handoff responder
     assert any("could not resolve that target" in m for m in no_responder)
     assert not any("takeover not completed" in m for m in no_responder)
 
@@ -512,9 +528,10 @@ def test_record_emits_a_distinct_message_when_a_value_is_supplied_to_a_loop_take
     agent = FakeAgent([Proposal(steps=[Step.model_validate({"tap": {"id": "ghost"}})])])
     handoff = RecordingHandoff([HandoffResponse(values=["something"])])
     messages: list[str] = []
-    scenario = record(driver, "x", agent, handoff=handoff, report=messages.append)
+    with pytest.raises(RecordingIncomplete, match="no field to record it into") as stopped:
+        record(driver, "x", agent, handoff=handoff, report=messages.append)
     assert len(handoff.requests) == 1
-    assert scenario.steps == []
+    assert stopped.value.steps == []
     assert any("no field to record it into" in m for m in messages)
     assert not any("could not resolve that target" in m for m in messages)
 
@@ -528,7 +545,7 @@ def test_record_resumes_after_a_value_response_without_a_target_field() -> None:
         [
             Proposal(needs_human=True, human_prompt="enter the OTP"),
             Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["999111"])])
@@ -552,7 +569,7 @@ def test_record_records_a_human_value_into_a_vars_placeholder() -> None:
                 human_classify="totp",
                 human_var="otp_code",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["999111"])])
@@ -587,7 +604,7 @@ def test_record_records_a_human_value_into_a_secrets_placeholder() -> None:
                 human_classify="secret",
                 human_var="api_token",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["s3cr3t-value"])])
@@ -614,7 +631,7 @@ def test_record_human_value_is_never_narrated() -> None:
                 human_classify="totp",
                 human_var="otp_code",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["424242"])])
@@ -637,7 +654,7 @@ def test_record_secret_human_value_is_never_narrated() -> None:
                 human_classify="secret",
                 human_var="api_token",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["s3cr3t-value"])])
@@ -660,7 +677,7 @@ def test_record_human_value_email_classification_points_at_an_email_step() -> No
                 human_classify="email",
                 human_var="email_code",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["707070"])])
@@ -683,7 +700,7 @@ def test_record_human_value_derives_a_placeholder_name_from_the_field() -> None:
                 human_field=Selector(id="login.otp"),
                 human_classify="totp",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["111222"])])
@@ -707,7 +724,7 @@ def test_record_does_not_record_a_human_value_when_the_field_no_longer_resolves(
                 human_classify="totp",
                 human_var="otp_code",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["999111"])])
@@ -729,7 +746,7 @@ def test_record_human_value_preserves_the_scenario_name() -> None:
                 human_classify="totp",
                 human_var="otp_code",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["999111"])])
@@ -755,7 +772,7 @@ def test_record_disambiguates_repeated_human_value_placeholder_names() -> None:
                 human_field=Selector(label="Code B"),
                 human_classify="totp",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["111"]), HandoffResponse(values=["222"])])
@@ -782,7 +799,7 @@ def test_record_does_not_consume_a_placeholder_name_on_a_failed_resolve() -> Non
                 human_field=Selector(label="Present"),
                 human_classify="totp",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["111"]), HandoffResponse(values=["222"])])
@@ -805,7 +822,7 @@ def test_record_unclassified_human_value_leaves_a_neutral_todo() -> None:
                 human_field=Selector(id="otp"),
                 human_var="mystery",
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["999111"])])
@@ -865,7 +882,10 @@ def test_record_attaches_on_first_turn_then_skips_the_same_screen() -> None:
     # text-only, and — lazy capture — the driver is not screenshotted on that turn.
     driver = ShotDriver([_el("a", "A"), _el("b", "B")])  # two ids → stable id fingerprint
     agent = SeenAgent(
-        [Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})]), Proposal(done=True)]
+        [
+            Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})]),
+            Proposal(done=True, expect=_VERIFIED),
+        ]
     )
     record(driver, "stay put", agent)
     assert agent.seen[0].screenshot is not None  # new screen → attached
@@ -883,7 +903,10 @@ def test_record_reattaches_when_the_screen_changes() -> None:
 
     driver = ShotDriver([_el("a", "A"), _el("b", "B")], react=react)
     agent = SeenAgent(
-        [Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})]), Proposal(done=True)]
+        [
+            Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})]),
+            Proposal(done=True, expect=_VERIFIED),
+        ]
     )
     record(driver, "move on", agent)
     assert agent.seen[0].screenshot is not None
@@ -898,7 +921,7 @@ def test_record_attaches_for_a_degenerate_tree_even_on_the_same_screen() -> None
         [
             Proposal(steps=[Step.model_validate({"tap": {"label": "X"}})]),
             Proposal(steps=[Step.model_validate({"tap": {"label": "Y"}})]),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     record(driver, "no ids here", agent)
@@ -915,7 +938,7 @@ def test_record_escalates_to_a_screenshot_when_the_agent_asks() -> None:
             Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})]),  # turn 1 (attached)
             Proposal(need_screenshot=True),  # turn 2, text-only → escalate
             Proposal(steps=[Step.model_validate({"tap": {"id": "b"}})]),  # re-issue with image
-            Proposal(done=True),  # turn 3
+            Proposal(done=True, expect=_VERIFIED),  # turn 3
         ]
     )
     scenario = record(driver, "peek", agent)
@@ -940,7 +963,7 @@ def test_record_attaches_every_turn_when_the_screen_always_changes() -> None:
         [
             Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})]),
             Proposal(steps=[Step.model_validate({"tap": {"id": "c"}})]),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     record(driver, "always moving", agent)
@@ -953,7 +976,10 @@ def test_record_with_screenshot_disabled_never_attaches_or_escalates() -> None:
     # never captures — the escalation cannot fire because there is no image to hand back.
     driver = ShotDriver([_el("a", "A"), _el("b", "B")])
     agent = SeenAgent(
-        [Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})]), Proposal(done=True)]
+        [
+            Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})]),
+            Proposal(done=True, expect=_VERIFIED),
+        ]
     )
     record(driver, "no vision", agent, with_screenshot=False)
     assert all(obs.screenshot is None for obs in agent.seen)
@@ -970,7 +996,7 @@ def test_record_handles_two_handoffs_in_one_run() -> None:
             Proposal(needs_human=True, human_prompt="enter the OTP"),
             Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
             Proposal(needs_human=True, human_prompt="solve the CAPTCHA"),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     handoff = RecordingHandoff([HandoffResponse(values=["999111"]), HandoffResponse(acted=True)])
@@ -984,7 +1010,10 @@ def test_record_masks_a_secret_in_the_handoff_reason() -> None:
     # (and thus the stream / logs), like the normal step's intent (BE-0120).
     driver = FakeDriver([_el("go", "Go")])
     agent = FakeAgent(
-        [Proposal(needs_human=True, human_prompt="the code is s3cr3t"), Proposal(done=True)]
+        [
+            Proposal(needs_human=True, human_prompt="the code is s3cr3t"),
+            Proposal(done=True, expect=_VERIFIED),
+        ]
     )
     handoff = RecordingHandoff([HandoffResponse(acted=True)])
     record(driver, "x", agent, handoff=handoff, secret_tokens=[("s3cr3t", "${secrets.OTP}")])
@@ -1002,12 +1031,13 @@ def test_record_needs_human_without_a_responder_fails_cleanly() -> None:
 
 
 def test_record_handoff_cancel_stops_cleanly() -> None:
-    # A cancelled handoff ends the record cleanly — no further steps, no crash.
+    # A cancelled handoff ends the record as incomplete — no further steps, no crash.
     driver = FakeDriver([_el("go", "Go")])
     agent = FakeAgent([Proposal(needs_human=True, human_prompt="help")])
     handoff = RecordingHandoff([HandoffResponse(cancelled=True)])
-    scenario = record(driver, "x", agent, handoff=handoff)
-    assert scenario.steps == []
+    with pytest.raises(RecordingIncomplete, match="handoff cancelled") as stopped:
+        record(driver, "x", agent, handoff=handoff)
+    assert stopped.value.steps == []
 
 
 def test_summarize_screen_lists_labels_and_counts() -> None:
@@ -1020,7 +1050,10 @@ def test_record_sets_scenario_provenance_from_goal() -> None:
     # The goal is the scenario-level `from:` provenance (BE-0044), and it round-trips.
     driver = FakeDriver([_el("go", "Go")])
     agent = FakeAgent(
-        [Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]), Proposal(done=True)]
+        [
+            Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
+            Proposal(done=True, expect=_VERIFIED),
+        ]
     )
     scenario = record(driver, "reach the done screen", agent, name="reach")
     assert scenario.from_ == "reach the done screen"
@@ -1030,7 +1063,10 @@ def test_record_sets_scenario_provenance_from_goal() -> None:
 def test_record_streams_plan_and_feeds_it_to_the_agent() -> None:
     driver = FakeDriver([_el("go", "Go")])
     agent = PlanningAgent(
-        [Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]), Proposal(done=True)],
+        [
+            Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
+            Proposal(done=True, expect=_VERIFIED),
+        ],
         plan_steps=["Tap Go", "Confirm the result"],
     )
     msgs: list[str] = []
@@ -1046,7 +1082,10 @@ def test_record_without_a_planning_agent_still_works() -> None:
     """A fake agent with no `plan` method records exactly as before — planning is optional."""
     driver = FakeDriver([_el("go", "Go")])
     agent = FakeAgent(
-        [Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]), Proposal(done=True)]
+        [
+            Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
+            Proposal(done=True, expect=_VERIFIED),
+        ]
     )
     scenario = record(driver, "x", agent)
     assert scenario.steps and scenario.steps[0].tap is not None and scenario.steps[0].tap.id == "go"
@@ -1055,14 +1094,82 @@ def test_record_without_a_planning_agent_still_works() -> None:
 def test_record_stops_on_unresolvable_action() -> None:
     driver = FakeDriver([_el("a", "A")])
     agent = FakeAgent([Proposal(steps=[Step.model_validate({"tap": {"id": "missing"}})])])
-    scenario = record(driver, "x", agent)
-    assert scenario.steps == []  # could not execute -> not recorded
+    with pytest.raises(RecordingIncomplete) as stopped:
+        record(driver, "x", agent)
+    assert stopped.value.steps == []  # could not execute -> not recorded
+
+
+def _stepper(count: int) -> base.Element:
+    return {**_el("a", "A"), "value": str(count)}
+
+
+def _counting_driver() -> FakeDriver:
+    """A screen whose one control counts its taps, so each tap is visible progress."""
+
+    def react(d: FakeDriver, kind: str, arg: object) -> None:
+        if kind == "tap":
+            d.screen = [_stepper(int(d.screen[0]["value"] or 0) + 1)]
+
+    return FakeDriver([_stepper(0)], react=react)
 
 
 def test_record_respects_max_steps() -> None:
+    # Running out of turns is not a finish: no scenario comes back, since one with no assertion
+    # would pass in `run` whatever the app does.
+    with pytest.raises(RecordingIncomplete, match="did not finish within 5 turns") as stopped:
+        record(_counting_driver(), "x", LoopAgent(), max_steps=5)
+    assert len(stopped.value.steps) == 5
+
+
+def test_record_keeps_identical_actions_that_change_the_screen() -> None:
+    # Three taps on a stepper are progress, not a stuck agent: each one starts from a screen the
+    # last one changed, so the loop guard lets the recording reach its finish.
+    tap = Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})])
+    finish = Proposal(
+        done=True, expect=[Assertion.model_validate({"value": {"sel": {"id": "a"}, "equals": "3"}})]
+    )
+    scenario = record(_counting_driver(), "reach 3", FakeAgent([tap, tap, tap, finish]))
+    assert [s.tap.id for s in scenario.steps if s.tap] == ["a", "a", "a"]
+    assert scenario.expect == finish.expect
+
+
+def test_record_keeps_identical_batched_actions_that_change_the_screen() -> None:
+    # The same holds inside one batch, where the loop reads the screen between the steps.
+    taps = Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})] * 3)
+    scenario = record(
+        _counting_driver(), "reach 3", FakeAgent([taps, Proposal(done=True, expect=_VERIFIED)])
+    )
+    assert [s.tap.id for s in scenario.steps if s.tap] == ["a", "a", "a"]
+
+
+def test_record_stops_on_an_action_repeated_without_progress() -> None:
+    # The same tap three times on a screen that never moves is a stuck agent.
     driver = FakeDriver([_el("a", "A")])
-    scenario = record(driver, "x", LoopAgent(), max_steps=3)
-    assert len(scenario.steps) == 3
+    with pytest.raises(RecordingIncomplete, match="repeating actions") as stopped:
+        record(driver, "x", LoopAgent(), max_steps=30)
+    assert len(stopped.value.steps) == 3
+
+
+def test_record_refuses_a_finish_without_an_assertion() -> None:
+    driver = FakeDriver([_el("a", "A")])
+    agent = FakeAgent(
+        [Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})]), Proposal(done=True)]
+    )
+    with pytest.raises(RecordingIncomplete, match="finished without an assertion") as stopped:
+        record(driver, "x", agent)
+    assert len(stopped.value.steps) == 1
+
+
+def test_record_stops_as_incomplete_when_the_agent_proposes_nothing() -> None:
+    # What a reply with no tool call maps to: no action and no finish. The note says why, with a
+    # declared secret masked like every other narrated string.
+    driver = FakeDriver([_el("a", "A")])
+    agent = FakeAgent([Proposal(note="model returned no tool call for hunter2")])
+    with pytest.raises(RecordingIncomplete) as stopped:
+        record(driver, "x", agent, secret_tokens=[("hunter2", "${secrets.PW}")])
+    assert stopped.value.reason == (
+        "the agent proposed no action (model returned no tool call for ${secrets.PW})"
+    )
 
 
 class ObservingAgent(FakeAgent):
@@ -1081,16 +1188,25 @@ def test_record_without_screenshot_observes_elements_only() -> None:
     # BE-0194 §3: --no-screenshot flows through as with_screenshot=False, so the loop never captures
     # a screenshot and the agent sees an elements-only observation (the cheapest possible record).
     driver = FakeDriver([_el("go", "Go")])
-    agent = ObservingAgent([Proposal(done=True)])
+    agent = ObservingAgent([Proposal(done=True, expect=_VERIFIED)])
     record(driver, "x", agent, with_screenshot=False)
     assert agent.seen and agent.seen[0].screenshot is None
 
 
 def test_is_looping_detects_repetition_and_oscillation() -> None:
-    assert _is_looping(["tap a", "tap a", "tap a"])  # same action three times running
-    assert _is_looping(["tap Open", "tap Close", "tap Open", "tap Close"])  # A,B,A,B oscillation
-    assert not _is_looping(["tap a", "tap b", "tap a"])  # progress-ish, not yet a cycle
-    assert not _is_looping(["tap a", "tap b", "tap c", "tap d"])  # all distinct
+    a, b, c, d = (("tap a", 0), ("tap b", 0), ("tap c", 0), ("tap d", 0))
+    assert _is_looping([a, a, a])  # same action three times running
+    assert _is_looping([a, b, a, b])  # A,B,A,B oscillation
+    assert not _is_looping([a, b, a])  # progress-ish, not yet a cycle
+    assert not _is_looping([a, b, c, d])  # all distinct
+
+
+def test_is_looping_ignores_a_repeat_that_started_from_a_different_screen() -> None:
+    # The second half of a signature is the screen the action ran against: the same action from a
+    # screen that moved is progress (a stepper, a scroll), from the same screen it is a spin.
+    assert not _is_looping([("tap a", 0), ("tap a", 1), ("tap a", 2)])
+    assert not _is_looping([("tap a", 0), ("tap b", 1), ("tap a", 2), ("tap b", 3)])
+    assert _is_looping([("tap a", 0), ("tap b", 1), ("tap a", 0), ("tap b", 1)])
 
 
 def test_format_elapsed() -> None:
@@ -1102,7 +1218,7 @@ def test_format_elapsed() -> None:
 def test_record_reports_elapsed_time_on_completion() -> None:
     driver = FakeDriver([_el("a", "A")])
     msgs: list[str] = []
-    record(driver, "x", FakeAgent([Proposal(done=True, expect=[])]), report=msgs.append)
+    record(driver, "x", FakeAgent([Proposal(done=True, expect=_VERIFIED)]), report=msgs.append)
     assert any("record finished in" in m for m in msgs)
 
 
@@ -1112,7 +1228,7 @@ def test_record_shows_which_plan_step_is_running() -> None:
     agent = PlanningAgent(
         [
             Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})], note="do it", plan_step=2),
-            Proposal(done=True, expect=[]),
+            Proposal(done=True, expect=_VERIFIED),
         ],
         plan_steps=["step one", "step two", "step three"],
     )
@@ -1128,7 +1244,7 @@ def test_record_shows_intent_and_action_on_one_line() -> None:
     agent = FakeAgent(
         [
             Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})], note="open the panel"),
-            Proposal(done=True, expect=[]),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     record(driver, "x", agent, report=msgs.append)
@@ -1143,8 +1259,9 @@ def test_record_stops_on_an_oscillation_before_max_steps() -> None:
         Proposal(steps=[Step.model_validate({"tap": {"id": "open"}})]),
         Proposal(steps=[Step.model_validate({"tap": {"id": "close"}})]),
     ] * 10
-    scenario = record(driver, "x", FakeAgent(cycle), max_steps=30)
-    assert [s.tap.id for s in scenario.steps if s.tap] == ["open", "close", "open", "close"]
+    with pytest.raises(RecordingIncomplete, match="repeating actions") as stopped:
+        record(driver, "x", FakeAgent(cycle), max_steps=30)
+    assert [s.tap.id for s in stopped.value.steps if s.tap] == ["open", "close", "open", "close"]
 
 
 def _vel(label: str | None, traits: list[str]) -> base.Element:
@@ -1253,7 +1370,7 @@ def test_alert_guard_activity_is_reported() -> None:
     agent = FakeAgent(
         [
             Proposal(steps=[Step.model_validate({"tap": {"label": "Get Started"}})]),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     msgs: list[str] = []
@@ -1283,7 +1400,7 @@ def test_alert_guard_not_fired_on_a_label_only_app() -> None:
     agent = FakeAgent(
         [
             Proposal(steps=[Step.model_validate({"tap": {"label": "Get Started"}})]),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     scenario = record(driver, "start", agent, alert_guard=guard)
@@ -1338,7 +1455,7 @@ def test_record_tokenizes_a_typed_secret_but_types_the_real_value() -> None:
                     Step.model_validate({"type": {"text": "hunter2", "into": {"id": "password"}}})
                 ]
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     scenario = record(driver, "log in", agent, secret_tokens=[("hunter2", "${secrets.PASSWORD}")])
@@ -1364,7 +1481,7 @@ def test_record_leaves_non_secret_text_unchanged() -> None:
             Proposal(
                 steps=[Step.model_validate({"type": {"text": "alice", "into": {"id": "username"}}})]
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     scenario = record(driver, "log in", agent, secret_tokens=[("hunter2", "${secrets.PASSWORD}")])
@@ -1383,7 +1500,7 @@ def test_record_narrates_a_tokenization_without_leaking_the_literal() -> None:
                 ],
                 note="typing hunter2 into the password field",  # reasoning echoes the literal
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     msgs: list[str] = []
@@ -1409,7 +1526,7 @@ def test_record_without_secrets_records_the_literal_as_before() -> None:
                     Step.model_validate({"type": {"text": "hunter2", "into": {"id": "password"}}})
                 ]
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     scenario = record(driver, "log in", agent)  # secret_tokens defaults to None
@@ -1458,7 +1575,7 @@ def test_record_executes_a_full_intra_screen_batch_in_order() -> None:
                     Step.model_validate({"tap": {"id": "c"}}),
                 ]
             ),
-            Proposal(done=True),  # a second turn re-observes and finishes
+            Proposal(done=True, expect=_VERIFIED),  # a second turn re-observes and finishes
         ]
     )
     scenario = record(driver, "batch", agent)
@@ -1487,7 +1604,7 @@ def test_record_aborts_batch_on_screen_change_recording_only_the_prefix() -> Non
                     Step.model_validate({"tap": {"id": "c"}}),
                 ]
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     scenario = record(driver, "batch", agent)
@@ -1508,7 +1625,7 @@ def test_record_aborts_batch_on_midbatch_resolve_failure_recording_prefix() -> N
                     Step.model_validate({"tap": {"id": "c"}}),
                 ]
             ),
-            Proposal(done=True),
+            Proposal(done=True, expect=_VERIFIED),
         ]
     )
     scenario = record(driver, "batch", agent)
@@ -1549,7 +1666,7 @@ def test_record_announces_the_next_plan_step_before_observing() -> None:
     agent = PlanningAgent(
         [
             Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})], note="do it", plan_step=1),
-            Proposal(done=True, expect=[]),
+            Proposal(done=True, expect=_VERIFIED),
         ],
         plan_steps=["tap the button", "confirm the result"],
     )
@@ -1568,7 +1685,10 @@ def test_record_without_a_plan_emits_no_next_hint() -> None:
         driver,
         "x",
         FakeAgent(
-            [Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})]), Proposal(done=True)]
+            [
+                Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})]),
+                Proposal(done=True, expect=_VERIFIED),
+            ]
         ),
         report=msgs.append,
     )
@@ -1593,7 +1713,7 @@ def test_record_batch_announces_and_advances_plan_cursor_past_executed_steps() -
                 ],
                 plan_step=2,
             ),
-            Proposal(done=True, expect=[]),
+            Proposal(done=True, expect=_VERIFIED),
         ],
         plan_steps=["welcome", "fill email", "fill password", "submit", "confirm"],
     )

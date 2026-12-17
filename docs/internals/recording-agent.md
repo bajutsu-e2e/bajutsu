@@ -50,11 +50,12 @@ Each turn:
 3. Ask the agent. A `need_screenshot` reply is re-issued once with an image. The loop ignores a second request.
 4. Run the batch in order through `execute`. Abort the rest of a batch when `screen_identity` changes.
 5. Append each step that ran to the history.
-6. Stop on `done`, on `max_steps`, on a stuck pattern, or on a handoff error.
+6. Stop on `done`, on `max_steps`, or on a stuck pattern. A turn with no action and a handoff error stop it too.
 
 Rules:
 
-- **Stuck detection** ([`_is_looping`](../../bajutsu/record/loop.py)). The loop stops when the same action repeats three times. It also stops when two actions alternate (A, B, A, B). No model decides this.
+- **Finishing.** A `done` proposal that carries an assertion returns a scenario. Every other stop raises [`RecordingIncomplete`](../../bajutsu/record/loop.py) with the reason and the steps that ran. A scenario with no assertion passes in `run` whatever the app does. A model reply with no tool call is a turn with no action, never `done` ([`_functions.py`](../../bajutsu/common/agents/claude/_functions.py)).
+- **Stuck detection** ([`_is_looping`](../../bajutsu/record/loop.py)). The loop stops when the same action repeats three times. It also stops when two actions alternate (A, B, A, B). A repeat counts when the action ran against the same screen, values included. Three taps on a stepper are progress. No model decides this.
 - **Handoff.** `needs_human` raises a request to the `Handoff` channel. With none, the loop fails with [`HumanHandoffUnavailable`](../../bajutsu/common/handoff/). It never hangs and never guesses.
 - **Secrets.** The loop replaces values matching `secret_tokens` with `${secrets.X}` in the recorded steps.
 - **Settling.** [`settle_step`](../../bajutsu/record/loop.py) appends a wait on the first final assertion's target. Replay then waits for a slow screen.

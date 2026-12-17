@@ -22,7 +22,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.scenario import Redact, dump_scenarios, load_scenarios
-from bajutsu.record.loop import record
+from bajutsu.record.loop import RecordingIncomplete, record
 
 
 def _el(identifier: str, label: str, traits: list[str] | None = None) -> base.Element:
@@ -263,6 +263,22 @@ def test_wait_for_tool_states_the_timeout_bound() -> None:
         "maximum": MAX_WAIT_FOR_TIMEOUT_S,
     }
     assert f"from 0 to {MAX_WAIT_FOR_TIMEOUT_S:g}" in SYSTEM_PROMPT
+
+
+def test_finish_tool_requires_an_assertion() -> None:
+    # The record loop refuses a finish with no assertion, so the tool must not offer one.
+    finish = next(t for t in TOOLS if t.name == "finish")
+    assert finish.input_schema["properties"]["assertions"]["minItems"] == 1
+
+
+def test_a_reply_with_no_tool_call_is_not_a_finish() -> None:
+    # A truncated or malformed reply carries no tool call. It is not the agent saying the goal is
+    # reached, so it must not end a recording as done: the loop stops it as incomplete instead.
+    proposal = ClaudeAgent(backend=FakeBackend()).next_action(_obs())
+    assert proposal.done is False and proposal.steps == []
+    assert proposal.note == "model returned no tool call"
+    with pytest.raises(RecordingIncomplete, match="model returned no tool call"):
+        record(FakeDriver([_el("go", "Go")]), "g", ClaudeAgent(backend=FakeBackend()))
 
 
 def test_finish_proposal_with_assertions() -> None:

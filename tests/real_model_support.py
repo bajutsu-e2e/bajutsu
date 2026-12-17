@@ -128,7 +128,7 @@ def save_fixture(path: Path, response: MessageResponse) -> None:
 
     Raises ``ValueError`` when the response carries no tool-use blocks — saving an empty fixture
     would let a broken live capture (a model that returned no tool call) produce a committed
-    `[]` file that ``_FixtureReplay`` silently replays as ``Proposal(done=True)``, masking the
+    `[]` file that ``_FixtureReplay`` silently replays as an empty ``Proposal``, masking the
     failure rather than surfacing it.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -163,8 +163,8 @@ def load_fixture(path: Path) -> AiBackend:
     """Rebuild a backend from a saved fixture, replaying the captured tool-use as one turn.
 
     Raises ``ValueError`` on an empty fixture, mirroring ``save_fixture``: an accidentally-emptied
-    `[]` file would otherwise replay as ``Proposal(done=True)`` and mask the breakage as a passing
-    replay rather than surfacing it.
+    `[]` file would otherwise replay as an empty ``Proposal`` and mask the breakage rather than
+    surfacing it.
     """
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not payload:

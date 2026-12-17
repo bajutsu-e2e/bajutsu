@@ -234,12 +234,15 @@ TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="finish",
-        description="The goal is reached; provide the assertions that verify it.",
+        description="The goal is reached; provide at least one assertion that verifies it.",
         input_schema={
             "type": "object",
             "properties": {
                 "assertions": {
                     "type": "array",
+                    # The record loop refuses a finish with no assertion, so the schema must not
+                    # offer one as a legal call.
+                    "minItems": 1,
                     "items": {
                         "type": "object",
                         "properties": {
