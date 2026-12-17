@@ -81,8 +81,8 @@ jobs:
               (if .head.repo.full_name == $repo then empty else "head is in a fork" end),
               (if .author_association | IN("OWNER", "MEMBER", "COLLABORATOR") then empty
                else "author is not a collaborator" end),
-              (if .title | test("^(\\[BE-[0-9]{4}\\] )?(feat|fix)\\(") then empty
-               else "title is not feat or fix" end),
+              (if .title | test("^(\\[BE-[0-9]{4}\\] )?(feat|fix|chore|refactor|test|perf)\\(") then empty
+               else "title type is not an automatic one" end),
               (if any(.labels[]; .name == "no-automerge") then "labeled no-automerge" else empty end),
               # CI passes a lowered coverage floor only under this label, so a person approves it.
               (if any(.labels[]; .name == "accept-coverage-drop")

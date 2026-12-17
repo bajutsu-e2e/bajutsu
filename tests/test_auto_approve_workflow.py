@@ -159,7 +159,15 @@ def _writes(tmp_path: Path) -> list[str]:
 
 @pytest.mark.parametrize(
     "title",
-    ["feat(run): add a step", "fix(run): stop a leak", "[BE-0593] feat(ci): approve by rule"],
+    [
+        "feat(run): add a step",
+        "fix(run): stop a leak",
+        "chore(deps): bump a package",
+        "refactor(run): split a module",
+        "test(run): pin a retry",
+        "perf(run): cache a lookup",
+        "[BE-0593] feat(ci): approve by rule",
+    ],
 )
 @pytest.mark.parametrize("association", ["OWNER", "MEMBER", "COLLABORATOR"])
 def test_an_eligible_pull_request_is_approved(tmp_path: Path, title: str, association: str) -> None:
@@ -175,6 +183,7 @@ _INELIGIBLE = {
     "deleted fork": {"head": {"sha": _HEAD, "repo": None}},
     "outside author": {"author_association": "CONTRIBUTOR"},
     "docs title": {"title": "docs(run): describe a step"},
+    "ci title": {"title": "ci(gate): add a step"},
     "type named later in the title": {"title": "ci(gate): run fix(run): twice"},
     "type without a scope": {"title": "feat: add a step"},
     "type as a prefix of another word": {"title": "feature(run): add a step"},
@@ -323,12 +332,12 @@ def _comment(body: str, login: str = _APP) -> dict[str, Any]:
     ("changes", "owned", "who", "why"),
     [
         ({}, "true", "a steering-committee", "it changes a path in `CODEOWNERS`"),
-        ({"title": "docs(run): x"}, "false", "a human", "title is not feat or fix"),
+        ({"title": "docs(run): x"}, "false", "a human", "title type is not an automatic one"),
         (
             {"title": "docs(run): x"},
             "true",
             "a steering-committee",
-            "title is not feat or fix; it changes a path in `CODEOWNERS`",
+            "title type is not an automatic one; it changes a path in `CODEOWNERS`",
         ),
     ],
     ids=["owned path", "ineligible", "both"],
