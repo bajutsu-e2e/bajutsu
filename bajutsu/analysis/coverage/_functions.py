@@ -17,6 +17,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import NetworkExchange
 from bajutsu.common.scenario import Assertion, RequestMatch, Scenario, Step, WaitRequest
 from bajutsu.common.scenario.interp import find_tokens
+from bajutsu.common.scenario.step_walk import body_steps
 from bajutsu.crawl import fingerprint
 
 from .coverage_type import Coverage
@@ -99,31 +100,10 @@ def step_requests(step: Step) -> Iterator[RequestMatch]:
         yield from _assertion_requests(step.if_.condition)
     if step.while_ is not None:
         yield from _assertion_requests(step.while_.condition)
-    for nested in _nested_steps(step):
+    # `group` is gone after expansion, but pre-expansion callers still hand one over. A `web` /
+    # `app` body runs, and a network assertion names the same endpoint in either context.
+    for nested in body_steps(step, group=True, contexts=True):
         yield from step_requests(nested)
-
-
-def _nested_steps(step: Step) -> Iterator[Step]:
-    """The steps a step's body holds (control flow, `group`, `web`, `app`), in declaration order."""
-    if step.if_ is not None:
-        yield from step.if_.then
-        yield from step.if_.else_ or []
-    if step.for_each is not None:
-        yield from step.for_each.steps
-    if step.while_ is not None:
-        yield from step.while_.steps
-    # Expansion removes `group` before `run`, but pre-expansion callers still hand one over, as in
-    # the audit's selector walk.
-    if step.group is not None:
-        yield from step.group.steps
-    if step.parallel is not None:
-        yield from step.parallel.steps
-    # A `web` / `app` body is not expanded away: it runs, and a network assertion names the same
-    # endpoint in either context, so the selector walk's reason to stop at the boundary is absent.
-    if step.web is not None:
-        yield from step.web.steps
-    if step.app is not None:
-        yield from step.app.steps
 
 
 def _assertion_requests(a: Assertion) -> Iterator[RequestMatch]:

@@ -25,6 +25,7 @@ from bajutsu.common.scenario import (
     Wait,
     screen_entries,
 )
+from bajutsu.common.scenario.step_walk import body_steps
 
 from .audit_report import AuditReport
 from .finding import Finding
@@ -136,28 +137,18 @@ def _nested_step_selectors(step: Step) -> Iterator[tuple[str, base.Selector]]:
 
     Split from `_step_selectors` to keep that function's branch count under the lint limit —
     `group` is compile-time-only, like `use` (BE-0030), and gone by the time a scenario reaches
-    here through `load_expanded_scenarios`. This branch covers `load_scenario_file`'s
+    here through `load_expanded_scenarios`. Reading it covers `load_scenario_file`'s
     pre-expansion callers (the editor's live-content audit), so a `group`-wrapped selector still
     counts.
     """
     if step.if_ is not None:
         yield from _assertion_selectors(step.if_.condition)
-        for nested in (*step.if_.then, *(step.if_.else_ or [])):
-            yield from _step_selectors(nested)
     if step.for_each is not None:
         yield "forEach", step.for_each.sel.as_selector()
-        for nested in step.for_each.steps:
-            yield from _step_selectors(nested)
     if step.while_ is not None:
         yield from _assertion_selectors(step.while_.condition)
-        for nested in step.while_.steps:
-            yield from _step_selectors(nested)
-    if step.group is not None:
-        for nested in step.group.steps:
-            yield from _step_selectors(nested)
-    if step.parallel is not None:
-        for nested in step.parallel.steps:
-            yield from _step_selectors(nested)
+    for nested in body_steps(step, group=True, contexts=False):
+        yield from _step_selectors(nested)
 
 
 def _phased_steps(scenario: Scenario) -> Iterator[tuple[str, Step]]:
@@ -305,19 +296,8 @@ def _step_findings(step: Step) -> Iterator[Finding]:
             "loose-wait",
             f"waits on {step.wait.until!r} (no concrete element/condition); prefer wait `for` an id",
         )
-    if step.if_ is not None:
-        for nested in (*step.if_.then, *(step.if_.else_ or [])):
-            yield from _step_findings(nested)
-    loop = step.for_each or step.while_
-    if loop is not None:
-        for nested in loop.steps:
-            yield from _step_findings(nested)
-    if step.group is not None:
-        for nested in step.group.steps:
-            yield from _step_findings(nested)
-    if step.parallel is not None:
-        for nested in step.parallel.steps:
-            yield from _step_findings(nested)
+    for nested in body_steps(step, group=True, contexts=False):
+        yield from _step_findings(nested)
 
 
 def _written[M: BaseModel](node: object, model: type[M]) -> Iterator[M]:
