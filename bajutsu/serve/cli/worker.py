@@ -25,7 +25,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Annotated, Any, Protocol
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 import typer
 
@@ -186,6 +187,32 @@ class _TransientFetch(Exception):
     """
 
 
+class _RefuseRedirect(HTTPRedirectHandler):
+    """Fail a control-plane POST that is answered with a redirect, instead of following it.
+
+    The stdlib handler replays the request headers at the redirect target, so a proxy in front of
+    the server that redirects to another host would be handed the worker's bearer token. Following
+    could not have worked either: the stdlib turns a redirected POST into a bodyless GET, which no
+    worker route answers. The error names the target so the operator can fix `--server-url`.
+    """
+
+    def redirect_request(
+        self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> Any:
+        del fp, msg, headers  # the stdlib calls this positionally with the full signature
+        target = urlsplit(newurl)
+        # The query is left out: a login redirect can carry state that does not belong in a log.
+        where = f"{target.scheme}://{target.netloc}{target.path}"
+        raise URLError(
+            f"{req.full_url} answered with a redirect ({code}) to {where}; refusing to follow it "
+            "with the worker token — point --server-url at the control plane's final URL"
+        )
+
+
+# Built once: an opener carries no per-request state.
+_post_opener = build_opener(_RefuseRedirect)
+
+
 def _post_json(
     url: str, body: dict[str, Any], *, token: str | None = None, timeout: float | None = None
 ) -> tuple[int, Any]:
@@ -195,7 +222,7 @@ def _post_json(
         headers["Authorization"] = f"Bearer {token}"
     req = Request(url, data=data, headers=headers)  # noqa: S310
     try:
-        with urlopen(req, timeout=timeout) as r:  # noqa: S310
+        with _post_opener.open(req, timeout=timeout) as r:
             raw = r.read()
             if not raw:
                 return r.status, {}
@@ -203,7 +230,7 @@ def _post_json(
                 return r.status, json.loads(raw)
             except json.JSONDecodeError as e:
                 # A 2xx that isn't JSON came from in front of the control plane, not from it — a proxy
-                # interstitial, or an SSO login page reached through the redirect `urlopen` follows.
+                # interstitial, or a login page served in place.
                 # Raise it as the transport error every caller already handles: returning the text
                 # would hand a `str` to callers that read the body as a mapping.
                 raise URLError(f"non-JSON response from {url}: {raw[:200]!r}") from e

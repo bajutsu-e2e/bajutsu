@@ -144,6 +144,73 @@ def test_post_json_sends_bearer_token() -> None:
         assert httpd.last_request["authorization"] == "Bearer secret"  # type: ignore[attr-defined]
 
 
+class _RecordingHandler(BaseHTTPRequestHandler):
+    """Records every request it receives, whatever the method a redirect turned it into."""
+
+    def _record(self) -> None:
+        self.server.seen.append(  # type: ignore[attr-defined]
+            (self.command, self.headers.get("Authorization"))
+        )
+        self.send_response(200)
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"{}")
+
+    def do_GET(self) -> None:  # BaseHTTPRequestHandler's required method name
+        self._record()
+
+    def do_POST(self) -> None:  # BaseHTTPRequestHandler's required method name
+        self._record()
+
+    def log_message(self, *args: Any) -> None:
+        pass
+
+
+class _RedirectHandler(BaseHTTPRequestHandler):
+    def do_POST(self) -> None:  # BaseHTTPRequestHandler's required method name
+        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        self.send_response(self.server.redirect_status)  # type: ignore[attr-defined]
+        self.send_header("Location", self.server.redirect_to)  # type: ignore[attr-defined]
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args: Any) -> None:
+        pass
+
+
+@contextmanager
+def _serving(httpd: ThreadingHTTPServer) -> Iterator[str]:
+    thread = threading.Thread(
+        target=httpd.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    )
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{_port(httpd)}"
+    finally:
+        httpd.shutdown()
+        thread.join()
+        httpd.server_close()
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_post_json_refuses_a_redirect_and_keeps_the_token(status: int) -> None:
+    """A proxy that redirects the control-plane POST to another host must never be followed: the
+    stdlib would replay `Authorization` there. The error names the target, minus its query."""
+    other = ThreadingHTTPServer(("127.0.0.1", 0), _RecordingHandler)
+    other.seen = []  # type: ignore[attr-defined]
+    front = ThreadingHTTPServer(("127.0.0.1", 0), _RedirectHandler)
+    front.redirect_status = status  # type: ignore[attr-defined]
+    with _serving(other) as other_base, _serving(front) as front_base:
+        front.redirect_to = f"{other_base}/login?state=opaque"  # type: ignore[attr-defined]
+        with pytest.raises(URLError) as excinfo:
+            _post_json(f"{front_base}/x", {}, token="secret")
+    assert other.seen == []  # type: ignore[attr-defined]
+    message = str(excinfo.value)
+    assert f"redirect ({status}) to {other_base}/login;" in message
+    assert "opaque" not in message
+    assert "secret" not in message
+
+
 def test_post_json_http_error_non_json_body() -> None:
     """A proxy's error page comes back as text with its status, not a decode error hiding it."""
     with _server({"/x": (403, b"error code: 1010")}) as (_httpd, base):

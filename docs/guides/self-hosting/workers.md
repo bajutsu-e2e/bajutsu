@@ -40,7 +40,7 @@ The `worker-web` service builds [`worker-web.Dockerfile`](../../../deploy/self-h
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--server-url` | `$BAJUTSU_SERVER_URL`, else `http://localhost:8765` | Control-plane address. |
+| `--server-url` | `$BAJUTSU_SERVER_URL`, else `http://localhost:8765` | Control-plane address. Give the final URL: the worker refuses a redirect, so its token never goes to another address. |
 | `--token` | `$BAJUTSU_TOKEN` | Operator token. |
 | `--platform` | `ios` | Platforms this worker drives. |
 | `--worker-config` | the shipped default | The `worker.yaml` in force. Replaces the default whole, never merged. |
