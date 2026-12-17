@@ -76,6 +76,9 @@ outputs:
   artifact-url:
     description: URL of the whole-run artifact (empty when it was not uploaded).
     value: ${{ steps.publish.outputs.artifact-url }}
+  artifact-name:
+    description: Name of the whole-run artifact (empty when it was not uploaded).
+    value: ${{ steps.upload_zip.outcome == 'success' && steps.stage.outputs.artifact-name || '' }}
 
 runs:
   using: composite

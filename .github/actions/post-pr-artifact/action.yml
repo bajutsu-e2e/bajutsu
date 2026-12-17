@@ -1,0 +1,87 @@
+name: Post Bajutsu pull request artifact
+description: >-
+  Publish the result of a finished `bajutsu run` as a pull request artifact: a Markdown page in the
+  pull request's Artifacts tab with a table of every scenario, each failure's step and reason, and
+  the screenshots and videos shown in place. Run it in a job of its own that downloads the run, so
+  the job that executes scenarios never holds `contents: write`. Never changes the job's result.
+
+inputs:
+  run-dir:
+    description: One run directory, or a root that holds several (every */manifest.json under it).
+    required: false
+    default: runs
+  name:
+    description: >-
+      Name of the pull request artifact. Publishing the same name again updates it. A matrix job
+      must add its matrix values.
+    required: false
+    default: ${{ github.workflow }}-${{ github.job }}
+  artifact-url:
+    description: URL of the uploaded whole-run artifact to link, such as post-evidence's output.
+    required: false
+    default: ""
+  max-attachments:
+    description: Screenshots and videos attached in all (0 to 50). Failed scenarios come first.
+    required: false
+    default: "20"
+  max-video-mb:
+    description: A video larger than this (at most 100) is named but not attached. GitHub's own limit depends on the plan.
+    required: false
+    default: "10"
+  github-token:
+    description: >-
+      Token that publishes. It needs `pull-requests: write`, and `contents: write` for attachments.
+      Without the latter the page carries text only.
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python for the renderer
+      id: py
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with:
+        python-version: "3.13"
+        update-environment: false
+
+    # Runs with a token that can write contents, so the pin is each binary's digest: the release tag
+    # is mutable, and `gh extension install --pin` takes no commit for an extension shipped as a
+    # binary. To upgrade, change the version and the digests together.
+    - name: Fetch gh-pr-artifact
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        VERSION: v0.5.1
+      run: |
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) asset=linux-amd64 digest=36d2307fb991d3752eb6c87ccfde1911288eb20faa1062cfdc5dc1a62990e126 ;;
+          Linux-ARM64) asset=linux-arm64 digest=f4baf31594981adeaeb0e0dabeb606382feb15697ee1dbe72c29ea3105227d21 ;;
+          macOS-X64) asset=darwin-amd64 digest=428b8d13ba2583bf202948091ce53803c68335eb7e1c5ffd25ec3e4a0a9c60e0 ;;
+          macOS-ARM64) asset=darwin-arm64 digest=2d78a22ed0d7ce54cf41495dc85196adc9649d4f31ee0d98555288acbb0d110e ;;
+          *) echo "::warning::gh-pr-artifact has no pinned binary for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+        esac
+        rm -f "$RUNNER_TEMP/gh-pr-artifact"
+        download="$RUNNER_TEMP/gh-pr-artifact.download"
+        gh release download "$VERSION" -R github/gh-pr-artifact -p "$asset" -O "$download" --clobber
+        echo "$digest  $download" | shasum -a 256 -c -
+        install -m 755 "$download" "$RUNNER_TEMP/gh-pr-artifact"
+
+    # Inputs reach the script through env:, never an inline ${{ }} (BE-0123).
+    - name: Publish the pull request artifact
+      if: always()
+      continue-on-error: true
+      shell: bash
+      env:
+        PYTHON: ${{ steps.py.outputs.python-path }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        PE_RUN_DIR: ${{ inputs.run-dir }}
+        PE_PUBLISHER: ${{ runner.temp }}/gh-pr-artifact
+        PE_NAME: ${{ inputs.name }}
+        PE_ARTIFACT_URL: ${{ inputs.artifact-url }}
+        PE_MAX_FILES: ${{ inputs.max-attachments }}
+        PE_MAX_VIDEO_MB: ${{ inputs.max-video-mb }}
+        PE_PR_URL: ${{ github.event.pull_request.html_url }}
+        PE_SHA: ${{ github.event.pull_request.head.sha }}
+      run: '"$PYTHON" "$GITHUB_ACTION_PATH/../post-evidence/pr_artifact.py"'
