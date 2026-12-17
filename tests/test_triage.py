@@ -498,6 +498,8 @@ def test_cli_triage_write_applies_a_clean_fragment_fix(
     ("kind", "find", "replace"),
     [
         ("renameId", "home.titel", "home.title"),
+        ("renameId", "home.titel", "Sign in"),
+        ("renameId", "home.titel", "home:title-2"),
         ("raiseTimeout", "timeout: 5", "timeout: 15"),
         ("raiseTimeout", "timeout: 2.5", "timeout:  10"),
         ("raiseTimeout", "{ for: { id: a }, timeout: 5 }", "{ for: { id: a }, timeout: 8 }"),
@@ -523,6 +525,11 @@ def test_fix_keeps_shape_accepts_the_intended_edit(kind: str, find: str, replace
         ("addIndex", "{ id: row.cell }", "{ label: Row, index: 0 }"),  # drops the id
         ("addIndex", "- exists: {id: ok}", "index: 0"),  # replaces the fragment outright
         ("renameId", "home.titel", "home.title }\n    - tap: { id: x"),  # smuggles in a step
+        ("renameId", "home.titel", "home.title }\r    - tap: { id: x"),  # a break YAML also honors
+        ("renameId", "home.titel", "home.title\u2028- tap"),
+        ("renameId", "home.titel", "home.title }, timeout: 0.1"),  # closes the selector in place
+        ("renameId", "home.titel", "home.title, index: 3"),
+        ("renameId", "home.titel", "home.title # rest of the line"),
     ],
 )
 def test_fix_keeps_shape_rejects_an_edit_outside_its_kind(

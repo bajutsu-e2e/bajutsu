@@ -58,6 +58,7 @@ def fix_summary(kind: str, find: str, replace: str) -> str:
 
 _TIMEOUT = re.compile(r"timeout:\s*(\d+(?:\.\d+)?)")
 _PICK_KEY = re.compile(r"\b(?:index|within):")
+_LEAVES_SCALAR = re.compile(r"[{}\[\],#]|:\s")
 
 
 def _is_subsequence(needle: str, haystack: str) -> bool:
@@ -72,7 +73,7 @@ def fix_keeps_shape(kind: str, find: str, replace: str) -> bool:
     whose `replace` drops an `expect` is still a `raiseTimeout` by name. This holds each fragment
     kind to its intent — `raiseTimeout` changes nothing but `timeout:` numbers and only upward,
     and `addIndex` only adds text, including an `index:` or `within:` key. `renameId` replaces a
-    whole token, so only its `replace` needs a bound: an id never spans lines.
+    whole token, so only its `replace` needs a bound: it stays a single YAML scalar.
     """
     if kind == "raiseTimeout":
         old = [float(n) for n in _TIMEOUT.findall(find)]
@@ -91,8 +92,10 @@ def fix_keeps_shape(kind: str, find: str, replace: str) -> bool:
             "".join(find.split()), "".join(replace.split())
         )
     if kind == "renameId":
-        # A `replace` that spans lines carries steps of its own into the step list.
-        return "\n" not in replace
+        # The replacement lands verbatim inside a selector, so it must stay one scalar: a line
+        # break (any kind `str.splitlines` knows, which covers YAML's) or a flow indicator would
+        # close the selector and carry keys or steps of its own into the scenario.
+        return replace.splitlines() == [replace] and not _LEAVES_SCALAR.search(replace)
     return True
 
 
