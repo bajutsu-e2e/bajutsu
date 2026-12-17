@@ -8,6 +8,7 @@ coordinate gestures. It never runs the scenario and never decides pass/fail.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -489,15 +490,14 @@ def test_repeat_cli_unavailable_backend_exits_two(tmp_path: Path) -> None:
     assert result.exit_code == 2 and "does not match the target's platform" in result.output
 
 
-def test_repeat_audit_still_stops_the_server_when_shutdown_raises(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """BE-0342: `shutdown()` can now raise a lease's stashed end-of-lease wiring defect. Unlike
-    `run`, `audit` has no *outer* `finally` holding `stop_server` — the inner `try/finally` nesting
-    around `shutdown()` is the only thing keeping such a defect from leaking the target's
-    `launchServer` process for every audit after it."""
-    scn, cfg = _audit_project(tmp_path)
-    scenarios = load_expanded_scenarios(scn, config_dir=scn.parent)
+def _stub_repeat_audit(
+    monkeypatch: pytest.MonkeyPatch, *, run_all: Callable[..., list[object]]
+) -> list[bool]:
+    """Stub `_repeat_audit`'s collaborators around a pool whose shutdown raises.
+
+    Returns the list the hook session's `after_run` appends to, so a test can tell the `afterRun`
+    teardown still ran.
+    """
     stopped: list[bool] = []
 
     class _FakeEnv:
@@ -533,7 +533,20 @@ def test_repeat_audit_still_stops_the_server_when_shutdown_raises(
     monkeypatch.setattr(audit_command, "environment_for", lambda actuator, udid: _FakeEnv())
     monkeypatch.setattr(audit_command, "device_pool", fake_device_pool)
     monkeypatch.setattr(audit_command, "_start_hooks_or_exit", fake_start_hooks_or_exit)
-    monkeypatch.setattr(audit_command, "run_all", lambda *a, **k: [])
+    monkeypatch.setattr(audit_command, "run_all", run_all)
+    return stopped
+
+
+def test_repeat_audit_still_stops_the_server_when_shutdown_raises(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """BE-0342: `shutdown()` can now raise a lease's stashed end-of-lease wiring defect. Unlike
+    `run`, `audit` has no *outer* `finally` holding `stop_server` — the inner `try/finally` nesting
+    around `shutdown()` is the only thing keeping such a defect from leaking the target's
+    `launchServer` process for every audit after it."""
+    scn, cfg = _audit_project(tmp_path)
+    scenarios = load_expanded_scenarios(scn, config_dir=scn.parent)
+    stopped = _stub_repeat_audit(monkeypatch, run_all=lambda *a, **k: [])
     monkeypatch.setattr(analysis_audit, "repeat_diff", lambda runs: object())
 
     with pytest.raises(AttributeError, match="no close on this driver"):
@@ -550,40 +563,11 @@ def test_repeat_audit_keeps_the_device_error_when_shutdown_raises_too(
     defect is warned about instead."""
     scn, cfg = _audit_project(tmp_path)
     scenarios = load_expanded_scenarios(scn, config_dir=scn.parent)
-    stopped: list[bool] = []
-
-    class _FakeEnv:
-        def resolve_device(self, udid: str) -> str:
-            return udid
-
-    def fake_device_pool(
-        udids: list[str], backends: list[str], eff: object, run_dir: Path
-    ) -> tuple[object, object]:
-        def shutdown() -> None:
-            raise AttributeError("no close on this driver")
-
-        return object(), shutdown
-
-    class _FakeHooks:
-        def after_run(self, verdict: str) -> HookPhaseResult:
-            stopped.append(True)
-            return HookPhaseResult()
-
-    def fake_start_hooks_or_exit(eff: object, **_kw: object) -> object:
-        return _FakeHooks()
 
     def failing_run_all(*_a: object, **_k: object) -> list[object]:
         raise device_errors.DeviceError("no device could be leased")
 
-    monkeypatch.setattr(
-        audit_command,
-        "_select_actuator_or_exit",
-        lambda backend, eff, available, worker=None: ("fake", ["fake"]),
-    )
-    monkeypatch.setattr(audit_command, "environment_for", lambda actuator, udid: _FakeEnv())
-    monkeypatch.setattr(audit_command, "device_pool", fake_device_pool)
-    monkeypatch.setattr(audit_command, "_start_hooks_or_exit", fake_start_hooks_or_exit)
-    monkeypatch.setattr(audit_command, "run_all", failing_run_all)
+    stopped = _stub_repeat_audit(monkeypatch, run_all=failing_run_all)
 
     with pytest.raises(typer.Exit) as exc:
         audit_command._repeat_audit(scenarios, 2, "demo", "", "booted", str(cfg), False)
