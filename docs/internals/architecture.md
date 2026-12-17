@@ -68,6 +68,8 @@ Contract 3 has one exception, a reference that exists for types:
 bajutsu.common.drivers.base.evidence_provider -> bajutsu.common.evidence.network
 ```
 
+import-linter reads static imports, so an import made by name at run time passes it. [`tests/test_run_no_model_backend.py`](../../tests/test_run_no_model_backend.py) covers that case for the run path. It drives a real `run` to its verdict. It fails when the run imports the model SDK or a provider adapter, or calls a model entry point.
+
 Practical consequences:
 
 - A model call, HTTP server, or database import belongs in a feature or `common/agents`, never the core.
