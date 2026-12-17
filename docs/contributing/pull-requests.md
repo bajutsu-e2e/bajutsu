@@ -90,8 +90,10 @@ fixed rule and runs no model. The required checks and resolved threads still dec
 - A pull request that touches a path in [`CODEOWNERS`](../../.github/CODEOWNERS) still needs a
   steering-committee approval. The file lists the workflows, the agent rules, the gate's files, and `uv.lock`.
   It leaves out `coverage-floors.json`, because the gate fails a lowered floor.
-- When a person still has to approve, the App says why in one comment. It edits that comment as the
-  reason changes, and deletes it when no reason applies.
+- When a person still has to approve, the App says why in one comment. Where the reason is a
+  `CODEOWNERS` path, the comment lists the changed files that need the steering-committee review,
+  up to 30 of them. The App edits that comment as the reason or the files change, and deletes it
+  when no reason applies.
 - Clearing `AUTO_APPROVE_ENABLED` stops new approvals at once.
 - An approval already given stays until the next event on its pull request. Add the label to withdraw it.
 
