@@ -270,6 +270,11 @@ Log:
   [#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) counted at once. Two more settings turned out to
   be needed: an Actions policy that allows `pull_request_target` for `auto-approve.yml`, and the
   App's client ID in place of its App ID ([#3131](https://github.com/bajutsu-e2e/bajutsu/pull/3131)).
+- [#3134](https://github.com/bajutsu-e2e/bajutsu/pull/3134) — Made the approver App fold its five most recent
+  earlier reviews as outdated once it posts a new approval, since each push needs its own approval and
+  GitHub cannot delete a submitted review. Added one comment that states why a person must approve — an
+  ineligible title, or a change to a path `CODEOWNERS` covers — which the App edits in place and
+  removes once no reason applies.
 - [#3140](https://github.com/bajutsu-e2e/bajutsu/pull/3140) — Withdrew Unit 5 and turned the merge queue off. The queue
   dropped [#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) twice because the required-checks ruleset
   covered the queue's own branches, and once because an Android build could not download its packages.

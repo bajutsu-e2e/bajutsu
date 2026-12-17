@@ -81,7 +81,10 @@ jobs:
                else "author is not a collaborator" end),
               (if .title | test("^(\\[BE-[0-9]{4}\\] )?(feat|fix)\\(") then empty
                else "title is not feat or fix" end),
-              (if any(.labels[]; .name == "no-automerge") then "labeled no-automerge" else empty end)
+              (if any(.labels[]; .name == "no-automerge") then "labeled no-automerge" else empty end),
+              # CI passes a lowered coverage floor only under this label, so a person approves it.
+              (if any(.labels[]; .name == "accept-coverage-drop")
+               then "labeled accept-coverage-drop, so it lowers a coverage floor" else empty end)
             ] | join("; ")' <<< "$pr")"
 
           approvals="$(jq -c --arg login "${APPROVER_SLUG}[bot]" '
