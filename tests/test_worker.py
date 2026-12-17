@@ -209,9 +209,10 @@ def test_post_json_refuses_a_redirect_and_keeps_the_token(status: int) -> None:
 
 
 def test_get_file_still_follows_a_redirect(tmp_path: Path) -> None:
-    """The presigned helpers keep following redirects: an S3-compatible store answers a presigned
-    request with a region or bucket redirect, and they carry no `Authorization` to leak, so the
-    reason `_post_json` refuses does not apply to them."""
+    """`_get_file` keeps following redirects: an S3-compatible store answers a presigned GET with a
+    region or bucket redirect, and it carries no `Authorization` to leak, so the reason `_post_json`
+    refuses does not apply to it. `_put_file` is out of scope here — the stdlib follows no redirected
+    PUT at all, whatever opener it uses."""
     other = ThreadingHTTPServer(("127.0.0.1", 0), _RecordingHandler)
     other.seen = []  # type: ignore[attr-defined]
     front = ThreadingHTTPServer(("127.0.0.1", 0), _RedirectHandler)
