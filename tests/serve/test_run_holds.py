@@ -461,8 +461,11 @@ def test_fastapi_hold_routes(tmp_path: Path) -> None:
     crawl.mkdir(parents=True)
     (crawl / "screenmap.json").write_text('{"nodes": [], "edges": [], "crashes": []}')
     client = TestClient(make_app(state))
-    assert client.post("/api/crawl/runs/c1/hold", json={"reason": "keep"}).status_code == 200
+    held = client.post("/api/crawl/runs/c1/hold", json={"reason": "keep"})
+    assert held.status_code == 200
     purge = client.delete("/api/crawl/runs/c1?purge=true")
     assert purge.status_code == 409 and purge.json()["error"] == "held"
-    assert client.delete("/api/crawl/runs/c1/hold").status_code == 200
-    assert client.delete("/api/crawl/runs/c1?purge=true").status_code == 200
+    released = client.delete("/api/crawl/runs/c1/hold")
+    assert released.status_code == 200
+    purged = client.delete("/api/crawl/runs/c1?purge=true")
+    assert purged.status_code == 200
