@@ -28,6 +28,10 @@ from bajutsu.common.ai.base import (
     ToolUseBlock,
 )
 
+# Per-attempt cap on one Messages API call when the request names none. The SDK's own default waits
+# ten minutes per attempt, so an endpoint that never answers would stall `record` for that long.
+_DEFAULT_TIMEOUT = 180.0
+
 
 def _part(part: ContentPart) -> dict[str, Any]:
     """Translate a neutral content part into an Anthropic content block."""
@@ -88,6 +92,7 @@ class AnthropicBackend:
             messages=[
                 {"role": m.role, "content": [_part(p) for p in m.content]} for m in request.messages
             ],
+            timeout=request.timeout_s or _DEFAULT_TIMEOUT,
         )
         content = [b for b in (_block(b) for b in message.content) if b is not None]
         return MessageResponse(

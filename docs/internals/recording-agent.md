@@ -104,6 +104,8 @@ All model calls go through [`AiBackend.create_message`](../../bajutsu/common/ai/
 | `MessageRequest` | `system`, `messages`, `tools`, `tool_choice` (`AnyTool` or `NamedTool`), `model`, `max_tokens`, `effort`, `timeout_s` |
 | `MessageResponse` | `content`, `stop_reason`, `usage`, `first_tool_use()` |
 
+`timeout_s` is the time limit in seconds for one model call. Without one, each backend uses a default of 180 seconds. The Anthropic adapter passes the limit to the SDK as a per-attempt timeout. The SDK's own retries run on top. The `claude-code` backend applies the limit to the whole CLI run.
+
 [`bajutsu/common/ai/registry.py`](../../bajutsu/common/ai/registry.py) owns provider selection.
 
 | Name | Backend |
