@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import Protocol
 
+# What `describe` answers for a stored value the store cannot read back. It is longer than any
+# `mask_secret` preview, so no real preview equals it.
+UNREADABLE_MASK = "unreadable with the current key; enter it again"
+
 
 class SecretStore(Protocol):
     """Write-once storage for a named operator secret."""
@@ -16,7 +20,11 @@ class SecretStore(Protocol):
         """
 
     def describe(self, name: str) -> str | None:
-        """The masked preview of secret *name*, or None when it is unset — never the plaintext."""
+        """The masked preview of secret *name*, or None when it is unset — never the plaintext.
+
+        A stored value the store cannot read back is `UNREADABLE_MASK`, not None: the secret is
+        set, and reporting it as unset would hide that it must be entered again.
+        """
 
     def values_for_job(self) -> dict[str, str]:
         """Every secret this store holds, by logical name, in plaintext — for a job's environment.

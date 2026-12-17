@@ -129,16 +129,21 @@ def _stored_ai_key_reaches(state: ServeState, org: str, ai_config: AiConfig | No
     A store that keeps the key out of this process's environment (the database store of a local
     start, BE-0449) still hands it to the job: the lease relays it to the worker, which lays it
     over the child's environment. Only the masked description is read here, never the
-    plaintext, and a store that cannot be read counts as holding none. The key travels under the bound config's ``ai.keyEnv``, so a target that names
+    plaintext, and a store that cannot be read counts as holding none, as does a key the store
+    cannot decrypt, which a job runs without. The key travels under the bound config's ``ai.keyEnv``, so a target that names
     another variable does not count it.
     """
     from bajutsu.common.agents.anthropic_client import key_env
     from bajutsu.serve.operations.config import AI_API_KEY_SECRET
+    from bajutsu.serve.secrets.secret_store import UNREADABLE_MASK
 
     if state.env_var_for_secret(AI_API_KEY_SECRET) != key_env(ai_config):
         return False
     try:
-        return state.for_org(org).secrets.describe(AI_API_KEY_SECRET) is not None
+        return state.for_org(org).secrets.describe(AI_API_KEY_SECRET) not in (
+            None,
+            UNREADABLE_MASK,
+        )
     # Any store failure, whatever its backend raises, counts as no stored key: the caller then gives
     # the phrased 400 rather than a 500. The log names the org alone, never a value.
     except Exception:  # noqa: BLE001  # any store backend failure counts as no stored key
