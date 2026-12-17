@@ -479,6 +479,9 @@ def expand_data(
 
     Returns:
         The scenarios with every data-driven one replaced by its per-row instances, in order.
+
+    Raises:
+        ValueError: A data-driven scenario has no rows.
     """
     out: list[Scenario] = []
     for s in scenarios:
@@ -491,5 +494,11 @@ def expand_data(
         if rows is None:
             out.append(s)
             continue
+        if not rows:
+            # Zero rows would expand to zero scenarios: the scenario would vanish from the run and
+            # the suite would report green without it.
+            # An empty inline `data` reaches here only from a model built without validation.
+            source = "data" if s.data is not None else f"dataFile {s.data_file!r}"
+            raise ValueError(f"scenario {s.name!r}: {source} has no rows")
         out.extend(_instantiate_rows(s, rows))
     return out

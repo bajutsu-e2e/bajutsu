@@ -337,6 +337,10 @@ class Scenario(_Model):
     def _one_data_source(self) -> Self:
         if self.data is not None and self.data_file is not None:
             raise ValueError("data and dataFile are mutually exclusive")
+        # Refused here, not only at expansion, so `lint` and the editor catch it without a run.
+        # `expand_data` covers the `dataFile` side, whose row count needs the file.
+        if self.data is not None and not self.data:
+            raise ValueError("data has no rows")
         return self
 
     @model_validator(mode="after")

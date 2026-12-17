@@ -120,6 +120,8 @@ clean environment, as any scenario does. A `dataFile` is a CSV file.
 | `dataFile` | A CSV path with a header row, resolved against the scenario file. |
 
 - `data` and `dataFile` are mutually exclusive.
+- A `data` list with no rows, or a `dataFile` with a header row and no data rows, fails to load. The scenario
+  would otherwise expand to nothing and drop out of the run.
 - A `dataFile` path must stay inside the suite root ([`load_expanded.py`](../../../bajutsu/common/scenario/load_expanded.py)). That is the scenarios directory for a suite run, or the
   file's own directory for a single file.
 - bajutsu substitutes `${row.<column>}` anywhere in the scenario, including `expect`, `cleanup`, and
