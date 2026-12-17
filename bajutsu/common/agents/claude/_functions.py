@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any, cast, get_args
 
 from bajutsu.common.agents.protocols import HumanValueClass, Observation, Proposal
@@ -171,9 +172,10 @@ def _to_assertion(item: _AssertionArgs) -> Assertion:
 def _wait_timeout(raw: Any) -> Any:
     """Clamp a model-chosen wait timeout into `[0, MAX_WAIT_FOR_TIMEOUT_S]`.
 
-    A non-number passes through untouched so the `Wait` model rejects it with its own message.
+    A non-number and `nan` pass through untouched, so the `Wait` model rejects them with its own
+    message. A bool is clamped as the number the model would coerce it to.
     """
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+    if not isinstance(raw, (int, float)) or math.isnan(raw):
         return raw
     return min(max(raw, 0.0), MAX_WAIT_FOR_TIMEOUT_S)
 

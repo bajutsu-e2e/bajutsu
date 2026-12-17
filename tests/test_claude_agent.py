@@ -236,6 +236,8 @@ def test_wait_proposal() -> None:
         (float("inf"), MAX_WAIT_FOR_TIMEOUT_S),
         (-1, 0),
         (float("-inf"), 0),
+        # The `Wait` model coerces a bool to a number, so the clamp treats it as one.
+        (True, 1),
     ],
 )
 def test_wait_proposal_clamps_the_model_chosen_timeout(chosen: float, saved: float) -> None:
