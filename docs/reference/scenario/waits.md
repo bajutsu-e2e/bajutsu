@@ -15,7 +15,7 @@ The generator writes the field tables: [Wait](../generated/scenario-steps.md#wai
 |---|---|---|
 | `for` | [element selector](selectors.md) | Wait until an element matches; with `index`, until the element at that position matches. |
 | `until` | form below | Wait until the condition holds. |
-| `timeout` | number, required | Seconds to wait. There is no default. |
+| `timeout` | number, required, `n >= 0` | Seconds to wait. There is no default. `0` reads the screen once. A negative or non-finite value fails to load. |
 
 Write one of `for` and `until`. A wait with both, or with neither, fails to load ([`wait.py`](../../../bajutsu/common/scenario/models/assertions/wait.py)).
 

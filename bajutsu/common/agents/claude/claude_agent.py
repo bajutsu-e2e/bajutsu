@@ -19,7 +19,7 @@ from bajutsu.common.ai import (
 from bajutsu.common.analytics import usage
 from bajutsu.common.evidence.redaction import Redactor
 
-from ._functions import _to_proposal, _user_content, steps_from_plan
+from ._functions import MAX_WAIT_FOR_TIMEOUT_S, _to_proposal, _user_content, steps_from_plan
 from ._shared import _PLAN_PROP, _REASON_PROP, _TARGET_PROPS
 
 MODEL = "claude-opus-4-8"
@@ -65,7 +65,8 @@ fraction of the screen, 0–1) to control how far it scrolls: a small nudge by d
 0.5–0.9 to move quickly toward a control you expect to be far down. Increase it if a \
 previous swipe barely moved the screen.
 - type_text(id|label, text): focus the field and type text into it.
-- wait_for(id|label, timeout): wait until that element appears.
+- wait_for(id|label, timeout): wait until that element appears. `timeout` is in seconds, \
+from 0 to 60; a value outside that range is clamped into it.
 - finish(assertions): the goal is reached; provide machine-checkable assertions \
 that verify it, each addressing an element by id or label.
 - need_screenshot(): ask to see the current screen. Use ONLY on a turn that arrived \
@@ -224,7 +225,7 @@ TOOLS: list[ToolDef] = [
             "type": "object",
             "properties": {
                 **_TARGET_PROPS,
-                "timeout": {"type": "number"},
+                "timeout": {"type": "number", "minimum": 0, "maximum": MAX_WAIT_FOR_TIMEOUT_S},
                 **_REASON_PROP,
                 **_PLAN_PROP,
             },

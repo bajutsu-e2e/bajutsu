@@ -19,6 +19,11 @@ from ._tool_args import _ToolArgs
 # A global constant, not per-app config (prime directive 3). Addressable elements are never dropped.
 _LARGE_SCREEN_ELEMENTS = 50
 
+# The longest wait a model may author. `record` runs the wait live and saves it, so an unbounded
+# value would hang the authoring session and every replay that misses the element. A global
+# constant, not per-app config (prime directive 3).
+MAX_WAIT_FOR_TIMEOUT_S = 60.0
+
 
 def _hist_hint(sel: Selector | None) -> str:
     """The id or label to name a selector by in a recent-actions line (`?` when it has neither).
@@ -163,6 +168,16 @@ def _to_assertion(item: _AssertionArgs) -> Assertion:
     raise ValueError(f"unknown assertion check: {check!r}")
 
 
+def _wait_timeout(raw: Any) -> Any:
+    """Clamp a model-chosen wait timeout into `[0, MAX_WAIT_FOR_TIMEOUT_S]`.
+
+    A non-number passes through untouched so the `Wait` model rejects it with its own message.
+    """
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return raw
+    return min(max(raw, 0.0), MAX_WAIT_FOR_TIMEOUT_S)
+
+
 def proposal_from_call(name: str, args: _ToolArgs) -> Proposal:
     """Turn one tool/action call — `(name, args)` — into a Proposal.
 
@@ -194,7 +209,7 @@ def proposal_from_call(name: str, args: _ToolArgs) -> Proposal:
         step = {"type": {"into": _target(args), "text": args["text"]}, **prov}
         return Proposal(steps=[Step.model_validate(step)], note=note, plan_step=ps)
     if name == "wait_for":
-        step = {"wait": {"for": _target(args), "timeout": args["timeout"]}, **prov}
+        step = {"wait": {"for": _target(args), "timeout": _wait_timeout(args["timeout"])}, **prov}
         return Proposal(steps=[Step.model_validate(step)], note=note, plan_step=ps)
     if name == "finish":
         expect = [_to_assertion(a) for a in args.get("assertions", [])]

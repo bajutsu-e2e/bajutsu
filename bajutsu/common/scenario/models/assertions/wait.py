@@ -28,8 +28,11 @@ class Wait(_Model):
         default=None,
         description="Condition to wait for: `screenChanged`, `settled`, `renderSettled`, a `gone` selector, or a `request` matcher.",
     )
+    # Zero is one poll. A negative or non-finite budget can only fail at once or never end.
     timeout: float = Field(
-        description="Seconds to wait for the condition; a timeout fails the step, except `until: settled`, which passes with the screen as it stands."
+        ge=0,
+        allow_inf_nan=False,
+        description="Seconds to wait for the condition; a timeout fails the step, except `until: settled`, which passes with the screen as it stands.",
     )
 
     @model_validator(mode="after")
