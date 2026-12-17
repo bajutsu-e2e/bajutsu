@@ -27,7 +27,7 @@ from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.report.load import load_run, rebake, rerender_html
 from bajutsu.common.run_identity.run_signature import REGENERATED
-from bajutsu.common.run_meta.files import RUN_TOMBSTONE
+from bajutsu.common.run_meta.files import RUN_HOLD, RUN_TOMBSTONE
 from bajutsu.serve.helpers import valid_run_id
 
 from ._functions import MAX_ENTRIES, MAX_TOTAL_BYTES, extract_bundle
@@ -206,6 +206,10 @@ def _check_entries(zip_path: Path) -> tuple[str, frozenset[str]]:
             raise BundleError(f"unsafe entry path: {name!r}")
         if any(part.casefold() == RUN_TOMBSTONE for part in parts):
             raise BundleError(f"a {RUN_TOMBSTONE} entry marks a trashed run: {name!r}")
+        # A hold goes through the role check and the audit log of the hold route, never an upload
+        # (BE-0594).
+        if any(part.casefold() == RUN_HOLD for part in parts):
+            raise BundleError(f"a {RUN_HOLD} entry marks a held run: {name!r}")
         if len(parts) == 1 and not info.is_dir():
             raise BundleError(f"every file must sit under the run's directory: {name!r}")
         tops.add(parts[0])

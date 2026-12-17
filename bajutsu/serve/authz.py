@@ -644,6 +644,11 @@ def required_role(method: str, path: str) -> str | None:
     # one run's lifecycle, so they pass on to `_ADMIN_PATHS` / `_EDITOR_PATHS`; any other verb on
     # those paths stays a run's (an editor's).
     collection = method == "POST" and path in _RUN_COLLECTION_PATHS
+    # A hold (BE-0594): placing one is an editor's, releasing one re-enables an irreversible removal,
+    # so it is an admin's like a purge. Matched by shape, ahead of the run case below that would give
+    # the release DELETE the editor role.
+    if _is_hold_path(path) and method in ("POST", "DELETE"):
+        return "editor" if method == "POST" else "admin"
     if path.startswith(("/api/runs/", "/api/crawl/runs/")) and not collection:
         if method == "DELETE":
             return "editor"
@@ -665,6 +670,12 @@ def required_role(method: str, path: str) -> str | None:
     ):
         return "editor"
     return None  # /api/login, /api/oauth/* — authenticated/guarded elsewhere, no role gate
+
+
+def _is_hold_path(path: str) -> bool:
+    """Whether *path* is ``/api/runs/{id}/hold`` or ``/api/crawl/runs/{id}/hold``."""
+    segs = path.split("/")
+    return segs[-1] == "hold" and segs[:-2] in (["", "api", "runs"], ["", "api", "crawl", "runs"])
 
 
 def role_allows(role: str, required: str) -> bool:

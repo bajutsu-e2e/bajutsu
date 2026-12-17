@@ -26,6 +26,9 @@ EVENTS: frozenset[str] = frozenset(
         "run.soft_deleted",
         "run.restored",
         "run.purged",
+        # A run gained or lost the hold that keeps every purge away from it (BE-0594).
+        "run.held",
+        "run.released",
         # An admin indexed the run trees under `runs/` into the history (BE-0449).
         "runs.rescanned",
         # An editor changed an evidence collection (BE-0574).

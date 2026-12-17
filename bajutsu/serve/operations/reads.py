@@ -22,6 +22,7 @@ from bajutsu.common.drivers import base as driver_base
 from bajutsu.common.evidence import StepView, step_view
 from bajutsu.common.report.manifest import is_rerun
 from bajutsu.common.run_identity.executor import TRUSTS
+from bajutsu.common.run_meta.hold import RunHold
 from bajutsu.common.scenario import declared_name, load_scenario_file
 from bajutsu.common.scenario.models import STEP_ACTIONS, Scenario, Step
 from bajutsu.serve import jobs
@@ -42,6 +43,7 @@ from bajutsu.serve.operations._common import (
     no_worker_notice,
 )
 from bajutsu.serve.operations.config import FS_DISABLED_ERROR, launch_label
+from bajutsu.serve.operations.holds import held_runs
 from bajutsu.serve.operations.missing_legs import read_gaps, target_report
 from bajutsu.serve.operations.runs import sweep_expired_trash
 from bajutsu.serve.orgs import DEFAULT_ORG
@@ -288,7 +290,7 @@ def runs_payload(
         partition = effective_label(state, label, session, org)
         limit = None if scoped else RUN_WINDOW
         runs = [
-            r.summary
+            _with_hold(r.summary, r.hold)
             for r in state.repository.list_runs(
                 org_id=org,
                 label=partition,
@@ -302,7 +304,7 @@ def runs_payload(
             # The bound label matches no run at all — open the whole history rather than an empty
             # page, the same fallback the artifact-store path applies.
             runs = [
-                r.summary
+                _with_hold(r.summary, r.hold)
                 for r in state.repository.list_runs(
                     org_id=org,
                     target=ran_target,
@@ -312,7 +314,10 @@ def runs_payload(
                 )
             ]
     else:
-        runs = apply_label_filter(state, state.artifacts.list_runs(), label, session, org)
+        store = state.artifacts
+        holds = store.held_runs()
+        listed = [_with_hold(r, holds.get(str(r.get("id", "")))) for r in store.list_runs()]
+        runs = apply_label_filter(state, listed, label, session, org)
         if ran_target is not None:
             # The artifact-store listing carries the manifest's own `target` stamp, so the same
             # partition is a post-filter here — the local stand-in, as the label filter is.
@@ -369,7 +374,10 @@ def crawl_runs_payload(state: ServeState, *, actor: str | None = None) -> tuple[
     tenant-scoped by construction — no run id from another org is reachable.
     """
     sweep_expired_trash(state, actor=actor)  # lazy retention purge before listing (BE-0239)
-    return state.for_org(state.org_of(actor)).artifacts.list_crawl_runs(), 200
+    store = state.for_org(state.org_of(actor)).artifacts
+    # A crawl run has no `runs` row, so its hold lives in the store alone (BE-0594).
+    holds = store.held_runs()
+    return [_with_hold(r, holds.get(str(r.get("id", "")))) for r in store.list_crawl_runs()], 200
 
 
 def trashed_runs_payload(state: ServeState, *, actor: str | None = None) -> tuple[Any, int]:
@@ -383,7 +391,18 @@ def trashed_runs_payload(state: ServeState, *, actor: str | None = None) -> tupl
     sweep_expired_trash(
         state, actor=actor
     )  # drop expired trash before listing, as runs_payload does
-    return state.for_org(state.org_of(actor)).artifacts.list_trashed_runs(), 200
+    org = state.org_of(actor)
+    # Each entry names its hold, which is why a run past the window still lists (BE-0594).
+    holds = held_runs(state, org)
+    return [
+        _with_hold(r, holds.get(str(r["id"])))
+        for r in state.for_org(org).artifacts.list_trashed_runs()
+    ], 200
+
+
+def _with_hold(entry: dict[str, Any], hold: RunHold | None) -> dict[str, Any]:
+    """*entry* with the `hold` field every run listing carries (BE-0594)."""
+    return {**entry, "hold": hold.as_dict() if hold is not None else None}
 
 
 def stats_html(

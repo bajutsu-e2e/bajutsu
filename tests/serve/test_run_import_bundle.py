@@ -183,6 +183,8 @@ def _with(name: str, data: str) -> dict[str, str | bytes]:
         (_with("scenario.yaml", "- &a [1]\n- [*a, *a]\n"), "YAML aliases"),
         (_with(".deleted", "x"), "trashed"),
         (_with("a/.DELETED", "x"), "trashed"),
+        (_with(".hold", "x"), "held run"),
+        (_with("a/.HOLD", "x"), "held run"),
         (_with("../escape.txt", "x"), "unsafe entry path"),
         ({**minimal_files(), "other-run/a.txt": "x"}, "exactly one top-level directory"),
         ({**minimal_files(), "loose.txt": "x"}, "under the run's directory"),

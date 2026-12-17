@@ -11,6 +11,8 @@ from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.report.archive import archive_run_dir
 from bajutsu.common.report.load import rerender_html
+from bajutsu.common.run_meta.files import RUN_HOLD
+from bajutsu.common.run_meta.hold import RunHold
 from bajutsu.common.run_meta.object_store import content_type_for
 from bajutsu.serve.helpers import list_crawl_runs, list_runs, valid_run_id
 
@@ -38,7 +40,10 @@ class LocalArtifactStore:
     def _confined(self, rel: str) -> Path | None:
         """Resolve *rel* under ``runs_dir`` to an existing file, or None if it escapes / is absent."""
         target = self._resolve(rel)
-        return target if target is not None and target.is_file() else None
+        # A hold is lifecycle state, not evidence, so `/runs/<id>/.hold` serves nothing (BE-0594).
+        if target is None or target.name == RUN_HOLD:
+            return None
+        return target if target.is_file() else None
 
     def _confined_dir(self, rel: str) -> Path | None:
         """Resolve *rel* under ``runs_dir`` to an existing directory, or None if it escapes / is absent."""
@@ -159,6 +164,57 @@ class LocalArtifactStore:
                 continue
             out.append({"id": d.name, "deletedAt": self._deleted_at(d)})
         out.sort(key=lambda r: r["deletedAt"], reverse=True)
+        return out
+
+    def _run_dir(self, run_id: str) -> Path | None:
+        """*run_id*'s tree, live first and then trashed, or None when neither exists."""
+        if not valid_run_id(run_id):
+            return None
+        for path in (self._runs_dir / run_id, self._trash_dir / run_id):
+            if path.is_dir():
+                return path
+        return None
+
+    def hold_run(self, run_id: str, hold: RunHold) -> bool:
+        run_dir = self._run_dir(run_id)
+        if run_dir is None:
+            return False
+        # Inside the run's own tree, so the hold moves into and out of ``.trash/`` with the run and
+        # a purge removes it with the rest.
+        RunArtifactWriter(run_dir, Redactor(None)).write_text(RUN_HOLD, hold.to_json())
+        return True
+
+    def release_run(self, run_id: str) -> bool:
+        run_dir = self._run_dir(run_id)
+        if run_dir is None or not (run_dir / RUN_HOLD).is_file():
+            return False
+        (run_dir / RUN_HOLD).unlink()
+        return True
+
+    def run_hold(self, run_id: str) -> RunHold | None:
+        run_dir = self._run_dir(run_id)
+        if run_dir is None:
+            return None
+        try:
+            raw = (run_dir / RUN_HOLD).read_text(encoding="utf-8")
+        except OSError:
+            return None
+        return RunHold.from_json(raw)
+
+    def held_runs(self) -> dict[str, RunHold]:
+        out: dict[str, RunHold] = {}
+        # Trashed first, so a live run's hold wins for an id that has both trees.
+        for base in (self._trash_dir, self._runs_dir):
+            if not base.is_dir():
+                continue
+            for marker in base.glob(f"*/{RUN_HOLD}"):
+                if valid_run_id(marker.parent.name) and marker.is_file():
+                    try:
+                        raw = marker.read_text(encoding="utf-8")
+                    except OSError:
+                        continue
+                    if (hold := RunHold.from_json(raw)) is not None:
+                        out[marker.parent.name] = hold
         return out
 
     def _deleted_at(self, trashed: Path) -> str:

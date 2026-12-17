@@ -24,7 +24,8 @@ from typing import Any
 from bajutsu.common.report.archive import zip_tree
 from bajutsu.common.report.library import library_summary
 from bajutsu.common.report.manifest import history_summary
-from bajutsu.common.run_meta.files import RUN_TOMBSTONE
+from bajutsu.common.run_meta.files import RUN_HOLD, RUN_TOMBSTONE
+from bajutsu.common.run_meta.hold import RunHold
 from bajutsu.common.run_meta.object_store import content_type_for
 from bajutsu.serve.artifacts import Artifact, is_attachment
 from bajutsu.serve.helpers import crawl_run_summary, valid_run_id
@@ -73,8 +74,13 @@ class ObjectStorageArtifactStore:
             return None
         return self._prefix + rel
 
+    def _readable_key(self, rel: str) -> str | None:
+        """`_key` for a read: a hold is lifecycle state, not evidence, so `/runs/<id>/.hold` serves
+        nothing (BE-0594), as `LocalArtifactStore` refuses it."""
+        return None if rel.rsplit("/", 1)[-1] == RUN_HOLD else self._key(rel)
+
     def get(self, rel: str) -> Artifact | None:
-        key = self._key(rel)
+        key = self._readable_key(rel)
         if key is None or not self._store.exists(key):
             return None
         # A signed URL carries no header of ours, so an attached file downloads instead of opening.
@@ -86,11 +92,11 @@ class ObjectStorageArtifactStore:
         return Artifact(content_type=content_type_for(rel), redirect=url)
 
     def open_bytes(self, rel: str) -> bytes | None:
-        key = self._key(rel)
+        key = self._readable_key(rel)
         return self._store.get_bytes(key) if key is not None else None
 
     def exists(self, rel: str) -> bool:
-        key = self._key(rel)
+        key = self._readable_key(rel)
         return key is not None and self._store.exists(key)
 
     def render_report(self, run_id: str) -> Artifact | None:
@@ -147,10 +153,12 @@ class ObjectStorageArtifactStore:
         prefix = self._key(f"{run_id}/")
         if prefix is None:
             return None
+        # The hold stays behind: an exported run carries no `serve` lifecycle state (BE-0594).
+        hold = self._key(f"{run_id}/{RUN_HOLD}")
         files = [
             (key[len(self._prefix) :], data)
             for key in self._store.list_keys(prefix)
-            if (data := self._store.get_bytes(key)) is not None
+            if key != hold and (data := self._store.get_bytes(key)) is not None
         ]
         if not files:
             return None
@@ -274,6 +282,41 @@ class ObjectStorageArtifactStore:
             return False
         self._store.delete_keys(keys)
         return True
+
+    def hold_run(self, run_id: str, hold: RunHold) -> bool:
+        key = self._key(f"{run_id}/{RUN_HOLD}") if valid_run_id(run_id) else None
+        prefix = self._key(f"{run_id}/") if key is not None else None
+        # A run exists iff it has an object under its prefix, as `soft_delete_run` decides; the key
+        # sits under that prefix, so `purge_run` removes the hold with the evidence.
+        if key is None or prefix is None or not self._store.list_keys(prefix):
+            return False
+        self._store.put_bytes(key, hold.to_json().encode(), content_type="application/json")
+        return True
+
+    def release_run(self, run_id: str) -> bool:
+        key = self._key(f"{run_id}/{RUN_HOLD}") if valid_run_id(run_id) else None
+        if key is None or not self._store.exists(key):
+            return False
+        self._store.delete_key(key)
+        return True
+
+    def run_hold(self, run_id: str) -> RunHold | None:
+        key = self._key(f"{run_id}/{RUN_HOLD}") if valid_run_id(run_id) else None
+        return RunHold.from_json(self._store.get_bytes(key)) if key is not None else None
+
+    def held_runs(self) -> dict[str, RunHold]:
+        # One key listing, as `_tombstoned` reads the soft-delete set; only held runs cost a read.
+        out: dict[str, RunHold] = {}
+        for key in self._store.list_keys(self._prefix):
+            rel = key[len(self._prefix) :]
+            run_id = rel.split("/")[0]
+            if (
+                valid_run_id(run_id)
+                and rel == f"{run_id}/{RUN_HOLD}"
+                and (hold := RunHold.from_json(self._store.get_bytes(key))) is not None
+            ):
+                out[run_id] = hold
+        return out
 
     def list_trashed_runs(self) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []

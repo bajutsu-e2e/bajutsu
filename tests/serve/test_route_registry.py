@@ -157,7 +157,11 @@ _EXPECTED: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/runs/bulk-delete"),
         ("POST", "/api/runs/rescan"),
         ("POST", "/api/runs/{run_id}/restore"),
+        ("POST", "/api/runs/{run_id}/hold"),
+        ("POST", "/api/crawl/runs/{run_id}/hold"),
         # --- DELETE ---
+        ("DELETE", "/api/runs/{run_id}/hold"),
+        ("DELETE", "/api/crawl/runs/{run_id}/hold"),
         ("DELETE", "/api/crawl/runs/{run_id}"),
         ("DELETE", "/api/runs/{run_id}"),
         ("DELETE", "/api/orgs/{slug}"),

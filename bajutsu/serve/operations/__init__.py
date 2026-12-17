@@ -82,6 +82,7 @@ from bajutsu.serve.operations.dispatch import (
 from bajutsu.serve.operations.doctor import doctor_check
 from bajutsu.serve.operations.enrich import start_enrich
 from bajutsu.serve.operations.evidence import generate_upload_urls
+from bajutsu.serve.operations.holds import hold_run, release_run
 from bajutsu.serve.operations.lint import lint_scenario, scenario_schema
 from bajutsu.serve.operations.metrics import PROMETHEUS_CONTENT_TYPE, render_metrics
 from bajutsu.serve.operations.oidc import oidc_exchange
@@ -249,6 +250,7 @@ __all__ = [
     "get_collection",
     "get_design_tokens",
     "git_credential_info",
+    "hold_run",
     "import_run",
     "job_group_view",
     "job_log_events",
@@ -273,6 +275,7 @@ __all__ = [
     "oidc_exchange",
     "provider_info",
     "read_scenario",
+    "release_run",
     "remove_member",
     "render_metrics",
     "required_role",

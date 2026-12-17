@@ -10,6 +10,8 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from bajutsu.common.run_meta.hold import RunHold
+
 from ._functions import (
     _age_seconds,
     _as_utc,
@@ -414,6 +416,57 @@ class SqlRepository:
             session.delete(run)
             session.commit()
             return True
+
+    def hold_run(self, run_id: str, *, org_id: str, hold: RunHold) -> bool:
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import Run
+
+        with Session(self._engine) as session:
+            run = session.get(Run, run_id)
+            if run is None or run.org_id != org_id:
+                return False
+            run.hold_by, run.hold_reason = hold.by, hold.reason
+            try:
+                run.hold_at = datetime.fromisoformat(hold.at)
+            except ValueError:  # an adopted `.hold` that did not parse carries no usable time
+                run.hold_at = datetime.now(UTC)
+            session.commit()
+            return True
+
+    def release_run(self, run_id: str, *, org_id: str) -> bool:
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import Run
+
+        with Session(self._engine) as session:
+            run = session.get(Run, run_id)
+            if run is None or run.org_id != org_id or run.hold_at is None:
+                return False
+            run.hold_by, run.hold_at, run.hold_reason = None, None, None
+            session.commit()
+            return True
+
+    def run_hold(self, run_id: str, *, org_id: str) -> RunHold | None:
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import Run
+
+        with Session(self._engine) as session:
+            run = session.get(Run, run_id)
+            if run is None or run.org_id != org_id:
+                return None
+            return _to_record(run).hold
+
+    def held_runs(self, *, org_id: str) -> dict[str, RunHold]:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import Run
+
+        stmt = select(Run).where(Run.org_id == org_id, Run.hold_at.is_not(None))
+        with Session(self._engine) as session:
+            return {row.id: hold for row in session.scalars(stmt) if (hold := _to_record(row).hold)}
 
     def list_deleted_runs(self, *, org_id: str, before: datetime) -> list[RunRecord]:
         from sqlalchemy import select

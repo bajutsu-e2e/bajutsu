@@ -8,6 +8,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from bajutsu.common.run_meta.hold import RunHold
+
 from .api_key_record import ApiKeyRecord
 from .org_record import OrgRecord
 from .run_executor_record import RunExecutorRecord
@@ -95,6 +97,16 @@ def _to_record(row: Run) -> RunRecord:
         ),
         deleted_at=row.deleted_at,
         deleted_by=row.deleted_by,
+        hold=_to_hold(row),
+    )
+
+
+def _to_hold(row: Run) -> RunHold | None:
+    # `hold_at` marks the hold; the other two columns ride along with it.
+    if row.hold_at is None:
+        return None
+    return RunHold(
+        by=row.hold_by, at=_as_utc(row.hold_at).isoformat(), reason=row.hold_reason or ""
     )
 
 

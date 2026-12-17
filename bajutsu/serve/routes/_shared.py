@@ -768,7 +768,26 @@ ROUTES: tuple[Route, ...] = (
         "/api/runs/{run_id}/restore",
         lambda state, ctx: ops.restore_run(state, ctx.path_param("run_id"), actor=ctx.actor()),
     ),
+    # Holds (BE-0594): an editor places one, an admin releases it (by path in `required_role`).
+    *(
+        Route(
+            "POST",
+            f"{prefix}/{{run_id}}/hold",
+            lambda state, ctx: ops.hold_run(
+                state, ctx.path_param("run_id"), ctx.body(), actor=ctx.actor()
+            ),
+        )
+        for prefix in ("/api/runs", "/api/crawl/runs")
+    ),
     # --- DELETE ---
+    *(
+        Route(
+            "DELETE",
+            f"{prefix}/{{run_id}}/hold",
+            lambda state, ctx: ops.release_run(state, ctx.path_param("run_id"), actor=ctx.actor()),
+        )
+        for prefix in ("/api/runs", "/api/crawl/runs")
+    ),
     Route(
         "DELETE",
         "/api/crawl/runs/{run_id}",

@@ -41,6 +41,7 @@ Alert on the `event` field, not on message text. The names come from [`EVENTS`](
 | `org.seed.failed`, `org.machineSessions.revoke` | A seed error, or an admin ending an org's machine sessions |
 | `run.dispatched`, `run.recorded`, `run.imported`, `run.import_purged` | Run lifecycle, first half. |
 | `run.soft_deleted`, `run.restored`, `run.purged`, `runs.rescanned` | Run lifecycle, second half. |
+| `run.held`, `run.released` | A run's hold placed or released. |
 | `collection.created`, `collection.updated`, `collection.deleted` | An evidence collection created, edited, or deleted. |
 | `collection.member_added`, `collection.member_removed` | A collection's members changed. |
 | `quota.held` | A job held at a concurrency cap until a slot frees. |
@@ -94,7 +95,21 @@ A run-set skips this queue. The server takes it whole and holds its jobs back at
 
 The registry keeps 1000 finished jobs in memory, the last ones registered. It evicts the rest, earliest-registered first, and releases their output and environment. The live endpoints then answer 404 for an evicted job. On the hosted path, the jobs table row stays the durable record.
 
-Soft-deleted runs stay in Trash for 30 days, then a lazy sweep purges them on a history read. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/__init__.py)). A value of 0 or less keeps the trash until an admin purges a run.
+## Trash and holds
+
+Soft-deleted runs stay in Trash for 30 days. A lazy sweep then purges them on a history read, unless a hold covers the run. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/__init__.py)). A value of 0 or less keeps the trash until an admin purges a run.
+
+A hold keeps every purge away from one run's evidence ([`holds.py`](../../../bajutsu/serve/operations/holds.py)). Use it for a release sign-off or an audit:
+
+| Route | Effect | Role |
+|---|---|---|
+| `POST /api/runs/{id}/hold` | Hold the run with a `reason` of 1 to 500 characters. A second hold replaces it. | editor |
+| `DELETE /api/runs/{id}/hold` | Release the hold. | admin |
+| `/api/crawl/runs/{id}/hold` | The same two methods for a crawl run. | editor, admin |
+
+A held run still opens, exports, and moves to the Trash. A purge of it answers 409 with the error `held`, and a bulk purge keeps it and lists it under `held`. Every run listing and the Trash carry a `hold` field. A run released past the window goes at the next sweep.
+
+A hold lives in serve alone. An S3 or Google Cloud Storage lifecycle rule or object lock still deletes the objects behind it.
 
 ## What to back up
 
@@ -146,6 +161,7 @@ A local start migrates its own SQLite queue at startup. Back up the database bef
 - [`bajutsu/serve/operations/metrics.py`](../../../bajutsu/serve/operations/metrics.py)
 - [`bajutsu/serve/operations/dispatch.py`](../../../bajutsu/serve/operations/dispatch.py)
 - [`bajutsu/serve/operations/run_import.py`](../../../bajutsu/serve/operations/run_import.py)
+- [`bajutsu/serve/operations/holds.py`](../../../bajutsu/serve/operations/holds.py)
 - [`bajutsu/serve/uploads/run_bundle.py`](../../../bajutsu/serve/uploads/run_bundle.py)
 - [`scripts/upload_run.py`](../../../scripts/upload_run.py)
 - [`bajutsu/serve/__init__.py`](../../../bajutsu/serve/__init__.py)

@@ -24,6 +24,7 @@ from bajutsu.serve.authz import _record_audit, effective_role, role_allows
 from bajutsu.serve.helpers import valid_run_id
 from bajutsu.serve.jobs import index_run_trees
 from bajutsu.serve.operations.collections import collections_holding
+from bajutsu.serve.operations.holds import run_holds
 from bajutsu.serve.state import ServeState
 
 _logger = logging.getLogger("bajutsu.serve.operations")
@@ -69,18 +70,23 @@ def delete_run(
 ) -> tuple[Any, int]:
     """Soft-delete *run_id* (the trash window), or purge it immediately when *purge* (admin-only).
 
-    404 for a bad or absent id; 403 when a non-admin asks to purge. The soft path is reversible via
-    `restore_run` within the retention window; purge is not."""
+    404 for a bad or absent id; 403 when a non-admin asks to purge; 409 when a hold covers the run
+    and the request is a purge (BE-0594). The soft path is reversible via `restore_run` within the
+    retention window; purge is not."""
     if not valid_run_id(run_id):
         return _NOT_FOUND
     if purge and _forbidden_purge(state, actor):
         return {"error": "forbidden"}, 403
     org = state.org_of(actor)
+    holds = run_holds(state, org, run_id)
+    # A hold blocks only the step nobody can undo; the move to the Trash still proceeds (BE-0594).
+    if purge and holds:
+        return {"error": "held", "holds": holds}, 409
     # Named before the move, which still proceeds: a stored run must stay removable (BE-0574).
     held = collections_holding(state, org, run_id)
     if not _apply_delete(state, org, run_id, purge=purge, actor=actor, now=datetime.now(UTC)):
         return _NOT_FOUND
-    return {"ok": True, "purged": purge, "collections": held}, 200
+    return {"ok": True, "purged": purge, "collections": held, "holds": holds}, 200
 
 
 def restore_run(state: ServeState, run_id: str, *, actor: str | None = None) -> tuple[Any, int]:
@@ -107,7 +113,8 @@ def bulk_delete_runs(
     """Soft-delete (or purge, admin-only) many runs at once — the bulk-delete case (BE-0239).
 
     Body: ``{"ids": [...], "purge": bool}``. Each id is applied independently; the response lists
-    which ids were `deleted` and which were `notFound`, so one bad id doesn't fail the batch."""
+    which ids were `deleted` and which were `notFound`, so one bad id doesn't fail the batch. `held`
+    lists the ids a hold covers (BE-0594): a purge keeps them, a soft delete trashes them anyway."""
     ids = body.get("ids")
     if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
         return {"error": "ids must be a list of strings"}, 400
@@ -121,12 +128,17 @@ def bulk_delete_runs(
     now = datetime.now(UTC)
     deleted: list[str] = []
     not_found: list[str] = []
+    held_runs: list[str] = []
     held: set[str] = set()
     store = state.for_org(org).collections
     docs = store.list() if store is not None else []
     for run_id in ids:
         if valid_run_id(run_id):
             held.update(collections_holding(state, org, run_id, docs=docs))
+            if run_holds(state, org, run_id):
+                held_runs.append(run_id)
+                if purge:
+                    continue  # the rest of the batch still goes (BE-0594)
         acted = valid_run_id(run_id) and _apply_delete(
             state, org, run_id, purge=purge, actor=actor, now=now
         )
@@ -136,6 +148,7 @@ def bulk_delete_runs(
         "notFound": not_found,
         "purged": purge,
         "collections": sorted(held),
+        "held": held_runs,
     }, 200
 
 
@@ -171,8 +184,8 @@ def sweep_expired_trash(
 ) -> int:
     """Purge soft-deleted runs past the retention window for the actor's org, returning how many.
 
-    A lazy sweep (BE-0239): called opportunistically on a history read rather than by a background
-    daemon, matching `SqlSessionStore`'s expiry-on-read (no periodic-job runner exists in serve). A
+    A run a hold covers is skipped, however old its deletion (BE-0594). A lazy sweep (BE-0239):
+    called opportunistically on a history read rather than by a background daemon, matching `SqlSessionStore`'s expiry-on-read (no periodic-job runner exists in serve). A
     no-op when retention is disabled (``run_retention_days <= 0``). *now* is injectable for tests."""
     days = state.run_retention_days
     if days <= 0:
@@ -194,7 +207,13 @@ def sweep_expired_trash(
     if repo is not None:
         for rec in repo.list_deleted_runs(org_id=org, before=cutoff):
             expired[rec.id] = None
+    purged = 0
     for run_id in expired:
+        # A held run stays in the Trash past the window (BE-0594). No event: the sweep runs on every
+        # history read, so one would repeat each time; the Trash listing shows the hold instead.
+        if run_holds(state, org, run_id):
+            continue
+        purged += 1
         store.purge_run(run_id)
         if repo is not None:
             repo.purge_run(run_id, org_id=org)
@@ -203,7 +222,7 @@ def sweep_expired_trash(
         # (BE-0055), just not in the audit_log table like a user-initiated purge (audit parity for
         # automated purges would need a synthetic system user — actor_id is an FK to users.id).
         oplog.log_event(_logger, "run.purged", "run purged by retention", run_id=run_id, org=org)
-    return len(expired)
+    return purged
 
 
 def _parse_iso(value: Any) -> datetime | None:

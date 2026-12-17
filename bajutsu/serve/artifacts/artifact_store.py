@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
+from bajutsu.common.run_meta.hold import RunHold
+
 from .artifact import Artifact
 
 
@@ -61,3 +63,16 @@ class ArtifactStore(Protocol):
     def list_trashed_runs(self) -> list[dict[str, Any]]:
         """Soft-deleted runs as ``{"id", "deletedAt"}`` (``deletedAt`` an ISO-8601 UTC string, or
         None if unknown), for the retention sweep (BE-0239). Newest-deleted first."""
+
+    def hold_run(self, run_id: str, hold: RunHold) -> bool:
+        """Write *hold* as *run_id*'s ``.hold`` entry, live or trashed (BE-0594), replacing any
+        earlier one. False when the store holds no such run."""
+
+    def release_run(self, run_id: str) -> bool:
+        """Remove *run_id*'s ``.hold`` entry (BE-0594). True when there was one."""
+
+    def run_hold(self, run_id: str) -> RunHold | None:
+        """*run_id*'s hold, live or trashed (BE-0594), or None when it holds none."""
+
+    def held_runs(self) -> dict[str, RunHold]:
+        """Every held run's hold by run id, live or trashed (BE-0594), in one pass for a listing."""
