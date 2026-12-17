@@ -45,6 +45,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
+      # Reads `CODEOWNERS` from `main` through the API, to name the owned files in the note.
+      contents: read
       pull-requests: read
     outputs:
       action: ${{ steps.decide.outputs.action }}
@@ -110,7 +112,9 @@ jobs:
           fi
 
           # Say why a person has to approve. GitHub marks the review request that CODEOWNERS calls
-          # for, so no second matcher for those paths lives here. A failed read loses only the note.
+          # for, and that mark alone decides whether the note cites CODEOWNERS. The matcher below
+          # only names the files, so where it drifts from GitHub's the list is wrong and nothing
+          # else. A failed read loses only the note, or only its list.
           note=""
           if [ "$ENABLED" = "true" ] && jq -e '(.draft | not) and .base.ref == "main"' <<< "$pr" > /dev/null; then
             # shellcheck disable=SC2016  # `$owner`, `$name` and `$pr` are GraphQL variables.
@@ -122,12 +126,43 @@ jobs:
               || { owned=false; echo "::warning::could not read the code-owner review requests"; }
             why="$unmet"
             who="a human"
+            listed=""
             if [ "$owned" = "true" ]; then
               why="${why:+${why}; }it changes a path in \`CODEOWNERS\`"
               who="a steering-committee"
+              # A renamed file counts under both names: moving it out of an owned path needs the
+              # review too. The last matching line decides, and a line without an owner frees a
+              # path. A name is the author's text and ends up in a job output and a comment, so no
+              # line break and no backtick survives.
+              # shellcheck disable=SC2016  # `$rules` and the rest are jq variables.
+              rules="$(gh api -H "Accept: application/vnd.github.raw" \
+                  "repos/${REPO}/contents/.github/CODEOWNERS?ref=main")" \
+                && changed="$(gh api --paginate --slurp "repos/${REPO}/pulls/${PR}/files?per_page=100")" \
+                && listed="$(jq -r --arg rules "$rules" '
+                  def regex:
+                    (startswith("/") or (.[:-1] | contains("/"))) as $anchored
+                    | ltrimstr("/")
+                    | endswith("/") as $directory
+                    | (. == "*" or endswith("/*")) as $flat
+                    | gsub("(?<c>[.+()\\[\\]{}|^$\\\\])"; "\\\(.c)")
+                    | gsub("\\*\\*/"; "\u0001") | gsub("\\*\\*"; "\u0002")
+                    | gsub("\\*"; "[^/]*") | gsub("\\?"; "[^/]")
+                    | gsub("\u0001"; "(.*/)?") | gsub("\u0002"; ".*")
+                    | (if $anchored then "^" else "^(.*/)?" end) + .
+                      + (if $directory then ".*" elif $flat then "$" else "(/.*)?$" end);
+                  [$rules | split("\n")[] | sub("^\\s+"; "") | select(test("^[^#]"))
+                   | [splits("\\s+") | select(. != "")]
+                   | {regex: (.[0] | regex), owned: (.[1] // "#" | startswith("#") | not)}] as $lines
+                  | [add[]? | .filename, (.previous_filename // empty)] | unique
+                  | map(select(. as $path
+                      | [$lines[] | select(.regex as $regex | $path | test($regex))] | last | .owned // false))
+                  | (.[:30] | map("<li>`\(gsub("[[:cntrl:]`]"; "?"))`</li>"))
+                    + (if length > 30 then ["<li>and \(length - 30) more</li>"] else [] end)
+                  | join("")' <<< "$changed")" \
+                || { listed=""; echo "::warning::could not list the files that CODEOWNERS covers"; }
             fi
             if [ -n "$why" ]; then
-              note="**Needs ${who} approval.** The automatic approval is not enough for this pull request: ${why}. ${NOTE_MARKER}"
+              note="**Needs ${who} approval.** The automatic approval is not enough for this pull request: ${why}.${listed:+ Files that need the code-owner review:<ul>${listed}</ul>} ${NOTE_MARKER}"
             fi
           fi
           note_action=none

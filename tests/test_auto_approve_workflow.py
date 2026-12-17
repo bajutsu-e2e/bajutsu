@@ -32,6 +32,8 @@ case "$*" in
   "api graphql"*) echo "$3 $4" >> "$FAKE_DIR/folds"; [[ "$4" != "id=R_404" ]] ;;
   *"--method"*) echo "$*" >> "$FAKE_DIR/writes"; [[ "$*" != *"/404"* ]] ;;
   *"/comments"*) [[ -z "$NO_COMMENTS" ]] && cat "$FAKE_DIR/comments.json" ;;
+  *"/contents/.github/CODEOWNERS?ref=main") [[ -z "$NO_RULES" ]] && cat "$RULES" ;;
+  *"/files"*) cat "$FAKE_DIR/files.json" ;;
   *"/reviews"*) cat "$FAKE_DIR/reviews.json" ;;
   *) cat "$FAKE_DIR/pr.json" ;;
 esac
@@ -118,8 +120,16 @@ def _outputs(
     event: str = "edited",
     owned: str = "false",
     comments: tuple[dict[str, Any], ...] | None = (),
+    files: tuple[dict[str, str], ...] = (),
+    rules: str | None = None,
 ) -> dict[str, str]:
-    """The job's outputs, without the head once it matches the pull request's."""
+    """The job's outputs, without the head once it matches the pull request's.
+
+    `rules` stands in for the `CODEOWNERS` text on `main`, and an empty one fails that read.
+    """
+    if rules:
+        (tmp_path / "rules").write_text(rules, encoding="utf-8")
+    (tmp_path / "files.json").write_text(json.dumps([list(files)]), encoding="utf-8")
     (tmp_path / "comments.json").write_text(json.dumps([list(comments or ())]), encoding="utf-8")
     (tmp_path / "pr.json").write_text(json.dumps(pull), encoding="utf-8")
     (tmp_path / "reviews.json").write_text(json.dumps(list(pages) or [[]]), encoding="utf-8")
@@ -130,6 +140,8 @@ def _outputs(
         EVENT_ACTION=event,
         OWNED=owned,
         NO_COMMENTS="1" if comments is None else "",
+        NO_RULES="1" if rules == "" else "",
+        RULES=str(tmp_path / "rules" if rules else _CODEOWNERS),
     )
     assert result.returncode == 0, result.stderr
     assert not (tmp_path / "writes").exists()
@@ -331,6 +343,106 @@ def test_a_pull_request_that_needs_a_person_gets_the_reason(
     assert note.endswith(_workflow()["env"]["NOTE_MARKER"])
 
 
+def _listed(note: str) -> list[str]:
+    """The entries of the note's file list, and none where the note has no list."""
+    if "<ul>" not in note:
+        return []
+    assert " Files that need the code-owner review:<ul><li>" in note
+    return note.split("<ul><li>")[1].split("</li></ul>")[0].split("</li><li>")
+
+
+def _file(name: str, previous: str | None = None) -> dict[str, str]:
+    return {"filename": name} | ({"previous_filename": previous} if previous else {})
+
+
+def test_the_note_names_the_files_that_codeowners_covers(tmp_path: Path) -> None:
+    files = (
+        _file("bajutsu/runner.py"),
+        _file("Makefile"),
+        _file("docs/AGENTS.md"),
+        _file("demos/web/eslint.config.mjs"),
+        _file("scripts/lint/be_refs.py"),
+        _file("roadmaps/README.md"),
+        _file("bajutsu/moved.py", previous=".github/moved.py"),
+    )
+    _, note, _ = _note(tmp_path, _pull(), owned="true", files=files)
+    assert _listed(note) == [
+        "`.github/moved.py`",
+        "`Makefile`",
+        "`demos/web/eslint.config.mjs`",
+        "`docs/AGENTS.md`",
+        "`scripts/lint/be_refs.py`",
+    ]
+
+
+_RULES = """# a comment
+*.lock            @team
+/build/           @team
+docs/*            @team
+src/**/gen        @team
+/a?c.txt          @team
+tools             @team
+/build/public/
+/top.txt          @team  # trailing comment
+"""
+
+
+@pytest.mark.parametrize(
+    ("path", "owned"),
+    [
+        ("uv.lock", True),
+        ("deep/down/x.lock", True),
+        ("build/a/b.o", True),
+        ("sub/build/a.o", False),
+        ("build/public/index.html", False),
+        ("docs/a.md", True),
+        ("docs/sub/a.md", False),
+        ("src/gen", True),
+        ("src/a/b/gen/x.py", True),
+        ("src/a/generated.py", False),
+        ("abc.txt", True),
+        ("a/c.txt", False),
+        ("tools", True),
+        ("x/tools/y.py", True),
+        ("toolsmith.py", False),
+        ("top.txt", True),
+        ("top.txt.bak", False),
+        ("topxtxt", False),
+    ],
+)
+def test_a_path_is_matched_as_codeowners_matches_it(tmp_path: Path, path: str, owned: bool) -> None:
+    _, note, _ = _note(tmp_path, _pull(), owned="true", files=(_file(path),), rules=_RULES)
+    assert _listed(note) == ([f"`{path}`"] if owned else [])
+
+
+def test_a_long_list_is_cut_and_counted(tmp_path: Path) -> None:
+    files = tuple(_file(f".github/f{n:02}.yml") for n in range(33))
+    listed = _listed(_note(tmp_path, _pull(), owned="true", files=files)[1])
+    assert listed[:30] == [f"`.github/f{n:02}.yml`" for n in range(30)]
+    assert listed[30:] == ["and 3 more"]
+
+
+def test_a_file_name_cannot_break_out_of_the_note(tmp_path: Path) -> None:
+    """A line break would add a job output, and a backtick would end the code span."""
+    outputs = _outputs(
+        tmp_path, _pull(), owned="true", files=(_file(".github/a`b\naction=dismiss\r.yml"),)
+    )
+    assert outputs["action"] == "approve"
+    assert _listed(outputs["note"]) == ["`.github/a?b?action=dismiss?.yml`"]
+
+
+@pytest.mark.parametrize("options", [{"rules": ""}, {"files": ()}], ids=["no rules", "no match"])
+def test_the_note_stands_without_its_list(tmp_path: Path, options: dict[str, Any]) -> None:
+    """GitHub's mark decides the note, so a list this matcher cannot fill is only left out."""
+    _, note, _ = _note(tmp_path, _pull(), owned="true", **options)
+    assert ": it changes a path in `CODEOWNERS`. <!--" in note
+
+
+def test_an_ineligible_pull_request_gets_no_list(tmp_path: Path) -> None:
+    pull = _pull(title="docs(run): x")
+    assert _listed(_note(tmp_path, pull, files=(_file("Makefile"),))[1]) == []
+
+
 @pytest.mark.parametrize(
     ("changes", "options"),
     [
@@ -468,7 +580,7 @@ def test_only_the_environment_job_reads_the_key() -> None:
     decide, act = doc["jobs"]["decide"], doc["jobs"]["act"]
     assert "environment" not in decide
     assert "secrets." not in json.dumps(decide)
-    assert decide["permissions"] == {"pull-requests": "read"}
+    assert decide["permissions"] == {"contents": "read", "pull-requests": "read"}
     assert act["environment"] == "auto-approve"
     assert "permissions" not in act
     assert act["if"] == (
