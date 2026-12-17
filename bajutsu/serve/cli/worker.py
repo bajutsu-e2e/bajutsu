@@ -190,10 +190,13 @@ class _TransientFetch(Exception):
 class _RefuseRedirect(HTTPRedirectHandler):
     """Fail a control-plane POST that is answered with a redirect, instead of following it.
 
-    The stdlib handler replays the request headers at the redirect target, so a proxy in front of
-    the server that redirects to another host would be handed the worker's bearer token. Following
-    could not have worked either: the stdlib turns a redirected POST into a bodyless GET, which no
-    worker route answers. The error names the target so the operator can fix `--server-url`.
+    On 301, 302, and 303 the stdlib handler replays the request headers at the redirect target, so
+    a proxy in front of the server that redirects to another host would be handed the worker's
+    bearer token; following could not have worked either, because the stdlib turns a redirected
+    POST into a bodyless GET that no worker route answers. On 307 and 308 the stdlib already
+    refuses a POST, but as an `HTTPError` that `_post_json` hands back as a status, which reads
+    like an answer from the control plane. Refusing here reports all five as the transport error
+    every caller already handles, and names the target so the operator can fix `--server-url`.
     """
 
     def redirect_request(

@@ -31,6 +31,7 @@ from bajutsu.serve.cli.worker import (
     _advertised_capabilities,
     _download_baselines,
     _evidence_files,
+    _get_file,
     _post_json,
     _put_tree_files,
     _upload_evidence,
@@ -94,19 +95,26 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def _server(routes: dict[str, tuple[int, Any]]) -> Iterator[tuple[ThreadingHTTPServer, str]]:
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-    httpd.routes = routes  # type: ignore[attr-defined]
-    httpd.last_request = None  # type: ignore[attr-defined]
+def _serving(httpd: ThreadingHTTPServer) -> Iterator[str]:
     thread = threading.Thread(
         target=httpd.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
     )
     thread.start()
     try:
-        yield httpd, f"http://127.0.0.1:{_port(httpd)}"
+        yield f"http://127.0.0.1:{_port(httpd)}"
     finally:
         httpd.shutdown()
         thread.join()
+        httpd.server_close()
+
+
+@contextmanager
+def _server(routes: dict[str, tuple[int, Any]]) -> Iterator[tuple[ThreadingHTTPServer, str]]:
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    httpd.routes = routes  # type: ignore[attr-defined]
+    httpd.last_request = None  # type: ignore[attr-defined]
+    with _serving(httpd) as base:
+        yield httpd, base
 
 
 # --- _post_json ---------------------------------------------------------------------------------
@@ -167,6 +175,9 @@ class _RecordingHandler(BaseHTTPRequestHandler):
 
 
 class _RedirectHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:  # BaseHTTPRequestHandler's required method name
+        self.do_POST()
+
     def do_POST(self) -> None:  # BaseHTTPRequestHandler's required method name
         self.rfile.read(int(self.headers.get("Content-Length", 0)))
         self.send_response(self.server.redirect_status)  # type: ignore[attr-defined]
@@ -176,20 +187,6 @@ class _RedirectHandler(BaseHTTPRequestHandler):
 
     def log_message(self, *args: Any) -> None:
         pass
-
-
-@contextmanager
-def _serving(httpd: ThreadingHTTPServer) -> Iterator[str]:
-    thread = threading.Thread(
-        target=httpd.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
-    )
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{_port(httpd)}"
-    finally:
-        httpd.shutdown()
-        thread.join()
-        httpd.server_close()
 
 
 @pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
@@ -209,6 +206,22 @@ def test_post_json_refuses_a_redirect_and_keeps_the_token(status: int) -> None:
     assert f"redirect ({status}) to {other_base}/login;" in message
     assert "opaque" not in message
     assert "secret" not in message
+
+
+def test_get_file_still_follows_a_redirect(tmp_path: Path) -> None:
+    """The presigned helpers keep following redirects: an S3-compatible store answers a presigned
+    request with a region or bucket redirect, and they carry no `Authorization` to leak, so the
+    reason `_post_json` refuses does not apply to them."""
+    other = ThreadingHTTPServer(("127.0.0.1", 0), _RecordingHandler)
+    other.seen = []  # type: ignore[attr-defined]
+    front = ThreadingHTTPServer(("127.0.0.1", 0), _RedirectHandler)
+    front.redirect_status = 302  # type: ignore[attr-defined]
+    dest = tmp_path / "part"
+    with _serving(other) as other_base, _serving(front) as front_base:
+        front.redirect_to = f"{other_base}/object?X-Amz-Signature=s"  # type: ignore[attr-defined]
+        _get_file(f"{front_base}/object", dest)
+    assert dest.read_bytes() == b"{}"
+    assert other.seen == [("GET", None)]  # type: ignore[attr-defined]
 
 
 def test_post_json_http_error_non_json_body() -> None:
