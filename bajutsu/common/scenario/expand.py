@@ -57,11 +57,13 @@ class ScopedResolve(Protocol):
 def _interp_steps(steps: list[Step], bindings: dict[str, str]) -> list[Step]:
     """Substitute `bindings` into each step (via a model_dump round-trip) and re-validate.
 
-    Aliases are preserved (by_alias) so the dump re-parses cleanly.
+    Aliases are preserved (by_alias) so the dump re-parses cleanly, and only written fields are
+    dumped: a validator reading `model_fields_set` would take a dumped default for one the author
+    set, and an explicit `null` has to survive.
     """
     out: list[Step] = []
     for st in steps:
-        dumped = st.model_dump(by_alias=True, exclude_none=True)
+        dumped = st.model_dump(by_alias=True, exclude_unset=True)
         out.append(Step.model_validate(interp.interpolate(dumped, bindings)))
     return out
 
@@ -292,7 +294,7 @@ def _step_expander(max_depth: int) -> Callable[..., list[Step]]:  # noqa: C901
                 substituted = _interp_steps(comp.steps, {f"params.{k}": v for k, v in args.items()})
             except ValidationError as e:
                 raise ValueError(f"component {ref!r}: {redacted_errors(e)}") from None
-            dumps = [s.model_dump(by_alias=True, exclude_none=True) for s in substituted]
+            dumps = [s.model_dump(by_alias=True, exclude_unset=True) for s in substituted]
             residual = sorted(t for t in interp.find_tokens(dumps) if t.startswith("params."))
             if residual:
                 raise ValueError(f"component {ref!r} references undeclared params: {residual}")
@@ -442,7 +444,7 @@ def _instantiate_rows(scenario: Scenario, rows: list[dict[str, str]]) -> list[Sc
     # Imported here: the fixture module reaches the loader, which imports this one.
     from bajutsu.common.scenario.fixture_refs import copy_scenario_fixture_state
 
-    base = scenario.model_dump(by_alias=True, exclude_none=True)
+    base = scenario.model_dump(by_alias=True, exclude_unset=True)
     base.pop("data", None)
     base.pop("dataFile", None)
     if scenario.hooks is not None:
