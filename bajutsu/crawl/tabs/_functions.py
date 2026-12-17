@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from bajutsu.common.ai import MessageResponse
 from bajutsu.common.drivers import base
 from bajutsu.common.screenshots import fraction
@@ -74,11 +76,13 @@ def _targets_of(response: MessageResponse, width: int, height: int) -> list[TabT
     for item in tool_use.input.get("tabs") or []:
         if not isinstance(item, dict) or item.get("x") is None or item.get("y") is None:
             continue
+        try:
+            x, y = float(item["x"]), float(item["y"])
+        except (TypeError, ValueError):
+            continue  # a coordinate the model did not write as a number names no tappable point
+        if not (math.isfinite(x) and math.isfinite(y)):
+            continue
         out.append(
-            TabTarget(
-                x=fraction(float(item["x"]), width),
-                y=fraction(float(item["y"]), height),
-                label=str(item.get("label", "")),
-            )
+            TabTarget(x=fraction(x, width), y=fraction(y, height), label=str(item.get("label", "")))
         )
     return out

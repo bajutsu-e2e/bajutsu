@@ -47,10 +47,10 @@ Each turn:
 
 1. Clear a blocking prompt through `alert_guard`. The agent never acts on a stale screen.
 2. Read the tree and decide whether to attach a screenshot (below).
-3. Ask the agent. A `need_screenshot` reply is re-issued once with an image. The loop ignores a second request.
+3. Ask the agent. A `need_screenshot` reply is re-issued once with an image. The loop ignores a second request. The loop repeats a call that raises, once.
 4. Run the batch in order through `execute`. Abort the rest of a batch when `screen_identity` changes.
 5. Append each step that ran to the history.
-6. Stop on `done`, on `max_steps`, or on a stuck pattern. Stop also on a turn with no action, and on a handoff the human cancelled or declined.
+6. Stop on `done`, on `max_steps`, or on a stuck pattern. Stop also on a turn with no action, and on a turn whose call raised twice. A handoff the human cancelled or declined stops the loop too.
 
 Rules:
 
@@ -91,6 +91,7 @@ crawl(driver, reset, *, max_screens=50, max_steps=200, ..., guide, ...)
 
 - `Guide` is `Callable[[Driver, list[Element], GuideContext], list[Action]]`. The core runs with no guide and no model.
 - The model-backed guide is [`ActionProposer`](../../bajutsu/crawl/guide/action_proposer.py). [`ClaudeActionProposer`](../../bajutsu/crawl/guide/claude_action_proposer.py) implements it.
+- [`ai_guide`](../../bajutsu/crawl/guide/_functions.py) repeats a model call that raises, once. When the call raises again, it explores that screen with the deterministic candidates alone. The crawl still writes its map and report.
 
   ```python
   ActionProposer.propose(elements, screenshot, candidates, dismissed) -> Proposal(actions, thought, tokens)

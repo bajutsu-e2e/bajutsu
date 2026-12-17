@@ -300,3 +300,80 @@ def test_output_language_is_folded_into_the_crawl_system_prompt() -> None:
         [el(identifier="a")], None, [], ()
     )
     assert "日本語" in ja.requests[0].system
+
+
+class _FlakyProposer(_FakeProposer):
+    """Raises on its first `failures` calls, then proposes like the scripted fake."""
+
+    def __init__(self, failures: int, actions: list[crawl.Action]) -> None:
+        super().__init__(actions)
+        self._failures = failures
+        self.calls = 0
+
+    def propose(
+        self,
+        elements: list[base.Element],
+        screenshot: bytes | None,
+        candidates: list[crawl.Action],
+        dismissed: tuple[str, ...],
+    ) -> Proposal:
+        self.calls += 1
+        if self.calls <= self._failures:
+            raise RuntimeError("claude -p timed out after 120s")
+        return super().propose(elements, screenshot, candidates, dismissed)
+
+
+def test_ai_guide_asks_once_more_when_the_proposer_raises() -> None:
+    elements = [el(identifier="a", traits=["button"])]
+    proposer = _FlakyProposer(1, [crawl.Action("tap", label="Skip")])
+    actions = ai_guide(proposer)(FakeDriver(screen=elements), elements, _ctx())
+    assert proposer.calls == 2
+    assert actions[0].label == "Skip"
+
+
+def test_ai_guide_explores_deterministically_when_the_proposer_keeps_raising() -> None:
+    # A model failure on one screen costs that screen the model's ideas, never the crawl: the guide
+    # returns the deterministic baseline and says so.
+    elements = [el(identifier="a", traits=["button"]), el(identifier="b", traits=["button"])]
+    proposer = _FlakyProposer(2, [crawl.Action("tap", label="Skip")])
+    said: list[str] = []
+    actions = ai_guide(proposer, report=said.append)(FakeDriver(screen=elements), elements, _ctx())
+    assert proposer.calls == 2
+    assert {a.target for a in actions} == {"a", "b"}
+    assert any("exploring this screen without it" in line for line in said)
+
+
+def test_ai_guide_keeps_going_when_the_tab_locator_keeps_raising() -> None:
+    class _Broken:
+        calls = 0
+
+        def locate(self, screenshot_png: bytes) -> list[crawl_tabs.TabTarget]:
+            self.calls += 1
+            raise RuntimeError("model call failed")
+
+    bar = [el(label="Tab Bar", traits=["group"]), el(identifier="home.start", traits=["button"])]
+    locator = _Broken()
+    actions = ai_guide(_FakeProposer([]), tab_locator=locator)(ShotDriver(screen=bar), bar, _ctx())
+    assert locator.calls == 2
+    assert [a.target for a in actions] == ["home.start"]
+
+
+def test_a_crawl_finishes_when_the_guides_model_raises_on_every_screen() -> None:
+    # End to end through the engine: the map comes back, so the CLI still writes its report.
+    home = [el(identifier="go", traits=["button"])]
+    detail = [el(identifier="detail.title", traits=["staticText"])]
+
+    def react(d: FakeDriver, action: str, arg: object) -> None:
+        if action == "tap" and isinstance(arg, dict) and arg.get("id") == "go":
+            d.screen = list(detail)
+
+    def reset(d: base.Driver) -> None:
+        assert isinstance(d, FakeDriver)
+        d.screen = list(home)
+
+    proposer = _FlakyProposer(99, [])
+    result = crawl.crawl(
+        FakeDriver(screen=list(home), react=react), reset, guide=ai_guide(proposer)
+    )
+    assert len(result.nodes) == 2
+    assert result.stop_reason == "completed"

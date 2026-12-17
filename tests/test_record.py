@@ -5,8 +5,9 @@ from __future__ import annotations
 from typing import Literal
 
 import pytest
-from conftest import ShotDriver
+from conftest import FakeBackend, FakeBlock, ShotDriver
 
+from bajutsu.common.agents.claude import ClaudeAgent
 from bajutsu.common.agents.protocols import Observation, Proposal
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.elements import shows_app_ui
@@ -1884,3 +1885,95 @@ def test_record_batch_announces_and_advances_plan_cursor_past_executed_steps() -
     assert "📦 batch — 3 actions from one observation" in joined  # (B) the batch is announced
     assert "next — plan 5/5: confirm" in joined  # (A) advanced past the 3 batched steps (2→4)
     assert "next — plan 3/" not in joined  # and not left naming a step the batch already did
+
+
+class _ScriptedTurns:
+    """Plays one scripted outcome per call: a proposal to return, or an error to raise."""
+
+    def __init__(self, turns: list[Proposal | Exception]) -> None:
+        self._turns = turns
+        self.calls = 0
+
+    def next_action(self, observation: Observation) -> Proposal:
+        turn = self._turns[self.calls]
+        self.calls += 1
+        if isinstance(turn, Exception):
+            raise turn
+        return turn
+
+    def plan(self, goal: str) -> list[str]:
+        return []
+
+
+def test_record_asks_once_more_when_a_turn_raises() -> None:
+    # One bad turn (a transport error, a tool call that builds no step) does not end the recording.
+    driver = FakeDriver([_el("a", "A")])
+    tap = Step.model_validate({"tap": {"id": "a"}})
+    agent = _ScriptedTurns(
+        [
+            RuntimeError("claude -p timed out after 120s"),
+            Proposal(steps=[tap], done=True, expect=_VERIFIED),
+        ]
+    )
+    messages: list[str] = []
+    scenario = record(driver, "x", agent, report=messages.append)
+    assert agent.calls == 2
+    assert scenario.steps == [tap]
+    assert any("asking once more" in m for m in messages)
+
+
+def test_record_stops_as_incomplete_when_a_turn_raises_twice() -> None:
+    # The second failure ends the recording the way every other unfinished stop does: the steps
+    # that ran travel on the exception and no traceback escapes. A validation error quotes the
+    # arguments it rejected, so a declared secret in it is masked.
+    driver = FakeDriver([_el("a", "A")])
+    agent = _ScriptedTurns(
+        [
+            Proposal(steps=[Step.model_validate({"tap": {"id": "a"}})]),
+            ValueError("first"),
+            ValueError("bad\n  text 'hunter2'"),
+        ]
+    )
+    messages: list[str] = []
+    with pytest.raises(RecordingIncomplete) as stopped:
+        record(
+            driver,
+            "x",
+            agent,
+            report=messages.append,
+            secret_tokens=[("hunter2", "${secrets.PW}")],
+        )
+    assert agent.calls == 3  # the first turn, then the failed turn asked twice
+    assert len(stopped.value.steps) == 1
+    assert stopped.value.reason == (
+        "the agent's reply could not be used (ValueError: bad text '${secrets.PW}')"
+    )
+    assert not any("hunter2" in m for m in messages)
+
+
+def test_record_survives_tool_arguments_that_build_no_step() -> None:
+    # Through the real agent: a `tap` with no id, label, value, or traits raises while the reply is
+    # mapped to a step. Both attempts get the same reply, so the recording stops as incomplete.
+    backend = FakeBackend(FakeBlock("tap", {"reason": "open it"}))
+    with pytest.raises(RecordingIncomplete, match="target needs an id") as stopped:
+        record(FakeDriver([_el("a", "A")]), "x", ClaudeAgent(backend=backend))
+    assert len(backend.requests) == 3  # the up-front plan, then the turn asked twice
+    assert stopped.value.steps == []
+
+
+def test_record_masks_a_secret_the_length_cut_would_split() -> None:
+    # The stop reason is cut to a bounded length. Cutting first would leave the head of a secret
+    # that straddles the limit, which no mask recognizes any more.
+    error = ValueError("x" * 195 + " 'hunter2'")
+    agent = _ScriptedTurns([error, error])
+    messages: list[str] = []
+    with pytest.raises(RecordingIncomplete) as stopped:
+        record(
+            FakeDriver([_el("a", "A")]),
+            "x",
+            agent,
+            report=messages.append,
+            secret_tokens=[("hunter2", "${secrets.PW}")],
+        )
+    assert "hu" not in stopped.value.reason
+    assert not any("hu" in m for m in messages)

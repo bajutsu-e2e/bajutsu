@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -21,6 +22,30 @@ from .proposal import Proposal
 # Receives the AI's reasoning as it explores, so a watcher (the crawl log / the web UI) can see
 # what the model is thinking and which operations it chose.
 Report = Callable[[str], None]
+
+_logger = logging.getLogger(__name__)
+
+
+def _model_call[T](what: str, call: Callable[[], T], fallback: T, report: Report | None) -> T:
+    """`call()`, asked once more when it raises, and `fallback` when it raises again.
+
+    A model call fails in ways the crawl cannot name (a transport error, a CLI timeout, a reply
+    that parses to nothing usable). Escaping the guide, one such failure ends the whole crawl
+    before its report, repros, and flows are written, so a screen whose call keeps failing is
+    explored without the model's help instead.
+    """
+    for attempt in (1, 2):
+        try:
+            return call()
+        except Exception as exc:  # noqa: BLE001  # one screen's model failure must not discard the crawl
+            _logger.warning("crawl guide: %s failed (attempt %d of 2): %s", what, attempt, exc)
+            if report is not None:
+                report(
+                    f"⚠️  {what} failed; asking once more"
+                    if attempt == 1
+                    else f"⚠️  {what} failed again; exploring this screen without it"
+                )
+    return fallback
 
 
 def ai_guide(
@@ -54,7 +79,12 @@ def ai_guide(
             report(f"🛡️  factoring in a just-dismissed OS prompt: {', '.join(context.dismissed)}")
         if report is not None:
             report("🤖 asking Claude to choose the next operations (this waits on the model)…")
-        proposal = proposer.propose(elements, shot, candidates, context.dismissed)
+        proposal = _model_call(
+            "the model's proposal",
+            lambda: proposer.propose(elements, shot, candidates, context.dismissed),
+            Proposal(),
+            report,
+        )
         if report is not None:
             spent = f" · {proposal.tokens:,} tokens" if proposal.tokens else ""
             report(f"🤖 Claude proposed {len(proposal.actions)} operation(s){spent}")
@@ -80,7 +110,10 @@ def _locate_tabs(
         return []
     if report is not None:
         report("👁️  tab bar not addressable in the tree — asking Claude to locate tabs by vision…")
-    targets = tab_locator.locate(shot)
+    no_tabs: list[crawl_tabs.TabTarget] = []
+    targets = _model_call(
+        "locating the tabs by vision", lambda: tab_locator.locate(shot), no_tabs, report
+    )
     actions = [crawl.Action("tap_point", label=t.label, point=(t.x, t.y)) for t in targets]
     if report is not None and actions:
         named = ", ".join(t.label or f"({t.x:.2f},{t.y:.2f})" for t in targets)
