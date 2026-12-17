@@ -826,3 +826,70 @@ def test_a_backend_for_another_platform_is_still_refused(tmp_path: Path) -> None
     r = invoke(CliRunner(), app, argv)
     assert r.exit_code == 2
     assert "--backend 'ios' does not match the target's platform 'android'" in r.output
+
+
+# --- the `--browsers` matrix closes each pass's pool the same way --------------------------------
+
+
+def _matrix_argv(tmp_path: Path) -> list[str]:
+    scenario = tmp_path / "s.yaml"
+    scenario.write_text("scenarios:\n  - name: s\n    steps: []\n", encoding="utf-8")
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        "targets:\n  site: { platform: web, subject: { url: 'http://localhost:1/' } }\n",
+        encoding="utf-8",
+    )
+    return [
+        "run",
+        "--config",
+        str(cfg),
+        "--target",
+        "site",
+        "--scenario",
+        str(scenario),
+        "--browsers",
+        "chromium,firefox",
+        "--runs-dir",
+        str(tmp_path / "runs"),
+    ]
+
+
+def _stub_pool_with_a_teardown_defect(monkeypatch: pytest.MonkeyPatch) -> None:
+    def shutdown() -> None:
+        raise RuntimeError("stashed teardown defect")
+
+    def lease_unused(eff: Effective, s: Scenario) -> Lease:
+        raise AssertionError("the stubbed run_all never leases")
+
+    monkeypatch.setattr("bajutsu.run.cli.device_pool", lambda *a, **kw: (lease_unused, shutdown))
+
+
+def test_a_matrix_pass_teardown_defect_never_masks_the_pass_device_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Issue #3037: the pass's own `DeviceError` must still reach `_dispatch` (its message, exit 2),
+    # with the pool's stashed teardown defect reported as a warning rather than replacing it.
+    from bajutsu.common.devices import errors as device_errors
+
+    def run_all(*args: object, **kwargs: object) -> list[object]:
+        raise device_errors.DeviceError("the browser never came up")
+
+    _stub_pool_with_a_teardown_defect(monkeypatch)
+    monkeypatch.setattr("bajutsu.run.cli.run_all", run_all)
+    r = invoke(CliRunner(), app, _matrix_argv(tmp_path))
+    assert r.exit_code == 2, r.output
+    assert "the browser never came up" in r.output
+    assert "warning: device pool teardown failed (stashed teardown defect)" in r.output
+    assert not isinstance(r.exception, RuntimeError)
+
+
+def test_a_matrix_pass_teardown_defect_still_surfaces_when_the_pass_succeeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The warning downgrade is only for an exception already in flight: a clean pass still lets
+    # the defect reach the operator (BE-0342).
+    _stub_pool_with_a_teardown_defect(monkeypatch)
+    monkeypatch.setattr("bajutsu.run.cli.run_all", lambda *a, **kw: [])
+    r = invoke(CliRunner(), app, _matrix_argv(tmp_path))
+    assert isinstance(r.exception, RuntimeError)
+    assert "stashed teardown defect" in str(r.exception)
