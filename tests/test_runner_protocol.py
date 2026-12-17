@@ -57,7 +57,9 @@ def _number(path: Path, pattern: str) -> int:
 
 
 def test_the_ios_numbers_agree() -> None:
-    swift = _number(_RUNNER_SOURCES / "RunnerProtocol.swift", r"static let version = (\d+)")
+    swift = _number(
+        _RUNNER_SOURCES / "RunnerProtocol.swift", r"static let version(?:: Int)? = (\d+)"
+    )
     assert swift == IOS_RUNNER_PROTOCOL
 
 

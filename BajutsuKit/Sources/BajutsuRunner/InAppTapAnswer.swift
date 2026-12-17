@@ -8,6 +8,7 @@ import Foundation
 /// dispatch check, and the tap sent again flipped a toggle back. So a tap handed over counts as
 /// delivered whatever follows, as one that crashes the app always has.
 public struct InAppTapAnswer: Equatable, Sendable {
+    /// What the runner takes the tap to have done.
     public let delivery: TapDelivery
     /// What the runner logs about the answer; nil for a plain `ok` or `out`.
     public let note: String?
@@ -18,40 +19,49 @@ public struct InAppTapAnswer: Equatable, Sendable {
     /// said `sent` first, *peerClosed* whether its end of the channel closed, and *appRunning*
     /// whether it runs in the foreground, asked only when nothing was written.
     public static func read(
-        reply: String?, requestSent: Bool, handedOver: Bool, peerClosed: Bool, appRunning: () -> Bool
-    ) -> InAppTapAnswer {
-        if reply == "ok" { return InAppTapAnswer(delivery: .delivered, note: nil) }
+        reply: String?,
+        requestSent: Bool,
+        handedOver: Bool,
+        peerClosed: Bool,
+        appRunning: () -> Bool
+    ) -> Self {
+        if reply == "ok" {
+            return Self(delivery: .delivered, note: nil)
+        }
         // The lift is in UIKit's queue but the app did not see UIKit take it, so nothing orders the
         // caller's next read after the touch. The run's log is the one place that shows it.
         if reply == "ok unconfirmed" {
-            return InAppTapAnswer(
+            return Self(
                 delivery: .delivered,
                 note: "the app did not see UIKit dispatch the tap's lift within its wait; "
-                    + "a read right after this tap can see the screen from before it")
+                    + "a read right after this tap can see the screen from before it"
+            )
         }
         if reply == "ok unwaited" {
-            return InAppTapAnswer(
+            return Self(
                 delivery: .delivered,
                 note: "the app no longer waits for UIKit to dispatch a lift, since its earlier waits ended "
-                    + "unconfirmed; a read right after this tap can see the screen from before it")
+                    + "unconfirmed; a read right after this tap can see the screen from before it"
+            )
         }
         if let reply, reply.hasPrefix("out ") {
-            return InAppTapAnswer(delivery: .outOfReach(String(reply.dropFirst(4))), note: nil)
+            return Self(delivery: .outOfReach(String(reply.dropFirst("out ".count))), note: nil)
         }
         if handedOver {
             // A closed channel after the hand-over is the app's process ending: the touch crashed it,
             // as a tap on a crashing control does under `public`, whose tap has returned by then.
-            let after = reply.map { "answered \"\($0)\"" } ?? (peerClosed ? "stopped" : "sent no answer")
-            return InAppTapAnswer(
+            let after: String = reply.map { "answered \"\($0)\"" } ?? (peerClosed ? "stopped" : "sent no answer")
+            return Self(
                 delivery: .delivered,
-                note: "the app \(after) after the tap's last lift went to UIKit's queue; counted as delivered")
+                note: "the app \(after) after the tap's last lift went to UIKit's queue; counted as delivered"
+            )
         }
         if reply == nil, !requestSent, !appRunning() {
             // Nothing was written: the app is gone from the foreground (crashed, terminated), and
             // what a tap does then is XCUITest's to say, as under `public`.
-            return InAppTapAnswer(delivery: .outOfReach("the app is not running in the foreground"), note: nil)
+            return Self(delivery: .outOfReach("the app is not running in the foreground"), note: nil)
         }
-        let reason = "the app answered the tap with \(reply.map { "\"\($0)\"" } ?? "nothing")"
-        return InAppTapAnswer(delivery: .failed(reason), note: reason)
+        let reason: String = "the app answered the tap with \(reply.map { "\"\($0)\"" } ?? "nothing")"
+        return Self(delivery: .failed(reason), note: reason)
     }
 }

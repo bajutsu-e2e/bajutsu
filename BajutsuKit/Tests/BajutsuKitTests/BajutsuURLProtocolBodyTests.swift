@@ -5,7 +5,7 @@ import XCTest
 
 /// The forwarded request must carry the app's body unchanged: an intercepted POST whose body went
 /// missing reached the server empty and failed.
-final class BajutsuURLProtocolBodyTests: XCTestCase {
+internal final class BajutsuURLProtocolBodyTests: XCTestCase {
     private let payload = Data(#"{"user":"alice","token":"t"}"#.utf8)
 
     private func post() -> NSMutableURLRequest {
@@ -15,25 +15,25 @@ final class BajutsuURLProtocolBodyTests: XCTestCase {
         return req
     }
 
-    func testStreamBodyIsForwardedAndCaptured() throws {
-        let req = post()
-        req.httpBodyStream = InputStream(data: payload)
+    internal func testStreamBodyIsForwardedAndCaptured() throws {
+        let req: NSMutableURLRequest = self.post()
+        req.httpBodyStream = InputStream(data: self.payload)
         let (forwarded, captured) = try XCTUnwrap(BajutsuURLProtocol.forwardedRequest(for: req as URLRequest))
-        XCTAssertEqual(captured, payload)
-        XCTAssertEqual(forwarded.httpBody, payload)
+        XCTAssertEqual(captured, self.payload)
+        XCTAssertEqual(forwarded.httpBody, self.payload)
         XCTAssertEqual(forwarded.httpMethod, "POST")
         XCTAssertEqual(forwarded.value(forHTTPHeaderField: "Content-Type"), "application/json")
     }
 
-    func testDataBodyIsForwardedUntouched() throws {
-        let req = post()
-        req.httpBody = payload
+    internal func testDataBodyIsForwardedUntouched() throws {
+        let req: NSMutableURLRequest = self.post()
+        req.httpBody = self.payload
         let (forwarded, captured) = try XCTUnwrap(BajutsuURLProtocol.forwardedRequest(for: req as URLRequest))
-        XCTAssertEqual(captured, payload)
-        XCTAssertEqual(forwarded.httpBody, payload)
+        XCTAssertEqual(captured, self.payload)
+        XCTAssertEqual(forwarded.httpBody, self.payload)
     }
 
-    func testBodylessRequestStaysBodyless() throws {
+    internal func testBodylessRequestStaysBodyless() throws {
         let req = NSMutableURLRequest(url: URL(string: "https://example.com/users")!)
         let (forwarded, captured) = try XCTUnwrap(BajutsuURLProtocol.forwardedRequest(for: req as URLRequest))
         XCTAssertNil(captured)
@@ -41,12 +41,16 @@ final class BajutsuURLProtocolBodyTests: XCTestCase {
         XCTAssertNil(forwarded.httpBodyStream)
     }
 
-    func testForwardedRequestIsMarkedHandled() throws {
-        let req = post()
-        req.httpBodyStream = InputStream(data: payload)
+    internal func testForwardedRequestIsMarkedHandled() throws {
+        let req: NSMutableURLRequest = self.post()
+        req.httpBodyStream = InputStream(data: self.payload)
         let (forwarded, _) = try XCTUnwrap(BajutsuURLProtocol.forwardedRequest(for: req as URLRequest))
         // The unmarked request is interceptable, so the `false` below can only come from the marker.
         XCTAssertTrue(BajutsuURLProtocol.canInit(with: req as URLRequest))
         XCTAssertFalse(BajutsuURLProtocol.canInit(with: forwarded))
+    }
+
+    deinit {
+        // XCTest requires no teardown of the instance itself.
     }
 }

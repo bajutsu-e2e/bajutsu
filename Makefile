@@ -1,4 +1,4 @@
-.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests typecheck-ty \
+.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze typecheck typecheck-tests typecheck-ty \
         lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors coverage-floors-new lint-maestro-compat maestro-compat \
@@ -100,7 +100,7 @@ preflight:
 
 # Shell scripts the gate lints. The git hooks have no .sh suffix, so they're listed explicitly, as
 # are the hook drop-ins under .bagu/hooks/.
-SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg .bagu/hooks/prepare-commit-msg.d/10-roadmap-refs.sh scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/install-lint-tools.sh scripts/lint_secrets.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
+SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg .bagu/hooks/prepare-commit-msg.d/10-roadmap-refs.sh scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/install-lint-tools.sh scripts/lint_secrets.sh scripts/lint_swift.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
 
 # Modules whose public surface has migrated to the Google-style docstring standard (BE-0065),
 # enforced by `lint-docstrings`. This list GROWS module-by-module as more migrate; keep it the
@@ -123,14 +123,6 @@ unexport PYTHONDONTWRITEBYTECODE
 # and CI's job summary (scripts/coverage_summary.py).
 test:
 	uv run pytest -q --cov=bajutsu --cov=.github/actions/post-evidence --cov-report=term-missing:skip-covered --cov-report=json:coverage.json
-
-# The whole-tree roadmap date test (`roadmap_dates` marker) is excluded from `test`/the gate: it
-# git-logs every roadmap item twice, so its runtime grows with the tree and once dominated the whole
-# suite. The date logic is covered fast by the mocked `test_git_dates_*` cases that DO run on every
-# gate; this end-to-end pass can only regress when scripts/build_roadmap_index.py changes, so run it
-# by hand after editing that loader. NOT part of `check` by design (same reasoning as `docs`).
-test-roadmap-dates:
-	uv run pytest tests/test_roadmap_index.py -m roadmap_dates -n0
 
 lint:
 	uv run ruff check .
@@ -160,9 +152,20 @@ lint-imports:
 # Apply the formatter; `format-check` (in the gate) only verifies, never rewrites.
 format:
 	uv run ruff format .
+	@scripts/lint_swift.sh --fix
 
 format-check:
 	uv run ruff format --check .
+
+# SwiftLint and swift-format over BajutsuKit, every rule on. Skips off macOS, where
+# .github/workflows/swift.yml runs it (scripts/lint_swift.sh).
+lint-swift:
+	@scripts/lint_swift.sh
+
+# SwiftLint's analyzer rules. They need clean builds, so they stay out of `check`; the Swift
+# workflow runs them.
+lint-swift-analyze:
+	@scripts/lint_swift.sh analyze
 
 # BE-0388: `tests/` runs under the same strict mypy as the rest, with one setting relaxed for the
 # pattern a pytest suite conventionally uses — a bare `def test_x():` carries no return annotation,
@@ -180,7 +183,7 @@ format-check:
 # `bajutsu/` too, which `tests` imports. Nesting the second cache under `.mypy_cache/` keeps
 # `.gitignore` as is.
 typecheck:
-	uv run mypy bajutsu demos scripts .github/actions/post-evidence/post_evidence.py
+	uv run mypy bajutsu demos scripts .github/actions/post-evidence/post_evidence.py .github/actions/post-evidence/pr_artifact.py
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs tests
 	$(MAKE) typecheck-ty
 
@@ -455,7 +458,7 @@ coverage-floors-new: test
 # predicts "green in CI". The uv-native checks run identically everywhere; actionlint and gitleaks
 # are the exceptions — CI installs each one, and locally `make lint-tools` does. Both steps fail
 # when the tool is absent (see lint-actions / lint-secrets above).
-check: hooks lint-tools format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-proposals lint-be-refs lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
+check: hooks lint-tools format-check lint lint-swift lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-proposals lint-be-refs lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
 
 # Generated API reference (BE-0065). Deliberately NOT in `check`: like on-device E2E, the
 # reference build is a separate, heavier path (it pulls the `docs` extra) and must not slow the

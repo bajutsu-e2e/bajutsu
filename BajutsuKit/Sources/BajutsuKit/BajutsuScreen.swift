@@ -1,6 +1,7 @@
 import Foundation
+
 #if canImport(UIKit)
-import UIKit
+    import UIKit
 #endif
 
 /// In-app screen-transition observation for bajutsu (BE-0310).
@@ -31,60 +32,73 @@ import UIKit
 /// is present, and it hooks a framework lifecycle method — no app screen code is ever touched, so
 /// the signal stays app-agnostic.
 public enum BajutsuScreen {
-    private static var installed = false
-    private static var seq = 0
+    private static var installed: Bool = false
+    private static var seq: Int = 0
 
-    /// Install the appearance hook if `BAJUTSU_COLLECTOR` is set. Called from
-    /// `BajutsuNet.startIfEnabled()`, after it has parsed the collector URL/token — reads those
+    /// Install the appearance hook if `BAJUTSU_COLLECTOR` is set.
+    ///
+    /// Called from `BajutsuNet.startIfEnabled()`, after it has parsed the collector URL/token — reads those
     /// directly rather than re-parsing the launch environment itself.
-    static func startIfEnabled() {
+    internal static func startIfEnabled() {
         #if canImport(UIKit)
-        guard !installed else { return }  // idempotent — a relaunch in-process calls this once
-        guard BajutsuNet.resolution.isExpected else { return }
-        installed = true
-        UIViewController.bajutsu_installAppearanceHook()
+            // Idempotent — a relaunch in-process calls this once.
+            guard !installed else {
+                return
+            }
+            guard BajutsuNet.resolution.isExpected else {
+                return
+            }
+            installed = true
+            UIViewController.bajutsuInstallAppearanceHook()
         #endif
     }
 
     #if canImport(UIKit)
-    static func report() {
-        guard BajutsuNet.resolution.isExpected else { return }
-        seq += 1
-        // Surface the transition to the host app's UI (same data POSTed below). `kind` stays
-        // "screenChanged" — the semantic event, and the wire contract the Python collector reads —
-        // even though the mechanism is a `viewDidAppear` hook rather than the accessibility
-        // notification the proposal first named.
-        BajutsuScreenTransitionStore.shared.record(
-            BajutsuScreenTransition(kind: "screenChanged", seq: seq)
-        )
-        let payload: [String: Any] = [
-            "kind": "screenChanged",
-            "timestamp": ProcessInfo.processInfo.systemUptime,
-        ]
-        // Through the resolution, so a transition made before a real device's collector is found
-        // waits with the exchanges instead of being lost.
-        BajutsuNet.resolution.send(payload, path: "transitions")
-    }
+        internal static func report() {
+            guard BajutsuNet.resolution.isExpected else {
+                return
+            }
+            seq += 1
+            // Surface the transition to the host app's UI (same data POSTed below). `kind` stays
+            // "screenChanged" — the semantic event, and the wire contract the Python collector reads —
+            // even though the mechanism is a `viewDidAppear` hook rather than the accessibility
+            // notification the proposal first named.
+            BajutsuScreenTransitionStore.shared.record(
+                BajutsuScreenTransition(kind: "screenChanged", seq: seq)
+            )
+            let payload: [String: Any] = [
+                "kind": "screenChanged",
+                "timestamp": ProcessInfo.processInfo.systemUptime,
+            ]
+            // Through the resolution, so a transition made before a real device's collector is found
+            // waits with the exchanges instead of being lost.
+            BajutsuNet.resolution.send(payload, path: "transitions")
+        }
     #endif
 }
 
 #if canImport(UIKit)
-extension UIViewController {
-    /// Swizzle `viewDidAppear(_:)` so every completed controller appearance reports a transition,
-    /// mirroring the `method_exchangeImplementations` idiom `BajutsuURLProtocol` already uses. Called
-    /// once (guarded by `BajutsuScreen.installed`); a second call would swap the implementations back.
-    static func bajutsu_installAppearanceHook() {
-        guard
-            let original = class_getInstanceMethod(self, #selector(UIViewController.viewDidAppear(_:))),
-            let replacement = class_getInstanceMethod(self, #selector(UIViewController.bajutsu_viewDidAppear(_:)))
-        else { return }
-        method_exchangeImplementations(original, replacement)
-    }
+    extension UIViewController {
+        /// Swizzle `viewDidAppear(_:)` so every completed controller appearance reports a transition,
+        /// mirroring the `method_exchangeImplementations` idiom `BajutsuURLProtocol` already uses.
+        ///
+        /// Called once (guarded by `BajutsuScreen.installed`); a second call would swap the implementations
+        /// back.
+        internal static func bajutsuInstallAppearanceHook() {
+            guard
+                let original = class_getInstanceMethod(self, #selector(Self.viewDidAppear(_:))),
+                let replacement = class_getInstanceMethod(self, #selector(Self.bajutsuViewDidAppear(_:)))
+            else {
+                return
+            }
+            method_exchangeImplementations(original, replacement)
+        }
 
-    @objc fileprivate func bajutsu_viewDidAppear(_ animated: Bool) {
-        // After the swizzle this calls the original `viewDidAppear`, then reports the appearance.
-        self.bajutsu_viewDidAppear(animated)
-        BajutsuScreen.report()
+        @objc
+        internal func bajutsuViewDidAppear(_ animated: Bool) {
+            // After the swizzle this calls the original `viewDidAppear`, then reports the appearance.
+            self.bajutsuViewDidAppear(animated)
+            BajutsuScreen.report()
+        }
     }
-}
 #endif

@@ -1,6 +1,7 @@
 import Foundation
+
 #if canImport(os)
-import os
+    import os
 #endif
 
 /// Brackets every touch the runner synthesizes with unified-log markers, so the host can tell a
@@ -15,24 +16,45 @@ import os
 /// drawn once at startup, keeps a respawned runner's ids from colliding with its predecessor's in
 /// the same device session's stream.
 public final class SynthesisLedger: @unchecked Sendable {
+    /// The process-wide ledger.
     public static let shared = SynthesisLedger()
 
     /// The unified-log subsystem and category the markers go to, which the host's `log stream`
     /// predicate selects.
-    public static let subsystem = "bajutsu.runner"
-    public static let category = "synthesis"
+    public static let subsystem: String = "bajutsu.runner"
 
+    /// The unified-log category of the markers.
+    public static let category: String = "synthesis"
+
+    /// Writes a marker at `.notice`, not `.debug`.
+    ///
+    /// A notice is persisted, so the markers survive into a later
+    /// `log show` extract (the CI diagnostics) as well as a live `log stream`. Public, because the
+    /// unified log redacts an interpolated string by default and the host must read the id.
+    private static let unifiedLog: @Sendable (String) -> Void = {
+        #if canImport(os)
+            let logger = Logger(subsystem: subsystem, category: category)
+            return { message in logger.notice("\(message, privacy: .public)") }
+        #else
+            return { _ in
+                // Without `os` there is no unified log to write to.
+            }
+        #endif
+    }()
+
+    /// The per-process prefix of every marker id.
     public let nonce: String
 
     private let lock = NSLock()
     private let sink: @Sendable (String) -> Void
-    private var _counter = 0
-    private var _lastActuation: String?
+    private var counter: Int = 0
+    private var lastActuation: String?
     /// Windows whose touch has begun and not yet returned, innermost last.
-    private var _open: [String] = []
+    private var openWindows: [String] = []
 
     /// *nonce* and *sink* are injectable so the markers can be asserted without a unified log; the
     /// runner draws a random nonce and writes to `os_log`.
+    @preconcurrency
     public init(
         nonce: String = String(format: "%08x", UInt32.random(in: .min ... .max)),
         sink: (@Sendable (String) -> Void)? = nil
@@ -41,11 +63,13 @@ public final class SynthesisLedger: @unchecked Sendable {
         self.sink = sink ?? Self.unifiedLog
     }
 
-    /// Marks that the runner has begun serving. The host waits for this marker to prove its log
+    /// Marks that the runner has begun serving.
+    ///
+    /// The host waits for this marker to prove its log
     /// stream sees the runner at all, so a dead stream fails the run instead of leaving every touch
     /// unverified.
     public func announceServing() {
-        sink("bajutsu.synthesis serving \(nonce)")
+        self.sink("bajutsu.synthesis serving \(self.nonce)")
     }
 
     /// Runs *touch*, one touch synthesis, between a begin and an end marker, and returns the id it
@@ -61,28 +85,28 @@ public final class SynthesisLedger: @unchecked Sendable {
     /// the host needs one to know no drop line for the window is still in flight.
     @discardableResult
     public func mark<T>(actuation: Bool = true, _ touch: () throws -> T) rethrows -> (value: T, id: String) {
-        let id = nextID()
-        lock.lock()
-        _open.append(id)
-        lock.unlock()
-        sink("bajutsu.synthesis begin \(id)")
+        let id: String = self.nextID()
+        self.lock.lock()
+        self.openWindows.append(id)
+        self.lock.unlock()
+        self.sink("bajutsu.synthesis begin \(id)")
         let value: T
         do {
             value = try touch()
         } catch {
             // A Swift throw unwinds past the end marker too, and no `caught` boundary sees it.
-            lock.lock()
-            _open.removeAll { $0 == id }
-            lock.unlock()
-            sink("bajutsu.synthesis abort \(id)")
+            self.lock.lock()
+            self.openWindows.removeAll { $0 == id }
+            self.lock.unlock()
+            self.sink("bajutsu.synthesis abort \(id)")
             throw error
         }
-        sink("bajutsu.synthesis end \(id)")
-        sink("bajutsu.synthesis fence \(id)")
-        lock.lock()
-        _open.removeAll { $0 == id }
-        if actuation { _lastActuation = id }
-        lock.unlock()
+        self.sink("bajutsu.synthesis end \(id)")
+        self.sink("bajutsu.synthesis fence \(id)")
+        self.lock.lock()
+        self.openWindows.removeAll { $0 == id }
+        if actuation { self.lastActuation = id }
+        self.lock.unlock()
         return (value, id)
     }
 
@@ -94,19 +118,19 @@ public final class SynthesisLedger: @unchecked Sendable {
     /// read collecting its own press inside a request that is collecting another leaves the outer
     /// collection as it found it.
     public func collect<T>(_ work: () throws -> T) rethrows -> (value: T, synthesisId: String?) {
-        lock.lock()
-        let outer = _lastActuation
-        _lastActuation = nil
-        lock.unlock()
+        self.lock.lock()
+        let outer: String? = self.lastActuation
+        self.lastActuation = nil
+        self.lock.unlock()
         defer {
-            lock.lock()
-            _lastActuation = outer
-            lock.unlock()
+            self.lock.lock()
+            self.lastActuation = outer
+            self.lock.unlock()
         }
-        let value = try work()
-        lock.lock()
-        let id = _lastActuation
-        lock.unlock()
+        let value: T = try work()
+        self.lock.lock()
+        let id: String? = self.lastActuation
+        self.lock.unlock()
         return (value, id)
     }
 
@@ -117,29 +141,21 @@ public final class SynthesisLedger: @unchecked Sendable {
     /// handler that catches the raise calls this instead, so the stream never holds a window left
     /// open for good, which the host could otherwise read as swallowing every later drop line.
     public func abandonOpenWindows() {
-        lock.lock()
-        let open = _open
-        _open = []
-        lock.unlock()
-        for id in open.reversed() { sink("bajutsu.synthesis abort \(id)") }
+        self.lock.lock()
+        let open: [String] = self.openWindows
+        self.openWindows = []
+        self.lock.unlock()
+        for id in open.reversed() { self.sink("bajutsu.synthesis abort \(id)") }
     }
 
     private func nextID() -> String {
-        lock.lock()
-        defer { lock.unlock() }
-        _counter += 1
-        return "\(nonce)/\(_counter)"
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.counter += 1
+        return "\(self.nonce)/\(self.counter)"
     }
 
-    /// `.notice`, not `.debug`: a notice is persisted, so the markers survive into a later
-    /// `log show` extract (the CI diagnostics) as well as a live `log stream`. Public, because the
-    /// unified log redacts an interpolated string by default and the host must read the id.
-    private static let unifiedLog: @Sendable (String) -> Void = {
-        #if canImport(os)
-        let logger = Logger(subsystem: subsystem, category: category)
-        return { message in logger.notice("\(message, privacy: .public)") }
-        #else
-        return { _ in }
-        #endif
-    }()
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
+    }
 }

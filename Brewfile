@@ -11,3 +11,7 @@ brew "gitleaks"
 
 # actionlint lints .github/workflows; `make lint-actions` fails without it.
 brew "actionlint"
+
+# SwiftLint checks BajutsuKit; `make lint-swift` fails on macOS without it. swift-format needs no
+# entry: it ships inside Xcode.
+brew "swiftlint"

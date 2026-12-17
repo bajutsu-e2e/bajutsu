@@ -23,6 +23,10 @@ _RUN_DIRECTLY = {
     "lint-coverage-floors": "scripts/coverage_floors.py",
 }
 
+# Steps another workflow runs, because the `check` job's Linux runner cannot: the target skips off
+# macOS, so listing it in `ci.yml` would check nothing.
+_RUN_ELSEWHERE = {"lint-swift": ("swift.yml", "lint")}
+
 # Steps that prepare a developer's machine and check nothing about the change.
 _LOCAL_ONLY = {"hooks", "lint-tools"}
 
@@ -52,13 +56,19 @@ def test_ci_runs_every_step_of_the_gate() -> None:
     made = {target for run in runs for target in re.findall(r"\bmake ([a-z][a-z0-9-]*)", run)}
     missing = []
     for step in _gate_steps():
-        if step in _LOCAL_ONLY:
+        if step in _LOCAL_ONLY or step in _RUN_ELSEWHERE:
             continue
         direct = _RUN_DIRECTLY.get(step)
         ran = any(direct in run for run in runs) if direct else step in made
         if not ran:
             missing.append(step)
     assert not missing, f"`make check` steps the CI `check` job never runs: {missing}"
+
+
+def test_a_step_run_elsewhere_is_enforced_there() -> None:
+    for step, (name, job) in _RUN_ELSEWHERE.items():
+        workflow = yaml.safe_load((_ROOT / ".github/workflows" / name).read_text())
+        assert f"make {step}" in _ci_runs(workflow["jobs"][job]["steps"])
 
 
 def test_a_step_that_cannot_fail_the_job_does_not_count() -> None:
@@ -74,4 +84,4 @@ def test_a_step_that_cannot_fail_the_job_does_not_count() -> None:
 
 def test_the_exception_lists_name_only_real_gate_steps() -> None:
     # A step renamed in the Makefile would otherwise leave a dead exemption behind.
-    assert (_LOCAL_ONLY | set(_RUN_DIRECTLY)) <= set(_gate_steps())
+    assert (_LOCAL_ONLY | set(_RUN_DIRECTLY) | set(_RUN_ELSEWHERE)) <= set(_gate_steps())

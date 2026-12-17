@@ -40,6 +40,7 @@ bajutsu report --all --runs runs
 | [`bajutsu run --evidence-store s3://bucket/prefix`](../reference/generated/cli.md#bajutsu-run) | Uploads the run tree to S3 after the run. `gs://` targets Google Cloud Storage (GCS) |
 | [`scripts/upload_run.py <run> --server <url>`](../../scripts/upload_run.py) | Uploads a run to a `bajutsu serve` and prints its report URL. Uses the standard library alone. The key comes from `--key-file` or `BAJUTSU_SERVE_KEY` |
 | [`post-evidence`](../../.github/actions/post-evidence/post_evidence.py) action | Posts a sticky pull request comment naming each scenario that did not pass, with artifact links |
+| [`post-pr-artifact`](../../.github/actions/post-evidence/pr_artifact.py) action | Publishes a page in the pull request's Artifacts tab, with screenshots and videos shown in place ([ci](ci.md#composite-actions)) |
 
 [ci](ci.md) shows the GitHub Actions workflow and its annotations.
 

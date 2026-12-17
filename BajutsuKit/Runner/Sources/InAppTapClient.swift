@@ -8,101 +8,119 @@ import Foundation
 /// The port and the token come from the app's own launch environment, which the host fills for this
 /// mode on every launch it makes, so the two sides never need configuring apart. One request line,
 /// one reply line, over one connection that opens with the token.
-final class InAppTapClient {
-    struct Unavailable: Error, CustomStringConvertible {
-        let description: String
+internal final class InAppTapClient {
+    internal struct Unavailable: Error, CustomStringConvertible {
+        internal let description: String
     }
 
-    static let portKey = "BAJUTSU_IN_APP_TAP_PORT"
-    static let tokenKey = "BAJUTSU_IN_APP_TAP_TOKEN"
+    internal static let portKey: String = "BAJUTSU_IN_APP_TAP_PORT"
+    internal static let tokenKey: String = "BAJUTSU_IN_APP_TAP_TOKEN"
     /// The line protocol's version, which `ping` answers with; `BajutsuInAppTap.protocolVersion`.
-    static let protocolVersion = 2
+    internal static let protocolVersion: Int = 2
+    /// How long the app has to answer, past any hold the request itself asks for.
+    ///
+    /// An app whose main
+    /// thread never comes back would otherwise hold the runner's main thread for good.
+    internal static let replyTimeout: TimeInterval = 10
+    /// The pause between tries of a bounded condition wait on the app opening the channel.
+    internal static let retryPause: TimeInterval = 0.05
 
-    private let port: UInt16
-    private let token: String
-    private var fd: Int32 = -1
+    internal let port: UInt16
+    internal let token: String
+    internal var descriptor: Int32 = -1
+
+    /// Whether the app the channel lives in is running in the foreground.
+    ///
+    /// While it is not, a lost
+    /// connection is not waited for. Set by the synthesizer, which holds the app.
+    internal var appRunning: () -> Bool = { true }
+
+    /// Whether the last request reached a connection at all, so a failure before it is told apart
+    /// from one after the app may have acted on it.
+    private var lastRequestSent: Bool = false
+
+    /// Whether the app's end of the connection closed during the last request.
+    private var lastPeerClosed: Bool = false
+
+    /// Whether the app said `sent` for the last request: every press was in UIKit's queue and the
+    /// last lift was going there.
+    private var lastHandedOver: Bool = false
 
     /// Reads the port and token from the app's launch environment.
     ///
     /// Throws: `Unavailable` when either is missing, which is a run that did not launch the app
     /// for this mode (an attach, or a host predating it).
-    init(launchEnvironment: [String: String]) throws {
-        guard let raw = launchEnvironment[Self.portKey], let port = UInt16(raw),
-              let token = launchEnvironment[Self.tokenKey], !token.isEmpty
+    internal init(launchEnvironment: [String: String]) throws {
+        guard let raw = launchEnvironment[Self.portKey], let parsedPort = UInt16(raw),
+            let parsedToken = launchEnvironment[Self.tokenKey], !parsedToken.isEmpty
         else {
-            throw Unavailable(description:
-                "inApp needs the app launched with \(Self.portKey) and \(Self.tokenKey), which bajutsu sets for "
-                + "tapSynthesis: inApp; this launch lacked one or both")
+            throw Unavailable(
+                description:
+                    "inApp needs the app launched with \(Self.portKey) and \(Self.tokenKey), which bajutsu sets for "
+                    + "tapSynthesis: inApp; this launch lacked one or both"
+            )
         }
-        self.port = port
-        self.token = token
-    }
-
-    deinit {
-        if fd >= 0 { close(fd) }
+        self.port = parsedPort
+        self.token = parsedToken
     }
 
     /// Waits, a bounded number of tries, for the app to answer the channel.
     ///
     /// Throws: `Unavailable` when it never does: an app built without BajutsuKit's channel, built
     /// for Release, or not calling `BajutsuInAppTap.startIfRequested()`.
-    func awaitAnswer(within timeout: TimeInterval) throws {
-        let deadline = Date().addingTimeInterval(timeout)
+    internal func awaitAnswer(within timeout: TimeInterval) throws {
+        let deadline: Date = .init(timeIntervalSinceNow: timeout)
         repeat {
-            if fd < 0 { fd = connectWaiting(until: deadline) }
-            if fd >= 0, let reply = request("ping") {
-                if reply == "ok \(Self.protocolVersion)" { return }
+            if self.descriptor < 0 { self.descriptor = self.connectWaiting(until: deadline) }
+            if self.descriptor >= 0, let reply = self.request("ping") {
+                if reply == "ok \(Self.protocolVersion)" {
+                    return
+                }
                 // An app built against another BajutsuKit answers, but in another dialect; waiting
                 // longer would not change it.
-                throw Unavailable(description:
-                    "the app's in-app tap channel answered ping with \"\(reply)\", not \"ok \(Self.protocolVersion)\": "
-                    + "rebuild the app against the BajutsuKit this runner was built from")
+                throw Unavailable(
+                    description:
+                        "the app's in-app tap channel answered ping with \"\(reply)\", "
+                        + "not \"ok \(Self.protocolVersion)\": "
+                        + "rebuild the app against the BajutsuKit this runner was built from"
+                )
             }
             // The app opens the channel while it launches; a short pause between tries is a bounded
             // condition wait on that, not a guess at how long it takes.
-            Thread.sleep(forTimeInterval: 0.05)
+            Thread.sleep(forTimeInterval: Self.retryPause)
         } while Date() < deadline
-        throw Unavailable(description:
-            "the app did not answer the in-app tap channel on 127.0.0.1:\(port) within \(Int(timeout))s; "
-            + "inApp needs a Debug build of the app that links BajutsuKit and calls BajutsuInAppTap.startIfRequested(), "
-            + "and the port free on the device (the app logs a failed listen)")
+        throw Unavailable(
+            description:
+                "the app did not answer the in-app tap channel on 127.0.0.1:\(self.port) within \(Int(timeout))s; "
+                + "inApp needs a Debug build of the app that links BajutsuKit and calls "
+                + "BajutsuInAppTap.startIfRequested(), "
+                + "and the port free on the device (the app logs a failed listen)"
+        )
     }
 
-    /// Asks the app to tap (*x*, *y*), interface points, *taps* times, each touch held *duration*
-    /// seconds. `delivered` once the app has handed the tap's last lift to UIKit's queue, by the rule
+    /// Asks the app to tap (*pointX*, *pointY*), interface points, *taps* times, each touch held
+    /// *duration* seconds.
+    ///
+    /// `delivered` once the app has handed the tap's last lift to UIKit's queue, by the rule
     /// `InAppTapAnswer` states; `outOfReach` when the app declined before sending anything, because
     /// the point is not on a view it draws or it is not the active app.
-    func tap(x: Double, y: Double, taps: Int, duration: Double) -> TapDelivery {
-        let reply = request(
-            String(format: "tap %.2f %.2f %d %.3f", x, y, max(taps, 1), max(duration, 0)),
-            holding: Double(max(taps, 1)) * (max(duration, 0) + multiTapGap))
+    internal func tap(x pointX: Double, y pointY: Double, taps: Int, duration: Double) -> TapDelivery {
+        let reply: String? = self.request(
+            String(format: "tap %.2f %.2f %d %.3f", pointX, pointY, max(taps, 1), max(duration, 0)),
+            holding: Double(max(taps, 1)) * (max(duration, 0) + TapTiming.multiTapGap)
+        )
         // A touch that stopped the app is not waited on here: XCUITest may still see the app running
         // while its crash report is written, and the next step meets the stopped app.
-        let answer = InAppTapAnswer.read(
-            reply: reply, requestSent: lastRequestSent, handedOver: lastHandedOver,
-            peerClosed: lastPeerClosed, appRunning: appRunning)
-        if let note = answer.note { log(note) }
+        let answer: InAppTapAnswer = .read(
+            reply: reply,
+            requestSent: self.lastRequestSent,
+            handedOver: self.lastHandedOver,
+            peerClosed: self.lastPeerClosed,
+            appRunning: self.appRunning
+        )
+        if let note = answer.note { self.log(note) }
         return answer.delivery
     }
-
-    /// How long the app has to answer, past any hold the request itself asks for. An app whose main
-    /// thread never comes back would otherwise hold the runner's main thread for good.
-    private static let replyTimeout: TimeInterval = 10
-
-    /// Whether the app the channel lives in is running in the foreground; while it is not, a lost
-    /// connection is not waited for. Set by the synthesizer, which holds the app.
-    var appRunning: () -> Bool = { true }
-
-    /// Whether the last request reached a connection at all, so a failure before it is told apart
-    /// from one after the app may have acted on it.
-    private var lastRequestSent = false
-
-    /// Whether the app's end of the connection closed during the last request.
-    private var lastPeerClosed = false
-
-    /// Whether the app said `sent` for the last request: every press was in UIKit's queue and the
-    /// last lift was going there.
-    private var lastHandedOver = false
 
     /// Sends *line* and returns the app's reply, or nil.
     ///
@@ -111,122 +129,42 @@ final class InAppTapClient {
     /// a relaunched app opens the channel from its entry point. A request is never sent twice: once
     /// written, a connection that closes or a reply that does not come in time is the answer.
     private func request(_ line: String, holding hold: TimeInterval = 0) -> String? {
-        lastRequestSent = false
-        lastHandedOver = false
-        lastPeerClosed = false
-        if fd >= 0, Self.peerClosed(fd) {
-            close(fd)
-            fd = -1
+        self.lastRequestSent = false
+        self.lastHandedOver = false
+        self.lastPeerClosed = false
+        if self.descriptor >= 0, Self.peerClosed(self.descriptor) {
+            close(self.descriptor)
+            self.descriptor = -1
         }
-        if fd < 0 { fd = connectWaiting(until: Date().addingTimeInterval(Self.replyTimeout)) }
-        guard fd >= 0 else { return nil }
-        Self.setReplyTimeout(fd, Self.replyTimeout + hold)
-        lastRequestSent = true
-        switch Self.exchange(fd, line, handedOver: &lastHandedOver) {
+        if self.descriptor < 0 {
+            self.descriptor = self.connectWaiting(until: Date().addingTimeInterval(Self.replyTimeout))
+        }
+        guard self.descriptor >= 0 else {
+            return nil
+        }
+        Self.setReplyTimeout(self.descriptor, Self.replyTimeout + hold)
+        self.lastRequestSent = true
+        switch Self.exchange(self.descriptor, line, handedOver: &self.lastHandedOver) {
         case .reply(let reply):
             return reply
+
         case .closed:
-            lastPeerClosed = true
-            log("the app closed the channel before answering \"\(line)\"")
+            self.lastPeerClosed = true
+            self.log("the app closed the channel before answering \"\(line)\"")
+
         case .timedOut:
-            log("the app did not answer \"\(line)\" within \(Int(Self.replyTimeout + hold))s")
+            self.log("the app did not answer \"\(line)\" within \(Int(Self.replyTimeout + hold))s")
         }
-        close(fd)
-        fd = -1
+        close(self.descriptor)
+        self.descriptor = -1
         return nil
-    }
-
-    private func connectWaiting(until deadline: Date) -> Int32 {
-        while true {
-            let s = connectAndAuthenticate()
-            if s >= 0 || Date() >= deadline || !appRunning() { return s }
-            // The app opens the channel while it launches; the pause bounds a condition wait on it.
-            Thread.sleep(forTimeInterval: 0.05)
-        }
-    }
-
-    /// Whether the peer has closed *fd*, read without blocking or consuming anything.
-    private static func peerClosed(_ fd: Int32) -> Bool {
-        var probe = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-        guard poll(&probe, 1, 0) > 0 else { return false }
-        if probe.revents & Int16(POLLHUP | POLLERR) != 0 { return true }
-        var byte: UInt8 = 0
-        return recv(fd, &byte, 1, MSG_PEEK | MSG_DONTWAIT) <= 0
-    }
-
-    private static func setReplyTimeout(_ fd: Int32, _ seconds: TimeInterval) {
-        var limit = timeval(tv_sec: Int(seconds.rounded(.up)), tv_usec: 0)
-        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
-    }
-
-    private func connectAndAuthenticate() -> Int32 {
-        let s = socket(AF_INET, SOCK_STREAM, 0)
-        guard s >= 0 else { return -1 }
-        var one: Int32 = 1
-        setsockopt(s, IPPROTO_TCP, TCP_NODELAY, &one, socklen_t(MemoryLayout<Int32>.size))
-        // A relaunched app closes the old connection under us; a write to it must fail, not signal.
-        setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
-        Self.setReplyTimeout(s, Self.replyTimeout)
-        var addr = sockaddr_in()
-        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = port.bigEndian
-        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
-        let connected = withUnsafePointer(to: &addr) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                connect(s, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-            }
-        }
-        var ignored = false
-        guard connected == 0, case .reply("ok") = Self.exchange(s, "hello \(token)", handedOver: &ignored) else {
-            close(s)
-            return -1
-        }
-        return s
-    }
-
-    private enum Exchange {
-        case reply(String)
-        /// The peer had closed the connection: the write failed or the read met end of file
-        /// before any reply byte.
-        case closed
-        case timedOut
-    }
-
-    /// Writes *line* and reads its final reply, past the interim `sent` a tap answers first, which
-    /// sets *handedOver*.
-    private static func exchange(_ fd: Int32, _ line: String, handedOver: inout Bool) -> Exchange {
-        let bytes = Array((line + "\n").utf8)
-        var sent = 0
-        while sent < bytes.count {
-            let written = bytes[sent...].withUnsafeBufferPointer { write(fd, $0.baseAddress, $0.count) }
-            guard written > 0 else { return .closed }
-            sent += written
-        }
-        var pending = Data()
-        var buffer = [UInt8](repeating: 0, count: 256)
-        while true {
-            while let nl = pending.firstIndex(of: 0x0A) {
-                let reply = String(decoding: pending[pending.startIndex..<nl], as: UTF8.self)
-                pending.removeSubrange(pending.startIndex...nl)
-                if reply == "sent" {
-                    handedOver = true
-                    continue
-                }
-                return .reply(reply)
-            }
-            let count = read(fd, &buffer, buffer.count)
-            if count > 0 {
-                pending.append(contentsOf: buffer[0..<count])
-            } else if count == 0 || (errno != EAGAIN && errno != EWOULDBLOCK) {
-                return pending.isEmpty ? .closed : .timedOut
-            } else {
-                return .timedOut
-            }
-        }
     }
 
     private func log(_ message: String) {
         FileHandle.standardError.write(Data("bajutsu runner: inApp: \(message)\n".utf8))
+    }
+
+    deinit {
+        if self.descriptor >= 0 { close(self.descriptor) }
     }
 }

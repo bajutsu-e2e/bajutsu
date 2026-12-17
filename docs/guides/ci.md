@@ -120,7 +120,7 @@ Run the full suite when `complete` is `false`, because some changed file mapped 
 
 ## Composite actions
 
-The two actions below live under `.github/actions/` in the Bajutsu repository. Reference them as `bajutsu-e2e/bajutsu/.github/actions/<name>@<ref>`.
+The three actions below live under `.github/actions/` in the Bajutsu repository. Reference them as `bajutsu-e2e/bajutsu/.github/actions/<name>@<ref>`.
 
 **[`post-evidence`](../../.github/actions/post-evidence/action.yml)** posts one sticky comment on the pull request. It lists each scenario that did not pass, with the step and the reason. It also links the uploaded evidence. It installs no Bajutsu and never changes the job result.
 
@@ -135,7 +135,53 @@ The two actions below live under `.github/actions/` in the Bajutsu repository. R
 | `comment-key` | `<workflow>-<job>` | Key of the sticky comment. A matrix job must add its matrix values |
 | `max-failures` | `10` | Scenarios that did not pass, listed in full |
 
-It has one output, `artifact-url`. The remaining inputs are in [`action.yml`](../../.github/actions/post-evidence/action.yml).
+Its outputs are `artifact-url` and `artifact-name`. The remaining inputs are in [`action.yml`](../../.github/actions/post-evidence/action.yml).
+
+**[`post-pr-artifact`](../../.github/actions/post-pr-artifact/action.yml)** publishes the run as a page in the pull request's Artifacts tab. The page lists every scenario and shows screenshots and videos in place. GitHub offers [pull request artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) as a preview. Each reader enables them under **Feature preview**.
+
+Attaching files needs `contents: write`. Give that permission to a second job that runs no scenario:
+
+```yaml
+jobs:
+  e2e:
+    # … the job above, plus:
+    outputs:
+      name: ${{ steps.evidence.outputs.artifact-name }}
+      url: ${{ steps.evidence.outputs.artifact-url }}
+    steps:
+      # …
+      - uses: bajutsu-e2e/bajutsu/.github/actions/post-evidence@main
+        id: evidence
+        if: always()
+  evidence:
+    needs: e2e
+    # A fork's token cannot publish, so skip there.
+    if: >-
+      ${{ !cancelled() && needs.e2e.outputs.name != '' &&
+      github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.e2e.outputs.name }}
+          path: runs
+      - uses: bajutsu-e2e/bajutsu/.github/actions/post-pr-artifact@main
+        with:
+          artifact-url: ${{ needs.e2e.outputs.url }}
+```
+
+| Input | Default | Meaning |
+|---|---|---|
+| `run-dir` | `runs` | One run directory, or a root that holds several |
+| `name` | `<workflow>-<job>` | Page name. Publishing the same name updates the page |
+| `artifact-url` | empty | The whole-run artifact to link |
+| `max-attachments` | `20` | Screenshots and videos attached in all, at most 50. Scenarios that did not pass come first |
+| `max-video-mb` | `10` | A larger video is named but not attached. At most 100 |
+
+It publishes on a `pull_request` event and on no other. When GitHub refuses a file, the action retries without videos, then without any file. The action never changes the job result. GitHub documents no expiry for the page or its files. The `retention-days` input of `post-evidence` does not bound them.
 
 **[`bajutsu-e2e`](../../.github/actions/bajutsu-e2e/action.yml)** runs scenarios on an already booted Simulator with XCUITest and uploads `runs/`. It runs `uv sync --no-dev` in the workspace and refers to sibling actions by workspace path. Use it when the Bajutsu repository is the workspace root and in no other layout. In your own repository, call `bajutsu run` as above.
 
@@ -155,6 +201,7 @@ It outputs `artifact-url`, which you can pass to `post-evidence` with `upload: "
 ## References
 
 - [`post-evidence`](../../.github/actions/post-evidence/)
+- [`post-pr-artifact`](../../.github/actions/post-pr-artifact/)
 - [`bajutsu-e2e`](../../.github/actions/bajutsu-e2e/)
 - [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
 - [`actions.py`](../../bajutsu/common/github/actions.py)
