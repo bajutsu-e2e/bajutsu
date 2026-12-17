@@ -372,3 +372,7 @@ def _extract_stripped(tar: tarfile.TarFile, dest: Path) -> None:
             extracted = tar.extractfile(member)
             if extracted is not None:
                 target.write_bytes(extracted.read())
+                # A hook command names a repository script by path, so it must stay runnable. Only
+                # the executable bit carries over, as in a project bundle (`build_package`).
+                if member.mode & 0o111:
+                    target.chmod(0o755)

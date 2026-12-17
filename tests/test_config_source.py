@@ -99,7 +99,7 @@ def test_parse_rejects_percent_in_owner_or_repo() -> None:
 # --- materialize (fake transport) ---
 
 
-def _tarball(sha: str, files: dict[str, str]) -> bytes:
+def _tarball(sha: str, files: dict[str, str], *, executable: frozenset[str] = frozenset()) -> bytes:
     """A GitHub-style tar.gz: every entry under a single `<owner>-<repo>-<sha7>/` wrapper dir."""
     buf = io.BytesIO()
     root = f"acme-mobile-tests-{sha[:7]}"
@@ -108,6 +108,7 @@ def _tarball(sha: str, files: dict[str, str]) -> bytes:
             data = content.encode("utf-8")
             info = tarfile.TarInfo(f"{root}/{rel}")
             info.size = len(data)
+            info.mode = 0o755 if rel in executable else 0o644
             tar.addfile(info, io.BytesIO(data))
     return buf.getvalue()
 
@@ -243,6 +244,22 @@ def test_materialize_refuses_a_path_escaping_the_cache(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="outside the cache"):
         materialize(spec, transport=transport, cache_root=tmp_path)
     assert transport.tarball_calls == 0  # refused before fetching
+
+
+def test_materialize_keeps_the_executable_bit(tmp_path: Path) -> None:
+    # A hook command runs a repository script by path, so a script that is executable in the
+    # repository must stay executable in the checkout; a plain file must not gain the bit.
+    sha = "9f3c1ab2c3d4e5f60718293a4b5c6d7e8f901234"
+    tb = _tarball(
+        sha,
+        {"bajutsu.config.yaml": "x\n", "scripts/seed.sh": "#!/bin/sh\n"},
+        executable=frozenset({"scripts/seed.sh"}),
+    )
+    spec = parse_config_spec(f"github:acme/mobile-tests@{sha}")
+    assert spec is not None
+    mat = materialize(spec, transport=_FakeTransport(sha, tb), cache_root=tmp_path)
+    assert (mat.root / "scripts" / "seed.sh").stat().st_mode & 0o777 == 0o755
+    assert mat.config_path.stat().st_mode & 0o111 == 0
 
 
 def test_materialize_corrupt_tarball_raises_value_error(tmp_path: Path) -> None:
