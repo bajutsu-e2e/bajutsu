@@ -175,6 +175,12 @@ def test_a_repeated_key_is_refused_at_any_depth(text: str) -> None:
         _yaml.compose_documents(text)
 
 
+def test_the_repeat_nearest_the_top_of_the_file_is_the_one_reported() -> None:
+    text = "a:\n  - {k: 1, k: 2}\n  - x: {m: 1, m: 2}\nb:\n  j: 1\n  j: 2\n"
+    with pytest.raises(_yaml.DuplicateKeyError, match="the key 'k' is repeated"):
+        _yaml.safe_load(text)
+
+
 def test_the_duplicate_refusal_is_a_yaml_error_and_a_value_error() -> None:
     with pytest.raises(yaml.YAMLError):
         _yaml.safe_load("k: 1\nk: 2\n")

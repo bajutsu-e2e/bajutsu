@@ -82,11 +82,14 @@ def _reject_duplicate_keys(root: yaml.Node) -> None:
             continue
         seen.add(id(node))
         if isinstance(node, yaml.SequenceNode):
-            pending.extend(node.value)
+            pending.extend(reversed(node.value))
         elif isinstance(node, yaml.MappingNode):
             first: dict[tuple[str, str], yaml.Node] = {}
-            for name, value in node.value:
-                pending += (name, value)
+            # Pushed in reverse, so the stack pops children in document order and a file with
+            # several repeats reports the one nearest the top.
+            for name, value in reversed(node.value):
+                pending += (value, name)
+            for name, _ in node.value:
                 # Only a scalar can be a key of the constructed dict. Several `<<` entries are
                 # merges, not a repeated key, and a key that a merge brings in is not in this
                 # node yet, so overriding a merged key stays allowed.
