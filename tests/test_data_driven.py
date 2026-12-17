@@ -211,3 +211,69 @@ def test_header_only_data_file_fails_instead_of_dropping_the_scenario(tmp_path: 
 def test_schema_publishes_the_minimum_row_count() -> None:
     # A schema-aware editor reads the exported schema, never the validator.
     assert Scenario.model_json_schema()["properties"]["data"]["minItems"] == 1
+
+
+_TYPO = """
+- name: login
+  data:
+    - {user: alice, pas: secret}
+  steps:
+    - type: {into: {id: password}, text: "pw-${row.pass}"}
+"""
+
+
+def test_token_naming_no_column_fails_instead_of_staying_literal() -> None:
+    # Left as text, an assertion such as `notExists: {label: "Error for ${row.usr}"}` always passes.
+    with pytest.raises(ValueError, match=r"'login': row 1 has no column for \['row\.pass'\]"):
+        expand_data(load_scenarios(_TYPO), _no_csv)
+
+
+def test_token_missing_from_one_row_names_that_row() -> None:
+    text = """
+- name: s
+  data:
+    - {q: a}
+    - {r: b}
+  steps:
+    - tap: {id: "x.${row.q}"}
+"""
+    with pytest.raises(ValueError, match=r"row 2 has no column for \['row\.q'\]"):
+        expand_data(load_scenarios(text), _no_csv)
+
+
+def test_row_token_without_data_fails() -> None:
+    text = """
+- name: s
+  steps:
+    - tap: {id: "x.${row.q}"}
+"""
+    with pytest.raises(ValueError, match=r"'s': \['row\.q'\] used without `data` or `dataFile`"):
+        expand_data(load_scenarios(text), _no_csv)
+
+
+def test_other_namespaces_survive_row_expansion() -> None:
+    text = """
+- name: s
+  data:
+    - {q: a}
+  steps:
+    - type: {into: {id: f}, text: "${row.q}-${vars.token}"}
+"""
+    (out,) = expand_data(load_scenarios(text), _no_csv)
+    assert out.steps[0].type is not None
+    assert out.steps[0].type.text == "a-${vars.token}"
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("user,pass\nalice\n", "CSV line 2: expected 2 fields to match the header, got 1"),
+        ("user,pass\nalice,pw\nbob,pw,extra\n", "CSV line 3: expected 2 fields .* got 3"),
+    ],
+)
+def test_read_csv_refuses_a_row_whose_field_count_differs_from_the_header(
+    text: str, message: str
+) -> None:
+    # `DictReader` would fill the short row with `None`, which interpolation splices as "None".
+    with pytest.raises(ValueError, match=message):
+        read_csv(text)

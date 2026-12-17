@@ -122,7 +122,7 @@ clean environment, as any scenario does. A `dataFile` is a CSV file.
 | Key | Form |
 |---|---|
 | `data` | A list of maps from column name to string value. A non-string value fails validation. |
-| `dataFile` | A CSV path with a header row, resolved against the scenario file. |
+| `dataFile` | A CSV path with a header row, resolved against the scenario file. A row whose field count differs from the header's fails when the rows expand. |
 
 - `data` and `dataFile` are mutually exclusive.
 - A `data` list with no rows fails to load. A `dataFile` with a header row and no data rows fails when
@@ -131,7 +131,8 @@ clean environment, as any scenario does. A `dataFile` is a CSV file.
 - A `dataFile` path must stay inside the suite root ([`load_expanded.py`](../../../bajutsu/common/scenario/load_expanded.py)). That is the scenarios directory for a suite run, or the
   file's own directory for a single file.
 - bajutsu substitutes `${row.<column>}` anywhere in the scenario, including `expect`, `cleanup`, and
-  `hooks`. A token naming no column stays as written.
+  `hooks`. A token naming a column the row lacks fails when the rows expand, and so does a
+  `${row.*}` token in a scenario with neither key.
 - Each row instance is `<name> [row N: col=value, ...]`. N counts from 1. Each instance gets its
   own validation.
 
@@ -157,8 +158,9 @@ order and never changes a scenario. A `hooks` entry's `when.tags` uses the same 
 ## Variables and `${...}` tokens
 
 A token is `${namespace.key}` ([`interp.py`](../../../bajutsu/common/scenario/interp.py), [`substitution.py`](../../../bajutsu/common/orchestrator/substitution.py)). A string holding a single token and nothing else takes the bound value. A string
-holding a token among other text splices the value in. A token whose key is unbound stays as literal
-text. The loader raises no error, so a typo in a name shows up as the token in the failing step.
+holding a token among other text splices the value in. An unbound `row` token fails at load, and so
+does an unbound `params` token in a component's steps. An unbound token of a run-time namespace
+stays as literal text. A typo in its name shows up as the token in the failing step.
 
 | Namespace | Bound by | When |
 |---|---|---|
