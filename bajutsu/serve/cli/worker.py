@@ -187,6 +187,16 @@ class _TransientFetch(Exception):
     """
 
 
+def _without_query(url: str) -> str:
+    """A URL's scheme, host, and path only, for a message: the rest can carry a secret.
+
+    A presigned URL's query is its signature, a login redirect's query is opaque state, and userinfo
+    before the host is a credential.
+    """
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}{parts.path}"
+
+
 class _RefuseRedirect(HTTPRedirectHandler):
     """Fail a control-plane POST that is answered with a redirect, instead of following it.
 
@@ -203,12 +213,9 @@ class _RefuseRedirect(HTTPRedirectHandler):
         self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
     ) -> Any:
         del fp, msg, headers  # the stdlib calls this positionally with the full signature
-        target = urlsplit(newurl)
-        # The query is left out: a login redirect can carry state that does not belong in a log.
-        where = f"{target.scheme}://{target.netloc}{target.path}"
         raise URLError(
-            f"{req.full_url} answered with a redirect ({code}) to {where}; refusing to follow it "
-            "with the worker token — point --server-url at the control plane's final URL"
+            f"{req.full_url} answered with a redirect ({code}) to {_without_query(newurl)}; "
+            "refusing to follow it with the worker token — point --server-url at the control plane's final URL"
         )
 
 
@@ -2274,20 +2281,54 @@ def _evidence_files(run_dir: Path) -> list[str]:
     return files
 
 
+class _UploadRedirectedError(URLError):
+    """The object store answered a presigned PUT with a redirect.
+
+    Its own type so `_put_tree_files` can log the reason on the best-effort path: this message is
+    built without either URL's query, while another upload error's text may quote the signed URL.
+    """
+
+
+class _RefuseUploadRedirect(HTTPRedirectHandler):
+    """Fail a presigned PUT that is answered with a redirect, naming the cause and the target.
+
+    The stdlib follows no redirected PUT; left alone it raises a bare `HTTPError` with the redirect's
+    status, which reads like a rejection by the store. Replaying the PUT at the target is not done
+    either: the signature binds the host and region the server signed for, so a store that redirects
+    (a bucket addressed through the wrong endpoint or region) would reject the replay, and the fix
+    is in the server's storage settings, not in the worker.
+    """
+
+    def redirect_request(
+        self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> Any:
+        del fp, msg, headers  # the stdlib calls this positionally with the full signature
+        raise _UploadRedirectedError(
+            f"the object store answered the presigned upload to {_without_query(req.full_url)} "
+            f"with a redirect ({code}) to {_without_query(newurl)}; refusing to follow it — the server's "
+            "object-store endpoint or region likely does not match the bucket"
+        )
+
+
+# Built once: an opener carries no per-request state.
+_put_opener = build_opener(_RefuseUploadRedirect)
+
+
 def _put_file(url: str, path: Path, content_type: str, *, timeout: float | None = None) -> None:
     """Upload one file to a presigned PUT *url*, streaming it from disk.
 
     The Content-Type must match what the control plane signed into the URL (the presigned signature
     covers it), so send the same value. *timeout* bounds a stalled connection. The file is streamed
     (``http.client`` reads the open handle in blocks) with an explicit Content-Length, so a large run
-    artifact like a video never loads wholly into memory.
+    artifact like a video never loads wholly into memory. A redirect is refused with an error that
+    names its target (`_RefuseUploadRedirect`).
     """
     headers = {"Content-Length": str(path.stat().st_size), "User-Agent": _USER_AGENT}
     if content_type:
         headers["Content-Type"] = content_type
     with path.open("rb") as body:
         req = Request(url, data=body, method="PUT", headers=headers)  # noqa: S310
-        with urlopen(req, timeout=timeout):  # noqa: S310
+        with _put_opener.open(req, timeout=timeout):
             pass
 
 
@@ -2345,6 +2386,10 @@ def _put_tree_files(run_dir: Path, urls: dict[str, Any], *, best_effort: bool) -
             continue
         try:
             _put_file(put_url, src, content_type_for(rel), timeout=_UPLOAD_HTTP_TIMEOUT)
+        except _UploadRedirectedError as e:
+            if not best_effort:
+                raise
+            _logger.warning("upload failed for %s: %s", rel, e.reason)
         except Exception:
             if not best_effort:
                 raise
