@@ -891,7 +891,7 @@ class _StepRunner:
         outcome.ok, outcome.reason = ok, reason
         outcome.duration_s = self.cfg.clock.now() - start
         self._drain_step_interruptions(active_driver, outcome)
-        self.state.outcomes.append(outcome)
+        self._finish_outcome(active_driver, outcome)
         return None if outcome.ok else f"step {idx} ({kind}): {outcome.reason}"
 
     def _seed_prev_after(
