@@ -65,6 +65,7 @@ Declare `patterns` and every `unmask*` release in the config under `evidence.red
 - A file whose top level is neither a list nor a mapping fails to load.
 - A `permissions` entry with an unknown service or an action other than `grant` or `revoke` fails to load.
 - A `data` and a `dataFile` in one scenario fail to load.
+- A `data` list with no rows fails to load. A `dataFile` with a header row and no data rows fails when the run expands it. A `bajutsu lint` without `--config` never reads the file and reports `ok`.
 - YAML anchors and aliases load. A file fails to load when following every alias adds more than 100,000 nodes. An anchor reused across scenarios stays far below that. Nesting aliases inside aliases is what reaches it.
 - An alias that refers to a node containing it fails to load.
 

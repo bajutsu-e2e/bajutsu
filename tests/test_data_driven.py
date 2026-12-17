@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
-from bajutsu.common.scenario import Assertion, Step, expand_data, load_scenarios, read_csv
+from bajutsu.common.lint import lint_text
+from bajutsu.common.scenario import Assertion, Scenario, Step, expand_data, load_scenarios, read_csv
+from bajutsu.common.scenario.load_expanded import load_expanded_scenarios
 
 
 def _no_csv(_ref: str) -> list[dict[str, str]]:
@@ -173,3 +177,37 @@ def test_row_instances_do_not_share_nested_models() -> None:
     assert out[0].preconditions is not out[1].preconditions
     out[0].preconditions.subject.launch.env["k"] = "v"
     assert out[1].preconditions.subject.launch.env == {}
+
+
+def test_empty_inline_data_fails_to_load() -> None:
+    text = (
+        "- name: kept\n  steps:\n    - tap: { id: x }\n"
+        "- name: per-user\n  data: []\n  steps:\n    - tap: { id: x }\n"
+    )
+    with pytest.raises(ValidationError, match="data has no rows"):
+        load_scenarios(text)
+    # Lint loads without expanding, so the load-time refusal is what it reports.
+    assert any("data has no rows" in e for e in lint_text(text))
+
+
+def test_expand_data_refuses_empty_inline_data_built_without_validation() -> None:
+    scns = load_scenarios("- name: per-user\n  data: [{ n: a }]\n  steps:\n    - tap: { id: x }\n")
+    scns[0].data = []
+    with pytest.raises(ValueError, match=r"scenario 'per-user': data has no rows"):
+        expand_data(scns, _no_csv)
+
+
+def test_header_only_data_file_fails_instead_of_dropping_the_scenario(tmp_path: Path) -> None:
+    (tmp_path / "users.csv").write_text("user,pass\n", encoding="utf-8")
+    scenario = tmp_path / "s.yaml"
+    scenario.write_text(
+        "- name: per-user\n  dataFile: users.csv\n  steps:\n    - tap: { id: login }\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=r"scenario 'per-user': dataFile 'users.csv' has no rows"):
+        load_expanded_scenarios(scenario)
+
+
+def test_schema_publishes_the_minimum_row_count() -> None:
+    # A schema-aware editor reads the exported schema, never the validator.
+    assert Scenario.model_json_schema()["properties"]["data"]["minItems"] == 1
