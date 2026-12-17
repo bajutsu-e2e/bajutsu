@@ -46,8 +46,10 @@ _ANDROID_SERVER = (
 # (#2966) are ignored by an older Bajutsu, and their absence leaves the settle as it was, so the
 # number stays. `/scroll`'s length-chosen speed (BE-0587) changes no request or reply: an older
 # runner drags every length at 200 points per second and ignores `BAJUTSU_SCROLL_VELOCITY`, so a
-# mismatch costs tuning, not a call, and the number stays. One direction does degrade: a target that
-# pins under 200, for a device that flings at 200, would still fling under that older runner. The
+# mismatch costs tuning, not a call, and the number stays. Both directions degrade on a device that
+# flings at the speed it gets: a target that pins under 200 still gets 200 from an older runner, and
+# an older Bajutsu, which has no setting to forward, gets 300 from 150 points up with no way to pin
+# it back. No measured device flings at either. The
 # bearer token every operation but `health` requires is not additive: a runner from before it would
 # serve an open channel, and a Bajutsu from before it would be refused on every call, so the number
 # rose to 2.
