@@ -18,6 +18,7 @@ import pytest
 
 from bajutsu.common.ai import claude_code
 from bajutsu.common.ai.base import (
+    DEFAULT_TIMEOUT_S,
     AnyTool,
     ImagePart,
     Message,
@@ -68,7 +69,7 @@ def test_backend_forwards_request_timeout_to_the_runner() -> None:
 def test_backend_uses_the_default_timeout_when_unset() -> None:
     runner = FakeRunner(_envelope({"k": 1}))
     claude_code.ClaudeCodeBackend(runner=runner).create_message(_request())
-    assert runner.timeout == claude_code._DEFAULT_TIMEOUT
+    assert runner.timeout == DEFAULT_TIMEOUT_S
 
 
 def test_command_passes_effort_only_when_set() -> None:

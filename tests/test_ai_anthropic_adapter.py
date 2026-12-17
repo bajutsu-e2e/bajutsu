@@ -16,6 +16,7 @@ from conftest import FakeAnthropic, FakeBlock
 
 from bajutsu.common.ai.anthropic import AnthropicBackend
 from bajutsu.common.ai.base import (
+    DEFAULT_TIMEOUT_S,
     AnyTool,
     ImagePart,
     Message,
@@ -66,7 +67,7 @@ def test_request_timeout_reaches_the_sdk_call() -> None:
 def test_a_request_without_a_timeout_gets_the_adapter_default() -> None:
     client = FakeAnthropic(FakeBlock("do", {}))
     AnthropicBackend(client=client).create_message(_request())
-    assert client.calls[0]["timeout"] == 180.0
+    assert client.calls[0]["timeout"] == DEFAULT_TIMEOUT_S
 
 
 def test_tools_become_name_description_schema_dicts() -> None:

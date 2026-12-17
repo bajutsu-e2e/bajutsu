@@ -18,6 +18,7 @@ from typing import Any
 from bajutsu.common.agents.ai_config import BEDROCK_MODEL_ENV, AiConfig, resolve_provider
 from bajutsu.common.agents.anthropic_client import ant_credential_gap, api_key, make_client
 from bajutsu.common.ai.base import (
+    DEFAULT_TIMEOUT_S,
     AnyTool,
     ContentBlock,
     ContentPart,
@@ -27,10 +28,6 @@ from bajutsu.common.ai.base import (
     TextBlock,
     ToolUseBlock,
 )
-
-# Per-attempt cap on one Messages API call when the request names none. The SDK's own default waits
-# ten minutes per attempt, so an endpoint that never answers would stall `record` for that long.
-_DEFAULT_TIMEOUT = 180.0
 
 
 def _part(part: ContentPart) -> dict[str, Any]:
@@ -92,7 +89,9 @@ class AnthropicBackend:
             messages=[
                 {"role": m.role, "content": [_part(p) for p in m.content]} for m in request.messages
             ],
-            timeout=request.timeout_s or _DEFAULT_TIMEOUT,
+            # The SDK's own default waits ten minutes per attempt, so an endpoint that never
+            # answers would stall `record` for that long.
+            timeout=request.timeout_s or DEFAULT_TIMEOUT_S,
         )
         content = [b for b in (_block(b) for b in message.content) if b is not None]
         return MessageResponse(
