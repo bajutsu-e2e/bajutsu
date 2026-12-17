@@ -25,6 +25,7 @@ from bajutsu.codegen.common import (
     CleanupEmission,
     class_name,
     device_group_todo,
+    escape_literal,
     eval_todo,
     ident,
     indent_lines,
@@ -115,7 +116,7 @@ _SWIFT_DIRECTION = {
 
 def _s(text: str) -> str:
     """A Swift double-quoted string literal."""
-    escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+    escaped = escape_literal(text, {'"': '\\"'})
     return f'"{escaped}"'
 
 

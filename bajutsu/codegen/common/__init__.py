@@ -17,13 +17,12 @@ from ._functions import _LINE_TERMINATORS as _LINE_TERMINATORS
 from ._functions import _RE_METACHARS as _RE_METACHARS
 from ._functions import _RUNTIME_ONLY_HINT as _RUNTIME_ONLY_HINT
 from ._functions import _SETUP_COMMENT as _SETUP_COMMENT
-from ._functions import _collapse_line_terminators as _collapse_line_terminators
-from ._functions import _reject_runtime_only as _reject_runtime_only
-from ._functions import _scenario_lines as _scenario_lines
 from ._functions import (
+    WHITESPACE_ESCAPES,
     class_name,
     css_todo,
     device_group_todo,
+    escape_literal,
     eval_todo,
     ident,
     indent_lines,
@@ -42,17 +41,22 @@ from ._functions import (
     web_selector_todo,
     websocket_todo,
 )
+from ._functions import _collapse_line_terminators as _collapse_line_terminators
+from ._functions import _reject_runtime_only as _reject_runtime_only
+from ._functions import _scenario_lines as _scenario_lines
 from .cleanup_emission import CleanupEmission
 from .code_generator import CodeGenerator
 from .codegen_error import CodegenError
 
 __all__ = [
+    "WHITESPACE_ESCAPES",
     "CleanupEmission",
     "CodeGenerator",
     "CodegenError",
     "class_name",
     "css_todo",
     "device_group_todo",
+    "escape_literal",
     "eval_todo",
     "ident",
     "indent_lines",
