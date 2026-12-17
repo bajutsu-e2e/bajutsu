@@ -35,6 +35,7 @@ from bajutsu.serve.cli.worker import (
     _post_json,
     _put_file,
     _put_tree_files,
+    _without_query,
     _upload_evidence,
     _write_console_log,
     worker,
@@ -230,6 +231,13 @@ def test_get_file_still_follows_a_redirect(tmp_path: Path) -> None:
         _get_file(f"{front_base}/object", dest)
     assert dest.read_bytes() == b"{}"
     assert other.seen == [("GET", None)]  # type: ignore[attr-defined]
+
+
+def test_without_query_drops_the_query_and_userinfo() -> None:
+    """A redirect message quotes URLs, so the parts that can carry a secret never reach it."""
+    assert _without_query("https://u:p@s3.example:9000/b/k?X-Amz-Signature=s#f") == (
+        "https://s3.example:9000/b/k"
+    )
 
 
 @contextmanager

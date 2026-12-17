@@ -187,6 +187,16 @@ class _TransientFetch(Exception):
     """
 
 
+def _without_query(url: str) -> str:
+    """A URL's scheme, host, and path only, for a message: the rest can carry a secret.
+
+    A presigned URL's query is its signature, a login redirect's query is opaque state, and userinfo
+    before the host is a credential.
+    """
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}{parts.path}"
+
+
 class _RefuseRedirect(HTTPRedirectHandler):
     """Fail a control-plane POST that is answered with a redirect, instead of following it.
 
@@ -203,12 +213,9 @@ class _RefuseRedirect(HTTPRedirectHandler):
         self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
     ) -> Any:
         del fp, msg, headers  # the stdlib calls this positionally with the full signature
-        target = urlsplit(newurl)
-        # The query is left out: a login redirect can carry state that does not belong in a log.
-        where = f"{target.scheme}://{target.netloc}{target.path}"
         raise URLError(
-            f"{req.full_url} answered with a redirect ({code}) to {where}; refusing to follow it "
-            "with the worker token — point --server-url at the control plane's final URL"
+            f"{req.full_url} answered with a redirect ({code}) to {_without_query(newurl)}; "
+            "refusing to follow it with the worker token — point --server-url at the control plane's final URL"
         )
 
 
@@ -2296,12 +2303,9 @@ class _RefuseUploadRedirect(HTTPRedirectHandler):
         self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
     ) -> Any:
         del fp, msg, headers  # the stdlib calls this positionally with the full signature
-        # Both queries are left out: a presigned URL's query is its signature.
-        source, target = urlsplit(req.full_url), urlsplit(newurl)
         raise _UploadRedirectedError(
-            f"the object store answered the presigned upload to "
-            f"{source.scheme}://{source.netloc}{source.path} with a redirect ({code}) to "
-            f"{target.scheme}://{target.netloc}{target.path}; refusing to follow it — the server's "
+            f"the object store answered the presigned upload to {_without_query(req.full_url)} "
+            f"with a redirect ({code}) to {_without_query(newurl)}; refusing to follow it — the server's "
             "object-store endpoint or region likely does not match the bucket"
         )
 

@@ -133,7 +133,7 @@ The endpoints live in [`worker_uploads.py`](../../../bajutsu/serve/operations/wo
 2. The server holds the store credentials and fixes the key prefix per org. The server checks each worker-supplied file path, so a worker cannot write outside its job's prefix.
 3. The server may set `--evidence-store` (or `BAJUTSU_EVIDENCE_STORE`). Then the worker uploads a copy after the verdict. It uses `POST /api/runs/{id}/upload-urls`. That copy is best-effort. An error in it goes to the log. It never changes the result.
 
-The worker does not follow a redirect that the object store sends for an upload. The error names the redirect target. A redirect means `BAJUTSU_S3_ENDPOINT` or `BAJUTSU_S3_REGION` on the [server](server.md#bring-it-up) does not match the bucket.
+The worker does not follow a redirect that the object store sends for an upload. The error names the redirect target. A redirect usually means `BAJUTSU_S3_ENDPOINT` or `BAJUTSU_S3_REGION` on the [server](server.md#bring-it-up) does not match the bucket.
 
 The worker never uploads symlinks or files outside the run directory. It posts log lines to the server while the job runs. The server caps a post at 500 lines of 8 KiB each. The full console log arrives with the upload.
 
