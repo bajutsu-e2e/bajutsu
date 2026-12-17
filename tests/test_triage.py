@@ -372,6 +372,14 @@ def test_apply_fix_renames_whole_token_only() -> None:
     assert patched == "    - tap: { id: nav.settings }\n    - exists: { id: nav.settings }\n"
 
 
+@pytest.mark.parametrize("replacement", [r"a\d", r"x\1", r"a\\b", r"a\g<0>"])
+def test_apply_fix_renameid_inserts_the_replacement_literally(replacement: str) -> None:
+    # The replacement is an on-screen id or model text, never a regex template.
+    patched, n = apply_fix("- tap: { id: a.b }\n", Fix("renameId", "rename", "a.b", replacement))
+    assert n == 1
+    assert patched == f"- tap: {{ id: {replacement} }}\n"
+
+
 def test_apply_fix_addindex_replaces_exact_fragment() -> None:
     text = "    - tap: { id: row.cell }\n    - tap: { id: row.cellar }\n"
     patched, n = apply_fix(
