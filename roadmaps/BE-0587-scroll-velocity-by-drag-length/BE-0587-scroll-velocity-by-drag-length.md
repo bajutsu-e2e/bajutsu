@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0587%22) |
+| Implementing PR | [#3147](https://github.com/bajutsu-e2e/bajutsu/pull/3147) (units 1–3, 5, 6) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md), [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md), [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
 <!-- /BE-METADATA -->
@@ -279,7 +280,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 ### Log
 
 - Measured scroll speed against drag length on an iPhone 17 Pro Simulator with iOS 27.3. The viewport was 402 by 874 points. The sweep covered six speeds and thirteen lengths, in 200 rows. Speed 400 was clean from 87 points up. Speeds above 400 flung at scattered lengths. The rows and the harness are in `misc/`.
-- 2026-12-17: <!--PR-->Shipped every unit but unit 4, which ran on four Simulators. Speed 400 flung drags of up to 420 points. The fast band became 300 points per second from 150 points up. The time rule became 2.2 seconds and 3 seconds. A warm runner restarts when the setting changes. The run refuses a device group whose targets disagree on the setting. Unit 4 stays open for a physical iPhone, the CI image, and the 20 runs.
+- 2026-12-17: [#3147](https://github.com/bajutsu-e2e/bajutsu/pull/3147): Shipped every unit but unit 4, which ran on four Simulators. Speed 400 flung drags of up to 420 points. The fast band became 300 points per second from 150 points up. The time rule became 2.2 seconds and 3 seconds. A warm runner restarts when the setting changes. The run refuses a device group whose targets disagree on the setting. Unit 4 stays open for a physical iPhone, the CI image, and the 20 runs.
 
 ## References
 
