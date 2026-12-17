@@ -134,11 +134,15 @@ jobs:
               # review too. The last matching line decides, and a line without an owner frees a
               # path. A name is the author's text and ends up in a job output and a comment, so no
               # line break and no backtick survives.
+              rules=""
+              changed=""
+              if rules="$(gh api -H "Accept: application/vnd.github.raw" \
+                  "repos/${REPO}/contents/.github/CODEOWNERS?ref=main")"; then
+                changed="$(gh api --paginate --slurp "repos/${REPO}/pulls/${PR}/files?per_page=100")" || changed=""
+              fi
               # shellcheck disable=SC2016  # `$rules` and the rest are jq variables.
-              rules="$(gh api -H "Accept: application/vnd.github.raw" \
-                  "repos/${REPO}/contents/.github/CODEOWNERS?ref=main")" \
-                && changed="$(gh api --paginate --slurp "repos/${REPO}/pulls/${PR}/files?per_page=100")" \
-                && listed="$(jq -r --arg rules "$rules" '
+              if [ -n "$changed" ]; then
+                listed="$(jq -r --arg rules "$rules" '
                   def regex:
                     (startswith("/") or (.[:-1] | contains("/"))) as $anchored
                     | ltrimstr("/")
@@ -159,7 +163,10 @@ jobs:
                   | (.[:30] | map("<li>`\(gsub("[[:cntrl:]`]"; "?"))`</li>"))
                     + (if length > 30 then ["<li>and \(length - 30) more</li>"] else [] end)
                   | join("")' <<< "$changed")" \
-                || { listed=""; echo "::warning::could not list the files that CODEOWNERS covers"; }
+                  || { listed=""; echo "::warning::could not list the files that CODEOWNERS covers"; }
+              else
+                echo "::warning::could not list the files that CODEOWNERS covers"
+              fi
             fi
             if [ -n "$why" ]; then
               note="**Needs ${who} approval.** The automatic approval is not enough for this pull request: ${why}.${listed:+ Files that need the code-owner review:<ul>${listed}</ul>} ${NOTE_MARKER}"
