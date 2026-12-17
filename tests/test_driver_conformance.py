@@ -11,6 +11,7 @@ from collections.abc import Callable
 
 import pytest
 from driver_conformance import (
+    _BAND_REPEATS,
     FIELD_ID,
     OBSTRUCTION_CLEAR_ID,
     OBSTRUCTION_COVER_ID,
@@ -27,6 +28,7 @@ from driver_conformance import (
     DriverConformanceContract,
     _clipboard_shows,
     _measure_one_step,
+    _realized_travel_steps,
     element,
 )
 
@@ -272,3 +274,22 @@ def test_the_clipboard_check_waits_for_a_copy_the_host_reads_late() -> None:
 
 def test_the_clipboard_check_fails_when_the_copy_never_lands() -> None:
     assert not _clipboard_shows(lambda: "old", "123", timeout=0.3)
+
+
+def test_a_band_edge_adds_repeated_steps_on_both_sides_of_it() -> None:
+    # A backend whose speed changes at an edge is measured just under and just over it, and the
+    # repeats fall on those two lengths and the full step (BE-0587).
+    harness = FakeConformanceHarness()
+    plain = _realized_travel_steps(harness)
+    assert len(plain) == len(set(plain))
+
+    extent = _SCROLL_VIEWPORT[1]
+    edge = extent / 4
+    harness.scroll_band_edge = edge  # type: ignore[attr-defined]
+    steps = _realized_travel_steps(harness)
+
+    repeated = sorted({f for f in steps if steps.count(f) > 1})
+    assert len(repeated) == 3
+    assert {steps.count(f) for f in repeated} == {_BAND_REPEATS}
+    assert repeated[0] * extent < edge < repeated[1] * extent
+    assert set(plain) <= set(steps)

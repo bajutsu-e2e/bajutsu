@@ -129,8 +129,8 @@ extension Router {
     }
 
     // A directional scroll (BE-0326). Same coordinates as `/swipe`, but the provider drags
-    // non-inertially — holding at the end before lift so the scroll view settles where the gesture
-    // left it, rather than flinging past the target with momentum.
+    // non-inertially, at a speed the drag's length can stop from (`ScrollVelocity`), so the scroll
+    // view stops where the gesture left it rather than flinging past the target with momentum.
     internal func handleScroll(_ request: HTTPRequest) -> HTTPResponse {
         self.withJSONBody(of: request) { json in
             guard let from = self.coordinate(json["from"]), let target = self.coordinate(json["to"]) else {

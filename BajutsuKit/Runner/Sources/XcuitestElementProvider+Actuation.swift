@@ -6,29 +6,6 @@ extension XcuitestElementProvider {
     /// no-op gesture then still returns, and the run's `expect` fails loudly rather than looping).
     private static let maxGestureAttempts: Int = 4
 
-    /// How fast the scroll drag traverses, in points per second — the whole of what makes the
-    /// gesture non-inertial (BE-0400).
-    ///
-    /// A drag traversed fast enough lifts with the momentum that speed implies, and iOS carries the
-    /// scroll view on past the endpoints: measured on an iPhone 17 Pro (iOS 26.5), `.default`
-    /// overshot a request by +133 points on a full-size step and by +225 on a small one, leaving a
-    /// floor of ~269 points below which no step travelled however little it asked for.
-    ///
-    /// The speed that fails first is the one a *short* drag fails at, not a long one, which is why
-    /// this is set well under where a full-size step still looks correct. At 400 an 875-point
-    /// viewport's 0.6 step was exact while its 0.05 step flung 5x; at 300 the 0.05 step was exact
-    /// while a 17-point drag flung 9x and a 26-point one flung on some repeats and not others. At
-    /// 200 and at 100, every step from 17 points to 525 came back exactly 10.0 points short of its
-    /// request, and the two speeds agreed to the point. Small steps are precisely what `scroll`'s `amount` and
-    /// the overshoot recovery ask for, so the value is chosen where they hold, at a cost of ~0.9s on a full-size step.
-    ///
-    /// The drag is the whole gesture. An earlier `thenHoldForDuration`, meant to settle the view
-    /// before lift, changed nothing at 0.0, 0.3, or 1.0 seconds, at this speed or at `.default`, so
-    /// it is not part of the contract and is not spent.
-    private static let scrollVelocity: XCUIGestureVelocity = .init(rawValue: scrollPointsPerSecond)
-
-    private static let scrollPointsPerSecond: CGFloat = 200
-
     /// How long the scroll drag presses before it starts travelling.
     ///
     /// Held at the value the gesture
@@ -240,13 +217,14 @@ extension XcuitestElementProvider {
         // stops where the gesture ended. The content still falls ~10 points short of the request —
         // the pan recognizer's slop, which the driver conformance suite's realized-travel tolerance
         // names rather than the gesture compensating for one device's constant.
+        let speed: Double = self.scrollVelocity.pointsPerSecond(fromX: fromX, fromY: fromY, toX: toX, toY: toY)
         synthesize {
             self.coordinate(fromX, fromY).press(
                 forDuration: Self.scrollPressDuration,
                 thenDragTo: self.coordinate(toX, toY),
-                withVelocity: Self.scrollVelocity,
+                withVelocity: .init(rawValue: CGFloat(speed)),
                 // No hold: the only press overload that takes a velocity also requires a hold duration,
-                // and every duration measured the same, so this spends none.
+                // and 0.0, 0.3, and 1.0 seconds all measured the same (BE-0400), so this spends none.
                 thenHoldForDuration: 0
             )
         }

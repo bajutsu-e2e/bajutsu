@@ -147,6 +147,7 @@ def _xcuitest(driver: _Model, runs_on: _Model) -> XcuitestConfig | None:
         and runner.host_address is None
         and runner.tap_synthesis == DEFAULT_TAP_SYNTHESIS
         and runner.step_execution == DEFAULT_STEP_EXECUTION
+        and runner.scroll_velocity is None
         and "device" not in kinds
     ):
         return None
@@ -157,6 +158,7 @@ def _xcuitest(driver: _Model, runs_on: _Model) -> XcuitestConfig | None:
         hostAddress=runner.host_address,
         tapSynthesis=runner.tap_synthesis,
         stepExecution=runner.step_execution,
+        scrollVelocity=runner.scroll_velocity,
     )
 
 

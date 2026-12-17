@@ -56,3 +56,10 @@ class XcuitestConfig(_Model):
         alias="stepExecution",
         description="Where a tap resolves its selector and sends its touch from, taken from `driver.runner.stepExecution`.",
     )
+    scroll_velocity: float | None = Field(
+        default=None,
+        alias="scrollVelocity",
+        gt=0,
+        allow_inf_nan=False,
+        description="One fixed scroll drag speed in points per second, taken from `driver.runner.scrollVelocity`.",
+    )

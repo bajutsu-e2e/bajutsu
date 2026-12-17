@@ -19,6 +19,7 @@ from bajutsu.common.config.accessors import (
     web_engine,
     web_id_attributes,
     xcuitest_pins_runner,
+    xcuitest_scroll_velocity,
     xcuitest_tap_synthesis,
     xcuitest_targets_real_device,
 )
@@ -106,6 +107,7 @@ __all__ = [
     "web_engine",
     "web_id_attributes",
     "xcuitest_pins_runner",
+    "xcuitest_scroll_velocity",
     "xcuitest_tap_synthesis",
     "xcuitest_targets_real_device",
 ]

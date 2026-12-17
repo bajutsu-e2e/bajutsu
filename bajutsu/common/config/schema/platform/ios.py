@@ -201,6 +201,14 @@ class IosRunner(_Model):
         alias="stepExecution",
         description="Where a single tap resolves its selector and sends its touch from: `host` in two requests (read the tree, then tap by handle), `device` in one request the runner executes. Any other step, and a tap `device` cannot match exactly, stays on the host.",
     )
+    # The escape hatch for a device class where the runner's length-chosen speeds fling (BE-0587).
+    scroll_velocity: float | None = Field(
+        default=None,
+        alias="scrollVelocity",
+        gt=0,
+        allow_inf_nan=False,
+        description="One fixed speed for every `scroll` drag, in points per second; unset, the runner picks the speed from the drag length. A speed above 300 can carry the content past the requested distance.",
+    )
 
 
 class IosDriver(_Model):

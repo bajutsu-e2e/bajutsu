@@ -112,6 +112,12 @@ _TRAVEL_SLACK_VIEWPORT_FRACTION = 0.05
 #: Measuring only at or above the floor would let that boundary move back up unnoticed.
 _SUB_FLOOR_STEP_FRACTION = 0.05
 
+#: How often each step beside a speed-band edge, and the full step, is measured (BE-0587). A drag too
+#: fast for its length flings on some repeats and not others, down to one in thirty on the measured
+#: iOS devices.
+#: Five repeats catch a misplaced band; a fling that rare is left to the item's many-repeat sweep.
+_BAND_REPEATS = 5
+
 #: A generous scroll bound for the conformance screen — far more steps than reaching the bottom needs.
 SCROLL_MAX = 30
 
@@ -285,6 +291,27 @@ def _measure_one_step(harness: ConformanceHarness, fraction: float) -> tuple[flo
     return abs(dest[axis] - frm[axis]), travel, viewport[axis]
 
 
+def _realized_travel_steps(harness: ConformanceHarness) -> list[float]:
+    """The step fractions the realized-travel case measures, in order, repeats included.
+
+    A backend with one scroll speed is measured once per size. One that changes speed at
+    `scroll_band_edge` also gets a step just under the edge and one just over it, as fractions of
+    the viewport this device reports, so the lengths hold on every screen size. Those two and the
+    full step, the longest drag of the fast band, repeat.
+    """
+    steps = [_STEP_FRACTION, _MIN_STEP_FRACTION, _SUB_FLOOR_STEP_FRACTION]
+    edge: float | None = getattr(harness, "scroll_band_edge", None)
+    if edge is None:
+        return steps
+    driver = harness.scrollable_screen()
+    extent = _viewport(driver, driver.query())[_AXIS["down"]]
+    beside = [0.9 * edge / extent, 1.05 * edge / extent]
+    assert beside[1] < _STEP_FRACTION, (
+        f"a {extent:.0f}-unit viewport leaves no step above the {edge:.0f}-unit band edge"
+    )
+    return steps[1:] + [f for f in (*beside, _STEP_FRACTION) for _ in range(_BAND_REPEATS)]
+
+
 def _row_travel(before: dict[str, float], after: dict[str, float]) -> float | None:
     """How far the rows two reads share moved between them, or None when they share none.
 
@@ -342,6 +369,10 @@ class ConformanceHarness(Protocol):
     a harness that can read the device clipboard returns its current text, so the text-selection
     case checks that `copy_selection()` really put the selection there (#2390) rather than only
     that it did not raise. A harness without it keeps the not-raising check alone.
+
+    `scroll_band_edge: float` is optional on the same terms: a backend whose scroll speed changes
+    with the drag's length names that length, in the driver's own units, and the realized-travel case
+    then measures steps on both sides of it, repeatedly (BE-0587).
     """
 
     backend: str
@@ -883,13 +914,16 @@ class DriverConformanceContract:
         # below it, so the smallest measured size is below the floor too — a backend honoring the
         # three honors what the loop and an author can ask for between them.
         #
-        # Every size is measured before any is judged, and a failure reports all three. The error
+        # A backend that changes speed with the drag's length is measured beside that edge too, where
+        # a wrong band would fling first (`_realized_travel_steps`).
+        #
+        # Every size is measured before any is judged, and a failure reports them all. The error
         # this rejects has a shape — additive or proportional, over or under — and one row cannot
         # show it, so a reader diagnosing a red run on a device they do not have would otherwise
         # need a fresh run per step size to see the pattern.
         measured = [
             (fraction, *_measure_one_step(harness, fraction))
-            for fraction in (_STEP_FRACTION, _MIN_STEP_FRACTION, _SUB_FLOOR_STEP_FRACTION)
+            for fraction in _realized_travel_steps(harness)
         ]
         # Every measurement reseeds the same screen, so they all report the same viewport.
         slack = _TRAVEL_SLACK_VIEWPORT_FRACTION * measured[0][3]
@@ -904,7 +938,7 @@ class DriverConformanceContract:
         # overshoot this check exists to reject, which ran to +133 points on a 524-point request and
         # +170 on a 109-point one.
         report = "\n".join(
-            f"  {fraction}: asked {requested:.1f}, travelled {realized:.1f}, "
+            f"  {fraction:.3f}: asked {requested:.1f}, travelled {realized:.1f}, "
             f"off by {realized - requested:+.1f} (allowed ±{_TRAVEL_TOLERANCE * requested + slack:.1f})"
             for fraction, requested, realized, _ in measured
         )

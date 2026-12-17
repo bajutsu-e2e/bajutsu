@@ -224,8 +224,10 @@ paths:
       operationId: scroll
       summary: Drag non-inertially between two screen coordinates.
       description: >-
-        Same coordinates as a swipe, but the drag holds at its end before lifting so the scroll
-        view settles where the gesture left it rather than flinging past the target.
+        Same coordinates as a swipe, but the drag travels slowly enough that the scroll view stops
+        where the gesture left it rather than flinging past the target. The runner picks the speed
+        from the drag length: 200 points per second under 150 points, and 300 from 150 points up.
+        `BAJUTSU_SCROLL_VELOCITY` in the runner's environment pins one speed for every drag.
       requestBody:
         required: true
         content:

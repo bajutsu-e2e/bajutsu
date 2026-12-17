@@ -137,7 +137,7 @@ Versions compare on three components, padded with zeros or cut.
 
 | Platform | Keys |
 |---|---|
-| iOS | `runner.testRunner` (a prebuilt `.xctestrun`), `runner.build` (the command that builds the runner), `runner.hostAddress` (the address a physical device reaches the network collector on), `runner.tapSynthesis` (how a tap is delivered, [tap synthesis config](config-tap-synthesis.md)), `runner.stepExecution` (where a single tap resolves, [tap resolution config](config-step-execution.md)). `testRunner` is refused when `kind` is `any`. |
+| iOS | `runner.testRunner` (a prebuilt `.xctestrun`), `runner.build` (the command that builds the runner), `runner.hostAddress` (the address a physical device reaches the network collector on), `runner.tapSynthesis` (how a tap is delivered, [tap synthesis config](config-tap-synthesis.md)), `runner.stepExecution` (where a single tap resolves, [tap resolution config](config-step-execution.md)), `runner.scrollVelocity` ([scroll speed config](config-scroll-velocity.md)). `testRunner` is refused when `kind` is `any`. |
 | Android | `nativeZ`, `residentRecovery.readRetries` (0 to 5) and `restart`, `runner.apkDir`. |
 | Web | `headless` (default `true`), `idAttributes`: HTML attributes naming an element, first match wins, default `[data-testid]`. |
 

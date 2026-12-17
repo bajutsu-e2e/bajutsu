@@ -1,0 +1,63 @@
+"""Scratch sweep (not committed as a test): realized travel and time per drag length at one speed.
+
+SWEEP_V pins `driver.runner.scrollVelocity`; unset, the runner's own bands choose the speed.
+"""
+
+import json
+import os
+import time
+from dataclasses import replace
+
+import pytest
+import test_driver_conformance_ondevice as ondevice
+from driver_conformance import _measure_one_step
+from test_driver_conformance_ondevice import (  # noqa: F401
+    _backend_launch,
+    _evidence,
+    _spec_paths,
+    harness,
+)
+
+from bajutsu.common.config.schema.xcuitest_config import XcuitestConfig
+
+pytestmark = [pytest.mark.ondevice, pytest.mark.backend_crash_recovery]
+SPEED = os.environ.get("SWEEP_V")
+LENGTHS = [float(v) for v in os.environ["SWEEP_L"].split(",")]
+REPEATS = int(os.environ.get("SWEEP_N", "10"))
+
+
+@pytest.fixture(scope="module")
+def _eff():
+    eff = ondevice._effective()
+    ios = eff.platform_config
+    base = ios.xcuitest or XcuitestConfig()
+    pinned = base.model_copy(update={"scroll_velocity": float(SPEED) if SPEED else None})
+    return replace(eff, platform_config=replace(ios, xcuitest=pinned))
+
+
+def test_sweep(harness):  # noqa: F811
+    driver = harness.scrollable_screen()
+    original, took = driver.scroll, [0.0]
+
+    def timed(frm, to):
+        start = time.monotonic()
+        try:
+            return original(frm, to)
+        finally:
+            took[0] = time.monotonic() - start
+
+    driver.scroll = timed
+    extent = _measure_one_step(harness, 0.3)[2]
+    rows = []
+    # A whole-viewport step shares no row to measure by, so the longest drag is 0.8 of it.
+    for length in [v for v in LENGTHS if v < 0.8 * extent] + [0.8 * extent]:
+        for _ in range(REPEATS):
+            try:
+                asked, got, _extent = _measure_one_step(harness, length / extent)
+            except AssertionError:
+                asked, got = length, None
+            rows.append(
+                dict(v=SPEED or "bands", req=asked, got=got, vp=extent, t=round(took[0], 3))
+            )
+            with open(os.environ["SWEEP_OUT"], "w") as fh:
+                json.dump(rows, fh)

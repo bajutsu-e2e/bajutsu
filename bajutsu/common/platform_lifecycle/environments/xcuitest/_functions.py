@@ -1038,6 +1038,20 @@ def _forwarded_tap_synthesis(xcfg: XcuitestConfig | None) -> dict[str, str]:
     return {} if mode == DEFAULT_TAP_SYNTHESIS else {TAP_SYNTHESIS_ENV: mode}
 
 
+SCROLL_VELOCITY_ENV = "BAJUTSU_SCROLL_VELOCITY"
+
+
+def _scroll_velocity_of(xcfg: XcuitestConfig | None) -> float | None:
+    """The one scroll speed a target pins; None leaves the choice to the runner (BE-0587)."""
+    return xcfg.scroll_velocity if xcfg is not None else None
+
+
+def _forwarded_scroll_velocity(xcfg: XcuitestConfig | None) -> dict[str, str]:
+    """The runner env that pins its scroll speed; empty when unset, so it stays byte-identical."""
+    velocity = _scroll_velocity_of(xcfg)
+    return {} if velocity is None else {SCROLL_VELOCITY_ENV: str(velocity)}
+
+
 IN_APP_TAP_PORT_ENV = "BAJUTSU_IN_APP_TAP_PORT"
 IN_APP_TAP_TOKEN_ENV = "BAJUTSU_IN_APP_TAP_TOKEN"  # noqa: S105  # the variable's name, not a token
 
