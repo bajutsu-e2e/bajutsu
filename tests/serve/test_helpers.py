@@ -690,6 +690,8 @@ def test_valid_backend(value: str, ok: bool) -> None:
         ("A,B", True),  # comma pool
         ("emulator-5554", True),  # Android emulator serial
         ("192.168.1.5:5555", True),  # dots + colon (adb connect IP:port) — shared charset
+        ("[::1]:5555,emulator-5554", True),  # bracketed IPv6 adb serial in a pool
+        ("[-rf]:5555", False),  # brackets do not admit a hyphen
         ("A B", False),  # space -> reject
         ("A;rm -rf /", False),  # metacharacters -> reject
         ("-rf", False),  # leading hyphen -> reject (could look like a flag)
