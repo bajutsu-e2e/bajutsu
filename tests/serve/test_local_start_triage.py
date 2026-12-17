@@ -454,7 +454,7 @@ def _store_under_another_key(state: ServeState, name: str, value: str) -> None:
 
 def test_a_key_the_store_cannot_decrypt_shows_as_set_and_counts_as_no_key(tmp_path: Path) -> None:
     from bajutsu.serve.operations.config import AI_API_KEY_SECRET
-    from bajutsu.serve.secrets.secret_store import UNREADABLE_MASK
+    from bajutsu.serve.secrets import UNREADABLE_MASK
 
     state = _local_start(tmp_path, _project(tmp_path))
     client = TestClient(make_app(state))
@@ -473,7 +473,7 @@ def test_a_key_the_store_cannot_decrypt_shows_as_set_and_counts_as_no_key(tmp_pa
 def test_one_undecryptable_secret_does_not_fail_the_declared_secrets_listing(
     tmp_path: Path,
 ) -> None:
-    from bajutsu.serve.secrets.secret_store import UNREADABLE_MASK
+    from bajutsu.serve.secrets import UNREADABLE_MASK
 
     cfg = _project(tmp_path)
     cfg.write_text(

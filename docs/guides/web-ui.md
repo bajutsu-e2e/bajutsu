@@ -154,7 +154,7 @@ Sign out ends your sign-in on the server and shows a signed-out screen with a Si
 
 The server stores secrets encrypted per organization ([`secrets/`](../../bajutsu/serve/secrets/)) and masks them in logs. Setting a key, a token, or a secret needs the admin role.
 
-A stored value that the current `BAJUTSU_SECRETS_KEY` cannot decrypt still shows as set. Its masked preview reads `unreadable with the current key; enter it again` ([`secret_store.py`](../../bajutsu/serve/secrets/secret_store.py)). A job runs without that value until an admin enters it again.
+A stored value the server's current secrets key cannot decrypt still shows as set. Its masked preview reads `unreadable with the current key; enter it again` ([`secret_store.py`](../../bajutsu/serve/secrets/secret_store.py)). A run proceeds without that value until an admin enters it again. The server refuses an AI triage that needs the API key. The key is `BAJUTSU_SECRETS_KEY` ([server](self-hosting/server.md)). A local start keeps its own key in its state directory instead.
 
 ## References
 

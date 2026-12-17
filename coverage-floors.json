@@ -677,6 +677,7 @@
     "bajutsu/serve/scenarios/local_scenario_store.py": 100.0,
     "bajutsu/serve/scenarios/scenario_scope.py": 100.0,
     "bajutsu/serve/secrets/env_secret_store.py": 100.0,
+    "bajutsu/serve/secrets/secret_store.py": 100.0,
     "bajutsu/serve/server/app.py": 96.58,
     "bajutsu/serve/server/artifacts.py": 94.93,
     "bajutsu/serve/server/baselines.py": 100.0,

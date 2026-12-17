@@ -9,6 +9,11 @@ from typing import Protocol
 UNREADABLE_MASK = "unreadable with the current key; enter it again"
 
 
+def reaches_a_job(described: str | None) -> bool:
+    """Whether `describe`'s answer means a job receives the value: set, and readable back."""
+    return described is not None and described != UNREADABLE_MASK
+
+
 class SecretStore(Protocol):
     """Write-once storage for a named operator secret."""
 

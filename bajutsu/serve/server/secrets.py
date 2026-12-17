@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from bajutsu.serve.helpers import ServeStartupError, mask_secret
-from bajutsu.serve.secrets.secret_store import UNREADABLE_MASK
+from bajutsu.serve.secrets import UNREADABLE_MASK
 
 if TYPE_CHECKING:
     from cryptography.fernet import Fernet
