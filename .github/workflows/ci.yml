@@ -25,7 +25,9 @@ permissions:
 # merge would cancel the second while it waited.
 concurrency:
   group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'ref' }}
-  cancel-in-progress: true
+  # A label event queues behind the run in flight rather than cancelling it, so a person changing
+  # an unrelated label does not restart the gate; a push still cancels the run before it.
+  cancel-in-progress: ${{ !contains(fromJSON('["labeled","unlabeled"]'), github.event.action) }}
 
 jobs:
   check:
@@ -199,7 +201,7 @@ jobs:
           if [ -n "$BASE" ]; then
             git fetch --no-tags --depth=1 origin "$BASE"
             args+=(--base "$BASE")
-            labels="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/labels" --jq '.[].name')"
+            labels="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '.labels[].name')"
             if grep -qx accept-coverage-drop <<< "$labels"; then
               args+=(--accept-drop)
             fi

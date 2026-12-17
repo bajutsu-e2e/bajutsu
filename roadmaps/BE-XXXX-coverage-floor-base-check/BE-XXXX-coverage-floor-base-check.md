@@ -65,6 +65,8 @@ too. On a push to `main` there is no base, and the comparison does not run.
 
 CI also runs on `labeled` and `unlabeled`. Otherwise a green run under the label would survive the
 label's removal, and the approver App would approve the lowered floor once the label is gone.
+A label event queues behind a gate run already in flight instead of cancelling it, while a push
+still cancels the run before it.
 
 ### Unit 2 — Keep an accepted drop for a person
 

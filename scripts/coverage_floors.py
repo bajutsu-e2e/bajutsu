@@ -168,9 +168,16 @@ def load_base(snapshot: Path, rev: str) -> dict[str, float]:
     verified = git("rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}")
     if verified.returncode != 0:
         raise OSError(f"unknown revision {rev!r}")
+    # Absence is told apart from a failed read, so a missing blob (a partial clone) cannot turn the
+    # comparison into a silent pass.
+    listed = git("ls-tree", "--name-only", rev, "--", f"./{snapshot.name}")
+    if listed.returncode != 0:
+        raise OSError(f"cannot list {snapshot.name} at {rev}: {listed.stderr.strip()}")
+    if not listed.stdout.strip():
+        return {}
     shown = git("show", f"{rev}:./{snapshot.name}")
     if shown.returncode != 0:
-        return {}
+        raise OSError(f"cannot read {snapshot.name} at {rev}: {shown.stderr.strip()}")
     data = json.loads(shown.stdout)
     return {str(name): float(value) for name, value in data["files"].items()}
 

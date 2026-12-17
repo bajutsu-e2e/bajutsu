@@ -464,3 +464,21 @@ def test_ci_re_runs_the_gate_when_a_label_changes() -> None:
     assert {"labeled", "unlabeled", "opened", "synchronize", "reopened"} <= set(
         on["pull_request"]["types"]
     )
+
+
+def test_an_unreadable_snapshot_at_the_base_fails_rather_than_passing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A resolvable commit whose snapshot blob is missing must not read as an empty base."""
+    repo = _repo_with_base(tmp_path, {"a.py": 80.0})
+    blob = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD:floors.json"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    (repo / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+    coverage = _write(tmp_path / "coverage.json", _report({"a.py": (70.0, 40)}))
+    _snapshot(repo / "floors.json", {"a.py": 70.0})
+    assert cf.main(_base_args(repo, coverage)) == 1
+    assert "cannot read floors.json at HEAD" in capsys.readouterr().err
