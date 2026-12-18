@@ -1,7 +1,7 @@
 # Approve an eligible pull request as the approver App, unless its title type is `ci` or `docs`, and
 # withdraw that approval when the pull request stops being eligible (BE-0593). The approval is a
-# formality: the required checks are the verdict, and CODEOWNERS keeps the human-owned paths behind
-# a human review.
+# formality: the required checks are the verdict. While GitHub requests the code-owner review that
+# CODEOWNERS calls for, the App withholds its approval and withdraws one it gave earlier.
 #
 # `pull_request_target` runs this file from `main`, and no step checks out code, so a pull request
 # cannot change the rule that judges it. Never add a checkout here.
@@ -35,7 +35,8 @@ concurrency:
 env:
   # The App's slug. `decide` finds the App's own approvals by it, and `act` refuses any other App.
   APPROVER_SLUG: bajutsu-approver-bot
-  # Ends the App's one comment, so a later run finds that comment and edits it.
+  # Ends the App's one comment, so a later run finds that comment and replaces it. The name dates from
+  # when the comment only asked for a review; changing it would orphan the comments already posted.
   NOTE_MARKER: "<!-- bajutsu-auto-approve:needs-review -->"
   REPO: ${{ github.repository }}
   PR: ${{ github.event.pull_request.number }}
@@ -94,13 +95,30 @@ jobs:
             [add[]? | select(.user.login == $login and .state == "APPROVED") | {id, commit_id}]
             ' <<< "$pages")"
 
+          # GitHub marks the review request that CODEOWNERS calls for. That mark withholds the
+          # approval, which would read as a verdict beside the note, and decides whether the note
+          # cites CODEOWNERS. A failed read approves and cites nothing: the code-owner rule still
+          # holds the merge.
+          asked=false
+          owned=false
+          if [ "$ENABLED" = "true" ] && jq -e '(.draft | not) and .base.ref == "main"' <<< "$pr" > /dev/null; then
+            asked=true
+            # shellcheck disable=SC2016  # `$owner`, `$name` and `$pr` are GraphQL variables.
+            owned="$(gh api graphql -f owner="${REPO%/*}" -f name="${REPO#*/}" -F pr="$PR" -f query='
+              query($owner: String!, $name: String!, $pr: Int!) {
+                repository(owner: $owner, name: $name) { pullRequest(number: $pr) {
+                  reviewRequests(first: 100) { nodes { asCodeOwner } } } } }' \
+              --jq 'any(.data.repository.pullRequest.reviewRequests.nodes[]; .asCodeOwner)')" \
+              || { owned=false; echo "::warning::could not read the code-owner review requests"; }
+          fi
+
           action=none
           reviews=""
           earlier=""
-          if [ -n "$unmet" ]; then
+          if [ -n "$unmet" ] || [ "$owned" = "true" ]; then
             reviews="$(jq -r 'map(.id) | join(" ")' <<< "$approvals")"
             if [ -n "$reviews" ]; then action=dismiss; fi
-            echo "::notice::not eligible: ${unmet}"
+            echo "::notice::not eligible: ${unmet:-it changes a path in CODEOWNERS}"
           # A push back to an approved commit still needs a review newer than that push.
           elif [ "$EVENT_ACTION" != "synchronize" ] \
             && jq -e --arg sha "$head" 'any(.[]; .commit_id == $sha)' <<< "$approvals" > /dev/null; then
@@ -112,19 +130,11 @@ jobs:
               [add[]? | select(.user.login == $login) | .node_id] | .[-5:] | join(" ")' <<< "$pages")"
           fi
 
-          # Say why a person has to approve. GitHub marks the review request that CODEOWNERS calls
-          # for, and that mark alone decides whether the note cites CODEOWNERS. The matcher below
-          # only names the files, so where it drifts from GitHub's the list is wrong and nothing
-          # else. A failed read loses only the note, or only its list.
+          # The App's one comment states the lane's answer: eligible, or why a person has to approve.
+          # The matcher below only names the files, so where it drifts from GitHub's the list is
+          # wrong and nothing else. A failed read loses only the list.
           note=""
-          if [ "$ENABLED" = "true" ] && jq -e '(.draft | not) and .base.ref == "main"' <<< "$pr" > /dev/null; then
-            # shellcheck disable=SC2016  # `$owner`, `$name` and `$pr` are GraphQL variables.
-            owned="$(gh api graphql -f owner="${REPO%/*}" -f name="${REPO#*/}" -F pr="$PR" -f query='
-              query($owner: String!, $name: String!, $pr: Int!) {
-                repository(owner: $owner, name: $name) { pullRequest(number: $pr) {
-                  reviewRequests(first: 100) { nodes { asCodeOwner } } } } }' \
-              --jq 'any(.data.repository.pullRequest.reviewRequests.nodes[]; .asCodeOwner)')" \
-              || { owned=false; echo "::warning::could not read the code-owner review requests"; }
+          if [ "$asked" = "true" ]; then
             why="$unmet"
             who="a human"
             listed=""
@@ -169,8 +179,10 @@ jobs:
                 echo "::warning::could not list the files that CODEOWNERS covers"
               fi
             fi
-            if [ -n "$why" ]; then
-              note="**Needs ${who} approval.** The automatic approval is not enough for this pull request: ${why}.${listed:+ Files that need the code-owner review:<ul>${listed}</ul>} ${NOTE_MARKER}"
+            if [ -z "$why" ]; then
+              note="**Eligible for the automatic lane.** The required checks are the verdict. ${NOTE_MARKER}"
+            else
+              note="**Needs ${who} approval.** The approver App does not approve this pull request: ${why}.${listed:+ Files that need the code-owner review:<ul>${listed}</ul>} ${NOTE_MARKER}"
             fi
           fi
           note_action=none
@@ -190,7 +202,7 @@ jobs:
             elif [ -z "$note" ]; then
               note_action=delete
             elif [ "$(jq -r '.body' <<< "$own")" != "$note" ]; then
-              note_action=edit
+              note_action=replace
             fi
           fi
           {
@@ -253,9 +265,16 @@ jobs:
               gh api --method POST "repos/${REPO}/issues/${PR}/comments" -f body="$NOTE" > /dev/null \
                 || echo "::warning::could not post the note"
               ;;
-            edit)
-              gh api --method PATCH "repos/${REPO}/issues/comments/${COMMENT}" -f body="$NOTE" > /dev/null \
-                || echo "::warning::could not edit the note"
+            replace)
+              # A new comment, not an edit: an edit keeps its old place in the timeline and
+              # notifies nobody. The old one goes first, so a failure never leaves two, and the
+              # next run posts the one that is then missing.
+              if gh api --method DELETE "repos/${REPO}/issues/comments/${COMMENT}"; then
+                gh api --method POST "repos/${REPO}/issues/${PR}/comments" -f body="$NOTE" > /dev/null \
+                  || echo "::warning::could not post the note"
+              else
+                echo "::warning::could not replace the note"
+              fi
               ;;
             delete)
               gh api --method DELETE "repos/${REPO}/issues/comments/${COMMENT}" \
@@ -266,9 +285,9 @@ jobs:
             none) ;;
             approve)
               # Pinned to the judged commit: a push that landed since leaves this approval stale.
+              # No body: the one comment carries the words, so each push adds no second copy.
               gh api --method POST "repos/${REPO}/pulls/${PR}/reviews" \
-                -f event=APPROVE -f commit_id="$HEAD_SHA" \
-                -f body="Eligible for the automatic lane. The required checks are the verdict."
+                -f event=APPROVE -f commit_id="$HEAD_SHA"
               # Each push needs its own approval, and GitHub cannot delete a submitted review, so
               # fold the App's older ones. Folding is cosmetic: a failure must not fail the approval.
               for id in $EARLIER; do

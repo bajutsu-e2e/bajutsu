@@ -209,6 +209,18 @@ def test_each_unmet_condition_withholds_and_withdraws(
     }
 
 
+def test_a_codeowners_path_withholds_and_withdraws(tmp_path: Path) -> None:
+    """An approval beside the note would read as a verdict the code-owner review has yet to give."""
+    assert _outputs(tmp_path, _pull(), owned="true")["action"] == "none"
+    (tmp_path / "output").unlink()
+    held = _outputs(tmp_path, _pull(), [_review(1)], owned="true", event="synchronize")
+    assert (held["action"], held["reviews"]) == ("dismiss", "1")
+
+
+def test_a_failed_read_of_the_review_requests_still_approves(tmp_path: Path) -> None:
+    assert _outputs(tmp_path, _pull(), owned="error")["action"] == "approve"
+
+
 @pytest.mark.parametrize("enabled", ["", "false", "TRUE"])
 def test_the_lane_is_off_unless_the_variable_is_true(tmp_path: Path, enabled: str) -> None:
     assert _decide(tmp_path, _pull(), enabled=enabled)["action"] == "none"
@@ -279,6 +291,7 @@ def test_the_approval_is_pinned_to_the_judged_commit(tmp_path: Path) -> None:
     assert f"--method POST repos/{_REPO}/pulls/7/reviews " in write
     assert "event=APPROVE" in write
     assert f"commit_id={_HEAD}" in write
+    assert "body=" not in write
 
 
 def test_a_new_approval_folds_every_earlier_review_of_the_app(tmp_path: Path) -> None:
@@ -352,6 +365,18 @@ def test_a_pull_request_that_needs_a_person_gets_the_reason(
     assert note.startswith(f"**Needs {who} approval.** ")
     assert f": {why}. " in note
     assert note.endswith(_workflow()["env"]["NOTE_MARKER"])
+
+
+@pytest.mark.parametrize("owned", ["false", "error"], ids=["no owned path", "no requests"])
+def test_an_eligible_pull_request_gets_the_answer_in_the_same_comment(
+    tmp_path: Path, owned: str
+) -> None:
+    marker = _workflow()["env"]["NOTE_MARKER"]
+    eligible = f"**Eligible for the automatic lane.** The required checks are the verdict. {marker}"
+    assert _note(tmp_path, _pull(), owned=owned) == ("post", eligible, "")
+    (tmp_path / "output").unlink()
+    old = _comment(f"**Needs a human approval.** x {marker}")
+    assert _note(tmp_path, _pull(), owned=owned, comments=(old,)) == ("replace", eligible, "31")
 
 
 def _listed(note: str) -> list[str]:
@@ -438,7 +463,7 @@ def test_a_file_name_cannot_break_out_of_the_note(tmp_path: Path) -> None:
     outputs = _outputs(
         tmp_path, _pull(), owned="true", files=(_file(".github/a`b\naction=dismiss\r.yml"),)
     )
-    assert outputs["action"] == "approve"
+    assert outputs["action"] == "none"
     assert _listed(outputs["note"]) == ["`.github/a?b?action=dismiss?.yml`"]
 
 
@@ -457,15 +482,13 @@ def test_an_ineligible_pull_request_gets_no_list(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("changes", "options"),
     [
-        ({}, {}),
         ({"draft": True}, {"owned": "true"}),
         ({"base": {"ref": "topic"}}, {"owned": "true"}),
         ({"state": "closed"}, {"owned": "true"}),
         ({}, {"owned": "true", "enabled": "false"}),
-        ({}, {"owned": "error"}),
         ({}, {"owned": "true", "comments": None}),
     ],
-    ids=["eligible", "draft", "other base", "closed", "switched off", "no requests", "no comments"],
+    ids=["draft", "other base", "closed", "switched off", "no comments"],
 )
 def test_no_note_is_posted_where_none_is_due(
     tmp_path: Path, changes: dict[str, Any], options: dict[str, Any]
@@ -473,26 +496,34 @@ def test_no_note_is_posted_where_none_is_due(
     assert _note(tmp_path, _pull(**changes), **options)[0] == "none"
 
 
-def test_the_one_note_is_edited_kept_or_deleted(tmp_path: Path) -> None:
+def test_the_one_note_is_replaced_kept_or_deleted(tmp_path: Path) -> None:
     pull = _pull(title="docs(run): x")
     marker = _workflow()["env"]["NOTE_MARKER"]
     _, note, _ = _note(tmp_path, pull)
     old = _comment(f"another reason {marker}")
-    assert _note(tmp_path, pull, comments=(old,)) == ("edit", note, "31")
+    assert _note(tmp_path, pull, comments=(old,)) == ("replace", note, "31")
     assert _note(tmp_path, pull, comments=(_comment(note),)) == ("none", note, "31")
-    assert _note(tmp_path, _pull(), comments=(old,)) == ("delete", "", "31")
+    assert _note(tmp_path, _pull(draft=True), comments=(old,)) == ("delete", "", "31")
     assert _note(tmp_path, pull, comments=(_comment(note, "octocat"),)) == ("post", note, "")
 
 
 @pytest.mark.parametrize(
-    ("action", "call"),
+    ("action", "calls"),
     [
-        ("post", f"--method POST repos/{_REPO}/issues/7/comments -f body=why"),
-        ("edit", f"--method PATCH repos/{_REPO}/issues/comments/31 -f body=why"),
-        ("delete", f"--method DELETE repos/{_REPO}/issues/comments/31"),
+        ("post", [f"--method POST repos/{_REPO}/issues/7/comments -f body=why"]),
+        (
+            "replace",
+            [
+                f"--method DELETE repos/{_REPO}/issues/comments/31",
+                f"--method POST repos/{_REPO}/issues/7/comments -f body=why",
+            ],
+        ),
+        ("delete", [f"--method DELETE repos/{_REPO}/issues/comments/31"]),
     ],
 )
-def test_the_note_is_written_without_an_approval(tmp_path: Path, action: str, call: str) -> None:
+def test_the_note_is_written_without_an_approval(
+    tmp_path: Path, action: str, calls: list[str]
+) -> None:
     result = _execute(
         tmp_path,
         "act",
@@ -503,7 +534,7 @@ def test_the_note_is_written_without_an_approval(tmp_path: Path, action: str, ca
         COMMENT="31",
     )
     assert result.returncode == 0, result.stderr
-    assert _writes(tmp_path) == [f"api {call}"]
+    assert _writes(tmp_path) == [f"api {call}" for call in calls]
 
 
 def test_a_failed_note_does_not_stop_the_approval(tmp_path: Path) -> None:
@@ -514,12 +545,12 @@ def test_a_failed_note_does_not_stop_the_approval(tmp_path: Path) -> None:
         ACTION="approve",
         REVIEWS="",
         HEAD_SHA=_HEAD,
-        NOTE_ACTION="edit",
+        NOTE_ACTION="replace",
         NOTE="why",
         COMMENT="404",
     )
     assert result.returncode == 0, result.stderr
-    assert "::warning::could not edit the note" in result.stdout
+    assert "::warning::could not replace the note" in result.stdout
     assert "event=APPROVE" in _writes(tmp_path)[-1]
 
 
