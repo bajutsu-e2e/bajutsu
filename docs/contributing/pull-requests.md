@@ -85,6 +85,7 @@ fixed rule and runs no model. The required checks and resolved threads still dec
    pass the gate ([the coverage ratchet](gate-and-ci.md#the-coverage-ratchet)).
 6. The repository variable `AUTO_APPROVE_ENABLED` is `true`.
 
+- The App turns on auto-merge as it approves, pinned to the same head. Auto-merge still waits for the required checks and resolved threads. When the App withdraws its approval, auto-merge stays on and waits for a person's approval.
 - Each push gets a new approval, pinned to the head the run judged. The App then hides its earlier approvals as outdated. This collapses them and does not withdraw them.
 - The App withdraws its approval when a condition stops holding, such as after a retitle to `docs`.
 - A pull request that touches a path in [`CODEOWNERS`](../../.github/CODEOWNERS) needs a

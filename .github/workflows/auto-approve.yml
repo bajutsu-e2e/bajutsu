@@ -1,7 +1,9 @@
-# Approve an eligible pull request as the approver App, unless its title type is `ci` or `docs`, and
-# withdraw that approval when the pull request stops being eligible (BE-0593). The approval is a
-# formality: the required checks are the verdict. While GitHub requests the code-owner review that
-# CODEOWNERS calls for, the App withholds its approval and withdraws one it gave earlier.
+# Approve an eligible pull request as the approver App, unless its title type is `ci` or `docs`, turn
+# on auto-merge beside the approval, and withdraw the approval when the pull request stops being
+# eligible (BE-0593). The approval is a formality: the required checks are the verdict, and
+# auto-merge waits for them. While GitHub requests the code-owner review that CODEOWNERS calls for,
+# the App withholds its approval and withdraws one it gave earlier. Withdrawing leaves auto-merge
+# armed: it still waits for the review a person then gives.
 #
 # `pull_request_target` runs this file from `main`, and no step checks out code, so a pull request
 # cannot change the rule that judges it. Never add a checkout here.
@@ -241,6 +243,9 @@ jobs:
           client-id: ${{ vars.APPROVER_CLIENT_ID }}
           private-key: ${{ secrets.APPROVER_PRIVATE_KEY }}
           permission-pull-requests: write
+          # Enabling auto-merge needs both, and a token minted with fewer permissions than the
+          # installation holds cannot do it.
+          permission-contents: write
 
       - name: Post or withdraw the approval
         env:
@@ -284,6 +289,12 @@ jobs:
           case "$ACTION" in
             none) ;;
             approve)
+              # Before the approval, which usually is the last requirement: GitHub refuses auto-merge
+              # on a pull request that can already merge. Pinned to the judged commit like the
+              # approval. The merge still waits for the required checks and resolved threads, so a
+              # failure only leaves the author to turn it on, and must not fail the approval.
+              gh pr merge "$PR" --repo "$REPO" --auto --merge --match-head-commit "$HEAD_SHA" \
+                || echo "::warning::could not enable auto-merge"
               # Pinned to the judged commit: a push that landed since leaves this approval stale.
               # No body: the one comment carries the words, so each push adds no second copy.
               gh api --method POST "repos/${REPO}/pulls/${PR}/reviews" \

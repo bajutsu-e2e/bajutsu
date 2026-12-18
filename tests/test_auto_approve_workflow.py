@@ -30,6 +30,7 @@ _APP = "bajutsu-approver-bot[bot]"
 # Answers the two reads from files and records each write, one line per call.
 _FAKE_GH = """#!/usr/bin/env bash
 case "$*" in
+  "pr merge"*) echo "$*" >> "$FAKE_DIR/merges"; [[ -z "$MERGE_FAILS" ]] ;;
   *asCodeOwner*) [[ "$OWNED" != error ]] && echo "$OWNED" ;;
   "api graphql"*) echo "$3 $4" >> "$FAKE_DIR/folds"; [[ "$4" != "id=R_404" ]] ;;
   *"--method"*) echo "$*" >> "$FAKE_DIR/writes"; [[ "$*" != *"/404"* ]] ;;
@@ -332,6 +333,58 @@ def test_a_failed_fold_neither_stops_the_rest_nor_fails_the_approval(tmp_path: P
     assert len(_writes(tmp_path)) == 1
     folds = (tmp_path / "folds").read_text(encoding="utf-8").splitlines()
     assert folds == ["-f id=R_404", "-f id=R_3"]
+
+
+def _approve(tmp_path: Path, *, merge_fails: bool = False) -> subprocess.CompletedProcess[str]:
+    return _execute(
+        tmp_path,
+        "act",
+        APP_SLUG="bajutsu-approver-bot",
+        ACTION="approve",
+        REVIEWS="",
+        HEAD_SHA=_HEAD,
+        MERGE_FAILS="1" if merge_fails else "",
+    )
+
+
+def _merges(tmp_path: Path) -> list[str]:
+    path = tmp_path / "merges"
+    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+
+def test_an_approval_also_enables_auto_merge_on_the_judged_commit(tmp_path: Path) -> None:
+    result = _approve(tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert _merges(tmp_path) == [
+        f"pr merge 7 --repo {_REPO} --auto --merge --match-head-commit {_HEAD}"
+    ]
+
+
+def test_auto_merge_is_enabled_before_the_approval_lands() -> None:
+    """GitHub refuses auto-merge on a pull request that can already merge."""
+    script = _run_scripts("act")[-1]
+    assert script.index("gh pr merge") < script.index("event=APPROVE")
+
+
+def test_a_failed_auto_merge_does_not_fail_the_approval(tmp_path: Path) -> None:
+    result = _approve(tmp_path, merge_fails=True)
+    assert result.returncode == 0, result.stderr
+    assert "::warning::could not enable auto-merge" in result.stdout
+    assert len(_writes(tmp_path)) == 1
+
+
+@pytest.mark.parametrize("action", ["none", "dismiss"])
+def test_only_an_approval_enables_auto_merge(tmp_path: Path, action: str) -> None:
+    result = _execute(
+        tmp_path,
+        "act",
+        APP_SLUG="bajutsu-approver-bot",
+        ACTION=action,
+        REVIEWS="1" if action == "dismiss" else "",
+        HEAD_SHA=_HEAD,
+    )
+    assert result.returncode == 0, result.stderr
+    assert _merges(tmp_path) == []
 
 
 def _note(tmp_path: Path, pull: dict[str, Any], **options: Any) -> tuple[str, str, str]:
@@ -649,6 +702,8 @@ def test_the_token_reads_both_credentials_from_the_environment() -> None:
         "client-id": "${{ vars.APPROVER_CLIENT_ID }}",
         "private-key": "${{ secrets.APPROVER_PRIVATE_KEY }}",
         "permission-pull-requests": "write",
+        # Enabling auto-merge needs it beside the pull request permission.
+        "permission-contents": "write",
     }
 
 

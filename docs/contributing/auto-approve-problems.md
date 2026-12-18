@@ -23,7 +23,7 @@ This guide stops the setup from [the setup guide](auto-approve-setup.md), and ma
 | The run reports `the App is …, but APPROVER_SLUG is …` | The slug in the workflow is not the App's slug | [Step 9](auto-approve-setup.md) |
 | The run warns that `app-id` is deprecated | The token step uses the App ID | Use `client-id` with `APPROVER_CLIENT_ID` |
 | The approval job stops with `the decision is from attempt …` | Someone re-ran that job alone, and it refuses an earlier decision | Re-run all jobs |
-| Approved and green, but nothing happens | Nobody turned on auto-merge | `gh pr merge NUMBER --auto --merge` |
+| Approved and green, but nothing happens | Auto-merge is off: the run warned `could not enable auto-merge`, because the repository does not allow it ([step 6](auto-approve-setup.md)) or the App's permissions lack Contents write access ([step 1](auto-approve-setup.md)). The same holds for a pull request that the App did not approve | `gh pr merge NUMBER --auto --merge` |
 
 To see which rule rejected a push or a queue branch, read the rule evaluations:
 
