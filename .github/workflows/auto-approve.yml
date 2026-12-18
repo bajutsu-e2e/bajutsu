@@ -1,7 +1,7 @@
 # Approve an eligible pull request as the approver App, unless its title type is `ci` or `docs`, and
 # withdraw that approval when the pull request stops being eligible (BE-0593). The approval is a
-# formality: the required checks are the verdict. A pull request that changes a path in CODEOWNERS
-# gets no approval from the App: it waits for a human review.
+# formality: the required checks are the verdict. While GitHub requests the code-owner review that
+# CODEOWNERS calls for, the App withholds its approval and withdraws one it gave earlier.
 #
 # `pull_request_target` runs this file from `main`, and no step checks out code, so a pull request
 # cannot change the rule that judges it. Never add a checkout here.
