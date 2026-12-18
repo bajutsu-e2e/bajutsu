@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import pytest
 from conftest import FakeBackend, FakeBlock, FakeUsage
+from pydantic import ValidationError
 
 from bajutsu.common.agents.claude import TOOLS, ClaudeAgent, proposal_from_call
+from bajutsu.common.agents.claude._functions import MAX_WAIT_FOR_TIMEOUT_S
+from bajutsu.common.agents.claude.claude_agent import SYSTEM_PROMPT
 from bajutsu.common.agents.protocols import Observation
 from bajutsu.common.ai.base import (
     AnyTool,
@@ -18,7 +22,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.scenario import Redact, dump_scenarios, load_scenarios
-from bajutsu.record.loop import record
+from bajutsu.record.loop import RecordingIncomplete, record
 
 
 def _el(identifier: str, label: str, traits: list[str] | None = None) -> base.Element:
@@ -220,6 +224,61 @@ def test_wait_proposal() -> None:
     step = agent.next_action(_obs()).step
     assert step is not None and step.wait is not None
     assert step.wait.for_ is not None and step.wait.for_.id == "spinner"
+
+
+@pytest.mark.parametrize(
+    ("chosen", "saved"),
+    [
+        (5, 5),
+        (0, 0),
+        (MAX_WAIT_FOR_TIMEOUT_S, MAX_WAIT_FOR_TIMEOUT_S),
+        (100000, MAX_WAIT_FOR_TIMEOUT_S),
+        (float("inf"), MAX_WAIT_FOR_TIMEOUT_S),
+        # A JSON integer is arbitrary precision, so it can exceed what a float holds.
+        (10**400, MAX_WAIT_FOR_TIMEOUT_S),
+        (-1, 0),
+        (float("-inf"), 0),
+        # The `Wait` model coerces a bool to a number, so the clamp treats it as one.
+        (True, 1),
+    ],
+)
+def test_wait_proposal_clamps_the_model_chosen_timeout(chosen: float, saved: float) -> None:
+    # `record` runs the wait live and saves it, so the bound is applied where the step is built.
+    step = proposal_from_call("wait_for", {"id": "spinner", "timeout": chosen}).step
+    assert step is not None and step.wait is not None
+    assert step.wait.timeout == saved
+
+
+@pytest.mark.parametrize("chosen", [float("nan"), "soon", None])
+def test_wait_proposal_rejects_a_timeout_that_is_not_a_number(chosen: object) -> None:
+    with pytest.raises(ValidationError):
+        proposal_from_call("wait_for", {"id": "spinner", "timeout": chosen})  # type: ignore[typeddict-item]
+
+
+def test_wait_for_tool_states_the_timeout_bound() -> None:
+    schema = next(t for t in TOOLS if t.name == "wait_for").input_schema
+    assert schema["properties"]["timeout"] == {
+        "type": "number",
+        "minimum": 0,
+        "maximum": MAX_WAIT_FOR_TIMEOUT_S,
+    }
+    assert f"from 0 to {MAX_WAIT_FOR_TIMEOUT_S:g}" in SYSTEM_PROMPT
+
+
+def test_finish_tool_requires_an_assertion() -> None:
+    # The record loop refuses a finish with no assertion, so the tool must not offer one.
+    finish = next(t for t in TOOLS if t.name == "finish")
+    assert finish.input_schema["properties"]["assertions"]["minItems"] == 1
+
+
+def test_a_reply_with_no_tool_call_is_not_a_finish() -> None:
+    # A truncated or malformed reply carries no tool call. It is not the agent saying the goal is
+    # reached, so it must not end a recording as done: the loop stops it as incomplete instead.
+    proposal = ClaudeAgent(backend=FakeBackend()).next_action(_obs())
+    assert proposal.done is False and proposal.steps == []
+    assert proposal.note == "model returned no tool call"
+    with pytest.raises(RecordingIncomplete, match="model returned no tool call"):
+        record(FakeDriver([_el("go", "Go")]), "g", ClaudeAgent(backend=FakeBackend()))
 
 
 def test_finish_proposal_with_assertions() -> None:

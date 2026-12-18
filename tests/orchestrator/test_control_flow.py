@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
+import pytest
 from _orch import FakeClock, _scenario
 from conftest import el
 
+from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.orchestrator import run_scenario
 
@@ -355,4 +359,97 @@ def test_if_condition_with_an_invalid_css_string_fails_the_step_not_the_else_bra
     assert result.ok is False
     assert result.failure is not None
     assert "invalid css selector 'div['" in result.failure
+    assert driver.actions == []
+
+
+def test_for_each_with_an_invalid_css_string_fails_the_step() -> None:
+    driver = FakeDriver([el("a", "A")])
+    driver.invalid_css.add("li..row")
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "forEach bad css",
+                "steps": [
+                    {
+                        "forEach": {
+                            "sel": {"css": "li..row"},
+                            "as": "r",
+                            "steps": [{"tap": {"id": "a"}}],
+                        }
+                    }
+                ],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert result.ok is False
+    assert result.failure is not None
+    assert "forEach: invalid css selector 'li..row'" in result.failure
+    assert driver.actions == []
+
+
+class _AppBehindDriver(FakeDriver):
+    """A device-group member whose app is behind another: every tree read is refused."""
+
+    def query(self) -> list[base.Element]:
+        raise base.AppNotInFront("com.example.a is not in front")
+
+
+_CONTROL_FLOW_STEPS = {
+    "if": {"if": {"condition": {"exists": {"id": "a"}}, "then": [{"tap": {"id": "a"}}]}},
+    "while": {
+        "while": {
+            "condition": {"exists": {"id": "a"}},
+            "maxIterations": 2,
+            "steps": [{"tap": {"id": "a"}}],
+        }
+    },
+    "forEach": {"forEach": {"sel": {"id": "a"}, "as": "r", "steps": [{"tap": {"id": "a"}}]}},
+}
+
+
+@pytest.mark.parametrize("kind", sorted(_CONTROL_FLOW_STEPS))
+def test_control_flow_fails_the_step_when_the_app_is_not_in_front(kind: str) -> None:
+    driver = _AppBehindDriver([el("a", "A", ["button"])])
+    result = run_scenario(
+        driver,
+        _scenario({"name": f"{kind} app behind", "steps": [_CONTROL_FLOW_STEPS[kind]]}),
+        clock=FakeClock(),
+    )
+    assert result.ok is False
+    assert result.failure is not None
+    assert "com.example.a is not in front" in result.failure
+    assert driver.actions == []
+
+
+class _CssReadRefusedDriver(FakeDriver):
+    """The tree read answers, but the page read a `css` condition needs is refused."""
+
+    def query_css(self, css: Sequence[str]) -> list[list[base.Element] | base.SelectorError]:
+        raise base.AppNotInFront("com.example.a is not in front")
+
+
+def test_if_fails_the_step_when_the_css_read_of_its_condition_is_refused() -> None:
+    driver = _CssReadRefusedDriver([el("a", "A", ["button"])])
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "if css read refused",
+                "steps": [
+                    {
+                        "if": {
+                            "condition": {"exists": {"css": ".row"}},
+                            "then": [{"tap": {"id": "a"}}],
+                        }
+                    }
+                ],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert result.ok is False
+    assert result.failure is not None
+    assert "if condition: com.example.a is not in front" in result.failure
     assert driver.actions == []

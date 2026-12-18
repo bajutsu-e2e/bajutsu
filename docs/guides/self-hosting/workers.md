@@ -40,7 +40,7 @@ The `worker-web` service builds [`worker-web.Dockerfile`](../../../deploy/self-h
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--server-url` | `$BAJUTSU_SERVER_URL`, else `http://localhost:8765` | Control-plane address. |
+| `--server-url` | `$BAJUTSU_SERVER_URL`, else `http://localhost:8765` | Control-plane address. Give the final URL: the worker refuses a redirect, so its token never goes to another address. |
 | `--token` | `$BAJUTSU_TOKEN` | Operator token. |
 | `--platform` | `ios` | Platforms this worker drives. |
 | `--worker-config` | the shipped default | The `worker.yaml` in force. Replaces the default whole, never merged. |
@@ -132,6 +132,8 @@ The endpoints live in [`worker_uploads.py`](../../../bajutsu/serve/operations/wo
 1. Before it posts the result, the worker asks `POST /api/worker/artifact-urls` for presigned URLs. It then uploads the run tree. An error here ends the job.
 2. The server holds the store credentials and fixes the key prefix per org. The server checks each worker-supplied file path, so a worker cannot write outside its job's prefix.
 3. The server may set `--evidence-store` (or `BAJUTSU_EVIDENCE_STORE`). Then the worker uploads a copy after the verdict. It uses `POST /api/runs/{id}/upload-urls`. That copy is best-effort. An error in it goes to the log. It never changes the result.
+
+The worker does not follow a redirect that the object store sends for an upload. The error names the redirect target. Check first that `BAJUTSU_S3_ENDPOINT` and `BAJUTSU_S3_REGION` on the [server](server.md#bring-it-up) match the bucket.
 
 The worker never uploads symlinks or files outside the run directory. It posts log lines to the server while the job runs. The server caps a post at 500 lines of 8 KiB each. The full console log arrives with the upload.
 

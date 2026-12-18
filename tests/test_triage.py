@@ -419,6 +419,125 @@ def test_cli_triage_apply_dry_run_then_write(tmp_path: Path) -> None:
     assert "home.title }" in patched and "home.titel" not in patched
 
 
+def _run_with_fix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fix: Fix, *extra: str
+) -> tuple[Any, Path]:
+    """Drive `triage --apply` over `_LAXER_YAML` with the agent's proposal pinned to *fix*."""
+    run = _write_run(tmp_path / "runs", ok=False, reason="no match: {'id': 'home.titel'}")
+    src = tmp_path / "src.yaml"
+    src.write_text(_LAXER_YAML, encoding="utf-8")
+    monkeypatch.setattr(
+        triage.HeuristicTriageAgent,
+        "triage",
+        lambda _self, _context: triage.Triage("s", "timing", ["look"], fix),
+    )
+    return runner.invoke(app, ["triage", str(run), "--apply", str(src), *extra]), src
+
+
+def test_cli_triage_write_refuses_a_laxer_fix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # a `raiseTimeout` by name whose text drops an assertion: flagged, shown, never written
+    fix = Fix("raiseTimeout", "raise", "        - exists: {id: avatar}\n", "")
+    r, src = _run_with_fix(tmp_path, monkeypatch, fix, "--write")
+    assert r.exit_code == 2
+    assert "laxer-guard warnings" in r.output and "removes 1 assertion(s)" in r.output
+    assert "-        - exists: {id: avatar}" in r.output  # the diff is still shown for review
+    assert "wrote" not in r.output
+    assert src.read_text(encoding="utf-8") == _LAXER_YAML
+
+
+def test_cli_triage_dry_run_shows_laxer_warnings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fix = Fix("raiseTimeout", "lower", "timeout: 5", "timeout: 1")
+    r, src = _run_with_fix(tmp_path, monkeypatch, fix)
+    assert r.exit_code == 0
+    assert "lowers a wait timeout" in r.output and "not writing" in r.output
+    assert "re-run with --write" not in r.output  # --write would refuse, so it is not offered
+    assert src.read_text(encoding="utf-8") == _LAXER_YAML
+
+
+def test_cli_triage_dry_run_rerun_does_not_point_a_refused_fix_at_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fix = Fix("raiseTimeout", "lower", "timeout: 5", "timeout: 1")
+    r, _src = _run_with_fix(tmp_path, monkeypatch, fix, "--rerun", "--target", "demo")
+    assert r.exit_code == 0
+    assert "--rerun skipped" in r.output and "--rerun needs --write" not in r.output
+
+
+def test_cli_triage_write_refuses_a_patch_that_no_longer_loads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+
+    def fake_call(cmd: list[str]) -> int:
+        calls.append(cmd)
+        return 0
+
+    monkeypatch.setattr("bajutsu.triage.cli.subprocess.call", fake_call)
+    fix = Fix("addIndex", "break", "steps:", "steps: : :")
+    r, src = _run_with_fix(tmp_path, monkeypatch, fix, "--write", "--rerun", "--target", "demo")
+    assert r.exit_code == 2
+    assert "could not be parsed as a scenario" in r.output
+    assert not calls  # a refused fix is never re-run
+    assert src.read_text(encoding="utf-8") == _LAXER_YAML
+
+
+def test_cli_triage_write_applies_a_clean_fragment_fix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fix = Fix("raiseTimeout", "raise", "timeout: 5", "timeout: 30")
+    r, src = _run_with_fix(tmp_path, monkeypatch, fix, "--write")
+    assert r.exit_code == 0 and "wrote" in r.output and "laxer-guard" not in r.output
+    assert "timeout: 30" in src.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("kind", "find", "replace"),
+    [
+        ("renameId", "home.titel", "home.title"),
+        ("renameId", "home.titel", "Sign in"),
+        ("renameId", "home.titel", "home:title-2"),
+        ("raiseTimeout", "timeout: 5", "timeout: 15"),
+        ("raiseTimeout", "timeout: 2.5", "timeout:  10"),
+        ("raiseTimeout", "{ for: { id: a }, timeout: 5 }", "{ for: { id: a }, timeout: 8 }"),
+        ("addIndex", "{ id: row.cell }", "{ id: row.cell, index: 0 }"),
+        ("addIndex", "{ id: row.cell }", "{ id: row.cell, within: { id: list } }"),
+        ("addIndex", "id: row.cell", "id: row.cell\n        index: 1"),
+    ],
+)
+def test_fix_keeps_shape_accepts_the_intended_edit(kind: str, find: str, replace: str) -> None:
+    assert triage.fix_keeps_shape(kind, find, replace)
+
+
+@pytest.mark.parametrize(
+    ("kind", "find", "replace"),
+    [
+        ("raiseTimeout", "expect:\n  - exists: {id: ok}", "expect: []"),  # no timeout at all
+        ("raiseTimeout", "timeout: 5", "timeout: 1"),  # lowered
+        ("raiseTimeout", "timeout: 5", "timeout: 5.0"),  # not raised
+        ("raiseTimeout", "timeout: 5\n- assert: x", "timeout: 9"),  # drops text beside it
+        ("raiseTimeout", "timeout: 5", "timeout: 9\n- sleep: 2"),  # adds text beside it
+        ("raiseTimeout", "timeout: 5", "timeout: 9, timeout: 9"),  # a second timeout
+        ("addIndex", "{ id: row.cell }", "{ label: Row }"),  # no pick key added
+        ("addIndex", "{ id: row.cell }", "{ label: Row, index: 0 }"),  # drops the id
+        ("addIndex", "- exists: {id: ok}", "index: 0"),  # replaces the fragment outright
+        ("renameId", "home.titel", "home.title }\n    - tap: { id: x"),  # smuggles in a step
+        ("renameId", "home.titel", "home.title }\r    - tap: { id: x"),  # a break YAML also honors
+        ("renameId", "home.titel", "home.title\u2028- tap"),
+        ("renameId", "home.titel", "home.title }, timeout: 0.1"),  # closes the selector in place
+        ("renameId", "home.titel", "home.title, index: 3"),
+        ("renameId", "home.titel", "home.title # rest of the line"),
+    ],
+)
+def test_fix_keeps_shape_rejects_an_edit_outside_its_kind(
+    kind: str, find: str, replace: str
+) -> None:
+    assert not triage.fix_keeps_shape(kind, find, replace)
+
+
 def test_cli_triage_apply_no_fix_is_advisory(tmp_path: Path) -> None:
     # an ambiguous-match failure (target id IS on screen) has no applicable rename fix
     run = _write_run(
@@ -1172,3 +1291,13 @@ def test_split_flaky_runs_skips_a_soft_deleted_run(tmp_path: Path) -> None:
     _name, pass_dirs, fail_dirs, _hash = _split_flaky_runs(hist, "login")
     assert [d.name for d in pass_dirs] == ["r1"]
     assert fail_dirs == []
+
+
+def test_flag_laxer_unparseable_scenario_is_reported() -> None:
+    # A source that does not load leaves nothing to compare against; an empty list would read as
+    # a fix the guard cleared, so the reason is reported instead.
+    src = "- name: s\n  steps:\n    - tap: { id: home.titel\n"
+    fix = Fix("renameId", "rename", "home.titel", "home.title")
+    warnings = triage.flag_laxer(src, fix)
+    assert len(warnings) == 1
+    assert "could not be parsed" in warnings[0]

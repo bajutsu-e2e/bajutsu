@@ -113,9 +113,12 @@ class Scenario(_Model):
         default_factory=list,
         description="Screens, system prompts, and the TipKit popover the run clears on its own when they appear mid-scenario, layered over the target's `hooks.interrupts`.",
     )
+    # `minItems` is published for schema-driven clients; `_one_data_source` enforces it with a
+    # message that names the cause, which a plain `min_length` would replace with a generic one.
     data: list[dict[str, str]] | None = Field(
         default=None,
-        description="Rows of values that expand the scenario into one run per row, substituted as `${row.<column>}`; exclusive with `dataFile`.",
+        json_schema_extra={"minItems": 1},
+        description="Rows of values that expand the scenario into one run per row, substituted as `${row.<column>}`; at least one row; exclusive with `dataFile`.",
     )
     data_file: str | None = Field(
         default=None,
@@ -337,6 +340,10 @@ class Scenario(_Model):
     def _one_data_source(self) -> Self:
         if self.data is not None and self.data_file is not None:
             raise ValueError("data and dataFile are mutually exclusive")
+        # Refused here, not only at expansion, so `lint` and the editor catch it without a run.
+        # `expand_data` covers the `dataFile` side, whose row count needs the file.
+        if self.data is not None and not self.data:
+            raise ValueError("data has no rows")
         return self
 
     @model_validator(mode="after")

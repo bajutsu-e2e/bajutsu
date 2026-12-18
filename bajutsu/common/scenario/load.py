@@ -66,6 +66,16 @@ def load_scenario_file(text: str) -> ScenarioFile:
     )
 
 
+def raw_scenario_list(data: object) -> list[Any] | None:
+    """The unvalidated scenario list in a parsed scenario file.
+
+    Returns:
+        None when the root is not a shape `load_scenario_file` takes a scenario list from.
+    """
+    scenarios = data.get("scenarios") if isinstance(data, dict) else data
+    return scenarios if isinstance(scenarios, list) else None
+
+
 def load_scenarios(text: str) -> list[Scenario]:
     """Parse a scenario file into validated Scenario objects (any file-level description dropped)."""
     return load_scenario_file(text).scenarios
@@ -259,8 +269,8 @@ def _upgrade_scenario(raw: Any) -> None:
 def _upgraded_scenario_text(text: str) -> str:
     """*text* re-dumped with every scenario's pre-BE-0452 spellings rewritten."""
     data = _yaml.safe_load(text)
-    scenarios = data.get("scenarios") if isinstance(data, dict) else data
-    if not isinstance(scenarios, list):
+    scenarios = raw_scenario_list(data)
+    if scenarios is None:
         return text  # not a shape this reader upgrades; `load_scenario_file` reports it
     for raw in scenarios:
         _upgrade_scenario(raw)

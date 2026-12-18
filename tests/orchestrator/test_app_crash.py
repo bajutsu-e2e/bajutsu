@@ -339,6 +339,44 @@ def test_the_wrapping_outcomes_still_carry_the_signal_in_their_reason() -> None:
     assert wrapping[0].app_crashed is False
 
 
+def test_an_app_block_that_cannot_be_entered_is_classified_like_any_other_step() -> None:
+    # An `app:` block whose `enter_app` fails has no nested outcome to carry the classification: the
+    # block's own outcome is the only one the failure settles, so it must go through the same probe.
+    class Unenterable(CrashingDriver):
+        def enter_app(self, bundle_id: str) -> None:
+            raise base.UnsupportedAction(f"cannot foreground {bundle_id}")
+
+    driver = Unenterable([el("home", "Home")])
+    result = _run(
+        driver,
+        [{"app": {"bundleId": "com.example.other", "steps": [{"tap": {"id": "ok"}}]}}],
+    )
+
+    assert not result.ok
+    assert driver.probes == 1
+    crashed = _crashed(result)
+    assert len(crashed) == 1
+    assert crashed[0].action == "app"
+    assert "cannot foreground com.example.other" in crashed[0].reason
+    assert _SIGNAL in crashed[0].reason
+
+
+def test_a_crash_inside_an_app_block_is_classified_once_on_the_nested_step() -> None:
+    # The block's own outcome settles after the nested one that confirmed the crash, so it inherits
+    # the note without a second probe or a second `app_crashed`.
+    driver = CrashingDriver([el("home", "Home")])
+    result = _run(
+        driver,
+        [{"app": {"bundleId": "com.example.other", "steps": [{"tap": {"id": "gone"}}]}}],
+    )
+
+    assert driver.probes == 1
+    assert [o.action for o in _crashed(result)] == ["tap"]
+    wrapping = [o for o in result.steps if o.action == "app"]
+    assert len(wrapping) == 1
+    assert wrapping[0].reason.count(_SIGNAL) == 1
+
+
 def test_an_unconfirmed_answer_is_not_latched() -> None:
     # Deliberately asymmetric: a `None` for one step teaches nothing about whether the *next* step's
     # own failure is a crash, so latching there would risk missing a real one.

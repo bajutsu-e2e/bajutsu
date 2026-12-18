@@ -15,7 +15,7 @@ from .ai_backend import AiBackend
 from .any_tool import AnyTool
 from .image_part import ImagePart
 from .message import ContentPart, Message
-from .message_request import MessageRequest, ToolChoice
+from .message_request import DEFAULT_TIMEOUT_S, MessageRequest, ToolChoice
 from .message_response import ContentBlock, MessageResponse
 from .named_tool import NamedTool
 from .text_block import TextBlock
@@ -24,6 +24,7 @@ from .tool_def import ToolDef
 from .tool_use_block import ToolUseBlock
 
 __all__ = [
+    "DEFAULT_TIMEOUT_S",
     "AiBackend",
     "AnyTool",
     "ContentBlock",

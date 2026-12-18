@@ -2770,7 +2770,7 @@ def test_read_lag_default_spans_the_measured_ci_lag() -> None:
 def test_checked_serial_accepts_real_serials() -> None:
     # Concrete serials, the `booted` alias, and IP:port `adb connect` targets pass unchanged —
     # every command builder embeds the serial via `_adb`.
-    for good in ["emulator-5554", "booted", "192.168.1.5:5555", "usb_serial.01"]:
+    for good in ["emulator-5554", "booted", "192.168.1.5:5555", "[::1]:5555", "usb_serial.01"]:
         assert adb._adb(good, "devices") == ["adb", "-s", good, "devices"]
 
 

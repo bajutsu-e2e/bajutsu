@@ -16,9 +16,16 @@ from bajutsu.serve.operations._common import (
 from bajutsu.serve.state import CaptureSession, ServeState
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     # Only for annotations — resolve_capture (and CaptureResult) are imported lazily at call sites
     # to keep this module's import light, so the type stays out of the runtime import graph.
     from bajutsu.record.capture import CaptureResult
+
+
+def _already_active() -> tuple[Any, int]:
+    """The single-session refusal, shared by the stored-session and mid-bring-up checks."""
+    return {"error": "capture session already active"}, 409
 
 
 def start_capture(
@@ -36,9 +43,37 @@ def start_capture(
         return {"error": "open a config first"}, 400
     if not body.get("target"):
         return {"error": "target is required"}, 400
-    if state.capture is not None:
-        return {"error": "capture session already active"}, 409
+    # Refuse rather than wait when another start is mid bring-up: that start is about to own the
+    # single session, so this one would only block for seconds and then get the same 409.
+    if not state.capture_start_lock.acquire(blocking=False):
+        return _already_active()
+    try:
+        if state.capture is not None:
+            return _already_active()
+        return _open_session(
+            state,
+            body,
+            cfg,
+            actor=actor,
+            session=session,
+            driver_factory=driver_factory,
+            redactor=redactor,
+        )
+    finally:
+        state.capture_start_lock.release()
 
+
+def _open_session(
+    state: ServeState,
+    body: dict[str, Any],
+    cfg: Path,
+    *,
+    actor: str | None,
+    session: str | None,
+    driver_factory: Any | None,
+    redactor: Redactor | None,
+) -> tuple[Any, int]:
+    """Bring up the driver and store the session. Caller must hold ``state.capture_start_lock``."""
     target = str(body["target"])
     _org, forbidden = _resolve_org_or_forbid(state, target, actor, session)
     if forbidden:

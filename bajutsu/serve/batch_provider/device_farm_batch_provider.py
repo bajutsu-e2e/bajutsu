@@ -14,6 +14,7 @@ from typing import Any
 
 import yaml
 
+from bajutsu.common import _yaml
 from bajutsu.common.capability.worker_capability import DEVICEFARM_HOST
 from bajutsu.common.cloud.devicefarm import (
     APP_UPLOAD_TYPE,
@@ -40,6 +41,7 @@ from bajutsu.common.config.schema._templates import expand_extends
 from bajutsu.common.config.schema.platform import PLATFORM_SCHEMAS
 from bajutsu.common.config.schema.platform._shared import IGNORED_SETTINGS, destination_problems
 from bajutsu.common.devices.runs import unpack_conditions
+from bajutsu.common.scenario.load import raw_scenario_list
 
 from ._package_layout import _PackageLayout
 from ._shared_uploads import Made, SharedUploads
@@ -82,8 +84,9 @@ def _check_launch_env_collisions(
     before the run starts (BE-0435 Thread-8 decision).
     """
     text = scenario_path.read_text(encoding="utf-8")
-    scenarios = yaml.safe_load(text)
-    if not isinstance(scenarios, list):
+    # The run's own parser, so a key the device reads as a string (`ON`, `NO`) is a string here too.
+    scenarios = raw_scenario_list(_yaml.safe_load(text))
+    if scenarios is None:
         return
     for scenario in scenarios:
         if not isinstance(scenario, dict):

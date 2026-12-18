@@ -19,7 +19,7 @@ The required checks decide whether a change is good. Weak checks make this setup
 
 The App does not turn on auto-merge. The author, or an agent that acts for the author, turns it on for each pull request.
 
-When a person still has to approve, the App says why in one comment. It edits that comment as the reason changes, and deletes it when no reason applies. Each push gets a new approval, and the App then folds its older ones as outdated. [Pull requests](pull-requests.md#the-automatic-approval-lane) describes the result in Bajutsu.
+The App keeps one comment on the pull request. It says that the pull request is eligible, or why a person still has to approve. Where the reason is a `CODEOWNERS` path, the comment lists the changed files that the file covers. The App withholds its approval while GitHub requests that review. When the answer or the files change, the App replaces that comment with a new one. The new one shows as the latest. It deletes the comment on a draft, on another base, or with the lane switched off. Where the App does approve, each push gets a new approval without text. The App then folds its older ones as outdated. [Pull requests](pull-requests.md#the-automatic-approval-lane) describes the result in Bajutsu.
 
 ## Prerequisites
 
@@ -132,7 +132,7 @@ gh api -X POST "repos/$R/rulesets" --input - <<'JSON'
 JSON
 ```
 
-- `require_last_push_approval` stops a merge on an approval from before the latest push. The workflow approves again after each push.
+- `require_last_push_approval` stops a merge on an approval from before the latest push. The workflow approves again after each push, except while GitHub requests the code-owner review.
 - `require_code_owner_review` makes `CODEOWNERS` block a merge. An App cannot be a code owner, so its approval never satisfies this rule.
 - Never add the approver App to a ruleset's bypass list.
 
@@ -190,9 +190,9 @@ Copy [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) to the same 
 |---|---|
 | `APPROVER_SLUG` | Your App's slug, without `[bot]` |
 | The title pattern in `test("^…")` | Your own rule. Drop the optional `BE` number prefix, which is specific to Bajutsu |
-| `.base.ref == "main"`, in two places | Your default branch, if it has another name |
+| `.base.ref == "main"`, in two places, and `?ref=main` | Your default branch, if it has another name |
 | `NOTE_MARKER` | A marker with your project's name. The App finds its own comment by it |
-| `who="a steering-committee"` | The team that owns your `CODEOWNERS` paths |
+| `who="a steering-committee"`, and `.github/CODEOWNERS` in the `contents` read | The team that owns your `CODEOWNERS` paths, and where that file lives: `.github/`, the root, or `docs/` |
 | `no-automerge` | Your opt-out label, if you pick another name |
 | Comments that cite a Bajutsu proposal | Remove them |
 
@@ -219,7 +219,7 @@ Use a real, small fix that touches no `CODEOWNERS` path. Do not approve or merge
 4. Turn on auto-merge: `gh pr merge NUMBER --auto --merge`.
 5. Wait for the checks. Confirm that the pull request merges.
 
-Then test two refusals. First add the `no-automerge` label to an approved pull request. The App withdraws its approval. Then change a `CODEOWNERS` path in an eligible pull request. The App approves, but `reviewDecision` stays `REVIEW_REQUIRED`. For an unexpected result, see [the problem guide](auto-approve-problems.md).
+Then test two refusals. First add the `no-automerge` label to an approved pull request. The App withdraws its approval. Then change a `CODEOWNERS` path in an eligible pull request. The App withholds its approval, and `reviewDecision` stays `REVIEW_REQUIRED`. For an unexpected result, see [the problem guide](auto-approve-problems.md).
 
 ## Optional: add a merge queue
 

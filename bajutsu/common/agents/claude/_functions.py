@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any, cast, get_args
 
 from bajutsu.common.agents.protocols import HumanValueClass, Observation, Proposal
@@ -18,6 +19,11 @@ from ._tool_args import _ToolArgs
 # and the non-addressable remainder is reported as a count rather than silently dropped (BE-0194 §2).
 # A global constant, not per-app config (prime directive 3). Addressable elements are never dropped.
 _LARGE_SCREEN_ELEMENTS = 50
+
+# The longest wait a model may author. `record` runs the wait live and saves it, so an unbounded
+# value would hang the authoring session and every replay that misses the element. A global
+# constant, not per-app config (prime directive 3).
+MAX_WAIT_FOR_TIMEOUT_S = 60.0
 
 
 def _hist_hint(sel: Selector | None) -> str:
@@ -163,6 +169,18 @@ def _to_assertion(item: _AssertionArgs) -> Assertion:
     raise ValueError(f"unknown assertion check: {check!r}")
 
 
+def _wait_timeout(raw: Any) -> Any:
+    """Clamp a model-chosen wait timeout into `[0, MAX_WAIT_FOR_TIMEOUT_S]`.
+
+    A non-number and `nan` pass through untouched, so the `Wait` model rejects them with its own
+    message. A bool is clamped as the number the model would coerce it to.
+    """
+    # Only a float can be nan; `math.isnan` overflows on an int too large for a double.
+    if not isinstance(raw, (int, float)) or (isinstance(raw, float) and math.isnan(raw)):
+        return raw
+    return min(max(raw, 0.0), MAX_WAIT_FOR_TIMEOUT_S)
+
+
 def proposal_from_call(name: str, args: _ToolArgs) -> Proposal:
     """Turn one tool/action call — `(name, args)` — into a Proposal.
 
@@ -194,7 +212,7 @@ def proposal_from_call(name: str, args: _ToolArgs) -> Proposal:
         step = {"type": {"into": _target(args), "text": args["text"]}, **prov}
         return Proposal(steps=[Step.model_validate(step)], note=note, plan_step=ps)
     if name == "wait_for":
-        step = {"wait": {"for": _target(args), "timeout": args["timeout"]}, **prov}
+        step = {"wait": {"for": _target(args), "timeout": _wait_timeout(args["timeout"])}, **prov}
         return Proposal(steps=[Step.model_validate(step)], note=note, plan_step=ps)
     if name == "finish":
         expect = [_to_assertion(a) for a in args.get("assertions", [])]
@@ -283,7 +301,8 @@ def _combine(subs: list[Proposal]) -> Proposal:
 
 def _to_proposal(response: MessageResponse) -> Proposal:
     # Map every tool-use block in the turn to a step, in order (BE-0178) — the agent may emit
-    # several actions determinable from the current screen. A turn with no tool call is done.
+    # several actions determinable from the current screen. A turn with no tool call proposes nothing:
+    # a truncated or malformed reply is not the agent saying the goal is reached, so it is never done.
     # A ToolUseBlock's `input` is the SDK's raw JSON object (`dict[str, Any]`); the model was forced
     # to one of our tools, so it matches `_ToolArgs` — narrow it here at that one boundary.
     subs = [
@@ -292,7 +311,7 @@ def _to_proposal(response: MessageResponse) -> Proposal:
         if isinstance(b, ToolUseBlock)
     ]
     if not subs:
-        return Proposal(done=True, note="model returned no tool call")
+        return Proposal(note="model returned no tool call")
     return _combine(subs)
 
 

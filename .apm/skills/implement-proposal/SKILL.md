@@ -350,7 +350,7 @@ Use `gh api`, never `gh pr`: REST is the one API every session reaches, and `gh 
      -f 'reviewers[]=<login>' -f 'team_reviewers[]=<team-slug>'
    ```
 
-   Skip this step when the title type is one of feat, fix and the base is
+   Skip this step when the title type is one of feat, fix, chore, refactor, test, perf and the base is
    `main`: the auto-merge step requests the review once CI is green.
 
 Report the PR URL. An open PR is not a finished one: follow it until CI is green and review is quiet.
@@ -438,7 +438,7 @@ rather than drafting it again.
 
 **Hand over to auto-merge.** Do this when every stop condition holds, no escalation is open, and the
 PR is one you opened against `main` whose title type is one of
-feat, fix. A missing approval does not hold this step back: auto-merge waits for it.
+feat, fix, chore, refactor, test, perf. A missing approval does not hold this step back: auto-merge waits for it.
 
 1. Read the live PR. Go on only when `base` is `main`, its title type still
    qualifies, and `head` is the commit whose checks and review you evaluated. On any other base, the

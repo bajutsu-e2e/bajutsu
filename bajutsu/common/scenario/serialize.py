@@ -51,7 +51,16 @@ def redact_totp_secrets(scenario: Scenario) -> Scenario:
     each default, so the returned model is field-for-field the input.
     """
     data = scenario.model_dump(by_alias=True, exclude_none=True, exclude_defaults=True)
-    return Scenario.model_validate(_mask_totp_secrets(data))
+    return Scenario.model_validate(_mask_totp_secrets(_keep_dropped_context(scenario, data)))
+
+
+def _keep_dropped_context(scenario: Scenario, data: dict[str, Any]) -> dict[str, Any]:
+    # `preconditions.subject.context: null` drops the target's web context block (BE-0529), and
+    # only `model_fields_set` tells it from an unset one. `None` is also the field's default, so
+    # the dump leaves it out and a reload would apply the target's cookies again.
+    if scenario.preconditions.subject.drops_context():
+        data.setdefault("preconditions", {}).setdefault("subject", {})["context"] = None
+    return data
 
 
 def scenario_dict(scenario: Scenario) -> dict[str, Any]:
@@ -71,7 +80,8 @@ def scenario_dict(scenario: Scenario) -> dict[str, Any]:
     `exclude_none`/`exclude_defaults` never look inside — a generic post-pass dropping `None` /
     `[]` there would silently change what a re-run sends, which used to be this function's bug.
     """
-    return scenario.model_dump(mode="json", by_alias=True, exclude_none=True, exclude_defaults=True)
+    data = scenario.model_dump(mode="json", by_alias=True, exclude_none=True, exclude_defaults=True)
+    return _keep_dropped_context(scenario, data)
 
 
 def dump_scenarios(scenarios: list[Scenario]) -> str:

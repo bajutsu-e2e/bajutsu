@@ -10,8 +10,12 @@ from __future__ import annotations
 import logging
 import re
 import time
-from collections.abc import Callable
-from typing import Literal
+from collections import Counter
+from collections.abc import Callable, Sequence
+from enum import Enum
+from typing import Literal, get_args, get_origin
+
+from pydantic import BaseModel
 
 from bajutsu.common.agents.protocols import Agent, HumanValueClass, Observation, Proposal
 from bajutsu.common.analytics import usage as _usage
@@ -96,21 +100,85 @@ def describe_step(step: Step) -> str:
     return next((f for f in step.model_dump(exclude_none=True)), "step")
 
 
-def _is_looping(signatures: list[str]) -> bool:
+class RecordingIncomplete(RuntimeError):
+    """The recording ended before the agent finished with an assertion.
+
+    A scenario with steps and no `expect` passes in `run` whatever the app does, so the loop refuses
+    to return one: an author must never mistake an unverified recording for a test. `steps` holds
+    what ran, for a caller that wants to show it.
+    """
+
+    def __init__(self, reason: str, steps: list[Step]) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.steps = steps
+
+
+# What `_screen_state` reads off one screen: each element's content, and each element's origin.
+_Screen = tuple[tuple[object, ...], tuple[tuple[float, float], ...]]
+# One recorded action and the screen it ran against; None for a step no observation precedes.
+_Signature = tuple[str, _Screen | None]
+
+
+def _screen_state(elements: list[base.Element]) -> _Screen:
+    """Everything the agent can observe on a screen, in the form `_same_screen` compares.
+
+    Unlike `screen_identity`, this keeps each element's identifier, label, value, and traits: the
+    loop guard needs to tell a stepper tap that moved the value from a tap that changed nothing.
+    Origins ride alongside rather than inside the content, since a moved frame is progress only
+    when the screen scrolled.
+    """
+    return (
+        tuple((el["identifier"], el["label"], el["value"], tuple(el["traits"])) for el in elements),
+        tuple((el["frame"][0], el["frame"][1]) for el in elements),
+    )
+
+
+def _same_screen(a: _Screen | None, b: _Screen | None) -> bool:
+    """Whether nothing the agent could act on differs between two observed screens.
+
+    Content must match. Geometry counts as a change only when the screen scrolled, which moves
+    most elements by one shared offset: a driver that reports off-screen elements shows a scroll
+    in no other way. A spinner or a settling layout moves a few elements, and is not progress.
+    """
+    if a is None or b is None or a[0] != b[0]:
+        return False
+    moves = Counter(
+        (round(bx - ax), round(by - ay)) for (ax, ay), (bx, by) in zip(a[1], b[1], strict=True)
+    )
+    if not moves:
+        return True
+    shift, moved = moves.most_common(1)[0]
+    return shift == (0, 0) or moved * 2 <= len(a[1])
+
+
+def _repeats(a: _Signature, b: _Signature) -> bool:
+    return a[0] == b[0] and _same_screen(a[1], b[1])
+
+
+def _is_looping(signatures: Sequence[_Signature]) -> bool:
     """Whether the recorded steps show the agent stuck rather than progressing.
 
     Two deterministic patterns (no model — this must never gate on an LLM): the same action three
     times running, or a two-step A,B,A,B oscillation (the classic open-modal / close-modal cycle the
     agent falls into when a control it wants isn't where it expects). Stopping on either turns a
     silent, expensive spin (dozens of model calls) into an actionable, bounded outcome.
+
+    A signature pairs the action with the screen it ran against, so a repeat counts only when the
+    screen did not move between the actions: three taps on a stepper, or repeated swipes down a
+    list, each start from a different screen and are progress.
     """
-    if len(signatures) >= 3 and signatures[-1] == signatures[-2] == signatures[-3]:
+    if (
+        len(signatures) >= 3
+        and _repeats(signatures[-1], signatures[-2])
+        and _repeats(signatures[-2], signatures[-3])
+    ):
         return True
     return (
         len(signatures) >= 4
-        and signatures[-1] == signatures[-3]
-        and signatures[-2] == signatures[-4]
-        and signatures[-1] != signatures[-2]
+        and _repeats(signatures[-1], signatures[-3])
+        and _repeats(signatures[-2], signatures[-4])
+        and not _repeats(signatures[-1], signatures[-2])
     )
 
 
@@ -154,6 +222,81 @@ def _tokenize_secrets(step: Step, secret_tokens: list[tuple[str, str]]) -> tuple
     return step.model_copy(
         update={"type": step.type.model_copy(update={"text": text})}
     ), substituted
+
+
+# A `${...}` reference already in recorded text: the type-step tokenization and the human-value
+# placeholders write them before the scenario-wide pass below reads the same text.
+_TOKEN_SPAN = re.compile(r"(\$\{[^}]+\})")
+
+
+def mask_outside_tokens(text: str, secret_tokens: list[tuple[str, str]]) -> str:
+    """`_mask_secrets` over `text`, leaving every `${...}` reference in it untouched.
+
+    A second pass over already-tokenized text would otherwise match a secret whose value equals a
+    token's own name and nest one token inside another.
+    """
+    parts = _TOKEN_SPAN.split(text)
+    # `re.split` with one capturing group alternates plain text (even) and the captured token (odd).
+    return "".join(
+        part if i % 2 else _mask_secrets(part, secret_tokens)[0] for i, part in enumerate(parts)
+    )
+
+
+def _takes_free_text(annotation: object) -> bool:
+    """Whether a field typed `annotation` holds authored text, not one of a fixed set of choices."""
+    if get_origin(annotation) is Literal:
+        return False
+    return all(_takes_free_text(arg) for arg in get_args(annotation))
+
+
+def _mask_value(value: object, free_text: bool, secret_tokens: list[tuple[str, str]]) -> object:
+    # A selector addresses an element of the app: rewriting an `id` or a `label` that merely
+    # contains a secret's value would bind the replay to that secret, so those stay as recorded.
+    # `value` compares against on-screen text, like an assertion's operand, so it is masked; replay
+    # substitutes the token back (`substitution._interp_step`).
+    if isinstance(value, Selector):
+        selector_updates: dict[str, object] = {}
+        if value.value is not None:
+            shown = mask_outside_tokens(value.value, secret_tokens)
+            if shown != value.value:
+                selector_updates["value"] = shown
+        if value.within is not None:
+            within = _mask_value(value.within, free_text, secret_tokens)
+            if within != value.within:
+                selector_updates["within"] = within
+        return value.model_copy(update=selector_updates) if selector_updates else value
+    if isinstance(value, BaseModel):
+        return _mask_model(value, secret_tokens)
+    if isinstance(value, str) and not isinstance(value, Enum):
+        return mask_outside_tokens(value, secret_tokens) if free_text else value
+    if isinstance(value, list):
+        return [_mask_value(item, free_text, secret_tokens) for item in value]
+    if isinstance(value, dict):
+        return {k: _mask_value(item, free_text, secret_tokens) for k, item in value.items()}
+    return value
+
+
+def _mask_model[M: BaseModel](model: M, secret_tokens: list[tuple[str, str]]) -> M:
+    """`model` with each declared secret literal in its authored text replaced by its token."""
+    fields = type(model).model_fields
+    updates: dict[str, object] = {}
+    for name in model.model_fields_set:
+        value = getattr(model, name)
+        masked = _mask_value(value, _takes_free_text(fields[name].annotation), secret_tokens)
+        if masked != value:
+            updates[name] = masked
+    return model.model_copy(update=updates) if updates else model
+
+
+def _mask_scenario(scenario: Scenario, secret_tokens: list[tuple[str, str]]) -> Scenario:
+    """Replace each declared secret literal in the text the agent authored with its token.
+
+    The agent learns a secret from the goal or the screen, so the literal can reach any text it
+    writes, not only the typed value: the name, the `from:` provenance, an assertion's operand.
+    Walking every model leaves no authored field to forget. A selector's address (`id`,
+    `label`) and a fixed choice are structure, not authored text, and stay as recorded.
+    """
+    return _mask_model(scenario, secret_tokens) if secret_tokens else scenario
 
 
 def _placeholder_name(name: str | None, field: Selector | None) -> str:
@@ -525,9 +668,11 @@ def record(  # noqa: C901, PLR0912, PLR0915
     `run --system-alert-handling`.
 
     If `secret_tokens` is given (`(literal value, "${secrets.NAME}")` pairs, longest-value-first),
-    a typed value matching a declared secret is recorded as its `${secrets.X}` token, never the
-    literal (BE-0120); the app is still driven with the real value so the authenticated screen is
-    reached. Empty/None records every value verbatim.
+    a declared secret's value is recorded as its `${secrets.X}` token, never the literal, in all the
+    text the agent authors: the typed text, the name, a `from:` note, an assertion's operand
+    (BE-0120). A selector's `id` and `label` stay as recorded. The
+    app is still driven with the real value, and the agent still reads the real goal, so the
+    authenticated screen is reached. Empty/None records every value verbatim.
 
     If `capture_video` is set, the recorded scenario requests a scenario-wide screen video
     (`capture: [video]` on its first step) so a replay records the run — enabled for mobile
@@ -543,10 +688,21 @@ def record(  # noqa: C901, PLR0912, PLR0915
     deterministic under CI. The human is only ever in the authoring loop, never on the `run` path.
     """
     clock = clock or RealClock()
-    say = report or (lambda _msg: None)
+    say: Reporter = lambda _msg: None  # noqa: E731
+    if report is not None:
+        # Every narrated line passes one mask, so a line that quotes the goal or the plan carries
+        # no secret literal either (BE-0120).
+        stream = report
+        say = lambda msg: stream(mask_outside_tokens(msg, secret_tokens or []))  # noqa: E731
     started = time.monotonic()  # wall-clock: how long the author actually waited (model + device)
     steps: list[Step] = []
     expect: list[Assertion] = []
+    # Why the recording has no verified end yet; cleared only by a `finish` that carries an
+    # assertion. Running out of turns leaves this first value in place.
+    unfinished: str | None = f"the agent did not finish within {max_steps} turns"
+    # The screen each recorded step ran against, by step index, for the loop guard. A step the
+    # human supplied has no entry and so never matches another.
+    ran_against: dict[int, _Screen] = {}
     # One selection carried across the whole recording, the same contract the run loop threads
     # (BE-0265): a `select` step the agent proposes establishes the selection a later `copy` copies.
     selection = SelectionState()
@@ -569,7 +725,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
             upcoming = min(plan_cursor, len(plan) - 1)
             say(f"[{n}] ⏭️  next — plan {upcoming + 1}/{len(plan)}: {plan[upcoming]}")
         if alert_guard is not None:
-            clear_blocking(driver, alert_guard, clock, report=report)
+            clear_blocking(driver, alert_guard, clock, report=say)
         elements = driver.query()
         if alert_guard is not None and not shows_app_ui(elements):
             # A prompt slipped in after the last clear: don't ask the agent to act on a
@@ -655,7 +811,8 @@ def record(  # noqa: C901, PLR0912, PLR0915
                 )
             )
             if response.kind == "cancel":
-                say(f"[{n}] ✋ handoff cancelled; stopping")
+                unfinished = "handoff cancelled"
+                say(f"[{n}] ✋ {unfinished}; stopping")
                 break
             if response.kind == "value" and proposal.human_field is not None:
                 # The value pattern (BE-0182): type the human's value into the live field so the
@@ -675,7 +832,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
                     }
                 )
                 if _execute_with_recovery(
-                    driver, real_step, clock, alert_guard, report=report, selection=selection
+                    driver, real_step, clock, alert_guard, report=say, selection=selection
                 ):
                     # Reserve the placeholder name only now the type succeeded — a failed resolve
                     # above records no step, so it must not consume a name (BE-0182). This is a
@@ -747,6 +904,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
         # intended work — is not mistaken for a transition; only elements appearing/disappearing is.
         before_id = current_screen  # same `screen_identity(elements)` computed for the attach gate
         steps_before = len(steps)
+        live = elements  # the screen the next batched step runs against
         stop = rebatch = False
         for i, proposed in enumerate(proposal.steps):
             m = len(steps) + 1
@@ -764,7 +922,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
             if tokenized:
                 say(f"[{m}] \U0001f512 tokenized secret in typed text → {', '.join(tokenized)}")
             if not _execute_with_recovery(
-                driver, proposed, clock, alert_guard, report=report, selection=selection
+                driver, proposed, clock, alert_guard, report=say, selection=selection
             ):
                 # The step did not resolve, even after clearing prompts. If nothing in this turn
                 # executed (the first proposed step did not resolve), offer a takeover; otherwise the
@@ -805,35 +963,41 @@ def record(  # noqa: C901, PLR0912, PLR0915
                         rebatch = True  # re-observe from the screen the human left
                         break
                     if takeover == "value_dropped":
-                        say(
-                            f"[{m}] ! a value was supplied but this takeover has no field to "
-                            "record it into; stopping"
+                        unfinished = (
+                            "a value was supplied but this takeover has no field to record it into"
                         )
                     elif handoff is not None:
                         # a responder was present, so a takeover was offered but not completed (a
                         # cancel, a bare dismiss, or a timeout) — distinct from having no responder
-                        say(f"[{m}] ! takeover not completed (declined or timed out); stopping")
+                        unfinished = "takeover not completed (declined or timed out)"
                     else:
-                        say(f"[{m}] ! could not resolve that target on the live screen; stopping")
+                        unfinished = "could not resolve that target on the live screen"
+                    say(f"[{m}] ! {unfinished}; stopping")
                     stop = True
                 else:
                     say(f"[{m}] ! a batched step no longer resolves; re-observing the new screen")
                     rebatch = True
                 break
+            ran_against[len(steps)] = _screen_state(live)
             steps.append(recorded_step)
-            if _is_looping([describe_step(s) for s in steps]):
+            if _is_looping([(describe_step(s), ran_against.get(k)) for k, s in enumerate(steps)]):
+                unfinished = "the agent is repeating actions without progress"
                 say(
-                    f"[{m}] ⟳ the agent is repeating actions without progress; stopping "
+                    f"[{m}] ⟳ {unfinished}; stopping "
                     "(refine the goal, or the app may need accessibility ids for this control)"
                 )
                 stop = True
                 break
             # A change on the last step (e.g. the submit tap) is legitimate — there is nothing left
             # to invalidate — so only abort when steps remain (Decision 2, "仕切り直し").
-            if i < len(proposal.steps) - 1 and screen_identity(driver.query()) != before_id:
-                say(f"[{m}] ↻ the screen changed mid-batch; re-observing before the next action")
-                rebatch = True
-                break
+            if i < len(proposal.steps) - 1:
+                live = driver.query()
+                if screen_identity(live) != before_id:
+                    say(
+                        f"[{m}] ↻ the screen changed mid-batch; re-observing before the next action"
+                    )
+                    rebatch = True
+                    break
         if plan and proposal.plan_step:
             # Advance the "next" cursor past every step this turn actually executed. The model shares
             # one plan_step across a whole batch, so a batch of K actions plausibly covered K
@@ -856,12 +1020,18 @@ def record(  # noqa: C901, PLR0912, PLR0915
             )
             say(f"{fin}✓ finish · {len(proposal.expect)} assertion(s)")
             expect = proposal.expect
+            # A `finish` with no assertion verifies nothing, so it does not end the recording as a
+            # success: the scenario it would produce passes whatever the app does.
+            unfinished = None if expect else "the agent finished without an assertion"
             settle = settle_step(expect)
             if settle is not None:
                 steps.append(settle)  # let an async screen render before replay verifies
             break
         if not proposal.steps:
-            say(f"[{n}] agent proposed no action; stopping")
+            unfinished = "the agent proposed no action"
+            if proposal.note:
+                unfinished += f" ({_mask_secrets(proposal.note, secret_tokens or [])[0]})"
+            say(f"[{n}] {unfinished}; stopping")
             break
 
     # Report wall-clock duration on every exit path (finish, stop, max_steps) so the console — and
@@ -869,6 +1039,8 @@ def record(  # noqa: C901, PLR0912, PLR0915
     say(
         f"⏱  record finished in {_format_elapsed(time.monotonic() - started)} · {len(steps)} step(s)"
     )
+    if unfinished is not None:
+        raise RecordingIncomplete(unfinished, steps)
     if capture_video and steps:
         # A single step's inline `capture` starts the scenario-wide interval (requested_intervals),
         # so tag the first step — the whole replay is then recorded, not just one action's window.
@@ -880,4 +1052,4 @@ def record(  # noqa: C901, PLR0912, PLR0915
     # The goal is the scenario-level provenance (BE-0044): the natural language this whole scenario
     # was authored from. Set by attribute since the field's `from` alias is a Python keyword.
     scenario.from_ = goal
-    return scenario
+    return _mask_scenario(scenario, secret_tokens or [])

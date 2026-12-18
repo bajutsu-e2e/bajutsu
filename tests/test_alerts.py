@@ -17,8 +17,12 @@ from bajutsu.common.drivers.fake import FakeDriver, ResolvingFakeDriver
 from bajutsu.common.evidence import FileSink
 from bajutsu.common.orchestrator import AlertEvent, AlertGuardConfig, run_scenario
 from bajutsu.common.orchestrator.loop._step_runner import _StepRunner
-from bajutsu.common.scenario import Step, load_scenarios
+from bajutsu.common.scenario import Assertion, Step, load_scenarios
 from bajutsu.record.loop import record as record_loop
+
+# A finish needs an assertion to end a recording (see `RecordingIncomplete`). A negated check has
+# no element to settle on, so it adds no wait step to the recordings these tests count.
+_VERIFIED = [Assertion.model_validate({"exists": {"id": "gone", "negate": True}})]
 
 
 def _window(w: float = 402.0, h: float = 874.0) -> base.Element:
@@ -528,7 +532,7 @@ def test_record_guard_clears_blocking_before_agent_acts() -> None:
 
     agent = _ScriptAgent(
         Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
-        Proposal(done=True, expect=[]),
+        Proposal(done=True, expect=_VERIFIED),
     )
     scenario = record_loop(
         driver, "reach go", agent, clock=_FastClock(), with_screenshot=False, alert_guard=guard
@@ -548,7 +552,7 @@ def test_record_guard_not_called_when_app_is_visible() -> None:
 
     agent = _ScriptAgent(
         Proposal(steps=[Step.model_validate({"tap": {"id": "go"}})]),
-        Proposal(done=True, expect=[]),
+        Proposal(done=True, expect=_VERIFIED),
     )
     record_loop(
         driver, "reach go", agent, clock=_FastClock(), with_screenshot=False, alert_guard=guard

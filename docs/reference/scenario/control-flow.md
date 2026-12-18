@@ -70,8 +70,10 @@ It tags each step so the report folds the run under the name. It adds no runtime
 | `else` | Optional steps to run otherwise. |
 
 A condition that is false takes `else`, or does nothing when there is none. An ambiguous selector in
-a value or label condition reads as false. A malformed CSS selector fails the step. A failing branch
-step fails the `if` step.
+a value or label condition reads as false. A failing branch step fails the `if` step.
+
+A condition bajutsu cannot read fails the step instead of taking `else`. That covers a malformed
+CSS selector and a [device-group](multi-target.md) member whose app is not in front.
 
 ## `forEach`
 
@@ -83,6 +85,8 @@ step fails the `if` step.
   loop.
 - No match runs zero iterations and passes.
 - A matched element with no identifier fails the step.
+- A match list bajutsu cannot read fails the step, for the same two reasons as an
+  [`if`](#if) condition.
 - The first failing body step ends the loop and fails the step.
 
 ```yaml
@@ -106,6 +110,7 @@ step fails the `if` step.
 - bajutsu reads the condition once more after the last allowed run. If it still holds, the step fails with
   `while: condition ... still held after N runs (maxIterations: N)`.
 - A condition that stops holding ends the loop and passes, including before the first run.
+- A condition bajutsu cannot read fails the step, as in [`if`](#if).
 - The first failing body step ends the loop and fails the step.
 - The report records the result of each condition read.
 
@@ -117,13 +122,18 @@ clean environment, as any scenario does. A `dataFile` is a CSV file.
 | Key | Form |
 |---|---|
 | `data` | A list of maps from column name to string value. A non-string value fails validation. |
-| `dataFile` | A CSV path with a header row, resolved against the scenario file. |
+| `dataFile` | A CSV path with a header row, resolved against the scenario file. A row whose field count differs from the header's fails when the rows expand. |
 
 - `data` and `dataFile` are mutually exclusive.
+- A `data` list with no rows fails to load. A `dataFile` with a header row and no data rows fails when
+  the rows expand. A `bajutsu lint` without `--config` never reads the file, so it does not report
+  that. Either scenario would otherwise expand to nothing and drop out of the run.
 - A `dataFile` path must stay inside the suite root ([`load_expanded.py`](../../../bajutsu/common/scenario/load_expanded.py)). That is the scenarios directory for a suite run, or the
   file's own directory for a single file.
 - bajutsu substitutes `${row.<column>}` anywhere in the scenario, including `expect`, `cleanup`, and
-  `hooks`. A token naming no column stays as written.
+  `hooks`. A token naming a column the row lacks fails when the rows expand. So does a `${row.*}`
+  token in a scenario that sets neither `data` nor `dataFile`. Neither check reads `description` or
+  `from`.
 - Each row instance is `<name> [row N: col=value, ...]`. N counts from 1. Each instance gets its
   own validation.
 
@@ -149,8 +159,9 @@ order and never changes a scenario. A `hooks` entry's `when.tags` uses the same 
 ## Variables and `${...}` tokens
 
 A token is `${namespace.key}` ([`interp.py`](../../../bajutsu/common/scenario/interp.py), [`substitution.py`](../../../bajutsu/common/orchestrator/substitution.py)). A string holding a single token and nothing else takes the bound value. A string
-holding a token among other text splices the value in. A token whose key is unbound stays as literal
-text. The loader raises no error, so a typo in a name shows up as the token in the failing step.
+holding a token among other text splices the value in. An unbound `row` token fails at load, and so
+does an unbound `params` token in a component's steps. An unbound token of a run-time namespace
+stays as literal text. A typo in its name shows up as the token in the failing step.
 
 | Namespace | Bound by | When |
 |---|---|---|

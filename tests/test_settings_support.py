@@ -25,9 +25,11 @@ _GRID = "https://grid.example/wd/hub"
 
 def _eff(platform: str, *, lines: tuple[str, ...] = ()) -> Effective:
     app = {"ios": "{id: com.x}", "android": "{id: com.x}", "web": "{url: 'http://x/'}"}[platform]
-    text = "\n".join(
-        ["targets:", "  t:", f"    platform: {platform}", f"    subject: {app}", *lines]
+    # A caller's own `subject:` line replaces the default one; a repeated key fails to load.
+    subject = (
+        () if any(line.startswith("    subject:") for line in lines) else (f"    subject: {app}",)
     )
+    text = "\n".join(["targets:", "  t:", f"    platform: {platform}", *subject, *lines])
     return resolve(load_config(text + "\n"), "t")
 
 

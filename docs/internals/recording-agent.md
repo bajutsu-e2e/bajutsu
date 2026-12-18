@@ -50,13 +50,14 @@ Each turn:
 3. Ask the agent. A `need_screenshot` reply is re-issued once with an image. The loop ignores a second request.
 4. Run the batch in order through `execute`. Abort the rest of a batch when `screen_identity` changes.
 5. Append each step that ran to the history.
-6. Stop on `done`, on `max_steps`, on a stuck pattern, or on a handoff error.
+6. Stop on `done`, on `max_steps`, or on a stuck pattern. Stop also on a turn with no action, and on a handoff the human cancelled or declined.
 
 Rules:
 
-- **Stuck detection** ([`_is_looping`](../../bajutsu/record/loop.py)). The loop stops when the same action repeats three times. It also stops when two actions alternate (A, B, A, B). No model decides this.
+- **Finishing.** A `done` proposal that carries an assertion returns a scenario. Every other stop raises [`RecordingIncomplete`](../../bajutsu/record/loop.py) with the reason and the steps that ran. A scenario with no assertion passes in `run` whatever the app does. A model reply with no tool call is a turn with no action, never `done` ([`_functions.py`](../../bajutsu/common/agents/claude/_functions.py)).
+- **Stuck detection** ([`_is_looping`](../../bajutsu/record/loop.py)). The loop stops when the same action repeats three times. It also stops when two actions alternate (A, B, A, B). A repeat counts when the action ran against the same screen, values included. Three taps on a stepper are progress, and so are three swipes that scroll. No model decides this.
 - **Handoff.** `needs_human` raises a request to the `Handoff` channel. With none, the loop fails with [`HumanHandoffUnavailable`](../../bajutsu/common/handoff/). It never hangs and never guesses.
-- **Secrets.** The loop replaces values matching `secret_tokens` with `${secrets.X}` in the recorded steps.
+- **Secrets.** [`_mask_scenario`](../../bajutsu/record/loop.py) masks the returned scenario. Authored text matching `secret_tokens` becomes `${secrets.X}`, and a selector keeps its `id` and `label`. Each narrated line passes the same mask. The agent and the driver still receive the real values.
 - **Settling.** [`settle_step`](../../bajutsu/record/loop.py) appends a wait on the first final assertion's target. Replay then waits for a slow screen.
 
 ## From proposal to steps
@@ -66,6 +67,7 @@ Rules:
   - `tap`, `tap_point`, `swipe`, `type_text`
   - `wait_for`, `finish`
   - `need_screenshot`, `ask_human`
+- The helper clamps a `wait_for` timeout to between 0 and 60 seconds ([`MAX_WAIT_FOR_TIMEOUT_S`](../../bajutsu/common/agents/claude/_functions.py)). The loop runs the wait live and saves it, so the bound holds while recording and on every replay.
 - A proposed selector resolves when the step runs, by the algorithm in [selector resolution](selector-resolution.md).
 - `finish` carries the `expect` assertions. They are the scenario's `expect`. The runner judges them at run time, not the agent.
 - [`bajutsu/record/capture.py`](../../bajutsu/record/capture.py) is the no-AI path. It hit-tests a point against the tree. It emits a step with the selector ladder `id`, then `label` plus `index`.
@@ -103,6 +105,8 @@ All model calls go through [`AiBackend.create_message`](../../bajutsu/common/ai/
 | `MessageRequest` | `system`, `messages`, `tools`, `tool_choice` (`AnyTool` or `NamedTool`), `model`, `max_tokens`, `effort`, `timeout_s` |
 | `MessageResponse` | `content`, `stop_reason`, `usage`, `first_tool_use()` |
 
+`timeout_s` is the time limit in seconds for one model call. Without one, each backend uses a default of 180 seconds. The Anthropic adapter passes the limit to the SDK as a per-attempt timeout. The SDK retries twice by default, so one call can take about three times the limit. The `claude-code` backend applies the limit to the whole CLI run.
+
 [`bajutsu/common/ai/registry.py`](../../bajutsu/common/ai/registry.py) owns provider selection.
 
 | Name | Backend |
@@ -110,7 +114,7 @@ All model calls go through [`AiBackend.create_message`](../../bajutsu/common/ai/
 | `api-key` | The direct Anthropic API, through the shared Anthropic adapter. |
 | `bedrock` | Anthropic models on Amazon Bedrock, through the same adapter. |
 | `ant` | The Anthropic CLI as an authentication variant of the same adapter. |
-| `claude-code` | The `claude -p` CLI. Images pass as files ([`claude_code.py`](../../bajutsu/common/ai/claude_code.py)). |
+| `claude-code` | The `claude -p` CLI. Images pass as files, and the CLI gets no tool except `Read` on those files. It loads none of the user, project, or local settings files and no Model Context Protocol (MCP) server configuration from the machine ([`claude_code.py`](../../bajutsu/common/ai/claude_code.py)). |
 | `none` | Fail-closed `DISABLED_PROVIDER` ([`disabled.py`](../../bajutsu/common/ai/disabled.py)). Not selectable. |
 
 - A provider registers an `Adapter(factory, credential_gap, announce)` with `register(name, adapter)`. Built-ins register on first use.

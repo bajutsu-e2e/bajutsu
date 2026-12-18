@@ -31,9 +31,12 @@ from bajutsu.serve.cli.worker import (
     _advertised_capabilities,
     _download_baselines,
     _evidence_files,
+    _get_file,
     _post_json,
+    _put_file,
     _put_tree_files,
     _upload_evidence,
+    _without_query,
     _write_console_log,
     worker,
 )
@@ -94,19 +97,26 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def _server(routes: dict[str, tuple[int, Any]]) -> Iterator[tuple[ThreadingHTTPServer, str]]:
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-    httpd.routes = routes  # type: ignore[attr-defined]
-    httpd.last_request = None  # type: ignore[attr-defined]
+def _serving(httpd: ThreadingHTTPServer) -> Iterator[str]:
     thread = threading.Thread(
         target=httpd.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
     )
     thread.start()
     try:
-        yield httpd, f"http://127.0.0.1:{_port(httpd)}"
+        yield f"http://127.0.0.1:{_port(httpd)}"
     finally:
         httpd.shutdown()
         thread.join()
+        httpd.server_close()
+
+
+@contextmanager
+def _server(routes: dict[str, tuple[int, Any]]) -> Iterator[tuple[ThreadingHTTPServer, str]]:
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    httpd.routes = routes  # type: ignore[attr-defined]
+    httpd.last_request = None  # type: ignore[attr-defined]
+    with _serving(httpd) as base:
+        yield httpd, base
 
 
 # --- _post_json ---------------------------------------------------------------------------------
@@ -142,6 +152,142 @@ def test_post_json_sends_bearer_token() -> None:
     with _server({"/x": (200, {})}) as (httpd, base):
         _post_json(f"{base}/x", {}, token="secret")
         assert httpd.last_request["authorization"] == "Bearer secret"  # type: ignore[attr-defined]
+
+
+class _RecordingHandler(BaseHTTPRequestHandler):
+    """Records every request it receives, whatever the method a redirect turned it into."""
+
+    def _record(self) -> None:
+        self.server.seen.append(  # type: ignore[attr-defined]
+            (self.command, self.headers.get("Authorization"))
+        )
+        self.send_response(200)
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"{}")
+
+    def do_GET(self) -> None:  # BaseHTTPRequestHandler's required method name
+        self._record()
+
+    def do_POST(self) -> None:  # BaseHTTPRequestHandler's required method name
+        self._record()
+
+    def do_PUT(self) -> None:  # BaseHTTPRequestHandler's required method name
+        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        self._record()
+
+    def log_message(self, *args: Any) -> None:
+        pass
+
+
+class _RedirectHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:  # BaseHTTPRequestHandler's required method name
+        self.do_POST()
+
+    def do_PUT(self) -> None:  # BaseHTTPRequestHandler's required method name
+        self.do_POST()
+
+    def do_POST(self) -> None:  # BaseHTTPRequestHandler's required method name
+        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        self.send_response(self.server.redirect_status)  # type: ignore[attr-defined]
+        self.send_header("Location", self.server.redirect_to)  # type: ignore[attr-defined]
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args: Any) -> None:
+        pass
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_post_json_refuses_a_redirect_and_keeps_the_token(status: int) -> None:
+    """A proxy that redirects the control-plane POST to another host must never be followed: the
+    stdlib would replay `Authorization` there. The error names the target, minus its query."""
+    other = ThreadingHTTPServer(("127.0.0.1", 0), _RecordingHandler)
+    other.seen = []  # type: ignore[attr-defined]
+    front = ThreadingHTTPServer(("127.0.0.1", 0), _RedirectHandler)
+    front.redirect_status = status  # type: ignore[attr-defined]
+    with _serving(other) as other_base, _serving(front) as front_base:
+        front.redirect_to = f"{other_base}/login?state=opaque"  # type: ignore[attr-defined]
+        with pytest.raises(URLError) as excinfo:
+            _post_json(f"{front_base}/x", {}, token="secret")
+    assert other.seen == []  # type: ignore[attr-defined]
+    message = str(excinfo.value)
+    assert f"redirect ({status}) to {other_base}/login;" in message
+    assert "opaque" not in message
+    assert "secret" not in message
+
+
+def test_get_file_still_follows_a_redirect(tmp_path: Path) -> None:
+    """`_get_file` keeps following redirects: an S3-compatible store answers a presigned GET with a
+    region or bucket redirect, and it carries no `Authorization` to leak, so the reason `_post_json`
+    refuses does not apply to it."""
+    other = ThreadingHTTPServer(("127.0.0.1", 0), _RecordingHandler)
+    other.seen = []  # type: ignore[attr-defined]
+    front = ThreadingHTTPServer(("127.0.0.1", 0), _RedirectHandler)
+    front.redirect_status = 302  # type: ignore[attr-defined]
+    dest = tmp_path / "part"
+    with _serving(other) as other_base, _serving(front) as front_base:
+        front.redirect_to = f"{other_base}/object?X-Amz-Signature=s"  # type: ignore[attr-defined]
+        _get_file(f"{front_base}/object", dest)
+    assert dest.read_bytes() == b"{}"
+    assert other.seen == [("GET", None)]  # type: ignore[attr-defined]
+
+
+def test_without_query_drops_the_query_and_userinfo() -> None:
+    """A redirect message quotes URLs, so the parts that can carry a secret never reach it."""
+    assert _without_query("https://u:p@s3.example:9000/b/k?X-Amz-Signature=s#f") == (
+        "https://s3.example:9000/b/k"
+    )
+
+
+@contextmanager
+def _redirecting_store(status: int) -> Iterator[tuple[ThreadingHTTPServer, str, str]]:
+    """A store front that redirects every request to a second server, which records what it gets."""
+    other = ThreadingHTTPServer(("127.0.0.1", 0), _RecordingHandler)
+    other.seen = []  # type: ignore[attr-defined]
+    front = ThreadingHTTPServer(("127.0.0.1", 0), _RedirectHandler)
+    front.redirect_status = status  # type: ignore[attr-defined]
+    with _serving(other) as other_base, _serving(front) as front_base:
+        front.redirect_to = f"{other_base}/bucket/key?X-Amz-Signature=target"  # type: ignore[attr-defined]
+        yield other, other_base, front_base
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_put_file_reports_a_redirect_with_its_target(status: int, tmp_path: Path) -> None:
+    """A presigned PUT the store redirects fails with an error naming the cause and both ends, never
+    a bare `HTTPError` with the redirect's status. Neither URL's query (the signature) is quoted."""
+    src = tmp_path / "shot.png"
+    src.write_bytes(b"png")
+    with (
+        _redirecting_store(status) as (other, other_base, front_base),
+        pytest.raises(URLError) as excinfo,
+    ):
+        _put_file(f"{front_base}/key?X-Amz-Signature=source", src, "image/png")
+    assert other.seen == []  # type: ignore[attr-defined]
+    assert not isinstance(excinfo.value, HTTPError)
+    message = str(excinfo.value)
+    assert f"upload to {front_base}/key with a redirect ({status}) to {other_base}/bucket/key;" in (
+        message
+    )
+    assert "X-Amz-Signature" not in message
+
+
+def test_put_tree_files_logs_the_redirect_target_when_best_effort(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The best-effort evidence copy only logs a failed PUT, so the log line carries the redirect's
+    cause; the artifact upload raises the same error and ends the job with it."""
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "shot.png").write_bytes(b"png")
+    with _redirecting_store(307) as (_other, other_base, front_base):
+        urls = {"shot.png": f"{front_base}/key?X-Amz-Signature=source"}
+        with caplog.at_level("WARNING"):
+            assert _put_tree_files(run, urls, best_effort=True) == 0
+        assert f"redirect (307) to {other_base}/bucket/key;" in caplog.text
+        assert "X-Amz-Signature" not in caplog.text
+        with pytest.raises(URLError, match=r"redirect \(307\)"):
+            _put_tree_files(run, urls, best_effort=False)
 
 
 def test_post_json_http_error_non_json_body() -> None:

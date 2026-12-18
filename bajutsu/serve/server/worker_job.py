@@ -779,7 +779,14 @@ def _upload_outputs(work: Path, io: WorkerIO, job: Job, spec: dict[str, Any]) ->
             io.upload_run(work, job.run_id)
         save = spec.get("record_save")
         # Validate the queue payload's shape before indexing — a malformed spec must not crash here.
-        if isinstance(save, (list, tuple)) and len(save) == 2 and job.out_path:
+        # A `record` that exits non-zero wrote no scenario by design (an unfinished recording), so
+        # saving one would replace the job's own reason with a missing-file upload error.
+        if (
+            isinstance(save, (list, tuple))
+            and len(save) == 2
+            and job.out_path
+            and job.exit_code == 0
+        ):
             io.save_scenario(work, job.out_path, str(save[0]), str(save[1]))
     except Exception:
         oplog.log_event(

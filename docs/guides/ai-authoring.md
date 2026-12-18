@@ -13,7 +13,7 @@ Three commands use a model. `record` writes a scenario from a goal and `crawl` m
 | `api-key` (default) | The env var named by `ai.keyEnv`, default `ANTHROPIC_API_KEY` | `ai.baseUrl` points the SDK at a gateway |
 | `bedrock` | The AWS credential chain | Needs `ai.model` or `BAJUTSU_BEDROCK_MODEL`, a provider-prefixed model id ([`anthropic.py`](../../bajutsu/common/ai/anthropic.py)) |
 | `ant` | The `ant` CLI installed and signed in with `ant auth login` | |
-| `claude-code` | The `claude` CLI on `PATH` | Honors `ai.effort` ([`claude_code.py`](../../bajutsu/common/ai/claude_code.py)) |
+| `claude-code` | The `claude` CLI on `PATH` | Honors `ai.effort`. The call ignores `~/.claude/settings.json`, so export a proxy or CA variable in the environment, not in that file's `env` block ([`claude_code.py`](../../bajutsu/common/ai/claude_code.py)) |
 | `none` | None | Disables every AI path ([`disabled.py`](../../bajutsu/common/ai/disabled.py)) |
 
 Keys never go in the config. Other `ai` keys are `model`, `language`, `usageLedger`, and `pricing`. [config](../reference/generated/config.md#aisettings) lists them all. `BAJUTSU_AI_MODEL` sets a model by env var ([`ai_config.py`](../../bajutsu/common/agents/ai_config.py)). [`registry.py`](../../bajutsu/common/ai/registry.py) resolves the provider.
@@ -47,9 +47,9 @@ Without `--out`, the tool names the file from the goal under `paths.scenarios`. 
   - value: { sel: { id: counter.value }, equals: '2' }
 ```
 
-The scenario name and `from:` carry the goal. The agent finishes by proposing the `expect` assertions.
+The scenario name and `from:` carry the goal. The agent finishes by proposing the `expect` assertions. A recording that ends without them exits 1 and writes no file ([`record`](../reference/cli.md#record)).
 
-**Secrets.** The tool writes a typed value that equals a declared secret as `${secrets.NAME}`.
+**Secrets.** The tool writes the value of a declared secret as `${secrets.NAME}` ([`loop.py`](../../bajutsu/record/loop.py)). It replaces that value in the text the agent writes. That text is the typed value, the scenario name, each `from:` note, and each assertion operand. A selector keeps its `id` and `label` as recorded. The progress output and the auto-named file carry the same token. A path you pass with `--out` stays as you wrote it.
 
 **Human handoff.** At a CAPTCHA or a one-time code, the agent cannot proceed. A terminal run then pauses and asks you to act on the device. A value you supply becomes a `${vars.*}` or `${secrets.*}` placeholder in a `type` step. An action you take becomes a `manual` step. Each carries a `from:` note on what to wire. With no terminal, `record` exits 3 and writes nothing ([`cli.py`](../../bajutsu/record/cli.py)).
 
@@ -100,7 +100,7 @@ The rule-based agent ([`heuristic/`](../../bajutsu/triage/heuristic/)) sorts the
 To apply a suggested fix:
 
 1. Run with `--apply <scenario.yaml>` to print the diff. It writes nothing.
-2. Add `--write` to write the file.
+2. Add `--write` to write the file. A fix that would weaken or break the scenario is [never written](../reference/cli.md#triage).
 3. Add `--rerun --target <name>` to run the patched scenario once.
 
 `--json <path>` also writes the diagnosis as JSON. `triage` exits 2 when it finds no run, and exits 0 when every scenario in the run passed ([`cli.py`](../../bajutsu/triage/cli.py)).

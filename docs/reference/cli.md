@@ -60,7 +60,7 @@ which actuators this machine may use. A target with no usable actuator exits 2 (
 | Code | Meaning |
 |---|---|
 | 0 | Success. For `run`, every scenario passed. Analysis commands exit 0 even with findings. |
-| 1 | `run` verdict did not pass, no run was applicable, or a rerun has a not-found or not-applicable cell. `lint` found errors. `doctor` graded Blocked or an environment check did not pass. `approve` had nothing to approve. |
+| 1 | `run` verdict did not pass, no run was applicable, or a rerun has a not-found or not-applicable cell. `lint` found errors. `doctor` graded Blocked or an environment check did not pass. `approve` had nothing to approve. `record` ended before the agent finished with an assertion. |
 | 2 | Usage, config, or precondition error: missing file, unknown target, bad flag combination, refused command in `hooks`, device error, or an `afterRun` command that did not pass. |
 | 3 | `record` needs a human and none is available. |
 | 128 + n | `run` was cancelled by signal n (`SIGINT` 130, `SIGTERM` 143, `SIGHUP` 129). |
@@ -125,8 +125,8 @@ A variable already set to a non-empty value in the real environment always wins.
 - Runs the target's `beforeRun` and `afterRun` commands and no `beforeScenario` command.
 - Writes the scenario to `--out`. Otherwise it writes a never-overwriting file under `paths.scenarios`.
 - It takes its name from `--name` or the goal. For a Git `--config` it lands in the working directory.
-- Stops after `--max-steps` turns (default 30). Prints `recorded N steps -> <path>` and token usage.
-- Exits 3 when a step needs a human and no handoff responder exists, as under a non-interactive stdin.
+- Stops after `--max-steps` turns (default 30). A finished recording prints `recorded N steps -> <path>`. Every recording prints token usage.
+- Exits 1 and writes no scenario when the agent never finishes with an assertion ([`loop.py`](../../bajutsu/record/loop.py)). Exits 3 when a step needs a human and no handoff responder exists, as under a non-interactive stdin.
 
 ### crawl
 
@@ -153,7 +153,7 @@ A variable already set to a non-empty value in the real environment always wins.
 
 - Reads a run directory (default: the latest under `runs/`) and prints a rule-based diagnosis ([`cli.py`](../../bajutsu/triage/cli.py)).
 - `--ai` asks a model instead and needs a credential.
-- `--apply <scenario>` shows a diff of the suggested fix. `--write` applies it. `--json` also writes the diagnosis.
+- `--apply <scenario>` shows a diff of the suggested fix. `--write` applies it. `--write` exits 2 and writes nothing when the fix makes the scenario check less. `--write` does the same when the patched text fails to load ([`_functions.py`](../../bajutsu/triage/heuristic/_functions.py)). `--json` also writes the diagnosis.
 - `--rerun` runs the patched scenario with `--no-erase`. It needs `--write` and `--target`.
 - `--flaky` contrasts passing and failing runs under `--history`. It needs `--scenario`, `--history`, and `--ai`, else exit 2.
 - Exits 0 when the run has no scenario with verdict `failed`. It never decides a verdict.
@@ -223,8 +223,8 @@ A variable already set to a non-empty value in the real environment always wins.
 
 ### mcp
 
-- Serves the config's targets to an agent over `stdio` (default) or `sse` ([`mcp/cli.py`](../../bajutsu/mcp/cli.py)).
-- Exits 2 for another transport or when `fastmcp` is missing.
+- Serves the config's targets to an agent over `stdio` (default) or `sse` ([`mcp/cli.py`](../../bajutsu/mcp/cli.py)). Exits 2 for another transport or when `fastmcp` is missing.
+- The `bajutsu_run` tool cancels a run still going after 600 seconds. It then returns `FAIL` with a line that names the timeout.
 
 ### bundle
 

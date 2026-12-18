@@ -38,6 +38,13 @@ def test_wait_forms() -> None:
         Wait.model_validate({"for": {"id": "x"}, "until": "screenChanged", "timeout": 1})
 
 
+def test_wait_timeout_is_a_finite_non_negative_number() -> None:
+    assert Wait.model_validate({"for": {"id": "x"}, "timeout": 0}).timeout == 0  # one poll
+    for bad in (-1, -0.001, float("inf"), float("-inf"), float("nan")):
+        with pytest.raises(ValidationError):
+            Wait.model_validate({"for": {"id": "x"}, "timeout": bad})
+
+
 def test_assertion_one_kind() -> None:
     with pytest.raises(ValidationError):
         Assertion.model_validate({"exists": {"id": "a"}, "disabled": {"id": "b"}})

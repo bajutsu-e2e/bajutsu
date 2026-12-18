@@ -8,10 +8,12 @@ coordinate gestures. It never runs the scenario and never decides pass/fail.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 import bajutsu.analysis.cli.audit as audit_command
@@ -29,6 +31,7 @@ from bajutsu.analysis.audit import (
 )
 from bajutsu.cli import app
 from bajutsu.common.assertions import AssertionResult
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.orchestrator import RunResult, StepOutcome
 from bajutsu.common.runner.hook_commands import HookPhaseResult
 from bajutsu.common.scenario import load_expanded_scenarios, load_scenarios
@@ -487,15 +490,14 @@ def test_repeat_cli_unavailable_backend_exits_two(tmp_path: Path) -> None:
     assert result.exit_code == 2 and "does not match the target's platform" in result.output
 
 
-def test_repeat_audit_still_stops_the_server_when_shutdown_raises(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """BE-0342: `shutdown()` can now raise a lease's stashed end-of-lease wiring defect. Unlike
-    `run`, `audit` has no *outer* `finally` holding `stop_server` — the inner `try/finally` nesting
-    around `shutdown()` is the only thing keeping such a defect from leaking the target's
-    `launchServer` process for every audit after it."""
-    scn, cfg = _audit_project(tmp_path)
-    scenarios = load_expanded_scenarios(scn, config_dir=scn.parent)
+def _stub_repeat_audit(
+    monkeypatch: pytest.MonkeyPatch, *, run_all: Callable[..., list[object]]
+) -> list[bool]:
+    """Stub `_repeat_audit`'s collaborators around a pool whose shutdown raises.
+
+    Returns the list the hook session's `after_run` appends to, so a test can tell the `afterRun`
+    teardown still ran.
+    """
     stopped: list[bool] = []
 
     class _FakeEnv:
@@ -531,13 +533,50 @@ def test_repeat_audit_still_stops_the_server_when_shutdown_raises(
     monkeypatch.setattr(audit_command, "environment_for", lambda actuator, udid: _FakeEnv())
     monkeypatch.setattr(audit_command, "device_pool", fake_device_pool)
     monkeypatch.setattr(audit_command, "_start_hooks_or_exit", fake_start_hooks_or_exit)
-    monkeypatch.setattr(audit_command, "run_all", lambda *a, **k: [])
+    monkeypatch.setattr(audit_command, "run_all", run_all)
+    return stopped
+
+
+def test_repeat_audit_still_stops_the_server_when_shutdown_raises(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """BE-0342: `shutdown()` can now raise a lease's stashed end-of-lease wiring defect. Unlike
+    `run`, `audit` has no *outer* `finally` holding `stop_server` — the inner `try/finally` nesting
+    around `shutdown()` is the only thing keeping such a defect from leaking the target's
+    `launchServer` process for every audit after it."""
+    scn, cfg = _audit_project(tmp_path)
+    scenarios = load_expanded_scenarios(scn, config_dir=scn.parent)
+    stopped = _stub_repeat_audit(monkeypatch, run_all=lambda *a, **k: [])
     monkeypatch.setattr(analysis_audit, "repeat_diff", lambda runs: object())
 
     with pytest.raises(AttributeError, match="no close on this driver"):
         audit_command._repeat_audit(scenarios, 2, "demo", "", "booted", str(cfg), False)
 
     assert stopped == [True]  # the afterRun teardown still ran despite shutdown() raising
+
+
+def test_repeat_audit_keeps_the_device_error_when_shutdown_raises_too(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A lease's stashed teardown defect, raised by `shutdown()` in the `finally`, must not replace
+    the device failure already in flight: the operator still gets its message and exit 2, and the
+    defect is warned about instead."""
+    scn, cfg = _audit_project(tmp_path)
+    scenarios = load_expanded_scenarios(scn, config_dir=scn.parent)
+
+    def failing_run_all(*_a: object, **_k: object) -> list[object]:
+        raise device_errors.DeviceError("no device could be leased")
+
+    stopped = _stub_repeat_audit(monkeypatch, run_all=failing_run_all)
+
+    with pytest.raises(typer.Exit) as exc:
+        audit_command._repeat_audit(scenarios, 2, "demo", "", "booted", str(cfg), False)
+
+    assert exc.value.exit_code == 2
+    captured = capsys.readouterr()
+    assert "no device could be leased" in captured.out
+    assert "no close on this driver" in captured.err
+    assert stopped == [True]
 
 
 # --- remaining usage-error branches + _read_manifests (BE-0117) ---

@@ -13,6 +13,10 @@ from .tool_def import ToolDef
 # (optional tool use) is not modeled because no path uses it.
 ToolChoice = AnyTool | NamedTool
 
+# The cap a backend applies when a request leaves `timeout_s` unset. A best-effort call (the up-front
+# plan) overrides it with a short value, so a hung backend fails fast instead of blocking the run.
+DEFAULT_TIMEOUT_S = 180.0
+
 
 @dataclass(frozen=True)
 class MessageRequest:

@@ -1164,12 +1164,15 @@ class PlaywrightDriver:
         self._log_coordinate("longPress", (x, y), el, duration_s=duration, via_label=via_label)
         self._page.mouse.move(x, y)
         self._page.mouse.down()
-        # A press that triggers a request must not hold it paused for the whole press (BE-0565).
-        if self.pumps_events():
-            self.idle(duration)
-        else:
-            time.sleep(duration)
-        self._page.mouse.up()
+        # Released even when the hold raises: a button left down turns every later click into a drag.
+        try:
+            # A press that triggers a request must not hold it paused for the whole press (BE-0565).
+            if self.pumps_events():
+                self.idle(duration)
+            else:
+                time.sleep(duration)
+        finally:
+            self._page.mouse.up()
 
     @_wedge_guard
     def swipe(self, frm: base.Point, to: base.Point) -> None:

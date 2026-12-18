@@ -141,7 +141,7 @@ def resolve_context_tokens(
     pre = scenario.preconditions
     own = pre.subject.context
     scenario_wins = own is not None and own.storage_state is not None
-    dropped = "context" in pre.subject.model_fields_set and own is None
+    dropped = pre.subject.drops_context()
 
     def resolved(block: WebContext | None, *, wins: bool) -> WebContext | None:
         if block is None:

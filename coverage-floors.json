@@ -81,7 +81,7 @@
     "bajutsu/common/ai/base/__init__.py": 100.0,
     "bajutsu/common/ai/base/message_request.py": 100.0,
     "bajutsu/common/ai/base/message_response.py": 100.0,
-    "bajutsu/common/ai/claude_code.py": 90.24,
+    "bajutsu/common/ai/claude_code.py": 95.09,
     "bajutsu/common/ai/disabled.py": 100.0,
     "bajutsu/common/ai/prompts.py": 100.0,
     "bajutsu/common/ai/registry.py": 96.61,

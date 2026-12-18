@@ -137,3 +137,110 @@ def test_the_repository_yaml_stays_under_the_bound() -> None:
             pytest.fail(f"{path} exceeds the alias bound")
         except (yaml.YAMLError, UnicodeDecodeError):
             continue  # a fixture that is malformed on purpose
+
+
+# --- repeated mapping keys (issue #2980) --- #
+
+_DUPLICATE_EXPECT = """\
+name: dup-expect
+steps:
+  - tap: {id: submit}
+expect:
+  - exists: {id: a}
+expect:
+  - exists: {id: b}
+"""
+
+
+def test_a_repeated_key_is_refused_naming_the_key_and_both_lines() -> None:
+    with pytest.raises(_yaml.DuplicateKeyError) as caught:
+        _yaml.safe_load(_DUPLICATE_EXPECT)
+    error = caught.value
+    assert "the key 'expect' is repeated (first written on line 4)" in str(error)
+    assert error.problem_mark is not None and error.problem_mark.line + 1 == 6
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "- tap: {id: a}\n  assert: [x]\n  assert: [y]\n",  # a step, nested in a sequence
+        "outer: {k: 1, k: 2}\n",  # flow style
+        "a: 1\n'a': 2\n",  # quoting does not make a different string key
+        "base: &b {k: 1, k: 2}\nuse: *b\n",  # inside an anchored node
+        "a: 1\n---\nk: 1\nk: 2\n",  # a later document of a stream
+    ],
+)
+def test_a_repeated_key_is_refused_at_any_depth(text: str) -> None:
+    with pytest.raises(_yaml.DuplicateKeyError):
+        _yaml.compose_documents(text)
+
+
+def test_the_repeat_nearest_the_top_of_the_file_is_the_one_reported() -> None:
+    text = "a:\n  - {k: 1, k: 2}\n  - x: {m: 1, m: 2}\nb:\n  j: 1\n  j: 2\n"
+    with pytest.raises(_yaml.DuplicateKeyError, match="the key 'k' is repeated"):
+        _yaml.safe_load(text)
+    # A repeat nested under a mapping that repeats a key further down is still the nearest.
+    with pytest.raises(_yaml.DuplicateKeyError, match="the key 'k' is repeated"):
+        _yaml.safe_load("a: {k: 1, k: 2}\nb: 1\nb: 2\n")
+
+
+def test_the_duplicate_refusal_is_a_yaml_error_and_a_value_error() -> None:
+    with pytest.raises(yaml.YAMLError):
+        _yaml.safe_load("k: 1\nk: 2\n")
+    with pytest.raises(ValueError, match="is repeated"):
+        _yaml.safe_load("k: 1\nk: 2\n")
+
+
+def test_composing_alone_refuses_a_repeated_key() -> None:
+    # The lint and edit paths compose without constructing.
+    with pytest.raises(_yaml.DuplicateKeyError):
+        yaml.compose("k: 1\nk: 2\n", Loader=_yaml._Loader)
+
+
+def test_overriding_a_merged_key_is_not_a_repeat() -> None:
+    text = (
+        "base: &base {k: 1, other: 2}\n"
+        "mid: &mid\n  <<: *base\n  k: 3\n"
+        "top:\n  <<: *mid\n  k: 4\n"
+        "both:\n  <<: [*base, *mid]\n"
+        "two:\n  <<: *base\n  <<: *mid\n"
+    )
+    loaded = _yaml.safe_load(text)
+    assert loaded["mid"] == {"k": 3, "other": 2}
+    assert loaded["top"] == {"k": 4, "other": 2}
+    assert loaded["both"] == {"k": 1, "other": 2}
+    # Two `<<:` entries in one mapping are merges, not a repeat; the later one wins.
+    assert loaded["two"] == {"k": 3, "other": 2}
+
+
+def test_keys_of_different_types_or_mappings_are_not_repeats() -> None:
+    assert _yaml.safe_load("1: a\n'1': b\n") == {1: "a", "1": "b"}
+    assert _yaml.safe_load("a: {k: 1}\nb: {k: 2}\n") == {"a": {"k": 1}, "b": {"k": 2}}
+
+
+def test_a_scenario_with_two_expect_blocks_fails_to_load() -> None:
+    from bajutsu.common.scenario.load import load_scenario_file
+
+    with pytest.raises(ValueError, match="the key 'expect' is repeated"):
+        load_scenario_file(_DUPLICATE_EXPECT)
+
+
+def test_a_config_with_a_repeated_key_fails_to_load() -> None:
+    from bajutsu.common.config.resolve import load_config
+
+    text = "targets:\n  t:\n    platform: web\n    subject: {url: 'http://x/'}\n    subject: {url: 'http://y/'}\n"
+    with pytest.raises(ValueError, match="the key 'subject' is repeated"):
+        load_config(text)
+
+
+def test_the_repository_yaml_repeats_no_key() -> None:
+    root = Path(__file__).resolve().parent.parent
+    paths = [p for d in ("demos", "tests/fixtures") for p in (root / d).rglob("*.y*ml")]
+    assert paths
+    for path in paths:
+        try:
+            _yaml.compose_documents(path.read_text(encoding="utf-8"))
+        except _yaml.DuplicateKeyError as e:
+            pytest.fail(f"{path} repeats a key: {e.problem}")
+        except (yaml.YAMLError, UnicodeDecodeError):
+            continue  # a fixture that is malformed on purpose

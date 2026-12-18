@@ -121,4 +121,17 @@ function sectionAxes({axes,bare}){
   return {sections,other:[...axis].filter(([key])=>!known.has(key))};
 }
 
-export {capabilityRows, sectionAxes, parseCapabilities, esc, FETCH_ERROR, isFetchError, failedJSON, GRADE_CLASS, GRADE_RANK, gradeSummary, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass};
+// What the triage panel may do with a proposed fix: `apply` offers the write, `refused` shows the
+// diff with the laxer-guard warnings and no write control, `missing` is a fix whose fragment is no
+// longer in the source, `none` is no fix at all. A flagged fix is never offered, as `triage --apply
+// --write` never writes one (BE-0023). A payload with no `laxer` list cannot vouch for its fix, so
+// it is refused too rather than passed off as safe.
+const TRIAGE_UNGUARDED='the triage result carries no laxer-guard analysis, so the fix cannot be checked';
+function triageFixState(d){
+  if(!d.fix)return {kind:'none',warnings:[]};
+  if(!(d.apply&&d.apply.count>0))return {kind:'missing',warnings:[]};
+  const warnings=Array.isArray(d.laxer)?d.laxer.map(String):[TRIAGE_UNGUARDED];
+  return {kind:warnings.length?'refused':'apply',warnings};
+}
+
+export {triageFixState, capabilityRows, sectionAxes, parseCapabilities, esc, FETCH_ERROR, isFetchError, failedJSON, GRADE_CLASS, GRADE_RANK, gradeSummary, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass};

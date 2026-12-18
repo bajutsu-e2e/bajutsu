@@ -5,7 +5,10 @@ Operations-level tests with a FakeDriver injected — no HTTP, no Simulator.
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from _shared import project
@@ -97,6 +100,75 @@ def test_start_capture_rejects_second_session(tmp_path: Path) -> None:
     )
     assert status == 409
     assert "already active" in payload["error"]
+
+
+def test_start_capture_rejects_a_start_racing_the_bring_up(tmp_path: Path) -> None:
+    """A second start arriving while the first driver is still coming up gets 409 (issue 3051).
+
+    Without the reservation both starts pass the `capture is None` check, both bring up a driver,
+    and the overwritten session's teardown never runs.
+    """
+    state = _state_with_config(tmp_path)
+    first_driver = FakeDriver(_screen())
+    in_bring_up = threading.Event()
+    release = threading.Event()
+    second_factory_calls: list[None] = []
+    results: list[tuple[Any, int]] = []
+
+    def slow_factory(
+        _e: Effective, _b: list[str], _u: str | None
+    ) -> tuple[base.Driver, Callable[[], None]]:
+        in_bring_up.set()
+        assert release.wait(timeout=10)
+        return first_driver, lambda: None
+
+    def second_factory(
+        _e: Effective, _b: list[str], _u: str | None
+    ) -> tuple[base.Driver, Callable[[], None]]:
+        second_factory_calls.append(None)
+        return FakeDriver(_screen()), lambda: None
+
+    first = threading.Thread(
+        target=lambda: results.append(
+            ops.start_capture(state, {"target": "demo"}, driver_factory=slow_factory)
+        )
+    )
+    first.start()
+    try:
+        assert in_bring_up.wait(timeout=10)
+        payload, status = ops.start_capture(
+            state, {"target": "demo"}, driver_factory=second_factory
+        )
+    finally:
+        release.set()
+        first.join(timeout=10)
+
+    assert status == 409
+    assert "already active" in payload["error"]
+    assert second_factory_calls == []
+    assert results[0][1] == 200
+    assert state.capture is not None
+    assert state.capture.driver is first_driver
+
+
+def test_start_capture_failed_bring_up_frees_the_slot(tmp_path: Path) -> None:
+    """A start whose bring-up raises must not leave the slot reserved (issue 3051)."""
+    state = _state_with_config(tmp_path)
+
+    def failing_factory(
+        _e: Effective, _b: list[str], _u: str | None
+    ) -> tuple[base.Driver, Callable[[], None]]:
+        raise RuntimeError("runner did not start")
+
+    with pytest.raises(RuntimeError, match="runner did not start"):
+        ops.start_capture(state, {"target": "demo"}, driver_factory=failing_factory)
+
+    _payload, status = ops.start_capture(
+        state,
+        {"target": "demo"},
+        driver_factory=lambda _e, _b, _u: (FakeDriver(_screen()), lambda: None),
+    )
+    assert status == 200
 
 
 def test_start_capture_requires_config(tmp_path: Path) -> None:
