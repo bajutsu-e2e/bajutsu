@@ -2,8 +2,8 @@
 # on auto-merge beside the approval, and withdraw the approval when the pull request stops being
 # eligible (BE-0593). The approval is a formality: the required checks are the verdict, and
 # auto-merge waits for them. While GitHub requests the code-owner review that CODEOWNERS calls for,
-# the App withholds its approval and withdraws one it gave earlier. Withdrawing leaves auto-merge
-# armed: it still waits for the review a person then gives.
+# the App withholds its approval and withdraws one it gave earlier. A `no-automerge` label also
+# disarms auto-merge. Any other reason leaves it armed, waiting for the review a person then gives.
 #
 # `pull_request_target` runs this file from `main`, and no step checks out code, so a pull request
 # cannot change the rule that judges it. Never add a checkout here.
@@ -56,6 +56,7 @@ jobs:
       action: ${{ steps.decide.outputs.action }}
       reviews: ${{ steps.decide.outputs.reviews }}
       earlier: ${{ steps.decide.outputs.earlier }}
+      disarm: ${{ steps.decide.outputs.disarm }}
       head: ${{ steps.decide.outputs.head }}
       note_action: ${{ steps.decide.outputs.note_action }}
       note: ${{ steps.decide.outputs.note }}
@@ -130,6 +131,15 @@ jobs:
             # The last few, not all: the calls stay bounded, and a failed fold is retried next push.
             earlier="$(jq -r --arg login "${APPROVER_SLUG}[bot]" '
               [add[]? | select(.user.login == $login) | .node_id] | .[-5:] | join(" ")' <<< "$pages")"
+          fi
+
+          # The label is a person's hold on the merge, so withdrawing the approval takes the armed
+          # auto-merge with it. Another reason leaves auto-merge to whoever armed it: an agent arms it
+          # on a pull request that waits for a code owner.
+          disarm=false
+          if [ "$action" = "dismiss" ] \
+            && jq -e 'any(.labels[]; .name == "no-automerge")' <<< "$pr" > /dev/null; then
+            disarm=true
           fi
 
           # The App's one comment states the lane's answer: eligible, or why a person has to approve.
@@ -211,6 +221,7 @@ jobs:
             echo "action=${action}"
             echo "reviews=${reviews}"
             echo "earlier=${earlier}"
+            echo "disarm=${disarm}"
             echo "head=${head}"
             echo "note_action=${note_action}"
             echo "note=${note}"
@@ -254,6 +265,7 @@ jobs:
           ACTION: ${{ needs.decide.outputs.action }}
           REVIEWS: ${{ needs.decide.outputs.reviews }}
           EARLIER: ${{ needs.decide.outputs.earlier }}
+          DISARM: ${{ needs.decide.outputs.disarm }}
           HEAD_SHA: ${{ needs.decide.outputs.head }}
           NOTE_ACTION: ${{ needs.decide.outputs.note_action }}
           NOTE: ${{ needs.decide.outputs.note }}
@@ -309,6 +321,11 @@ jobs:
               done
               ;;
             dismiss)
+              # Non-fatal like arming: the approval is the guard, and its withdrawal must still run.
+              if [ "$DISARM" = "true" ]; then
+                gh pr merge "$PR" --repo "$REPO" --disable-auto \
+                  || echo "::warning::could not disable auto-merge"
+              fi
               failed=0
               for id in $REVIEWS; do
                 gh api --method PUT "repos/${REPO}/pulls/${PR}/reviews/${id}/dismissals" \

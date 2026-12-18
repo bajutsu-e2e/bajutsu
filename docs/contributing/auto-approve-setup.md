@@ -17,7 +17,7 @@ The required checks decide whether a change is good. Weak checks make this setup
 - a pull request that carries the opt-out label
 - an open review thread or a check that did not pass
 
-The App turns on auto-merge for each pull request it approves, right before the approval. It never turns auto-merge off. A withdrawn approval leaves it waiting for a person's approval. On any other pull request, the author or the author's agent turns it on. If the App cannot, the run warns and the approval stands.
+The App turns on auto-merge for each pull request it approves, right before the approval. It turns auto-merge off when it withdraws an approval because of the opt-out label. For any other reason, auto-merge stays on and waits for a person's approval. On any other pull request, the author or the author's agent turns it on. If the App cannot, the run warns and the approval stands.
 
 The App keeps one comment on the pull request. It says that the pull request is eligible, or why a person still has to approve. Where the reason is a `CODEOWNERS` path, the comment lists the changed files that the file covers. The App withholds its approval while GitHub requests that review. When the answer or the files change, the App replaces that comment with a new one. The new one shows as the latest. It deletes the comment on a draft, on another base, or with the lane switched off. Where the App does approve, each push gets a new approval without text. The App then folds its older ones as outdated. [Pull requests](pull-requests.md#the-automatic-approval-lane) describes the result in Bajutsu.
 

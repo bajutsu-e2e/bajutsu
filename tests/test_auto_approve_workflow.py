@@ -387,6 +387,58 @@ def test_only_an_approval_enables_auto_merge(tmp_path: Path, action: str) -> Non
     assert _merges(tmp_path) == []
 
 
+def test_the_opt_out_label_disarms_auto_merge_with_the_withdrawal(tmp_path: Path) -> None:
+    held = _pull(labels=[{"name": "no-automerge"}])
+    assert _outputs(tmp_path, held, [_review(1)])["disarm"] == "true"
+    result = _execute(
+        tmp_path,
+        "act",
+        APP_SLUG="bajutsu-approver-bot",
+        ACTION="dismiss",
+        REVIEWS="1",
+        DISARM="true",
+        HEAD_SHA=_HEAD,
+    )
+    assert result.returncode == 0, result.stderr
+    assert _merges(tmp_path) == [f"pr merge 7 --repo {_REPO} --disable-auto"]
+
+
+def test_a_failed_disarm_still_withdraws_the_approval(tmp_path: Path) -> None:
+    result = _execute(
+        tmp_path,
+        "act",
+        APP_SLUG="bajutsu-approver-bot",
+        ACTION="dismiss",
+        REVIEWS="1",
+        DISARM="true",
+        MERGE_FAILS="1",
+        HEAD_SHA=_HEAD,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "::warning::could not disable auto-merge" in result.stdout
+    assert len(_writes(tmp_path)) == 1
+
+
+@pytest.mark.parametrize(
+    "pull",
+    [_pull(title="docs: reword a page"), _pull(draft=True)],
+    ids=["another reason", "a draft"],
+)
+def test_another_reason_leaves_auto_merge_armed(tmp_path: Path, pull: dict[str, Any]) -> None:
+    assert _outputs(tmp_path, pull, [_review(1)])["disarm"] == "false"
+
+
+def test_the_label_alone_disarms_nothing_without_an_approval_to_withdraw(tmp_path: Path) -> None:
+    held = _pull(labels=[{"name": "no-automerge"}])
+    assert _outputs(tmp_path, held)["disarm"] == "false"
+
+
+def test_the_disarm_decision_reaches_the_act_job() -> None:
+    jobs = _workflow()["jobs"]
+    assert jobs["decide"]["outputs"]["disarm"] == "${{ steps.decide.outputs.disarm }}"
+    assert jobs["act"]["steps"][-1]["env"]["DISARM"] == "${{ needs.decide.outputs.disarm }}"
+
+
 def _note(tmp_path: Path, pull: dict[str, Any], **options: Any) -> tuple[str, str, str]:
     outputs = _outputs(tmp_path, pull, **options)
     return outputs["note_action"], outputs["note"], outputs["comment"]
