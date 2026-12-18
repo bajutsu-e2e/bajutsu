@@ -17,7 +17,7 @@ The required checks decide whether a change is good. Weak checks make this setup
 - a pull request that carries the opt-out label
 - an open review thread or a check that did not pass
 
-The App turns on auto-merge for each pull request it approves, right before the approval. It turns auto-merge off when it withdraws an approval because of the opt-out label. For any other reason, auto-merge stays on and waits for a person's approval. On any other pull request, the author or the author's agent turns it on. If the App cannot, the run warns and the approval stands.
+The App turns on auto-merge for each pull request it approves, right before the approval. Where it cannot, the run warns and the approval stands. The App turns auto-merge off when it withdraws an approval because of the opt-out label. For any other reason, auto-merge stays armed and waits for a person's approval. On any other pull request, the author or the author's agent turns auto-merge on.
 
 The App keeps one comment on the pull request. It says that the pull request is eligible, or why a person still has to approve. Where the reason is a `CODEOWNERS` path, the comment lists the changed files that the file covers. The App withholds its approval while GitHub requests that review. When the answer or the files change, the App replaces that comment with a new one. The new one shows as the latest. It deletes the comment on a draft, on another base, or with the lane switched off. Where the App does approve, each push gets a new approval without text. The App then folds its older ones as outdated. [Pull requests](pull-requests.md#the-automatic-approval-lane) describes the result in Bajutsu.
 
@@ -157,7 +157,7 @@ Choose the value of `strict_required_status_checks_policy` on purpose:
 
 ### 6. Allow auto-merge
 
-The repository must allow auto-merge, or the App cannot turn it on. Run `gh api -X PATCH "repos/$R" -F allow_auto_merge=true --jq .allow_auto_merge`. Expected output: `true`.
+The repository must allow auto-merge, or the App cannot turn it on. The App asks for a merge commit, so the repository must allow that method too. Run `gh api -X PATCH "repos/$R" -F allow_auto_merge=true -F allow_merge_commit=true`. In the response, `allow_auto_merge` and `allow_merge_commit` are both `true`.
 
 ### 7. Keep existing bots working
 
@@ -219,7 +219,7 @@ Use a real, small fix that touches no `CODEOWNERS` path. Do not approve or merge
 4. Check auto-merge: `gh pr view NUMBER --json autoMergeRequest` prints a request, not `null`.
 5. Wait for the checks. Confirm that the pull request merges.
 
-Then test two refusals. First add the `no-automerge` label to an approved pull request. The App withdraws its approval. Then change a `CODEOWNERS` path in an eligible pull request. The App withholds its approval, and `reviewDecision` stays `REVIEW_REQUIRED`. For an unexpected result, see [the problem guide](auto-approve-problems.md).
+Then test two refusals. First add the `no-automerge` label to an approved pull request. The App withdraws its approval and turns auto-merge off. Then change a `CODEOWNERS` path in an eligible pull request. The App withholds its approval, and `reviewDecision` stays `REVIEW_REQUIRED`. For an unexpected result, see [the problem guide](auto-approve-problems.md).
 
 ## Optional: add a merge queue
 

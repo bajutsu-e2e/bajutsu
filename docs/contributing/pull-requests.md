@@ -63,8 +63,8 @@ The agent-facing form of this table is in [`.github/AGENTS.md`](../../.github/AG
   auto-merge on it.
 - Request `bajutsu-e2e/steering-committee` when a pull request opens. One exception: a pull request
   against `main` whose title type is not `ci` or `docs`. The auto-merge step requests the review once CI is green.
-- The agent enables auto-merge on its own pull request whose title type is not `ci` or `docs`. It first waits until CI is
-  green and review is quiet. Auto-merge still waits for the required approval.
+- The agent enables auto-merge on its own pull request whose title type is not `ci` or `docs`.
+  It skips a pull request where the App has already done so. It first waits until CI is green and review is quiet. Auto-merge still waits for the required approval.
 - Auto-merge needs `main` as the base, because the approval rule covers no other.
   A stacked pull request waits until its base becomes `main`.
 - For every other pull request, the human decides when it merges.
