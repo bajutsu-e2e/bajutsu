@@ -117,19 +117,24 @@
   });
   ROOT.addEventListener('input', (e) => {
     if(!e.target.classList.contains('logfilter')) return;
-    let panel = e.target.closest('.panel'), ql = e.target.value.toLowerCase(), n = 0;
+    let panel = e.target.closest('.panel'), q = e.target.value, n = 0;
+    // One case-insensitive RegExp both finds and slices on `raw`. Searching a lowercased copy and
+    // slicing the original misplaces the highlight wherever lowercasing changes a character's
+    // UTF-16 length (U+0130 lowercases to two code units).
+    const re = q ? new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu') : null;
     panel.querySelectorAll('.log .ln').forEach((l) => {
       let raw = l.getAttribute('data-raw');
       if(raw === null){ raw = l.textContent; l.setAttribute('data-raw', raw); }
-      if(!ql){ l.textContent = raw; l.classList.remove('hide'); n++; return; }
-      if(raw.toLowerCase().indexOf(ql) === -1){ l.classList.add('hide'); l.textContent = raw; return; }
-      l.classList.remove('hide'); n++;
+      if(!re){ l.textContent = raw; l.classList.remove('hide'); n++; return; }
       // Rebuild the line with each match wrapped in <mark> (highlight).
-      let html = '', low = raw.toLowerCase(), i = 0, j;
-      while((j = low.indexOf(ql, i)) !== -1){
-        html += `${esc(raw.slice(i, j))}<mark>${esc(raw.slice(j, j + ql.length))}</mark>`;
-        i = j + ql.length;
+      let html = '', i = 0, m;
+      re.lastIndex = 0;
+      while((m = re.exec(raw)) !== null){
+        html += `${esc(raw.slice(i, m.index))}<mark>${esc(m[0])}</mark>`;
+        i = m.index + m[0].length;
       }
+      if(i === 0){ l.classList.add('hide'); l.textContent = raw; return; }
+      l.classList.remove('hide'); n++;
       l.innerHTML = html + esc(raw.slice(i));
     });
     const cnt = panel.querySelector('.logcount'); if(cnt) cnt.textContent = `${n} lines`;

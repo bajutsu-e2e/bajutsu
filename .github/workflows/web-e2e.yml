@@ -263,6 +263,11 @@ jobs:
       - name: Report highlight lanes (Playwright)
         run: uv run --no-sync pytest tests/report/test_report_lanes_web.py -m web -n0
 
+      # Which characters the report's log filter wraps in <mark> is decided by the page's own `input`
+      # handler, so only a real browser can check it; same `-m web -n0` reasoning as the steps above.
+      - name: Report log filter (Playwright)
+        run: uv run --no-sync pytest tests/report/test_report_logfilter_web.py -m web -n0
+
       # Which DOM source QUERY_JS reads into each tag's `value` (href, src, aria-value*, …) is only
       # observable in a real DOM; same `-m web -n0` reasoning as the steps above.
       - name: QUERY_JS value sources (Playwright)
