@@ -453,18 +453,44 @@ def _should_attach(current: str, previous: str | None) -> bool:
     return current.startswith("structural:")
 
 
+# A validation error can quote a whole tool call; the stop reason needs its first line's worth.
+_AGENT_ERROR_CHARS = 200
+
+
+class _AgentTurnFailed(Exception):
+    """The agent could not produce a usable proposal for a turn, even on the retry."""
+
+
 def _ask_agent(agent: Agent, observation: Observation, say: Reporter, turn: int) -> Proposal:
     """Ask the agent for its next move, streaming this turn's token cost.
 
     Factored out so the escalation path (BE-0192) can re-issue the same turn with a screenshot
     attached without duplicating the single-threaded token accounting.
+
+    A model call fails in ways the loop cannot name (a transport error, a CLI timeout, tool
+    arguments that build no step), and the next reply to the same observation is usually sound, so
+    the turn is asked once more before it counts as failed.
+
+    Raises:
+        _AgentTurnFailed: Both attempts raised. The message is the second error, on one line.
     """
-    before = _usage.snapshot()
-    proposal = agent.next_action(observation)
-    spent = _usage.snapshot() - before  # single-threaded record loop → this turn's tokens exactly
-    if spent.total_tokens:
-        say(f"[{turn}] \U0001f916 agent replied · {spent.total_tokens:,} tokens")
-    return proposal
+    detail = ""
+    for attempt in (1, 2):
+        before = _usage.snapshot()
+        proposal: Proposal | None = None
+        try:
+            proposal = agent.next_action(observation)
+        except Exception as exc:  # noqa: BLE001  # a bad turn must end the recording cleanly, never as a traceback
+            detail = f"{type(exc).__name__}: {' '.join(str(exc).split())}"
+        # single-threaded record loop → this attempt's tokens exactly, spent even when it failed
+        spent = _usage.snapshot() - before
+        if spent.total_tokens:
+            say(f"[{turn}] \U0001f916 agent replied · {spent.total_tokens:,} tokens")
+        if proposal is not None:
+            return proposal
+        if attempt == 1:
+            say(f"[{turn}] ! the agent's reply could not be used; asking once more")
+    raise _AgentTurnFailed(detail)
 
 
 def _settle_target(assertion: Assertion) -> base.Selector | None:
@@ -741,29 +767,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
         attach = with_screenshot and _should_attach(current_screen, prev_screen)
         prev_screen = current_screen
         screenshot = screenshot_bytes(driver) if attach else None
-        proposal = _ask_agent(
-            agent,
-            Observation(
-                goal=goal,
-                screen=elements,
-                history=list(steps),
-                screenshot=screenshot,
-                plan=plan,
-                vision_available=with_screenshot,
-            ),
-            say,
-            n,
-        )
-        if proposal.need_screenshot and with_screenshot and screenshot is None:
-            # Escalation (BE-0192): the agent could not proceed from the elements alone on a
-            # text-only turn. Capture the screen now and re-issue the SAME, unchanged observation
-            # once with the image attached — the loop (not an LLM) re-issues, so this stays Tier 1.
-            # At most one extra round-trip per turn; a second need_screenshot is ignored (the image
-            # is now present) and falls through to the no-action stop below.
-            say(
-                f"[{n}] \U0001f441️  the agent asked to see the screen; re-observing with a screenshot"
-            )
-            screenshot = screenshot_bytes(driver)
+        try:
             proposal = _ask_agent(
                 agent,
                 Observation(
@@ -777,6 +781,38 @@ def record(  # noqa: C901, PLR0912, PLR0915
                 say,
                 n,
             )
+            if proposal.need_screenshot and with_screenshot and screenshot is None:
+                # Escalation (BE-0192): the agent could not proceed from the elements alone on a
+                # text-only turn. Capture the screen now and re-issue the SAME, unchanged observation
+                # once with the image attached — the loop (not an LLM) re-issues, so this stays Tier 1.
+                # At most one extra round-trip per turn; a second need_screenshot is ignored (the image
+                # is now present) and falls through to the no-action stop below.
+                say(
+                    f"[{n}] \U0001f441️  the agent asked to see the screen; re-observing with a screenshot"
+                )
+                screenshot = screenshot_bytes(driver)
+                proposal = _ask_agent(
+                    agent,
+                    Observation(
+                        goal=goal,
+                        screen=elements,
+                        history=list(steps),
+                        screenshot=screenshot,
+                        plan=plan,
+                        vision_available=with_screenshot,
+                    ),
+                    say,
+                    n,
+                )
+        except _AgentTurnFailed as failed:
+            # The steps so far are not written (see `RecordingIncomplete`): they end in no
+            # assertion. The detail is masked like every other streamed line (BE-0120), since a
+            # validation error quotes the arguments it rejected.
+            # Cut after masking: a cut through a secret leaves a fragment no mask recognizes.
+            detail = _mask_secrets(str(failed), secret_tokens or [])[0][:_AGENT_ERROR_CHARS]
+            unfinished = f"the agent's reply could not be used ({detail})"
+            say(f"[{n}] ! {unfinished}; stopping")
+            break
         if proposal.needs_human:
             # A third outcome (BE-0179): the agent cannot proceed and needs a human. Hand off if a
             # responder is present, then resume by re-observing; otherwise fail cleanly and labeled

@@ -79,6 +79,19 @@ def test_locator_normalizes_pixel_coordinates() -> None:
     assert "600x2000" in text
 
 
+def test_locator_skips_a_tab_whose_coordinates_are_not_numbers() -> None:
+    # Model output: one unusable entry must not raise out of the locator and cost the others.
+    tabs = [
+        {"x": "left", "y": 1900, "label": "Bad"},
+        {"x": [1], "y": 1900, "label": "Worse"},
+        {"x": "nan", "y": 1900, "label": "NaN"},
+        {"x": "100", "y": 1900, "label": "Home"},
+    ]
+    backend = FakeBackend(FakeBlock("find_tabs", {"tabs": tabs}))
+    located = crawl_tabs.ClaudeTabLocator(backend=backend).locate(_png(600, 2000))
+    assert [t.label for t in located] == ["Home"]
+
+
 def test_locator_returns_empty_when_no_tab_bar() -> None:
     tabs = crawl_tabs.ClaudeTabLocator(backend=FakeBackend(FakeBlock("find_tabs", {"tabs": []})))
     assert tabs.locate(_png(10, 10)) == []
