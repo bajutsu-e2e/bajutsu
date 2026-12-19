@@ -44,7 +44,7 @@ jobs:
           CLIENT_ID: ${{ vars.AUTOMATION_BOT_CLIENT_ID }}
           APP_KEY: ${{ secrets.AUTOMATION_BOT_PRIVATE_KEY }}
         run: |
-          # Enable only when BOTH the App id and its private key are present, matching proposal-id.yml
+          # Enable only when BOTH the App client id and its private key are present, matching proposal-id.yml
           # (BE-0089): a half-configured App must stay dormant rather than run and fail.
           if [ -n "$CLIENT_ID" ] && [ -n "$APP_KEY" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"

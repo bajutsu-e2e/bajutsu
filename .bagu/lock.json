@@ -163,7 +163,7 @@
     },
     ".github/workflows/proposal-id.yml": {
       "src": "workflows/proposal-id.yml",
-      "sha256": "752fce4a8eb388eeee6bb7b95b8cd7eddd0f63aba47d23b89082639a9c26bc91"
+      "sha256": "55054317aa66eb368a6e385663654090e4cda90edbc6427e91a2c729e2aba581"
     },
     ".github/workflows/proposal-issues.yml": {
       "src": "workflows/proposal-issues.yml",

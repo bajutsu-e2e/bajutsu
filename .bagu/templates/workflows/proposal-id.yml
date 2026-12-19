@@ -10,8 +10,9 @@
 # and private key are the @@app.id_bot_secret_prefix@@_CLIENT_ID variable / @@app.id_bot_secret_prefix@@_PRIVATE_KEY secret of the
 # `@@app.environment@@` environment. Without them the job is a green no-op, proposals merge with placeholder ids,
 # @@else@@
-# and private key are the @@app.id_bot_secret_prefix@@_CLIENT_ID / @@app.id_bot_secret_prefix@@_PRIVATE_KEY repository
-# secrets. Without them the job is a green no-op, proposals merge with placeholder ids,
+# and private key are the @@app.id_bot_secret_prefix@@_CLIENT_ID repository variable and the
+# @@app.id_bot_secret_prefix@@_PRIVATE_KEY repository secret. Without them the job is a green no-op,
+# proposals merge with placeholder ids,
 # @@endif@@
 # and a later manual run (workflow_dispatch) numbers the backlog in merge order.
 #

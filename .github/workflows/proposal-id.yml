@@ -7,8 +7,9 @@
 # therefore contiguous, and a rejected proposal never burns one.
 #
 # Landing a commit on a protected branch needs an identity on its bypass list: a GitHub App whose client id
-# and private key are the AUTOMATION_BOT_CLIENT_ID / AUTOMATION_BOT_PRIVATE_KEY repository
-# secrets. Without them the job is a green no-op, proposals merge with placeholder ids,
+# and private key are the AUTOMATION_BOT_CLIENT_ID repository variable and the
+# AUTOMATION_BOT_PRIVATE_KEY repository secret. Without them the job is a green no-op,
+# proposals merge with placeholder ids,
 # and a later manual run (workflow_dispatch) numbers the backlog in merge order.
 #
 # The App token never reaches an AI step: this workflow runs only the kit's standard-library tools.
