@@ -53,12 +53,15 @@ data. [`scripts/ci_signal_issue.py`](../../scripts/ci_signal_issue.py) counts tw
 The script ignored `abandoned`, and all five iOS runs filed nothing. On two of those nights the
 `build` job never started, and no iOS signal job ran at all.
 
-**We found no product defect behind the nine runs.**
+Two views of one job disagree. Run 49660102391 on 2026-12-15 lost four jobs to capacity. The jobs
+API records them as `cancelled`, with no runner and no step. The reporting job logged its
+`toJSON(needs)`, which gives the same four as `"result": "abandoned"`. The script then printed
+`unchanged`. The run itself concluded `failure`, so the `!cancelled()` guard did not stop the
+reporting job. The other capacity scripts read the jobs API, so they speak of `cancelled`.
 
-Suppose that an agent had
-answered each Issue with a code change. It would have had nothing correct to change.
-Automation must begin with the cause. The repair comes second, and it waits for evidence that the verdicts
-are right.
+**We found no product defect behind the nine runs**. Suppose that an agent had answered each Issue
+with a code change. It would have found nothing to fix. Automation begins with the cause. The repair
+comes second, and waits for evidence that the verdicts are right.
 
 After this item ships, a reader can check one thing. Each red job in an open signal Issue carries a
 comment. The comment gives a class and the evidence behind it. Nobody has to ask for the comment.
@@ -85,7 +88,9 @@ of their own, "Never started". A later run where every job succeeds closes
 the Issue, as today.
 
 [BE-0580](../BE-0580-ci-capacity-auto-rerun/BE-0580-ci-capacity-auto-rerun.md) already re-runs such a
-job for the iOS gate. We add `iOS E2E signals (Simulator)` to the workflows it watches.
+job for the iOS gate. We add `iOS E2E signals (Simulator)` to the workflows it watches. Its
+filter on `workflow_run.conclusion == 'failure'` needs no change. All five recorded runs concluded
+`failure`, not `cancelled`.
 
 One of its rules needs a second form. The script re-runs nothing when the run's commit is no longer the
 head of its branch. `main` moves during the day, so that rule would skip most nightly runs. For a
@@ -93,7 +98,9 @@ signal run on `main`, the script asks whether the run is the newest one of its w
 The rule for pull requests does not change, and neither does the cap of five attempts.
 
 The script re-runs one job each time a run completes. A night with four such jobs needs four re-runs.
-That chain works if the completion of a re-run starts the workflow again. Unit 1 confirms that it does.
+That chain needs the end of a re-run to start the workflow again. `ci_capacity_rerun.py` records
+that as unconfirmed when `GITHUB_TOKEN` made the re-run. Unit 1 checks this.
+Without that start, a night gets one re-run. The other jobs wait for the next nightly run.
 
 ### Unit 2 — Sort the red jobs that need no model
 
@@ -201,9 +208,12 @@ Three jobs share the work:
 | Check | Applies the patch and runs `make check` | Only a read token |
 | Publish | Opens the Draft pull request | The automation App's token |
 
-The check job is new. `make check` runs the code that the model wrote, so that code must not run beside
-a credential. The App's token matters for CI. A pull request opened with `GITHUB_TOKEN` starts
-no CI.
+The check job is new. Today `refresh.yml` runs `make check` inside `author`, and that step moves
+into the check job. The gate runs the code that the model wrote. So it must not run beside the
+provider credential. The check job's result replaces the `check-result` of `author` in the pull
+request body. The check job applies the patch to its own checkout. `publish` still applies the patch
+again, with the trusted scripts it copied before the apply. The App's token matters for
+CI. A pull request opened with `GITHUB_TOKEN` starts no CI.
 
 | Paths | Rule | Reason |
 |---|---|---|
