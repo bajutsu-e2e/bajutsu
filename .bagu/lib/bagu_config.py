@@ -154,7 +154,8 @@ SCHEMA: dict[str, dict[str, tuple[type, Any]]] = {
 # Free-form tables: any string key, string value.
 FREE_TABLES = frozenset({"workflow_files"})
 
-# A GitHub Actions secret name, less the `_APP_ID` / `_PRIVATE_KEY` suffix the workflows append.
+# A GitHub Actions secret or variable name, less the `_CLIENT_ID` / `_PRIVATE_KEY` suffix the
+# workflows append.
 _SECRET_PREFIX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _SLUG = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 # The marker sits inside an HTML comment and is matched literally: `--`, `>`, or a space would

@@ -90,7 +90,7 @@ settings carry the roadmap conventions:
 | `proposals.statuses`, `closed_statuses` | The five statuses; `Implemented`, `Deferred`, `Rejected` close | Validated by `make lint-proposals`; a closing status closes the tracking issue |
 | `proposals.topics`, `topic_label_prefix` | The topics of [`build_roadmap_index.py`](../../scripts/build_roadmap_index.py), `topic:` | `Topic` must be one of them; a tracking issue carries `topic:<Topic>` |
 | `proposals.tracking_label`, `metadata_marker` | `roadmap-tracking`, `BE-METADATA` | The tracking issue label and the metadata block fence |
-| `app.id_bot`, `app.automation_bot` | `true`, `true` | One App, `AUTOMATION_BOT_*` repository secrets, numbers items and opens maintenance PRs |
+| `app.id_bot`, `app.automation_bot` | `true`, `true` | One App, the `AUTOMATION_BOT_CLIENT_ID` variable and `AUTOMATION_BOT_PRIVATE_KEY` secret, numbers items and opens maintenance PRs |
 
 `proposals.py new` writes the skeletons [`roadmaps/TEMPLATE.md`](../../roadmaps/TEMPLATE.md) and
 [`TEMPLATE-ja.md`](../../roadmaps/TEMPLATE-ja.md).

@@ -6,9 +6,10 @@
 # with the next free id in merge order and commits the rename straight to main. Numbers are
 # therefore contiguous, and a rejected proposal never burns one.
 #
-# Landing a commit on a protected branch needs an identity on its bypass list: a GitHub App whose id
-# and private key are the AUTOMATION_BOT_APP_ID / AUTOMATION_BOT_PRIVATE_KEY repository
-# secrets. Without them the job is a green no-op, proposals merge with placeholder ids,
+# Landing a commit on a protected branch needs an identity on its bypass list: a GitHub App whose client id
+# and private key are the AUTOMATION_BOT_CLIENT_ID repository variable and the
+# AUTOMATION_BOT_PRIVATE_KEY repository secret. Without them the job is a green no-op,
+# proposals merge with placeholder ids,
 # and a later manual run (workflow_dispatch) numbers the backlog in merge order.
 #
 # The App token never reaches an AI step: this workflow runs only the kit's standard-library tools.
@@ -37,15 +38,15 @@ jobs:
       - name: Gate on the App being configured
         id: gate
         env:
-          APP_ID: ${{ secrets.AUTOMATION_BOT_APP_ID }}
+          CLIENT_ID: ${{ vars.AUTOMATION_BOT_CLIENT_ID }}
           APP_KEY: ${{ secrets.AUTOMATION_BOT_PRIVATE_KEY }}
         run: |
           # Minting a token needs both; a half-configured App stays dormant instead of failing.
-          if [ -n "$APP_ID" ] && [ -n "$APP_KEY" ]; then
+          if [ -n "$CLIENT_ID" ] && [ -n "$APP_KEY" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::AUTOMATION_BOT_APP_ID / AUTOMATION_BOT_PRIVATE_KEY are not both set; proposal ids stay placeholders. No-op."
+            echo "::notice::AUTOMATION_BOT_CLIENT_ID / AUTOMATION_BOT_PRIVATE_KEY are not both set; proposal ids stay placeholders. No-op."
           fi
 
       - name: Mint a short-lived installation token
@@ -53,7 +54,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1  # v3.2.0
         with:
-          app-id: ${{ secrets.AUTOMATION_BOT_APP_ID }}
+          client-id: ${{ vars.AUTOMATION_BOT_CLIENT_ID }}
           private-key: ${{ secrets.AUTOMATION_BOT_PRIVATE_KEY }}
 
       - name: Check out main with the App token

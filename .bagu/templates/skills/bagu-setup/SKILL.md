@@ -65,14 +65,15 @@ repository explains both Apps).
 @@endif@@
 @@if app.environment@@
 2. The person creates the App in the browser with the permissions from bagu's
-   `manifests/<app>.json`, installs it on this repository only, and stores its App ID and private
-   key as secrets `<prefix>_APP_ID` and `<prefix>_PRIVATE_KEY` in the environment
+   `manifests/<app>.json`, installs it on this repository only, and stores its Client ID as the
+   variable `<prefix>_CLIENT_ID` and its private key as the secret `<prefix>_PRIVATE_KEY` in the environment
    `@@app.environment@@`, limited to the default branch (prefixes: `@@app.id_bot_secret_prefix@@`,
    `@@app.automation_bot_secret_prefix@@`).
 @@else@@
 2. The person creates the App in the browser with the permissions from bagu's
-   `manifests/<app>.json`, installs it on this repository only, and stores its App ID and private
-   key as repository secrets `<prefix>_APP_ID` and `<prefix>_PRIVATE_KEY` (prefixes:
+   `manifests/<app>.json`, installs it on this repository only, and stores its Client ID as the
+   repository variable `<prefix>_CLIENT_ID` and its private key as the repository secret
+   `<prefix>_PRIVATE_KEY` (prefixes:
    `@@app.id_bot_secret_prefix@@`, `@@app.automation_bot_secret_prefix@@`). Every workflow in the
    repository can read a repository secret; an environment limited to the default branch narrows
    that (`app.environment`).

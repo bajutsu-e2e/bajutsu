@@ -3,7 +3,7 @@
   "files": {
     ".apm/skills/bagu-setup/SKILL.md": {
       "src": "skills/bagu-setup/SKILL.md",
-      "sha256": "d085f3ace2743fba368095f8c7d01afbc17756051c30629f58caa9c649c29dc6"
+      "sha256": "ee3d5dc9f44713867b17b19412c1441804909090422999ac12c6b1d92661864e"
     },
     ".apm/skills/claude-review/SKILL.md": {
       "src": "skills/claude-review/SKILL.md",
@@ -163,7 +163,7 @@
     },
     ".github/workflows/proposal-id.yml": {
       "src": "workflows/proposal-id.yml",
-      "sha256": "2877c9a68aded29bcb592b7faff07529fba5f75a4408e2e92a732c5ea9274f83"
+      "sha256": "55054317aa66eb368a6e385663654090e4cda90edbc6427e91a2c729e2aba581"
     },
     ".github/workflows/proposal-issues.yml": {
       "src": "workflows/proposal-issues.yml",
