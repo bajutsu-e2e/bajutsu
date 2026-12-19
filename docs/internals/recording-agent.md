@@ -91,11 +91,12 @@ crawl(driver, reset, *, max_screens=50, max_steps=200, ..., guide, ...)
 
 - `Guide` is `Callable[[Driver, list[Element], GuideContext], list[Action]]`. The core runs with no guide and no model.
 - The model-backed guide is [`ActionProposer`](../../bajutsu/crawl/guide/action_proposer.py). [`ClaudeActionProposer`](../../bajutsu/crawl/guide/claude_action_proposer.py) implements it.
-- [`ai_guide`](../../bajutsu/crawl/guide/_functions.py) repeats a model call that raises, once. When the call raises again, it explores that screen with the deterministic candidates alone. The crawl still writes its map and report.
 
   ```python
   ActionProposer.propose(elements, screenshot, candidates, dismissed) -> Proposal(actions, thought, tokens)
   ```
+
+- [`ai_guide`](../../bajutsu/crawl/guide/_functions.py) repeats a model call that raises, once. When the call raises again, it explores that screen with the deterministic candidates alone. The crawl still writes its map and report.
 
 ## Provider seam
 
