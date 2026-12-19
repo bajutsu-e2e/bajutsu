@@ -30,7 +30,10 @@ permissions:
 jobs:
   refresh:
     uses: ./.github/workflows/refresh.yml
-    secrets: inherit
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      AWS_BEDROCK_ROLE_ARN: ${{ secrets.AWS_BEDROCK_ROLE_ARN }}
+      AUTOMATION_BOT_PRIVATE_KEY: ${{ secrets.AUTOMATION_BOT_PRIVATE_KEY }}
     with:
       label: docs
       branch: chore/docs-refresh
