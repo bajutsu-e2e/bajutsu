@@ -1964,7 +1964,7 @@ def test_record_survives_tool_arguments_that_build_no_step() -> None:
 def test_record_masks_a_secret_the_length_cut_would_split() -> None:
     # The stop reason is cut to a bounded length. Cutting first would leave the head of a secret
     # that straddles the limit, which no mask recognizes any more.
-    error = ValueError("x" * 195 + " 'hunter2'")
+    error = ValueError("x" * 184 + " 'hunter2'")  # the secret starts at 198 of 200
     agent = _ScriptedTurns([error, error])
     messages: list[str] = []
     with pytest.raises(RecordingIncomplete) as stopped:
