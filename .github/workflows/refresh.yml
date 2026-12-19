@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Reuse the `claude-review` Environment so the AI-provider credential (OAuth token / Bedrock role)
-    # is scoped exactly as BE-0203 scopes it; the repo-level AUTOMATION_BOT_* secrets layer under it.
+    # is scoped exactly as BE-0203 scopes it; the repo-level AUTOMATION_BOT_* secret and variable layer under it.
     environment: claude-review
     permissions: {}
     outputs:
@@ -68,7 +68,7 @@ jobs:
           OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ROLE_ARN: ${{ secrets.AWS_BEDROCK_ROLE_ARN }}
           MODEL_ID: ${{ vars.BEDROCK_MODEL_ID }}
-          APP_ID: ${{ secrets.AUTOMATION_BOT_APP_ID }}
+          CLIENT_ID: ${{ vars.AUTOMATION_BOT_CLIENT_ID }}
           APP_KEY: ${{ secrets.AUTOMATION_BOT_PRIVATE_KEY }}
           LABEL: ${{ inputs.label }}
         run: |
@@ -85,14 +85,14 @@ jobs:
           fi
           echo "provider=${provider}" >> "$GITHUB_OUTPUT"
 
-          if [ "$provider" != "none" ] && [ -n "$APP_ID" ] && [ -n "$APP_KEY" ]; then
+          if [ "$provider" != "none" ] && [ -n "$CLIENT_ID" ] && [ -n "$APP_KEY" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             if [ "$provider" = "none" ]; then
               echo "::notice::No AI provider (CLAUDE_CODE_OAUTH_TOKEN, or AWS_BEDROCK_ROLE_ARN + BEDROCK_MODEL_ID) — ${LABEL}-refresh is dormant (BE-0222). No-op."
             else
-              echo "::notice::AUTOMATION_BOT_APP_ID / AUTOMATION_BOT_PRIVATE_KEY are not both set — ${LABEL}-refresh is dormant (BE-0222). No-op."
+              echo "::notice::AUTOMATION_BOT_CLIENT_ID / AUTOMATION_BOT_PRIVATE_KEY are not both set — ${LABEL}-refresh is dormant (BE-0222). No-op."
             fi
           fi
 
@@ -233,7 +233,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1  # v3.2.0
         with:
-          app-id: ${{ secrets.AUTOMATION_BOT_APP_ID }}
+          client-id: ${{ vars.AUTOMATION_BOT_CLIENT_ID }}
           private-key: ${{ secrets.AUTOMATION_BOT_PRIVATE_KEY }}
 
       # Pushing the rolling branch / opening the PR needs the App identity. fetch-depth: 0 so the

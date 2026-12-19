@@ -41,16 +41,16 @@ jobs:
       - name: Gate on the bypass App being configured
         id: gate
         env:
-          APP_ID: ${{ secrets.AUTOMATION_BOT_APP_ID }}
+          CLIENT_ID: ${{ vars.AUTOMATION_BOT_CLIENT_ID }}
           APP_KEY: ${{ secrets.AUTOMATION_BOT_PRIVATE_KEY }}
         run: |
           # Enable only when BOTH the App id and its private key are present, matching proposal-id.yml
           # (BE-0089): a half-configured App must stay dormant rather than run and fail.
-          if [ -n "$APP_ID" ] && [ -n "$APP_KEY" ]; then
+          if [ -n "$CLIENT_ID" ] && [ -n "$APP_KEY" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::AUTOMATION_BOT_APP_ID / AUTOMATION_BOT_PRIVATE_KEY are not both set — the roadmap drift re-check is dormant (BE-0149). No-op."
+            echo "::notice::AUTOMATION_BOT_CLIENT_ID / AUTOMATION_BOT_PRIVATE_KEY are not both set — the roadmap drift re-check is dormant (BE-0149). No-op."
           fi
 
       - name: Mint a short-lived installation token for the bypass App
@@ -58,7 +58,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1  # v3.2.0
         with:
-          app-id: ${{ secrets.AUTOMATION_BOT_APP_ID }}
+          client-id: ${{ vars.AUTOMATION_BOT_CLIENT_ID }}
           private-key: ${{ secrets.AUTOMATION_BOT_PRIVATE_KEY }}
 
       - name: Check out main with the App token

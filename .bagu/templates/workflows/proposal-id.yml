@@ -5,12 +5,12 @@
 # with the next free id in merge order and commits the rename straight to @@project.default_branch@@. Numbers are
 # therefore contiguous, and a rejected proposal never burns one.
 #
-# Landing a commit on a protected branch needs an identity on its bypass list: a GitHub App whose id
+# Landing a commit on a protected branch needs an identity on its bypass list: a GitHub App whose client id
 # @@if app.environment@@
-# and private key are the @@app.id_bot_secret_prefix@@_APP_ID / @@app.id_bot_secret_prefix@@_PRIVATE_KEY secrets of the
+# and private key are the @@app.id_bot_secret_prefix@@_CLIENT_ID variable / @@app.id_bot_secret_prefix@@_PRIVATE_KEY secret of the
 # `@@app.environment@@` environment. Without them the job is a green no-op, proposals merge with placeholder ids,
 # @@else@@
-# and private key are the @@app.id_bot_secret_prefix@@_APP_ID / @@app.id_bot_secret_prefix@@_PRIVATE_KEY repository
+# and private key are the @@app.id_bot_secret_prefix@@_CLIENT_ID / @@app.id_bot_secret_prefix@@_PRIVATE_KEY repository
 # secrets. Without them the job is a green no-op, proposals merge with placeholder ids,
 # @@endif@@
 # and a later manual run (workflow_dispatch) numbers the backlog in merge order.
@@ -45,15 +45,15 @@ jobs:
       - name: Gate on the App being configured
         id: gate
         env:
-          APP_ID: ${{ secrets.@@app.id_bot_secret_prefix@@_APP_ID }}
+          CLIENT_ID: ${{ vars.@@app.id_bot_secret_prefix@@_CLIENT_ID }}
           APP_KEY: ${{ secrets.@@app.id_bot_secret_prefix@@_PRIVATE_KEY }}
         run: |
           # Minting a token needs both; a half-configured App stays dormant instead of failing.
-          if [ -n "$APP_ID" ] && [ -n "$APP_KEY" ]; then
+          if [ -n "$CLIENT_ID" ] && [ -n "$APP_KEY" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::@@app.id_bot_secret_prefix@@_APP_ID / @@app.id_bot_secret_prefix@@_PRIVATE_KEY are not both set; proposal ids stay placeholders. No-op."
+            echo "::notice::@@app.id_bot_secret_prefix@@_CLIENT_ID / @@app.id_bot_secret_prefix@@_PRIVATE_KEY are not both set; proposal ids stay placeholders. No-op."
           fi
 
       - name: Mint a short-lived installation token
@@ -61,7 +61,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1  # v3.2.0
         with:
-          app-id: ${{ secrets.@@app.id_bot_secret_prefix@@_APP_ID }}
+          client-id: ${{ vars.@@app.id_bot_secret_prefix@@_CLIENT_ID }}
           private-key: ${{ secrets.@@app.id_bot_secret_prefix@@_PRIVATE_KEY }}
 
       - name: Check out @@project.default_branch@@ with the App token

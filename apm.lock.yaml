@@ -19,7 +19,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:d085f3ace2743fba368095f8c7d01afbc17756051c30629f58caa9c649c29dc6
+  content_hash: sha256:ee3d5dc9f44713867b17b19412c1441804909090422999ac12c6b1d92661864e
 - kind: project-relative
   target: claude
   value: .claude/skills/be-progress-tracker
@@ -464,7 +464,7 @@ local_deployed_files:
 - .claude/skills/task-select
 - .claude/skills/task-select/SKILL.md
 local_deployed_file_hashes:
-  .claude/skills/bagu-setup/SKILL.md: sha256:d085f3ace2743fba368095f8c7d01afbc17756051c30629f58caa9c649c29dc6
+  .claude/skills/bagu-setup/SKILL.md: sha256:ee3d5dc9f44713867b17b19412c1441804909090422999ac12c6b1d92661864e
   .claude/skills/be-progress-tracker/SKILL.md: sha256:c48f1a07d776f1fb3d3ff91ece773a777e758c3c2c8f3ecf9fce28b4125925a1
   .claude/skills/be-progress-tracker/references/template.html: sha256:3123ba2f3926a994dec11121e6051afeec5fc44e5b3d1e23c7bcf6c3f16feb5c
   .claude/skills/claude-review/SKILL.md: sha256:ba16651463faa6a600a85c4364e309eaf7d87af9edaf9410737042df27410d4e
