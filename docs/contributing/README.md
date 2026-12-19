@@ -64,4 +64,5 @@ Rules for editing a skill are in [`.apm/AGENTS.md`](../../.apm/AGENTS.md). After
 | [Gate and CI](gate-and-ci.md) | The local gate `make check`, the coverage ratchet, and the GitHub Actions checks. |
 | [Pull requests](pull-requests.md) | Opening, following, and answering a pull request. |
 | [Automatic approval setup](auto-approve-setup.md) | Setting up the approver App, the rules, and auto-merge in another repository. |
+| [自動承認の導入（日本語版）](auto-approve-setup-ja.md) | 上の導入ガイドの日本語版。 |
 | [Automatic approval problems](auto-approve-problems.md) | Stopping that setup, and each known symptom with its fix. |
