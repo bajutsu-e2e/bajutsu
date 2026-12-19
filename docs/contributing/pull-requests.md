@@ -63,8 +63,9 @@ The agent-facing form of this table is in [`.github/AGENTS.md`](../../.github/AG
   auto-merge on it.
 - Request `bajutsu-e2e/steering-committee` when a pull request opens. One exception: a pull request
   against `main` whose title type is not `ci` or `docs`. The auto-merge step requests the review once CI is green.
-- The agent enables auto-merge on its own pull request whose title type is not `ci` or `docs`. It first waits until CI is
-  green and review is quiet. Auto-merge still waits for the required approval.
+- The agent enables auto-merge on its own pull request whose title type is not `ci` or `docs`.
+  It first waits until CI is green and review is quiet.
+  On an eligible pull request, the App arms auto-merge when it approves, which comes before then. Auto-merge still waits for the required approval.
 - Auto-merge needs `main` as the base, because the approval rule covers no other.
   A stacked pull request waits until its base becomes `main`.
 - For every other pull request, the human decides when it merges.
@@ -85,6 +86,7 @@ fixed rule and runs no model. The required checks and resolved threads still dec
    pass the gate ([the coverage ratchet](gate-and-ci.md#the-coverage-ratchet)).
 6. The repository variable `AUTO_APPROVE_ENABLED` is `true`.
 
+- The App turns on auto-merge as it approves, pinned to the same head. Auto-merge still waits for the required checks and resolved threads. When the App withdraws its approval for the `no-automerge` label, it turns auto-merge off too. For any other reason, auto-merge stays on and waits for a person's approval.
 - Each push gets a new approval, pinned to the head the run judged. The App then hides its earlier approvals as outdated. This collapses them and does not withdraw them.
 - The App withdraws its approval when a condition stops holding, such as after a retitle to `docs`.
 - A pull request that touches a path in [`CODEOWNERS`](../../.github/CODEOWNERS) needs a
