@@ -62,6 +62,14 @@ def test_act_fits_inside_its_timeout_with_every_stage_at_its_ceiling() -> None:
     assert waits <= budgets.ACTION_TIMEOUT_S - 1.0
 
 
+def test_a_long_press_holds_for_its_duration_not_for_a_swipe_step_count() -> None:
+    # `UiDevice.swipe` sleeps its own interval per step, so a step count held a press for about half
+    # of what was asked. The JVM tests pin the hold itself; this pins that the gesture uses it.
+    branch = _CODE[_CODE.index('"longPress" ->') : _CODE.index('"doubleTap" ->')]
+    assert "injectLongPress(x, y, ms.toLong())" in branch
+    assert "swipe(" not in branch
+
+
 def test_type_fits_inside_its_timeout_with_every_stage_at_its_ceiling() -> None:
     waits = budgets.WAIT_BUDGET_MS / 1000 + _seconds("FOCUS_BUDGET_MS")
     assert waits <= budgets.ACTION_TIMEOUT_S - 1.0
