@@ -47,8 +47,8 @@ class FileSink:
     Instant artifacts go under run_dir/<step_id>/ and the scenario's interval
     recordings under run_dir/<scenario_id>/. Interval captures come from the driver
     (`driver_interval`, web / Android) when it supplies one, else the simctl path,
-    which needs a `udid`; without either they are skipped. `log_predicate` narrows the
-    simctl device-log stream (e.g. by subsystem) and `log_level` sets its `log stream --level`;
+    which needs a `udid`; without either they are skipped. `log_predicate` replaces the
+    simctl device-log stream's default filter (e.g. to narrow by subsystem) and `log_level` sets its `log stream --level`;
     `log_subsystem` is the app's os_log subsystem for appTrace.
     """
 

@@ -33,6 +33,8 @@ The guide's [capture kinds](../../guides/evidence.md#capture-kinds) table says w
 | `appTrace` | `appTrace.raw`, `appTrace.json` |
 | `network` | `network.json` |
 
+On the iOS Simulator, `deviceLog` [leaves out XCTest's query trace](../../guides/evidence.md#filter-the-ios-device-log) by default.
+
 [Outputs](../outputs.md#evidence-files) gives each file's directory and scope. [Capabilities](../generated/capabilities.md) list the kinds each backend declares. The backend may be unable to record a scenario-wide kind. The run then skips it and lists it under `skipped_captures` in the scenario entry of `manifest.json`. The step still passes.
 
 ### Modifiers

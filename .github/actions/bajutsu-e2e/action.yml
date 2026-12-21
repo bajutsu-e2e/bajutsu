@@ -37,8 +37,8 @@ inputs:
     default: bajutsu.config.yaml
   log-predicate:
     description: >-
-      NSPredicate narrowing every `deviceLog` capture (passed as `run --log-predicate`). Empty streams
-      the whole Simulator's log.
+      NSPredicate filtering every `deviceLog` capture (passed as `run --log-predicate`). Empty streams
+      the Simulator's log without XCTest's accessibility-query trace; TRUEPREDICATE streams it all.
     required: false
     default: ""
   artifact-name:

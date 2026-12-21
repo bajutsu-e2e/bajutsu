@@ -139,7 +139,8 @@ def device_pool(  # noqa: C901, PLR0915
         run_dir: Where each lease's interval evidence is written.
         network: Observe network traffic — iOS starts one HTTP collector per device up front; web
             hooks the page per lease.
-        log_predicate: An `os_log` predicate scoping captured device logs. None captures none.
+        log_predicate: An `os_log` predicate for captured iOS device logs. None applies the
+            capture's default filter.
         log_subsystem: The app log subsystem to capture. None captures none.
         log_level: The `log stream --level` for captured device logs.
         secret_values: Raw secret values to redact from evidence.

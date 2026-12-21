@@ -1,4 +1,4 @@
-"""The `bajutsu-e2e` composite action's `log-predicate` input, which narrows a lane's `deviceLog`."""
+"""The `bajutsu-e2e` composite action's `log-predicate` input, which filters a lane's `deviceLog`."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def _action() -> dict[str, Any]:
     return loaded
 
 
-def test_the_predicate_defaults_to_empty_so_other_lanes_stream_unchanged() -> None:
+def test_the_predicate_defaults_to_empty_so_other_lanes_keep_the_default_filter() -> None:
     # `run` reads an empty `--log-predicate` as none (`plan.log_predicate or None`).
     assert _action()["inputs"]["log-predicate"]["default"] == ""
 

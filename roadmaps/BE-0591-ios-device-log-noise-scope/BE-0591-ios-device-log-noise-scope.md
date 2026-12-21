@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0591](BE-0591-ios-device-log-noise-scope.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0591%22) |
 | Topic | Platform support |
 | Related | [BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
@@ -126,11 +126,14 @@ This item adds no term. It uses "device log" and "evidence interval" as the glos
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: default predicate for the Simulator stream
-- [ ] Unit 2: an explicit predicate replaces the default
+- [x] Unit 1: default predicate for the Simulator stream
+- [x] Unit 2: an explicit predicate replaces the default
 - [ ] Unit 3: measurement and docs
 
-Log: none yet.
+Log:
+
+- 2026-12-21: Units 1 and 2 landed with the documentation part of unit 3 (PR_LINK). The measurement
+  part of unit 3 needs a Simulator and stays open.
 
 ## References
 

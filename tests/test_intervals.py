@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import re
 import signal
@@ -121,15 +122,23 @@ def test_interval_cmds_reject_unvalidated_udid() -> None:
 def test_device_log_cmd_with_and_without_predicate() -> None:
     base = intervals.device_log_cmd("UDID")
     assert base[:6] == ["xcrun", "simctl", "spawn", "UDID", "log", "stream"]
-    assert "--predicate" not in base
+    # With no predicate of the caller's, only the XCTest query trace is left out, in every process.
+    default = 'NOT (subsystem == "com.apple.dt.xctest" AND category == "Default")'
+    assert base[base.index("--predicate") + 1] == default
+    # `run` passes `None` for an empty `--log-predicate`; a direct caller's "" means the same.
+    assert intervals.device_log_cmd("UDID", "") == base
     # Info, not debug: a debug stream loads the whole Simulator, and the default would drop info too.
     assert base[base.index("--level") + 1] == "info"
     debug = intervals.device_log_cmd("UDID", level="debug")
     assert debug[debug.index("--level") + 1] == "debug"
     with pytest.raises(ValueError, match="unknown device log level"):
         intervals.device_log_cmd("UDID", level="verbose")
-    withp = intervals.device_log_cmd("UDID", 'subsystem == "com.x"')
-    assert "--predicate" in withp and 'subsystem == "com.x"' in withp
+    # A caller's predicate replaces the default rather than joining it, so TRUEPREDICATE
+    # brings the whole log back.
+    for own in ('subsystem == "com.x"', "TRUEPREDICATE"):
+        withp = intervals.device_log_cmd("UDID", own)
+        assert withp.count("--predicate") == 1
+        assert withp[withp.index("--predicate") + 1] == own
 
 
 def test_start_video_lifecycle() -> None:
@@ -1204,6 +1213,28 @@ def test_parse_app_trace_pairs_markers() -> None:
     assert interval["name"] == "reindex"
     assert interval["durationMs"] == 1200.0  # 12.881 - 11.681 = 1.2s
     assert json_str(interval["begin"]).startswith("2026-06-05T01:01:11")
+
+
+def test_parse_app_trace_skips_lines_that_are_not_timed_log_events() -> None:
+    # The raw stream opens with a plain-text preamble, and a marker without a usable stamp cannot
+    # be timed, so each is skipped without losing the pair around it.
+    def event(message: str, stamp: object, kind: str = "logEvent") -> str:
+        return json.dumps({"eventType": kind, "eventMessage": message, "timestamp": stamp})
+
+    text = "\n".join(
+        [
+            "Filtering the log data using a predicate",
+            "",
+            event("load started", "2026-01-01 00:00:00.000000+0000"),
+            event("load finished", "2026-01-01 00:00:09.000000+0000", kind="activityCreateEvent"),
+            event("load finished", None),
+            event("load finished", "yesterday"),
+            event("load finished", "2026-01-01 00:00:01.000000+0000"),
+        ]
+    )
+    (interval,) = intervals.parse_app_trace(text)
+    assert interval["name"] == "load"
+    assert interval["durationMs"] == 1000
 
 
 def test_parse_app_trace_ignores_unpaired() -> None:

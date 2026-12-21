@@ -61,6 +61,24 @@ The config default is `capture: [screenshot.after, elements, actionLog]` ([`evid
 
 `evidence.collectNetwork` defaults to `true` ([`evidence.py`](../../bajutsu/common/config/schema/evidence.py)). The run flag `--no-network` turns collection off, and `--network` turns it on ([`cli.py`](../../bajutsu/run/cli.py)).
 
+## Filter the iOS device log
+
+On the iOS Simulator, `device.log` holds the whole Simulator's log, minus one category. The category is XCTest's accessibility-query trace, which Bajutsu's own queries cause. The capture passes this predicate ([`_functions.py`](../../bajutsu/common/evidence/intervals/_functions.py)):
+
+```text
+NOT (subsystem == "com.apple.dt.xctest" AND category == "Default")
+```
+
+A non-empty `run --log-predicate` replaces this filter.
+
+| You need | `--log-predicate` |
+|---|---|
+| The default | Leave it unset |
+| Every line, to debug XCTest itself | `TRUEPREDICATE` |
+| Some processes only | `process IN {"MyApp", "SpringBoard"}` |
+
+To see when the runner called the driver and how long each call took, run with [`--trace-driver`](../reference/outputs.md#evidence-files). To see XCTest's own detail of each query, pass `TRUEPREDICATE`. `run --log-level` sets the stream's level, `info` by default. The filter does not apply to Android or web.
+
 ## Record a webcam
 
 A scenario that drives equipment through `http` steps can keep footage of that equipment. `webcam` records one camera plugged into the Mac for the whole scenario. It runs `ffmpeg` ([`_webcam.py`](../../bajutsu/common/evidence/intervals/_webcam.py)). The camera supplies evidence. Assertions decide pass or fail.

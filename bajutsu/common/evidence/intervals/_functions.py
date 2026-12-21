@@ -137,10 +137,18 @@ def record_video_cmd(udid: str, path: str, display: int | None = None) -> list[s
 
 # The `log stream --level` values `run --log-level` accepts.
 DEVICE_LOG_LEVELS = ("default", "info", "debug")
+# Leaves out XCTest's accessibility-query trace: the runner's own queries cause it in the app,
+# SpringBoard, and testmanagerd alike, and it buries their other lines (BE-0591).
+# It names a driver mechanism, not an app, and excludes rather than includes so that the alerts and
+# termination reasons a failure investigation needs stay in the log.
+_DEFAULT_DEVICE_LOG_PREDICATE = 'NOT (subsystem == "com.apple.dt.xctest" AND category == "Default")'
 
 
 def device_log_cmd(udid: str, predicate: str | None = None, level: str = "info") -> list[str]:
-    """Build the simctl command that streams the device log, optionally filtered by `predicate`.
+    """Build the simctl command that streams the device log, filtered by `predicate`.
+
+    An empty `predicate` leaves out XCTest's accessibility-query trace alone. Any other value
+    replaces that default, so `TRUEPREDICATE` streams everything.
 
     `info` by default, not `debug`: a debug stream makes every process in the Simulator emit its debug
     messages, which on a loaded CI host ran to thousands of lines a second and starved the runner it
@@ -152,7 +160,7 @@ def device_log_cmd(udid: str, predicate: str | None = None, level: str = "info")
     """
     if level not in DEVICE_LOG_LEVELS:
         raise ValueError(f"unknown device log level {level!r}; expected one of {DEVICE_LOG_LEVELS}")
-    cmd = [
+    return [
         *simctl.simctl_command(),
         "spawn",
         simctl.validated_udid(udid),
@@ -162,10 +170,9 @@ def device_log_cmd(udid: str, predicate: str | None = None, level: str = "info")
         level,
         "--style",
         "compact",
+        "--predicate",
+        predicate or _DEFAULT_DEVICE_LOG_PREDICATE,
     ]
-    if predicate:
-        cmd += ["--predicate", predicate]
-    return cmd
 
 
 def app_trace_cmd(udid: str, subsystem: str) -> list[str]:
