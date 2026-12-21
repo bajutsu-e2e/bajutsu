@@ -149,7 +149,7 @@ def _pool_pair(shutdown: Callable[[], None]) -> dict[str, tuple[LeaseFn, Callabl
     return {"fake": (_lease_unused, shutdown)}
 
 
-def testclose_pools_raises_the_first_teardown_defect_when_nothing_else_is_in_flight() -> None:
+def test_close_pools_raises_the_first_teardown_defect_when_nothing_else_is_in_flight() -> None:
     def boom() -> None:
         raise RuntimeError("wiring defect")
 
@@ -157,7 +157,7 @@ def testclose_pools_raises_the_first_teardown_defect_when_nothing_else_is_in_fli
         close_pools(_pool_pair(boom))
 
 
-def testclose_pools_mid_run_swallows_and_warns_instead_of_raising(
+def test_close_pools_mid_run_swallows_and_warns_instead_of_raising(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     def boom() -> None:
@@ -177,7 +177,7 @@ def _raise_the_real_failure() -> None:
         close_pools(_pool_pair(boom))  # mid_run not passed — self-detects via sys.exc_info()
 
 
-def testclose_pools_never_masks_an_exception_already_propagating(
+def test_close_pools_never_masks_an_exception_already_propagating(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     # BE-0428 regression: called from a `finally` while a different exception unwinds, raising the
