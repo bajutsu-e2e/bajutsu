@@ -3163,12 +3163,13 @@ class AdbDriver(CoordinateTreeDriver):
         thread.start()
 
         def join() -> None:
-            # The worker's own `screencap` already runs under `adb.ADB_TIMEOUT_S`; the grace period
-            # lets that deadline fire and its error cross over first. A thread still alive after it
-            # is stuck somewhere no deadline reaches, so name the fault instead of blocking the step.
-            thread.join(adb.ADB_TIMEOUT_S + 5.0)
+            # `screenshot` makes two bounded adb calls in series: `_capture_display`'s
+            # `dumpsys display`, then `screencap`. So the join waits out both deadlines plus a grace
+            # period that lets the inner error cross over first. A thread still alive after that is
+            # stuck where no deadline reaches, so name the fault instead of blocking the step.
+            thread.join(2 * adb.ADB_TIMEOUT_S + 5.0)
             if thread.is_alive():
-                raise adb.DeviceTimeout("screenshot_in_background: screencap did not finish")
+                raise adb.DeviceTimeout("screenshot_in_background: the capture did not finish")
             if failure:
                 raise failure[0]
 

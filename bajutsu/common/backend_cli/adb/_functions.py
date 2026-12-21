@@ -166,10 +166,15 @@ ADB_BLOCKING_TIMEOUT_S = 300.0
 
 
 def _subcommand_of(args: list[str]) -> str:
-    """The adb subcommand `args` names, skipping the global `-s <serial>` / `-P <port>` options."""
+    """The adb subcommand `args` names, past adb's global options (`-s <serial>`, `-d`, ...)."""
     i = 1
-    while i < len(args) and args[i] in ("-s", "-P", "-H", "-L"):
-        i += 2
+    while i < len(args):
+        if args[i] in ("-s", "-t", "-P", "-H", "-L"):
+            i += 2  # a global option that takes a value
+        elif args[i] in ("-a", "-d", "-e"):
+            i += 1  # a global flag
+        else:
+            break
     return args[i] if i < len(args) else ""
 
 

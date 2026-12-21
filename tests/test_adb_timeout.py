@@ -159,3 +159,16 @@ def test_android_environment_lets_device_timeout_through(
     )
     with pytest.raises(adb.DeviceTimeout):
         env._background(None)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["adb", "-d", "install", "a.apk"],
+        ["adb", "-e", "install", "a.apk"],
+        ["adb", "-t", "3", "install", "a.apk"],
+        ["adb", "-d", "-s", "emulator-5554", "install", "a.apk"],
+    ],
+)
+def test_global_options_do_not_hide_the_subcommand(args: list[str]) -> None:
+    assert adb._functions.timeout_for(args) == adb._functions.ADB_BLOCKING_TIMEOUT_S
