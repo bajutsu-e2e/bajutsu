@@ -115,8 +115,10 @@ class ObjectStorageArtifactStore:
         key = self._readable_key(rel)
         # The tombstone stays probe-able: `serve.operations.collections` asks this seam whether a
         # member run is trashed by checking `<run>/.deleted`. `get` and `open_bytes` still refuse it.
-        if key is None or (rel.endswith(f"/{TOMBSTONE}") and rel.count("/") == 1):
-            return key is not None and self._store.exists(key)
+        if key is None:
+            return False
+        if key == self._tombstone_key(rel.partition("/")[0]):
+            return self._store.exists(key)
         return not self._in_trashed_run(rel) and self._store.exists(key)
 
     def render_report(self, run_id: str) -> Artifact | None:
