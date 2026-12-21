@@ -836,7 +836,8 @@ def test_an_unreadable_xcode_leaves_the_capability_set_alone() -> None:
 
 
 @pytest.mark.parametrize(
-    ("kind", "kept"), [("chromium", True), ("webkit", False), ("firefox", False)]
+    ("kind", "kept"),
+    [("chromium", True), ("chrome", True), ("edge", True), ("webkit", False), ("firefox", False)],
 )
 def test_capabilities_for_run_keeps_multi_touch_only_on_chromium_kinds(
     kind: str, kept: bool
