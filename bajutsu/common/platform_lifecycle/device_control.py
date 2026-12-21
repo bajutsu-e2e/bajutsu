@@ -183,11 +183,13 @@ def _android_push(e: adb.Env, package: str, payload: dict[str, object]) -> None:
     Converted here, not in the backend-agnostic `_do_push`: a catch of the base `DeviceError` there
     would also turn iOS's `simctl.DeviceTimeout` into a failing step, where BE-0363 lets it propagate.
     No message quotes the payload (see `adb.Env.push`).
+
+    A wedged adbd during a push still reads as a step failure: `bounded_push_run`'s 10 s bound cannot
+    tell a blocking app handler from a wedged host, so it raises a plain `DeviceError`, not
+    `adb.DeviceTimeout`.
     """
     try:
         e.push(package, payload)
-    except adb.DeviceTimeout:
-        raise  # a wedged host is a device fault, not a verdict on this step
     except adb.DeviceError as exc:
         raise base.SelectorError(str(exc)) from None
 
