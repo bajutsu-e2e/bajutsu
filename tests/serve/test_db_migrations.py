@@ -1,7 +1,7 @@
 """The initial Alembic migration must build the same schema as the ORM metadata (BE-0015 7a-2) —
 a guard against the migration drifting from models.py. It compares a per-table schema signature
-(columns + types + nullability, foreign keys, unique constraints), not just the set of table names,
-so a column or constraint that drifts is caught too.
+(columns + types + nullability, primary key, foreign keys, unique constraints, indexes), not just
+the set of table names, so a column, constraint, or index that drifts is caught too.
 
 The upgrade/downgrade tests are parametrized over both dialects (BE-0309): the fast gate runs them
 against a throwaway SQLite file, and the serve-db.yml lane reruns the same assertions against a real
@@ -48,9 +48,10 @@ def _alembic_config() -> Config:
 
 
 def _schema_signature(engine: Engine) -> dict[str, Any]:
-    """Per-table (columns+types+nullability, foreign keys, unique constraints) for every table but
-    Alembic's own bookkeeping one — enough to catch column/constraint drift, not just a missing
-    table."""
+    """Per-table (columns+types+nullability, primary key, foreign keys with `ondelete`, unique
+    constraints, indexes) for every table but Alembic's own bookkeeping one — enough to catch
+    column/constraint/index drift, not just a missing table. A batch rebuild that loses an index or
+    an FK action would otherwise pass."""
     insp = inspect(engine)
     signature: dict[str, Any] = {}
     for table in insp.get_table_names():
@@ -58,11 +59,21 @@ def _schema_signature(engine: Engine) -> dict[str, Any]:
             continue
         columns = {(c["name"], str(c["type"]), c["nullable"]) for c in insp.get_columns(table)}
         foreign_keys = {
-            (tuple(fk["constrained_columns"]), fk["referred_table"], tuple(fk["referred_columns"]))
+            (
+                tuple(fk["constrained_columns"]),
+                fk["referred_table"],
+                tuple(fk["referred_columns"]),
+                (fk.get("options") or {}).get("ondelete"),
+            )
             for fk in insp.get_foreign_keys(table)
         }
         uniques = {tuple(u["column_names"]) for u in insp.get_unique_constraints(table)}
-        signature[table] = (columns, foreign_keys, uniques)
+        primary_key = tuple(insp.get_pk_constraint(table)["constrained_columns"])
+        indexes = {
+            (i["name"], tuple(i["column_names"]), bool(i["unique"]))
+            for i in insp.get_indexes(table)
+        }
+        signature[table] = (columns, foreign_keys, uniques, primary_key, indexes)
     return signature
 
 
@@ -617,5 +628,70 @@ def test_0036_adds_a_null_public_key_that_older_keys_keep(migration_db_url: str)
             assert conn.execute(text("SELECT public_key FROM api_keys")).scalar_one() is None
         command.downgrade(cfg, "0035")
         assert "public_key" not in {c["name"] for c in inspect(engine).get_columns("api_keys")}
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0019_keeps_existing_runs_through_the_project_column_rebuild(migration_db_url: str) -> None:
+    """0019 drops `runs.project_id` through a SQLite batch rebuild; a rebuild that lost rows or the
+    table's indexes would pass an empty-database run (BE-0404)."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0018")
+    engine = create_engine(migration_db_url)
+    try:
+        before = {i["name"] for i in inspect(engine).get_indexes("runs")}
+        with engine.begin() as conn:
+            conn.execute(text("INSERT INTO orgs (id, slug, name) VALUES ('o', 'o', 'O')"))
+            conn.execute(text("INSERT INTO projects (id, org_id, name) VALUES ('p', 'o', 'proj')"))
+            conn.execute(
+                text(
+                    "INSERT INTO runs (id, org_id, project_id, status, summary) "
+                    "VALUES ('r1', 'o', 'p', 'done', '{}')"
+                )
+            )
+        command.upgrade(cfg, "0019")
+        with engine.connect() as conn:
+            row = conn.execute(text("SELECT id, org_id, status, label, target FROM runs")).one()
+            assert tuple(row) == ("r1", "o", "done", None, None)
+        cols = {c["name"] for c in inspect(engine).get_columns("runs")}
+        assert "project_id" not in cols
+        assert before <= {i["name"] for i in inspect(engine).get_indexes("runs")}
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0039_dates_existing_chain_hashes_through_the_table_rebuild(migration_db_url: str) -> None:
+    """0039 adds a NOT NULL `reported_at` with a server default to a populated table; an existing
+    row must survive with a date, and the table's index must survive the rebuild (BE-0581)."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0038")
+    engine = create_engine(migration_db_url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO run_chain_hashes (job_id, scenario_key, idx, digest) "
+                    "VALUES ('j', 's', 0, 'd')"
+                )
+            )
+        command.upgrade(cfg, "0039")
+        with engine.connect() as conn:
+            row = conn.execute(
+                text("SELECT job_id, digest, reported_at FROM run_chain_hashes")
+            ).one()
+            assert tuple(row[:2]) == ("j", "d")
+            assert row[2] is not None
+        assert "ix_run_chain_hashes_run_id" in {
+            i["name"] for i in inspect(engine).get_indexes("run_chain_hashes")
+        }
+        command.downgrade(cfg, "0038")
+        cols = {c["name"] for c in inspect(engine).get_columns("run_chain_hashes")}
+        assert "reported_at" not in cols
     finally:
         engine.dispose()
