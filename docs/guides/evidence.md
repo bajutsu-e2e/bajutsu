@@ -74,10 +74,10 @@ A non-empty `run --log-predicate` replaces this filter.
 | You need | `--log-predicate` |
 |---|---|
 | The default | Leave it unset |
-| Every line, to debug XCTest itself | `TRUEPREDICATE` |
+| Every line the level admits, to debug XCTest itself (add `--log-level debug` for the rest) | `TRUEPREDICATE` |
 | Some processes only | `process IN {"MyApp", "SpringBoard"}` |
 
-To see when the runner called the driver and how long each call took, run with [`--trace-driver`](../reference/outputs.md#evidence-files). To see XCTest's own detail of each query, pass `TRUEPREDICATE`. `run --log-level` sets the stream's level, `info` by default. The filter does not apply to Android or web.
+To see when the runner called the driver and how long each call took, run with [`--trace-driver`](../reference/outputs.md#evidence-files). `run --log-level` sets the stream's level, `info` by default. The filter does not apply to Android or web.
 
 ## Record a webcam
 

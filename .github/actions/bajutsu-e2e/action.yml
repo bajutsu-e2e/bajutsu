@@ -38,7 +38,7 @@ inputs:
   log-predicate:
     description: >-
       NSPredicate filtering every `deviceLog` capture (passed as `run --log-predicate`). Empty streams
-      the Simulator's log without XCTest's accessibility-query trace; TRUEPREDICATE streams it all.
+      the Simulator's log without XCTest's accessibility-query trace; TRUEPREDICATE applies no filter.
     required: false
     default: ""
   artifact-name:

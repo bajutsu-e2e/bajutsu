@@ -3913,8 +3913,8 @@ def run_body(
     log_predicate: str = typer.Option(
         "",
         "--log-predicate",
-        help="NSPredicate filtering the iOS deviceLog stream. It replaces the default, which leaves "
-        "out XCTest's accessibility-query trace; TRUEPREDICATE streams everything",
+        help="NSPredicate replacing the default iOS deviceLog filter, which leaves out XCTest's "
+        "accessibility-query trace; TRUEPREDICATE applies no filter, and --log-level still applies",
     ),
     log_subsystem: str = typer.Option(
         "", "--log-subsystem", help="os_log subsystem for appTrace (defaults to the app's bundleId)"

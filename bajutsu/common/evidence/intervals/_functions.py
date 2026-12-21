@@ -148,7 +148,7 @@ def device_log_cmd(udid: str, predicate: str | None = None, level: str = "info")
     """Build the simctl command that streams the device log, filtered by `predicate`.
 
     An empty `predicate` leaves out XCTest's accessibility-query trace alone. Any other value
-    replaces that default, so `TRUEPREDICATE` streams everything.
+    replaces that default, so `TRUEPREDICATE` applies no filter; `level` still applies.
 
     `info` by default, not `debug`: a debug stream makes every process in the Simulator emit its debug
     messages, which on a loaded CI host ran to thousands of lines a second and starved the runner it
