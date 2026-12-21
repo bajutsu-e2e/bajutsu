@@ -1120,6 +1120,30 @@ def _runner_process_env(environ: Mapping[str, str]) -> dict[str, str]:
     return forwarded
 
 
+# A fixed prefix so the stale sweep can tell a leaked patched copy from a real `.xctestrun`.
+_PATCHED_XCTESTRUN_PREFIX = "bajutsu-patched-"
+# Far longer than any run, so a sweep never removes a copy a concurrent run is still using.
+_PATCHED_XCTESTRUN_MAX_AGE_S = 24 * 60 * 60
+
+
+def _sweep_stale_patched_xctestruns(
+    directory: Path, *, now: float | None = None, max_age_s: float = _PATCHED_XCTESTRUN_MAX_AGE_S
+) -> None:
+    """Delete patched `.xctestrun` copies older than *max_age_s* left by a hard-killed run.
+
+    Teardown unlinks the copy in a `finally`, which SIGKILL or an OOM kill skips; each leaked file
+    also holds that run's forwarded environment values. Best effort: a file that vanishes or cannot
+    be removed is skipped.
+    """
+    cutoff = (time.time() if now is None else now) - max_age_s
+    for stale in directory.glob(f"{_PATCHED_XCTESTRUN_PREFIX}*.xctestrun"):
+        try:
+            if stale.stat().st_mtime < cutoff:
+                stale.unlink(missing_ok=True)
+        except OSError:
+            continue
+
+
 def _patch_xctestrun_env(runner_path: Path, forwarded: Mapping[str, str]) -> Path:
     """Write a copy of the .xctestrun with *forwarded* merged into each target's env.
 
@@ -1137,7 +1161,10 @@ def _patch_xctestrun_env(runner_path: Path, forwarded: Mapping[str, str]) -> Pat
         target["TestingEnvironmentVariables"] = env_vars
     # `__TESTROOT__` in the plist resolves relative to the .xctestrun's own directory, so the
     # patched copy must sit beside the original (next to the built products) to still find them.
-    fd, path = tempfile.mkstemp(suffix=".xctestrun", dir=str(runner_path.parent))
+    _sweep_stale_patched_xctestruns(runner_path.parent)
+    fd, path = tempfile.mkstemp(
+        prefix=_PATCHED_XCTESTRUN_PREFIX, suffix=".xctestrun", dir=str(runner_path.parent)
+    )
     with os.fdopen(fd, "wb") as f:
         plistlib.dump(plist, f)
     return Path(path)
