@@ -7,6 +7,7 @@ asserted without a device, the Android peer of `test_simctl.py`.
 
 from __future__ import annotations
 
+import errno
 import os
 import shlex
 import subprocess
@@ -1168,7 +1169,15 @@ def test_start_raises_clean_device_error_when_adb_is_missing() -> None:
 
 
 @pytest.mark.parametrize(
-    "exc", [PermissionError("adb"), NotADirectoryError("adb"), IsADirectoryError("adb")]
+    "exc",
+    [
+        PermissionError("adb"),
+        NotADirectoryError("adb"),
+        IsADirectoryError("adb"),
+        OSError(errno.ENOEXEC, "Exec format error"),
+        OSError(errno.ELOOP, "symlink loop"),
+        OSError(errno.ENAMETOOLONG, "name too long"),
+    ],
 )
 def test_boot_completed_propagates_a_permanent_oserror(exc: OSError) -> None:
     # An adb binary that is not executable never recovers, so the poll must not spin to the deadline.

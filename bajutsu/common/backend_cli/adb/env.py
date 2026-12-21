@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import contextlib
 import logging
 import subprocess
@@ -112,6 +113,10 @@ SERVICE_TO_ANDROID_PERMISSIONS: dict[str, tuple[str, ...]] = {
 }
 
 
+# adb exists but cannot be run (wrong format, symlink loop, path too long): never clears by polling.
+_PERMANENT_SPAWN_ERRNOS = frozenset({errno.ENOEXEC, errno.ELOOP, errno.ENAMETOOLONG})
+
+
 class Env:
     """Thin adb front end for one device/emulator."""
 
@@ -132,7 +137,8 @@ class Env:
 
         A device adb cannot see yet reads as "not booted" (retried by the poll), but a missing or
         unrunnable `adb` binary is not a transient not-booted-yet state, so `FileNotFoundError`,
-        `PermissionError`, `NotADirectoryError` and `IsADirectoryError` propagate rather than being
+        `PermissionError`, `NotADirectoryError`, `IsADirectoryError` and the errno-only `ENOEXEC`, `ELOOP`
+        and `ENAMETOOLONG` propagate rather than being
         masked into a spin to the boot deadline.
         """
         try:
@@ -141,7 +147,10 @@ class Env:
             return False  # adb ran but the device is not ready yet
         except (FileNotFoundError, PermissionError, NotADirectoryError, IsADirectoryError):
             raise  # adb is absent or not runnable — permanent, fail fast, do not spin
-        except OSError:
+        except OSError as exc:
+            # PEP 3151 leaves these permanent spawn failures as a bare OSError, so match by errno.
+            if exc.errno in _PERMANENT_SPAWN_ERRNOS:
+                raise
             return False  # any other runner error (e.g. EAGAIN, EMFILE) may clear; the next poll retries
 
     def clear(self, package: str) -> None:
