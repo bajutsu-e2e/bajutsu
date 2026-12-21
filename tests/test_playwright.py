@@ -2128,6 +2128,25 @@ def test_query_rereads_a_frame_that_detaches_mid_snapshot(monkeypatch: pytest.Mo
     assert calls[0] == 2
 
 
+def test_query_retry_rereads_the_main_document_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, _ = _detaching_frame(monkeypatch, failures=1)
+    drv, page = _framed_driver([_rec(identifier="old", frame=[0, 0, 10, 10])], [frame])
+    reads = [
+        [_rec(identifier="old", frame=[0, 0, 10, 10])],
+        [_rec(identifier="new", frame=[0, 0, 10, 10])],
+    ]
+    original = page.evaluate
+
+    def evaluate(expression: str) -> Any:
+        if reads and "querySelectorAll" in expression:
+            return reads.pop(0)
+        return original(expression)
+
+    page.evaluate = evaluate  # type: ignore[method-assign]
+    ids = sorted(str(el["identifier"]) for el in drv.query())
+    assert ids == ["new", "x"]
+
+
 def test_query_fails_when_a_frame_never_reads(monkeypatch: pytest.MonkeyPatch) -> None:
     # Returning the snapshot without the frame would let `not exists` pass on an unread iframe.
     frame, _ = _detaching_frame(monkeypatch, failures=99)

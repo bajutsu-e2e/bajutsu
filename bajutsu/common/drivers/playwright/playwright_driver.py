@@ -700,17 +700,8 @@ class PlaywrightDriver:
         elements = [el for el, _ in scoped]
         return base.TaggedElements(elements) if tagged else elements
 
-    def _scoped_query(
-        self, on_skip: Callable[[], None] | None = None, tagged: bool | None = None
-    ) -> list[tuple[base.Element, _FrameScope | None]]:
-        """The main document's elements, then every iframe's, each with the frame it came from.
-
-        `None` is the main document. Iframe elements are already framed in main-page CSS pixels,
-        so a selector resolves over one flat snapshot whatever document an element lives in.
-        `tagged` (default: the driver's mode) adds each document's tagged layer (BE-0577), read in
-        the same page call as the page records so both describe one instant.
-        """
-        tagged = self._tagged_reads if tagged is None else tagged
+    def _main_elements(self, tagged: bool) -> list[tuple[base.Element, _FrameScope | None]]:
+        """The main document's elements (`None` scope), with the tagged layer when `tagged`."""
         if tagged:
             got = self._evaluate_across_navigation(tagged_query_script(self._id_attributes))
             if not isinstance(got, dict):
@@ -723,14 +714,27 @@ class PlaywrightDriver:
         else:
             read = self._evaluate_across_navigation(query_script(self._id_attributes))
             records = read if isinstance(read, list) else []
-        main: list[tuple[base.Element, _FrameScope | None]] = [
-            (el, None) for el in parse_dom(records)
-        ]
+        return [(el, None) for el in parse_dom(records)]
+
+    def _scoped_query(
+        self, on_skip: Callable[[], None] | None = None, tagged: bool | None = None
+    ) -> list[tuple[base.Element, _FrameScope | None]]:
+        """The main document's elements, then every iframe's, each with the frame it came from.
+
+        `None` is the main document. Iframe elements are already framed in main-page CSS pixels,
+        so a selector resolves over one flat snapshot whatever document an element lives in.
+        `tagged` (default: the driver's mode) adds each document's tagged layer (BE-0577), read in
+        the same page call as the page records so both describe one instant.
+        """
+        tagged = self._tagged_reads if tagged is None else tagged
         if on_skip is not None:
+            main = self._main_elements(tagged)
             return main + list(_iframe_elements(self._page, self._id_attributes, on_skip, tagged))
         # A frame left unread would let a negated `exists` or a wait-for-gone pass on a read that
         # never happened, so the snapshot is re-read until every frame reads or the attempts run out.
+        # Each attempt re-reads the main document too, so both halves describe one document.
         for attempt in range(_QUERY_ATTEMPTS):
+            main = self._main_elements(tagged)
             skipped: list[None] = []
             frames = list(
                 _iframe_elements(
