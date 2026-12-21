@@ -1144,33 +1144,38 @@ class ResidentServerTest {
     }
 
     /**
-     * The freshly read node holding input focus, once it is editable; at the deadline, whatever holds
-     * focus by then, for the caller to refuse by name.
+     * The freshly read node holding input focus, once [InputFocus.holdsTextEntry] accepts it; at the
+     * deadline, a non-editable holder for the caller to refuse by name, or null.
      *
-     * Waiting for an editable node rather than any node: a tap's focus arrives after the tap, so until
-     * then the node holding focus can be the one from before it, which is not the field being typed in.
+     * Waiting for such a node rather than any node: a tap's focus arrives after the tap, so until then
+     * the cache can still name the node from before it, in a form the previous text field. That field
+     * is editable, so only its own focus state tells it apart, and it is never returned: `/type` would
+     * overwrite it, since `ACTION_SET_TEXT` needs no focus.
      */
     private fun awaitInputFocus(): AccessibilityNodeInfo? {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val deadline = SystemClock.uptimeMillis() + FOCUS_BUDGET_MS
         while (true) {
             val node = automation.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            node?.refresh()
-            if (node?.isEditable == true) return node
+            if (node != null && node.refresh() &&
+                InputFocus.holdsTextEntry(node.isEditable, node.isFocused)
+            ) {
+                return node
+            }
             focusInTopApplicationWindow(automation)?.let { return it }
             if (SystemClock.uptimeMillis() >= deadline) {
                 val windows = automation.windows.joinToString {
                     "${it.root?.packageName}(type=${it.type} active=${it.isActive} focused=${it.isFocused})"
                 }
                 Log.w(TAG, "no editable node held input focus; windows, front to back: $windows")
-                return node
+                return node?.takeUnless { it.isEditable }
             }
             SystemClock.sleep(FOCUS_POLL_MS)
         }
     }
 
     /**
-     * The editable node holding input focus in the frontmost application window.
+     * The editable, focused node in the frontmost application window.
      *
      * `UiAutomation.findFocus` searches the *active* window, and while the soft keyboard comes up that
      * can be the keyboard's own: CI saw a `FrameLayout` in `com.google.android.inputmethod.latin`
@@ -1184,8 +1189,7 @@ class ResidentServerTest {
         } ?: return null
         val root = window.root ?: return null
         root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { node ->
-            node.refresh()
-            if (node.isEditable) return node
+            if (node.refresh() && InputFocus.holdsTextEntry(node.isEditable, node.isFocused)) return node
         }
         return focusedEditableIn(root)
     }
@@ -1206,7 +1210,7 @@ class ResidentServerTest {
             val node = pending.removeFirst()
             visited++
             if (!node.refresh()) continue
-            if (node.isEditable && node.isFocused) return node
+            if (InputFocus.holdsTextEntry(node.isEditable, node.isFocused)) return node
             for (i in 0 until node.childCount) node.getChild(i)?.let(pending::addLast)
         }
         return null

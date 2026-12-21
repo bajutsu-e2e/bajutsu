@@ -40,6 +40,9 @@ whatever app is on screen. For that reason it lives in its own Gradle project, n
 - `POST /type` enters text into the field that holds input focus, for text that
   `adb shell input text` cannot carry. The text arrives as a base64 request body, and the server
   applies it with `ACTION_SET_TEXT`.
+- Both text paths type only into an editable node that reports itself focused. The accessibility
+  cache can still name the previous field after a tap, so the server never types into an editable
+  node without focus. If that node, or none, is all it finds by the deadline, it answers `409`.
 
 ### Window difference reconciled in Python
 
