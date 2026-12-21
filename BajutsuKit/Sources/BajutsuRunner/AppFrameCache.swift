@@ -3,19 +3,21 @@ import Foundation
 /// The app window's frame, in points, read once and then served from memory (BE-0407 Unit 7).
 ///
 /// An app can rotate itself, which moves the window with nothing to tell the runner, and a frame
-/// read before or during the turn stays behind. So a frame of the wrong shape for the app's
-/// orientation is dropped, and the cache is not trusted to refuse a point: `contains` reads the
-/// window again first, for the turn a shape cannot show. `.zero`, which `app.frame` answers while the
+/// read before or during the turn stays behind. So the frame is dropped once the app's UI turns
+/// between portrait and landscape, and the cache is not trusted to refuse a point: `contains` reads
+/// the window again first, for a frame read mid-turn. `.zero`, which `app.frame` answers while the
 /// app is not in front, is never kept, or it would refuse every later tap.
 ///
 /// A class, so no exclusive access to the cache is held while *read* runs: an XCTest query can spin
 /// the run loop, and whatever runs on it may ask for the frame too.
 public final class AppFrameCache {
     private var cached: CGRect?
+    private var facedLandscape: Bool?
 
     /// An empty cache, so the first read is live.
     public init() {
         self.cached = nil
+        self.facedLandscape = nil
     }
 
     /// The cached frame, or else a live one from *read*, kept unless it is `.zero`.
@@ -48,11 +50,15 @@ public final class AppFrameCache {
         self.cached = nil
     }
 
-    /// Drops a frame shaped for the other way up than *landscape*, the way the app's UI faces now.
-    public func invalidate(disagreeingWithLandscape landscape: Bool) {
-        if let cached = self.cached, (cached.width > cached.height) != landscape {
+    /// Drops the frame when *landscape*, the way the app's UI faces now, differs from the last call.
+    ///
+    /// Call it before every read. The frame's own shape says nothing: in iPad Split View a window is
+    /// portrait-shaped on a landscape screen.
+    public func invalidateIfTurned(landscape: Bool) {
+        if let faced = self.facedLandscape, faced != landscape {
             self.invalidate()
         }
+        self.facedLandscape = landscape
     }
 
     deinit {

@@ -68,7 +68,7 @@ extension XcuitestElementProvider {
         guard let orientation = UIInterfaceOrientation(rawValue: raw) else {
             return
         }
-        self.frameCache.invalidate(disagreeingWithLandscape: orientation.isLandscape)
+        self.frameCache.invalidateIfTurned(landscape: orientation.isLandscape)
     }
 
     internal func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {

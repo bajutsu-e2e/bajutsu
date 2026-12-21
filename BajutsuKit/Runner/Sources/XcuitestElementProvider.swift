@@ -35,7 +35,7 @@ internal final class XcuitestElementProvider: ElementProviding {
     // The application window's frame, in points, cached by `AppFrameCache` (BE-0407 Unit 7). The
     // window fills the screen for the whole resident lease — see `screenSize()`'s own rationale — so
     // only a rotation changes it: the `/orientation` routes drop the cache (BE-0585). An app can also
-    // rotate itself, so `dropTurnedFrame` drops a frame whose shape its UI no longer has, and
+    // rotate itself, so `dropTurnedFrame` drops the frame once the app's UI has turned, and
     // `appFrameContains` re-reads before refusing a point. Re-reading it live on every `tap` /
     // `isHittable` bought nothing but a repeated round trip.
     // A foldable is the exception to the cache: it changes display and shape under a resident

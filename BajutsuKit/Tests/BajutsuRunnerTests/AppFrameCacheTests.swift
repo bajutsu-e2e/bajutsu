@@ -29,17 +29,20 @@ internal final class AppFrameCacheTests: XCTestCase {
         XCTAssertEqual(cache.frame { self.landscape }, self.landscape)
     }
 
-    internal func testDropsAFrameShapedForTheOtherOrientation() {
+    internal func testDropsTheFrameWhenTheUITurns() {
         let cache: AppFrameCache = .init()
+        cache.invalidateIfTurned(landscape: false)
         _ = cache.frame { self.portrait }
-        cache.invalidate(disagreeingWithLandscape: true)
+        cache.invalidateIfTurned(landscape: true)
         XCTAssertEqual(cache.frame { self.landscape }, self.landscape)
     }
 
-    internal func testKeepsAFrameShapedForTheCurrentOrientation() {
+    // An iPad Split View window is portrait-shaped on a landscape screen.
+    internal func testKeepsTheFrameWhileTheUIFacesTheSameWay() {
         let cache: AppFrameCache = .init()
+        cache.invalidateIfTurned(landscape: true)
         _ = cache.frame { self.portrait }
-        cache.invalidate(disagreeingWithLandscape: false)
+        cache.invalidateIfTurned(landscape: true)
         XCTAssertEqual(cache.frame { self.landscape }, self.portrait)
     }
 
