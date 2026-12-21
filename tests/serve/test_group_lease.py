@@ -188,11 +188,46 @@ def test_a_queued_plain_job_holds_a_slot_only_while_a_live_worker_serves_it(
     assert repo.lease_jobs("w1", _WORKER, max_jobs=5, caps=caps) == []
 
 
-def test_concurrent_leasers_never_overshoot_a_cap(tmp_path: Path) -> None:
-    """A file-backed SQLite store, so each thread leases on a connection of its own."""
-    engine = engine_from_url(f"sqlite:///{tmp_path / 'queue.db'}")
+def _threaded_repo(serve_engine: Callable[..., Engine], tmp_path: Path) -> SqlRepository:
+    """A store each thread leases on a connection of its own, on either dialect.
+
+    The in-memory SQLite the fixture builds shares one connection, so the SQLite parameter swaps in
+    a file-backed engine (where `BEGIN IMMEDIATE` serializes the leasers). The PostgreSQL parameter
+    keeps the service engine, where the advisory lock and `FOR UPDATE SKIP LOCKED` do the work.
+    """
+    engine = serve_engine()
+    if engine.dialect.name == "sqlite":
+        engine = engine_from_url(f"sqlite:///{tmp_path / 'queue.db'}")
     Base.metadata.create_all(engine)
-    repo = SqlRepository(engine)
+    return SqlRepository(engine)
+
+
+def _run_threads(target: Callable[[str], None], count: int) -> None:
+    """Run *count* threads of *target*, failing with the thread's name on a crash or a hang."""
+    errors: dict[str, BaseException] = {}
+
+    def guarded(name: str) -> None:
+        try:
+            target(name)
+        except BaseException as e:  # reported below, attributed to its thread
+            errors[name] = e
+
+    threads = [
+        threading.Thread(target=guarded, args=(f"w{n}",), name=f"w{n}") for n in range(count)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=60)
+    hung = [t.name for t in threads if t.is_alive()]
+    assert not hung, f"lease threads still running after 60s: {hung}"
+    assert not errors, f"lease threads raised: {errors}"
+
+
+def test_concurrent_leasers_never_overshoot_a_cap(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    repo = _threaded_repo(serve_engine, tmp_path)
     _group(repo, "g1", [str(i) for i in range(12)])
     leased: list[str] = []
     lock = threading.Lock()
@@ -203,13 +238,27 @@ def test_concurrent_leasers_never_overshoot_a_cap(tmp_path: Path) -> None:
             with lock:
                 leased.extend(j.id for j in jobs)
 
-    threads = [threading.Thread(target=lease, args=(f"w{n}",)) for n in range(4)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
+    _run_threads(lease, 4)
 
     assert len(leased) == len(set(leased)) == 5
+
+
+def test_concurrent_leasers_never_take_one_job_twice(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    repo = _threaded_repo(serve_engine, tmp_path)
+    repo.enqueue_job("j1", org_id="o", spec={}, capabilities=_CAPS)
+    winners: list[str] = []
+    lock = threading.Lock()
+
+    def lease(worker: str) -> None:
+        if repo.lease_job(worker, _WORKER) is not None:
+            with lock:
+                winners.append(worker)
+
+    _run_threads(lease, 4)
+
+    assert len(winners) == 1
 
 
 def test_a_group_and_its_jobs_land_together(serve_engine: Callable[..., Engine]) -> None:
