@@ -1171,9 +1171,8 @@ def test_await_boot_gives_up_at_the_deadline_rather_than_spinning(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # A device that never reports `sys.boot_completed` must not hold the launch here. The poll is
-    # bounded, and reaching the deadline returns rather than raising: the sequence goes on to fail
-    # loudly on the first `pm clear` / `am start` with a clean DeviceError, which names the device
-    # the wait could only describe as "still not booted".
+    # bounded, and reaching the deadline raises a DeviceError naming the serial and the wait, so a slow
+    # boot is not misreported later as an unrelated install / launch failure.
     clock = 0.0
 
     def fake_sleep(seconds: float) -> None:
@@ -1189,7 +1188,8 @@ def test_await_boot_gives_up_at_the_deadline_rather_than_spinning(
         polls.append(argv)
         return "0\n"
 
-    await_boot(adb.Env("emulator-5554", never_booted), timeout=1.0, poll=0.5)
+    with pytest.raises(adb.DeviceError, match=r"emulator-5554 did not finish booting within 1s"):
+        await_boot(adb.Env("emulator-5554", never_booted), timeout=1.0, poll=0.5)
 
     assert len(polls) == 3  # ticks at t=0, 0.5, 1.0 — bounded by the deadline, not spinning
     assert all("getprop sys.boot_completed" in " ".join(argv) for argv in polls)
