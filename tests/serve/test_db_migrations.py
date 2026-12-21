@@ -691,7 +691,13 @@ def test_0039_dates_existing_chain_hashes_through_the_table_rebuild(migration_db
             i["name"] for i in inspect(engine).get_indexes("run_chain_hashes")
         }
         command.downgrade(cfg, "0038")
+        with engine.connect() as conn:
+            rows = conn.execute(text("SELECT job_id, digest FROM run_chain_hashes"))
+            assert [tuple(r) for r in rows] == [("j", "d")]
         cols = {c["name"] for c in inspect(engine).get_columns("run_chain_hashes")}
         assert "reported_at" not in cols
+        assert "ix_run_chain_hashes_run_id" in {
+            i["name"] for i in inspect(engine).get_indexes("run_chain_hashes")
+        }
     finally:
         engine.dispose()
