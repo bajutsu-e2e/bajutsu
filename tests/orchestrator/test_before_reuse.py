@@ -139,10 +139,13 @@ def test_no_guard_with_screen_interrupts_shoots_fresh(tmp_path: Path) -> None:
 def test_a_screen_that_changed_between_steps_shoots_fresh(tmp_path: Path) -> None:
     driver = _Shooting(screen=_screen())
     original = driver.query_resolving
+    calls = 0
 
     def query_resolving(mode: base.ResolveMode, *, force_check: bool = False) -> base.ResolvingRead:
-        # Call 1 is the entry read; the label has ticked by step 1's pre-action read.
-        if force_check is False:
+        nonlocal calls
+        calls += 1
+        # Call 1 is the entry read and call 2 step 0's; the label ticks before step 1's.
+        if calls == 3:
             driver.screen = [el("a", "A", ["button"]), el("b", "B2", ["button"])]
         return original(mode, force_check=force_check)
 
@@ -161,7 +164,7 @@ def test_an_alert_answered_in_the_gap_shoots_fresh(tmp_path: Path) -> None:
         calls += 1
         read = original(mode, force_check=force_check)
         # The second step's pre-action read finds the alert raised since step 0.
-        if calls == 2:
+        if calls == 3:
             return base.ResolvingRead(
                 elements=read.elements,
                 drained=base.DrainedInterruptions(tapped=["Allow"], declined=[], banners=[]),
@@ -171,6 +174,17 @@ def test_an_alert_answered_in_the_gap_shoots_fresh(tmp_path: Path) -> None:
     driver.query_resolving = query_resolving  # type: ignore[method-assign]
     result = _run(tmp_path, driver, interrupts=_never_matches())
     assert _second(result) == BeforeScreenshot("fresh", before_capture.DECLINED_INTERRUPTED)
+
+
+def test_the_switch_never_changes_which_reads_resolve_alerts(tmp_path: Path) -> None:
+    calls: dict[bool, list[object]] = {}
+    for reuse in (True, False):
+        driver = _Shooting(screen=_screen())
+        _run(tmp_path / str(reuse), driver, interrupts=_never_matches(), reuse=reuse)
+        calls[reuse] = [arg for kind, arg in driver.actions if kind == "query_resolving"]
+    # The entry read, then one pre-action read for each tap.
+    assert calls[True] == calls[False]
+    assert len(calls[True]) == 3
 
 
 def test_before_png_is_taken_before_the_step_acts(tmp_path: Path) -> None:
@@ -193,7 +207,7 @@ def test_a_failing_pre_action_read_still_leaves_a_fresh_before_png(tmp_path: Pat
     def query_resolving(mode: base.ResolveMode, *, force_check: bool = False) -> base.ResolvingRead:
         nonlocal calls
         calls += 1
-        if calls == 2:
+        if calls == 3:
             raise base.AppNotInFront("another app is in front")
         return original(mode, force_check=force_check)
 
@@ -215,6 +229,12 @@ def test_a_failed_copy_records_why_the_shot_is_fresh(tmp_path: Path) -> None:
     driver.query_resolving = query_resolving  # type: ignore[method-assign]
     result = _run(tmp_path, driver, interrupts=_never_matches())
     assert _second(result) == BeforeScreenshot("fresh", before_capture.DECLINED_COPY_FAILED)
+    # The replacement shot comes from inside the proving read, so it must still precede the tap.
+    assert [
+        "tap" if kind == "tap" else Path(str(arg)).name
+        for kind, arg in driver.actions
+        if kind in ("screenshot", "tap")
+    ] == ["before.png", "tap", "after.png", "before.png", "tap", "after.png"]
 
 
 def test_a_step_after_an_app_block_has_no_previous_tree(tmp_path: Path) -> None:

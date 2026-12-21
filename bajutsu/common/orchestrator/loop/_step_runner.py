@@ -636,7 +636,7 @@ class _StepRunner:
         return True, drained.alerts, drained.undeclared
 
     def _before_capture(
-        self, step_id: str, kind: str, active_driver: base.Driver, outcome: StepOutcome
+        self, step_id: str, kind: str, resolving: ResolvingReads | None, outcome: StepOutcome
     ) -> BeforeCapture:
         """This step's `before.png` holder, already taken unless a read has to decide (BE-0588)."""
         shot = BeforeCapture(
@@ -662,7 +662,7 @@ class _StepRunner:
                 shot.take(declined=before_capture.DECLINED_UNGUARDED_INTERRUPTS)
             else:
                 shot.take(reuse=True)
-        elif self._resolving_reads(active_driver) is None:
+        elif resolving is None:
             shot.take(declined=before_capture.DECLINED_NO_REPORT)
         elif shot.previous_tree is None:
             shot.take(declined=before_capture.DECLINED_NO_PREVIOUS_TREE)
@@ -696,7 +696,12 @@ class _StepRunner:
         return None
 
     def _pre_act_read(
-        self, driver: base.Driver, shot: BeforeCapture, resolving: ResolvingReads | None
+        self,
+        driver: base.Driver,
+        shot: BeforeCapture,
+        resolving: ResolvingReads | None,
+        *,
+        prove: bool,
     ) -> list[base.Element]:
         """The interrupt guard's pre-action read, which also proves `before.png` when it can."""
         if resolving is None:
@@ -708,13 +713,13 @@ class _StepRunner:
             shot.ensure()
             raise
         resolving.pre_act = read
-        if not read.drained.tapped:
+        tapped = bool(read.drained.tapped)
+        if tapped:
+            # A press is still animating, so both the shot and the guard's tree wait for it.
+            self._settle(driver)
+        if prove:
             shot.prove(read)
-            return read.elements
-        # A press is still animating, so both the shot and the guard's tree wait for it.
-        self._settle(driver)
-        shot.prove(read)
-        return driver.query()
+        return driver.query() if tapped else read.elements
 
     def _resolving_reads(self, driver: base.Driver) -> ResolvingReads | None:
         """This step's resolving reads, when a governing guard runs on a backend that answers alerts
@@ -1103,7 +1108,7 @@ class _StepRunner:
         # shot is deferred until that read, still ahead of any actuation.
         resolving = self._resolving_reads(active_driver)
         interrupts = self._interrupts()
-        before_shot = self._before_capture(step_id, kind, active_driver, outcome)
+        before_shot = self._before_capture(step_id, kind, resolving, outcome)
         proof = self._proof_read(step, kind, before_shot, resolving, interrupts)
         # Before anything else can act, such as an interrupt's recovery.
         if proof is None:
@@ -1280,9 +1285,16 @@ class _StepRunner:
                 guard.clear_before_act(front_tree)
             else:
                 try:
+                    # Resolving for every action, never only when `before.png` needs proving:
+                    # whether an alert is answered before the action must not follow an evidence
+                    # setting. An `assert` keeps the plain read, so a check changes nothing.
+                    acts = kind in _ACTUATING and kind != "handle_system_alert"
                     before_read = guard.clear_before_act(
                         self._pre_act_read(
-                            active_driver, before_shot, resolving if proof == "guard" else None
+                            active_driver,
+                            before_shot,
+                            resolving if acts else None,
+                            prove=proof == "guard",
                         )
                     )
                 except base.AppNotInFront:

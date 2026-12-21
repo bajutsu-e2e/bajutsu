@@ -101,7 +101,7 @@ Files land in the run directory, one folder per scenario and step. [outputs](../
 
 A step's `before.png` is fresh, or copies the previous `after.png`. The report names which ([`before_capture.py`](../../bajutsu/common/orchestrator/loop/before_capture.py)). A recovery step and a `handleSystemAlert` step always capture a fresh one.
 
-| Run | A step copies the previous image when |
+| Run | Under `reuseBeforeScreenshot: auto`, a step copies the previous image when |
 |---|---|
 | No alert guard, no screen `interrupts` entry | Always |
 | No alert guard, a screen `interrupts` entry | Never |
@@ -121,7 +121,7 @@ The proving read depends on the step:
 
 Other steps, such as a `tap` in a scenario with no `interrupts`, capture a fresh image.
 
-The tree does not show a change in pixels alone, such as a video frame or a canvas. A step captures `after.png` before it reads its tree. A copy can show a transition that was still running. For pixel-exact images, set `evidence.reuseBeforeScreenshot: never` in the [config](../reference/config.md).
+The tree cannot show a change in pixels, such as a video frame or a canvas. A step captures `after.png` before it reads its tree. A copy can show a transition that was still running. For pixel-exact images, set `evidence.reuseBeforeScreenshot: never` in the [config](../reference/config.md).
 
 ## Redact secrets
 
