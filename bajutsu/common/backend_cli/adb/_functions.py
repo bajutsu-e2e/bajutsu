@@ -17,6 +17,7 @@ from bajutsu.common.devices.id import is_valid_device_id
 
 from ._shared import RunFn
 from .device_error_type import DeviceError
+from .device_timeout import DeviceTimeout
 from .touch_device import TouchDevice
 
 # The device-side path `screenrecord` writes to before it is pulled to the run dir. One fixed path is
@@ -150,8 +151,62 @@ def device_error(exc: subprocess.CalledProcessError) -> DeviceError:
     return DeviceError(f"{msg}\n{detail}" if detail else msg)
 
 
+# Every adb command not named below costs only adb's own bounded work, or a short device-side
+# command (`input`, `dumpsys`, `uiautomator dump`, `pm clear`). It sits above the longest bounded
+# device-side wait a shell command carries (`BROADCAST_WAIT_TIMEOUT_S`) and still catches a wedge
+# long before a CI job's own `timeout-minutes` would.
+ADB_TIMEOUT_S = 120.0
+
+# Subcommands whose cost scales with a payload or with the device's own recovery: an install streams
+# an APK and runs the package manager, `wait-for-device` blocks until adbd answers after a restart.
+_DEVICE_BLOCKING_SUBCOMMANDS = frozenset(
+    {"install", "install-multiple", "uninstall", "push", "pull", "wait-for-device", "connect"}
+)
+ADB_BLOCKING_TIMEOUT_S = 300.0
+
+
+def _subcommand_of(args: list[str]) -> str:
+    """The adb subcommand `args` names, skipping the global `-s <serial>` / `-P <port>` options."""
+    i = 1
+    while i < len(args) and args[i] in ("-s", "-P", "-H", "-L"):
+        i += 2
+    return args[i] if i < len(args) else ""
+
+
+def timeout_for(args: list[str]) -> float:
+    """The deadline `args` runs under, read off the adb subcommand it names.
+
+    Classifying here rather than taking the bound from the caller lets a new call site inherit the
+    right one without its author knowing a bound exists (the simctl counterpart, BE-0363).
+    """
+    if _subcommand_of(args) in _DEVICE_BLOCKING_SUBCOMMANDS:
+        return ADB_BLOCKING_TIMEOUT_S
+    return ADB_TIMEOUT_S
+
+
+def bounded_run(
+    args: list[str], *, text: bool = True, input: str | None = None
+) -> subprocess.CompletedProcess[Any]:
+    """Run an adb command under its subcommand's deadline.
+
+    Raises:
+        DeviceTimeout: the command ran past its deadline (a wedged adbd or emulator).
+        subprocess.CalledProcessError: adb exited non-zero.
+    """
+    timeout = timeout_for(args)
+    try:
+        return subprocess.run(
+            args, capture_output=True, text=text, check=True, input=input, timeout=timeout
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise DeviceTimeout(
+            f"device operation timed out after {timeout:g}s: {' '.join(args)}"
+            " (adbd or the emulator may be wedged)"
+        ) from exc
+
+
 def real_run(args: list[str]) -> str:
-    return subprocess.run(args, capture_output=True, text=True, check=True).stdout
+    return str(bounded_run(args).stdout)
 
 
 def bounded_push_run(args: list[str]) -> str:

@@ -1,0 +1,89 @@
+"""adb subprocesses run under a per-subcommand deadline and raise `DeviceTimeout` (the BE-0363 peer)."""
+
+from __future__ import annotations
+
+import subprocess
+import threading
+from typing import Any
+
+import pytest
+
+from bajutsu.common.backend_cli import adb
+from bajutsu.common.devices import errors as device_errors
+
+
+def _capture(monkeypatch: pytest.MonkeyPatch, seen: list[dict[str, Any]]) -> None:
+    def fake(args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        seen.append({"args": args, **kw})
+        return subprocess.CompletedProcess(args, 0, stdout="ok", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+
+
+def test_default_commands_carry_the_short_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[dict[str, Any]] = []
+    _capture(monkeypatch, seen)
+    assert adb.real_run(["adb", "-s", "emulator-5554", "shell", "wm", "size"]) == "ok"
+    assert seen[0]["timeout"] == adb.ADB_TIMEOUT_S
+
+
+@pytest.mark.parametrize("sub", ["install", "wait-for-device", "push", "pull"])
+def test_blocking_subcommands_get_the_long_deadline(
+    monkeypatch: pytest.MonkeyPatch, sub: str
+) -> None:
+    seen: list[dict[str, Any]] = []
+    _capture(monkeypatch, seen)
+    adb.real_run(["adb", "-s", "emulator-5554", sub])
+    assert seen[0]["timeout"] > adb.ADB_TIMEOUT_S
+
+
+def test_timeout_raises_device_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    def hang(args: list[str], **kw: Any) -> Any:
+        raise subprocess.TimeoutExpired(args, kw["timeout"])
+
+    monkeypatch.setattr(subprocess, "run", hang)
+    with pytest.raises(adb.DeviceTimeout) as ei:
+        adb.real_run(["adb", "-s", "emulator-5554", "shell", "input", "tap", "1", "1"])
+    assert isinstance(ei.value, adb.DeviceError)
+    assert isinstance(ei.value, device_errors.DeviceTimeout)
+    assert "timed out" in str(ei.value)
+
+
+def test_screenshot_capture_is_bounded(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    seen: list[dict[str, Any]] = []
+
+    def fake(args: list[str], **kw: Any) -> subprocess.CompletedProcess[bytes]:
+        seen.append(kw)
+        return subprocess.CompletedProcess(args, 0, stdout=b"png", stderr=b"")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    out = tmp_path / "s.png"
+    adb.Env._run_capture(["adb", "-s", "emulator-5554", "exec-out", "screencap", "-p"], str(out))
+    assert out.read_bytes() == b"png"
+    assert seen[0]["timeout"] == adb.ADB_TIMEOUT_S
+
+
+def test_text_entry_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
+    from bajutsu.common.drivers.adb.adb_driver import AdbDriver
+
+    seen: list[dict[str, Any]] = []
+    _capture(monkeypatch, seen)
+    AdbDriver._run_text(["adb", "-s", "emulator-5554", "shell"], "input text x")
+    assert seen[0]["timeout"] == adb.ADB_TIMEOUT_S
+
+
+def test_background_screenshot_join_does_not_block_forever(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bajutsu.common.drivers.adb.adb_driver import AdbDriver
+
+    release = threading.Event()
+    drv = AdbDriver.__new__(AdbDriver)
+    monkeypatch.setattr(AdbDriver, "screenshot", lambda self, path: release.wait(5))
+    monkeypatch.setattr(adb, "ADB_TIMEOUT_S", -4.9)
+    try:
+        join = drv.screenshot_in_background("x.png")
+        with pytest.raises(adb.DeviceTimeout):
+            join()
+    finally:
+        release.set()

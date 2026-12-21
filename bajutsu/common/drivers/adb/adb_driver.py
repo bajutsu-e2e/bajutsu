@@ -2996,12 +2996,12 @@ class AdbDriver(CoordinateTreeDriver):
         # instance to be wrapped through at construction time like `_run`/`_fetch_hierarchy`/etc.).
         ctx = tracing.current_trace()
         if ctx is None:
-            subprocess.run(cmd, input=script, capture_output=True, text=True, check=True)
+            adb.bounded_run(cmd, input=script)
             return
         started_at = time.time()
         t0 = time.perf_counter()
         try:
-            subprocess.run(cmd, input=script, capture_output=True, text=True, check=True)
+            adb.bounded_run(cmd, input=script)
         finally:
             ctx.record("subprocess", " ".join(cmd), started_at, time.perf_counter() - t0)
 
@@ -3157,7 +3157,12 @@ class AdbDriver(CoordinateTreeDriver):
         thread.start()
 
         def join() -> None:
-            thread.join()
+            # The worker's own `screencap` already runs under `adb.ADB_TIMEOUT_S`; the grace period
+            # lets that deadline fire and its error cross over first. A thread still alive after it
+            # is stuck somewhere no deadline reaches, so name the fault instead of blocking the step.
+            thread.join(adb.ADB_TIMEOUT_S + 5.0)
+            if thread.is_alive():
+                raise adb.DeviceTimeout("screenshot_in_background: screencap did not finish")
             if failure:
                 raise failure[0]
 
