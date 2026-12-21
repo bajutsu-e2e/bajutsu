@@ -339,8 +339,10 @@ def _combination_reason(sel: base.Selector) -> str | None:
     One addressing field renders alone; `label` beside one role trait renders as `getByRole` with a
     name. Anything else would drop a constraint and match more than the scenario says.
     """
-    fields = {f for f in _ADDRESSING_FIELDS if f in sel}
     traits = sel.get("traits") or []
+    fields = {f for f in _ADDRESSING_FIELDS if f in sel}
+    if not traits:  # an empty `traits: []` validates but constrains nothing
+        fields.discard("traits")
     if traits and (len(traits) > 1 or traits[0] not in _ROLE_TRAITS):
         return _TRAITS_REASON
     if len(fields) > 1 and fields != {"label", "traits"}:
@@ -424,7 +426,8 @@ def _unsupported_selector_todo(sel: base.Selector) -> str:
     elif "value" in sel:
         field, reason = "value", _VALUE_REASON
     elif (combo := _combination_reason(sel)) is not None:
-        field, reason = ("traits", combo) if combo == _TRAITS_REASON else ("selector", combo)
+        combined = "+".join(f for f in _ADDRESSING_FIELDS if f in sel)
+        field, reason = ("traits" if combo is _TRAITS_REASON else combined), combo
     elif "tag" in sel:
         field, reason = "tag", _TAG_REASON
     else:  # an `idMatches` glob the CSS attribute operators cannot express

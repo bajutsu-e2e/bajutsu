@@ -164,10 +164,14 @@ def test_multiple_addressing_fields_fall_back_to_todo() -> None:
         "    - tap: { traits: [button, notEnabled] }\n"
     )
     assert "getByTestId('a.b')" not in code
-    assert "getByRole('notEnabled'" not in code
-    assert "getByRole('selected'" not in code
-    assert "getByRole('button'" not in code
-    assert code.count("// TODO: unsupported selector") >= 5
+    assert "getByRole(" not in code
+    assert code.count("// TODO: unsupported selector ('traits':") == 4
+    assert code.count("// TODO: unsupported selector ('id+label':") == 1
+
+
+def test_empty_traits_list_does_not_block_the_locator() -> None:
+    code = _gen("- name: x\n  steps:\n    - tap: { id: a.b, traits: [] }\n")
+    assert "await page.getByTestId('a.b').click();" in code
 
 
 def test_id_candidate_list_emits_primary_candidate() -> None:
