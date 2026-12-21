@@ -159,7 +159,8 @@ def _run_extract(
 
 def requested_intervals(scenario: Scenario, config_capture: list[str] | None = None) -> list[str]:
     """The scenario-wide interval kinds (video / deviceLog / appTrace) the scenario actually
-    asks for — via a `capturePolicy` rule, any step's inline `capture` (nested steps included: `if` / `forEach` / `while` / `parallel` / `web` / `app` bodies), or
+    asks for — via a `capturePolicy` rule, any step's inline `capture` (every nested body
+    `nested_steps` walks, and an interrupt entry's `steps`), or
     the config's `defaults.capture` baseline (`config_capture`, BE-0028's third source). Empty by
     default, so a scenario that requests no heavy capture records none.
 
