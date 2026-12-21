@@ -2043,6 +2043,8 @@ class AdbDriver(CoordinateTreeDriver):
         """The applied rotation in quarter turns, or None when the dump cannot be read."""
         try:
             return adb.Env(self.serial, run=self._run).display_rotation().rotation
+        except adb.DeviceTimeout:
+            raise  # a wedged host is a device fault, not a verdict on this step
         except adb.DeviceError as exc:
             # A level whose dump this cannot parse keeps the natural size, as before BE-0585: failing
             # here would stop every scroll, including in runs that never rotate.
@@ -2698,6 +2700,8 @@ class AdbDriver(CoordinateTreeDriver):
         for _ in base.deadline_ticks(_APP_FRONT_TIMEOUT, _APP_FRONT_POLL, _APP_FRONT_POLL_MAX):
             try:
                 resumed = adb.resumed_packages(self._run(adb.resumed_activities_cmd(self.serial)))
+            except adb.DeviceTimeout:
+                raise  # a wedged host is a device fault, not a verdict on this step
             except (subprocess.CalledProcessError, OSError, adb.DeviceError) as exc:
                 # One unreadable dump mid-transition is not an answer either way; keep polling, and
                 # name the last fault if the wait runs out.
@@ -2996,12 +3000,12 @@ class AdbDriver(CoordinateTreeDriver):
         # instance to be wrapped through at construction time like `_run`/`_fetch_hierarchy`/etc.).
         ctx = tracing.current_trace()
         if ctx is None:
-            subprocess.run(cmd, input=script, capture_output=True, text=True, check=True)
+            adb.bounded_run(cmd, input=script)
             return
         started_at = time.time()
         t0 = time.perf_counter()
         try:
-            subprocess.run(cmd, input=script, capture_output=True, text=True, check=True)
+            adb.bounded_run(cmd, input=script)
         finally:
             ctx.record("subprocess", " ".join(cmd), started_at, time.perf_counter() - t0)
 
@@ -3091,6 +3095,8 @@ class AdbDriver(CoordinateTreeDriver):
             return None
         try:
             displays = adb.Env(self.serial, run=self._run).display_devices()
+        except adb.DeviceTimeout:
+            raise  # a wedged host is a device fault, not a verdict on this step
         except (subprocess.CalledProcessError, OSError, adb.DeviceError) as exc:
             logger.debug("listing the displays failed: %s", exc)
             return self._lit_display
@@ -3157,7 +3163,13 @@ class AdbDriver(CoordinateTreeDriver):
         thread.start()
 
         def join() -> None:
-            thread.join()
+            # `screenshot` makes two bounded adb calls in series: `_capture_display`'s
+            # `dumpsys display`, then `screencap`. So the join waits out both deadlines plus a grace
+            # period that lets the inner error cross over first. A thread still alive after that is
+            # stuck where no deadline reaches, so name the fault instead of blocking the step.
+            thread.join(2 * adb.ADB_TIMEOUT_S + 5.0)
+            if thread.is_alive():
+                raise adb.DeviceTimeout("screenshot_in_background: the capture did not finish")
             if failure:
                 raise failure[0]
 

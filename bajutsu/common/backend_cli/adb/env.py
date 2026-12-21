@@ -29,6 +29,7 @@ from ._functions import (
     SEED_PHOTOS_DIR,
     await_broadcasts_cmd,
     bounded_push_run,
+    bounded_run,
     checked_serial,
     clear_primary_clip_cmd,
     deeplink_cmd,
@@ -303,7 +304,7 @@ class Env:
 
     @staticmethod
     def _run_capture(cmd: list[str], path: str) -> None:
-        out = subprocess.run(cmd, capture_output=True, check=True).stdout
+        out = bounded_run(cmd, text=False).stdout
         with Path(path).open("wb") as f:
             f.write(out)
 

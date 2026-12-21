@@ -183,6 +183,10 @@ def _android_push(e: adb.Env, package: str, payload: dict[str, object]) -> None:
     Converted here, not in the backend-agnostic `_do_push`: a catch of the base `DeviceError` there
     would also turn iOS's `simctl.DeviceTimeout` into a failing step, where BE-0363 lets it propagate.
     No message quotes the payload (see `adb.Env.push`).
+
+    A wedged adbd during a push still reads as a step failure: `bounded_push_run`'s 10 s bound cannot
+    tell a blocking app handler from a wedged host, so it raises a plain `DeviceError`, not
+    `adb.DeviceTimeout`.
     """
     try:
         e.push(package, payload)
@@ -197,6 +201,8 @@ def _posture_errors() -> Generator[None]:
         yield
     except subprocess.CalledProcessError as exc:
         raise base.UnsupportedAction(f"setPosture: {adb.device_error(exc)}") from exc
+    except adb.DeviceTimeout:
+        raise  # a wedged host is a device fault, not a verdict on this step
     except adb.DeviceError as exc:
         raise base.UnsupportedAction(f"setPosture: {exc}") from exc
 
@@ -285,6 +291,8 @@ class _AndroidPosture:
             return
         try:
             recording = self._e.screen_recording_active()
+        except adb.DeviceTimeout:
+            raise  # a wedged host is a device fault, not a verdict on this step
         except (subprocess.CalledProcessError, adb.DeviceError, OSError) as exc:
             _logger.debug("could not tell whether a recording is running: %s", exc)
             return
@@ -307,6 +315,8 @@ class _AndroidPosture:
             self._record_restore(lambda: _restore_posture(e, start, behavior, on_posed))
         try:
             self._e.set_fold_lock_behavior(adb.FOLD_LOCK_STAY_AWAKE)
+        except adb.DeviceTimeout:
+            raise  # a wedged host is a device fault, not a verdict on this step
         except (subprocess.CalledProcessError, adb.DeviceError) as exc:
             _logger.warning("setPosture: could not change the fold lock setting: %s", exc)
         self._prepared = True
