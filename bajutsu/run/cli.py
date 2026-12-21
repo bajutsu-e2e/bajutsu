@@ -3275,7 +3275,7 @@ def _dispatch_matrix(
                 evidence_prefix=engine,
             )
         finally:
-            # Through `_close_pools`, not a bare `shutdown()`: a stashed lease-teardown defect must
+            # Through `close_pools`, not a bare `shutdown()`: a stashed lease-teardown defect must
             # not replace the pass's own exception (a `DeviceError` `_dispatch` reports as exit 2).
             close_pools({engine: (lease, shutdown)})
 
