@@ -69,19 +69,6 @@ public func flattenSnapshot(
     }
 }
 
-/// The fields `attributesMatch` compares, as a hashable key.
-private struct IdentityKey: Hashable {
-    let identifier: String?
-    let label: String?
-    let traits: [String]
-
-    init(_ recorded: RecordedAttributes) {
-        self.identifier = recorded.identifier
-        self.label = recorded.label
-        self.traits = recorded.traits
-    }
-}
-
 /// Whether *other* shares *recorded*'s identity yet is a different control: it differs in value or frame,
 /// the same split `resolvableMatchingIndex` draws between a duplicate registration and two controls.
 private func isDistinctTwin(_ recorded: RecordedAttributes, _ other: RecordedAttributes) -> Bool {
