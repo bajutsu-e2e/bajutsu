@@ -50,13 +50,16 @@ def reserve_run_id(runs_dir: str | Path, prefix: str = "") -> str:
     prefix and gains a zero-padded ``-02``, ``-03``… suffix (so ids still sort in mint order).
 
     Args:
-        runs_dir: The runs root; created (owner-only) if absent.
+        runs_dir: The runs root; created if absent.
         prefix: As in `new_run_id`.
 
     Returns:
         The reserved run id; its directory already exists, owner-only (BE-0131).
     """
-    root = make_run_dir(Path(runs_dir))
+    # The root is the operator's own tree (possibly a symlink to a bigger disk, shared with other
+    # accounts): create it but leave its mode alone. The owner-only rule is per run dir (BE-0131).
+    root = Path(runs_dir)
+    root.mkdir(parents=True, exist_ok=True)
     base = new_run_id(prefix)
     attempt = 1
     while True:

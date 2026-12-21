@@ -78,3 +78,14 @@ def test_reserve_run_id_creates_the_runs_dir(tmp_path: Path) -> None:
     run_id = reserve_run_id(tmp_path / "nested" / "runs", "audit-")
     assert run_id.startswith("audit-")
     assert (tmp_path / "nested" / "runs" / run_id).is_dir()
+
+
+def test_reserve_run_id_follows_a_symlinked_runs_root_and_keeps_its_mode(tmp_path: Path) -> None:
+    real = tmp_path / "bigdisk"
+    real.mkdir(mode=0o755)
+    real.chmod(0o755)
+    link = tmp_path / "runs"
+    link.symlink_to(real, target_is_directory=True)
+    run_id = reserve_run_id(link)
+    assert (real / run_id).stat().st_mode & 0o777 == 0o700
+    assert real.stat().st_mode & 0o777 == 0o755  # the shared root is not tightened
