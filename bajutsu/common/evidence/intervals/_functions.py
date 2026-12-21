@@ -337,6 +337,7 @@ class _FollowingRecorder:
             _logger.warning("could not record display %d: %s", display, exc)
             return
         if self._proc.await_stderr(_RECORDING_STARTED, _video_start_timeout()) is None:
+            simctl.forget_displays(self._udid)
             _logger.warning("recordVideo on display %d did not confirm its start", display)
 
     def _finish_segment(self, sig: int, timeout: float) -> None:
@@ -457,6 +458,7 @@ def start_video(
     )
     start_confirmed = (true_start is not None) if confirm_started else None
     if start_confirmed is False:
+        simctl.forget_displays(udid)
         _logger.warning(
             "recordVideo did not report %r for %s within %ss; %s",
             _RECORDING_STARTED,

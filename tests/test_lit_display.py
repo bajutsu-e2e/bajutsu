@@ -286,6 +286,33 @@ def test_a_recording_that_cannot_start_drops_the_cached_list(tmp_path: Path) -> 
     assert _enumerations(device) == 2
 
 
+def test_an_unconfirmed_segment_start_drops_the_cached_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    device = _Device(lit=1)
+    _stub_join(monkeypatch, device)
+    video = intervals.start_video(UDID, tmp_path / "v.mp4", _Spawn(), env_run=device.run)
+    monkeypatch.setattr(_Recorder, "await_stderr", lambda self, needle, timeout: None)
+    device.lit = 3
+    intervals.follow_lit_display(UDID)
+    simctl.lit_display(UDID, device.run)
+    video.stop()
+    assert _enumerations(device) == 2
+
+
+def test_an_unconfirmed_first_start_drops_the_cached_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    device = _Device(lit=1)
+    monkeypatch.setattr(_Recorder, "await_stderr", lambda self, needle, timeout: None)
+    video = intervals.start_video(
+        UDID, tmp_path / "v.mp4", _Spawn(), confirm_started=True, env_run=device.run
+    )
+    simctl.lit_display(UDID, device.run)
+    video.stop()
+    assert _enumerations(device) == 2
+
+
 def test_a_recording_that_cannot_move_does_not_fail_the_step(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
