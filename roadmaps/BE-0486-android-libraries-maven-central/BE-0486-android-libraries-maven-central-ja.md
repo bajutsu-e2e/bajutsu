@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0486") |
+| 実装 PR | [#3275](https://github.com/bajutsu-e2e/bajutsu/pull/3275) |
 | トピック | Platform support |
 | 関連 | [BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity-ja.md), [BE-0283](../BE-0283-android-network-capture/BE-0283-android-network-capture-ja.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position-ja.md), [BE-0405](../BE-0405-android-identifiertool/BE-0405-android-identifiertool-ja.md), [BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location-ja.md) |
 <!-- /BE-METADATA -->
@@ -245,7 +246,7 @@ vanniktech のプラグインは、Central Portal へのアップロード、メ
 
 ログ：
 
-- 単位 1、2、4 をまとめて取り込みました。公開用プラグインは、Gradle 8.9 の wrapper が対応する
+- 単位 1、2、4 をまとめて取り込みました（[#3275](https://github.com/bajutsu-e2e/bajutsu/pull/3275)）。公開用プラグインは、Gradle 8.9 の wrapper が対応する
   最新版の 0.34.0 に固定しています。タグの検証は `scripts/android_release_tag.py` に置き、
   単体テストで確認しています。リポジトリには開発者ガイドもドキュメントの日本語版もないため、
   一度だけ行う準備は `docs/contributing/releasing-android-libraries.md` に記載しました。
