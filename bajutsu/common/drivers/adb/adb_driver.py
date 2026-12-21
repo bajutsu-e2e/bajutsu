@@ -1828,6 +1828,21 @@ class AdbDriver(CoordinateTreeDriver):
                 self.invalidate_settled_cache()
                 self._arm_catchup(pre_key, mark)
                 return True
+            except AdbGestureRejected as exc:
+                # The server's `false` from an injector does not mean nothing reached the screen: a
+                # double tap's second tap, a tap's UP, a multi-step swipe, or a timed-out injection
+                # can all leave part of the gesture landed. Re-injecting by coordinate could be a
+                # second touch, so treat it like a lost reply: do less, and let the step's own
+                # condition wait fail loudly if nothing happened.
+                self._actuations.settle(False)
+                logger.warning(
+                    "resident actuation was rejected partway (%s); continuing as if it landed "
+                    "rather than injecting a coordinate on top of it",
+                    exc,
+                )
+                self.invalidate_settled_cache()
+                self._arm_catchup(pre_key, mark)
+                return True
             except AdbResidentError as exc:
                 # A blip on the *act* call specifically — distinct from `_read_source`'s own
                 # `AdbResidentError`, which does latch the read channel off until the server is back

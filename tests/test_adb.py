@@ -2950,6 +2950,19 @@ def test_device_act_uncertain_invalidates_settled_key() -> None:
     assert driver._settled_key is None
 
 
+def test_device_act_rejected_is_not_reinjected_by_coordinate() -> None:
+    # A 500 from /act can leave part of a gesture landed (a double tap's first tap), so the driver
+    # must not inject the whole gesture again by coordinate; it arms the barrier and treats it as landed.
+    act, seen = _recording_act([AdbGestureRejected("resident actuation returned HTTP 500")])
+    run, calls = _capturing_run([FIXTURE])
+    driver = AdbDriver("U", run=run, act=act)
+    driver._settled_key = ()
+    driver.double_tap({"id": "stable.submit"})
+    assert len(seen) == 1
+    assert driver._settled_key is None
+    assert not any("input" in c for c in calls)
+
+
 def test_device_tap_raises_element_not_tappable_when_covered() -> None:
     # The resident device-actuation fast path enforces the same occlusion check as the coordinate
     # fallback below — a resident channel being available (the common case) must not silently

@@ -2187,12 +2187,11 @@ class ResidentServerTest {
         // XCUITest channel does for its own stale handles (BE-0289).
         const val STALE_STATUS = "409 Conflict"
 
-        // The platform rejected the injection outright (`UiDevice.click` / `.swipe` /
-        // `UiAutomation.injectInputEvent` returned false) — the gesture never reached the screen, so it
-        // is safe to answer loudly rather than claim `200 OK` on a touch that did not land. The host's
-        // `adb_resident.act` treats any non-{200,404,409} status as `AdbResidentError`, which degrades
-        // this one gesture to the coordinate path without latching the channel — exactly right here,
-        // since nothing was injected and a coordinate retry is not a second touch.
+        // The platform rejected the injection (`UiDevice.click` / `.swipe` /
+        // `UiAutomation.injectInputEvent` returned false). That is not proof nothing landed: a double
+        // tap's second tap can be refused after the first landed, a tap can lose its UP, a swipe can
+        // fail partway, and an injection timeout can still dispatch afterwards. The host's
+        // `adb_resident.act` raises `AdbGestureRejected` for it and does not re-inject by coordinate.
         const val INJECT_FAILED_STATUS = "500 Internal Server Error"
 
         // `/keys` found input focus on a node that is not editable and injected nothing; the host types
