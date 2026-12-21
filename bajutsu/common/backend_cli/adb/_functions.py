@@ -1277,10 +1277,11 @@ def parse_clipboard_result(out: str) -> str:
     `data`; `get` returns the decoded text, `set` / `clear` return `""`.
 
     Raises:
-        DeviceError: the code is `CLIPBOARD_RESULT_UNREADABLE` (the app lacks input focus, so the
-            platform hid the clipboard), or not `CLIPBOARD_RESULT_OK` — the app under test embeds no
-            BajutsuAndroid clipboard receiver, so nothing was read or written. Surfaced loudly
-            (prime directive 2) rather than the silent empty the old `cmd clipboard` path returned.
+        DeviceError: the code is `CLIPBOARD_RESULT_UNREADABLE`, so the app under test lacks input
+            focus and the platform hid the clipboard; or any other code than
+            `CLIPBOARD_RESULT_OK`, so the app under test embeds no BajutsuAndroid clipboard
+            receiver and nothing was read or written. Surfaced loudly (prime directive 2) rather
+            than the silent empty the old `cmd clipboard` path returned.
             Also raised when the returned data is not base64-encoded UTF-8.
     """
     m = _RESULT_CODE_RE.search(out)
