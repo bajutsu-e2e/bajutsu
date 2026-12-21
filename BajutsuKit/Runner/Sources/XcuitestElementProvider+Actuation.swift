@@ -31,9 +31,9 @@ extension XcuitestElementProvider {
     // Whether a tap would reach `element` right now: its frame's center — the point the orchestrator's
     // own on-screen test aims at, matching the web guard's point-based question (`_point_hits`,
     // playwright.py) — must be inside `appFrame`, the stable window/screen bounds `screenSize()`
-    // above already uses, *and* XCUITest's own `isHittable` must agree nothing covers it. (Only the
-    // browser route below taps that geometric center; `element.tap()` uses XCUITest's own hit point, as
-    // `tap`'s BE-0407 Unit 8 note records.)
+    // above already uses (read again before a refusal), *and* XCUITest's own `isHittable` must agree
+    // nothing covers it. (Only the browser route below taps that geometric center; `element.tap()` uses
+    // XCUITest's own hit point, as `tap`'s BE-0407 Unit 8 note records.)
     //
     // A center past the screen edge is refused rather than handed to `XCUIElement.tap()`, whose own
     // scroll-into-view then taps at the end of a scroll it does not let settle. Measured on an
@@ -49,7 +49,26 @@ extension XcuitestElementProvider {
     // which the recovery loop requires to agree — cannot drift apart on this question.
     private func isReachable(_ element: XCUIElement) -> Bool {
         let frame: CGRect = element.frame
-        return self.appFrame.contains(CGPoint(x: frame.midX, y: frame.midY)) && element.isHittable
+        return self.appFrameContains(CGPoint(x: frame.midX, y: frame.midY)) && element.isHittable
+    }
+
+    /// Whether `point` lies in the app window, never refusing one on a cached frame alone.
+    internal func appFrameContains(_ point: CGPoint) -> Bool {
+        // A foldable's frame is read live already.
+        if self.isFoldable {
+            return self.appFrame.contains(point)
+        }
+        self.dropTurnedFrame()
+        return self.frameCache.contains(point) { self.app.frame }
+    }
+
+    /// Drops the cached frame once the app's UI has turned between portrait and landscape.
+    internal func dropTurnedFrame() {
+        let raw: Int = BJPrivateXCTest.interfaceOrientation(of: self.app)
+        guard let orientation = UIInterfaceOrientation(rawValue: raw) else {
+            return
+        }
+        self.frameCache.invalidate(disagreeingWithLandscape: orientation.isLandscape)
     }
 
     internal func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {

@@ -32,19 +32,16 @@ internal final class XcuitestElementProvider: ElementProviding {
     // the same reason: a run that never opens a browser never touches it.
     internal lazy var safariViewService = XCUIApplication(bundleIdentifier: Self.safariViewServiceID)
 
-    // The application window's frame, in points, read once and cached (BE-0407 Unit 7). The window
-    // fills the screen for the whole resident lease — see `screenSize()`'s own rationale — so only a
-    // rotation changes it, and the `/orientation` routes drop the cache (BE-0585). Re-reading it live
-    // on every `tap` / `isHittable` bought nothing but a repeated round trip.
-    // Guarded against caching `.zero`, though: `app.frame` reads `.zero` while the app is not yet
-    // (or no longer) foreground, and this provider outlives a warm resume's own terminate + launch
-    // — locking in a `.zero` seen at the wrong moment would poison `screenSize()` and make
-    // `isReachable` below refuse every tap for the rest of the lease, where a live read self-corrects
-    // on the very next call. Read live until a genuine frame is observed once, then fixed forever.
+    // The application window's frame, in points, cached by `AppFrameCache` (BE-0407 Unit 7). The
+    // window fills the screen for the whole resident lease — see `screenSize()`'s own rationale — so
+    // only a rotation changes it: the `/orientation` routes drop the cache (BE-0585). An app can also
+    // rotate itself, so `dropTurnedFrame` drops a frame whose shape its UI no longer has, and
+    // `appFrameContains` re-reads before refusing a point. Re-reading it live on every `tap` /
+    // `isHittable` bought nothing but a repeated round trip.
     // A foldable is the exception to the cache: it changes display and shape under a resident
     // runner, and its `app.frame` keeps portrait axes on the open display (BE-0582's unit 1), so the
     // window is read live there. The largest one, because an alert or a sheet can add windows.
-    internal var cachedAppFrame: CGRect?
+    internal let frameCache: AppFrameCache = .init()
     internal var appFrame: CGRect {
         if self.isFoldable {
             // Skip a window that left between the query and the read: reading it would fail the test.
@@ -54,12 +51,8 @@ internal final class XcuitestElementProvider: ElementProviding {
                 return widest
             }
         }
-        if let cached = self.cachedAppFrame {
-            return cached
-        }
-        let frame: CGRect = self.app.frame
-        if frame != .zero { self.cachedAppFrame = frame }
-        return frame
+        self.dropTurnedFrame()
+        return self.frameCache.frame { self.app.frame }
     }
 
     // Two displays mark a foldable. The hinge API would miss a runner built before Xcode 27.3,
