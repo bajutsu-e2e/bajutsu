@@ -66,7 +66,7 @@ def test_a_long_press_holds_for_its_duration_not_for_a_swipe_step_count() -> Non
     # `UiDevice.swipe` sleeps its own interval per step, so a step count held a press for about half
     # of what was asked. The JVM tests pin the hold itself; this pins that the gesture uses it.
     branch = _CODE[_CODE.index('"longPress" ->') : _CODE.index('"doubleTap" ->')]
-    assert "injectLongPress(x, y, ms.toLong())" in branch
+    assert re.search(r"injectLongPress\(x, y, \w+\.toLong\(\)\)", branch), branch
     assert "swipe(" not in branch
 
 
