@@ -1,6 +1,6 @@
 """Every marker-gated test file is named by a lane that runs it, or is listed as manual-only.
 
-`pyproject.toml` deselects `web`, `ondevice` and `live` from the default gate, so such a file runs
+`pyproject.toml` deselects `web`, `ondevice`, `live`, `postgres` and `mcp_wire` from the default gate, so such a file runs
 only where a workflow or Makefile names it. A file nobody names stays green everywhere while its
 real-browser or real-device pin rots, so this test fails until the file is wired into a lane or
 added to `MANUAL_ONLY` with the reason it is not.
@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MARKER = re.compile(r"pytest\.mark\.(?:web|ondevice|live)\b")
+MARKER = re.compile(r"pytest\.mark\.(?:web|ondevice|live|postgres|mcp_wire)\b")
 
 # Files that no lane names, and why. A lane picking one up makes its entry stale (and fails below).
 MANUAL_ONLY: dict[str, str] = {
@@ -32,6 +32,14 @@ LANE_GLOBS = (
     "demos/**/Makefile",
     "demos/**/*.mk",
 )
+
+
+def _named(path: Path, lanes: str) -> bool:
+    # A lane names the file, or selects its directory with the marker (serve-db.yml runs
+    # `pytest tests/serve -m postgres`). `tests` itself is too broad to match on.
+    rel = path.relative_to(ROOT)
+    dirs = [str(d) for d in rel.parents if d not in (Path("tests"), Path())]
+    return path.name in lanes or any(d in lanes for d in dirs)
 
 
 def _gated_files() -> list[Path]:
@@ -57,7 +65,7 @@ def test_every_marker_gated_file_is_run_by_a_lane() -> None:
     unnamed = [
         str(p.relative_to(ROOT))
         for p in _gated_files()
-        if p.name not in lanes and p.name not in MANUAL_ONLY
+        if not _named(p, lanes) and p.name not in MANUAL_ONLY
     ]
     assert not unnamed, (
         "marker-gated test files that no workflow/Makefile names (add them to a lane, or to "
