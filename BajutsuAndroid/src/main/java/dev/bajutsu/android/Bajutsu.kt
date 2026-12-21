@@ -53,6 +53,13 @@ object Bajutsu {
      */
     const val RESULT_PUSH_FAILED: Int = 5
 
+    /**
+     * Reserved for the clipboard receiver finding `getPrimaryClip()` null: the platform hid the
+     * clipboard because the app lacks input focus (Android 10+), which is not an empty clip. Must
+     * match `adb/_functions.py`.
+     */
+    const val RESULT_CLIPBOARD_UNREADABLE: Int = 6
+
     private var registered = false
     private var locationRegistered = false
     private var pushRegistered = false

@@ -100,6 +100,9 @@ CLIPBOARD_ACTION = "dev.bajutsu.CLIPBOARD"
 # The receiver sets this result code so a run can tell "the app handled it" from "no receiver was
 # present" (am leaves the code at 0). Must match BajutsuAndroid's receiver.
 CLIPBOARD_RESULT_OK = 1
+# The receiver ran but `getPrimaryClip()` returned null: Android 10+ hides the clipboard from an app
+# without input focus, which is different from an empty clip. Must match BajutsuAndroid's receiver.
+CLIPBOARD_RESULT_UNREADABLE = 6
 
 # The location route a real device takes, where no emulator console answers `emu geo fix` (BE-0481):
 # the same ordered broadcast as the clipboard, to BajutsuAndroid's location receiver, which mocks the
@@ -1334,13 +1337,22 @@ def parse_clipboard_result(out: str) -> str:
     `data`; `get` returns the decoded text, `set` / `clear` return `""`.
 
     Raises:
-        DeviceError: the code is not `CLIPBOARD_RESULT_OK` — the app under test embeds no
-            BajutsuAndroid clipboard receiver, so nothing was read or written. Surfaced loudly
-            (prime directive 2) rather than the silent empty the old `cmd clipboard` path returned.
+        DeviceError: the code is `CLIPBOARD_RESULT_UNREADABLE`, so the app under test lacks input
+            focus and the platform hid the clipboard; or any other code than
+            `CLIPBOARD_RESULT_OK`, so the app under test embeds no BajutsuAndroid clipboard
+            receiver and nothing was read or written. Surfaced loudly (prime directive 2) rather
+            than the silent empty the old `cmd clipboard` path returned.
             Also raised when the returned data is not base64-encoded UTF-8.
     """
     m = _RESULT_CODE_RE.search(out)
-    if (int(m.group(1)) if m else 0) != CLIPBOARD_RESULT_OK:
+    code = int(m.group(1)) if m else 0
+    if code == CLIPBOARD_RESULT_UNREADABLE:
+        raise DeviceError(
+            "the clipboard could not be read: the app under test does not have input focus "
+            "(Android 10+ hides the clipboard from a backgrounded app or one behind a system window). "
+            "Bring the app to the foreground before reading the clipboard."
+        )
+    if code != CLIPBOARD_RESULT_OK:
         raise DeviceError(
             "clipboard broadcast was not handled: the app under test has no BajutsuAndroid "
             "clipboard receiver. adb clipboard needs the in-app SDK (see BajutsuAndroid/README.md)."
