@@ -127,7 +127,9 @@ class IdentAllocator:
 
     `ident()` folds every non-ASCII or punctuation run to `_`, so distinct scenario names (two
     Japanese titles, `login-flow` and `login flow`) can map to one identifier, and a duplicate
-    method in one Swift/Kotlin class does not compile. One allocator lives per generated class.
+    method in one Swift/Kotlin class does not compile. One allocator lives per generated class,
+    and `allocate()` runs exactly once per scenario, in file order: allocating the same name
+    twice hands back a `_2` suffix rather than the identifier it gave the first time.
     """
 
     def __init__(self) -> None:

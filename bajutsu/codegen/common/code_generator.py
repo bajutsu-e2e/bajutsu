@@ -20,7 +20,10 @@ class CodeGenerator(Protocol):
         """The lines before the first scenario (header comment, imports, class/describe open)."""
 
     def scenario_open(self, name: str) -> str:
-        """The line opening one scenario's test function/case (carries its own indent)."""
+        """The line opening one scenario's test function/case (carries its own indent).
+
+        Called exactly once per scenario: a target may allocate a unique identifier here.
+        """
 
     def cleanup_lines(self, cleanup: list[CleanupRule]) -> CleanupEmission:
         """How this target renders the scenario's `cleanup` rules (BE-0392).
