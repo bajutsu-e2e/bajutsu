@@ -32,7 +32,9 @@ def _tracked() -> list[str]:
 
 def test_every_serve_db_filter_entry_matches_a_tracked_file() -> None:
     tracked = _tracked()
-    dead = [
-        entry for entry in _filter_entries() if not any(fnmatch(path, entry) for path in tracked)
-    ]
+    entries = _filter_entries()
+    # A floor, so a filter restructure that leaves `_filter_entries` returning nothing fails here
+    # rather than passing vacuously.
+    assert len(entries) >= 9, f"only {len(entries)} filter entries checked - filter moved?"
+    dead = [entry for entry in entries if not any(fnmatch(path, entry) for path in tracked)]
     assert not dead, f"serve-db path filter entries match no tracked file: {dead}"
