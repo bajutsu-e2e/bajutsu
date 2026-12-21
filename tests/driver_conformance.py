@@ -773,10 +773,10 @@ class DriverConformanceContract:
                 )
             # Paste is the same promise's third chord. Delete the still-active selection first, so
             # a paste that inserts nothing leaves the field without the token instead of passing on
-            # the text that was already there. Probe `value` while the token is still in the field,
-            # so "this backend surfaces no value" stays distinct from "the paste inserted nothing",
-            # which the emptied field would hide.
-            surfaces_value = _surfaces_field_value(harness) or bool(field_value(driver))
+            # the text that was already there. Whether the value is observable is the harness's own
+            # claim: inferring it from a read here cannot tell "this backend surfaces no value"
+            # apart from "the paste inserted nothing".
+            surfaces_value = _surfaces_field_value(harness)
             # `select_all` re-focuses the field itself. The clipboard wait above can run for
             # seconds, and on a loaded CI Simulator the field lost keyboard focus in that time: the
             # backspace below then raised (`deleteText failed (stale)`).

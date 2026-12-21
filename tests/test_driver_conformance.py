@@ -341,3 +341,20 @@ def test_a_backend_that_declares_no_field_value_skips_those_cases(case: str) -> 
     contract = DriverConformanceContract()
     with pytest.raises(pytest.skip.Exception):
         getattr(contract, case)(_TypesNothingHarness(surfaces_field_value=False))
+
+
+class _NoClipboardHarness(_TypesNothingHarness):
+    """Hides `clipboard_text`, so the paste step is the one effect check left in the selection case."""
+
+    def __getattribute__(self, name: str) -> object:
+        if name == "clipboard_text":
+            raise AttributeError(name)
+        return super().__getattribute__(name)
+
+
+def test_the_paste_check_follows_the_harness_claim_when_no_clipboard_is_readable() -> None:
+    contract = DriverConformanceContract()
+    case = contract.test_text_selection_capability_matches_behavior
+    with pytest.raises(AssertionError):
+        case(_NoClipboardHarness(surfaces_field_value=True))
+    case(_NoClipboardHarness(surfaces_field_value=False))
