@@ -4691,6 +4691,7 @@ def test_set_posture_reaches_the_lease_drivers_runner() -> None:
     control = env.controller(_sim_eff(test_runner="Runner.xctestrun"))
     assert control is not None
     control.set_posture(128)
+    assert env._orientation_dirty  # a scenario-driven pose marks the device for the next warm reset
     assert runner.angles == [128]
     assert control.get_posture() == 128
 
