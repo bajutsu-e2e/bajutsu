@@ -76,7 +76,7 @@ An id selector maps to an accessibility id on iOS and a resource id on Android. 
 | `value` equals | `XCTAssertEqual(el("x").value as? String, "2")` | `toHaveValue('2')` | `assertEquals("2", ...contentDescription)` |
 | `count` of `idMatches` | `matchingId("row.*").count` | `toHaveCount(3)` | `findObjects(...).size` |
 
-The generators map each step as the table shows ([`xcuitest.py`](../../bajutsu/codegen/xcuitest.py), [`playwright.py`](../../bajutsu/codegen/playwright.py), [`uiautomator.py`](../../bajutsu/codegen/uiautomator.py)). A `label` selector becomes a label match (`byLabel`, `getByText`, `By.text`). An `idMatches` selector becomes a pattern query.
+The generators map each step as the table shows ([`xcuitest.py`](../../bajutsu/codegen/xcuitest.py), [`playwright.py`](../../bajutsu/codegen/playwright.py), [`uiautomator.py`](../../bajutsu/codegen/uiautomator.py)). A `label` selector becomes a label match (`byLabel`, `getByText`, `By.text`). An `idMatches` selector becomes a pattern query. On web, a selector with two addressing fields, such as `id` and `label`, becomes a labeled `// TODO`. So does a trait that is not a role, such as `notEnabled`. One locator would drop a constraint. The exception is `label` with one `button` or `link` trait, which becomes `getByRole` with a name.
 
 ## Steps without a mapping
 
