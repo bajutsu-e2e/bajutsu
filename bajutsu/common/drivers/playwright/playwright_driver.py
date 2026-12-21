@@ -727,6 +727,9 @@ class PlaywrightDriver:
         the same page call as the page records so both describe one instant.
         """
         tagged = self._tagged_reads if tagged is None else tagged
+        # `on_skip` means the caller handles an unread frame itself (the full-page ladder refuses the
+        # capture and retakes it; a tap resolves against what was read), so it opts out of the
+        # re-read and the fault below.
         if on_skip is not None:
             main = self._main_elements(tagged)
             return main + list(_iframe_elements(self._page, self._id_attributes, on_skip, tagged))
@@ -745,6 +748,10 @@ class PlaywrightDriver:
                 return main + frames
             if attempt < _QUERY_ATTEMPTS - 1:
                 self._await_document()
+                # The main frame's load state is already settled when only an iframe reloaded, so
+                # give the page one frame for a remount to land instead of retrying in the same tick.
+                with contextlib.suppress(*_playwright_error_types()):
+                    self._page.evaluate(_SETTLE_JS)
         raise simctl.DeviceError(
             "web browser fault: an iframe detached or navigated while the tree was read"
         )
@@ -900,7 +907,9 @@ class PlaywrightDriver:
         """The resolved element's frame center, the element (for the actuation record), and its frame."""
         # A `tag` selector resolves against the tagged layer whatever the driver's mode (BE-0577).
         tagged = self._tagged_reads or base.selector_has_tag(sel)
-        scoped = self._scoped_query(tagged=tagged)
+        # A uniquely resolved element is a valid answer whatever frame went unread, so a tap is not
+        # failed by a third-party iframe that reloads; only a negated check needs every frame read.
+        scoped = self._scoped_query(on_skip=lambda: None, tagged=tagged)
         el = base.resolve_unique(self._snapshot(scoped, tagged), sel)
         # resolve_unique hands back one of the snapshot's own dicts, so identity finds its frame.
         scope = next(s for e, s in scoped if e is el)

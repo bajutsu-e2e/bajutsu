@@ -2147,6 +2147,17 @@ def test_query_retry_rereads_the_main_document_too(monkeypatch: pytest.MonkeyPat
     assert ids == ["new", "x"]
 
 
+def test_tap_resolves_against_what_was_read_when_a_frame_never_reads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame, _ = _detaching_frame(monkeypatch, failures=99)
+    drv, page = _framed_driver([_rec(identifier="outer", frame=[0, 0, 10, 10])], [frame])
+    query = page.evaluate
+    page.evaluate = lambda expr: _HIT if "elementFromPoint" in expr else query(expr)  # type: ignore[method-assign, assignment]
+    drv.tap({"id": "outer"})
+    assert page.mouse.calls == [("click", 5.0, 5.0)]
+
+
 def test_query_fails_when_a_frame_never_reads(monkeypatch: pytest.MonkeyPatch) -> None:
     # Returning the snapshot without the frame would let `not exists` pass on an unread iframe.
     frame, _ = _detaching_frame(monkeypatch, failures=99)
