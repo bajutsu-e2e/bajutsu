@@ -943,10 +943,12 @@ class PlaywrightDriver:
         A point outside the current viewport is a different question this check does not answer:
         `elementFromPoint` returns `null` there regardless of occlusion (`query()`'s frames are
         viewport-relative, BE-0326, so a below-the-fold `el` is resolvable with a point past
-        `window.innerHeight`), and treating that `null` as "covered" would make `tap` implicitly
-        scroll a below-the-fold target into view — exactly the behavior `docs/internals/drivers.md` documents
-        as adb-only. So an off-viewport point is reported as hit here, flagged `offscreen`, and the
-        actuation path (`_center_checked`) refuses it rather than click where nothing is hit-tested.
+        `window.innerHeight`), so occlusion is a question that cannot be answered there at all. The
+        point is reported as hit — `ok` stays true, so `is_tappable` never calls an uncovered
+        below-the-fold target "covered" — and flagged `offscreen`, which `_center_checked` refuses
+        to actuate on rather than clicking where nothing is hit-tested. Bringing such a target into
+        view is left to the explicit `scroll` action and to `_tap_with_recovery`'s bounded recovery
+        scroll, never to this check.
         """
         ox = oy = 0.0
         if scope is not None:
@@ -1043,8 +1045,9 @@ class PlaywrightDriver:
         point, el, scope = self._center_with_element(sel)
         hit = self._point_hits(point, el, scope)
         if hit.offscreen:
-            # A click past the viewport edge lands on nothing yet reports success; failing loudly
-            # lets the orchestrator's bounded scroll recovery run, as on iOS and the css path.
+            # A click past the viewport edge lands on nothing yet reports success. Failing loudly
+            # lets `_tap_with_recovery`'s bounded scroll bring the target in, as on iOS; a `css`
+            # target skips that recovery and fails from `_css_target`'s own poll instead.
             raise base.ElementNotTappable(
                 f"element resolved but its center is outside the viewport: {sel!r}"
             )
