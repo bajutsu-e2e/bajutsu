@@ -180,6 +180,13 @@ def test_push_mirrors_the_bucket_before_it_uploads_the_dump(stack: _Stack) -> No
     ]
 
 
+def test_a_bare_run_prints_the_usage(stack: _Stack) -> None:
+    result = stack.run("object-backup.sh", **_STORE_ENV)
+
+    assert result.returncode == 2
+    assert "usage:" in result.stderr
+
+
 def test_latest_prints_only_the_newest_dump_name(stack: _Stack) -> None:
     listing = (
         "[2026-01-01 00:00:00 UTC]  1KiB STANDARD bajutsu-20260101T000000Z.dump\n"

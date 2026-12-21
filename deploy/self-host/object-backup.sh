@@ -29,7 +29,7 @@ mc alias set node http://minio:9000 "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY
 mc alias set target "$BACKUP_S3_ENDPOINT" "$BACKUP_S3_ACCESS_KEY" "$BACKUP_S3_SECRET_KEY" >/dev/null
 root="target/$BACKUP_S3_PATH"
 
-case "$1" in
+case "${1:-}" in
   push)
     # The bucket goes first and the dump last, so the newest dump on the target never names an
     # object the mirror has not copied. No --remove: a deletion on the node stays recoverable.
