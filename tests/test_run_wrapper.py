@@ -366,9 +366,8 @@ def test_a_killed_wrapper_takes_the_run_down_with_it(workspace: Path) -> None:
     assert (run_dir / "manifest.json").is_file()
 
 
-# A child that ignores the graceful SIGTERM, so only a hard kill ends it.
-# Records the graceful request (SIGTERM) in a marker file and then ignores it, so a test can wait on
-# the request having arrived instead of sleeping for a fixed window.
+# A child that records the graceful SIGTERM in a marker file and then ignores it: a test can wait
+# on the request having arrived, and only a hard kill ends this child.
 _STUBBORN = (
     "import pathlib, signal, sys, time\n"
     "signal.signal(signal.SIGTERM, lambda *_: pathlib.Path('sigterm.marker').touch())\n"

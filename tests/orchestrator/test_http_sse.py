@@ -278,8 +278,8 @@ def test_cancellation_raises_run_cancelled() -> None:
         threading.Timer(0.2, flag.set).start()
         started = time.monotonic()
         with pytest.raises(RunCancelled):
-            http_handler._do_http(_http(url), {}, None, flag.is_set)
-        assert time.monotonic() - started < 30
+            http_handler._do_http(_http(url, _stream(url, timeout=60)), {}, None, flag.is_set)
+        assert time.monotonic() - started < 30  # well under the stream's own 60 s timeout
 
 
 def test_connection_refused_fails_with_an_exchange() -> None:
