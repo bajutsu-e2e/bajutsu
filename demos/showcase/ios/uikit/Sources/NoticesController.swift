@@ -31,6 +31,9 @@ final class NoticesController: UICollectionViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Notices"
+        // Only on-screen rows belong in the tree (SPEC §5.5); prefetching would build cells past
+        // the viewport, leaving what the tree holds to UIKit's heuristic.
+        collectionView.isPrefetchingEnabled = false
     }
 
     override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {

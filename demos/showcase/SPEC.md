@@ -364,7 +364,7 @@ must `scroll` the list until the row is on-screen (§6.2), then `tap` it.
 A plain list → detail flow distinct from the data-loading Stable catalog; a clean target for
 navigation, scroll, and crawl scenarios.
 
-- `notice.row.<id>` — one per notice in the tree, `<id>` data-derived. Rows render lazily, so these are only the on-screen ones (the tail appears after scrolling). Tapping pushes Notice Detail. (Don't assert a fixed `count` over `notice.row.*` — it varies with the toolkit and the screen.)
+- `notice.row.<id>` — one per notice in the tree, `<id>` data-derived. Where rows render lazily that is only the on-screen ones (the tail appears after scrolling). Tapping pushes Notice Detail. (Don't assert a fixed `count` over `notice.row.*` — it varies with the toolkit and the screen.)
 
 **Notice Detail** (pushed by tapping a Notices row):
 - `notice.detail.title` — the notice's title (the screen's identifying element; the nav title carries no id)
