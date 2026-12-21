@@ -442,9 +442,10 @@ class ResidentServerTest {
         // Each injector's boolean return is the only signal that the touch actually reached the
         // screen — `UiDevice.click` / `.swipe` and `UiAutomation.injectInputEvent` (via
         // [injectDoubleTap]) all report `false` when the platform rejects the event. Answering
-        // `200 OK` regardless would let a rejected injection reach the host as a landed gesture: no
-        // step re-resolves or degrades, and only the scenario's own later assertion could ever catch
-        // it. A non-200 here surfaces the rejection immediately (see [INJECT_FAILED_STATUS]).
+        // `200 OK` regardless would hand the host a *confirmed* landing: the publish header and the
+        // tree below would be trusted for a gesture that may have stopped partway. A non-200 (see
+        // [INJECT_FAILED_STATUS]) instead tells the host the gesture was refused, so it fails the
+        // step rather than pass it or inject a second touch.
         val injectedAt = SystemClock.uptimeMillis()
         val landed = when (kind) {
             "tap" -> device.click(x, y)
