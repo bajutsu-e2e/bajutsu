@@ -59,7 +59,9 @@ def _row(title: str, trait: str) -> base.Element:
         "label": title,
         "traits": [trait],
         "value": None,
-        "frame": (0.0, 0.0, 100.0, 44.0),
+        # A device insets the text in its row, so the pair stays distinct whatever the
+        # duplicate-collapse key holds.
+        "frame": (8.0, 8.0, 84.0, 28.0) if trait == "staticText" else (0.0, 0.0, 100.0, 44.0),
         "nativeZ": None,
     }
 
