@@ -14,6 +14,7 @@ import tempfile
 import time
 from collections import deque
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Literal, cast
 
@@ -1285,29 +1286,40 @@ class XcuitestEnvironment(_DeviceEnvironment):
                     self._installed_app_digest = digest
             if clean_reinstall and self._provision.app_preinstalled:
                 self._reinstall_provisioned(e, ios.bundle_id)
-            if clean_reinstall:
-                # Neither `uninstall` nor `install` touches TCC.db — verified on-device, only
-                # `erase` above does — so `clean` must reset permissions itself, the same way
-                # `adb.Env.clear` resets grants on the equivalent Android path (also run at this
-                # level, independent of whether an install happened this lease). A target with no
-                # `appPath` here (an already-installed build a provider handed over) still needs
-                # this: the bundle it names was installed by some earlier lease, and `clean` still
-                # promises a known permission state for it.
-                e.reset_permissions(ios.bundle_id)
-            # Set permission state after install (the grant targets an installed bundle) but before
-            # the app launches, so a prompt never blocks it (BE-0276). `clean` resets TCC itself just
-            # above; `reinstall: overwrite` never resets permissions on its own (nor does `erase`
-            # re-grant anything, nor does the digest skip above change this) — a scenario that must
-            # start from a known state under `overwrite` names every service it cares about here.
-            if permissions:
-                e.apply_permissions(ios.bundle_id, permissions)
-            # A simulated location outlives the runner, so without this a scenario would start at
-            # one an earlier scenario set (BE-0475). Cleared before the app launches, so a launch-time
-            # location request never sees it either; the runner's `XCUIDevice.location` writes the
-            # same device-wide value, so this one call clears both routes (the BE-0475 Unit 1 spike).
-            e.clear_location()
+            # The privacy chain (reset, then grants — both write TCC, so their order is the contract)
+            # and the location clear touch independent device state, so they run side by side and
+            # join before the launch (BE-0276, BE-0475). Each simctl call is a separate process, so
+            # the overlap hides one call's latency per scenario boundary.
+            privacy = self._privacy_steps(e, ios.bundle_id, permissions, clean_reinstall)
+            _run_concurrently([privacy, e.clear_location])
         except subprocess.CalledProcessError as exc:
             raise simctl.device_error(exc) from exc
+
+    def _privacy_steps(
+        self,
+        e: simctl.Env,
+        bundle_id: str,
+        permissions: Mapping[str, str] | None,
+        clean_reinstall: bool,
+    ) -> Callable[[], None]:
+        """The ordered `simctl privacy` calls for one scenario boundary, as one callable.
+
+        Neither `uninstall` nor `install` touches TCC.db — verified on-device, only `erase` does —
+        so `clean` must reset permissions itself, the same way `adb.Env.clear` resets grants on
+        Android. A target with no `appPath` (an already-installed build a provider handed over)
+        still needs this: an earlier lease installed it, and `clean` still promises a known state.
+        `reinstall: overwrite` never resets on its own, so a scenario that must start from a known
+        state under `overwrite` names every service it cares about in `permissions`. The grants
+        land before the app launches, so a prompt never blocks it (BE-0276).
+        """
+
+        def run() -> None:
+            if clean_reinstall:
+                e.reset_permissions(bundle_id)
+            if permissions:
+                e.apply_permissions(bundle_id, permissions)
+
+        return run
 
     def _reset_simulator(self, e: simctl.Env, eff: Effective, pre: ResolvedPreconditions) -> None:
         """The cold half of `_prepare_simulator`: erase, boot, and pin the locale.
@@ -2408,6 +2420,18 @@ class XcuitestEnvironment(_DeviceEnvironment):
         self._discard_runner()
         self._close_zorder_forwarder()
         super().teardown(driver, eff)
+
+
+def _run_concurrently(steps: list[Callable[[], None]]) -> None:
+    """Run independent device calls side by side and join them all before returning.
+
+    Every step finishes before the first failure is raised, so a failed call never leaves a
+    sibling `simctl` still running against the device as the caller unwinds.
+    """
+    with ThreadPoolExecutor(max_workers=len(steps)) as pool:
+        futures = [pool.submit(step) for step in steps]
+    for future in futures:
+        future.result()
 
 
 def _bind_member(driver: base.Driver, bundle_id: str, target: RunnerTarget) -> None:

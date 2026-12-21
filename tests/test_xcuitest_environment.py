@@ -5043,3 +5043,47 @@ def test_a_crawl_reset_and_a_relaunch_relaunch_the_app_with_its_in_app_channel(
         assert seen[site]["BAJUTSU_IN_APP_TAP_PORT"] == expected["BAJUTSU_IN_APP_TAP_PORT"]
         assert seen[site]["BAJUTSU_IN_APP_TAP_TOKEN"] == expected["BAJUTSU_IN_APP_TAP_TOKEN"]
     assert seen["relaunch"]["X"] == "1"
+
+
+def test_run_concurrently_overlaps_steps_and_joins_before_raising() -> None:
+    import threading
+
+    from bajutsu.common.platform_lifecycle.environments.xcuitest import xcuitest_environment as xe
+
+    both_started = threading.Barrier(2, timeout=5)
+    finished: list[str] = []
+
+    def failing() -> None:
+        both_started.wait()  # only passes when the sibling runs at the same time
+        raise RuntimeError("boom")
+
+    def sibling() -> None:
+        both_started.wait()
+        finished.append("sibling")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        xe._run_concurrently([failing, sibling])
+    assert finished == ["sibling"]  # joined: the sibling completed before the error surfaced
+
+
+def test_privacy_steps_keep_reset_before_grants() -> None:
+    from bajutsu.common.platform_lifecycle.environments.xcuitest.xcuitest_environment import (
+        XcuitestEnvironment,
+    )
+
+    calls: list[str] = []
+
+    class _Env:
+        def reset_permissions(self, bundle_id: str) -> None:
+            calls.append(f"reset {bundle_id}")
+
+        def apply_permissions(self, bundle_id: str, permissions: dict[str, str]) -> None:
+            calls.append(f"grant {sorted(permissions)}")
+
+    env = XcuitestEnvironment("xcuitest", "UDID")
+    step = env._privacy_steps(_Env(), "com.x", {"camera": "grant"}, True)  # type: ignore[arg-type]
+    step()
+    assert calls == ["reset com.x", "grant ['camera']"]
+    calls.clear()
+    env._privacy_steps(_Env(), "com.x", None, False)()  # type: ignore[arg-type]
+    assert calls == []  # overwrite with no permissions: no privacy call at all
