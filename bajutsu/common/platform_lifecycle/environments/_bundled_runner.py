@@ -318,6 +318,11 @@ def ensure_bundled_runner_fresh() -> None:
             )
 
 
+# Generous: a cold bundle build compiles the runner from scratch. Exists only to turn a hung
+# xcodebuild into a diagnostic instead of an unbounded block.
+_REBUILD_TIMEOUT_SECONDS = 60 * 60
+
+
 def _rebuild_bundle() -> None:
     """Run ``make runner-bundle``, or raise naming whichever build tool is missing.
 
@@ -338,6 +343,11 @@ def _rebuild_bundle() -> None:
             ["make", "runner-bundle"],  # noqa: S607 — make resolved on PATH; argv list
             cwd=repo_root(),
             check=True,
+            timeout=_REBUILD_TIMEOUT_SECONDS,
         )
+    except subprocess.TimeoutExpired as exc:
+        raise simctl.DeviceError(
+            f"xcuitest bundled runner rebuild timed out after {exc.timeout:g}s: make runner-bundle"
+        ) from exc
     except (subprocess.CalledProcessError, OSError) as exc:
         raise simctl.DeviceError(f"xcuitest bundled runner rebuild failed: {exc}") from exc

@@ -70,7 +70,9 @@ def test_missing_test_runner_runs_the_build_command(
     runner = tmp_path / "Built.xctestrun"
     cfg = XcuitestConfig.model_validate({"testRunner": str(runner), "build": "make runner"})
 
-    def _fake_run(argv: list[str], cwd: Path | None = None, check: bool = False) -> None:
+    def _fake_run(
+        argv: list[str], cwd: Path | None = None, check: bool = False, timeout: float | None = None
+    ) -> None:
         runner.write_bytes(b"")  # the build produces the configured path
 
     monkeypatch.setattr(subprocess, "run", _fake_run)
@@ -86,7 +88,9 @@ def test_the_build_command_runs_in_build_cwd(
     cfg = XcuitestConfig.model_validate({"testRunner": str(runner), "build": "make runner"})
     seen: list[Path | None] = []
 
-    def _fake_run(argv: list[str], cwd: Path | None = None, check: bool = False) -> None:
+    def _fake_run(
+        argv: list[str], cwd: Path | None = None, check: bool = False, timeout: float | None = None
+    ) -> None:
         seen.append(cwd)
         runner.write_bytes(b"")
 
@@ -139,7 +143,9 @@ def test_a_failing_build_command_is_a_device_error(
         {"testRunner": str(tmp_path / "Built.xctestrun"), "build": "make runner"}
     )
 
-    def _fake_run(argv: list[str], cwd: Path | None = None, check: bool = False) -> None:
+    def _fake_run(
+        argv: list[str], cwd: Path | None = None, check: bool = False, timeout: float | None = None
+    ) -> None:
         raise subprocess.CalledProcessError(2, argv)
 
     monkeypatch.setattr(subprocess, "run", _fake_run)

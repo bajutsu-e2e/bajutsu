@@ -755,6 +755,10 @@ def _classify_runner(
     return "bundled", None, None
 
 
+# Generous: a real build runs for minutes. Exists only to turn a hung xcodebuild into a diagnostic.
+_RUNNER_BUILD_TIMEOUT_SECONDS = 60 * 60
+
+
 def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
     """Run `driver.runner.build` from *build_cwd*, if the worker's command policy lets it (BE-0492).
 
@@ -775,7 +779,12 @@ def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
             f"xcuitest build command is not valid shell syntax: {build!r} ({exc})"
         ) from exc
     try:
-        subprocess.run(argv, cwd=build_cwd, check=True)
+        subprocess.run(argv, cwd=build_cwd, check=True, timeout=_RUNNER_BUILD_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired as exc:
+        gate.record(RUNNER_BUILD_FIELD, build, exit_code=None, cwd=build_cwd)
+        raise simctl.DeviceError(
+            f"xcuitest build command timed out after {exc.timeout:g}s: {build}"
+        ) from exc
     except subprocess.CalledProcessError as exc:
         gate.record(RUNNER_BUILD_FIELD, build, exit_code=exc.returncode, cwd=build_cwd)
         raise simctl.DeviceError(f"xcuitest build command failed: {build}") from exc
