@@ -89,10 +89,9 @@ class WebContextDriver:
         el = resolve_unique(self.query(), sel)
         eid = el.get("identifier")
         if eid:
-            # Recorded as its own actuation: it moves the content the tap's point was computed
-            # against, which is exactly the "the coordinate was computed against a screen that then
-            # changed" class the record exists to make visible. The bridge scrolls by element, not by
-            # coordinate, so there is no point to state.
+            # Recorded as its own actuation: it moves the page's content, which the evidence has to
+            # show even though the point below is resolved after the scroll lands. The bridge
+            # scrolls by element, not by coordinate, so there is no point to state.
             self._actuations.record(
                 Actuation(gesture="scroll", via="bridge", unit=_UNIT, target=eid)
             )
