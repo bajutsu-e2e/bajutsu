@@ -75,6 +75,7 @@ Each driver class carries two constants.
   - a real device (`runsOn.ios.kind: device`)
   - a `devicefarm-host` simulator
   - a web device preset, which drops `viewportResize`
+  - a browser kind outside `PlaywrightDriver.MULTI_TOUCH_KINDS` (WebKit, Firefox), which drops `multiTouch`
   - a browser kind outside [`PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS`](../../bajutsu/common/drivers/playwright/playwright_driver.py), which drops `fullPageScreenshot`
 - [`capabilities_for_route`](../../bajutsu/common/backends.py) serves the worker token `cap:<route>:<capability>` (see [`route_tokens.py`](../../bajutsu/common/capability/route_tokens.py)).
 - `make docs-reference` generates the per-backend table of tokens. See [capabilities](../reference/generated/capabilities.md).

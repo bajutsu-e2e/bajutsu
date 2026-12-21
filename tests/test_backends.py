@@ -833,3 +833,28 @@ def test_an_unreadable_xcode_leaves_the_capability_set_alone() -> None:
     report = capabilities_for_run_report("xcuitest", eff, host=lambda: None)
     assert report.dropped == {}
     assert report.capabilities == capabilities_for_run("xcuitest", eff)
+
+
+@pytest.mark.parametrize(
+    ("kind", "kept"),
+    [("chromium", True), ("chrome", True), ("edge", True), ("webkit", False), ("firefox", False)],
+)
+def test_capabilities_for_run_keeps_multi_touch_only_on_chromium_kinds(
+    kind: str, kept: bool
+) -> None:
+    # pinch/rotate need a CDP session, so WebKit and Firefox are refused at preflight (#2992).
+    from bajutsu.common import backends
+
+    web = Effective(
+        target="w",
+        platform_config=WebConfig(base_url="https://app.test", browser=kind),
+        backend=["web"],
+        locale="en_US",
+        launch_env={},
+        launch_args=[],
+        id_namespaces=[],
+        capture=[],
+        redact=Redact(),
+    )
+    caps = backends.capabilities_for_run("playwright", web)
+    assert (base.Capability.MULTI_TOUCH in caps) is kept
