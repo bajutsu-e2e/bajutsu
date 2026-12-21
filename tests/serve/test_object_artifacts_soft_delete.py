@@ -40,7 +40,7 @@ def test_soft_delete_writes_a_tombstone_and_delists_the_run() -> None:
     store = _store({**_manifest("r1"), **_manifest("r2")})
     assert store.soft_delete_run("r1") is True
     assert [r["id"] for r in store.list_runs()] == ["r2"]
-    assert store.get("r1/report.html") is not None  # bytes remain until purge
+    assert store.open_bytes("r1/report.html") is None  # bytes remain until purge, but unreachable
 
 
 def test_soft_delete_also_delists_a_crawl_run() -> None:
@@ -90,3 +90,29 @@ def test_list_trashed_runs_reports_tombstoned_ids_and_time() -> None:
     trashed = store.list_trashed_runs()
     assert [r["id"] for r in trashed] == ["r1"]
     assert trashed[0]["deletedAt"]  # an ISO timestamp read from the tombstone body
+
+
+def test_soft_deleted_run_is_unreachable_on_every_read_path() -> None:
+    objects = {**_manifest("r1"), "runs/r1/scenario.yaml": b"name: s\n"}
+    store = _store(objects)
+    assert store.get("r1/report.html") is not None
+    store.soft_delete_run("r1")
+    assert store.get("r1/report.html") is None
+    assert store.open_bytes("r1/manifest.json") is None
+    assert not store.exists("r1/manifest.json")
+    assert store.render_report("r1") is None
+    assert store.archive("r1") is None
+
+
+def test_restore_makes_the_run_readable_again() -> None:
+    store = _store(_manifest("r1"))
+    store.soft_delete_run("r1")
+    store.restore_run("r1")
+    assert store.get("r1/report.html") is not None
+    assert store.archive("r1") is not None
+
+
+def test_a_sibling_run_stays_readable_when_another_is_trashed() -> None:
+    store = _store({**_manifest("r1"), **_manifest("r2")})
+    store.soft_delete_run("r1")
+    assert store.get("r2/report.html") is not None
