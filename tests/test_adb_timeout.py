@@ -107,3 +107,55 @@ def test_posture_errors_lets_device_timeout_through() -> None:
 
     with pytest.raises(adb.DeviceTimeout), _posture_errors():
         raise adb.DeviceTimeout("wedged")
+
+
+def _wedged_driver() -> Any:
+    from bajutsu.common.drivers.adb.adb_driver import AdbDriver
+
+    def wedged(args: list[str]) -> str:
+        raise adb.DeviceTimeout("wedged")
+
+    drv = AdbDriver.__new__(AdbDriver)
+    drv.serial = "emulator-5554"
+    drv._run = wedged
+    drv._multi_display = None
+    return drv
+
+
+def test_driver_rotation_and_display_reads_let_device_timeout_through() -> None:
+    drv = _wedged_driver()
+    with pytest.raises(adb.DeviceTimeout):
+        drv._read_rotation()
+    with pytest.raises(adb.DeviceTimeout):
+        drv._capture_display()
+
+
+def test_android_environment_lets_device_timeout_through(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bajutsu.common.platform_lifecycle.environments.android.android_environment import (
+        AndroidEnvironment,
+    )
+
+    class WedgedEnv:
+        def display_rotation(self) -> Any:
+            raise adb.DeviceTimeout("wedged")
+
+        def home(self) -> None:
+            raise adb.DeviceTimeout("wedged")
+
+    env = AndroidEnvironment.__new__(AndroidEnvironment)
+    env._natural_landscape = None
+    monkeypatch.setattr(AndroidEnvironment, "_can_rotate", lambda self, eff: True)
+    with pytest.raises(adb.DeviceTimeout):
+        env._reset_orientation(WedgedEnv(), None)  # type: ignore[arg-type]
+
+    env._serial = "emulator-5554"
+    env._run = lambda args: ""
+    monkeypatch.setattr(adb, "Env", lambda *a, **k: WedgedEnv())
+    monkeypatch.setattr(
+        "bajutsu.common.platform_lifecycle.environments.android.android_environment.require_android",
+        lambda eff: type("A", (), {"package": "com.example"})(),
+    )
+    with pytest.raises(adb.DeviceTimeout):
+        env._background(None)  # type: ignore[arg-type]
