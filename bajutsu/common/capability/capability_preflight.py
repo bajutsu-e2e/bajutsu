@@ -341,7 +341,6 @@ def _gestures_in_web(sc: Scenario) -> list[str]:
             ("doubleTap", step.double_tap),
             ("longPress", step.long_press),
             ("swipe", step.swipe),
-            ("scroll", step.scroll),
         )
         if present is not None
     ]

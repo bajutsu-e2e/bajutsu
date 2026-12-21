@@ -158,9 +158,9 @@ Keys: [Web](../generated/scenario-steps.md#web), [App](../generated/scenario-ste
   address the page's `data-testid` values as ids. After the block, steps address the native tree
   again. A run with no WebView source fails the step; the web backend has none.
 - Preflight refuses `press` inside a `web:` block ([`capability_preflight.py`](../../../bajutsu/common/capability/capability_preflight.py)).
-- Preflight also refuses `doubleTap`, `longPress`, `swipe` and `scroll` there, before any device work.
-- Inside a `web:` block the bridge performs `tap`, `tapPoint` and `type`. Every other action step
-  fails with `UnsupportedAction`. That covers `doubleTap`, `longPress`, `swipe` and `scroll`. It covers
+- Preflight also refuses `doubleTap`, `longPress` and `swipe` there, before any device work.
+- Inside a `web:` block the bridge performs `tap`, `tapPoint` and `type`. Most other action steps
+  fail with `UnsupportedAction`. That covers `doubleTap`, `longPress` and `swipe`. It covers
   `pinch` and `rotate`. It also covers `select`, `clear`, `delete`, `copy` and `paste`, plus
   `selectOption` and `chooseFiles`
   ([`web_context_driver.py`](../../../bajutsu/common/drivers/webview/web_context_driver.py)).

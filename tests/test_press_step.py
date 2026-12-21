@@ -81,7 +81,6 @@ def test_web_refused_gestures_inside_web_block_are_refused_before_the_lease() ->
         {"doubleTap": {"id": "a"}},
         {"longPress": {"sel": {"id": "a"}, "duration": 1}},
         {"swipe": {"on": {"id": "a"}, "direction": "up"}},
-        {"scroll": {"to": {"id": "b"}, "direction": "down"}},
     ]
     sc = _sc(steps=[{"web": {"within": {"id": "w"}, "steps": steps}}])
     caps = _BASE | {base.Capability.WEBVIEW} | _ALL_KEYS
@@ -90,7 +89,6 @@ def test_web_refused_gestures_inside_web_block_are_refused_before_the_lease() ->
         "doubleTap",
         "longPress",
         "swipe",
-        "scroll",
     ]
 
 
