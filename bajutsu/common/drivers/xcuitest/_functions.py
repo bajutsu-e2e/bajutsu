@@ -808,8 +808,15 @@ def _raw_http_transport(host: str, port: int, token: str | None = None) -> Trans
             # but mean a reply the runner never finished or never framed, so they ride the same
             # retry and recovery layers. `delivered` is already True here whenever the socket was open,
             # exactly as for an `OSError`; this clause does not change that rule.
+            # An `OSError` carries its own `[Errno ...]`; an `HTTPException`'s text alone (e.g. the raw
+            # status line) says nothing about what went wrong, so name its type.
+            detail = (
+                f"{type(exc).__name__}: {exc}"
+                if isinstance(exc, http.client.HTTPException)
+                else str(exc)
+            )
             raise _TransportFailure(
-                str(exc), delivered=delivered, hung=delivered and isinstance(exc, TimeoutError)
+                detail, delivered=delivered, hung=delivered and isinstance(exc, TimeoutError)
             ) from exc
         else:
             succeeded = True

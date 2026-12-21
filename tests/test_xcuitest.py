@@ -3861,3 +3861,4 @@ def test_raw_transport_classifies_a_truncated_reply_as_a_delivered_failure(
         transport("GET", "/elements", None)
     assert info.value.delivered is True
     assert info.value.hung is False
+    assert type(exc).__name__ in str(info.value)
