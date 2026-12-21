@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0590%22) |
+| Implementing PR | [#3277](https://github.com/bajutsu-e2e/bajutsu/pull/3277) (unit 1's instrumentation) |
 | Topic | Platform support |
 | Related | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
 <!-- /BE-METADATA -->
@@ -156,7 +157,7 @@ Before-image reuse under interrupts, in [#3098](https://github.com/bajutsu-e2e/b
 **Log**
 
 - 2026-12-15: proposed from a traced showcase run (66 steps, iPhone 17 Pro Simulator, iOS 27.3).
-- 2026-12-21: unit 1's instrumentation landed; the showcase run and its table still need a Simulator, so the box stays open. The runner's `ledger_log` phase times its unified-log lines, not the `--touch-markers` overlay, which the app draws: unit 6 compares runs with and without that flag.
+- 2026-12-21: unit 1's instrumentation landed; the showcase run and its table still need a Simulator, so the box stays open. The runner's `ledger_log` phase times its unified-log lines, not the `--touch-markers` overlay, which the app draws: unit 6 compares runs with and without that flag ([#3277](https://github.com/bajutsu-e2e/bajutsu/pull/3277)).
 
 ## References
 
