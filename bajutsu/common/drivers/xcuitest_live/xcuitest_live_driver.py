@@ -96,7 +96,12 @@ class XcuitestLiveDriver:
             except WebDriverError as exc:
                 if not exc.is_stale_element or attempt == _SNAPSHOT_ATTEMPTS - 1:
                     raise
-                self._sleep(_SNAPSHOT_BACKOFF_BASE_SECONDS * 2**attempt)
+                if attempt:
+                    # The first re-read runs at once (BE-0407 Unit 12, as on the runner route): the
+                    # `//*` re-read is itself the wait, on a screen that may already have settled
+                    # by the time the stale reply came back. A second stale in a row means that
+                    # re-read did not catch up, so backoff applies from there on.
+                    self._sleep(_SNAPSHOT_BACKOFF_BASE_SECONDS * 2 ** (attempt - 1))
         raise AssertionError("unreachable")  # pragma: no cover
 
     def _read_tree(self) -> tuple[list[base.Element], dict[int, str]]:

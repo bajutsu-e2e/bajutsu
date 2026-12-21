@@ -1003,7 +1003,7 @@ def test_query_stale_retry_backs_off_between_attempts() -> None:
     client.new_session({})
     slept: list[float] = []
     XcuitestLiveDriver(client, sleep=slept.append).query()
-    assert slept == [0.5, 1.0]
+    assert slept == [0.5]  # the first re-read is immediate; backoff starts at the second
 
 
 def test_query_stale_retry_replaces_the_whole_snapshot() -> None:
