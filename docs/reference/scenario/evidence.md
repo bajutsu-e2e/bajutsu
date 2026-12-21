@@ -55,7 +55,7 @@ steps:
     capture: [rawTree, deviceLog]
 ```
 
-`capture` takes a list of tokens on any action step. It fails at load on a control-flow action, and on a `parallel` child. Put the token on a step inside the `if`, `forEach`, or `while` body instead.
+`capture` takes a list of tokens on any action step. It fails at load on a control-flow action, and on a `parallel` child. Put the token on a step inside a nested body instead. Any control-flow or context body works, such as `if` or `web`. An interrupt entry's `steps` work too. An interval token on such a step opens its scenario-wide recording.
 
 The control-flow actions ([`_base.py`](../../../bajutsu/common/scenario/models/_base.py)) are:
 
