@@ -2883,6 +2883,15 @@ def _require_webcam_or_exit(
         raise typer.Exit(2)
 
 
+def _bind_cancel(
+    step_cancel: _LateCancel, hook_session: HookSession | None, cancelled: CancelSource
+) -> None:
+    """Hand the run's cancel source to the step gate and to the hook commands it must interrupt."""
+    step_cancel.source = cancelled
+    if hook_session is not None:
+        hook_session.runner.cancelled = cancelled
+
+
 def _hook_session_or_exit(
     target_effs: Mapping[str, Effective],
     *,
@@ -4451,7 +4460,7 @@ def run_body(
         # covers `_finish` too: the `FAIL <manifest>` line it prints is what `serve` reads this run's
         # id from, so a hard kill between the report and that line would still lose the run.
         with graceful_sigterm() as cancelled:
-            step_cancel.source = cancelled
+            _bind_cancel(step_cancel, hook_session, cancelled)
             plan = _RunPlan(
                 eff=eff,
                 config_source=config_source,
