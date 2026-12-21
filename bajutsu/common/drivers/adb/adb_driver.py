@@ -1452,12 +1452,12 @@ class AdbDriver(CoordinateTreeDriver):
     def _center_with_screen(
         self, sel: base.Selector
     ) -> tuple[base.Point, base.Point, base.Element]:
-        """The target's frame center and the screen extent, both in tree (pixel) coordinates.
+        """The target's frame center and the tree's extent, both in tree (pixel) coordinates.
 
-        The screen extent lets the sendevent double-tap scale a center into the touch device's raw
-        range (BE-0208); it is constant across a scroll, so the settled tree gives it even when the
-        target itself was only reached by scrolling. The resolved element travels with them so the
-        caller records what it actuated without resolving twice.
+        The extent is only the tree's bounding box, which differs from the display when a window stops
+        short of the navigation bar or a lazy list buffers rows off screen, so it must not scale a
+        point into the touch device's raw range: `viewport()` does that (BE-0208). The resolved
+        element travels with them so the caller records what it actuated without resolving twice.
         """
         frame, screen, el = self._resolve_frame_and_screen(sel)
         return base.frame_center(frame), screen, el
@@ -1895,7 +1895,7 @@ class AdbDriver(CoordinateTreeDriver):
         # narrows that gap to five process spawns (BE-0208), though a loaded host can still miss the
         # window and land the touches as two single taps. Both stay as the degraded path for a device
         # with no resident channel.
-        point, screen, el = self._center_with_screen(sel)
+        point, _, el = self._center_with_screen(sel)
         # The tree-space point, not the raw touch-device range `scale_to_touch` maps it into below: the
         # raw range is an artifact of the injection method, and recording it would make two double-taps
         # on the same element look like different coordinates.
@@ -1904,7 +1904,9 @@ class AdbDriver(CoordinateTreeDriver):
         # as unturned takes `sendevent` (BE-0585).
         dev = self._touch_device() if self._rooted() and self._read_rotation() == 0 else None
         if dev is not None:
-            raw_x, raw_y = adb.scale_to_touch(point, screen, dev)
+            # The raw range spans the physical display, so the denominator is the display size, never
+            # the a11y tree's extent (the rotation is already 0 here, so `viewport()` is unswapped).
+            raw_x, raw_y = adb.scale_to_touch(point, self.viewport(), dev)
             cmd = adb.sendevent_double_tap_cmd(self.serial, dev.path, raw_x, raw_y)
         else:
             cmd = adb.double_tap_cmd(self.serial, point[0], point[1])
@@ -2227,7 +2229,7 @@ class AdbDriver(CoordinateTreeDriver):
         server = self._gesture_server_usable()
         if not server and not self._rooted():
             raise base.UnsupportedAction(self._no_two_finger_route(action))
-        frame, screen, el = self._resolve_frame_and_screen(sel)
+        frame, _, el = self._resolve_frame_and_screen(sel)
         # gesture_anchor keeps both fingers (and a ~2x pinch-out) inside the target (BE-0251).
         cx, cy, half = base.gesture_anchor(frame)
         if half <= 0:
@@ -2268,6 +2270,8 @@ class AdbDriver(CoordinateTreeDriver):
                 f"{action} not possible (no touchscreen node found in getevent — cannot fire a "
                 "two-finger contact)"
             )
+        # Against the display, not the tree's extent: the raw range spans the whole physical screen.
+        screen = self.viewport()
         raw_start = (
             adb.scale_to_touch(start[0], screen, dev),
             adb.scale_to_touch(start[1], screen, dev),

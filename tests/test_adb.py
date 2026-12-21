@@ -1410,6 +1410,8 @@ def _root_touch_run(calls: list[list[str]]) -> Callable[[list[str]], str]:
             return FIXTURE
         if args[-2:] == ["id", "-u"]:
             return "0\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
         if "displays" in args:
             return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
@@ -1470,6 +1472,8 @@ def test_two_finger_gesture_fails_on_degenerate_frame() -> None:
             return zero_frame
         if args[-2:] == ["id", "-u"]:
             return "0\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
         if "displays" in args:
             return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
@@ -1505,6 +1509,8 @@ def _server_run(calls: list[list[str]], *, root: bool) -> Callable[[list[str]], 
             return FIXTURE
         if args[-2:] == ["id", "-u"]:
             return "0\n" if root else "2000\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
         if "displays" in args:
             return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
@@ -1650,6 +1656,8 @@ def test_pinch_fails_when_no_touch_node_even_if_root() -> None:
             return FIXTURE
         if args[-2:] == ["id", "-u"]:
             return "0\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
         if "displays" in args:
             return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
@@ -1833,6 +1841,8 @@ def test_double_tap_uses_sendevent_when_root() -> None:
             return FIXTURE
         if args[-2:] == ["id", "-u"]:
             return "0\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
         if "displays" in args:
             return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
@@ -1846,6 +1856,39 @@ def test_double_tap_uses_sendevent_when_root() -> None:
     assert calls[0][:4] == ["adb", "-s", "U", "shell"]
     assert "sendevent /dev/input/event1 3 53 3034" in calls[0][4]
     assert "sendevent /dev/input/event1 3 54 2048" in calls[0][4]
+
+
+@pytest.mark.parametrize("tree_h", [1200, 4800], ids=["shorter-tree", "taller-tree"])
+def test_sendevent_scales_against_the_display_not_the_tree_extent(tree_h: int) -> None:
+    # A window that stops above the nav bar (shorter) or a lazy list buffering rows off screen
+    # (taller) makes the a11y tree's extent differ from the 1080x2400 display; the raw range spans
+    # the display, so centre y=150 must map to raw 2048 either way, for the double tap and the pinch.
+    tree = FIXTURE.replace("[0,0][1080,2400]", f"[0,0][1080,{tree_h}]", 1)
+    assert tree != FIXTURE
+    calls: list[list[str]] = []
+
+    def run(args: list[str]) -> str:
+        if "dump" in args:
+            return tree
+        if args[-2:] == ["id", "-u"]:
+            return "0\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
+        if "displays" in args:
+            return UNTURNED_DUMP
+        if "getevent" in args:
+            return GETEVENT_LP
+        calls.append(args)
+        return ""
+
+    driver = AdbDriver("U", run=run)
+    driver.double_tap({"id": "stable_refresh"})
+    assert "sendevent /dev/input/event1 3 54 2048" in calls[0][4]
+    assert "sendevent /dev/input/event1 3 53 3034" in calls[0][4]
+    calls.clear()
+    driver.pinch({"id": "stable_refresh"}, 2.0)
+    assert "sendevent /dev/input/event1 3 53 2275" in calls[0][4]  # slot 0 start, pixel x=75
+    assert "sendevent /dev/input/event1 3 54 2048" in calls[0][4]  # y=150 on the 2400 display
 
 
 def test_double_tap_falls_back_to_input_tap_when_not_root() -> None:
