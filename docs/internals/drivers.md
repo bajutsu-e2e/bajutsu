@@ -134,7 +134,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
   - The runner and the driver drop their cached screen size on every `/orientation` reply.
   - A foldable's inner display is wider than tall in portrait. The step judges it by the window's change of shape. On the iOS 27.2 runtime a foldable reads back the new orientation but the app does not move. The step fails there.
   - `/screenshot` captures a landscape app from the screen, upright. A recording keeps the portrait frame.
-  - The runner sets `portrait` before a cold launch. The CLI side sets it before a warm one, and skips that reset on a runner without the route.
+  - The runner sets `portrait` before a cold launch. The CLI side sets it before a warm one after a scenario that ran `setOrientation` or `setPosture`. A runner without the route skips the reset.
 - **Rotation on Android.** The step pins `user_rotation` with auto-rotation off ([`_rotation.py`](../../bajutsu/common/backend_cli/adb/_rotation.py)).
   - The rotation number counts quarter turns from the natural orientation.
     `dumpsys window displays` gives that size as `init=`. A landscape-natural tablet uses other numbers than a phone.
