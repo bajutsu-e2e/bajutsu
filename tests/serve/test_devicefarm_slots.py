@@ -9,6 +9,7 @@ The server-side budget settings that capped the fan-out for one release are gone
 
 from __future__ import annotations
 
+import itertools
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -311,16 +312,27 @@ def test_a_full_worker_sends_no_lease_request_until_a_result_is_posted(
 
     monkeypatch.setattr(worker_mod, "_upload_evidence", held_upload)
 
+    # The loop asks `stopped` once per iteration, so its calls count the polls that really ran.
+    polls = itertools.count(1)
+    seen = {"n": 0}
+
+    def stopped() -> bool:
+        seen["n"] = next(polls)
+        return server.count("/api/worker/result") >= 3
+
     thread, _shutdown = _start_worker(
         server,
         tmp_path,
         wid="w1",
         slots=2,
-        stopped=lambda: server.count("/api/worker/result") >= 3,
+        stopped=stopped,
         worker_file=_worker_file(tmp_path, slots=2),
     )
     _until(lambda: len(cloud.scheduled) == 2)
-    time.sleep(0.2)  # many poll intervals: a worker that kept asking would have leased the third
+    # Wait for several polls after both slots filled: a worker that kept asking would have leased
+    # the third within them, however loaded the runner is.
+    filled = seen["n"]
+    _until(lambda: seen["n"] >= filled + 5)
 
     assert sorted(cloud.scheduled) == sorted([first, second])  # two runs at once, one per slot
     # One request leased both: the worker asks for its free slots, and the group fills them.
