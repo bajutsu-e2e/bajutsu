@@ -609,9 +609,12 @@ jobs:
         id: dd-key
         run: |
           set -euo pipefail
-          hash=$(git ls-files -s -- 'Package.swift' 'BajutsuKit/Sources/*.swift' \
+          files=$(git ls-files -s -- 'Package.swift' 'BajutsuKit/Sources/*.swift' \
             'demos/showcase/ios/swiftui/Sources/*.swift' 'demos/showcase/ios/swiftui/UITests/*.swift' \
-            'demos/showcase/ios/swiftui/project.yml' | shasum -a 256 | cut -c1-64)
+            'demos/showcase/ios/swiftui/project.yml')
+          # An empty match would hash to a constant, freezing the key on a stale cache forever.
+          test -n "$files"
+          hash=$(printf '%s\n' "$files" | shasum -a 256 | cut -c1-64)
           echo "hash=${hash}" >> "$GITHUB_OUTPUT"
 
       - name: Cache DerivedData

@@ -515,4 +515,5 @@ def test_the_codegen_cache_key_avoids_the_hashfiles_timeout() -> None:
     assert "hashFiles" not in cache["with"]["key"]
     key_step = next(s for s in steps if s.get("id") == "dd-key")
     assert "git ls-files -s" in key_step["run"]
+    assert "test -n" in key_step["run"]
     assert "steps.dd-key.outputs.hash" in cache["with"]["key"]
