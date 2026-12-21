@@ -120,8 +120,11 @@ def unbound_notices(records: object) -> list[str]:
         return []
     by_source: dict[str, list[str]] = {}
     for record in records:
-        if isinstance(record, dict) and isinstance(record.get("name"), str):
-            by_source.setdefault(str(record.get("source")), []).append(record["name"])
+        if not isinstance(record, dict):
+            continue
+        name, source = record.get("name"), record.get("source")
+        if isinstance(name, str) and isinstance(source, str):
+            by_source.setdefault(source, []).append(name)
     return [
         f"secrets left unbound: {refusal(names, source)}" for source, names in by_source.items()
     ]
