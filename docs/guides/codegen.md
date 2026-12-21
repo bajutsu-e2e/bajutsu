@@ -80,7 +80,7 @@ The generators map each step as the table shows ([`xcuitest.py`](../../bajutsu/c
 
 ## Steps without a mapping
 
-- **A comment.** A step with no faithful native call becomes `// TODO: <step> — <reason>; not generated`. That step does not run ([`common/_functions.py`](../../bajutsu/codegen/common/_functions.py)). Search for `TODO` before you rely on the file.
+- **A comment.** A step with no faithful native call becomes `// TODO: <step> — <reason>; not generated`. That step does not run ([`common/_functions.py`](../../bajutsu/codegen/common/_functions.py)). Search for `TODO` before you rely on the file. A step or assertion holding a `${secrets.*}` or `${vars.*}` placeholder also becomes a `// TODO`. The runner fills it in at run time, and a generated test cannot.
 - **A refusal.** A construct that a run alone can decide stops the command with exit 2. It writes nothing. The message names `bajutsu run` as the faithful path ([`_RUNTIME_ONLY_HINT`](../../bajutsu/codegen/common/_functions.py)).
 
 | Refused | Why |
