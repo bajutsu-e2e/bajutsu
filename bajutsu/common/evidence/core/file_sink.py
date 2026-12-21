@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
@@ -70,6 +69,7 @@ class FileSink:
         unavailable: frozenset[str] = frozenset(),
         pattern_counter: PatternCounter | None = None,
         webcam: WebcamSettings | None = None,
+        on_log_start_miss: Callable[[str], None] | None = None,
     ) -> None:
         self.udid = udid
         # The camera a `webcam` capture records. A host device with no tie to the simulator or the
@@ -92,8 +92,8 @@ class FileSink:
         # When set (a web or Android lane), interval evidence comes from this driver-supplied provider
         # instead of the simctl starters below — the device pool injects the driver's `driver_interval`.
         self.driver_interval = driver_interval
-        # Captures the environment already began before the app launched (Android's video, so
-        # the cold-start frames are recorded); the sink adopts the running one at scenario start rather
+        # Captures the environment already began before the app launched (Android's video, or an
+        # opted-in iOS Simulator's video and device log, so the launch is recorded); the sink adopts the running one at scenario start rather
         # than starting a fresh one on demand. Keyed by kind — at most one per kind.
         self._prestarted = {iv.kind: iv for iv in (prestarted_intervals or [])}
         # The launch readiness outcome and the run's BE-0049 provenance, folded into a first-wait
@@ -105,6 +105,9 @@ class FileSink:
         # sink built outside a lease) simply drops the signal. Purely advisory — the evidence gap
         # itself is already warned about where the confirmation timed out.
         self.on_video_start_stall = on_video_start_stall
+        # Called with the kind of a log stream that wrote nothing when it started, so the result can
+        # disclose that the log may miss its opening lines (BE-0586).
+        self.on_log_start_miss = on_log_start_miss
 
     def add_secret_values(self, values: Sequence[str]) -> None:
         """Mask *values*, derived mid-scenario, in every artifact this sink writes next (BE-0472).
@@ -179,11 +182,15 @@ class FileSink:
     ) -> list[intervals.Interval]:
         """Start the whole-scenario recordings under <scenario_id>/.
 
-        A kind the environment already began before launch (Android's video, `_prestarted`)
-        is adopted rather than started, so the recording spans the app launch; the finalized file is
+        A kind the environment already began before launch (`_prestarted`: Android's video, and on
+        an opted-in iOS Simulator the video and device log) is adopted rather than started, so the
+        capture spans the app launch; the finalized file is
         relocated here on stop. Otherwise a driver-supplied lane records via the injected
         `driver_interval` provider (Playwright-native on web, adb `logcat` on Android),
         and failing that the simctl starters drive iOS, which need a `udid`.
+
+        Every capture is spawned before any start is confirmed, so their start waits overlap
+        (BE-0586).
         """
         if not kinds:
             return []
@@ -202,6 +209,10 @@ class FileSink:
                 interval = self._start_interval(kind, scenario_id)
                 if interval is not None:
                     started.append(interval)
+            # Logs first: their waits are what a stop depends on, and a recorder's ceiling counts
+            # from its spawn, so waiting on it last costs it nothing.
+            for interval in sorted(started, key=lambda iv: iv.kind in ("video", "webcam")):
+                interval.confirm_start()
         except BaseException:
             # No caller holds `started` yet, so a later starter raising would leave the earlier
             # recordings running on the device.
@@ -211,6 +222,11 @@ class FileSink:
                 except Exception:  # noqa: BLE001  # every started capture is stopped before the original error re-raises
                     _logger.warning("could not stop %s capture", interval.kind, exc_info=True)
             raise
+        self._report_missed_starts(started)
+        return started
+
+    def _report_missed_starts(self, started: list[intervals.Interval]) -> None:
+        """Tell the lease which captures never reported that they began."""
         # A recording that was asked to confirm its start and never did says the device's capture
         # pipeline is not producing — the earliest symptom of the wedge whose recovery rung the crash
         # retry picks from it (BE-0354). Reported once per scenario, after every kind has started.
@@ -220,7 +236,10 @@ class FileSink:
             iv.kind == "video" and iv.start_confirmed is False for iv in started
         ):
             self.on_video_start_stall()
-        return started
+        if self.on_log_start_miss is not None:
+            for interval in started:
+                if interval.kind in ("deviceLog", "appTrace") and interval.start_confirmed is False:
+                    self.on_log_start_miss(interval.kind)
 
     def _start_interval(self, kind: str, scenario_id: str) -> intervals.Interval | None:
         """Start one recording on whichever lane owns `kind`, or None for a kind none records."""
@@ -281,10 +300,16 @@ class FileSink:
         """Start one simctl interval capture (iOS), or None for a kind this lane does not record."""
         assert self.udid is not None
         if kind == "video":
-            return intervals.start_video(self.udid, target, confirm_started=True)
+            return intervals.start_video(
+                self.udid, target, confirm_started=True, defer_confirmation=True
+            )
         if kind == "deviceLog":
             return intervals.start_device_log(
-                self.udid, target, self.log_predicate, level=self.log_level
+                self.udid,
+                target,
+                self.log_predicate,
+                level=self.log_level,
+                defer_confirmation=True,
             )
         if kind == "appTrace" and self.log_subsystem:
             return intervals.start_app_trace(
@@ -292,6 +317,7 @@ class FileSink:
                 target,
                 self._writer.reserve(f"{scenario_id}/appTrace.json"),
                 self.log_subsystem,
+                defer_confirmation=True,
             )
         return None
 
@@ -302,21 +328,23 @@ class FileSink:
 
         Artifact names are relative to the run dir so the HTML report (written there)
         can link/embed them directly. Each finalized file crosses redaction here — the loop
-        `start_scenario_intervals`' reservation left open (BE-0331).
+        `start_scenario_intervals`' reservation left open (BE-0331). The captures are stopped
+        together (BE-0586).
         """
         out: list[Artifact] = []
-        for interval in started:
-            try:
-                path = interval.stop()
-            except (subprocess.CalledProcessError, OSError) as exc:
+        for interval, result in intervals.stop_together(started):
+            if isinstance(result, Exception):
                 # An I/O failure while finalizing (e.g. the adb `screenrecord` pull raising when the
                 # device vanished) drops just this artifact rather than aborting the loop — which
                 # would orphan the intervals started after it — and does not fail an otherwise-passing
                 # scenario over evidence I/O. The gap is disclosed loudly (warning), never a phantom
                 # artifact with no file behind it. Narrow on purpose: a genuine bug in a stop()/
                 # transform (e.g. AttributeError) still surfaces rather than being swallowed here.
-                _logger.warning("dropping %s evidence: capture stop failed: %s", interval.kind, exc)
+                _logger.warning(
+                    "dropping %s evidence: capture stop failed: %s", interval.kind, result
+                )
                 continue
+            path = result
             if interval.kind == "webcam" and (not path.is_file() or path.stat().st_size == 0):
                 # ffmpeg exited before it wrote a frame (the camera was taken or unplugged): no
                 # artifact, so the result discloses a skipped capture and no empty player ships.

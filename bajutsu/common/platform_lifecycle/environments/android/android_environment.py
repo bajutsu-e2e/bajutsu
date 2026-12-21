@@ -22,6 +22,7 @@ from bajutsu.common.evidence.network import Collector
 from bajutsu.common.orchestrator import DeviceControl, RelaunchFn
 from bajutsu.common.platform_lifecycle import readiness
 from bajutsu.common.platform_lifecycle.device_control import android_device_control
+from bajutsu.common.platform_lifecycle.prestart import Prestart
 from bajutsu.common.platform_lifecycle.protocols import CollectorHost, ProvisionProfile
 from bajutsu.common.platform_lifecycle.webview_source import NO_WEBVIEW_SOURCE, WebViewSource
 from bajutsu.common.scenario import Relaunch, Scenario
@@ -553,6 +554,9 @@ class AndroidEnvironment:
         # the running interval (`_prestart_video` / `prestarted_intervals`) instead of the driver's
         # on-demand `driver_interval("video")`. The pool reads this to wire `record_video_dir` in.
         return True
+
+    def request_prestart(self, request: Prestart) -> None:
+        """Ignored: only the XCUITest Simulator's warm path prestarts on request (BE-0586)."""
 
     def prestarted_intervals(self) -> list[intervals.Interval]:
         """Interval captures begun during `start()`, before the app launched, for the sink to adopt.

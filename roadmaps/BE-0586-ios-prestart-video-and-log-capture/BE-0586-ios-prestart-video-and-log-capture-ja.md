@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0586](BE-0586-ios-prestart-video-and-log-capture-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0586%22) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md), [BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result-ja.md) |
@@ -154,15 +154,20 @@ XCUITest のウォームな再開は、Simulator を整え、古いアプリを�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 単位 1：境界の計測。
-- [ ] 単位 2：2段階の開始。
-- [ ] 単位 3：ウォームな経路での事前開始。
-- [ ] 単位 4：設定のキー。
+- [x] 単位 1：境界の計測。
+- [x] 単位 2：2段階の開始。
+- [x] 単位 3：ウォームな経路での事前開始。
+- [x] 単位 4：設定のキー。
 - [ ] 単位 5：順序とデフォルト。
-- [ ] 単位 6：取りこぼしの開示。
-- [ ] 単位 7：ドキュメント。
+- [x] 単位 6：取りこぼしの開示。
+- [x] 単位 7：ドキュメント。
 
-ログ：2026-12-15、showcase スイートのシナリオ速度の調査を受けて提案しました。
+ログ：
+
+- 2026-12-15：showcase スイートのシナリオ速度の調査を受けて提案しました。
+- 2026-12-21：単位 1〜4、6、7 を実装しました。単位 5 は未完了です。ログを先に確認する順序、開始と停止の
+  重ね合わせ、`lsof` の一括化は入りましたが、ログストリームの最初の出力を確かめる Simulator での
+  スパイクはまだ実行していません。短縮できた時間もまだ計測していません。
 
 ## 参考
 

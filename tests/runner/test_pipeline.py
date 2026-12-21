@@ -3131,6 +3131,28 @@ def test_no_note_without_both_a_red_result_and_a_stall(ok: bool, stalled: bool) 
     assert result.device_notes == []
 
 
+def test_a_red_result_names_a_log_stream_that_wrote_nothing() -> None:
+    def lease(eff: Effective, scenario: Scenario) -> Lease:
+        return Lease(
+            driver=_fake_driver(),
+            sink=NullSink(),
+            relaunch=None,
+            control=None,
+            collector=None,
+            release=lambda: None,
+            missed_log_starts=lambda: ["deviceLog"],
+        )
+
+    note = (
+        "the deviceLog log stream wrote nothing when it started; its log may miss the opening lines"
+    )
+    for target, ok in (("ok", True), ("missing", False)):
+        scenario = Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": target}}]})
+        result = run_all(_ios_eff(), [scenario], lease, actuator="xcuitest")[0]
+        assert result.ok is ok
+        assert result.device_notes == ([] if ok else [note])
+
+
 @pytest.mark.parametrize("crash", [False, True], ids=["red-step", "retries-exhausted"])
 def test_the_stall_note_leaves_the_verdict_byte_identical(crash: bool) -> None:
     with_note = _stall_run(ok=False, stalled=True, crash=crash)

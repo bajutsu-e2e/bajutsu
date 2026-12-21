@@ -61,6 +61,26 @@ The config default is `capture: [screenshot.after, elements, actionLog]` ([`evid
 
 `evidence.collectNetwork` defaults to `true` ([`evidence.py`](../../bajutsu/common/config/schema/evidence.py)). The run flag `--no-network` turns collection off, and `--network` turns it on ([`cli.py`](../../bajutsu/run/cli.py)).
 
+## Record the app launch on iOS
+
+By default, an iOS Simulator records from scenario start, after the app launches. List a kind under `evidence.prestart` to start it before the launch. The video and the device log then hold the app's startup. Their start waits also overlap the launch.
+
+```yaml
+targets:
+  shop-ios:
+    evidence:
+      prestart: [video, deviceLog]
+```
+
+1. The scenario or `defaults.evidence.capture` must request the kind. A kind that a later step alone requests starts at scenario start.
+2. It applies when the run reuses a warm runner. A cold runner start records from scenario start.
+3. The video player opens on the launch. A step's seek offset still lands on that step.
+4. The first frames and log lines can show the home screen or the previous scenario's last screen.
+
+The loader refuses the key on Android and web, which record video before launch without it. A physical device or a live connection also refuses it. The target can ignore `prestart` there ([`settings_support.py`](../../bajutsu/common/capability/settings_support.py)).
+
+Every scenario's interval captures start together and stop together. A log stream that writes nothing at its start adds a note to a result that did not pass.
+
 ## Record a webcam
 
 A scenario that drives equipment through `http` steps can keep footage of that equipment. `webcam` records one camera plugged into the Mac for the whole scenario. It runs `ffmpeg` ([`_webcam.py`](../../bajutsu/common/evidence/intervals/_webcam.py)). The camera supplies evidence. Assertions decide pass or fail.

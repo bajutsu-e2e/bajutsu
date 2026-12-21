@@ -204,8 +204,16 @@ STALLED_VIDEO_NOTE = (
 )
 
 
+# BE-0586: the log twin of the note above, for a stream that wrote nothing before its start gave up.
+_MISSED_LOG_NOTE = (
+    "the {kind} log stream wrote nothing when it started; its log may miss the opening lines"
+)
+
+
 def _stall_notes(lz: Lease) -> list[str]:
-    return [STALLED_VIDEO_NOTE] if lz.video_start_stalled() else []
+    notes = [STALLED_VIDEO_NOTE] if lz.video_start_stalled() else []
+    notes += [_MISSED_LOG_NOTE.format(kind=kind) for kind in lz.missed_log_starts()]
+    return notes
 
 
 def _with_stall_notes(result: RunResult, lz: Lease) -> RunResult:

@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0586](BE-0586-ios-prestart-video-and-log-capture.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0586%22) |
 | Topic | Platform support |
 | Related | [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md), [BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result.md) |
@@ -154,17 +154,20 @@ The other findings of the same investigation stay in their own issues: [#3091](h
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — Boundary timing.
-- [ ] Unit 2 — Two-phase start.
-- [ ] Unit 3 — Prestart on the warm path.
-- [ ] Unit 4 — Config key.
+- [x] Unit 1 — Boundary timing.
+- [x] Unit 2 — Two-phase start.
+- [x] Unit 3 — Prestart on the warm path.
+- [x] Unit 4 — Config key.
 - [ ] Unit 5 — Ordering and defaults.
-- [ ] Unit 6 — Miss disclosure.
-- [ ] Unit 7 — Documentation.
+- [x] Unit 6 — Miss disclosure.
+- [x] Unit 7 — Documentation.
 
 Log:
 
 - 2026-12-15: Proposed after a scenario-speed investigation of the showcase suite.
+- 2026-12-21: Units 1–4, 6 and 7 landed. Unit 5 stays open: the log-first ordering, the overlapped
+  starts and stops, and the batched `lsof` are in, but the Simulator spike on the log stream's first
+  output has not run. No saving is measured yet.
 
 ## References
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import Effective
 from bajutsu.common.config.preconditions import ResolvedPreconditions
-from bajutsu.common.drivers import base
+from bajutsu.common.drivers import base, tracing
 from bajutsu.common.evidence.network import TransitionSource, _no_transitions
 
 # Readiness polling lives with the platform lifecycle now (BE-0009 Phase 0); re-exported here so
@@ -95,18 +95,20 @@ def launch_driver(
     # masking the original launch error.
     driver: base.Driver | None = None
     try:
-        driver = env.start(
-            eff,
-            pre,
-            extra_env=extra_env,
-            record_video_dir=record_video_dir,
-            permissions=permissions,
-        )
-        readiness = (
-            ReadinessResult(True, "skipped", 0.0)
-            if skip_readiness
-            else await_ready(driver, ready_sel=eff.start_when, transitions=transitions)
-        )
+        with tracing.timed("lease.start"):
+            driver = env.start(
+                eff,
+                pre,
+                extra_env=extra_env,
+                record_video_dir=record_video_dir,
+                permissions=permissions,
+            )
+        with tracing.timed("lease.ready"):
+            readiness = (
+                ReadinessResult(True, "skipped", 0.0)
+                if skip_readiness
+                else await_ready(driver, ready_sel=eff.start_when, transitions=transitions)
+            )
     except BaseException:
         if driver is not None:
             started = driver
