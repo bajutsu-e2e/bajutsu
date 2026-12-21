@@ -2097,21 +2097,55 @@ def test_query_skips_an_unrendered_iframe() -> None:
     assert drv.query() == []
 
 
-def test_query_skips_a_frame_that_detaches_mid_snapshot(monkeypatch: pytest.MonkeyPatch) -> None:
+def _detaching_frame(
+    monkeypatch: pytest.MonkeyPatch, failures: int
+) -> tuple[_FakeChildFrame, list[int]]:
     class _PwError(Exception):
         pass
 
     monkeypatch.setattr(
         sys.modules["bajutsu.common.drivers.playwright._functions"], "_PW_ERRORS", (_PwError,)
     )
+    calls = [0]
 
     class _DetachedFrame(_FakeChildFrame):
         def frame_element(self) -> _FakeIframeHost:
-            raise _PwError("Frame was detached")
+            calls[0] += 1
+            if calls[0] <= failures:
+                raise _PwError("Frame was detached")
+            return super().frame_element()
 
-    detached = _DetachedFrame([_rec(identifier="x", frame=[0, 0, 10, 10])], _FakeIframeHost(None))
-    drv, _ = _framed_driver([_rec(identifier="outer", frame=[0, 0, 10, 10])], [detached])
-    assert [el["identifier"] for el in drv.query()] == ["outer"]
+    frame = _DetachedFrame(
+        [_rec(identifier="x", frame=[0, 0, 10, 10])], _FakeIframeHost([0, 0, 50, 50])
+    )
+    return frame, calls
+
+
+def test_query_rereads_a_frame_that_detaches_mid_snapshot(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame, calls = _detaching_frame(monkeypatch, failures=1)
+    drv, _ = _framed_driver([_rec(identifier="outer", frame=[0, 0, 10, 10])], [frame])
+    assert sorted(str(el["identifier"]) for el in drv.query()) == ["outer", "x"]
+    assert calls[0] == 2
+
+
+def test_query_fails_when_a_frame_never_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Returning the snapshot without the frame would let `not exists` pass on an unread iframe.
+    frame, _ = _detaching_frame(monkeypatch, failures=99)
+    drv, _ = _framed_driver([_rec(identifier="outer", frame=[0, 0, 10, 10])], [frame])
+    from bajutsu.common.backend_cli import simctl
+
+    with pytest.raises(simctl.DeviceError, match="iframe detached or navigated"):
+        drv.query()
+
+
+def test_iframe_records_without_a_skip_callback_drops_a_detached_frame(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bajutsu.common.drivers.playwright._functions import _iframe_records
+
+    frame, _ = _detaching_frame(monkeypatch, failures=99)
+    _, page = _framed_driver([], [frame])
+    assert _iframe_records(page) == []
 
 
 def test_tap_on_an_iframe_element_checks_the_hit_inside_its_frame() -> None:

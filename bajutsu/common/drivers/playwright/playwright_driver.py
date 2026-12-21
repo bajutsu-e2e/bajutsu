@@ -7,6 +7,7 @@ import json
 import shutil
 import time
 from collections.abc import Callable, Sequence
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urljoin
@@ -725,7 +726,24 @@ class PlaywrightDriver:
         main: list[tuple[base.Element, _FrameScope | None]] = [
             (el, None) for el in parse_dom(records)
         ]
-        return main + list(_iframe_elements(self._page, self._id_attributes, on_skip, tagged))
+        if on_skip is not None:
+            return main + list(_iframe_elements(self._page, self._id_attributes, on_skip, tagged))
+        # A frame left unread would let a negated `exists` or a wait-for-gone pass on a read that
+        # never happened, so the snapshot is re-read until every frame reads or the attempts run out.
+        for attempt in range(_QUERY_ATTEMPTS):
+            skipped: list[None] = []
+            frames = list(
+                _iframe_elements(
+                    self._page, self._id_attributes, partial(skipped.append, None), tagged
+                )
+            )
+            if not skipped:
+                return main + frames
+            if attempt < _QUERY_ATTEMPTS - 1:
+                self._await_document()
+        raise simctl.DeviceError(
+            "web browser fault: an iframe detached or navigated while the tree was read"
+        )
 
     @_wedge_guard
     def query_css(self, css: Sequence[str]) -> list[list[base.Element] | base.SelectorError]:
