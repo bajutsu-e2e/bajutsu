@@ -57,7 +57,11 @@ def _lane_text() -> str:
         for p in ROOT.glob(pattern)
         if p.is_file()
     ]
-    return "\n".join(chunks)
+    # A file named in prose runs nowhere: workflow headers name test files to explain them, so
+    # drop comment lines and match only against what a lane actually invokes.
+    return "\n".join(
+        line for chunk in chunks for line in chunk.splitlines() if not line.lstrip().startswith("#")
+    )
 
 
 def test_every_marker_gated_file_is_run_by_a_lane() -> None:

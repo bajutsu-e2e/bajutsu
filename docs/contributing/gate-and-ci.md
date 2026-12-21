@@ -49,7 +49,7 @@ Steps outside `make check`:
 
 ## Marker-gated tests need a lane
 
-The default gate deselects the `web`, `ondevice`, `live`, `postgres` and `mcp_wire` markers. A file carrying one runs where a workflow or Makefile lists it. [`tests/test_marker_lanes.py`](../../tests/test_marker_lanes.py) fails when no lane lists such a file. Add the file to the matching lane. Or add it to the test's `MANUAL_ONLY` list with the reason it stays manual.
+The default gate deselects some markers (see [Tests](../internals/architecture.md#tests)). A file carrying one runs where a workflow or Makefile names it, and nowhere else. [`tests/test_marker_lanes.py`](../../tests/test_marker_lanes.py) fails when no lane names such a file. Add the file to the matching lane. Or add it to that test's `MANUAL_ONLY` list with the reason it stays manual.
 
 ## Never push red
 
