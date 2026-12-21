@@ -151,8 +151,8 @@ class TraceContext:
 
 
 # Ambient, not threaded as a parameter (see module docstring). Each `run_one` call sets its own
-# context and resets it in a `finally`, so a worker thread reused by `ThreadPoolExecutor.map` across
-# scenarios never sees a stale value — the set/reset pair, not thread identity, scopes it.
+# context and resets it in a `finally`, so a worker thread the pipeline's `ThreadPoolExecutor` reuses
+# across scenarios never sees a stale value — the set/reset pair, not thread identity, scopes it.
 _TRACE: ContextVar[TraceContext | None] = ContextVar("bajutsu_driver_trace", default=None)
 
 
