@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import builtins
+import threading
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
@@ -20,8 +22,16 @@ from .runnable import Runnable
 class LocalScenarioScope:
     """Scenario operations confined to a single on-disk scenarios dir — the default for serve."""
 
-    def __init__(self, scenarios_dir: Path) -> None:
+    def __init__(
+        self,
+        scenarios_dir: Path,
+        reserved: set[Path] | None = None,
+        reserve_lock: AbstractContextManager[Any] | None = None,
+    ) -> None:
         self._dir = scenarios_dir
+        # Shared with every scope of the same store (`LocalScenarioStore`): see there for why.
+        self._reserved = reserved if reserved is not None else set()
+        self._reserve_lock = reserve_lock if reserve_lock is not None else threading.Lock()
 
     def list(self) -> builtins.list[dict[str, Any]]:
         return list_scenarios(self._dir)
@@ -62,6 +72,8 @@ class LocalScenarioScope:
 
     def authored(self, name: str) -> Authored:
         self._dir.mkdir(parents=True, exist_ok=True)
-        out = unique_scenario_path(scenario_out_path(self._dir, name))
+        with self._reserve_lock:
+            out = unique_scenario_path(scenario_out_path(self._dir, name), reserved=self._reserved)
+            self._reserved.add(out)
         # The file lands on the local run host directly, so there's nothing to persist afterward.
         return Authored(out=str(out))

@@ -9,8 +9,15 @@ lexicographic-equals-chronological property — so a format change can't silentl
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from unittest import mock
 
-from bajutsu.common.run_meta.id import RUN_ID_FORMAT, new_run_id, parse_run_id_timestamp
+from bajutsu.common.run_meta.id import (
+    RUN_ID_FORMAT,
+    new_run_id,
+    parse_run_id_timestamp,
+    reserve_run_id,
+)
 
 
 def test_format_constant_is_the_pinned_shape() -> None:
@@ -52,3 +59,33 @@ def test_prefixed_and_non_timestamp_ids_do_not_parse() -> None:
     assert parse_run_id_timestamp(new_run_id("audit-")) is None
     assert parse_run_id_timestamp("not-a-timestamp") is None
     assert parse_run_id_timestamp("") is None
+
+
+def test_reserve_run_id_gives_same_second_runs_distinct_dirs(tmp_path: Path) -> None:
+    # Two runs minted in one second must not share a directory (they would overwrite each
+    # other's manifest and evidence); the second keeps the timestamp prefix plus a counter.
+    with mock.patch("bajutsu.common.run_meta.id.new_run_id", return_value="20260613-153045"):
+        first = reserve_run_id(tmp_path)
+        second = reserve_run_id(tmp_path)
+        third = reserve_run_id(tmp_path)
+    assert [first, second, third] == ["20260613-153045", "20260613-153045-02", "20260613-153045-03"]
+    for run_id in (first, second, third):
+        assert (tmp_path / run_id).stat().st_mode & 0o777 == 0o700
+    assert parse_run_id_timestamp(second) == datetime(2026, 6, 13, 15, 30, 45, tzinfo=UTC)
+
+
+def test_reserve_run_id_creates_the_runs_dir(tmp_path: Path) -> None:
+    run_id = reserve_run_id(tmp_path / "nested" / "runs", "audit-")
+    assert run_id.startswith("audit-")
+    assert (tmp_path / "nested" / "runs" / run_id).is_dir()
+
+
+def test_reserve_run_id_follows_a_symlinked_runs_root_and_keeps_its_mode(tmp_path: Path) -> None:
+    real = tmp_path / "bigdisk"
+    real.mkdir(mode=0o755)
+    real.chmod(0o755)
+    link = tmp_path / "runs"
+    link.symlink_to(real, target_is_directory=True)
+    run_id = reserve_run_id(link)
+    assert (real / run_id).stat().st_mode & 0o777 == 0o700
+    assert real.stat().st_mode & 0o777 == 0o755  # the shared root is not tightened

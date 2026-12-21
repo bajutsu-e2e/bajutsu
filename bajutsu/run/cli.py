@@ -103,7 +103,7 @@ from bajutsu.common.report.manifest import (
 from bajutsu.common.run_identity.attestation import attest_in_place
 from bajutsu.common.run_identity.stamp import RunIdentity, read_run_identity
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
-from bajutsu.common.run_meta.id import new_run_id
+from bajutsu.common.run_meta.id import reserve_run_id
 from bajutsu.common.runner import (
     device_pool,
     prepare_run_dir,
@@ -367,7 +367,7 @@ class _RerunRun:
                 eff=eff,
                 scenarios=[],
                 runs_dir=runs_dir,
-                run_id=new_run_id(),
+                run_id=reserve_run_id(runs_dir),
                 secret_values=[],
                 source_name=source_name,
                 description=description,
@@ -4304,7 +4304,7 @@ def run_body(
                 eff=eff,
                 scenarios=all_scenarios,
                 runs_dir=Path(runs_dir),
-                run_id=new_run_id(),
+                run_id=reserve_run_id(runs_dir),
                 secret_values=secret_values,
                 source_name=source_name,
                 description=description,
@@ -4419,7 +4419,7 @@ def run_body(
         # The run id is settled before the hook session, which stamps it into every command's
         # `BAJUTSU_RUN_ID` and names the raw area the commands write their output and logs to.
         # One match counter per run (BE-0539), handed to every site that builds a redactor.
-        run_id, pattern_counter = new_run_id(), PatternCounter()
+        run_id, pattern_counter = reserve_run_id(runs_dir), PatternCounter()
         hook_session, conditions = _hook_session_or_exit(
             {**target_effs, target_name: eff},
             run_id=run_id,
