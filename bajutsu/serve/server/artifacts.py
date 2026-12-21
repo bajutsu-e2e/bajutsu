@@ -86,10 +86,12 @@ class ObjectStorageArtifactStore:
         `LocalArtifactStore._resolve` refuses ``.trash/``: a soft delete removes the run from view,
         not just from the listings. One `exists` per read."""
         run_id, sep, _ = rel.partition("/")
-        return bool(sep) and valid_run_id(run_id) and self._store.exists(self._key_of(run_id))
+        return bool(sep) and self._is_trashed(run_id)
 
-    def _key_of(self, run_id: str) -> str:
-        return f"{self._prefix}{run_id}/{TOMBSTONE}"
+    def _is_trashed(self, run_id: str) -> bool:
+        """Whether a ``<run_id>/.deleted`` tombstone marks *run_id* soft-deleted (BE-0239)."""
+        key = self._tombstone_key(run_id)  # None for an unsafe id: containment stays in `_key`
+        return key is not None and self._store.exists(key)
 
     def get(self, rel: str) -> Artifact | None:
         key = self._readable_key(rel)
@@ -111,14 +113,18 @@ class ObjectStorageArtifactStore:
 
     def exists(self, rel: str) -> bool:
         key = self._readable_key(rel)
-        return key is not None and not self._in_trashed_run(rel) and self._store.exists(key)
+        # The tombstone stays probe-able: `serve.operations.collections` asks this seam whether a
+        # member run is trashed by checking `<run>/.deleted`. `get` and `open_bytes` still refuse it.
+        if key is None or (rel.endswith(f"/{TOMBSTONE}") and rel.count("/") == 1):
+            return key is not None and self._store.exists(key)
+        return not self._in_trashed_run(rel) and self._store.exists(key)
 
     def render_report(self, run_id: str) -> Artifact | None:
         # Served inline rather than redirected: on a signed URL the report's relative links resolve
         # unsigned and are refused, and a worker-written page may not run its scripts. Rendering with
         # the server's template (BE-0068) keeps the page the server's own. None falls back to the
         # redirect to the baked file.
-        if not valid_run_id(run_id) or self._store.exists(self._key_of(run_id)):
+        if not valid_run_id(run_id) or self._is_trashed(run_id):
             return None
         prefix = self._prefix + f"{run_id}/"
         if not all(self._store.exists(prefix + n) for n in ("manifest.json", "scenario.yaml")):
@@ -165,7 +171,7 @@ class ObjectStorageArtifactStore:
         if not valid_run_id(run_id):
             return None
         prefix = self._key(f"{run_id}/")
-        if prefix is None or self._store.exists(self._key_of(run_id)):
+        if prefix is None or self._is_trashed(run_id):
             return None
         # The hold stays behind: an exported run carries no `serve` lifecycle state (BE-0594).
         hold = self._key(f"{run_id}/{RUN_HOLD}")
