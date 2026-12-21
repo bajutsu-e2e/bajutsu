@@ -16,8 +16,13 @@ public final class PhaseLog: @unchecked Sendable {
     private let now: @Sendable () -> UInt64
 
     /// *now* reads a monotonic clock in nanoseconds; injectable for the tests.
-    internal init(now: @escaping @Sendable () -> UInt64 = { DispatchTime.now().uptimeNanoseconds }) {
+    internal init(now: @escaping @Sendable () -> UInt64) {
         self.now = now
+    }
+
+    /// A log on the system's monotonic clock.
+    internal convenience init() {
+        self.init { DispatchTime.now().uptimeNanoseconds }
     }
 
     /// Runs *work*, adding its duration to the phase *name*.
@@ -35,7 +40,7 @@ public final class PhaseLog: @unchecked Sendable {
     /// Runs *work* and hands *report* the phases measured inside it.
     ///
     /// *remainder*, when given, names a phase holding whatever of the whole span no `measure` claimed.
-    internal func collect<T>(into report: PhaseReport?, remainder: String? = nil, _ work: () -> T) -> T {
+    internal func collect<T>(into report: PhaseReport?, remainder: String?, _ work: () -> T) -> T {
         self.lock.lock()
         self.phases = [:]
         self.lock.unlock()

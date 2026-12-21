@@ -35,7 +35,7 @@ internal final class PhaseLogTests: XCTestCase {
         let report = PhaseReport()
         log.measure("stray", noTouch)
 
-        log.collect(into: report, noTouch)
+        log.collect(into: report, remainder: nil, noTouch)
 
         XCTAssertNil(report.headerValue)
     }
@@ -65,13 +65,19 @@ internal final class PhaseLogTests: XCTestCase {
     }
 
     internal func testAPressInsideATouchAddsNoPhaseOfItsOwn() {
-        let ledger = SynthesisLedger(nonce: "n") { _ in }
+        let ledger = SynthesisLedger(nonce: "n") { _ in
+            // The marker lines are not under test.
+        }
         let report = PhaseReport()
 
-        PhaseLog.shared.collect(into: report) {
+        PhaseLog.shared.collect(into: report, remainder: nil) {
             _ = ledger.mark(actuation: false, noTouch)
         }
 
         XCTAssertNil(report.headerValue)
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

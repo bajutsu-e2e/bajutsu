@@ -71,7 +71,7 @@ extension APIHandler {
     ) async -> Operations.screenshot.Output {
         let report: PhaseReport? = PhaseReport.current
         let capture: @Sendable () -> Data? = {
-            PhaseLog.shared.collect(into: report) { self.provider.screenshot() }
+            PhaseLog.shared.collect(into: report, remainder: nil) { self.provider.screenshot() }
         }
         guard let png = await self.caught(Data?.none, capture) else {
             return .internalServerError(
