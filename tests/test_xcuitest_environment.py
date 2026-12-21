@@ -1842,7 +1842,8 @@ def test_warm_resume_reapplies_the_per_scenario_reset(
     # the per-scenario reset ran on the warm path, before the app relaunch:
     assert "install" in verbs  # app reinstalled (reinstall=clean → uninstall + install)
     assert "privacy" in verbs  # the camera permission was granted via `simctl privacy`
-    assert "terminate" in verbs and "launch" in verbs  # the app was restarted
+    assert "uninstall" in verbs and "launch" in verbs  # the app was restarted
+    assert "terminate" not in verbs  # the uninstall already killed it (#3092)
     assert "openurl" in verbs  # the deeplink was opened
 
 

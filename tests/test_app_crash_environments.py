@@ -601,6 +601,27 @@ def test_resume_warm_stamps_the_launch_marker_before_launching_the_app(
     assert seen[0] is not None and seen[0] > 1000.0
 
 
+@pytest.mark.parametrize(("reinstall", "terminated"), [("clean", 0), ("overwrite", 1)])
+def test_resume_warm_terminates_only_when_the_reinstall_did_not_uninstall(
+    monkeypatch: pytest.MonkeyPatch, reinstall: str, terminated: int
+) -> None:
+    # `reinstall: clean` uninstalls the app, so a second terminate is wasted work on every warm
+    # boundary (#3092); other policies leave it running and still need the terminate.
+    from bajutsu.common.backend_cli import simctl
+
+    env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID)
+    env._prepare_simulator = lambda *a, **kw: None  # type: ignore[method-assign]
+    env._launch_params = lambda *a, **kw: ({}, [])  # type: ignore[method-assign]
+    calls: list[str] = []
+    monkeypatch.setattr(simctl.Env, "terminate", lambda self, b: calls.append(b))
+    monkeypatch.setattr(simctl.Env, "launch", lambda self, *a, **k: None)
+
+    pre = ResolvedPreconditions(reinstall=reinstall)  # type: ignore[arg-type]
+    env._resume_warm(_ios_eff(None), pre, None, None, FakeDriver([]))
+
+    assert len(calls) == terminated
+
+
 # --- Android: the launch marker and the two capture layers -----------------------------------------
 
 

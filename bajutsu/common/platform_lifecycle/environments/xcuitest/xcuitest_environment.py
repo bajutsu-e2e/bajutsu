@@ -1223,7 +1223,11 @@ class XcuitestEnvironment(_DeviceEnvironment):
         launch_env, launch_args = self._launch_params(eff, pre, extra_env)
         e = simctl.Env(self._udid, run=self._run)
         try:
-            e.terminate(ios.bundle_id)
+            # `reinstall: clean` just uninstalled the app, which already killed it, so a terminate
+            # here has nothing to stop; `launch` passes --terminate-running-process for anything
+            # that relaunched it since (#3092).
+            if pre.reinstall != "clean":
+                e.terminate(ios.bundle_id)
             if _can_rotate(eff):
                 self._reset_orientation(driver)
             # The cross-lease warm-reuse launch (BE-0291), and the fourth site this marker is stamped
