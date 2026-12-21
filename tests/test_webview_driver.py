@@ -237,3 +237,21 @@ def test_scroll_to_before_tap() -> None:
     assert bridge.scrolled[0] == ("wv", "below-fold")
     # The tap lands on the post-scroll frame center, not the stale pre-scroll one.
     assert bridge.tapped == [("wv", (60.0, 420.0))]
+    # And the record names the frame that point came from, not the one resolved before the scroll.
+    scroll, tap = driver.drain_actuations().records
+    assert scroll.gesture == "scroll"
+    assert tap.points == ((60.0, 420.0),)
+    assert tap.frame == (10.0, 400.0, 100.0, 40.0)
+
+
+def test_tap_fails_when_scroll_rebinds_selector() -> None:
+    class _Rebind(FakeBridge):
+        def scroll_to(self, webview_id: str, element_id: str) -> None:
+            super().scroll_to(webview_id, element_id)
+            self._elements = [{**_el("row-b"), "label": "row"}]
+
+    bridge = _Rebind([{**_el("row-a"), "label": "row"}])
+    driver = WebContextDriver(bridge=bridge, webview_id="wv")
+    with pytest.raises(base.ElementNotFound, match="row-b"):
+        driver.tap({"label": "row"})
+    assert bridge.tapped == []

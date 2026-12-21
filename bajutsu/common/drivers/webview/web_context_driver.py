@@ -99,6 +99,13 @@ class WebContextDriver:
             # Frames are viewport-relative, so the scroll just made `el["frame"]` stale: re-resolve
             # to tap where the element is now, not where it was.
             el = resolve_unique(self.query(), sel)
+            if el.get("identifier") != eid:
+                # An `index` selector can bind another node once the scroll changes the candidate
+                # set; tapping it would actuate on an element nothing scrolled into view.
+                raise ElementNotFound(
+                    f"web: {sel} resolved to {el.get('identifier')!r} after scrolling {eid!r} into"
+                    " view; the page changed under the scroll"
+                )
         x, y, w, h = el["frame"]
         point = (x + w / 2, y + h / 2)
         self._log_point("tap", point, el)
