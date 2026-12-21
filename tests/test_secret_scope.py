@@ -144,3 +144,5 @@ def test_unbound_records_and_notices_name_each_source_once() -> None:
     assert notice.startswith("secrets left unbound: A, B: ") and "uploaded source" in notice
     assert unbound_notices("garbage") == [] and unbound_notices(["garbage"]) == []
     assert unbound_notices([{"name": "A"}, {"source": "uploaded"}]) == []
+    # One notice per source: a second source adds a second notice.
+    assert len(unbound_notices([*records, {"name": "C", "source": "remote"}])) == 2

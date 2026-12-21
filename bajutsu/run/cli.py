@@ -777,11 +777,13 @@ def _scoped_secrets(
     """
     execution = worker.command_execution
     declared = [n for eff in effs for n in eff.secrets]
-    withheld = secret_scope.withheld_names(declared, source, execution)
-    if withheld:
-        typer.echo(f"note: secrets left unbound: {secret_scope.refusal(withheld, source)}")
+    records = secret_scope.unbound_records(
+        secret_scope.withheld_names(declared, source, execution), source
+    )
+    for notice in secret_scope.unbound_notices(records):
+        typer.echo(f"note: {notice}")
     bindings, values = _resolve_secrets(effs, secret_scope.config_named_env(source, execution))
-    return bindings, values, secret_scope.unbound_records(withheld, source)
+    return bindings, values, records
 
 
 def _ref_root(eff: Effective, scenario: Sequence[str], files: Sequence[Path]) -> Path:
