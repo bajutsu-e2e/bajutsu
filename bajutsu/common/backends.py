@@ -469,12 +469,15 @@ def capabilities_for_route(route: str) -> frozenset[str]:
 
     The routes are the columns of the settings table (`settings_support.Route`). serve's dispatch
     reads this to advertise what a worker's routes can run before any target is resolved.
-    `capabilities_for_run` narrows a target to the same sets, with two exceptions that need the
+    `capabilities_for_run` narrows a target to the same sets, with three exceptions that need the
     target's config a route does not carry: a web target with a device preset drops
-    `viewportResize` (BE-0528), a web target on a browser kind outside `PlaywrightDriver.MULTI_TOUCH_KINDS` drops `multiTouch`, and a web target on a browser kind outside
-    `PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS` drops `fullPageScreenshot` (BE-0536). Such a job still routes to a web worker, whose run preflight refuses the step or
-    assertion before the scenario starts. The route still advertises `fullPageScreenshot`, so a `chrome`
-    or `edge` job, or any kind before the Capture unit lands, reaches a worker and is refused there.
+    `viewportResize` (BE-0528), a web target on a browser kind outside
+    `PlaywrightDriver.MULTI_TOUCH_KINDS` drops `multiTouch`, and a web target on a browser kind outside
+    `PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS` drops `fullPageScreenshot` (BE-0536). Such a job
+    still routes to a web worker, whose run preflight refuses the step or assertion before the scenario
+    starts. The route still advertises both tokens, so a `webkit` or `firefox` `pinch` job, a `chrome`
+    or `edge` full-page job, or any kind before the Capture unit lands, reaches a worker and is refused
+    there.
 
     Raises:
         ValueError: *route* is not a known route.
