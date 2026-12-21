@@ -1891,6 +1891,35 @@ def test_sendevent_scales_against_the_display_not_the_tree_extent(tree_h: int) -
     assert "sendevent /dev/input/event1 3 54 2048" in calls[0][4]  # y=150 on the 2400 display
 
 
+def test_sendevent_ignores_a_viewport_cached_while_rotated() -> None:
+    # An app that turns the display itself never drops the cached viewport, which has the rotation
+    # swap baked in; the raw touch axes stay natural, so a double tap back at rotation 0 must still
+    # scale against the unswapped 1080x2400, not the stale (2400, 1080).
+    rotation = ["mCurrentRotation=ROTATION_90\n"]
+    calls: list[list[str]] = []
+
+    def run(args: list[str]) -> str:
+        if "dump" in args:
+            return FIXTURE
+        if args[-2:] == ["id", "-u"]:
+            return "0\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
+        if "displays" in args:
+            return UNTURNED_DUMP.replace("mCurrentRotation=ROTATION_0\n", rotation[0])
+        if "getevent" in args:
+            return GETEVENT_LP
+        calls.append(args)
+        return ""
+
+    driver = AdbDriver("U", run=run)
+    assert driver.viewport() == (2400.0, 1080.0)  # cached while rotated
+    rotation[0] = "mCurrentRotation=ROTATION_0\n"
+    driver.double_tap({"id": "stable_refresh"})
+    assert "sendevent /dev/input/event1 3 53 3034" in calls[0][4]
+    assert "sendevent /dev/input/event1 3 54 2048" in calls[0][4]
+
+
 def test_double_tap_falls_back_to_input_tap_when_not_root() -> None:
     # Without root, `/dev/input` is not writable, so a non-rooted device keeps the `input tap ; input
     # tap` behaviour (BE-0210) — the sendevent path never regresses it. Both taps in one round-trip.
