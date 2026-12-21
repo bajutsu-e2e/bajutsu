@@ -37,7 +37,16 @@ internal final class BajutsuCollectorURLTests: XCTestCase {
     internal func testTheLoopbackGuardHoldsEvenForAnUnrepairedURL() throws {
         // Defence in depth: the repair above is the fix, this is the backstop. A hostless loopback
         // URL must still be refused, or a future forwarding quirk re-opens the same loop.
-        for raw in ["http:/127.0.0.1:51168", "http://127.0.0.1:51168", "http:/localhost:9/report"] {
+        let loopbacks: [String] = [
+            "http:/127.0.0.1:51168",
+            "http://127.0.0.1:51168",
+            "http:/localhost:9/report",
+            "http:/localhost",
+            "http:/[::1]:9/report",
+            "http://[::1]:9/report",
+            "https://localhost/status",
+        ]
+        for raw in loopbacks {
             let request: URLRequest = .init(url: try XCTUnwrap(URL(string: raw)))
             XCTAssertFalse(
                 BajutsuURLProtocol.canInit(with: request),
@@ -49,6 +58,22 @@ internal final class BajutsuCollectorURLTests: XCTestCase {
     internal func testAnOrdinaryRequestIsStillIntercepted() throws {
         let request: URLRequest = .init(url: try XCTUnwrap(URL(string: "https://example.com/api")))
         XCTAssertTrue(BajutsuURLProtocol.canInit(with: request))
+    }
+
+    internal func testALoopbackNameOutsideTheAuthorityIsStillIntercepted() throws {
+        let remotes: [String] = [
+            "https://api.example.com/proxy/localhost/status",
+            "https://api.example.com/v1/hosts/127.0.0.1:8080",
+            "https://api.example.com/x?next=http://localhost:1/",
+            "https://localhost.example.com/api",
+        ]
+        for raw in remotes {
+            let request: URLRequest = .init(url: try XCTUnwrap(URL(string: raw)))
+            XCTAssertTrue(
+                BajutsuURLProtocol.canInit(with: request),
+                "must intercept \(raw)"
+            )
+        }
     }
 
     // MARK: - a real device's candidate collectors

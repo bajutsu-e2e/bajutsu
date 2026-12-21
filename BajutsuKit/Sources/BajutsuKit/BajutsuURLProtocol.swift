@@ -32,14 +32,8 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
         guard let url = request.url else {
             return false
         }
-        // Never intercept the loopback (the collector + any local stub server). Matched on the whole
-        // URL, not on `host` alone: a URL whose authority did not survive being forwarded parses with
-        // a nil host, and a guard that reads only `host` waves it through — which is exactly how the
-        // collector's own POSTs came to be intercepted and re-reported in an amplifying loop. The
-        // string test costs nothing and holds whether or not the URL parsed the way it should have.
-        let text: String = url.absoluteString
-        for loopback in ["127.0.0.1", "localhost", "[::1]"]
-        where url.host == loopback || text.contains("/\(loopback):") || text.contains("/\(loopback)/") {
+        // Never intercept the loopback (the collector + any local stub server).
+        if isLoopback(url) {
             return false
         }
         // A real device reports to the collector on a host address, not the loopback, so the
@@ -52,6 +46,25 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
             return false
         }
         return (url.scheme == "http" || url.scheme == "https")
+    }
+
+    // Reads the authority alone: a loopback name in a remote URL's path or query says nothing about
+    // where the request goes. `host` is not enough by itself, since a URL whose authority did not
+    // survive being forwarded (`http:/127.0.0.1:1`) parses with a nil host, and waving that through
+    // is how the collector's own POSTs came to be intercepted and re-reported in an amplifying loop.
+    private static func isLoopback(_ url: URL) -> Bool {
+        // Three spellings of `::1`: `URL.host` drops the brackets of an IPv6 literal, and in a URL
+        // with no authority they sit in the path, where newer Foundation versions percent-encode them.
+        let loopbacks: [String] = ["127.0.0.1", "localhost", "::1", "[::1]", "%5B::1%5D"]
+        if let host: String = url.host {
+            return loopbacks.contains(host)
+        }
+        let authority: Substring = url.absoluteString
+            .drop { $0 != ":" }
+            .dropFirst()
+            .drop { $0 == "/" }
+            .prefix { !"/?#".contains($0) }
+        return loopbacks.contains { authority == $0 || authority.hasPrefix("\($0):") }
     }
 
     override internal static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
