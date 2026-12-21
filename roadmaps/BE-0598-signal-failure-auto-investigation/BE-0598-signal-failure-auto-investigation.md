@@ -204,7 +204,7 @@ Three jobs share the work:
 
 | Job | Does | Holds |
 |---|---|---|
-| Author | Runs the model and saves the patch | The provider credential |
+| `author` | Runs the model and saves the patch | The provider credential |
 | Check | Applies the patch and runs `make check` | Only a read token |
 | Publish | Opens the Draft pull request | The automation App's token |
 
