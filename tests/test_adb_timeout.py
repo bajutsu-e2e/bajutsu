@@ -87,3 +87,23 @@ def test_background_screenshot_join_does_not_block_forever(
             join()
     finally:
         release.set()
+
+
+def test_await_front_surfaces_device_timeout_not_element_not_found() -> None:
+    from bajutsu.common.drivers.adb.adb_driver import AdbDriver
+
+    def wedged(args: list[str]) -> str:
+        raise adb.DeviceTimeout("wedged")
+
+    drv = AdbDriver.__new__(AdbDriver)
+    drv.serial = "emulator-5554"
+    drv._run = wedged
+    with pytest.raises(adb.DeviceTimeout):
+        drv._await_front("com.example.app")
+
+
+def test_posture_errors_lets_device_timeout_through() -> None:
+    from bajutsu.common.platform_lifecycle.device_control import _posture_errors
+
+    with pytest.raises(adb.DeviceTimeout), _posture_errors():
+        raise adb.DeviceTimeout("wedged")

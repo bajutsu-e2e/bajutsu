@@ -186,6 +186,8 @@ def _android_push(e: adb.Env, package: str, payload: dict[str, object]) -> None:
     """
     try:
         e.push(package, payload)
+    except adb.DeviceTimeout:
+        raise  # a wedged host is a device fault, not a verdict on this step
     except adb.DeviceError as exc:
         raise base.SelectorError(str(exc)) from None
 
@@ -197,6 +199,8 @@ def _posture_errors() -> Generator[None]:
         yield
     except subprocess.CalledProcessError as exc:
         raise base.UnsupportedAction(f"setPosture: {adb.device_error(exc)}") from exc
+    except adb.DeviceTimeout:
+        raise  # a wedged host is a device fault, not a verdict on this step
     except adb.DeviceError as exc:
         raise base.UnsupportedAction(f"setPosture: {exc}") from exc
 
@@ -285,6 +289,8 @@ class _AndroidPosture:
             return
         try:
             recording = self._e.screen_recording_active()
+        except adb.DeviceTimeout:
+            raise  # a wedged host is a device fault, not a verdict on this step
         except (subprocess.CalledProcessError, adb.DeviceError, OSError) as exc:
             _logger.debug("could not tell whether a recording is running: %s", exc)
             return
@@ -307,6 +313,8 @@ class _AndroidPosture:
             self._record_restore(lambda: _restore_posture(e, start, behavior, on_posed))
         try:
             self._e.set_fold_lock_behavior(adb.FOLD_LOCK_STAY_AWAKE)
+        except adb.DeviceTimeout:
+            raise  # a wedged host is a device fault, not a verdict on this step
         except (subprocess.CalledProcessError, adb.DeviceError) as exc:
             _logger.warning("setPosture: could not change the fold lock setting: %s", exc)
         self._prepared = True

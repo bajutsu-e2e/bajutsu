@@ -2043,6 +2043,8 @@ class AdbDriver(CoordinateTreeDriver):
         """The applied rotation in quarter turns, or None when the dump cannot be read."""
         try:
             return adb.Env(self.serial, run=self._run).display_rotation().rotation
+        except adb.DeviceTimeout:
+            raise  # a wedged host is a device fault, not a verdict on this step
         except adb.DeviceError as exc:
             # A level whose dump this cannot parse keeps the natural size, as before BE-0585: failing
             # here would stop every scroll, including in runs that never rotate.
@@ -2698,6 +2700,8 @@ class AdbDriver(CoordinateTreeDriver):
         for _ in base.deadline_ticks(_APP_FRONT_TIMEOUT, _APP_FRONT_POLL, _APP_FRONT_POLL_MAX):
             try:
                 resumed = adb.resumed_packages(self._run(adb.resumed_activities_cmd(self.serial)))
+            except adb.DeviceTimeout:
+                raise  # a wedged host is a device fault, not a verdict on this step
             except (subprocess.CalledProcessError, OSError, adb.DeviceError) as exc:
                 # One unreadable dump mid-transition is not an answer either way; keep polling, and
                 # name the last fault if the wait runs out.
@@ -3091,6 +3095,8 @@ class AdbDriver(CoordinateTreeDriver):
             return None
         try:
             displays = adb.Env(self.serial, run=self._run).display_devices()
+        except adb.DeviceTimeout:
+            raise  # a wedged host is a device fault, not a verdict on this step
         except (subprocess.CalledProcessError, OSError, adb.DeviceError) as exc:
             logger.debug("listing the displays failed: %s", exc)
             return self._lit_display

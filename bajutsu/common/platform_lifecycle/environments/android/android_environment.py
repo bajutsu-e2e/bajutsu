@@ -737,6 +737,8 @@ class AndroidEnvironment:
         if self._natural_landscape is None:
             try:
                 self._natural_landscape = e.display_rotation().natural_landscape
+            except adb.DeviceTimeout:
+                raise  # a wedged host is a device fault, not a verdict on this step
             except adb.DeviceError as exc:
                 # A level whose dump this cannot read skips the reset: failing here would stop every
                 # scenario, including those that never rotate, while a `setOrientation` step still
@@ -823,6 +825,8 @@ class AndroidEnvironment:
                 )
         except subprocess.CalledProcessError as exc:
             raise adb.device_error(exc) from exc
+        except adb.DeviceTimeout:
+            raise  # a wedged host is a device fault, not a verdict on this step
         except adb.DeviceError as exc:
             # An unreadable dump fails the step that relies on it, like a wait that runs out.
             raise base.UnsupportedAction(f"background: {exc}") from exc
