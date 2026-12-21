@@ -154,7 +154,7 @@ def _unsupported_selector_todo(sel: base.Selector) -> str:
     fields = ", ".join(sorted(sel))
     return (
         f"// TODO: unsupported selector ({fields}) — no faithful XCUITest query "
-        "(`within` and a regex `labelMatches` have none); not generated"
+        "(a `within` scope, a regex `labelMatches`, or a trait with no element-type mapping has none); not generated"
     )
 
 

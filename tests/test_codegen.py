@@ -661,3 +661,10 @@ def test_unsupported_selector_assertions_become_todos_not_vacuous_checks() -> No
     assert "UNSUPPORTED_SELECTOR" not in code
     assert "XCTAssert" not in code
     assert code.count("// TODO: unsupported selector") == 7
+
+
+def test_unmapped_trait_becomes_a_todo_not_a_placeholder_tap() -> None:
+    code = _gen("- name: x\n  steps:\n    - tap: { id: a, traits: [secureTextField] }\n")
+    assert "// TODO: unsupported selector" in code
+    assert "UNSUPPORTED_SELECTOR" not in code
+    assert ".tap()" not in code
