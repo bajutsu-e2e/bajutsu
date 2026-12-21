@@ -1,6 +1,6 @@
 # Real-Postgres CI lane for the serve DB layer (BE-0309). The fast `check` gate in ci.yml runs the
 # serve DB tests against in-memory SQLite alone, so the dialect-specific code — 0010's
-# `dialect.name == "postgresql"` FK branch, the JSONB column variants in models.py, and the FK
+# `dialect.name == "postgresql"` FK branch, the JSONB column variants in `models/_shared.py`, and the FK
 # enforcement SQLite silently skips — has never actually executed against the dialect the hosted
 # deployment targets. The `postgres` job stands up an ephemeral Postgres service container (the
 # standard GitHub Actions pattern) and reruns every `postgres`-marked serve DB test against it
@@ -61,10 +61,10 @@ jobs:
         with:
           filters: |
             serve_db:
-              - 'bajutsu/serve/server/db.py'
-              - 'bajutsu/serve/server/models.py'
+              - 'bajutsu/serve/server/db/**'
+              - 'bajutsu/serve/server/models/**'
               - 'bajutsu/serve/server/migrations/**'
-              - 'bajutsu/serve/server/oauth.py'
+              - 'bajutsu/serve/server/oauth/**'
               - 'tests/conftest.py'
               - 'tests/serve/**'
               - '.github/workflows/serve-db.yml'
@@ -95,6 +95,8 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0

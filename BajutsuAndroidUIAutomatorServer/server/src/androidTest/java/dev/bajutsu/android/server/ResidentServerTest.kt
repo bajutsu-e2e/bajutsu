@@ -442,9 +442,10 @@ class ResidentServerTest {
         // Each injector's boolean return is the only signal that the touch actually reached the
         // screen — `UiDevice.click` and `UiAutomation.injectInputEvent` (via [injectLongPress] and
         // [injectDoubleTap]) both report `false` when the platform rejects the event. Answering
-        // `200 OK` regardless would let a rejected injection reach the host as a landed gesture: no
-        // step re-resolves or degrades, and only the scenario's own later assertion could ever catch
-        // it. A non-200 here surfaces the rejection immediately (see [INJECT_FAILED_STATUS]).
+        // `200 OK` regardless would hand the host a *confirmed* landing: the publish header and the
+        // tree below would be trusted for a gesture that may have stopped partway. A non-200 (see
+        // [INJECT_FAILED_STATUS]) instead tells the host the gesture was refused, so it fails the
+        // step rather than pass it or inject a second touch.
         val injectedAt = SystemClock.uptimeMillis()
         val landed = when (kind) {
             "tap" -> device.click(x, y)
@@ -2197,12 +2198,11 @@ class ResidentServerTest {
         // XCUITest channel does for its own stale handles (BE-0289).
         const val STALE_STATUS = "409 Conflict"
 
-        // The platform rejected the injection outright (`UiDevice.click` /
-        // `UiAutomation.injectInputEvent` returned false) — the gesture never reached the screen, so it
-        // is safe to answer loudly rather than claim `200 OK` on a touch that did not land. The host's
-        // `adb_resident.act` treats any non-{200,404,409} status as `AdbResidentError`, which degrades
-        // this one gesture to the coordinate path without latching the channel — exactly right here,
-        // since nothing was injected and a coordinate retry is not a second touch.
+        // The platform rejected the injection (`UiDevice.click` /
+        // `UiAutomation.injectInputEvent` returned false). That is not proof nothing landed: a double
+        // tap's second tap can be refused after the first landed, a tap or long press can lose its
+        // UP, and an injection timeout can still dispatch afterwards. The host's
+        // `adb_resident.act` raises `AdbGestureRejected` for it and does not re-inject by coordinate.
         const val INJECT_FAILED_STATUS = "500 Internal Server Error"
 
         // `/keys` found input focus on a node that is not editable and injected nothing; the host types
