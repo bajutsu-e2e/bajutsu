@@ -4775,7 +4775,7 @@ def test_a_warm_resume_returns_the_device_to_portrait_where_the_runner_can(
     env.start(eff, ResolvedPreconditions())  # warm
 
     assert len(popen_argvs) == 1
-    assert log[-1:] == (["rotate portrait"] if route else [])
+    assert log == (["rotate portrait"] if route else [])
     assert state["device"] == ("portrait" if route else "landscapeLeft")
 
     # A route that cannot rotate resumes without asking the runner at all.
@@ -4791,7 +4791,7 @@ def test_a_warm_resume_resets_the_orientation_only_after_a_lease_that_could_have
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, rotate: str | None
 ) -> None:
     state: dict[str, Any] = {"device": "portrait", "route": True}
-    _, run, log = _rotating_toolchain(monkeypatch, state)
+    popen_argvs, run, log = _rotating_toolchain(monkeypatch, state)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())  # cold: the runner resets itself
@@ -4808,6 +4808,7 @@ def test_a_warm_resume_resets_the_orientation_only_after_a_lease_that_could_have
 
     env.start(eff, ResolvedPreconditions())  # a second warm resume, nothing rotated since the reset
     assert log == expected
+    assert len(popen_argvs) == 1  # both resumes were warm; a cold respawn resets inside the runner
 
 
 class _FakePosture:
