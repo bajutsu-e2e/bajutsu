@@ -12,7 +12,7 @@ from typing import Any
 
 from bajutsu.run.rerun import snapshot_hashes
 
-from ._functions import RUN
+from ._functions import RUN, protection_of
 
 # `read(run_id, rel)` returns a run file's bytes, or None when the run or file is absent.
 Reader = Callable[[str, str], bytes | None]
@@ -239,6 +239,7 @@ def resolve(doc: Mapping[str, Any], read: Reader) -> dict[str, Any]:
                 missing = not _has_step(manifest, str(m["scenario"]), str(m["step"]))
         out_members.append({**m, "missing": missing})
 
+    protection = protection_of(doc)
     chains = _chains(manifests)
     out_chains = []
     for chain in chains:
@@ -273,6 +274,7 @@ def resolve(doc: Mapping[str, Any], read: Reader) -> dict[str, Any]:
         "slug": doc.get("slug"),
         "title": doc.get("title"),
         "note": doc.get("note", ""),
+        "protection": protection.as_dict() if protection is not None else None,
         "createdAt": doc.get("createdAt"),
         "updatedAt": doc.get("updatedAt"),
         "members": out_members,

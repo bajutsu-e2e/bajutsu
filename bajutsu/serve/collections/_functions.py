@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
+
+from bajutsu.common.run_meta.hold import RunHold
 
 # \Z, not $: $ also matches before a trailing newline, which would admit "abc\n".
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}\Z")
@@ -30,9 +34,20 @@ def new_document(slug: str, title: str, note: str) -> dict[str, Any]:
         "title": title,
         "note": note,
         "members": [],
+        "protection": None,
         "createdAt": stamp,
         "updatedAt": stamp,
     }
+
+
+def protection_of(doc: Mapping[str, Any]) -> RunHold | None:
+    """The protection on collection *doc*, or None.
+
+    Any stored value but null reads as protected: losing the guard on a hand-damaged record would
+    let a purge through (BE-0594).
+    """
+    raw = doc.get("protection")
+    return None if raw is None else RunHold.from_json(json.dumps(raw))
 
 
 def member_id(kind: str, run: str, scenario: str = "", step: str = "") -> str:

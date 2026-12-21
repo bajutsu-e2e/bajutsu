@@ -5,9 +5,9 @@
 // this module renders them and computes no verdict. The server enforces the editor role on each
 // write, so hiding a control here is a convenience and not the check.
 import {$, esc, getJSON, isFetchError, FETCH_ERROR, switchOrg, activeOrg, orgChoices,
-  canEdit, hook, registerHooks} from './serve.core.mjs';
+  canEdit, canRelease, lockBadge, askReason, releaseWarning, hook, registerHooks} from './serve.core.mjs';
 import {collectionQuery, collectionUrl, shareQuery} from './serve.share.mjs';
-import {filterCollections, heldNote} from './serve.compare.mjs';
+import {filterCollections, heldNote, holdLines} from './serve.compare.mjs';
 
 const col={
   list:[],          // the list rows: {slug, title, members, runs, consistency}
@@ -42,9 +42,13 @@ function consistencyHint(state){
     :state==='unchecked'?'Some member records no readable app hash, so the group cannot be checked.'
     :'Every member records an app hash, and the hashes agree.';
 }
+// The lock title of a protected collection, or ''.
+function protectionTitle(p){
+  return p?`Protected: ${p.reason||'no reason recorded'}${p.by?` (by ${p.by})`:''}`:'';
+}
 function collectionRow(c){
   return `<li data-slug="${esc(c.slug)}" class="evrow evcolrow${c.slug===col.slug?' sel':''}" data-testid="collections.row">`
-    +`<span class="evmain"><span class="evline"><span class="hid">${esc(c.title||c.slug)}</span>${badge(c.consistency)}</span>`
+    +`<span class="evmain"><span class="evline"><span class="hid">${esc(c.title||c.slug)}</span>${badge(c.consistency)}${lockBadge(protectionTitle(c.protection),'collections.protected')}</span>`
     +`<span class="hsum">${esc(c.slug)} · ${c.members} member${c.members===1?'':'s'}</span></span></li>`;
 }
 function renderList(){
@@ -83,13 +87,18 @@ function failing(c){
   if(f)return `<span class="evfail">✗ ${esc(f.phase)}-${esc(String(f.index))} ${esc(f.action)}${f.reason?' — '+esc(f.reason):''}</span>`;
   return c.failure?`<span class="evfail">✗ ${esc(c.failure)}</span>`:'';
 }
+// A protected collection holds every member's run; otherwise the run's own holds decide.
+function memberLock(run){
+  const held=col.view.members.find(m=>m.run===run);
+  return lockBadge(protectionTitle(col.view.protection)||holdLines(held).join('\n'),'collections.held');
+}
 function cellRow(c,slug){
   const hist=(c.history||[]).length
     ?`<details class="colhist" data-testid="collections.history"><summary>${c.history.length} earlier</summary>`
       +c.history.map(h=>`<div><span class="dot ${OUTCOME[h.outcome]||''}"></span> ${esc(h.run)} — ${esc(h.outcome)}</div>`).join('')+'</details>':'';
   return `<tr data-testid="collections.cell" data-outcome="${esc(c.outcome)}"><td><span class="dot ${OUTCOME[c.outcome]||''}"></span></td>`
     +`<td>${cellLabel(c)}${failing(c)}${hist}</td>`
-    +`<td><a class="bj-link" data-testid="collections.cell-link" href="${esc(memberAddress(c,slug))}">${esc(c.run)}</a></td></tr>`;
+    +`<td><a class="bj-link" data-testid="collections.cell-link" href="${esc(memberAddress(c,slug))}">${esc(c.run)}</a> ${memberLock(c.run)}</td></tr>`;
 }
 function chainBlock(ch,slug){
   return `<section class="colchain" data-testid="collections.chain">`
@@ -100,12 +109,13 @@ function memberText(m){
   return m.kind==='run'?m.run:m.kind==='scenario'?`${m.run} · ${m.scenario}`:`${m.run} · ${m.scenario} · ${m.step}`;
 }
 function memberRow(m,i,n){
+  const locked=!!col.view.protection;
   const edit=canEdit?`<span class="colmove">`
     +`<button type="button" class="bj-iconbtn" data-action="col-up" data-id="${esc(m.id)}" aria-label="Move up" ${i===0?'disabled':''}>↑</button>`
     +`<button type="button" class="bj-iconbtn" data-action="col-down" data-id="${esc(m.id)}" aria-label="Move down" ${i===n-1?'disabled':''}>↓</button>`
-    +`<button type="button" class="bj-iconbtn" data-action="col-remove" data-id="${esc(m.id)}" aria-label="Remove member" data-testid="collections.remove">✕</button></span>`:'';
+    +`<button type="button" class="bj-iconbtn" data-action="col-remove" data-id="${esc(m.id)}" aria-label="Remove member" data-testid="collections.remove" ${locked?'disabled title="Release the protection first"':''}>✕</button></span>`:'';
   return `<li data-testid="collections.member" data-missing="${m.missing?1:0}"><span>${esc(m.kind)}: ${esc(memberText(m))}</span>`
-    +(m.missing?' <span class="bj-badge is-fail" data-testid="collections.missing">missing</span>':'')+edit+'</li>';
+    +(m.missing?' <span class="bj-badge is-fail" data-testid="collections.missing">missing</span>':'')+' '+memberLock(m.run)+edit+'</li>';
 }
 function mismatchPanel(cons){
   if(cons.state!=='mismatch')return '';
@@ -124,13 +134,24 @@ function renderPage(){
     +`<textarea class="bj-input" id="ev-col-note" rows="2" aria-label="Note" data-testid="collections.note-input">${esc(v.note||'')}</textarea>`
     +`<button type="button" class="bj-btn bj-btn-default" data-action="col-save" data-testid="collections.save">Save</button></div>`:'';
   box.innerHTML=`<div class="evcollection" data-testid="collections.page">`
-    +`<h2>${esc(v.title||v.slug)} ${badge(v.consistency.state)}</h2>`
+    +`<h2>${esc(v.title||v.slug)} ${badge(v.consistency.state)} ${lockBadge(protectionTitle(v.protection),'collections.protected')}</h2>`
+    +(v.protection?`<div class="subhint" data-testid="collections.protection">${esc(protectionTitle(v.protection))}</div>`:'')
     +`<div class="muted">${esc(v.slug)}${v.note?' · '+esc(v.note):''}</div>`
     +mismatchPanel(v.consistency)+editor
     +(v.chains.length?v.chains.map(ch=>chainBlock(ch,v.slug)).join(''):'<div class="empty muted">This collection has no members yet.</div>')
     +`<div class="evact-head">Members</div><ul class="colmembers">${v.members.map((m,i)=>memberRow(m,i,v.members.length)).join('')}</ul></div>`;
   box.hidden=false;
   $('#ev-report').hidden=true;
+}
+// The edit buttons: a protected collection turns Delete off until an admin releases it (BE-0594).
+function protectionActions(v,btn){
+  const release=canRelease&&v.protection?btn('Release protection','col-unprotect','collections.unprotect'):'';
+  if(!canEdit)return release?`<div class="evact-head">Edit</div><div class="evact-btns">${release}</div>`:'';
+  const remove=v.protection
+    ?'<button type="button" class="bj-btn bj-btn-default" data-testid="collections.delete" disabled title="Release the protection first">Delete collection</button>'
+    :btn('Delete collection','col-delete','collections.delete');
+  return '<div class="evact-head">Edit</div><div class="evact-btns">'
+    +btn(v.protection?'Change reason':'Protect','col-protect','collections.protect')+release+remove+'</div>';
 }
 function renderPageActions(){
   const pane=$('#ev-actions'),v=col.view;
@@ -141,8 +162,7 @@ function renderPageActions(){
     +'<div class="evact-btns">'+btn('Copy link','col-copy','collections.copy-link')
     +`<a class="bj-btn bj-btn-default" data-testid="collections.download" href="/api/collections/${esc(encodeURIComponent(v.slug))}.zip" download>Download .zip</a></div>`
     +`<div class="evact-head">From the command line</div><code class="colcmd" data-testid="collections.command">bajutsu export --collection ${esc(v.slug)}</code>`
-    +(canEdit?'<div class="evact-head">Edit</div><div class="evact-btns">'
-      +btn('Delete collection','col-delete','collections.delete')+'</div>':'');
+    +protectionActions(v,btn);
   pane.dataset.run='';
 }
 async function openCollection(slug,{narrow=true}={}){
@@ -293,6 +313,17 @@ function initCollections(){
     }else if(a==='col-save'){
       const r=await send('PATCH',url(col.slug),{title:$('#ev-col-title').value,note:$('#ev-col-note').value});
       if(!r.ok)alert(r.data.error||'could not save');
+      await refreshOpen();
+    }else if(a==='col-protect'){
+      const reason=askReason(`protect collection ${col.slug}`,col.view.protection&&col.view.protection.reason);
+      if(reason===null)return;
+      const r=await send('POST',url(col.slug,'/protection'),{reason});
+      if(!r.ok)alert(r.data.error||'could not protect');
+      await refreshOpen();
+    }else if(a==='col-unprotect'){
+      if(!confirm(`Release the protection on collection ${col.slug}?\n\n${releaseWarning()}`))return;
+      const r=await send('DELETE',url(col.slug,'/protection'));
+      if(!r.ok)alert(r.data.error||'could not release');
       await refreshOpen();
     }else if(a==='col-delete'){
       if(!confirm(`Delete collection ${col.slug}? The runs stay.`))return;

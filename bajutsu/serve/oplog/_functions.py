@@ -37,6 +37,9 @@ EVENTS: frozenset[str] = frozenset(
         "collection.deleted",
         "collection.member_added",
         "collection.member_removed",
+        # A collection gained or lost the protection that holds its members' runs (BE-0594).
+        "collection.protected",
+        "collection.unprotected",
         # A script uploaded a finished run, and a leftover of an upload that died was cleared
         # (BE-0510).
         "run.imported",

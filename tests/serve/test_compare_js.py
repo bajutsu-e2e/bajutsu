@@ -163,3 +163,32 @@ def test_the_trash_note_names_the_collections_that_hold_the_runs() -> None:
     one = _node("m.heldNote(['rel'])")
     assert "collection rel" in one and "missing" in one
     assert "collections a, b" in _node("m.heldNote(['a', 'b'])")
+
+
+# --- holds (BE-0594) ---
+
+
+def test_an_entry_is_held_by_its_own_hold_or_a_protected_collection() -> None:
+    rows = [
+        {},
+        {"hold": None, "protectedBy": []},
+        {"hold": {"reason": "audit", "by": "alice"}, "protectedBy": []},
+        {"hold": None, "protectedBy": [{"slug": "rel", "reason": "", "by": None}]},
+    ]
+    assert _node("d.rows.map(m.isHeld)", rows=rows) == [False, False, True, True]
+    assert _node("d.rows.map(m.holdLines)", rows=rows) == [
+        [],
+        [],
+        ["Held: audit (by alice)"],
+        ["Protected by collection rel: no reason recorded"],
+    ]
+
+
+def test_the_delete_confirmation_notes_the_held_runs() -> None:
+    notes = _node("[m.holdNote(0,3), m.holdNote(1,1), m.holdNote(1,3), m.holdNote(2,3)]")
+    assert notes == [
+        "",
+        "\n\nThis run is held, so it stays in the Trash until released.",
+        "\n\n1 of them is held, so it stays in the Trash until released.",
+        "\n\n2 of them are held, so they stay in the Trash until released.",
+    ]

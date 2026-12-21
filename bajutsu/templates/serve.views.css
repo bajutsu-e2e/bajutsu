@@ -1613,6 +1613,8 @@ main.is-entering,.insightpanel.is-entering,.tile-root.is-entering,.tile-root.is-
 .evact-head{font-weight:700;font-size:var(--fs-xs);color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 
 .evact-btns{display:flex;flex-direction:column;gap:var(--sp-2)}
+/* The tiler wraps a box of buttons, which turns this column into clipped side-by-side columns. */
+.tile-leaf .evact-btns{flex-wrap:nowrap}
 
 .evact-btns>a{text-align:center;text-decoration:none}
 

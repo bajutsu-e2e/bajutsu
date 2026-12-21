@@ -12,9 +12,11 @@ import io
 import json
 import logging
 import zipfile
+from datetime import UTC, datetime
 from typing import Any
 
 from bajutsu.common.run_meta.files import RUN_TOMBSTONE
+from bajutsu.common.run_meta.hold import HOLD_REASON_MAX, RunHold, hold_reason
 from bajutsu.common.run_meta.id import valid_run_id
 from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit
@@ -28,6 +30,7 @@ from bajutsu.serve.collections import (
     new_document,
     now_iso,
     parse_member,
+    protection_of,
 )
 from bajutsu.serve.collections.archive import build_archive
 from bajutsu.serve.collections.resolve import Reader, resolve
@@ -38,6 +41,12 @@ _logger = logging.getLogger(__name__)
 ARCHIVE_MAX_BYTES = 512 * 1024 * 1024
 _NOT_FOUND = ({"error": "no such collection"}, 404)
 _NO_STORE = ({"error": "collections need a collection store"}, 409)
+# Removing a member or the collection would release a hold without the admin role (BE-0594).
+_PROTECTED = ({"error": "protected"}, 409)
+
+
+def _refuse_protected(doc: dict[str, Any]) -> tuple[Any, int] | None:
+    return _PROTECTED if protection_of(doc) is not None else None
 
 
 def _context(
@@ -80,6 +89,7 @@ def _summary(doc: dict[str, Any], read: Reader) -> dict[str, Any]:
         "slug": view["slug"] or "",
         "title": doc.get("title", ""),
         "members": len(view["members"]),
+        "protection": view["protection"],
         "runs": sorted({str(m["run"]) for m in view["members"]}),
         "consistency": view["consistency"]["state"],
         "updatedAt": doc.get("updatedAt"),
@@ -102,7 +112,19 @@ def get_collection(state: ServeState, slug: str, *, actor: str | None = None) ->
         return ctx
     _, store, read = ctx
     doc = store.get(slug)
-    return (resolve(doc, read), 200) if doc is not None else _NOT_FOUND
+    if doc is None:
+        return _NOT_FOUND
+    view = resolve(doc, read)
+    # Each member names its run's holds here, since the run list shows only its newest runs.
+    from bajutsu.serve.operations.holds import held_runs  # holds imports this module
+
+    holds = held_runs(state, state.org_of(actor))
+    protected = protections(store.list())
+    for member in view["members"]:
+        hold = holds.get(member["run"])
+        member["hold"] = hold.as_dict() if hold is not None else None
+        member["protectedBy"] = protected.get(member["run"], [])
+    return view, 200
 
 
 def _members_from(raw: object) -> list[dict[str, str]] | str:
@@ -187,42 +209,50 @@ def update_collection(
     if len(ctx) == 2:
         return ctx
     org, store, _ = ctx
-    doc = store.get(slug)
-    if doc is None:
+
+    def change(doc: dict[str, Any]) -> tuple[Any, int] | None:
+        for key, limit in (("title", TITLE_MAX), ("note", NOTE_MAX)):
+            if (problem := check_text(body, key, limit)) is not None:
+                return {"error": problem}, 400
+        if body.get("title") == "":
+            return {"error": "title must not be empty"}, 400
+        order = body.get("order")
+        if order is not None:
+            current = {m["id"]: m for m in doc["members"]}
+            if (
+                not isinstance(order, list)
+                or not all(isinstance(i, str) for i in order)
+                or len(order) != len(current)
+                or set(order) != set(current)
+            ):
+                return {"error": "order must list every member id exactly once"}, 400
+            doc["members"] = [current[i] for i in order]
+        for key in ("title", "note"):
+            if body.get(key) is not None:
+                doc[key] = body[key]
+        doc["updatedAt"] = now_iso()
+        return None
+
+    found, refusal = store.modify(slug, change)
+    if not found:
         return _NOT_FOUND
-    for key, limit in (("title", TITLE_MAX), ("note", NOTE_MAX)):
-        if (problem := check_text(body, key, limit)) is not None:
-            return {"error": problem}, 400
-    if body.get("title") == "":
-        return {"error": "title must not be empty"}, 400
-    order = body.get("order")
-    if order is not None:
-        current = {m["id"]: m for m in doc["members"]}
-        if (
-            not isinstance(order, list)
-            or not all(isinstance(i, str) for i in order)
-            or len(order) != len(current)
-            or set(order) != set(current)
-        ):
-            return {"error": "order must list every member id exactly once"}, 400
-        doc["members"] = [current[i] for i in order]
-    for key in ("title", "note"):
-        if body.get(key) is not None:
-            doc[key] = body[key]
-    doc["updatedAt"] = now_iso()
-    store.save(doc)
+    if refusal is not None:
+        return refusal
     _audit(state, actor, org, "collection.update", "collection.updated", slug)
     return {"ok": True, "slug": slug}, 200
 
 
 def delete_collection(state: ServeState, slug: str, *, actor: str | None = None) -> tuple[Any, int]:
-    """Delete the collection and keep every run."""
+    """Delete the collection and keep every run. 409 ``protected`` while it is protected."""
     ctx = _context(state, actor)
     if len(ctx) == 2:
         return ctx
     org, store, _ = ctx
-    if not store.delete(slug):
+    found, refusal = store.delete(slug, refuse=_refuse_protected)
+    if not found:
         return _NOT_FOUND
+    if refusal is not None:
+        return refusal
     _audit(state, actor, org, "collection.delete", "collection.deleted", slug)
     return {"ok": True}, 200
 
@@ -235,8 +265,7 @@ def add_members(
     if len(ctx) == 2:
         return ctx
     org, store, read = ctx
-    doc = store.get(slug)
-    if doc is None:
+    if store.get(slug) is None:
         return _NOT_FOUND
     members = _members_from(body.get("members"))
     if isinstance(members, str):
@@ -246,33 +275,107 @@ def add_members(
         known = [r["id"] for r in state.for_org(org).artifacts.list_runs() if "id" in r]
         extra = _rerun_runs(read, runs, known)
         members += [m for r in extra if not isinstance(m := parse_member({"run": r}), str)]
-    before = len(doc["members"])
-    if (problem := _merge(doc, members)) is not None:
-        return {"error": problem}, 400
-    doc["updatedAt"] = now_iso()
-    store.save(doc)
+    added: list[int] = []
+
+    def change(doc: dict[str, Any]) -> tuple[Any, int] | None:
+        before = len(doc["members"])
+        if (problem := _merge(doc, members)) is not None:
+            return {"error": problem}, 400
+        doc["updatedAt"] = now_iso()
+        added.append(len(doc["members"]) - before)
+        return None
+
+    found, refusal = store.modify(slug, change)
+    if not found:
+        return _NOT_FOUND
+    if refusal is not None:
+        return refusal
     _audit(state, actor, org, "collection.add", "collection.member_added", slug)
-    return {"ok": True, "added": len(doc["members"]) - before}, 200
+    return {"ok": True, "added": added[0]}, 200
 
 
 def remove_member(
     state: ServeState, slug: str, member: str, *, actor: str | None = None
 ) -> tuple[Any, int]:
-    """Remove one member by its id, keeping the run."""
+    """Remove one member by its id, keeping the run. 409 ``protected`` while protected."""
     ctx = _context(state, actor)
     if len(ctx) == 2:
         return ctx
     org, store, _ = ctx
-    doc = store.get(slug)
-    if doc is None:
+
+    def change(doc: dict[str, Any]) -> tuple[Any, int] | None:
+        kept = [m for m in doc["members"] if m["id"] != member]
+        if len(kept) == len(doc["members"]):
+            return {"error": "no such member"}, 404
+        if (refused := _refuse_protected(doc)) is not None:
+            return refused
+        doc["members"] = kept
+        doc["updatedAt"] = now_iso()
+        return None
+
+    found, refusal = store.modify(slug, change)
+    if not found:
         return _NOT_FOUND
-    kept = [m for m in doc["members"] if m["id"] != member]
-    if len(kept) == len(doc["members"]):
-        return {"error": "no such member"}, 404
-    doc["members"] = kept
-    doc["updatedAt"] = now_iso()
-    store.save(doc)
+    if refusal is not None:
+        return refusal
     _audit(state, actor, org, "collection.remove", "collection.member_removed", slug)
+    return {"ok": True}, 200
+
+
+def protect_collection(
+    state: ServeState, slug: str, body: dict[str, Any], *, actor: str | None = None
+) -> tuple[Any, int]:
+    """Protect *slug* with ``{"reason": "…"}``, holding every member's run (BE-0594).
+
+    A second protection replaces the reason. 400 for a missing or over-long reason.
+    """
+    ctx = _context(state, actor)
+    if len(ctx) == 2:
+        return ctx
+    org, store, _ = ctx
+    reason = hold_reason(body)
+    if reason is None:
+        return {"error": f"reason must be 1 to {HOLD_REASON_MAX} characters"}, 400
+    record = RunHold(by=actor, at=datetime.now(UTC).isoformat(), reason=reason)
+
+    def change(doc: dict[str, Any]) -> None:
+        doc["protection"] = record.as_dict()
+
+    if not store.modify(slug, change)[0]:
+        return _NOT_FOUND
+    detail = {"reason": reason}
+    _audit(state, actor, org, "collection.protect", "collection.protected", slug, detail)
+    return {"ok": True, "protection": record.as_dict()}, 200
+
+
+def unprotect_collection(
+    state: ServeState, slug: str, *, actor: str | None = None
+) -> tuple[Any, int]:
+    """Release *slug*'s protection. 404 when the collection is absent or unprotected.
+
+    A member whose deletion time is already past the retention window is purged by the next sweep.
+    """
+    ctx = _context(state, actor)
+    if len(ctx) == 2:
+        return ctx
+    org, store, _ = ctx
+    released: list[RunHold] = []
+
+    def change(doc: dict[str, Any]) -> tuple[Any, int] | None:
+        previous = protection_of(doc)
+        if previous is None:
+            return {"error": "the collection is not protected"}, 404
+        released.append(previous)
+        doc["protection"] = None
+        return None
+
+    found, refusal = store.modify(slug, change)
+    if not found:
+        return _NOT_FOUND
+    if refusal is not None:
+        return refusal
+    detail = {"reason": released[0].reason}
+    _audit(state, actor, org, "collection.unprotect", "collection.unprotected", slug, detail)
     return {"ok": True}, 200
 
 
@@ -303,6 +406,25 @@ def collection_archive(
     return build_archive(slug, view, zips), None
 
 
+def collection_docs(state: ServeState, org: str, *, strict: bool = False) -> list[dict[str, Any]]:
+    """*org*'s collection documents, read once for a caller that asks about many runs.
+
+    A purge path passes *strict*: a collection it cannot read may be the one that holds the run.
+    """
+    store = state.for_org(org).collections
+    return store.list(strict=strict) if store is not None else []
+
+
+def _member_runs(doc: dict[str, Any]) -> set[str]:
+    # A hand-edited file may hold anything; only a well-formed member names a run.
+    members = doc.get("members")
+    return {
+        m["run"]
+        for m in (members if isinstance(members, list) else [])
+        if isinstance(m, dict) and isinstance(m.get("run"), str)
+    }
+
+
 def collections_holding(
     state: ServeState, org: str, run_id: str, *, docs: list[dict[str, Any]] | None = None
 ) -> list[str]:
@@ -311,21 +433,34 @@ def collections_holding(
     Never raises: a stored run must stay removable, so a hand-edited collection file that does not
     parse reads as holding nothing. Pass *docs* to reuse one listing across many runs.
     """
-    store = state.for_org(org).collections
     if docs is None:
-        docs = store.list() if store is not None else []
-    held: list[str] = []
+        docs = collection_docs(state, org)
+    return [str(doc.get("slug")) for doc in docs if run_id in _member_runs(doc)]
+
+
+def protections(docs: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """Each run a protected collection among *docs* holds, with those protections (BE-0594).
+
+    A purge removes a whole run, so a scenario or step member holds its whole run.
+    """
+    out: dict[str, list[dict[str, Any]]] = {}
     for doc in docs:
-        members = doc.get("members")
-        if isinstance(members, list) and any(
-            isinstance(m, dict) and m.get("run") == run_id for m in members
-        ):
-            held.append(str(doc.get("slug")))
-    return held
+        if (protection := protection_of(doc)) is None:
+            continue
+        entry = {"slug": str(doc.get("slug")), **protection.as_dict()}
+        for run_id in _member_runs(doc):
+            out.setdefault(run_id, []).append(entry)
+    return out
 
 
 def _audit(
-    state: ServeState, actor: str | None, org: str, action: str, event: str, slug: str
+    state: ServeState,
+    actor: str | None,
+    org: str,
+    action: str,
+    event: str,
+    slug: str,
+    detail: dict[str, Any] | None = None,
 ) -> None:
-    _record_audit(state, actor, org, action, slug, {})
+    _record_audit(state, actor, org, action, slug, detail or {})
     oplog.log_event(_logger, event, event, slug=slug, org=org, actor=actor)

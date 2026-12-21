@@ -5,10 +5,11 @@
 // only defines, and initEvidence() wires the listeners. Everything here reads stored results: no
 // device, no AI, and no verdict. The comparison and the filters are pure (serve.compare.mjs).
 import {$, esc, getJSON, isFetchError, FETCH_ERROR, wireHistoryList, labelParam,
-  copyShareLink, switchOrg, activeOrg, orgChoices, ALL_LABELS, canEdit, hook, registerHooks} from './serve.core.mjs';
+  copyShareLink, switchOrg, activeOrg, orgChoices, ALL_LABELS, canEdit, hook, registerHooks,
+  canRelease, lockBadge, placeHold, releaseHold} from './serve.core.mjs';
 import {collectionQuery, shareQuery} from './serve.share.mjs';
 import {component} from './serve.components.mjs';
-import {compareRuns, filterRuns, runTime, sharedScenarios} from './serve.compare.mjs';
+import {compareRuns, filterRuns, holdLines, holdNote, isHeld, runTime, sharedScenarios} from './serve.compare.mjs';
 
 const lib={
   kind:'runs',
@@ -122,6 +123,7 @@ function runRow(r){
     +`<span class="bj-thumb evthumb">${thumb}</span>`
     +`<span class="evmain"><span class="evline"><span class="dot ${r.ok?'ok':'ng'}"></span><span class="hid">${esc(r.id)}</span>`
     +(r.platform?`<span class="evplat">${esc(r.platform)}</span>`:'')
+    +lockBadge(holdLines(r).join('\n'),'evidence.held')
     +`<span class="evexec" data-testid="evidence.executor">${r.executor?esc(r.executor.label)+' ':''}${execMark(r.executor)}${boundMark(r)}</span></span>`
     +`<span class="hsum">${sum}</span>`
     +(fs?`<span class="evfail" data-testid="evidence.failing-step" title="${esc(fs.reason||'')}">✗ ${esc(fs.scenario)} · ${esc(fs.step)} ${esc(fs.action)}${fs.reason?' — '+esc(fs.reason):''}</span>`:'')
@@ -160,7 +162,7 @@ function renderPlatforms(){
 function crawlRow(r){
   return `<li data-id="${esc(r.id)}" data-testid="evidence.crawl-item"${r.id===lib.selected?' class="sel"':''}>`
     +`<input type="checkbox" class="rowck" aria-label="select crawl for deletion" data-testid="evidence.crawl-select" value="${esc(r.id)}">`
-    +`<span class="evmain"><span class="evline"><span class="hid">${esc(r.id)}</span></span>`
+    +`<span class="evmain"><span class="evline"><span class="hid">${esc(r.id)}</span>${lockBadge(holdLines(r).join('\n'),'evidence.held')}</span>`
     +`<span class="hsum">${r.screens} screens · ${r.transitions} transitions${r.crashes?' · '+r.crashes+' crashes':''}</span>`
     +(r.crashes?`<span class="evbadges">${component('evidence-badge').render('crash')}</span>`:'')
     +`<span class="evtime">${esc(fmtTime(r.id))}</span></span>`
@@ -300,6 +302,44 @@ function onStepSelect(e){
   renderActions();
 }
 
+// ---- holds (BE-0594) ----
+// The held state of the run or crawl in the pane, and the buttons that change it.
+function holdSection(r,id){
+  // Offer nothing until the held state is known: "Hold" would overwrite a reason not yet read.
+  if(!r)return '';
+  const lines=holdLines(r);
+  const btn=(label,action,testid)=>component('button-default').render('normal',{label,action,id:'ev-act-'+action,testid});
+  const buttons=(canEdit?btn(r&&r.hold?'Change reason':'Hold','hold','evidence.hold'):'')
+    +(canRelease&&r&&r.hold?btn('Release','release','evidence.release'):'');
+  if(!lines.length&&!buttons)return '';
+  return '<div class="evact-head">Hold</div>'
+    +lines.map(l=>`<div class="subhint" data-testid="evidence.hold-reason">${esc(l)}</div>`).join('')
+    +(buttons?`<div class="evact-btns">${buttons}</div>`:'');
+}
+// A run older than the list's window is read on its own.
+const looked=new Map();
+const heldEntry=id=>runById(id)||lib.crawls.find(x=>x.id===id)||looked.get(id);
+async function lookUpHold(id){
+  looked.set(id,null);
+  const d=await getJSON('/api/runs/'+encodeURIComponent(id)+'/hold',null);
+  if(!d){looked.delete(id);return}  // the next draw of the pane asks again
+  looked.set(id,{id,...d});
+  if(lib.selected===id)renderActions();
+}
+// The lists redraw from the server's answer, so the badge never runs ahead of the stored hold.
+async function changeHold(release){
+  const id=lib.selected,entry=heldEntry(id);
+  if(!id)return;
+  const changed=release?await releaseHold(id):await placeHold(id,entry&&entry.hold&&entry.hold.reason);
+  if(!changed)return;
+  drawnRuns='';drawnCrawls='';
+  looked.delete(id);
+  await loadEvidence();
+  renderActions();
+}
+// The delete confirmation's line about the held runs among `ids`.
+function heldRunsNote(ids){return holdNote(ids.filter(id=>isHeld(heldEntry(id))).length,ids.length)}
+
 // ---- the action pane ----
 function reviewOn(){return lib.review&&canEdit}
 function syncReviewAccess(){
@@ -353,6 +393,8 @@ function renderActions(){
     +(spot?component('button-default').render('normal',{label:'Open in Authoring',action:'open-authoring',id:'ev-act-author',testid:'evidence.open-authoring'}):'')
     +`<a class="bj-btn bj-btn-default" data-testid="evidence.download" href="/runs/${esc(encodeURIComponent(lib.selected))}/archive.zip" download>Download .zip</a>`
     +'</div>';
+  if(!r&&!looked.has(lib.selected))lookUpHold(lib.selected);
+  h+=holdSection(heldEntry(lib.selected),lib.selected);
   // Adding to a collection changes stored state, so the editor alone is offered it; the server checks too.
   if(canEdit){
     const add=(label,action,testid)=>component('button-default').render('normal',{label,action,id:'ev-act-'+action,testid});
@@ -428,7 +470,8 @@ function renderCrawlActions(pane){
     +component('button-default').render('normal',{label:'Open in Crawl',action:'crawl-open',id:'ev-act-crawlopen',testid:'evidence.crawl-open'})
     +(r.frontier>0?component('button-primary').render('normal',{label:'Continue exploring',action:'crawl-continue',id:'ev-act-continue',testid:'evidence.crawl-continue',cls:'evcontinue'}):'')
     +'</div>'
-    +(r.frontier>0?'<div class="subhint evcontinue">Continuing runs the crawl again with the Crawl tab’s target and budget.</div>':'');
+    +(r.frontier>0?'<div class="subhint evcontinue">Continuing runs the crawl again with the Crawl tab’s target and budget.</div>':'')
+    +holdSection(r,r.id);
   paneCtx={crawl:r};
 }
 
@@ -549,6 +592,7 @@ function initEvidence(){
       (async()=>{const m=await getJSON('/runs/'+encodeURIComponent(id)+'/manifest.json',null);
         hook('openTriage')(id,{root:$('#ev-actions'),target:r.target||(m&&m.target),scenario:triageSource(fs,m)});})();
     }
+    else if(a==='hold'||a==='release')changeHold(a==='release');
     else if(a==='crawl-open')hook('openPastCrawl')(ctx.crawl);
     else if(a==='crawl-continue'){const r=ctx.crawl;
       if(confirm(`Continue exploring crawl ${r.id}? It runs with the Crawl tab’s target and budget.`))hook('openPastCrawl')(r,{cont:true});}
@@ -605,6 +649,7 @@ function initEvidence(){
 // Open the list a ?kind= link names (before any run is chosen).
 function showKind(kind){setKind(kind);syncShareAddress('evidence')}
 registerHooks({loadEvidence, syncShareAddress, syncReviewAccess, followShareLink, holdShareAddress,
-  narrowTo, clearNarrow:clearDrilldown, paneContext:()=>paneCtx});
+  narrowTo, clearNarrow:clearDrilldown, paneContext:()=>paneCtx,
+  heldRunsNote});
 
 export {showKind, loadEvidence, initEvidence, holdShareAddress, syncShareAddress, followShareLink, setDrilldown, syncReviewAccess};

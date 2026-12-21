@@ -17,6 +17,7 @@ from ._functions import (
     new_document,
     now_iso,
     parse_member,
+    protection_of,
 )
 from .collection_store import CollectionStore
 from .local_collection_store import LocalCollectionStore
@@ -35,4 +36,5 @@ __all__ = [
     "new_document",
     "now_iso",
     "parse_member",
+    "protection_of",
 ]

@@ -1,11 +1,12 @@
-"""Run holds (BE-0594): place, release, and look up the hold that keeps every purge away from a run.
+"""Run holds (BE-0594): place, release, and look up the holds that keep every purge away from a run.
 
 A hold guards one step, the irreversible removal of a run's evidence; the run still opens, exports,
 and moves to the Trash. A run keeps its hold where its listing reads its Trash state: the `runs` row
 when it has one, else a ``.hold`` entry in the artifact store. A read asks both homes, since a
 repository `None` cannot tell a run with no row from a row with no hold. Placing a hold is the
 editor's; releasing one re-enables an irreversible removal, so it is the admin's, like a purge (both
-by path in `authz.required_role`). Deterministic reads and writes of stored state, no verdict.
+by path in `authz.required_role`). A protected collection holds its members' runs too
+(`operations.collections`). Deterministic reads and writes of stored state, no verdict.
 """
 
 from __future__ import annotations
@@ -14,10 +15,11 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from bajutsu.common.run_meta.hold import HOLD_REASON_MAX, RunHold
+from bajutsu.common.run_meta.hold import HOLD_REASON_MAX, RunHold, hold_reason
 from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit
 from bajutsu.serve.helpers import valid_run_id
+from bajutsu.serve.operations.collections import collection_docs, protections
 from bajutsu.serve.state import ServeState
 
 _logger = logging.getLogger("bajutsu.serve.operations")
@@ -33,13 +35,30 @@ def run_hold(state: ServeState, org: str, run_id: str) -> RunHold | None:
     return state.for_org(org).artifacts.run_hold(run_id)
 
 
-def run_holds(state: ServeState, org: str, run_id: str) -> list[dict[str, Any]]:
+def run_holds(
+    state: ServeState, org: str, run_id: str, *, docs: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
     """Every hold that covers *run_id* in *org*, as the API lists them; empty when none does.
 
-    The one question every purge path asks first.
+    The one question every purge path asks first. *docs* is the caller's collection listing: it
+    reads it once for many runs, and strictly when it is about to purge.
     """
     hold = run_hold(state, org, run_id)
-    return [{"kind": "run", **hold.as_dict()}] if hold is not None else []
+    holds = [{"kind": "run", **hold.as_dict()}] if hold is not None else []
+    holds += [{"kind": "collection", **p} for p in protections(docs).get(run_id, [])]
+    return holds
+
+
+def get_run_hold(state: ServeState, run_id: str, *, actor: str | None = None) -> tuple[Any, int]:
+    """The `hold` and `protectedBy` of one run, for a run the listing's newest window leaves out."""
+    if not valid_run_id(run_id):
+        return _NOT_FOUND
+    org = state.org_of(actor)
+    hold = run_hold(state, org, run_id)
+    return {
+        "hold": hold.as_dict() if hold is not None else None,
+        "protectedBy": protections(collection_docs(state, org)).get(run_id, []),
+    }, 200
 
 
 def held_runs(state: ServeState, org: str) -> dict[str, RunHold]:
@@ -53,14 +72,6 @@ def held_runs(state: ServeState, org: str) -> dict[str, RunHold]:
     return held
 
 
-def _reason(body: dict[str, Any]) -> str | None:
-    raw = body.get("reason")
-    if not isinstance(raw, str):
-        return None
-    reason = raw.strip()
-    return reason if 1 <= len(reason) <= HOLD_REASON_MAX else None
-
-
 def hold_run(
     state: ServeState, run_id: str, body: dict[str, Any], *, actor: str | None = None
 ) -> tuple[Any, int]:
@@ -71,7 +82,7 @@ def hold_run(
     """
     if not valid_run_id(run_id):
         return _NOT_FOUND
-    reason = _reason(body)
+    reason = hold_reason(body)
     if reason is None:
         return {"error": f"reason must be 1 to {HOLD_REASON_MAX} characters"}, 400
     org = state.org_of(actor)

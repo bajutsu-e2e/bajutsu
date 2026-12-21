@@ -42,6 +42,7 @@ from bajutsu.serve.operations._common import (
     may_read_org,
     no_worker_notice,
 )
+from bajutsu.serve.operations.collections import collection_docs, protections
 from bajutsu.serve.operations.config import FS_DISABLED_ERROR, launch_label
 from bajutsu.serve.operations.holds import held_runs
 from bajutsu.serve.operations.missing_legs import read_gaps, target_report
@@ -285,12 +286,13 @@ def runs_payload(
     # default history list) bounded, and keeps the comparison's drill-down reading the same
     # newest-N window of one target the ranking row beside it was computed over.
     org = state.org_for(actor, machine_org)
+    protected = protections(collection_docs(state, org))
     scoped = scenario is not None or target is not None or trust is not None
     if state.repository is not None:
         partition = effective_label(state, label, session, org)
         limit = None if scoped else RUN_WINDOW
         runs = [
-            _with_hold(r.summary, r.hold)
+            _with_hold(r.summary, r.hold, protected)
             for r in state.repository.list_runs(
                 org_id=org,
                 label=partition,
@@ -304,7 +306,7 @@ def runs_payload(
             # The bound label matches no run at all — open the whole history rather than an empty
             # page, the same fallback the artifact-store path applies.
             runs = [
-                _with_hold(r.summary, r.hold)
+                _with_hold(r.summary, r.hold, protected)
                 for r in state.repository.list_runs(
                     org_id=org,
                     target=ran_target,
@@ -316,7 +318,9 @@ def runs_payload(
     else:
         store = state.artifacts
         holds = store.held_runs()
-        listed = [_with_hold(r, holds.get(str(r.get("id", "")))) for r in store.list_runs()]
+        listed = [
+            _with_hold(r, holds.get(str(r.get("id", ""))), protected) for r in store.list_runs()
+        ]
         runs = apply_label_filter(state, listed, label, session, org)
         if ran_target is not None:
             # The artifact-store listing carries the manifest's own `target` stamp, so the same
@@ -374,10 +378,14 @@ def crawl_runs_payload(state: ServeState, *, actor: str | None = None) -> tuple[
     tenant-scoped by construction — no run id from another org is reachable.
     """
     sweep_expired_trash(state, actor=actor)  # lazy retention purge before listing (BE-0239)
-    store = state.for_org(state.org_of(actor)).artifacts
+    org = state.org_of(actor)
+    store = state.for_org(org).artifacts
     # A crawl run has no `runs` row, so its hold lives in the store alone (BE-0594).
     holds = store.held_runs()
-    return [_with_hold(r, holds.get(str(r.get("id", "")))) for r in store.list_crawl_runs()], 200
+    protected = protections(collection_docs(state, org))
+    return [
+        _with_hold(r, holds.get(str(r.get("id", ""))), protected) for r in store.list_crawl_runs()
+    ], 200
 
 
 def trashed_runs_payload(state: ServeState, *, actor: str | None = None) -> tuple[Any, int]:
@@ -394,15 +402,26 @@ def trashed_runs_payload(state: ServeState, *, actor: str | None = None) -> tupl
     org = state.org_of(actor)
     # Each entry names its hold, which is why a run past the window still lists (BE-0594).
     holds = held_runs(state, org)
+    protected = protections(collection_docs(state, org))
     return [
-        _with_hold(r, holds.get(str(r["id"])))
+        _with_hold(r, holds.get(str(r["id"])), protected)
         for r in state.for_org(org).artifacts.list_trashed_runs()
     ], 200
 
 
-def _with_hold(entry: dict[str, Any], hold: RunHold | None) -> dict[str, Any]:
-    """*entry* with the `hold` field every run listing carries (BE-0594)."""
-    return {**entry, "hold": hold.as_dict() if hold is not None else None}
+def _with_hold(
+    entry: dict[str, Any], hold: RunHold | None, protected: dict[str, list[dict[str, Any]]]
+) -> dict[str, Any]:
+    """*entry* with the two fields every run listing carries (BE-0594).
+
+    `hold` is the run's own hold, which the run's release route removes. `protectedBy` names the
+    protected collections that hold it too, which only their own release removes.
+    """
+    return {
+        **entry,
+        "hold": hold.as_dict() if hold is not None else None,
+        "protectedBy": protected.get(str(entry.get("id", "")), []),
+    }
 
 
 def stats_html(
