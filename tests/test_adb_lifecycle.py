@@ -7,6 +7,7 @@ asserted without a device, the Android peer of `test_simctl.py`.
 
 from __future__ import annotations
 
+import errno
 import os
 import shlex
 import subprocess
@@ -1165,6 +1166,33 @@ def test_start_raises_clean_device_error_when_adb_is_missing() -> None:
     env = AndroidEnvironment("adb", "emulator-5554", adb_run=no_adb)
     with pytest.raises(adb.DeviceError, match="adb"):
         env.start(_eff(device_kind="emulator"), ResolvedPreconditions())
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        PermissionError("adb"),
+        NotADirectoryError("adb"),
+        IsADirectoryError("adb"),
+        OSError(errno.ENOEXEC, "Exec format error"),
+        OSError(errno.ELOOP, "symlink loop"),
+        OSError(errno.ENAMETOOLONG, "name too long"),
+    ],
+)
+def test_boot_completed_propagates_a_permanent_oserror(exc: OSError) -> None:
+    # An adb binary that is not executable never recovers, so the poll must not spin to the deadline.
+    def run(args: list[str]) -> str:
+        raise exc
+
+    with pytest.raises(type(exc)):
+        adb.Env("emulator-5554", run=run).boot_completed()
+
+
+def test_boot_completed_treats_another_oserror_as_not_booted_yet() -> None:
+    def run(args: list[str]) -> str:
+        raise BlockingIOError("try again")
+
+    assert adb.Env("emulator-5554", run=run).boot_completed() is False
 
 
 def test_await_boot_gives_up_at_the_deadline_rather_than_spinning(

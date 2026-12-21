@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import logging
 import subprocess
 from collections.abc import Mapping, Sequence
@@ -113,6 +114,10 @@ SERVICE_TO_ANDROID_PERMISSIONS: dict[str, tuple[str, ...]] = {
 }
 
 
+# adb exists but cannot be run (wrong format, symlink loop, path too long): never clears by polling.
+_PERMANENT_SPAWN_ERRNOS = frozenset({errno.ENOEXEC, errno.ELOOP, errno.ENAMETOOLONG})
+
+
 class Env:
     """Thin adb front end for one device/emulator."""
 
@@ -131,18 +136,23 @@ class Env:
         """Whether `sys.boot_completed` is `1` — the boot-readiness signal polled as a condition
         wait (no fixed sleep), the Android peer of `simctl bootstatus`.
 
-        A device adb cannot see yet reads as "not booted" (retried by the poll), but a missing `adb`
-        binary is not a transient not-booted-yet state, so `FileNotFoundError` propagates rather than
-        being masked into a spin to the boot deadline.
+        A device adb cannot see yet reads as "not booted" (retried by the poll), but a missing or
+        unrunnable `adb` binary is not a transient not-booted-yet state, so `FileNotFoundError`,
+        `PermissionError`, `NotADirectoryError`, `IsADirectoryError` and the errno-only `ENOEXEC`, `ELOOP`
+        and `ENAMETOOLONG` propagate rather than being
+        masked into a spin to the boot deadline.
         """
         try:
             return self._run(get_prop_cmd(self.serial, "sys.boot_completed")).strip() == "1"
         except subprocess.CalledProcessError:
             return False  # adb ran but the device is not ready yet
-        except FileNotFoundError:
-            raise  # adb itself is absent — fail fast, do not spin
-        except OSError:
-            return False  # a transient runner error; the next poll retries
+        except (FileNotFoundError, PermissionError, NotADirectoryError, IsADirectoryError):
+            raise  # adb is absent or not runnable — permanent, fail fast, do not spin
+        except OSError as exc:
+            # PEP 3151 leaves these permanent spawn failures as a bare OSError, so match by errno.
+            if exc.errno in _PERMANENT_SPAWN_ERRNOS:
+                raise
+            return False  # any other runner error (e.g. EAGAIN, EMFILE) may clear; the next poll retries
 
     def clear(self, package: str) -> None:
         self._run(pm_clear_cmd(self.serial, package))
