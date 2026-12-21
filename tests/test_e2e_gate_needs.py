@@ -511,9 +511,24 @@ def test_a_classifier_that_fails_or_prints_nothing_never_greens_the_gate(tmp_pat
 def test_the_codegen_cache_key_avoids_the_hashfiles_timeout() -> None:
     """`hashFiles` fails the whole job after 120 s on a loaded runner (#2888, #3182)."""
     steps = _jobs("ios")["codegen"]["steps"]
-    cache = next(s for s in steps if s.get("name") == "Cache DerivedData")
+    names = [step.get("name") for step in steps]
+    key_at, cache_at = (
+        names.index("Compute DerivedData cache key"),
+        names.index("Cache DerivedData"),
+    )
+    # Below the cache step, `steps.dd-key.outputs.hash` is empty and the key never changes.
+    assert key_at < cache_at
+    cache = steps[cache_at]
     assert "hashFiles" not in cache["with"]["key"]
-    key_step = next(s for s in steps if s.get("id") == "dd-key")
-    assert "git ls-files -s" in key_step["run"]
-    assert "test -n" in key_step["run"]
     assert "steps.dd-key.outputs.hash" in cache["with"]["key"]
+    run = steps[key_at]["run"]
+    assert "git ls-files -s" in run
+    assert "test -n" in run
+    for spec in (
+        "Package.swift",
+        "BajutsuKit/Sources/*.swift",
+        "demos/showcase/ios/swiftui/Sources/*.swift",
+        "demos/showcase/ios/swiftui/UITests/*.swift",
+        "demos/showcase/ios/swiftui/project.yml",
+    ):
+        assert f"'{spec}'" in run
