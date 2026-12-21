@@ -9,6 +9,7 @@ the element it resolved, addressed by that element's per-snapshot handle.
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import socket
@@ -3825,3 +3826,39 @@ def test_app_content_that_drops_out_after_the_long_press_is_never_a_new_menu_ite
         _driver(transport).select_all({"id": "form.coupon"})
     assert ("POST", "/tap", {"handle": "h-app"}) not in sent
     assert reads_after_press["n"] >= 2  # the return was read, not just the gap
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [http.client.IncompleteRead(b"x", 990), http.client.BadStatusLine("junk")],
+)
+def test_raw_transport_classifies_a_truncated_reply_as_a_delivered_failure(
+    monkeypatch: pytest.MonkeyPatch, exc: Exception
+) -> None:
+    _not_stale(monkeypatch)
+
+    class _FakeConn:
+        def __init__(self, host: str, port: int, timeout: float | None = None) -> None:
+            self.sock: _FakeSocket | None = None
+
+        def connect(self) -> None:
+            self.sock = _FakeSocket()
+
+        def request(self, method: str, path: str, body: Any = None, headers: Any = None) -> None:
+            pass
+
+        def getresponse(self) -> Any:
+            raise exc
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(
+        "bajutsu.common.drivers.xcuitest._functions.http.client.HTTPConnection", _FakeConn
+    )
+    transport = _raw_http_transport("127.0.0.1", 1234)
+    with pytest.raises(_TransportFailure) as info:
+        transport("GET", "/elements", None)
+    assert info.value.delivered is True
+    assert info.value.hung is False
+    assert type(exc).__name__ in str(info.value)

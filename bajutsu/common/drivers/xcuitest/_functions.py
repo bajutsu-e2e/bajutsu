@@ -801,11 +801,22 @@ def _raw_http_transport(host: str, port: int, token: str | None = None) -> Trans
             conn.request(method, path, body=payload, headers=headers)
             resp = conn.getresponse()
             reply = _decode(path, resp.status, resp.read())
-        except OSError as exc:  # pragma: no cover - see above
+        except (OSError, http.client.HTTPException) as exc:  # pragma: no cover - see above
             # A socket timeout on an open connection is the hang BE-0354 keys on; a refused connect
             # or a reset mid-response is the runner going away, which recovery still rides out.
+            # `IncompleteRead`, `BadStatusLine`, and the rest of `HTTPException` are not `OSError`s
+            # but mean a reply the runner never finished or never framed, so they ride the same
+            # retry and recovery layers. `delivered` is already True here whenever the socket was open,
+            # exactly as for an `OSError`; this clause does not change that rule.
+            # An `OSError` carries its own `[Errno ...]`; an `HTTPException`'s text alone (e.g. the raw
+            # status line) says nothing about what went wrong, so name its type.
+            detail = (
+                f"{type(exc).__name__}: {exc}"
+                if isinstance(exc, http.client.HTTPException)
+                else str(exc)
+            )
             raise _TransportFailure(
-                str(exc), delivered=delivered, hung=delivered and isinstance(exc, TimeoutError)
+                detail, delivered=delivered, hung=delivered and isinstance(exc, TimeoutError)
             ) from exc
         else:
             succeeded = True
@@ -814,7 +825,7 @@ def _raw_http_transport(host: str, port: int, token: str | None = None) -> Trans
             state.last_success_at = time.monotonic()
             return reply
         finally:
-            # A connection any failure touched — an `OSError` above, or a non-`OSError` decode failure
+            # A connection any failure touched — a transport error above, or a decode failure
             # from a response `_is_stale` could not have caught — is never reused; `succeeded` is the
             # single source of truth for that, so nothing here depends on which exception type fired.
             # Closed, not merely dropped: the `_TransportFailure` raised above keeps this frame — and
