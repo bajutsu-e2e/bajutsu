@@ -21,6 +21,9 @@ loudly with a `CodegenError` instead of a silent no-op stub (BE-0297).
 
 from __future__ import annotations
 
+import functools
+from collections.abc import Callable
+
 from bajutsu.codegen.common import (
     CleanupEmission,
     IdentAllocator,
@@ -138,7 +141,42 @@ def _attribute_todo(m: AttributeMatch) -> str:
     return f"// TODO: attribute(name: {_s(m.name)}, {check}) — web-only; not generated"
 
 
-_UNSUPPORTED = 'el("UNSUPPORTED_SELECTOR")'
+class _UnsupportedSelector(Exception):
+    """A selector the XCUITest emitter cannot express; the step or assertion becomes a TODO."""
+
+    def __init__(self, sel: base.Selector) -> None:
+        super().__init__(sel)
+        self.sel = sel
+
+
+def _unsupported_selector_todo(sel: base.Selector) -> str:
+    """A labeled `// TODO` naming the selector fields with no faithful XCUITest query."""
+    fields = ", ".join(sorted(sel))
+    return (
+        f"// TODO: unsupported selector ({fields}) — no faithful XCUITest query "
+        "(`within` and a regex `labelMatches` have none); not generated"
+    )
+
+
+def _todo_on_unsupported_selector[T: (Step, Assertion)](
+    emit: Callable[[T], list[str]],
+) -> Callable[[T], list[str]]:
+    """Turn an unsupported selector into a labeled TODO, never a placeholder element.
+
+    A placeholder inside a real assertion (a negated `exists`, a zero `count`) would pass whatever
+    the app does, so the whole step or assertion is dropped for the TODO.
+    """
+
+    @functools.wraps(emit)
+    def wrapper(item: T) -> list[str]:
+        try:
+            return emit(item)
+        except _UnsupportedSelector as e:
+            return [_unsupported_selector_todo(e.sel)]
+
+    return wrapper
+
+
 # Traits that map to an XCUIElement.ElementType (queryable as `elementType == <case>.rawValue`).
 _TRAIT_ELEMENT_TYPE = {base.Trait.BUTTON: "button", base.Trait.LINK: "link"}
 
@@ -228,7 +266,7 @@ def _element(sel: base.Selector) -> str:
         return f"matchingId({_s(base.id_candidates(sel['idMatches'])[0])}).firstMatch"
     query = _query(sel)
     if query is None:
-        return _UNSUPPORTED
+        raise _UnsupportedSelector(sel)
     index = sel.get("index")
     if index is None:
         return f"{query}.firstMatch"
@@ -281,7 +319,9 @@ def _count_expr(sel: base.Selector) -> str:
     if set(sel) == {"idMatches"}:
         return f"matchingId({_s(base.id_candidates(sel['idMatches'])[0])}).count"
     query = _query(sel)
-    return f"{query}.count" if query is not None else "0"
+    if query is None:
+        raise _UnsupportedSelector(sel)
+    return f"{query}.count"
 
 
 def _await_and_tap_edit_menu_item(label: str) -> list[str]:
@@ -313,6 +353,7 @@ def _raise_edit_menu_item(target: str, label: str) -> list[str]:
 
 # One branch per scenario step kind: the count tracks the schema's size, not tangled logic, and a
 # split would leave no single place a new scenario step kind clearly belongs (BE-0386).
+@_todo_on_unsupported_selector
 def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
     # An `assert` step keeps its checkable assertions: only the css ones become a TODO each.
     if step.assert_ is None and (todo := web_selector_todo(step, _s)) is not None:
@@ -547,6 +588,7 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
 
 # One branch per assertion kind: the count tracks the schema's size, not tangled logic, and a split
 # would leave no single place a new assertion kind clearly belongs (BE-0386).
+@_todo_on_unsupported_selector
 def _emit_assertion(a: Assertion) -> list[str]:  # noqa: C901, PLR0911
     if (todo := placeholder_todo(a, "assert")) is not None:
         return [todo]
