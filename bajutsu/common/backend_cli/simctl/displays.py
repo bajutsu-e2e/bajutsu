@@ -27,8 +27,9 @@ _SCREEN_TYPE = re.compile(r"^\s*Screen Type: (\S+)\s*$")
 _BMP_PIXEL_OFFSET_AT = 10
 
 # The set of built-in displays only changes with the device model, so one successful enumeration
-# answers every later scenario start on the same Simulator. A posture change or a failed capture
-# drops the entry (`forget_displays`), because those are the moments the answer may have moved.
+# answers every later scenario start on the same Simulator. A posture step, a failed screenshot and
+# a recording that cannot start drop the entry (`forget_displays`), because those are the moments
+# the answer may have moved.
 _display_ids: dict[str, list[int]] = {}
 
 

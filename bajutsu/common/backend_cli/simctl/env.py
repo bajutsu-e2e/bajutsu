@@ -239,7 +239,7 @@ class Env:
         display = lit_display(self.udid, self._run)
         try:
             self._run(screenshot_cmd(self.udid, path, display), None)
-        except subprocess.CalledProcessError:
+        except (subprocess.CalledProcessError, DeviceError):
             forget_displays(self.udid)
             raise
 

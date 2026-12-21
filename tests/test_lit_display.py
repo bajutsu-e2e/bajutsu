@@ -262,6 +262,30 @@ def test_setting_a_pose_moves_the_recording(
     assert len(spawn.commands) == 2
 
 
+def test_a_posture_step_re_asks_simctl_even_with_no_recording() -> None:
+    device = _Device(lit=3)
+    simctl.lit_display(UDID, device.run)
+    device_control(UDID, "com.example.app", env_run=device.run).follow_display()
+    simctl.lit_display(UDID, device.run)
+    assert _enumerations(device) == 2
+
+
+def test_a_recording_that_cannot_start_drops_the_cached_list(tmp_path: Path) -> None:
+    device = _Device(lit=1)
+    video = intervals.start_video(UDID, tmp_path / "v.mp4", _Spawn(), env_run=device.run)
+    device.lit = 3
+
+    def broken(args: list[str], stdout_path: Path | None) -> _Recorder:
+        raise OSError("no recordVideo")
+
+    recorder = intervals._functions._following[UDID]
+    recorder._spawn = broken
+    recorder.follow()
+    simctl.lit_display(UDID, device.run)
+    video.stop()
+    assert _enumerations(device) == 2
+
+
 def test_a_recording_that_cannot_move_does_not_fail_the_step(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
