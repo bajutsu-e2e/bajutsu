@@ -28,8 +28,17 @@ public enum BajutsuNet {
     internal private(set) static var collectorCandidates: [URL] = []
     /// Where reports go, or wait while a real device's collector is still being found.
     internal static let resolution: CollectorResolution = .init { payload, url in
-        postJSON(payload, to: url, credential: collectorCredential, session: reportSession)
+        let sender: ReportSender = url.lastPathComponent == "transitions" ? transitionSender : exchangeSender
+        sender.post(payload, to: url, credential: collectorCredential, session: reportSession)
     }
+
+    /// Delivers the exchange reports one at a time, in the order they were made.
+    private static let exchangeSender: ReportSender = .init()
+    /// Delivers the screen-transition reports apart from the exchanges.
+    ///
+    /// The collector keeps the two streams apart and times a transition by its arrival, so one must
+    /// not wait behind a large exchange body.
+    private static let transitionSender: ReportSender = .init()
     /// The per-run token (`BAJUTSU_COLLECTOR_TOKEN`) every request to the collector proves, so the
     /// collector accepts only this run's app — signed when the host announces it
     /// (`BAJUTSU_COLLECTOR_AUTH`, BE-0459), else as a bearer header; nil unless bajutsu injected one.
@@ -272,18 +281,10 @@ public enum BajutsuNet {
 
     /// POST a JSON payload to the collector, fire-and-forget, authenticated with the per-run credential.
     ///
-    /// Shared by `report` above and `BajutsuScreen`'s transition report, so the request-construction
-    /// boilerplate (headers, auth, serialization) is written once.
+    /// For a payload whose order against others does not matter (the control channel's
+    /// acknowledgement); exchange and transition reports go through `ReportSender` instead.
     ///
-    /// Serialization and the `dataTask` handoff are dispatched off the caller's thread. `report`
-    /// above already isn't guaranteed to run on the main thread, but `BajutsuScreen`'s caller,
-    /// `viewDidAppear`, always is — and unlike an intercepted network exchange, an appearance
-    /// report sits directly in a UIKit/SwiftUI lifecycle callback the accessibility bridge
-    /// depends on to observe the UI settling. Keeping this off that thread avoids adding new
-    /// main-thread work to a callback XCTest's automation session is already timing-sensitive
-    /// around.
-    ///
-    /// The collector's answer is signed too, but nothing here acts on it, so it goes unverified.
+    /// Serialization and the `dataTask` handoff are dispatched off the caller's thread.
     internal static func postJSON(
         _ payload: [String: Any],
         to url: URL,
@@ -291,16 +292,30 @@ public enum BajutsuNet {
         session: URLSession
     ) {
         DispatchQueue.global(qos: .utility).async {
-            guard let data = try? JSONSerialization.data(withJSONObject: payload) else {
+            guard let req = postRequest(payload, to: url, credential: credential) else {
                 return
             }
-            var req: URLRequest = .init(url: url)
-            req.httpMethod = "POST"
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            // The body is set first: a signature covers it.
-            req.httpBody = data
-            _ = credential?.authorize(&req)
             session.dataTask(with: req).resume()  // fire-and-forget
         }
+    }
+
+    /// The authenticated POST of a JSON payload, or nil when the payload cannot be serialized.
+    ///
+    /// The collector's answer is signed too, but nothing acts on it, so it goes unverified.
+    internal static func postRequest(
+        _ payload: [String: Any],
+        to url: URL,
+        credential: CollectorCredential?
+    ) -> URLRequest? {
+        guard let data = try? JSONSerialization.data(withJSONObject: payload) else {
+            return nil
+        }
+        var req: URLRequest = .init(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        // The body is set first: a signature covers it.
+        req.httpBody = data
+        _ = credential?.authorize(&req)
+        return req
     }
 }

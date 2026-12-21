@@ -147,7 +147,7 @@ _RECOVERY_TIMEOUT_ENV = "BAJUTSU_XCUITEST_RECOVERY_TIMEOUT"
 # Empirical cap, not a documented platform limit: each warm reuse re-attaches the XCTest automation
 # session to a freshly launched app, and that session can destabilize after enough app.launch()
 # cycles on a slower/contended host, even with the offending main-thread work in `BajutsuScreen`'s
-# `viewDidAppear` hook moved off-thread (`BajutsuNet.postJSON`). This bound stays as defense-in-depth
+# `viewDidAppear` hook moved off-thread (`ReportSender.post`). This bound stays as defense-in-depth
 # for that reactive case, which the BE-0291 warm probe only detects after the fact. Bounding the
 # reuse count makes the respawn *proactive*: after this many warm reuses, `start` respawns the runner
 # cold (a fresh XCTest session) before the next launch can tip it over, so a host like the measured

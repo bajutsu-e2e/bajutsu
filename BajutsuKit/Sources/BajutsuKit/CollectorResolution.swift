@@ -10,6 +10,10 @@ import Foundation
 /// meanwhile wait in a buffer, sent in order once a collector is known. Without that buffer the
 /// launch's earliest exchanges would be lost, and a network assertion on them would fail.
 internal final class CollectorResolution: @unchecked Sendable {
+    /// Hands one report on for delivery.
+    ///
+    /// Called with the lock held while the buffer is flushed, so it must return without waiting and
+    /// must not call back into this instance.
     internal typealias Post = (_ payload: [String: Any], _ url: URL) -> Void
 
     /// A report waiting for the collector: its JSON body and the path under the collector URL.
@@ -127,19 +131,20 @@ internal final class CollectorResolution: @unchecked Sendable {
     }
 
     private func finish(_ url: URL?) {
+        // Held until the buffer is flushed: a `send` that saw the collector any earlier would post
+        // ahead of the older reports still waiting.
         self.lock.lock()
+        defer { self.lock.unlock() }
         self.resolved = url
         self.searching = false
         let held: [CollectorResolution.Pending] = self.buffer
-        let lost: Int = self.dropped
         self.buffer = []
-        self.lock.unlock()
         guard let url else {
             NSLog("BajutsuKit: no collector answered; discarding %d held reports", held.count)
             return
         }
-        if lost > 0 {
-            NSLog("BajutsuKit: collector found; %d reports were dropped while searching", lost)
+        if self.dropped > 0 {
+            NSLog("BajutsuKit: collector found; %d reports were dropped while searching", self.dropped)
         }
         for report in held {
             self.post(report.payload, Self.target(url, report.path))

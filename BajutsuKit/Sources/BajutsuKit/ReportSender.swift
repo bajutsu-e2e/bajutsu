@@ -1,0 +1,38 @@
+import Foundation
+
+/// Delivers reports to the collector one at a time, in the order they were posted.
+///
+/// The collector keeps exchanges in arrival order and `requestSequence` reads that as completion
+/// order. Concurrent POSTs can overtake one another on parallel connections, so each one waits for
+/// the collector's answer (or the request's failure) before the next is sent.
+internal final class ReportSender: @unchecked Sendable {
+    /// Bounds how long a collector that stops answering holds back the reports behind it.
+    private static let timeout: TimeInterval = 10
+
+    /// Also keeps serialization and signing off the caller's thread: a screen report is made from
+    /// `viewDidAppear`, a main-thread callback XCTest's automation session is timing-sensitive around.
+    private let queue: DispatchQueue = .init(label: "dev.bajutsu.report-sender", qos: .utility)
+
+    /// Queue `payload` for delivery, without waiting for it.
+    internal func post(
+        _ payload: [String: Any],
+        to url: URL,
+        credential: CollectorCredential?,
+        session: URLSession
+    ) {
+        self.queue.async {
+            guard var req = BajutsuNet.postRequest(payload, to: url, credential: credential) else {
+                return
+            }
+            req.timeoutInterval = Self.timeout
+            let answered: DispatchSemaphore = .init(value: 0)
+            let task: URLSessionDataTask = session.dataTask(with: req) { _, _, _ in answered.signal() }
+            task.resume()
+            answered.wait()
+        }
+    }
+
+    deinit {
+        // `BajutsuNet` holds its instance for the life of the process.
+    }
+}

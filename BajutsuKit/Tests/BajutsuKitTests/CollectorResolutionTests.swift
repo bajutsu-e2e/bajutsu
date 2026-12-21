@@ -86,6 +86,42 @@ internal final class CollectorResolutionTests: XCTestCase {
         XCTAssertEqual(posts.all.last?.0, "c")
     }
 
+    internal func testAReportSentWhileTheBufferFlushesStaysBehindIt() {
+        let posts: CollectorResolutionTests.Posts = .init()
+        let late: XCTestExpectation = self.expectation(description: "late report sent")
+        let settled: XCTestExpectation = self.expectation(description: "settled")
+        var resolution: CollectorResolution?
+        resolution = CollectorResolution { payload, url in
+            if payload["n"] as? String == "a" {
+                DispatchQueue.global().async {
+                    resolution?.send(["n": "c"], path: nil)
+                    late.fulfill()
+                }
+                // Gives the late `send` the chance to overtake, were the flush to let it.
+                Thread.sleep(forTimeInterval: 0.1)
+            }
+            posts.add(payload, url)
+        }
+        // Holds the search until both reports are buffered, so neither can go out directly.
+        let buffered: DispatchSemaphore = .init(value: 0)
+        let probe: BajutsuNet.CollectorProbe = { url, _, done in
+            if url == self.second {
+                buffered.wait()
+            }
+            done(url == self.second)
+        }
+        resolution?.search(
+            [self.first, self.second],
+            credential: nil,
+            policy: .init(deadline: 5, retry: 0.01, probe: probe)
+        ) { _ in settled.fulfill() }
+        resolution?.send(["n": "a"], path: nil)
+        resolution?.send(["n": "b"], path: nil)
+        buffered.signal()
+        self.wait(for: [settled, late], timeout: 5)
+        XCTAssertEqual(posts.all.map(\.0), ["a", "b", "c"])
+    }
+
     internal func testASearchThatNeverAnswersDropsWhatItHeld() {
         let posts: CollectorResolutionTests.Posts = .init()
         let resolution: CollectorResolution = .init { payload, url in posts.add(payload, url) }
