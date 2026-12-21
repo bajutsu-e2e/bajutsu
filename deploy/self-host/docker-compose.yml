@@ -60,6 +60,18 @@ services:
         do sleep 1; done;
         mc mb --ignore-existing "m/$$bucket"
 
+  # Run by backup.sh and restore.sh alone (BE-0519): copies the dumps and the bucket to and from the
+  # off-node target named by the BACKUP_S3_* settings in .env.
+  backup:
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    profiles: ["backup"]
+    env_file: .env
+    depends_on: [minio]
+    entrypoint: ["/bin/sh", "/object-backup.sh"]
+    volumes:
+      - ./object-backup.sh:/object-backup.sh:ro
+      - ./backups:/backups:ro
+
   # One-shot: bring the schema to head (orgs/users/projects/runs/audit_log + users.role).
   migrate:
     build: { context: ../.., dockerfile: deploy/self-host/Dockerfile }

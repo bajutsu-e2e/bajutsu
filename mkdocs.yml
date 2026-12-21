@@ -121,6 +121,7 @@ nav:
               - API keys: guides/self-hosting/api-keys.md
               - Registered environments: guides/self-hosting/executors.md
               - Workers: guides/self-hosting/workers.md
+              - Back up and restore: guides/self-hosting/backup.md
               - Operations: guides/self-hosting/operations.md
   - Reference:
       - Overview: reference/README.md

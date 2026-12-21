@@ -111,19 +111,9 @@ A held run still opens, exports, and moves to the Trash. A purge of it answers 4
 
 A hold lives in serve alone. An S3 or Google Cloud Storage lifecycle rule or object lock still deletes the objects behind it.
 
-## What to back up
+## Data safety
 
-The volume names come from [`deploy/self-host/docker-compose.yml`](../../../deploy/self-host/docker-compose.yml).
-
-| State | Where | Needed to restore |
-|---|---|---|
-| Database | `pgdata` volume, or the database you named in `BAJUTSU_DATABASE_URL` | Queue, users, orgs, roster, run history, audit log, encrypted secrets. |
-| Object store | `miniodata` volume, or your bucket | Artifacts, scenarios, baselines, evidence. |
-| `BAJUTSU_SECRETS_KEY` | Your `.env` or secret store | Decrypts stored secrets. Without it they are unrecoverable. |
-| Config directory | The `config` folder beside the compose file | The launch config and its `orgs:` block. |
-| `caddydata` volume | Compose | TLS certificates, with the `caddy` profile. |
-
-A local start keeps its state in `.bajutsu` and `runs/` instead: back up both together. See [single-machine hosting](single-machine.md#server-state).
+See [back up and restore](backup.md). It lists what a server keeps and how to copy it off the machine.
 
 ## Import a finished run
 
@@ -153,7 +143,7 @@ An admin can index run trees already under the runs directory with `POST /api/ru
 2. Run `docker compose up -d`. The `migrate` service in [`docker-compose.yml`](../../../deploy/self-host/docker-compose.yml) runs `alembic upgrade head` first.
 3. Upgrade every worker to the same version. A job requires a `route:` token that an older worker never advertises.
 
-A local start migrates its own SQLite queue at startup. Back up the database before an upgrade.
+A local start migrates its own SQLite queue at startup. [Back up the database](backup.md) before an upgrade.
 
 ## References
 

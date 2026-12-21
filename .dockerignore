@@ -28,3 +28,4 @@ runs/
 uploads/
 .env
 .DS_Store
+deploy/self-host/backups/

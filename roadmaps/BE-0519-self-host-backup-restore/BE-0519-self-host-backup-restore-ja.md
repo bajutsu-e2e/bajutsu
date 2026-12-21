@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0519](BE-0519-self-host-backup-restore-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0519") |
 | トピック | Web UI のホスティング |
 | 関連 | [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md), [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model-ja.md), [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out-ja.md), [BE-0168](../BE-0168-self-host-high-availability/BE-0168-self-host-high-availability-ja.md) |
@@ -109,9 +109,13 @@ Postgres の手順書には、復旧時点も明記します。リストアは�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] Postgres のバックアップとリストア。ノードの外へ複製する定期的な `pg_dump` と、リストアの訓練。
-- [ ] 成果物バケットのバックアップ。動画に見合う容量の、ノード外の複製先への定期的な `mc mirror`。
-- [ ] デプロイの README とセルフホストのガイドでの、単一ノードのリスクの明示。
+- [x] Postgres のバックアップとリストア。ノードの外へ複製する定期的な `pg_dump` と、リストアの訓練。
+- [x] 成果物バケットのバックアップ。動画に見合う容量の、ノード外の複製先への定期的な `mc mirror`。
+- [x] デプロイの README とセルフホストのガイドでの、単一ノードのリスクの明示。
+
+ログ：
+
+- 2026-12-21: 3 つの単位を実装しました。`docs/` の翻訳版はないため、リスクの明示は英語のセルフホストガイドに置きました。
 
 ## 参考
 

@@ -104,3 +104,6 @@ apm_modules/
 
 # The contract and delta the AI review workflow writes for the reviewer.
 .claude-review/
+
+# Database dumps written by deploy/self-host/backup.sh.
+deploy/self-host/backups/
