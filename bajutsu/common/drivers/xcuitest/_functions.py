@@ -804,8 +804,10 @@ def _raw_http_transport(host: str, port: int, token: str | None = None) -> Trans
         except (OSError, http.client.HTTPException) as exc:  # pragma: no cover - see above
             # A socket timeout on an open connection is the hang BE-0354 keys on; a refused connect
             # or a reset mid-response is the runner going away, which recovery still rides out.
-            # `IncompleteRead` and the other `HTTPException`s are not `OSError`s but mean the same
-            # thing — a reply cut off mid-body — so they ride the same retry and recovery layers.
+            # `IncompleteRead`, `BadStatusLine`, and the rest of `HTTPException` are not `OSError`s
+            # but mean a reply the runner never finished or never framed, so they ride the same
+            # retry and recovery layers. `delivered` is already True here whenever the socket was open,
+            # exactly as for an `OSError`; this clause does not change that rule.
             raise _TransportFailure(
                 str(exc), delivered=delivered, hung=delivered and isinstance(exc, TimeoutError)
             ) from exc
