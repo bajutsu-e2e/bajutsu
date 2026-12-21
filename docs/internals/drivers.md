@@ -157,7 +157,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
 
 - **Transport.** A W3C WebDriver client ([`web_driver_client.py`](../../bajutsu/common/drivers/xcuitest_live/web_driver_client.py)) against an endpoint given as the udid.
 - **Capabilities.** Declared in [`xcuitest_live_driver.py`](../../bajutsu/common/drivers/xcuitest_live/xcuitest_live_driver.py): query, elements, and screenshot. Also semantic tap, condition wait, and multi-touch. Everything else raises `UnsupportedAction`.
-- **Stale elements.** A query reads the tree with one `findElements`, then each element's attributes. A screen transition can remove an element mid-read. The server then answers `stale element reference` or `no such element`. The query re-takes the whole snapshot, three attempts at most. A third stale reply raises `WebDriverError`, as does any other WebDriver error.
+- **Stale elements.** A query reads the tree with one `findElements`, then each element's attributes. A screen transition can remove an element mid-read. The server then answers `stale element reference` or `no such element`. The query re-takes the whole snapshot, three attempts at most. A short backoff separates the attempts. A third stale reply raises `WebDriverError`, as does any other WebDriver error. A gesture whose element goes stale after it resolved is not retried.
 
 ### adb (Android)
 

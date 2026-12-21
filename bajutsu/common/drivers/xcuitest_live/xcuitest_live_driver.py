@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from bajutsu.common.drivers import base
@@ -29,8 +29,11 @@ _SCROLL_DURATION_SECONDS = 1.0
 _PINCH_VELOCITY = 1.0
 _ROTATE_VELOCITY = 1.0
 
-# How many times one query re-reads the tree when an element goes stale mid-snapshot (issue #3019).
+# How many times one query reads the whole tree before a stale element fails the step (issue #3019).
 _SNAPSHOT_ATTEMPTS = 3
+# Spaces the attempts so they do not all land inside one screen transition; the re-read round trip is
+# the condition wait, this backoff only spaces it (same reasoning as the runner route's stale retry).
+_SNAPSHOT_BACKOFF_BASE_SECONDS = 0.5
 
 # iOS reports every frame and coordinate in points, on this route as on the runner channel.
 _UNIT = "point"
@@ -56,8 +59,12 @@ class XcuitestLiveDriver:
         }
     )
 
-    def __init__(self, client: WebDriverClient) -> None:
+    def __init__(
+        self, client: WebDriverClient, *, sleep: Callable[[float], None] = time.sleep
+    ) -> None:
         self._client = client
+        # Injectable so the stale-snapshot backoff adds no wall time under test.
+        self._sleep = sleep
         # The device screen size (BE-0326), fetched once from the session; fixed for a session.
         self._screen: base.Point | None = None
         # What this driver actually actuated, drained per step by the run loop.
@@ -89,6 +96,7 @@ class XcuitestLiveDriver:
             except WebDriverError as exc:
                 if not exc.is_stale_element or attempt == _SNAPSHOT_ATTEMPTS - 1:
                     raise
+                self._sleep(_SNAPSHOT_BACKOFF_BASE_SECONDS * 2**attempt)
         raise AssertionError("unreachable")  # pragma: no cover
 
     def _read_tree(self) -> tuple[list[base.Element], dict[int, str]]:
