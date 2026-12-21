@@ -506,3 +506,13 @@ def test_a_classifier_that_fails_or_prints_nothing_never_greens_the_gate(tmp_pat
     assert (tmp_path / "args").read_text(encoding="utf-8").splitlines() == [
         "scripts/ci_capacity_cancel.py", "--repo", "o/r", "--run-id", "9", "codegen (xcuitest)",
     ]  # fmt: skip
+
+
+def test_the_codegen_cache_key_avoids_the_hashfiles_timeout() -> None:
+    """`hashFiles` fails the whole job after 120 s on a loaded runner (#2888, #3182)."""
+    steps = _jobs("ios")["codegen"]["steps"]
+    cache = next(s for s in steps if s.get("name") == "Cache DerivedData")
+    assert "hashFiles" not in cache["with"]["key"]
+    key_step = next(s for s in steps if s.get("id") == "dd-key")
+    assert "git ls-files -s" in key_step["run"]
+    assert "steps.dd-key.outputs.hash" in cache["with"]["key"]
