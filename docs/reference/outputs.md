@@ -52,6 +52,17 @@ Which of these exist depends on the `capture` tokens in force ([`evidence_rules.
 | `--trace-driver` | `driver_trace.json` | Scenario |
 | abnormal app exit | `app-crash/`: the platform's own report | Run |
 
+`driver_trace.json` lists each step's wall time and the calls made inside it, each with its `category` and duration:
+
+| `category` | Call |
+|---|---|
+| `driver` | A `Driver` method. |
+| `transport` | A round trip to the device, or to the app's `nativeZ` responder (`GET /zorder`). |
+| `subprocess` | A host command (Android). |
+| `evidence` | Host work on a step's evidence: the screenshot file write (iOS), the masked `elements.json` write, and the step-chain hash, when the run reports one. |
+
+On iOS, the `response.phases_ms` of a screenshot or tap holds the runner's own timings in milliseconds. A screenshot reports `app_state`, `frame`, `grab`, and `encode`. A tap reports `synthesis`, `ledger_log` (the runner's unified-log lines around the touch), and `resolve` (the rest). Under `inApp`, `synthesis` includes whatever the app draws while it handles the touch, the `--touch-markers` overlay among it.
+
 `render-settle.json` and `settle.json` hold the wait's trace alone. With `cycleSettle` on, a `settled` wait writes `settle.json` after a repeating screen or a timeout. The screen-transition signal path writes none.
 
 | Field | Meaning |

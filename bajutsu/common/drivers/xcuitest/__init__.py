@@ -45,6 +45,7 @@ from ._functions import _is_retry_eligible as _is_retry_eligible
 from ._functions import _is_stale as _is_stale
 from ._functions import _observe_stall as _observe_stall
 from ._functions import _parse_drain_fold as _parse_drain_fold
+from ._functions import _parse_phases as _parse_phases
 from ._functions import _parse_tap_drain_fold as _parse_tap_drain_fold
 from ._functions import _raw_http_transport as _raw_http_transport
 from ._functions import _runner_gone_mid_run as _runner_gone_mid_run

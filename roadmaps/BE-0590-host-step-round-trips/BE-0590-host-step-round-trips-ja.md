@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0590](BE-0590-host-step-round-trips-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0590%22) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
@@ -130,6 +130,7 @@ iOS ドライバーは、公開の `query()` のたびに `/zorder` を要求し
 ログは次のとおりです。
 
 - 2026-12-15：トレース付きのショーケース実行（66 ステップ、iPhone 17 Pro Simulator、iOS 27.3）から提案した。
+- 2026-12-21：単位 1 の計測コードを入れた。ショーケースの実行と結果の表には Simulator が必要なので、チェックは未完のままにする。ランナーの `ledger_log` 区間が測るのは統合ログへの出力であり、アプリが描く `--touch-markers` の重ね表示ではない。単位 6 では、このフラグの有無で実行を比較する。
 
 ## 参考
 

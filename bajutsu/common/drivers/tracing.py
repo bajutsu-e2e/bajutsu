@@ -112,7 +112,7 @@ class TraceRecord:
     """One timed Python<->driver call, attributed to the step and crash-recovery attempt it
     happened during."""
 
-    category: str  # "driver" | "transport" | "subprocess"
+    category: str  # "driver" | "transport" | "subprocess" | "evidence"
     step: str | None
     name: str
     started_at: float
@@ -170,6 +170,21 @@ def open_trace() -> Generator[TraceContext]:
 def current_trace() -> TraceContext | None:
     """The trace context open on this call stack right now, or None when `--trace-driver` is off."""
     return _TRACE.get()
+
+
+@contextmanager
+def traced_call(category: str, name: str) -> Generator[None]:
+    """Record the block as one `category` call named `name`; a no-op when no trace is open."""
+    ctx = _TRACE.get()
+    if ctx is None:
+        yield
+        return
+    started_at = time.time()
+    t0 = time.perf_counter()
+    try:
+        yield
+    finally:
+        ctx.record(category, name, started_at, time.perf_counter() - t0)
 
 
 @contextmanager

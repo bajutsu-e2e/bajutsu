@@ -69,7 +69,11 @@ extension APIHandler {
     internal func screenshot(
         _: Operations.screenshot.Input
     ) async -> Operations.screenshot.Output {
-        guard let png = await self.caught(Data?.none, self.provider.screenshot) else {
+        let report: PhaseReport? = PhaseReport.current
+        let capture: @Sendable () -> Data? = {
+            PhaseLog.shared.collect(into: report) { self.provider.screenshot() }
+        }
+        guard let png = await self.caught(Data?.none, capture) else {
             return .internalServerError(
                 .init(body: .json(.init(status: .error, message: "screenshot failed")))
             )

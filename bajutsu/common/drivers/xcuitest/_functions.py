@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import http.client
 import json
 import logging
@@ -10,6 +11,7 @@ import socket
 import time
 import urllib.parse
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from typing import Any, Literal
 
 from bajutsu.common.devices.runner_protocol import IOS_RUNNER_PROTOCOL, mismatch_message
@@ -205,6 +207,19 @@ def _decode(path: str, status_code: int, body: bytes) -> _Reply:
         synthesis_id=str(sid) if (sid := data.get("synthesisId")) else None,
         raw=body,
     )
+
+
+def _parse_phases(header: str | None) -> dict[str, float] | None:
+    """Read the runner's `Bajutsu-Phases` header, `name=milliseconds` pairs (BE-0590).
+
+    Diagnostic only, so a pair that will not parse is dropped rather than failing the call.
+    """
+    phases: dict[str, float] = {}
+    for pair in (header or "").split(","):
+        name, _, value = pair.partition("=")
+        with contextlib.suppress(ValueError):
+            phases[name.strip()] = float(value)
+    return phases or None
 
 
 def _string_list(value: object) -> list[str]:
@@ -801,6 +816,8 @@ def _raw_http_transport(host: str, port: int, token: str | None = None) -> Trans
             conn.request(method, path, body=payload, headers=headers)
             resp = conn.getresponse()
             reply = _decode(path, resp.status, resp.read())
+            if phases := _parse_phases(resp.getheader("Bajutsu-Phases")):
+                reply = replace(reply, phases_ms=phases)
         except (OSError, http.client.HTTPException) as exc:  # pragma: no cover - see above
             # A socket timeout on an open connection is the hang BE-0354 keys on; a refused connect
             # or a reset mid-response is the runner going away, which recovery still rides out.
