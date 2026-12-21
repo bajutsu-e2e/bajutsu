@@ -16,7 +16,6 @@ from bajutsu.common.drivers.base import (
     UnsupportedAction,
     UploadFile,
     find_all,
-    frame_center,
     resolve_unique,
 )
 
@@ -109,14 +108,13 @@ class WebContextDriver:
 
     def double_tap(
         self,
-        sel: Selector,
+        sel: Selector,  # noqa: ARG002  # Driver shape
         *,
         timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
     ) -> None:
-        el = resolve_unique(self.query(), sel)
-        point = frame_center(el["frame"])
-        self._log_point("doubleTap", point, el)
-        self._bridge.tap_element(self._webview_id, point)
+        # The bridge has no double-click primitive; a single tap here would be recorded as a double
+        # tap and miss `dblclick` handlers, so refuse like the other unsupported gestures.
+        raise UnsupportedAction("double_tap is not supported in web context (first slice)")
 
     def long_press(
         self,

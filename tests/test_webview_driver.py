@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 
 import pytest
@@ -157,12 +158,29 @@ def test_notification_banner_frame_is_none() -> None:
     assert driver.notification_banner_frame() is None
 
 
-def test_double_tap_dispatches() -> None:
+def test_other_unsupported_gestures_raise() -> None:
+    driver = WebContextDriver(bridge=FakeBridge([]), webview_id="wv")
+    calls: list[Callable[[], object]] = [
+        lambda: driver.long_press({"id": "x"}, 1.0),
+        lambda: driver.goto("https://example.com"),
+        lambda: driver.set_viewport(100, 100, 1.0),
+        lambda: driver.open_url("https://example.com"),
+        lambda: driver.press_key("a", 1),
+        lambda: driver.handle_system_alert({"id": "x"}, 1.0),
+        lambda: driver.screenshot("/tmp/x.png"),
+    ]
+    for call in calls:
+        with pytest.raises(base.UnsupportedAction):
+            call()
+
+
+def test_double_tap_is_unsupported() -> None:
     elements = [_el("btn", frame=(0.0, 0.0, 80.0, 40.0))]
     bridge = FakeBridge(elements)
     driver = WebContextDriver(bridge=bridge, webview_id="wv")
-    driver.double_tap({"id": "btn"})
-    assert len(bridge.tapped) == 1
+    with pytest.raises(base.UnsupportedAction):
+        driver.double_tap({"id": "btn"})
+    assert bridge.tapped == []
 
 
 def test_wait_for_is_single_shot() -> None:
