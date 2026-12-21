@@ -659,6 +659,12 @@ def test_0019_keeps_existing_runs_through_the_project_column_rebuild(migration_d
         cols = {c["name"] for c in inspect(engine).get_columns("runs")}
         assert "project_id" not in cols
         assert before <= {i["name"] for i in inspect(engine).get_indexes("runs")}
+        # The way back rebuilds `runs` once more to re-add the FK-bearing column; the run must
+        # survive that too, unattached to the empty `projects` table the downgrade recreates.
+        command.downgrade(cfg, "0018")
+        with engine.connect() as conn:
+            rows = conn.execute(text("SELECT id, project_id FROM runs"))
+            assert [tuple(r) for r in rows] == [("r1", None)]
     finally:
         engine.dispose()
 
