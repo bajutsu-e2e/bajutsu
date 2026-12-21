@@ -1126,16 +1126,14 @@ _PATCHED_XCTESTRUN_PREFIX = "bajutsu-patched-"
 _PATCHED_XCTESTRUN_MAX_AGE_S = 24 * 60 * 60
 
 
-def _sweep_stale_patched_xctestruns(
-    directory: Path, *, now: float | None = None, max_age_s: float = _PATCHED_XCTESTRUN_MAX_AGE_S
-) -> None:
-    """Delete patched `.xctestrun` copies older than *max_age_s* left by a hard-killed run.
+def _sweep_stale_patched_xctestruns(directory: Path) -> None:
+    """Delete patched `.xctestrun` copies left by a hard-killed run, past their max age.
 
     Teardown unlinks the copy in a `finally`, which SIGKILL or an OOM kill skips; each leaked file
     also holds that run's forwarded environment values. Best effort: a file that vanishes or cannot
     be removed is skipped.
     """
-    cutoff = (time.time() if now is None else now) - max_age_s
+    cutoff = time.time() - _PATCHED_XCTESTRUN_MAX_AGE_S
     for stale in directory.glob(f"{_PATCHED_XCTESTRUN_PREFIX}*.xctestrun"):
         try:
             if stale.stat().st_mtime < cutoff:
