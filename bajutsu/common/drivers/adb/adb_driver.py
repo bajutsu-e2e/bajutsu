@@ -1450,9 +1450,7 @@ class AdbDriver(CoordinateTreeDriver):
         frame, el = self._resolve_frame_and_screen(sel)
         return base.frame_center(frame), el
 
-    def _resolve_frame_and_screen(
-        self, sel: base.Selector
-    ) -> tuple[base.Frame, base.Element]:
+    def _resolve_frame_and_screen(self, sel: base.Selector) -> tuple[base.Frame, base.Element]:
         """The target's frame (in tree pixels) and the resolved element.
 
         Shared by the center-based actuators (tap / double-tap) and the two-finger gestures (BE-0232),
