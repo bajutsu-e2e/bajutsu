@@ -65,7 +65,8 @@ def await_boot(env: adb.Env, timeout: float = 60.0, poll: float = 0.5) -> None:
             return
     raise adb.DeviceError(
         f"device {env.serial} did not finish booting within {timeout:g}s "
-        "(sys.boot_completed never reported 1); wait for the emulator to finish booting, or start it first"
+        "(sys.boot_completed never reported 1); check `adb devices` lists it as `device`, then "
+        "wait for it to finish booting, or start it"
     )
 
 
