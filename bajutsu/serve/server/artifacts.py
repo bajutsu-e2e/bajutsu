@@ -79,9 +79,21 @@ class ObjectStorageArtifactStore:
         nothing (BE-0594), as `LocalArtifactStore` refuses it."""
         return None if rel.rsplit("/", 1)[-1] == RUN_HOLD else self._key(rel)
 
+    def _in_trashed_run(self, rel: str) -> bool:
+        """Whether *rel* names an object of a soft-deleted run (BE-0239).
+
+        A trashed run stays restorable but must not be reachable through a read, as
+        `LocalArtifactStore._resolve` refuses ``.trash/``: a soft delete removes the run from view,
+        not just from the listings. One `exists` per read."""
+        run_id, sep, _ = rel.partition("/")
+        return bool(sep) and valid_run_id(run_id) and self._store.exists(self._key_of(run_id))
+
+    def _key_of(self, run_id: str) -> str:
+        return f"{self._prefix}{run_id}/{TOMBSTONE}"
+
     def get(self, rel: str) -> Artifact | None:
         key = self._readable_key(rel)
-        if key is None or not self._store.exists(key):
+        if key is None or self._in_trashed_run(rel) or not self._store.exists(key):
             return None
         # A signed URL carries no header of ours, so an attached file downloads instead of opening.
         url = (
@@ -93,18 +105,20 @@ class ObjectStorageArtifactStore:
 
     def open_bytes(self, rel: str) -> bytes | None:
         key = self._readable_key(rel)
-        return self._store.get_bytes(key) if key is not None else None
+        if key is None or self._in_trashed_run(rel):
+            return None
+        return self._store.get_bytes(key)
 
     def exists(self, rel: str) -> bool:
         key = self._readable_key(rel)
-        return key is not None and self._store.exists(key)
+        return key is not None and not self._in_trashed_run(rel) and self._store.exists(key)
 
     def render_report(self, run_id: str) -> Artifact | None:
         # Served inline rather than redirected: on a signed URL the report's relative links resolve
         # unsigned and are refused, and a worker-written page may not run its scripts. Rendering with
         # the server's template (BE-0068) keeps the page the server's own. None falls back to the
         # redirect to the baked file.
-        if not valid_run_id(run_id):
+        if not valid_run_id(run_id) or self._store.exists(self._key_of(run_id)):
             return None
         prefix = self._prefix + f"{run_id}/"
         if not all(self._store.exists(prefix + n) for n in ("manifest.json", "scenario.yaml")):
@@ -151,7 +165,7 @@ class ObjectStorageArtifactStore:
         if not valid_run_id(run_id):
             return None
         prefix = self._key(f"{run_id}/")
-        if prefix is None:
+        if prefix is None or self._store.exists(self._key_of(run_id)):
             return None
         # The hold stays behind: an exported run carries no `serve` lifecycle state (BE-0594).
         hold = self._key(f"{run_id}/{RUN_HOLD}")
