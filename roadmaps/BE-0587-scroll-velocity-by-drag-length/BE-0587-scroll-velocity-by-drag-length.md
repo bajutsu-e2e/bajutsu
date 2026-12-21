@@ -182,7 +182,7 @@ Speed 300 held in every repeat from 66 points up, over 1,050 drags. An edge at 1
 
 The time rule first asked for a step within 2.0 seconds and a 4-second gain. Speed 300 cannot meet either. The maintainer relaxed the rule to 2.2 seconds and 3 seconds. The edge keeps its full margin, and a third of the drag time still goes away.
 
-The CI Simulator met the stability rule. The `conformance (xcuitest)` job completed 46 times, and the last 37 passed in a row. No drag flung. One earlier run had a 0.6 step that fell 280 points short, and [#3272](https://github.com/bajutsu-e2e/bajutsu/issues/3272) tracks it. See [`misc/ci-conformance-runs.md`](misc/ci-conformance-runs.md) for each run.
+The CI Simulator met the stability rule. The `conformance (xcuitest)` job completed 46 times, and the last 37 passed in a row. No drag flung. One earlier run had a 0.6 step that fell 280 points short. That step missed the realized-travel tolerance that the no-fling rule asks for. The rule thus stays open for the CI Simulator, and [#3272](https://github.com/bajutsu-e2e/bajutsu/issues/3272) tracks the step. See [`misc/ci-conformance-runs.md`](misc/ci-conformance-runs.md) for each run.
 
 Two measurements remain: a physical iPhone and the speed sweep on the CI image. The conformance job measures the shipped bands, so it does not replace the sweep.
 

@@ -4,11 +4,11 @@ Each run of the `conformance (xcuitest)` job from the merge of [#3147](https://g
 
 ## Counting
 
-One row is one run of the job. A re-run of another job lists the same run under a new attempt, and we count it once. The count skips cancelled and skipped jobs. One cancelled job had reached the realized-travel case, and the case passed there.
+One row is one run of the job. A re-run of the conformance job itself is a new run and keeps its own row. Thus rows 9 and 10 share one workflow run. A re-run of another job lists the same run under a new attempt, and we count it once. The count skips cancelled and skipped jobs. One cancelled job had reached the realized-travel case, and the case passed there.
 
 ## Result
 
-The job completed 46 times. The ninth run did not pass. All 37 later runs passed in a row.
+The job completed 46 times. The ninth run did not pass. All 37 later runs passed in a row. The first of those was a retry of the ninth, so the streak holds 36 fresh runs and one retry.
 
 In the ninth run, one 0.6 step travelled 244.0 points of the 524.4 asked. That step fell short, so the drag did not fling. [#3272](https://github.com/bajutsu-e2e/bajutsu/issues/3272) tracks it.
 
