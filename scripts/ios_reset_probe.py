@@ -236,9 +236,14 @@ def _clean(device: Device) -> None:
 
 
 def _wipe(device: Device) -> None:
-    roots = [device.data_container(), *device.group_containers(), *device.extension_containers()]
-    for root in roots:
+    # An app sandbox gets these directories when its container is created. Emptying one has to put
+    # them back, or the app may launch and then fail to write, which `clean` never does.
+    sandboxes = [device.data_container(), *device.extension_containers()]
+    for root in [*sandboxes, *device.group_containers()]:
         _empty(root)
+    for root in sandboxes:
+        for sub in _SANDBOX_DIRS:
+            (root / sub).mkdir()
 
 
 RESETS: Mapping[str, Callable[[Device], None]] = {"clean": _clean, "wipe": _wipe}

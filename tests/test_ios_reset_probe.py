@@ -62,6 +62,9 @@ class FakeSimulator:
         for path in (self.data, self.group, self.ext_data, self.app):
             path.mkdir(parents=True)
             (path / probe.METADATA_FILE).write_text("owner")
+        for sandbox in (self.data, self.ext_data):
+            for name in ("Documents", "Library", "tmp"):
+                (sandbox / name).mkdir()
         if self.extension:
             appex = self.app / "PlugIns" / "Widget.appex"
             appex.mkdir(parents=True)
@@ -155,12 +158,17 @@ def test_reset_clears_everything_but_the_pasteboard(fake: FakeSimulator, reset: 
     }
 
 
-def test_wipe_keeps_the_install_and_the_container_metadata(fake: FakeSimulator) -> None:
+def test_wipe_keeps_the_install_the_metadata_and_the_sandbox_layout(fake: FakeSimulator) -> None:
     (fake.data / "link").symlink_to(fake.app)
     probe.probe(_device(fake), "wipe")
 
     assert fake.installs == 1
-    assert [p.name for p in fake.data.iterdir()] == [probe.METADATA_FILE]
+    for sandbox in (fake.data, fake.ext_data):
+        assert sorted(p.name for p in sandbox.iterdir()) == sorted(
+            [probe.METADATA_FILE, "Documents", "Library", "tmp"]
+        )
+        assert not any((sandbox / "Documents").iterdir())
+    assert [p.name for p in fake.group.iterdir()] == [probe.METADATA_FILE]
     assert (fake.app / probe.METADATA_FILE).exists()  # the link was removed, not followed
     assert not any(call[2] in ("uninstall", "install") for call in fake.calls)
 
@@ -286,6 +294,8 @@ def test_the_scenario_family_pairs_each_seed_with_its_check() -> None:
     path = ROOT / "demos/showcase/ios/scenarios-reset/reset_isolation.yaml"
     scenarios = load_scenario_file(path.read_text(encoding="utf-8")).scenarios
 
-    assert [s.name.split()[0] for s in scenarios] == ["seed", "the", "seed", "the"]
+    # Keyed on the tag each half carries, so renaming a scenario cannot break this.
+    halves = [[t for t in s.tags if t in ("seed", "check")] for s in scenarios]
+    assert halves == [["seed"], ["check"], ["seed"], ["check"]]
     # The level under test is the target's, so no scenario may pin its own.
     assert all(s.preconditions.subject.reinstall is None for s in scenarios)
