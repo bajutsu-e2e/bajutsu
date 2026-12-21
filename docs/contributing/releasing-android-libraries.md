@@ -69,8 +69,9 @@ portal refuses a version twice. Create the GitHub Release by hand for the same t
 ## Check the publications without releasing
 
 The `verify` job runs on a pull request that touches either library or
-[`android-libraries/`](../../android-libraries/). It publishes unsigned to the
-local Maven repository. Then it checks each `.aar`, sources jar, Javadoc jar, and `.pom` file. The same build runs on a machine with JDK 17 and the Android SDK:
+[`android-libraries/`](../../android-libraries/). It publishes both libraries unsigned to the local
+Maven repository. Then it checks each `.aar`, sources jar, Javadoc jar, and `.pom` file. Run the same
+build yourself on a machine with JDK 17 and the Android SDK:
 
 ```bash
 cd android-libraries && ./gradlew publishToMavenLocal

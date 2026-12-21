@@ -77,8 +77,9 @@ class MyApp : Application() {
 ```
 
 Point the `<application android:name>` of the debug manifest (`src/debug/AndroidManifest.xml`) at
-this class. The manifest declares neither
-receiver. Each `start` function registers its receiver at runtime. A receiver exists once you call its
+this class. An app that already declares an `android:name` in `src/main` needs
+`tools:replace="android:name"` on the debug `<application>`, and `MyApp` then extends that class
+(declared `open`) rather than `Application`. Neither manifest declares a receiver. Each `start` function registers its receiver at runtime. A receiver exists once you call its
 function, and not before. Each call is idempotent, so it never double-registers. An app that does not need the
 location on a real device can skip `startLocation`. An app whose scenarios use no `push` step can
 skip `startPush`.
@@ -106,7 +107,8 @@ include(":bajutsu-android")
 project(":bajutsu-android").projectDir = file("../../../BajutsuAndroid")
 ```
 
-Then depend on the module: `debugImplementation(project(":bajutsu-android"))`.
+Then depend on the module: `debugImplementation(project(":bajutsu-android"))`. The showcase itself
+declares `implementation`, because it assembles debug variants alone.
 
 ## Safety
 

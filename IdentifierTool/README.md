@@ -47,7 +47,8 @@ include(":identifier-tool")
 project(":identifier-tool").projectDir = file("../../../IdentifierTool")
 ```
 
-Then depend on the module: `debugImplementation(project(":identifier-tool"))`. [`sample/`](sample/README.md)
+Then depend on the module: `debugImplementation(project(":identifier-tool"))`. The showcase and the sample
+declare `implementation`, because they assemble debug variants alone. [`sample/`](sample/README.md)
 is a minimal, standalone app built from the path include, with no other bajutsu library alongside it.
 
 Call the helpers that match your UI toolkit. The Views half lives in `dev.bajutsu.identifier`, and the
