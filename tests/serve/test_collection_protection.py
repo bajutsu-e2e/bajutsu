@@ -228,11 +228,13 @@ def test_a_guarded_edit_saves_only_when_it_is_not_refused(store: CollectionStore
 
     assert store.modify("a", retitle) == (True, None)
     assert store.modify("a", refuse) == (True, ({"error": "protected"}, 409))
-    assert store.delete("a", refuse=refuse) == (True, ({"error": "protected"}, 409))
+    refused = store.delete("a", refuse=refuse)
+    assert refused == (True, ({"error": "protected"}, 409))
     saved = store.get("a")
     assert saved is not None and saved["title"] == "B"
     assert store.modify("absent", retitle) == (False, None)
-    assert store.delete("a", refuse=lambda _: None) == (True, None)
+    removed = store.delete("a", refuse=lambda _: None)
+    assert removed == (True, None)
 
 
 def test_protection_changes_are_audited(
@@ -295,7 +297,8 @@ def test_fastapi_protection_routes(tmp_path: Path) -> None:
         "/api/collections/rel/protection", json={"reason": "keep"}, headers=headers
     )
     assert protected.status_code == 200
-    assert client.delete("/api/collections/rel", headers=headers).status_code == 409
+    refused = client.delete("/api/collections/rel", headers=headers)
+    assert refused.status_code == 409
     released = client.delete("/api/collections/rel/protection", headers=headers)
     assert released.status_code == 200
 
