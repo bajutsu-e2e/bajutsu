@@ -11,8 +11,10 @@ rotate (radians) / wait (for, until gone) /
 assertions (exists, notExists, value, label, enabled, disabled, selected, count).
 Selectors map their compound forms too (BE-0026): a single id/label/idMatches/labelMatches
 keeps its readable helper, while value / traits / index (or several fields together) compose
-one NSPredicate query, a negative index counting from the live `count`. Only a `labelMatches`
-regex, a `within` (geometric) scope, or an unknown trait stays unsupported.
+one NSPredicate query, a negative index counting from the live `count`. A `labelMatches`
+regex, a `within` (geometric) scope, or a trait this emitter maps to no query drops the whole
+step or assertion for a labeled `// TODO`, because a placeholder element would let a negated
+`exists` or a zero `count` pass whatever the app does.
 A device-family or network construct with no on-device XCUITest form emits a labeled
 `// TODO` rather than failing, so the output is always reviewable; a runtime-only
 construct the shared walk cannot translate at all (`if` / `forEach` / `while` / `extract`) fails
