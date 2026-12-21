@@ -793,8 +793,12 @@ jobs:
       # so they get their own step: a red check names the suite, and `steps.suite` stays the contract's.
       # Same Simulator, same `-m ondevice -n0` reasoning.
       - name: Run the settle suites (xcuitest)
+        id: settle
         env:
           BAJUTSU_CONFORMANCE_UDID: ${{ steps.toolchain.outputs.udid }}
+          # Count respawns and absorbed host stalls here too (BE-0334 / BE-0378), under a path of its
+          # own so this session does not overwrite the contract step's report.
+          BAJUTSU_BACKEND_RECOVERY_REPORT: settle-recovery.json
         run: |
           uv run pytest tests/test_cycle_settle_ondevice.py tests/test_render_settle_ondevice.py \
             tests/test_scroll_settle_ondevice.py -m ondevice -n0 -v
@@ -806,7 +810,7 @@ jobs:
         with:
           phase: collect
           udid: ${{ steps.toolchain.outputs.udid }}
-          failed: ${{ steps.suite.outcome != 'success' }}
+          failed: ${{ steps.suite.outcome != 'success' || steps.settle.outcome != 'success' }}
 
       # Upload the recovery report even when the suite fails, so an exhausted recovery is inspectable.
       - name: Upload the conformance recovery report
@@ -814,7 +818,9 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
           name: conformance-recovery-report
-          path: conformance-recovery.json
+          path: |
+            conformance-recovery.json
+            settle-recovery.json
           if-no-files-found: ignore
 
       # The suite's own per-test video/deviceLog evidence (kept only on a failing test), the same
