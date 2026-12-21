@@ -43,6 +43,9 @@ docker compose --profile backup run --rm -T backup cat "$name" </dev/null |
   docker compose exec -T postgres pg_restore -U bajutsu -d bajutsu \
     --no-owner --exit-on-error --single-transaction
 
+# The restored database has a new identity, which the next backup records.
+docker compose --profile backup run --rm -T backup forget </dev/null
+
 docker compose --profile backup run --rm -T backup pull </dev/null
 
 echo "restore complete. Review the queued jobs before you run: docker compose up -d"

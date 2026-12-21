@@ -34,7 +34,7 @@ A local start keeps its state in `.bajutsu` and `runs/` instead: back up both to
 
 ## Schedule the backup
 
-You need an S3-compatible store on another machine, with a bucket for the backups. [`backup.sh`](../../../deploy/self-host/backup.sh) covers the bundled MinIO alone, and refuses any other store. There, use the provider's own backup for the bucket. Take the database dump [by hand](#schedule-the-backup) and copy it off the machine.
+You need an S3-compatible store on another machine, with a bucket for the backups. [`backup.sh`](../../../deploy/self-host/backup.sh) covers the bundled MinIO alone, and refuses any other store. For an external store, use the provider's own backup for the bucket. Copy off a database dump that you take with the command at the end of this section.
 
 1. Set the target in `.env`, beside the compose file:
 
@@ -67,6 +67,12 @@ Each run does the following:
 4. Deletes dumps older than the retention, on the target and on the machine.
 
 A step that exits nonzero stops the run before it deletes anything.
+
+The target records which database the dumps come from. A fresh `pgdata` volume is a different database, so the run refuses to upload or prune. [Restore](#restore) the data. To start over with the new database instead, run this and back up again:
+
+```sh
+docker compose --profile backup run --rm backup forget
+```
 
 To take a dump by hand, run this in `deploy/self-host`:
 

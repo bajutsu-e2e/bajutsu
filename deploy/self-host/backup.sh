@@ -6,6 +6,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 retention=$(sed -n 's/^BACKUP_RETENTION_DAYS=//p' .env | tail -n 1)
+# Compose accepts quotes and a trailing comment around a value, so drop them here too.
+retention=${retention%%#*}
+retention=${retention//[[:space:]]/}
+retention=${retention//\"/}
+retention=${retention//\'/}
 retention=${retention:-14}
 # 0 would prune the dump this run has just uploaded.
 if ! [[ $retention =~ ^[1-9][0-9]*$ ]]; then
@@ -19,11 +24,17 @@ mkdir -p backups
 name="bajutsu-$(date -u +%Y%m%dT%H%M%SZ).dump"
 trap 'rm -f "backups/$name.part"' EXIT
 
+# A fresh pgdata volume or a recreated database dumps cleanly while holding none of the history,
+# so the push compares this identity with the one the earlier dumps came from.
+database=$(docker compose exec -T postgres psql -U bajutsu -d bajutsu -tAc \
+  "select system_identifier || '-' || (select oid from pg_database
+   where datname = current_database()) from pg_control_system()" </dev/null)
+
 docker compose exec -T postgres pg_dump -U bajutsu -d bajutsu --format=custom \
   </dev/null >"backups/$name.part"
 mv "backups/$name.part" "backups/$name"
 
-docker compose --profile backup run --rm -T backup push "$name" "$retention" </dev/null
+docker compose --profile backup run --rm -T backup push "$name" "$retention" "$database" </dev/null
 
 find backups -name 'bajutsu-*.dump' -mtime +"$retention" -delete
 echo "backup complete: $name"

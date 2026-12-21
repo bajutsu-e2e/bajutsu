@@ -13,11 +13,14 @@ _DEPLOY = Path(__file__).resolve().parents[1] / "deploy" / "self-host"
 
 # Logs each call, then answers the few whose output or status a script reads.
 _FAKE_DOCKER = """#!/usr/bin/env bash
-echo "$*" >>"$CALLS"
+# One line per call, even for a query written over several.
+call="$*"
+echo "${call//$'\\n'/ }" >>"$CALLS"
 if [[ -n ${FAIL_ON:-} && $* == *"$FAIL_ON"* ]]; then echo partial; exit 1; fi
 case "$*" in
   *"ps --services"*) printf '%s\\n' ${RUNNING:-} ;;
   *information_schema*) echo "${TABLES:-0}" ;;
+  *pg_control_system*) echo db-1 ;;
   *"backup latest"*) echo bajutsu-20260102T000000Z.dump ;;
   *pg_dump*|*"backup cat"*) echo dump-bytes ;;
   *pg_restore*) cat >/dev/null ;;
@@ -26,7 +29,10 @@ esac
 
 _FAKE_MC = """#!/bin/sh
 echo "$*" >>"$CALLS"
+if [ "$1" = "${FAIL_ON:-}" ]; then echo "mc: $1 failed" >&2; exit 1; fi
 case "$1" in
+  cat) case "$2" in */database-id) printf '%s' "${RECORDED:-}" ;; esac ;;
+  pipe) cat >/dev/null ;;
   alias) echo "Added successfully." ;;
   ls) printf '%s' "${LISTING:-}" ;;
 esac
@@ -87,10 +93,10 @@ def test_backup_dumps_then_pushes_then_prunes(stack: _Stack) -> None:
     result = stack.run("backup.sh")
 
     assert result.returncode == 0, result.stderr
-    dump, push = stack.calls()
+    _identity, dump, push = stack.calls()
     assert "pg_dump" in dump
     [kept] = (stack.dir / "backups").iterdir()
-    assert push.endswith(f"backup push {kept.name} 7")
+    assert push.endswith(f"backup push {kept.name} 7 db-1")
     assert kept.read_text() == "dump-bytes\n"
     assert kept.stat().st_mode & 0o077 == 0
     assert not old.exists()
@@ -109,6 +115,16 @@ def test_a_failed_backup_prunes_nothing_and_leaves_no_partial_file(
     assert not list((stack.dir / "backups").glob("*.part"))
     if failing == "pg_dump":
         assert not any("backup push" in call for call in stack.calls())
+
+
+@pytest.mark.parametrize("value", ['"7"', "'7'", "7  # one week"])
+def test_backup_reads_the_retention_as_compose_does(stack: _Stack, value: str) -> None:
+    (stack.dir / ".env").write_text(f"BACKUP_RETENTION_DAYS={value}\n")
+
+    result = stack.run("backup.sh")
+
+    assert result.returncode == 0, result.stderr
+    assert stack.calls()[-1].endswith(" 7 db-1")
 
 
 @pytest.mark.parametrize("retention", ["0", "two weeks"])
@@ -133,6 +149,7 @@ def test_restore_loads_the_newest_dump_then_the_bucket(stack: _Stack) -> None:
     restore = next(i for i, call in enumerate(calls) if "pg_restore" in call)
     pull = next(i for i, call in enumerate(calls) if call.endswith("backup pull"))
     assert restore < pull
+    assert any(call.endswith("backup forget") for call in calls[restore:pull])
     assert any(call.endswith("backup cat bajutsu-20260102T000000Z.dump") for call in calls)
 
 
@@ -170,12 +187,14 @@ _STORE_ENV = {
 
 
 def test_push_mirrors_the_bucket_before_it_uploads_the_dump(stack: _Stack) -> None:
-    result = stack.run("object-backup.sh", "push", "x.dump", "7", **_STORE_ENV)
+    result = stack.run("object-backup.sh", "push", "x.dump", "7", "db-1", **_STORE_ENV)
 
     assert result.returncode == 0, result.stderr
     assert stack.calls()[2:] == [
+        "ls target/vault/bajutsu/",
         "mirror --overwrite node/artifacts target/vault/bajutsu/bucket",
         "cp /backups/x.dump target/vault/bajutsu/postgres/x.dump",
+        "pipe target/vault/bajutsu/database-id",
         "rm --recursive --force --older-than 7d target/vault/bajutsu/postgres/",
     ]
 
@@ -185,6 +204,50 @@ def test_a_bare_run_prints_the_usage(stack: _Stack) -> None:
 
     assert result.returncode == 2
     assert "usage:" in result.stderr
+
+
+_RECORD = "[2026-01-01 00:00:00 UTC]  20B STANDARD database-id\n"
+
+
+def test_a_failed_mirror_uploads_no_dump_and_prunes_nothing(stack: _Stack) -> None:
+    result = stack.run(
+        "object-backup.sh", "push", "x.dump", "7", "db-1", FAIL_ON="mirror", **_STORE_ENV
+    )
+
+    assert result.returncode != 0
+    assert not any(call.startswith(("cp ", "pipe ", "rm ")) for call in stack.calls())
+
+
+@pytest.mark.parametrize(("recorded", "accepted"), [("db-1", True), ("db-0", False)])
+def test_push_refuses_a_database_the_earlier_dumps_did_not_come_from(
+    stack: _Stack, recorded: str, accepted: bool
+) -> None:
+    result = stack.run(
+        "object-backup.sh",
+        "push",
+        "x.dump",
+        "7",
+        "db-1",
+        LISTING=_RECORD,
+        RECORDED=recorded,
+        **_STORE_ENV,
+    )
+
+    assert (result.returncode == 0) is accepted
+    assert any(call.startswith("rm ") for call in stack.calls()) is accepted
+    assert any(call.startswith(("cp ", "mirror ")) for call in stack.calls()) is accepted
+
+
+@pytest.mark.parametrize(
+    ("listing", "removes"), [(_RECORD, ["rm target/vault/bajutsu/database-id"]), ("", [])]
+)
+def test_forget_removes_the_record_only_when_there_is_one(
+    stack: _Stack, listing: str, removes: list[str]
+) -> None:
+    result = stack.run("object-backup.sh", "forget", LISTING=listing, **_STORE_ENV)
+
+    assert result.returncode == 0, result.stderr
+    assert stack.calls()[3:] == removes
 
 
 def test_latest_prints_only_the_newest_dump_name(stack: _Stack) -> None:

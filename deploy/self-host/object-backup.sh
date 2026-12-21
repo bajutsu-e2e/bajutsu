@@ -31,10 +31,23 @@ root="target/$BACKUP_S3_PATH"
 
 case "${1:-}" in
   push)
+    # An age-based prune would replace every good dump with dumps of an empty database, so refuse
+    # one that is not the database the earlier dumps came from.
+    listing=$(mc ls "$root/")
+    case "$listing" in
+      *" database-id"*)
+        if [ "$(mc cat "$root/database-id")" != "$4" ]; then
+          echo "this is not the database the earlier dumps came from, so nothing was uploaded or" >&2
+          echo "pruned. Restore it, or accept it with: docker compose --profile backup run --rm backup forget" >&2
+          exit 1
+        fi
+        ;;
+    esac
     # The bucket goes first and the dump last, so the newest dump on the target never names an
     # object the mirror has not copied. No --remove: a deletion on the node stays recoverable.
     mc mirror --overwrite "node/$bucket" "$root/bucket"
     mc cp "/backups/$2" "$root/postgres/$2"
+    echo "$4" | mc pipe "$root/database-id" >/dev/null
     mc rm --recursive --force --older-than "${3}d" "$root/postgres/"
     ;;
   latest)
@@ -49,11 +62,18 @@ case "${1:-}" in
         ;;
     esac
     ;;
+  forget)
+    # `mc rm` fails on a missing object, and a target may hold no record yet.
+    listing=$(mc ls "$root/")
+    case "$listing" in
+      *" database-id"*) mc rm "$root/database-id" ;;
+    esac
+    ;;
   cat) mc cat "$root/postgres/$2" ;;
   # No --overwrite: a bucket that survived the loss holds newer scenarios and baselines.
   pull) mc mirror "$root/bucket" "node/$bucket" ;;
   *)
-    echo "usage: $0 push NAME DAYS | latest | cat NAME | pull" >&2
+    echo "usage: $0 push NAME DAYS ID | latest | cat NAME | pull | forget" >&2
     exit 2
     ;;
 esac
