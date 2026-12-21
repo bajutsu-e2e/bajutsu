@@ -198,10 +198,11 @@ def author_problems(roadmap: Path) -> list[str]:
     """Items whose ``Author`` value is not a GitHub-handle link."""
     problems: list[str] = []
     for source in _item_files(roadmap):
-        for m in _AUTHOR_RE.finditer(source.read_text(encoding="utf-8")):
-            if not _HANDLE_RE.match(m.group("val")):
-                rel = source.relative_to(roadmap.parent)
-                problems.append(f"{rel}: Author is not a handle link: {m.group('val')!r}")
+        # The first such row is the metadata one; a body table may have an ``Author`` row of its own.
+        m = _AUTHOR_RE.search(source.read_text(encoding="utf-8"))
+        if m and not _HANDLE_RE.match(m.group("val")):
+            rel = source.relative_to(roadmap.parent)
+            problems.append(f"{rel}: Author is not a handle link: {m.group('val')!r}")
     return problems
 
 
