@@ -1,0 +1,72 @@
+"""Every marker-gated test file is named by a lane that runs it, or is listed as manual-only.
+
+`pyproject.toml` deselects `web`, `ondevice` and `live` from the default gate, so such a file runs
+only where a workflow or Makefile names it. A file nobody names stays green everywhere while its
+real-browser or real-device pin rots, so this test fails until the file is wired into a lane or
+added to `MANUAL_ONLY` with the reason it is not.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MARKER = re.compile(r"pytest\.mark\.(?:web|ondevice|live)\b")
+
+# Files that no lane names, and why. A lane picking one up makes its entry stale (and fails below).
+MANUAL_ONLY: dict[str, str] = {
+    "test_alert_fixtures_ondevice.py": "captures the committed BE-0308 alert fixtures by hand on a Mac",
+    "test_real_model_smoke.py": "billable live model call; opt in with `-m live`",
+    "test_real_model_fixtures.py": "billable live model call; opt in with `-m live`",
+    "test_real_model_triage_smoke.py": "billable live model call; opt in with `-m live`",
+    "test_real_model_triage_fixtures.py": "billable live model call; opt in with `-m live`",
+}
+
+# Where a lane can name a test file: CI workflows and the Makefiles/scripts they call.
+LANE_GLOBS = (
+    ".github/**/*.yml",
+    ".github/**/*.yaml",
+    "Makefile",
+    "scripts/**/*",
+    "demos/**/Makefile",
+    "demos/**/*.mk",
+)
+
+
+def _gated_files() -> list[Path]:
+    return sorted(
+        p
+        for p in (ROOT / "tests").rglob("*.py")
+        if p != Path(__file__).resolve() and MARKER.search(p.read_text(encoding="utf-8"))
+    )
+
+
+def _lane_text() -> str:
+    chunks = [
+        p.read_text(encoding="utf-8", errors="ignore")
+        for pattern in LANE_GLOBS
+        for p in ROOT.glob(pattern)
+        if p.is_file()
+    ]
+    return "\n".join(chunks)
+
+
+def test_every_marker_gated_file_is_run_by_a_lane() -> None:
+    lanes = _lane_text()
+    unnamed = [
+        str(p.relative_to(ROOT))
+        for p in _gated_files()
+        if p.name not in lanes and p.name not in MANUAL_ONLY
+    ]
+    assert not unnamed, (
+        "marker-gated test files that no workflow/Makefile names (add them to a lane, or to "
+        f"MANUAL_ONLY with a reason): {unnamed}"
+    )
+
+
+def test_manual_only_entries_are_not_stale() -> None:
+    lanes = _lane_text()
+    gated = {p.name for p in _gated_files()}
+    stale = [name for name in MANUAL_ONLY if name not in gated or name in lanes]
+    assert not stale, f"MANUAL_ONLY entries that are gone or now run by a lane: {stale}"

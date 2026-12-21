@@ -541,7 +541,9 @@ e2e-conformance: compose-build
 	$(ANR_QUIET)
 	$(TOUCH_DEBUG_ON)
 	cd $(ROOT) && BAJUTSU_CONFORMANCE_SERIAL=$(SERIAL) \
-		uv run pytest tests/test_driver_conformance_ondevice_android.py -m ondevice -n0 -v
+		uv run pytest tests/test_driver_conformance_ondevice_android.py \
+		tests/test_cycle_settle_ondevice_android.py tests/test_render_settle_ondevice_android.py \
+		-m ondevice -n0 -v
 	cd $(ROOT) && BAJUTSU_CONFORMANCE_SERIAL=$(SERIAL) BAJUTSU_ADB_TREE_READ=traverse \
 		uv run pytest tests/test_driver_conformance_ondevice_android.py -m ondevice -n0 -v
 
