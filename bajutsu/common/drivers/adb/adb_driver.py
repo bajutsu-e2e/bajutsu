@@ -1729,12 +1729,14 @@ class AdbDriver(CoordinateTreeDriver):
         into view — the determinism core is untouched. Only the *coordinate* moves to the device, which
         reads the element's bounds from its own dump microseconds before injecting.
 
-        Returns False, never raising, on every *infrastructure* reason the device path cannot serve
-        this gesture: no channel, an element whose identity this read did not record, a `stale` reply
-        that re-resolving did not settle, or a channel fault. The caller then injects a coordinate
+        Returns False on every *infrastructure* reason the device path cannot serve this gesture: no
+        channel, an element whose identity this read did not record, a `stale` reply that re-resolving
+        did not settle, or a channel fault that injected nothing. The caller then injects a coordinate
         exactly as before, so a device without the endpoint is no worse off than one that never had
-        it. It does still raise `ElementNotTappable` — a real test outcome, not an infrastructure
-        fallback — when the resolved target is covered; see below.
+        it. Two outcomes still raise, as real test outcomes rather than infrastructure fallbacks:
+        `ElementNotTappable` when the resolved target is covered (see below), and `UnsupportedAction`
+        when the server's injector refused a gesture that may already have landed partway
+        (`AdbGestureRejected`).
 
         This is the resident channel's own resolution, distinct from `_resolve_frame_and_screen`'s (the
         coordinate-path fallback below): both enforce the same tappability check, since a resident
