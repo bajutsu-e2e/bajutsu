@@ -193,6 +193,7 @@ nav:
       - Gate and CI: contributing/gate-and-ci.md
       - Git workflow: contributing/git-workflow.md
       - Pull requests: contributing/pull-requests.md
+      - Releasing the Android libraries: contributing/releasing-android-libraries.md
       - Roadmap items: contributing/roadmap-items.md
       - Writing: contributing/writing.md
   # Generated from roadmap metadata by scripts/build_roadmap_dashboard.py into a gitignored page;

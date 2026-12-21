@@ -26,7 +26,22 @@ platform documents neither:
 
 ## Integrate
 
-To use the library as a Gradle module, include it by path. The showcase does this in
+Add the library from Maven Central, which a new Android Studio project already resolves from.
+Replace `<version>` with a published version:
+
+```kotlin
+debugImplementation("io.github.bajutsu-e2e:bajutsu-identifier-tool:<version>")
+```
+
+Use `debugImplementation`, because this is a test and debug tool. Code in `src/main` that calls the
+library then fails to compile in a release build. Put those calls in the `debug` source set, or give
+the release build no-op stand-ins.
+
+The library declares `androidx.compose.ui` as `compileOnly`, so its POM does not list Compose. An app
+that calls the Compose helpers brings Compose itself.
+
+While you work on the library itself, or when Maven Central lists no version, include it by path
+instead. The showcase does this in
 [`demos/showcase/android/settings.gradle.kts`](../demos/showcase/android/settings.gradle.kts):
 
 ```kotlin
@@ -34,8 +49,8 @@ include(":identifier-tool")
 project(":identifier-tool").projectDir = file("../../../IdentifierTool")
 ```
 
-Then depend on the module: `implementation(project(":identifier-tool"))`. [`sample/`](sample/README.md)
-is a minimal, standalone app built this way, with no other bajutsu library alongside it.
+Then depend on the module: `debugImplementation(project(":identifier-tool"))`. [`sample/`](sample/README.md)
+is a minimal, standalone app built from the path include, with no other bajutsu library alongside it.
 
 Call the helpers that match your UI toolkit. The Views half lives in `dev.bajutsu.identifier`, and the
 Compose half lives in `dev.bajutsu.identifier.compose`. With this split, a Views-only consumer never

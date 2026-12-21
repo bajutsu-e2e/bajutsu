@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0486](BE-0486-android-libraries-maven-central-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0486") |
 | トピック | Platform support |
 | 関連 | [BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity-ja.md), [BE-0283](../BE-0283-android-network-capture/BE-0283-android-network-capture-ja.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position-ja.md), [BE-0405](../BE-0405-android-identifiertool/BE-0405-android-identifiertool-ja.md), [BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location-ja.md) |
@@ -237,11 +237,21 @@ vanniktech のプラグインは、Central Portal へのアップロード、メ
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 単位 1：`android-libraries/` の公開用ビルドと、ライブラリごとの `gradle.properties`
-- [ ] 単位 2：`android-libraries.yml` ワークフロー（`verify` と `release`）と、トピックラベルの登録
+- [x] 単位 1：`android-libraries/` の公開用ビルドと、ライブラリごとの `gradle.properties`
+- [x] 単位 2：`android-libraries.yml` ワークフロー（`verify` と `release`）と、トピックラベルの登録
 - [ ] 単位 3：人が一度だけ行う準備（namespace からタグの ruleset まで）
-- [ ] 単位 4：README とドキュメントの両言語での更新
+- [x] 単位 4：README とドキュメントの両言語での更新
 - [ ] 単位 5：両ライブラリの初回リリースと、新規の Android Studio プロジェクトからの確認
+
+ログ：
+
+- 単位 1、2、4 をまとめて取り込みました。公開用プラグインは、Gradle 8.9 の wrapper が対応する
+  最新版の 0.34.0 に固定しています。タグの検証は `scripts/android_release_tag.py` に置き、
+  単体テストで確認しています。リポジトリには開発者ガイドもドキュメントの日本語版もないため、
+  一度だけ行う準備は `docs/contributing/releasing-android-libraries.md` に記載しました。
+  2つのライブラリの README にも日本語版はありません。Maven Central にまだ版がない場合に備えて、
+  README にはパス指定の include も残しています。単位 3 と 5 にはアカウントの権限とシークレットが
+  必要なため、メンテナーによる作業が残っています。
 
 ## 参考
 

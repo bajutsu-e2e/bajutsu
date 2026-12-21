@@ -83,7 +83,22 @@ function, and not before. Each call is idempotent, so it never double-registers.
 location on a real device can skip `startLocation`. An app whose scenarios use no `push` step can
 skip `startPush`.
 
-To use the library as a Gradle module, include it by path. The showcase does this in
+Add the library from Maven Central, which a new Android Studio project already resolves from.
+Replace `<version>` with a published version:
+
+```kotlin
+debugImplementation("io.github.bajutsu-e2e:bajutsu-android:<version>")
+```
+
+Use `debugImplementation`, because this is a test and debug tool. Code in `src/main` that calls the
+library then fails to compile in a release build. Put those calls in the `debug` source set, or give
+the release build a no-op stand-in.
+
+The library declares OkHttp as `compileOnly`, so its POM does not list OkHttp. An app that calls
+`BajutsuNet.interceptor()` brings OkHttp itself.
+
+While you work on the library itself, or when Maven Central lists no version, include it by path
+instead. The showcase does this in
 [`demos/showcase/android/settings.gradle.kts`](../demos/showcase/android/settings.gradle.kts):
 
 ```kotlin
@@ -91,7 +106,7 @@ include(":bajutsu-android")
 project(":bajutsu-android").projectDir = file("../../../BajutsuAndroid")
 ```
 
-Then depend on the module: `implementation(project(":bajutsu-android"))`.
+Then depend on the module: `debugImplementation(project(":bajutsu-android"))`.
 
 ## Safety
 
