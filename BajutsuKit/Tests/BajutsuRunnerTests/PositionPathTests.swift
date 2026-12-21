@@ -71,6 +71,31 @@ internal final class PositionPathTests: XCTestCase {
         XCTAssertEqual(flat.map { self.backing($0).hasDistinctTwin }, [false, false])
     }
 
+    internal func testFlattenMarksATwinThatDisagreesOnValue() {
+        // One frame, two values: `resolvableMatchingIndex` reads that disagreement as two controls, so
+        // the flag follows value as well as frame.
+        let tree = PositionPathFakeNode(children: [
+            PositionPathFakeNode(id: "f", label: "Amount", value: "1", traits: ["textField"], frame: (0, 0, 10, 10)),
+            PositionPathFakeNode(id: "f", label: "Amount", value: "2", traits: ["textField"], frame: (0, 0, 10, 10)),
+        ])
+
+        let flat: [ElementSnapshot] = flattenSnapshot(root: tree)
+
+        XCTAssertEqual(flat.map { self.backing($0).hasDistinctTwin }, [true, true])
+    }
+
+    internal func testFlattenMarksTwinsWhoseFramesDifferByUnderAPoint() {
+        // Both frames come from one snapshot, so a sub-point gap is two places, not one control.
+        let tree = PositionPathFakeNode(children: [
+            PositionPathFakeNode(id: "d", label: "Delete", value: nil, traits: ["button"], frame: (0, 0, 10, 10)),
+            PositionPathFakeNode(id: "d", label: "Delete", value: nil, traits: ["button"], frame: (0, 0.5, 10, 10)),
+        ])
+
+        let flat: [ElementSnapshot] = flattenSnapshot(root: tree)
+
+        XCTAssertEqual(flat.map { self.backing($0).hasDistinctTwin }, [true, true])
+    }
+
     internal func testFlattenDefaultsEveryBackingToTheAppRoot() {
         let tree = PositionPathFakeNode(children: [
             PositionPathFakeNode(id: "A", children: [PositionPathFakeNode(id: "A1")])

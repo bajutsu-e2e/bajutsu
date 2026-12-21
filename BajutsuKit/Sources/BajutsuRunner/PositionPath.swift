@@ -71,9 +71,15 @@ public func flattenSnapshot(
 
 /// Whether *other* shares *recorded*'s identity yet is a different control: it differs in value or frame,
 /// the same split `resolvableMatchingIndex` draws between a duplicate registration and two controls.
+///
+/// Frames compare exactly, unlike `framesEqual`: both come out of one atomic snapshot, so there is no
+/// settling gap to forgive, and a point of slack would leave the fallback on for two nearby controls.
 private func isDistinctTwin(_ recorded: RecordedAttributes, _ other: RecordedAttributes) -> Bool {
-    attributesMatch(recorded: recorded, current: other)
-        && !(recorded.value == other.value && framesEqual(recorded.frame, other.frame))
+    let lhs: ElementFrame = recorded.frame
+    let rhs: ElementFrame = other.frame
+    let sameFrame: Bool = lhs.x == rhs.x && lhs.y == rhs.y && lhs.width == rhs.width && lhs.height == rhs.height
+    return attributesMatch(recorded: recorded, current: other)
+        && !(recorded.value == other.value && sameFrame)
 }
 
 /// Whether a re-derived element still matches what was recorded at snapshot time.
