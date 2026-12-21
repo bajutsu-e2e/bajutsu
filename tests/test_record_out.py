@@ -211,5 +211,8 @@ def test_record_masks_a_secret_in_the_auto_named_file_and_the_console(
     assert "hunter2" not in result.output
     written = list(scenarios.glob("*.yaml"))
     assert [p.name for p in written] == [written_name]
-    assert "hunter2" not in written[0].read_text(encoding="utf-8")
+    text = written[0].read_text(encoding="utf-8")
+    assert "hunter2" not in text
+    # The scenario's own name keeps the token that the file stem drops.
+    assert "${secrets.PASSWORD}" in text
     assert ("type", "hunter2") in driver.actions
