@@ -175,7 +175,11 @@ def default_signal() -> Iterator[Callable[[signal.Signals], None]]:
     saved: dict[signal.Signals, Any] = {}
 
     def reset(sig: signal.Signals) -> None:
-        saved.setdefault(sig, signal.getsignal(sig))
+        # Only an inherited ignore survives exec, so only that needs undoing; replacing a Python
+        # handler would cost this process its KeyboardInterrupt for the length of the test.
+        if signal.getsignal(sig) != signal.SIG_IGN:
+            return
+        saved.setdefault(sig, signal.SIG_IGN)
         signal.signal(sig, signal.SIG_DFL)
 
     yield reset
