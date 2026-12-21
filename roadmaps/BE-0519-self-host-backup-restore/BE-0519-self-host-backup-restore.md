@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0519") |
+| Implementing PR | [#3283](https://github.com/bajutsu-e2e/bajutsu/pull/3283) |
 | Topic | Hosting the web UI |
 | Related | [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md), [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md), [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out.md), [BE-0168](../BE-0168-self-host-high-availability/BE-0168-self-host-high-availability.md) |
 | Origin | [BE-0168](../BE-0168-self-host-high-availability/BE-0168-self-host-high-availability.md) |
@@ -111,7 +112,7 @@ The restore drill is the real test:
 
 Log:
 
-- 2026-12-21: Shipped all three units. `docs/` has no translated mirror, so the guide's statement is in English alone.
+- 2026-12-21: Shipped all three units. `docs/` has no translated mirror, so the guide's statement is in English alone ([#3283](https://github.com/bajutsu-e2e/bajutsu/pull/3283)).
 
 ## References
 
