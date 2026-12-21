@@ -232,10 +232,15 @@ def test_no_run_directory_leaves_bajutsu_run_dir_unset(
     monkeypatch.delenv("BAJUTSU_RUN_DIR", raising=False)
     runner.run_list(
         "beforeRun",
-        [HookCommand(cmd=_script(tmp_path, "nodir.sh", f'echo "[$BAJUTSU_RUN_DIR]" > {seen}'))],
+        [
+            HookCommand(
+                cmd=_script(tmp_path, "nodir.sh", f'echo "[${{BAJUTSU_RUN_DIR-unset}}]" > {seen}')
+            )
+        ],
         _ctx(),
     )
-    assert seen.read_text().strip() == "[]"
+    # `-unset` tells an absent variable from an empty one, which a `set -u` hook can see.
+    assert seen.read_text().strip() == "[unset]"
 
 
 def test_logs_are_copied_into_the_run_directory_with_secrets_masked(tmp_path: Path) -> None:
