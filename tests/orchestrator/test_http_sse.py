@@ -223,8 +223,8 @@ def test_server_close_before_until_fails_and_keeps_the_events() -> None:
 def test_idle_timeout_fails() -> None:
     with serving(Script(events("data: 1\n\n"), hold=True)) as url:
         started = time.monotonic()
-        _fails(_http(url, _stream(url, timeout=10, idleTimeout=0.3)), "no bytes arrived for 0.3s")
-        assert time.monotonic() - started < 10  # the stream's own timeout
+        _fails(_http(url, _stream(url, timeout=30, idleTimeout=0.3)), "no bytes arrived for 0.3s")
+        assert time.monotonic() - started < 10  # well under the stream's own 30 s timeout
 
 
 def test_keepalives_reset_idle_but_not_the_whole_timeout() -> None:
