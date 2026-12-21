@@ -97,3 +97,31 @@ def refusal(names: Iterable[str], source: str) -> str:
         f"{', '.join(names)}: not among this job's stored secrets, and a config from the "
         f"{source} source reads no other variable (worker.yaml commandExecution)"
     )
+
+
+# The manifest provenance key the names left unbound live under.
+UNBOUND_SECRETS_KEY = "unboundSecrets"
+
+
+def unbound_records(names: Iterable[str], source: str) -> list[dict[str, str]]:
+    """The `unboundSecrets` provenance entries for *names*: each name with the config source.
+
+    Names only, never values, and nothing about whether the worker sets the variable.
+    """
+    return [{"name": name, "source": source} for name in names]
+
+
+def unbound_notices(records: object) -> list[str]:
+    """One report notice per source, read from a manifest's `unboundSecrets`.
+
+    Anything that is not a list of `{name, source}` records yields no notice.
+    """
+    if not isinstance(records, list):
+        return []
+    by_source: dict[str, list[str]] = {}
+    for record in records:
+        if isinstance(record, dict) and isinstance(record.get("name"), str):
+            by_source.setdefault(str(record.get("source")), []).append(record["name"])
+    return [
+        f"secrets left unbound: {refusal(names, source)}" for source, names in by_source.items()
+    ]

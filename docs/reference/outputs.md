@@ -89,6 +89,8 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 [`provenance`](../../bajutsu/common/run_identity/stamp.py) holds `scenarioHash`, `toolVersion`, `gitRevision`, and `configSource` for a Git config. `scenarioHash` is a `SHA-256` digest of the scenario as run plus fixture digests. `targets.<name>` records the build and source each target ran. `toolSource` records Bajutsu's own commit. Equal hashes group runs for flakiness analysis.
 
+`provenance.unboundSecrets` lists the `evidence.secrets` names that the worker's policy left unbound. Each entry is `{name, source}`. The report shows it as a run notice. The record holds no values. It does not say whether the worker sets the variable. See [server](../guides/self-hosting/server.md).
+
 ### Executor
 
 `provenance.executor` names who the run belongs to. It holds `kind`, `id`, `label`, and `trust`. The `kind` is `user`, `apiKey`, or `ciJob`. A CLI run is `local`, and a registered environment is `executor`. The `id` is stable. The label is a display name or a key name, never an email address. The block never enters the scenario hash or a verdict.
