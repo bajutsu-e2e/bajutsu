@@ -300,3 +300,12 @@ def test_a_recovery_scroll_fails_by_name_once_another_app_holds_the_screen() -> 
     # now in front, and the cause is not reworded into "never became tappable".
     with pytest.raises(base.AppNotInFront, match="is not in front"):
         _tap_with_recovery(actuate, _SwitchedAwayDriver([]), {"id": "ok"})
+
+
+def test_center_exactly_on_the_viewport_edge_is_not_on_screen() -> None:
+    # `elementFromPoint(x, innerHeight)` is null, so the web tap refuses a center on the far edge;
+    # the scroll stop condition must agree or recovery would stop before scrolling a single step.
+    from bajutsu.common.orchestrator.actions.handlers.scroll import _center_in_viewport
+
+    assert _center_in_viewport((10.0, 190.0, 100.0, 20.0), (800.0, 200.0)) is False
+    assert _center_in_viewport((10.0, 180.0, 100.0, 20.0), (800.0, 200.0)) is True

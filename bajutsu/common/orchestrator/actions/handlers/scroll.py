@@ -174,7 +174,7 @@ def _center_in_viewport(frame: base.Frame, viewport: base.Point) -> bool:
     """Whether the frame's center — the point a following coordinate `tap` aims at — is on-screen."""
     cx, cy = base.frame_center(frame)
     vw, vh = viewport
-    return 0.0 <= cx <= vw and 0.0 <= cy <= vh
+    return 0.0 <= cx < vw and 0.0 <= cy < vh
 
 
 def _region(

@@ -120,7 +120,7 @@ _HOST_HIT_JS = (
     "(host, [x, y, idAttrs = ['data-testid']]) => {"
     f"{_DESCRIBE_COVER_JS}"
     "if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) "
-    "return {ok: true, cover: null, rect: null};"
+    "return {ok: true, cover: null, rect: null, offscreen: true};"
     "let hit = document.elementFromPoint(x, y);"
     # `elementFromPoint` stops at a shadow host, so an iframe inside a shadow root (which Playwright's
     # frame tree does list) would always read as covered by its own host without descending.
@@ -904,6 +904,8 @@ class PlaywrightDriver:
                     if rect is not None
                     else None,
                 )
+            if result.get("offscreen"):
+                return _HitResult(ok=True, cover=None, rect=None, offscreen=True)
         return _HitResult(ok=True, cover=None, rect=None)
 
     def _point_hits(
@@ -941,15 +943,17 @@ class PlaywrightDriver:
         A point outside the current viewport is a different question this check does not answer:
         `elementFromPoint` returns `null` there regardless of occlusion (`query()`'s frames are
         viewport-relative, BE-0326, so a below-the-fold `el` is resolvable with a point past
-        `window.innerHeight`), and treating that `null` as "covered" would make `tap` implicitly
-        scroll a below-the-fold target into view — exactly the behavior `docs/internals/drivers.md` documents
-        as adb-only. So an off-viewport point is reported as hit here, leaving that case to the
-        explicit `scroll` action rather than this occlusion check.
+        `window.innerHeight`), so occlusion is a question that cannot be answered there at all. The
+        point is reported as hit — `ok` stays true, so `is_tappable` never calls an uncovered
+        below-the-fold target "covered" — and flagged `offscreen`, which `_center_checked` refuses
+        to actuate on rather than clicking where nothing is hit-tested. Bringing such a target into
+        view is left to the explicit `scroll` action and to `_tap_with_recovery`'s bounded recovery
+        scroll, never to this check.
         """
         ox = oy = 0.0
         if scope is not None:
             hosts = self._hosts_hit(point, scope)
-            if not hosts.ok:
+            if not hosts.ok or hosts.offscreen:
                 return hosts
             ox, oy = scope.origin
         x, y = point[0] - ox, point[1] - oy
@@ -966,7 +970,7 @@ class PlaywrightDriver:
             f"{_DESCRIBE_COVER_JS}"
             f"{NAME_OF_JS}"
             f"if ({x} < 0 || {y} < 0 || {x} >= window.innerWidth || {y} >= window.innerHeight) "
-            "return {ok: true, cover: null, rect: null, viaLabel: false};"
+            "return {ok: true, cover: null, rect: null, viaLabel: false, offscreen: true};"
             f"const hit = document.elementFromPoint({x}, {y});"
             "if (!hit) return {ok: false, cover: null, rect: null, viaLabel: false};"
             f"const idAttrs = {json.dumps(list(self._id_attributes))};"
@@ -1011,6 +1015,7 @@ class PlaywrightDriver:
             cover=result["cover"],
             rect=(rect[0] + ox, rect[1] + oy, rect[2], rect[3]) if rect is not None else None,
             via_label=result["viaLabel"],
+            offscreen=result.get("offscreen", False),
         )
 
     @_wedge_guard
@@ -1039,6 +1044,13 @@ class PlaywrightDriver:
         """
         point, el, scope = self._center_with_element(sel)
         hit = self._point_hits(point, el, scope)
+        if hit.offscreen:
+            # A click past the viewport edge lands on nothing yet reports success. Failing loudly
+            # lets `_tap_with_recovery`'s bounded scroll bring the target in, as on iOS; a `css`
+            # target skips that recovery and fails from `_css_target`'s own poll instead.
+            raise base.ElementNotTappable(
+                f"element resolved but its center is outside the viewport: {sel!r}"
+            )
         if not hit.ok:
             named = f" ({hit.cover!r} at {hit.rect})" if hit.cover is not None else ""
             raise base.ElementNotTappable(
