@@ -158,7 +158,10 @@ Keys: [Web](../generated/scenario-steps.md#web), [App](../generated/scenario-ste
   address the page's `data-testid` values as ids. After the block, steps address the native tree
   again. A run with no WebView source fails the step; the web backend has none.
 - Preflight refuses `press` inside a `web:` block ([`capability_preflight.py`](../../../bajutsu/common/capability/capability_preflight.py)).
-- The WebView bridge cannot perform `doubleTap`, `longPress`, or `swipe`. Each fails the step with `UnsupportedAction`. `doubleTap` is never downgraded to a single tap ([`web_context_driver.py`](../../../bajutsu/common/drivers/webview/web_context_driver.py)).
+- Inside a `web:` block the bridge performs `tap`, `tapPoint` and `type`. Every other action step
+  fails with `UnsupportedAction`. That covers `doubleTap`, `longPress`, `swipe` and `scroll`. It covers
+  `pinch` and `rotate`. It also covers the text-editing steps, `selectOption` and `chooseFiles`
+  ([`web_context_driver.py`](../../../bajutsu/common/drivers/webview/web_context_driver.py)).
 - `app.bundleId` names any installed app, and is the package name on Android. It accepts `${...}`
   tokens. Blocks nest. The runner leaves the app even when an inner step fails ([`_step_runner.py`](../../../bajutsu/common/orchestrator/loop/_step_runner.py)).
 - `app` needs the `appContext` capability.
