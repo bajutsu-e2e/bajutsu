@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -15,7 +16,7 @@ from bajutsu.common.backend_cli import simctl
 from bajutsu.common.platform_lifecycle.environments import _bundled_runner
 from bajutsu.common.platform_lifecycle.environments.xcuitest import _functions
 
-HANG = f"{sys.executable} -c 'import time; time.sleep(30)'"
+HANG = f"{shlex.quote(sys.executable)} -c 'import time; time.sleep(30)'"
 
 
 def test_runner_build_times_out(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
