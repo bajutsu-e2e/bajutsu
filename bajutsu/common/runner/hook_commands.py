@@ -605,7 +605,8 @@ class HookRunner:
         self._run = runner or self._spawn_watching
         # Polled while a command runs, so a cancel (BE-0370) stops it instead of leaving the run
         # blocked until its own `timeout` — long past the grace window the SIGALRM backstop gives
-        # the run to write its manifest. The pipeline installs the run's source once it exists.
+        # the run to write its manifest. `_bind_cancel` in `bajutsu/run/cli.py` installs the run's source
+        # once it exists; a path with no cancel source leaves the default.
         self.cancelled: CancelSource = not_cancelled
 
     def _spawn_watching(
@@ -815,13 +816,16 @@ class HookRunner:
         # the command *ended*, and what kept it from starting or handing back its values.
         ended: str | None = None
         broken: str | None = None
-        timed_out = False
+        timed_out = ran = False
         exit_code: int | None = None
         timeout = entry.timeout if budget is None else min(entry.timeout, budget)
         try:
             code = exit_code = self._run(argv, env, cwd, timeout, raw_log)
         except subprocess.TimeoutExpired as expired:
-            code, timed_out = -1, True
+            # A cancel-stopped command did run, so its files are still collected, but it did not
+            # time out: the record must not claim it did.
+            code, ran = -1, True
+            timed_out = not (expired.output or b"").startswith(CANCELLED_NOTE.encode())
             ended = _expiry_reason(expired, timeout)
         except OSError as e:  # the executable is missing / not executable
             code, broken = -1, f"could not start: {e}"
@@ -862,7 +866,7 @@ class HookRunner:
             self._collect_files(
                 entry, context, so_far.outputs, cwd_base, ["annotations", *segments, slot]
             )
-            if exit_code is not None or timed_out
+            if exit_code is not None or ran
             else ()
         )
         # A failure already recorded outranks a broken output file, except where `annotate` takes

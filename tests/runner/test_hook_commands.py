@@ -968,6 +968,7 @@ def test_a_cancelled_run_fails_the_running_hook_entry_as_stopped(
     )
     assert not result.ok
     assert "the run was cancelled" in result.reason
+    assert not result.records[0].timed_out  # a cancel is not a timeout
 
 
 def test_bind_cancel_reaches_the_step_gate_and_the_hook_runner(tmp_path: Path) -> None:
