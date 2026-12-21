@@ -704,3 +704,23 @@ def test_valid_backend(value: str, ok: bool) -> None:
 )
 def test_valid_udid(value: str, ok: bool) -> None:
     assert srv.valid_udid(value) is ok
+
+
+def test_unique_scenario_path_never_returns_a_taken_stamped_name(tmp_path: Path) -> None:
+    p = tmp_path / "generated.yaml"
+    p.write_text("a", encoding="utf-8")
+    (tmp_path / "generated-20260613-153045.yaml").write_text("b", encoding="utf-8")
+    # the stamped name is taken too (two records in one second) → a counter keeps it free
+    assert (
+        srv.unique_scenario_path(p, stamp="20260613-153045")
+        == tmp_path / "generated-20260613-153045-2.yaml"
+    )
+
+
+def test_local_scope_authored_reserves_paths_before_the_file_exists(tmp_path: Path) -> None:
+    from bajutsu.serve.scenarios.local_scenario_scope import LocalScenarioScope
+
+    scope = LocalScenarioScope(tmp_path)
+    first, second = scope.authored("foo"), scope.authored("foo")
+    assert first.out == str(tmp_path / "foo.yaml")
+    assert second.out != first.out  # nothing was written yet, but the first holds the name

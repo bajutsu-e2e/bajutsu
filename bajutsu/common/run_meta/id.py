@@ -18,6 +18,9 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
+from pathlib import Path
+
+from bajutsu.common.run_meta.artifact_perms import RUN_DIR_MODE
 
 # The single source of truth for the run-id timestamp shape. `strftime`/`strptime` compatible.
 RUN_ID_FORMAT = "%Y%m%d-%H%M%S"
@@ -38,14 +41,47 @@ def new_run_id(prefix: str = "") -> str:
     return f"{prefix}{datetime.now(tz=UTC).strftime(RUN_ID_FORMAT)}"
 
 
+def reserve_run_id(runs_dir: str | Path, prefix: str = "") -> str:
+    """Mint a run id and claim its directory under *runs_dir* so no other run can take it.
+
+    The timestamp has one-second resolution, so two runs started in the same second against one
+    runs directory would otherwise share a directory and overwrite each other's verdict files.
+    `mkdir` without `exist_ok` is the atomic claim; on a clash the id keeps its sortable timestamp
+    prefix and gains a ``-2``, ``-3``… suffix.
+
+    Args:
+        runs_dir: The runs root; created (owner-only) if absent.
+        prefix: As in `new_run_id`.
+
+    Returns:
+        The reserved run id; its directory already exists, owner-only (BE-0131).
+    """
+    root = Path(runs_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    base = new_run_id(prefix)
+    attempt = 1
+    while True:
+        run_id = base if attempt == 1 else f"{base}-{attempt}"
+        try:
+            (root / run_id).mkdir(mode=RUN_DIR_MODE)
+        except FileExistsError:
+            attempt += 1
+            continue
+        # mkdir's mode is masked by the umask, so pin it as `make_run_dir` does.
+        (root / run_id).chmod(RUN_DIR_MODE)
+        return run_id
+
+
 def parse_run_id_timestamp(run_id: str) -> datetime | None:
     """The UTC-aware start time encoded in *run_id*, or None if it isn't a bare timestamp.
 
     Run ids are stamped in UTC, so they parse as UTC — exact to the second. A non-timestamp id
     (a test id, or a prefixed one like ``audit-…``) yields None rather than a fabricated time.
     """
+    # A same-second collision appends ``-<n>`` (`reserve_run_id`); the timestamp is still the start.
+    stamp = re.sub(r"^(\d{8}-\d{6})-\d+$", r"\1", run_id)
     try:
-        return datetime.strptime(run_id, RUN_ID_FORMAT).replace(tzinfo=UTC)
+        return datetime.strptime(stamp, RUN_ID_FORMAT).replace(tzinfo=UTC)
     except ValueError:
         return None
 

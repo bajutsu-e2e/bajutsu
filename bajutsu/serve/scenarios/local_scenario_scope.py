@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import builtins
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,10 @@ class LocalScenarioScope:
 
     def __init__(self, scenarios_dir: Path) -> None:
         self._dir = scenarios_dir
+        # The record job writes its file only when it finishes, so the path is held here from
+        # dispatch on; otherwise two same-named Records would both be handed the same free path.
+        self._reserved: set[Path] = set()
+        self._reserve_lock = threading.Lock()
 
     def list(self) -> builtins.list[dict[str, Any]]:
         return list_scenarios(self._dir)
@@ -62,6 +67,8 @@ class LocalScenarioScope:
 
     def authored(self, name: str) -> Authored:
         self._dir.mkdir(parents=True, exist_ok=True)
-        out = unique_scenario_path(scenario_out_path(self._dir, name))
+        with self._reserve_lock:
+            out = unique_scenario_path(scenario_out_path(self._dir, name), reserved=self._reserved)
+            self._reserved.add(out)
         # The file lands on the local run host directly, so there's nothing to persist afterward.
         return Authored(out=str(out))

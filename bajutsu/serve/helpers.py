@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import threading
+from collections.abc import Set as AbstractSet
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, TypeGuard
@@ -894,14 +895,22 @@ def scenario_out_path(scenarios_dir: Path, name: str) -> Path:
     return scenarios_dir / scenario_out_name(name)
 
 
-def unique_scenario_path(path: Path, stamp: str | None = None) -> Path:
+def unique_scenario_path(
+    path: Path, stamp: str | None = None, reserved: AbstractSet[Path] = frozenset()
+) -> Path:
     """*path* if it's free, else the same stem with the run's date-time appended
-    (``foo`` → ``foo-20260613-153045``) so authoring a scenario never overwrites an existing
-    one."""
-    if not path.exists():
+    (``foo`` → ``foo-20260613-153045``), and a ``-2``, ``-3``… counter when that is taken too, so
+    authoring a scenario never overwrites an existing one. *reserved* names paths already handed
+    out whose file is not written yet (a queued record job), which count as taken."""
+    if not path.exists() and path not in reserved:
         return path
     stamp = stamp or datetime.now(tz=UTC).strftime("%Y%m%d-%H%M%S")
-    return path.parent / f"{path.stem}-{stamp}.yaml"
+    candidate = path.parent / f"{path.stem}-{stamp}.yaml"
+    counter = 2
+    while candidate.exists() or candidate in reserved:
+        candidate = path.parent / f"{path.stem}-{stamp}-{counter}.yaml"
+        counter += 1
+    return candidate
 
 
 def valid_backend(backend: str) -> bool:
