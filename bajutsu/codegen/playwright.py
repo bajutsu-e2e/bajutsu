@@ -323,6 +323,33 @@ def describe_name_for(stem: str) -> str:
     return cleaned or "Generated"
 
 
+# Traits with a Playwright ARIA role; `notEnabled` / `selected` are states, not roles, and
+# `getByRole('notEnabled')` is invalid (TypeScript error, or a locator that matches nothing).
+_ROLE_TRAITS = frozenset({"button", "link"})
+_ADDRESSING_FIELDS = ("css", "id", "idMatches", "label", "labelMatches", "traits")
+_TRAITS_REASON = (
+    "only one `button` / `link` trait maps to an ARIA role; other traits are states, not roles"
+)
+_COMBINATION_REASON = "more than one addressing field; a single locator would drop a constraint"
+
+
+def _combination_reason(sel: base.Selector) -> str | None:
+    """Why the addressing fields have no single faithful locator, or None when they do.
+
+    One addressing field renders alone; `label` beside one role trait renders as `getByRole` with a
+    name. Anything else would drop a constraint and match more than the scenario says.
+    """
+    traits = sel.get("traits") or []
+    fields = {f for f in _ADDRESSING_FIELDS if f in sel}
+    if not traits:  # an empty `traits: []` validates but constrains nothing
+        fields.discard("traits")
+    if traits and (len(traits) > 1 or traits[0] not in _ROLE_TRAITS):
+        return _TRAITS_REASON
+    if len(fields) > 1 and fields != {"label", "traits"}:
+        return _COMBINATION_REASON
+    return None
+
+
 def _primary_locator(sel: base.Selector) -> str | None:
     """The base Playwright locator for a selector's primary field, before `index` narrowing."""
     if "css" in sel:
@@ -374,7 +401,7 @@ def _locator(sel: base.Selector) -> str | None:
     Playwright equivalent here, so a selector carrying either is left unsupported (→ TODO) rather
     than rendered as a broader match that drops the constraint.
     """
-    if any(field in sel for field in _UNSUPPORTED_FIELDS):
+    if any(field in sel for field in _UNSUPPORTED_FIELDS) or _combination_reason(sel) is not None:
         return None
     loc = _primary_locator(sel)
     if loc is None:
@@ -398,6 +425,10 @@ def _unsupported_selector_todo(sel: base.Selector) -> str:
         field, reason = "within", _WITHIN_REASON
     elif "value" in sel:
         field, reason = "value", _VALUE_REASON
+    elif (combo := _combination_reason(sel)) is not None:
+        # An empty `traits: []` constrains nothing, so it stays out of the label too.
+        present = [f for f in _ADDRESSING_FIELDS if f in sel and (f != "traits" or sel["traits"])]
+        field, reason = ("traits" if combo is _TRAITS_REASON else "+".join(present)), combo
     elif "tag" in sel:
         field, reason = "tag", _TAG_REASON
     else:  # an `idMatches` glob the CSS attribute operators cannot express
