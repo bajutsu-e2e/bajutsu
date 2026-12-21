@@ -205,9 +205,11 @@ def _threaded_repo(serve_engine: Callable[..., Engine], tmp_path: Path) -> SqlRe
 def _run_threads(target: Callable[[str], None], count: int) -> None:
     """Run *count* threads of *target*, failing with the thread's name on a crash or a hang."""
     errors: dict[str, BaseException] = {}
+    start = threading.Barrier(count, timeout=30)
 
     def guarded(name: str) -> None:
         try:
+            start.wait()  # release every leaser together, so the claims really collide
             target(name)
         except BaseException as e:  # reported below, attributed to its thread
             errors[name] = e
