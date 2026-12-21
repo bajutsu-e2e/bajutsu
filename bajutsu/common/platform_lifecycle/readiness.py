@@ -52,12 +52,22 @@ def await_boot(env: adb.Env, timeout: float = 60.0, poll: float = 0.5) -> None:
     deadline. `boot_completed` treats a device adb can't yet see as "not booted" and retries it (no
     unbounded `adb wait-for-device` block), but lets a missing `adb` binary propagate so `start`
     fails fast with a clean error instead of spinning here. An already-booted device returns on the
-    first poll; if the deadline passes with no device, the launch sequence proceeds and fails loudly
-    on the first `pm clear` / `am start` with a clean `DeviceError`, rather than hanging here.
+    first poll.
+
+    Raises:
+        adb.DeviceError: The deadline passed without `sys.boot_completed` reading `1`, whether adb
+            cannot see the device or sees it still booting. Raising here, naming the serial and the
+            wait, keeps a slow cold boot from surfacing later as an install or launch error that never
+            mentions boot.
     """
     for _ in base.deadline_ticks(timeout, poll):
         if env.boot_completed():
             return
+    raise adb.DeviceError(
+        f"device {env.serial} did not finish booting within {timeout:g}s "
+        "(sys.boot_completed never reported 1); check `adb devices` lists it as `device`, then "
+        "wait for it to finish booting, or start it"
+    )
 
 
 def await_ready(
