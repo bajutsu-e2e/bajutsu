@@ -717,10 +717,12 @@ def test_unique_scenario_path_never_returns_a_taken_stamped_name(tmp_path: Path)
     )
 
 
-def test_local_scope_authored_reserves_paths_before_the_file_exists(tmp_path: Path) -> None:
-    from bajutsu.serve.scenarios.local_scenario_scope import LocalScenarioScope
+def test_local_store_reserves_authored_paths_across_requests(tmp_path: Path) -> None:
+    from bajutsu.serve.scenarios.local_scenario_store import LocalScenarioStore
 
-    scope = LocalScenarioScope(tmp_path)
-    first, second = scope.authored("foo"), scope.authored("foo")
+    store = LocalScenarioStore(lambda app, session, org: tmp_path)
+    # Each request builds a fresh scope; nothing is written yet, but the first still holds the name.
+    first = store.scope(None).authored("foo")  # type: ignore[union-attr]
+    second = store.scope(None).authored("foo")  # type: ignore[union-attr]
     assert first.out == str(tmp_path / "foo.yaml")
-    assert second.out != first.out  # nothing was written yet, but the first holds the name
+    assert second.out != first.out

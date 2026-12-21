@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import builtins
 import threading
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
@@ -21,12 +22,16 @@ from .runnable import Runnable
 class LocalScenarioScope:
     """Scenario operations confined to a single on-disk scenarios dir — the default for serve."""
 
-    def __init__(self, scenarios_dir: Path) -> None:
+    def __init__(
+        self,
+        scenarios_dir: Path,
+        reserved: set[Path] | None = None,
+        reserve_lock: AbstractContextManager[Any] | None = None,
+    ) -> None:
         self._dir = scenarios_dir
-        # The record job writes its file only when it finishes, so the path is held here from
-        # dispatch on; otherwise two same-named Records would both be handed the same free path.
-        self._reserved: set[Path] = set()
-        self._reserve_lock = threading.Lock()
+        # Shared with every scope of the same store (`LocalScenarioStore`): see there for why.
+        self._reserved = reserved if reserved is not None else set()
+        self._reserve_lock = reserve_lock if reserve_lock is not None else threading.Lock()
 
     def list(self) -> builtins.list[dict[str, Any]]:
         return list_scenarios(self._dir)
