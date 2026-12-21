@@ -704,7 +704,7 @@ class ResidentServerTest {
                 val node = pending.removeFirst()
                 val raw = Rect().also(node::getBoundsInScreen)
                 val clipped = Rect(raw).also { it.intersect(windowBounds) }
-                if ((raw == bounds || clipped == bounds) && identityOf(node) == want) found.add(node)
+                if ((raw == bounds || clipped == bounds) && XmlText.sameText(identityOf(node), want)) found.add(node)
                 for (i in 0 until node.childCount) node.getChild(i)?.let(pending::addLast)
             }
         }
@@ -717,10 +717,10 @@ class ResidentServerTest {
 
     /** A node's four identity fields, in [IDENTITY_FIELDS] order, as the dump would report them. */
     private fun identityOf(node: AccessibilityNodeInfo): List<String> = listOf(
-        XmlText.safe(node.viewIdResourceName),
-        XmlText.safe(node.contentDescription),
-        XmlText.safe(node.text),
-        XmlText.safe(node.className),
+        node.viewIdResourceName.orEmpty(),
+        node.contentDescription?.toString().orEmpty(),
+        node.text?.toString().orEmpty(),
+        node.className?.toString().orEmpty(),
     )
 
     /**
@@ -1363,7 +1363,7 @@ class ResidentServerTest {
         forEachNode(xml) { parser, _, decor ->
             if (decor) return@forEachNode
             val have = IDENTITY_FIELDS.map { parser.getAttributeValue(null, it.second) ?: "" }
-            if (have == want) parseBounds(parser.getAttributeValue(null, "bounds"))?.let(found::add)
+            if (XmlText.sameText(have, want)) parseBounds(parser.getAttributeValue(null, "bounds"))?.let(found::add)
         }
         return found
     }
@@ -1609,11 +1609,12 @@ class ResidentServerTest {
      */
     private fun settledDump(device: UiDevice, budget: WaitBudget, traverse: Boolean): HierarchySettle {
         var seen: Dump? = null
+        val read = TreeRead(traverse)
         val settled = settled(
             budget,
             "hierarchy",
             {
-                val xml = dumpHierarchy(device, traverse)
+                val xml = dumpHierarchy(device, read)
                 // A byte-identical dump can only describe the same nodes, so a quiet screen is parsed once.
                 seen?.takeIf { it.xml.contentEquals(xml) } ?: Dump(xml, describe(xml)).also { seen = it }
             },
@@ -1700,8 +1701,9 @@ class ResidentServerTest {
     ): List<Rect> {
         var seenXml: ByteArray? = null
         var seenBounds = emptyList<Rect>()
+        val read = TreeRead(traverse)
         return settled(budget, "act bounds", {
-            val xml = dumpHierarchy(device, traverse)
+            val xml = dumpHierarchy(device, read)
             if (seenXml?.contentEquals(xml) != true) {
                 seenBounds = matchingBounds(xml, want)
                 seenXml = xml
@@ -1731,18 +1733,23 @@ class ResidentServerTest {
         }
     }
 
+    /** Which way one settle reads the tree. */
+    private class TreeRead(var traverse: Boolean)
+
     /**
      * The platform dumper's filter keeps some characters XML forbids (a lone surrogate from a
      * truncated emoji, say), which its serializer may reject. The traversal writes the same format
      * through [XmlText], so it answers that screen instead of the exception dropping the
-     * connection.
+     * connection. `read` remembers the fallback, so the rest of one settle does not spend its
+     * budget on a dump already known to fail.
      */
-    private fun dumpHierarchy(device: UiDevice, traverse: Boolean): ByteArray {
-        if (!traverse) {
+    private fun dumpHierarchy(device: UiDevice, read: TreeRead): ByteArray {
+        if (!read.traverse) {
             try {
                 return ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }.toByteArray()
             } catch (e: IllegalArgumentException) {
                 Log.w(TAG, "the platform dumper could not serialize this screen; traversing instead", e)
+                read.traverse = true
             }
         }
         return ByteArrayOutputStream().also { writeTraversedHierarchy(device, it) }.toByteArray()

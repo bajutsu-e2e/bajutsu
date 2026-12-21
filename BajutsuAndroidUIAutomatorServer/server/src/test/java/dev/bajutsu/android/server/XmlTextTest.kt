@@ -1,6 +1,8 @@
 package dev.bajutsu.android.server
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class XmlTextTest {
@@ -35,6 +37,13 @@ class XmlTextTest {
     @Test
     fun nulAndTheTwoNoncharactersAreReplaced() {
         assertEquals("a.b.c.", XmlText.safe("a\u0000b\uFFFEc\uFFFF"))
+    }
+
+    @Test
+    fun rawAndReplacedTextAreTheSameText() {
+        assertTrue(XmlText.sameText(listOf("ab\uD83D", "x"), listOf("ab.", "x")))
+        assertTrue(XmlText.sameText(listOf("a\u0000"), listOf("a\u0000")))
+        assertFalse(XmlText.sameText(listOf("ab\uD83D"), listOf("abc")))
     }
 
     @Test

@@ -24,6 +24,13 @@ object XmlText {
         return clean.toString()
     }
 
+    /**
+     * Whether two identity tuples agree once both are under [safe]. The host's copy came from a dump
+     * and the device's may be a raw node, and either dumper may have written it, so comparing under
+     * one rule keeps the match independent of which characters each of them replaced.
+     */
+    fun sameText(a: List<String>, b: List<String>): Boolean = a.map(::safe) == b.map(::safe)
+
     // The inclusive ranges are the 2.3.0 platform dumper's, as its bytecode compares them. NUL, lone
     // surrogates, U+FFFE and U+FFFF are beyond the dumper's filter but not legal XML 1.0 either, and a
     // serializer that rejects one would cost the whole reply rather than one character.
