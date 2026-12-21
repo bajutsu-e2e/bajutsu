@@ -130,18 +130,19 @@ class Env:
         """Whether `sys.boot_completed` is `1` — the boot-readiness signal polled as a condition
         wait (no fixed sleep), the Android peer of `simctl bootstatus`.
 
-        A device adb cannot see yet reads as "not booted" (retried by the poll), but a missing `adb`
-        binary is not a transient not-booted-yet state, so `FileNotFoundError` propagates rather than
-        being masked into a spin to the boot deadline.
+        A device adb cannot see yet reads as "not booted" (retried by the poll), but a missing or
+        unrunnable `adb` binary is not a transient not-booted-yet state, so `FileNotFoundError`,
+        `PermissionError`, `NotADirectoryError` and `IsADirectoryError` propagate rather than being
+        masked into a spin to the boot deadline.
         """
         try:
             return self._run(get_prop_cmd(self.serial, "sys.boot_completed")).strip() == "1"
         except subprocess.CalledProcessError:
             return False  # adb ran but the device is not ready yet
-        except FileNotFoundError:
-            raise  # adb itself is absent — fail fast, do not spin
+        except (FileNotFoundError, PermissionError, NotADirectoryError, IsADirectoryError):
+            raise  # adb is absent or not runnable — permanent, fail fast, do not spin
         except OSError:
-            return False  # a transient runner error; the next poll retries
+            return False  # any other runner error (e.g. EAGAIN, EMFILE) may clear; the next poll retries
 
     def clear(self, package: str) -> None:
         self._run(pm_clear_cmd(self.serial, package))

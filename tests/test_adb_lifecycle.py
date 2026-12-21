@@ -1167,6 +1167,25 @@ def test_start_raises_clean_device_error_when_adb_is_missing() -> None:
         env.start(_eff(device_kind="emulator"), ResolvedPreconditions())
 
 
+@pytest.mark.parametrize(
+    "exc", [PermissionError("adb"), NotADirectoryError("adb"), IsADirectoryError("adb")]
+)
+def test_boot_completed_propagates_a_permanent_oserror(exc: OSError) -> None:
+    # An adb binary that is not executable never recovers, so the poll must not spin to the deadline.
+    def run(args: list[str]) -> str:
+        raise exc
+
+    with pytest.raises(type(exc)):
+        adb.Env("emulator-5554", run=run).boot_completed()
+
+
+def test_boot_completed_treats_another_oserror_as_not_booted_yet() -> None:
+    def run(args: list[str]) -> str:
+        raise BlockingIOError("try again")
+
+    assert adb.Env("emulator-5554", run=run).boot_completed() is False
+
+
 def test_await_boot_gives_up_at_the_deadline_rather_than_spinning(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
