@@ -12,8 +12,8 @@ public final class PositionPathBacking {
     /// Whether the snapshot held another element with this identity that is a different control.
     ///
     /// A different control differs in value or frame, unlike a duplicate registration. The flat-query
-    /// fallback must not resolve such an element by identity alone: with its twin gone, the survivor
-    /// is the *other* control.
+    /// fallback must not resolve such an element by identity alone: once either twin is gone the
+    /// survivor still matches by identity, yet nothing can tell it from the twin that vanished.
     public let hasDistinctTwin: Bool
 
     /// Creates the backing for one snapshotted element.
