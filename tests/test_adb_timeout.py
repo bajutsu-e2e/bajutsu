@@ -172,3 +172,8 @@ def test_android_environment_lets_device_timeout_through(
 )
 def test_global_options_do_not_hide_the_subcommand(args: list[str]) -> None:
     assert adb._functions.timeout_for(args) == adb._functions.ADB_BLOCKING_TIMEOUT_S
+
+
+def test_an_argv_with_only_global_options_names_no_subcommand() -> None:
+    assert adb._functions._subcommand_of(["adb", "-d"]) == ""
+    assert adb._functions.timeout_for(["adb", "-s", "emulator-5554"]) == adb.ADB_TIMEOUT_S
