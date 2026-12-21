@@ -293,3 +293,51 @@ def test_a_band_edge_adds_repeated_steps_on_both_sides_of_it() -> None:
     assert {steps.count(f) for f in repeated} == {_BAND_REPEATS}
     assert repeated[0] * extent < edge < repeated[1] * extent
     assert set(plain) <= set(steps)
+
+
+class _TypesNothingDriver(FakeDriver):
+    """A backend whose `type_text` silently types nothing — the regression the value probe must catch."""
+
+    def type_text(self, text: str) -> None:
+        pass
+
+
+class _TypesNothingHarness(FakeConformanceHarness):
+    def __init__(self, *, surfaces_field_value: bool | None) -> None:
+        super().__init__()
+        if surfaces_field_value is not None:
+            self.surfaces_field_value = surfaces_field_value
+
+    def with_screen(self, elements: list[base.Element]) -> base.Driver:
+        fake = super().with_screen(elements)
+        assert isinstance(fake, FakeDriver)
+        return _TypesNothingDriver(screen=fake.query(), react=fake._react)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "test_delete_text_reduces_the_field_length",
+        "test_tap_point_focuses_the_field_like_a_semantic_tap",
+    ],
+)
+@pytest.mark.parametrize("claim", [None, True])
+def test_a_backend_that_claims_the_field_value_fails_when_typing_has_no_effect(
+    case: str, claim: bool | None
+) -> None:
+    contract = DriverConformanceContract()
+    with pytest.raises(AssertionError):
+        getattr(contract, case)(_TypesNothingHarness(surfaces_field_value=claim))
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "test_delete_text_reduces_the_field_length",
+        "test_tap_point_focuses_the_field_like_a_semantic_tap",
+    ],
+)
+def test_a_backend_that_declares_no_field_value_skips_those_cases(case: str) -> None:
+    contract = DriverConformanceContract()
+    with pytest.raises(pytest.skip.Exception):
+        getattr(contract, case)(_TypesNothingHarness(surfaces_field_value=False))

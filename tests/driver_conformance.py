@@ -344,6 +344,16 @@ def element(
     )
 
 
+def _surfaces_field_value(harness: object) -> bool:
+    """Whether the harness claims its backend reports the field's typed `value` (default: it does).
+
+    An explicit claim, not an inference from the observed value: a backend whose `type_text`
+    silently types nothing would otherwise look identical to one that cannot show the value, and a
+    real regression would skip green. A harness that truly cannot sets `surfaces_field_value = False`.
+    """
+    return bool(getattr(harness, "surfaces_field_value", True))
+
+
 @runtime_checkable
 class ConformanceHarness(Protocol):
     """A backend's adapter to the contract: hand it a screen, get a driver showing it.
@@ -369,6 +379,10 @@ class ConformanceHarness(Protocol):
     a harness that can read the device clipboard returns its current text, so the text-selection
     case checks that `copy_selection()` really put the selection there (#2390) rather than only
     that it did not raise. A harness without it keeps the not-raising check alone.
+
+    `surfaces_field_value: bool` is optional too, and defaults to `True`: a backend that cannot report
+    the field's typed `value` sets it `False`, and only then do the cases that read it back skip. A
+    harness that claims it (the default) fails when typing had no visible effect.
 
     `scroll_band_edge: float` is optional on the same terms: a backend whose scroll speed changes
     with the drag's length names that length, in the driver's own units, and the realized-travel case
@@ -762,7 +776,7 @@ class DriverConformanceContract:
             # the text that was already there. Probe `value` while the token is still in the field,
             # so "this backend surfaces no value" stays distinct from "the paste inserted nothing",
             # which the emptied field would hide.
-            surfaces_value = bool(field_value(driver))
+            surfaces_value = _surfaces_field_value(harness) or bool(field_value(driver))
             # `select_all` re-focuses the field itself. The clipboard wait above can run for
             # seconds, and on a loaded CI Simulator the field lost keyboard focus in that time: the
             # backspace below then raised (`deleteText failed (stale)`).
@@ -784,8 +798,8 @@ class DriverConformanceContract:
     def test_delete_text_reduces_the_field_length(self, harness: ConformanceHarness) -> None:
         # The round-trip observable effect (BE-0280): typing grows the field, deleting shrinks it.
         # Measured as deltas, not absolutes, so a value left by an earlier test doesn't matter. A
-        # backend that focuses and types but never surfaces the field's `value` can't observe the
-        # effect — skip there rather than fail, the same tolerance select_option gives a non-<select>.
+        # backend that declares `surfaces_field_value = False` can't observe the effect, so it skips;
+        # one that claims the value (the default) fails when typing shows no effect.
         driver = harness.with_screen([])
         driver.tap({"id": FIELD_ID})
         before = len(field_value(driver))
@@ -794,7 +808,7 @@ class DriverConformanceContract:
         # cannot get under.
         grew = _field_becomes(driver, lambda value: len(value) >= before + len("wxyz"))
         typed = len(field_value(driver))
-        if typed <= before:
+        if typed <= before and not _surfaces_field_value(harness):
             pytest.skip("backend does not surface the field value; delete effect not observable")
         assert grew, f"the typing never published in full: the field is at {field_value(driver)!r}"
         driver.delete_text(2)
@@ -816,8 +830,9 @@ class DriverConformanceContract:
         driver.tap({"id": FIELD_ID})
         driver.type_text("a")
         baseline = len(field_value(driver))
-        if baseline == 0:
+        if baseline == 0 and not _surfaces_field_value(harness):
             pytest.skip("backend does not surface the field value; focus effect not observable")
+        assert baseline > 0, "the harness claims to surface the field value, but typing showed none"
         # Blur by tapping elsewhere, then re-focus by a raw coordinate tap at the field's center: the
         # coordinate tap must land on the field, so the following character grows it. A tap_point that
         # missed would leave the field unfocused and the length unchanged — a failure, not a skip.
