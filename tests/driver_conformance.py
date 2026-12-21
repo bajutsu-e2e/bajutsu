@@ -824,11 +824,13 @@ class DriverConformanceContract:
         # the same observable effect as a semantic tap on it: typing afterward lands in the field.
         driver = harness.with_screen([element(identifier="elsewhere")])
         # First confirm the field surfaces typed text through the known-good semantic tap, so a
-        # backend that never reports `value` is skipped here rather than at the coordinate-tap
-        # assertion — otherwise a genuinely broken tap_point (field left unfocused, length unchanged
-        # from an empty start) would look identical to "value not observable" and be masked.
+        # backend that declares `surfaces_field_value = False` is skipped here rather than at the
+        # coordinate-tap assertion — otherwise a genuinely broken tap_point (field left unfocused,
+        # length unchanged from an empty start) would look identical to "value not observable" and
+        # be masked. A backend that claims the value fails here instead.
         driver.tap({"id": FIELD_ID})
         driver.type_text("a")
+        _field_becomes(driver, lambda value: len(value) > 0)
         baseline = len(field_value(driver))
         if baseline == 0 and not _surfaces_field_value(harness):
             pytest.skip("backend does not surface the field value; focus effect not observable")
