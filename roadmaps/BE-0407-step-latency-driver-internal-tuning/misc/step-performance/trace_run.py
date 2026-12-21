@@ -253,12 +253,11 @@ def main() -> None:
     _install_step_wrapper()
     atexit.register(_summarize, out)
     if argv[:1] == ["run"]:
-        # The same body the child executes, kept in-process so the wrappers above apply to it.
-        from bajutsu import cli
-        from bajutsu.run.internal import PROG_NAME, build_app
+        # The child's own entry point, called in-process so the wrappers above apply to it.
+        from bajutsu.run import internal
 
-        cli.bootstrap(configure_logging=True)
-        build_app()(args=argv[1:], prog_name=PROG_NAME)
+        sys.argv = ["bajutsu", *argv[1:]]
+        internal.main()
         return
     from bajutsu.cli import app
 
