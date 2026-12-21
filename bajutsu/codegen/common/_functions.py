@@ -122,6 +122,27 @@ def ident(name: str) -> str:
     return f"test_{cleaned}"
 
 
+class IdentAllocator:
+    """Hands out one `ident()` per scenario, suffixing `_2`, `_3`, … on a collision.
+
+    `ident()` folds every non-ASCII or punctuation run to `_`, so distinct scenario names (two
+    Japanese titles, `login-flow` and `login flow`) can map to one identifier, and a duplicate
+    method in one Swift/Kotlin class does not compile. One allocator lives per generated class.
+    """
+
+    def __init__(self) -> None:
+        self._used: set[str] = set()
+
+    def allocate(self, name: str) -> str:
+        base = ident(name)
+        candidate, n = base, 1
+        while candidate in self._used:
+            n += 1
+            candidate = f"{base}_{n}"
+        self._used.add(candidate)
+        return candidate
+
+
 def class_name(name: str, suffix: str) -> str:
     """Turn a file stem into a PascalCase test-class name with `suffix` appended.
 
