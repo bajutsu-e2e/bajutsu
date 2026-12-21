@@ -1,0 +1,59 @@
+# The scenario half of BE-0592 unit 1: state one scenario leaves behind must be gone when the next
+# one starts. Each pair is a seed followed by its check, so this file runs in order, on one device:
+#
+#   bajutsu run --target showcase-swiftui --config demos/showcase/showcase.config.yaml \
+#       --scenario demos/showcase/ios/scenarios-reset/reset_isolation.yaml
+#
+# No scenario sets `subject.reinstall`, so the target's level is the reset under test. It sits outside
+# `scenarios/` because the checks depend on that order, which the bulk lanes do not promise. The
+# rows the app cannot show (files elsewhere in the container, groups, extensions, the preference
+# cache) are scripts/ios_reset_probe.py's.
+- name: seed a saved note
+  tags: [reset-isolation]
+  preconditions:
+    subject:
+      launch:
+        env: { SHOWCASE_UITEST: "1", SHOWCASE_SAVED_NOTE: "1" }
+  steps:
+    - wait: { for: { id: saved.field }, timeout: 10 }
+    - type: { text: hello, into: { id: saved.field } }
+    - tap: { id: saved.save }
+  expect:
+    - value: { sel: { id: saved.value }, equals: hello }
+
+- name: the saved note is gone at the next boundary
+  tags: [reset-isolation]
+  preconditions:
+    subject:
+      launch:
+        env: { SHOWCASE_UITEST: "1", SHOWCASE_SAVED_NOTE: "1" }
+  steps:
+    - wait: { for: { id: saved.value }, timeout: 10 }
+  expect:
+    - value: { sel: { id: saved.value }, equals: none }
+
+- name: seed a location grant
+  tags: [reset-isolation]
+  permissions:
+    location: grant
+  preconditions:
+    subject:
+      launch:
+        env: { SHOWCASE_UITEST: "1" }
+  steps:
+    - tap: { label: "Permissions", traits: [button] }
+    - wait: { for: { id: perm.location.value, value: "authorizedWhenInUse" }, timeout: 10 }
+  expect:
+    - value: { sel: { id: perm.location.value }, equals: "authorizedWhenInUse" }
+
+- name: the location grant is gone at the next boundary
+  tags: [reset-isolation]
+  preconditions:
+    subject:
+      launch:
+        env: { SHOWCASE_UITEST: "1" }
+  steps:
+    - tap: { label: "Permissions", traits: [button] }
+    - wait: { for: { id: perm.location.value }, timeout: 10 }
+  expect:
+    - value: { sel: { id: perm.location.value }, equals: "notDetermined" }
