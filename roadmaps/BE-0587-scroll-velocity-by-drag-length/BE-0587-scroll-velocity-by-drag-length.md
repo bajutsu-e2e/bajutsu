@@ -182,7 +182,9 @@ Speed 300 held in every repeat from 66 points up, over 1,050 drags. An edge at 1
 
 The time rule first asked for a step within 2.0 seconds and a 4-second gain. Speed 300 cannot meet either. The maintainer relaxed the rule to 2.2 seconds and 3 seconds. The edge keeps its full margin, and a third of the drag time still goes away.
 
-Three measurements remain: a physical iPhone, the CI image, and 20 consecutive conformance runs.
+The CI Simulator met the stability rule. The `conformance (xcuitest)` job completed 46 times, and the last 37 passed in a row. No drag flung. One earlier run had a 0.6 step that fell 280 points short, and [#3272](https://github.com/bajutsu-e2e/bajutsu/issues/3272) tracks it. See [`misc/ci-conformance-runs.md`](misc/ci-conformance-runs.md) for each run.
+
+Two measurements remain: a physical iPhone and the speed sweep on the CI image. The conformance job measures the shipped bands, so it does not replace the sweep.
 
 ### Not in this item
 
@@ -281,6 +283,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 - Measured scroll speed against drag length on an iPhone 17 Pro Simulator with iOS 27.3. The viewport was 402 by 874 points. The sweep covered six speeds and thirteen lengths, in 200 rows. Speed 400 was clean from 87 points up. Speeds above 400 flung at scattered lengths. The rows and the harness are in `misc/`.
 - 2026-12-17: [#3147](https://github.com/bajutsu-e2e/bajutsu/pull/3147): Shipped every unit but unit 4, which ran on four Simulators. Speed 400 flung drags of up to 420 points. The fast band became 300 points per second from 150 points up. The time rule became 2.2 seconds and 3 seconds. A warm runner restarts when the setting changes. The run refuses a device group whose targets disagree on the setting. Unit 4 stays open for a physical iPhone, the CI image, and the 20 runs.
+- 2026-12-21: Read the CI history of `conformance (xcuitest)` since #3147. The last 37 runs passed in a row, which meets the stability rule. Unit 4 stays open for a physical iPhone and the sweep on the CI image.
 
 ## References
 
