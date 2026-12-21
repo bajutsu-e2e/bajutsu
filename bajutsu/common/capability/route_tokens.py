@@ -144,7 +144,9 @@ def report_annotations(records: object) -> list[dict[str, object]]:
         if not isinstance(record, dict) or "annotate" not in record or record.get("skipped"):
             continue
         ending = []
-        if record.get("timedOut"):
+        if record.get("cancelled"):
+            ending.append("cancelled")
+        elif record.get("timedOut"):
             ending.append("timed out")
         elif "exitCode" in record:
             ending.append(f"exit code {record['exitCode']}")

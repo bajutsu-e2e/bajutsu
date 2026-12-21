@@ -39,6 +39,12 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 
+from bajutsu.common.cancellation import (
+    CancelSource,
+    cancelled_teardown_seconds,
+    grace_seconds,
+    not_cancelled,
+)
 from bajutsu.common.capability import command_gate
 from bajutsu.common.capability.command_gate import CommandGate, CommandRefused
 from bajutsu.common.capability.command_policy import (
@@ -346,6 +352,8 @@ class HookRecord:
     # How the command ended: its exit code, or a timeout. Neither when it never started.
     exit_code: int | None = None
     timed_out: bool = False
+    # Stopped by the run's cancel, not by its own `timeout`; kept apart so the report can say which.
+    cancelled: bool = False
     files: tuple[AttachedFile, ...] = ()
     scenario_id: str = ""
     evidence_prefix: str = ""
@@ -596,7 +604,22 @@ class HookRunner:
         self._named = named_commands or {}
         self._say = log or _default_log
         # The process seam, so every decision and argv is testable without spawning anything.
-        self._run = runner or _spawn
+        self._run = runner or self._spawn_watching
+        # Polled while a command runs, so a cancel (BE-0370) stops it instead of leaving the run
+        # blocked until its own `timeout` — long past the grace window the SIGALRM backstop gives
+        # the run to write its manifest. `_bind_cancel` in `bajutsu/run/cli.py` installs the run's source
+        # once it exists; a path with no cancel source leaves the default.
+        self.cancelled: CancelSource = not_cancelled
+
+    def _spawn_watching(
+        self,
+        argv: list[str],
+        env: dict[str, str],
+        cwd: Path | None,
+        timeout: float,
+        log_path: Path | None,
+    ) -> int:
+        return _spawn(argv, env, cwd, timeout, log_path, cancelled=self.cancelled)
 
     def run_list(
         self,
@@ -795,15 +818,18 @@ class HookRunner:
         # the command *ended*, and what kept it from starting or handing back its values.
         ended: str | None = None
         broken: str | None = None
-        timed_out = False
+        timed_out = ran = cancelled = False
         exit_code: int | None = None
         timeout = entry.timeout if budget is None else min(entry.timeout, budget)
         try:
             code = exit_code = self._run(argv, env, cwd, timeout, raw_log)
         except subprocess.TimeoutExpired as expired:
-            note = expired.output.decode(errors="replace") if expired.output else ""
-            code, timed_out = -1, True
-            ended = f"timed out after {timeout:g}s{f' {note}' if note else ''}"
+            # A cancel-stopped command did run, so its files are still collected, but it did not
+            # time out: the record must not claim it did.
+            code, ran = -1, True
+            cancelled = (expired.output or b"").startswith(CANCELLED_NOTE.encode())
+            timed_out = not cancelled
+            ended = _expiry_reason(expired, timeout)
         except OSError as e:  # the executable is missing / not executable
             code, broken = -1, f"could not start: {e}"
         if exit_code:
@@ -843,7 +869,7 @@ class HookRunner:
             self._collect_files(
                 entry, context, so_far.outputs, cwd_base, ["annotations", *segments, slot]
             )
-            if exit_code is not None or timed_out
+            if exit_code is not None or ran
             else ()
         )
         # A failure already recorded outranks a broken output file, except where `annotate` takes
@@ -860,6 +886,7 @@ class HookRunner:
             failure=reason,
             exit_code=exit_code,
             timed_out=timed_out,
+            cancelled=cancelled,
             files=files,
         )
         return record, failure, values
@@ -1121,6 +1148,7 @@ def _spawn(
     cwd: Path | None,
     timeout: float,
     log_path: Path | None,
+    cancelled: CancelSource = not_cancelled,
 ) -> int:
     """Run *argv* to completion in its own process group, returning its exit code.
 
@@ -1129,8 +1157,12 @@ def _spawn(
     open and keep the runner waiting after the script itself exited. On a timeout the whole process
     group is stopped, so a command's own children go with it.
 
+    A cancel does not wait out *timeout*: the command gets `cancelled_teardown_seconds` more, since a
+    teardown already running may be mid-undo, then its process group is stopped.
+
     Raises:
-        subprocess.TimeoutExpired: The command outlived *timeout*.
+        subprocess.TimeoutExpired: The command outlived *timeout*, or the run was cancelled and
+            the command outlived the teardown slice (its `output` says which).
         OSError: The command could not be started at all.
     """
     with contextlib.ExitStack() as stack:
@@ -1148,14 +1180,47 @@ def _spawn(
             start_new_session=True,
         )
         try:
-            return proc.wait(timeout=timeout)
+            return _wait_cancellable(proc, timeout, cancelled)
         except subprocess.TimeoutExpired as expired:
             # The kill's own failure travels on the timeout rather than replacing it: a
             # `PermissionError` escaping here would be reported as "could not start", the opposite
             # of what happened, and the surviving process would go unmentioned.
             if (note := _terminate(proc)) is not None:
-                expired.output = note.encode()
+                prior = expired.output.decode(errors="replace") if expired.output else ""
+                expired.output = f"{prior} {note}".strip().encode()
             raise
+
+
+def _expiry_reason(expired: subprocess.TimeoutExpired, timeout: float) -> str:
+    note = expired.output.decode(errors="replace") if expired.output else ""
+    if note.startswith(CANCELLED_NOTE):
+        return f"stopped: the run was cancelled{note[len(CANCELLED_NOTE) :]}"
+    return f"timed out after {timeout:g}s{f' {note}' if note else ''}"
+
+
+_CANCEL_POLL_SECONDS = 0.2
+CANCELLED_NOTE = "cancelled"
+
+
+def _wait_cancellable(
+    proc: subprocess.Popen[bytes], timeout: float, cancelled: CancelSource
+) -> int:
+    """`proc.wait(timeout)` in slices, capping the wait once *cancelled* turns true."""
+    end = time.monotonic() + timeout
+    cancel_seen = False
+    while True:
+        if not cancel_seen and cancelled():
+            cancel_seen = True
+            end = min(end, time.monotonic() + cancelled_teardown_seconds(grace_seconds()))
+        left = end - time.monotonic()
+        if left <= 0:
+            raise subprocess.TimeoutExpired(
+                proc.args, timeout, output=CANCELLED_NOTE.encode() if cancel_seen else None
+            )
+        try:
+            return proc.wait(timeout=min(left, _CANCEL_POLL_SECONDS))
+        except subprocess.TimeoutExpired:
+            continue
 
 
 def _terminate(proc: subprocess.Popen[bytes]) -> str | None:
@@ -1236,6 +1301,8 @@ def _annotation_keys(record: HookRecord) -> dict[str, object]:
         keys["exitCode"] = record.exit_code
     if record.timed_out:
         keys["timedOut"] = True
+    if record.cancelled:
+        keys["cancelled"] = True
     if record.scenario_id:
         keys["scenarioId"] = record.scenario_id
     if record.evidence_prefix:

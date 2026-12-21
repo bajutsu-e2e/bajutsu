@@ -35,7 +35,7 @@ An entry names one of `cmd` or `use`, never both. The loader checks names, `when
 | `name` | Required when a scenario or a later command reads the entry's outputs. Starts with a letter, holds letters, digits, and `_`, and never contains `__`. Unique across all four lists of every target the run drives ([`duplicate_hook_name`](../../bajutsu/common/runner/hook_commands.py)); a clash exits 2. |
 | `cwd` | Resolved from the config file's directory. |
 | `env` | Extra variables, added on top of the worker's environment and the `BAJUTSU_*` ones below. |
-| `timeout` | Seconds, default 300, above 0. On expiry the command's process group gets `SIGTERM`, then `SIGKILL` after 5 seconds, and the entry fails with `timed out` ([`hook_commands.py`](../../bajutsu/common/runner/hook_commands.py)). |
+| `timeout` | Seconds, default 300, above 0. On expiry the command's process group gets `SIGTERM`, then `SIGKILL` after 5 seconds, and the entry fails with `timed out`. A cancel of the run — `SIGTERM`, or Cancel in the web UI — does not wait `timeout` out: the command gets a tenth of the [cancel grace window](../guides/web-ui.md#cancel-semantics) more, is stopped the same way, and the entry fails with `stopped: the run was cancelled`, so the run still writes its manifest ([`hook_commands.py`](../../bajutsu/common/runner/hook_commands.py)). |
 | `on` | `always` (default), `success`, or `failure`: the verdict an `after` entry answers. Not allowed on `before` lists. |
 | `mask` | `true` masks the entry's output values in evidence as a `${secrets.*}` value is. |
 | `when` | Runs the entry only where the condition holds. See [when](#when) ([`HookWhen`](../../bajutsu/common/scenario/models/hook_command.py)). |

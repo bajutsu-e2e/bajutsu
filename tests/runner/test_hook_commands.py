@@ -933,3 +933,67 @@ def test_a_raw_area_that_cannot_be_removed_is_reported(
     runner.cleanup()
     assert any("could not be removed" in line for line in said)
     assert any("unmasked hook output" in line for line in said)
+
+
+def test_a_cancel_stops_a_running_hook_command_within_the_teardown_slice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+    import time
+
+    monkeypatch.setenv("BAJUTSU_CANCEL_GRACE", "5")  # teardown slice 0.5s
+    flag = {"on": False}
+    started = time.monotonic()
+
+    def cancelled() -> bool:
+        flag["on"] = flag["on"] or time.monotonic() - started > 0.3
+        return flag["on"]
+
+    with pytest.raises(subprocess.TimeoutExpired) as caught:
+        hc._spawn(["sleep", "60"], dict(os.environ), None, 300.0, None, cancelled=cancelled)
+    assert caught.value.output == hc.CANCELLED_NOTE.encode()
+    assert time.monotonic() - started < 10
+
+
+def test_a_cancelled_run_fails_the_running_hook_entry_as_stopped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BAJUTSU_CANCEL_GRACE", "5")
+    runner = _runner(tmp_path)
+    runner.cancelled = lambda: True
+    result = runner.run_list(
+        "beforeScenario",
+        [HookCommand(name="slow", cmd=_script(tmp_path, "slow.sh", "sleep 60"), timeout=300)],
+        _ctx(),
+    )
+    assert not result.ok
+    assert "the run was cancelled" in result.reason
+    assert not result.records[0].timed_out  # a cancel is not a timeout
+
+
+def test_bind_cancel_reaches_the_step_gate_and_the_hook_runner(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from bajutsu.run.cli import _bind_cancel, _LateCancel
+
+    gate, source = _LateCancel(), (lambda: True)
+    session = SimpleNamespace(runner=_runner(tmp_path))
+    _bind_cancel(gate, session, source)  # type: ignore[arg-type]
+    assert gate.source is source and session.runner.cancelled is source
+    _bind_cancel(_LateCancel(), None, source)  # a run with no hooks binds only the gate
+
+
+def test_a_cancel_keeps_its_reason_when_the_command_cannot_be_stopped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BAJUTSU_CANCEL_GRACE", "5")
+    monkeypatch.setattr(hc, "_terminate", lambda proc: "and is still running")
+    runner = _runner(tmp_path)
+    runner.cancelled = lambda: True
+    result = runner.run_list(
+        "beforeScenario",
+        [HookCommand(name="slow", cmd=_script(tmp_path, "slow.sh", "sleep 2"), timeout=300)],
+        _ctx(),
+    )
+    assert "stopped: the run was cancelled and is still running" in result.reason
+    assert "timed out" not in result.reason
