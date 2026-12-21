@@ -934,6 +934,24 @@ def test_restore_unroot_leaves_an_already_rooted_device_alone() -> None:
     assert not any("unroot" in c for c in flat)
 
 
+def test_a_failed_root_probe_does_not_unroot_the_device() -> None:
+    # The probe never answered, so the privilege level is unknown: an outer harness may have rooted
+    # the device for the whole session, and an `adb unroot` here would drop it mid-session.
+    calls: list[list[str]] = []
+
+    def run(cmd: list[str]) -> str:
+        calls.append(cmd)
+        if cmd[-2:] == ["id", "-u"]:
+            raise subprocess.CalledProcessError(1, cmd)
+        return ""
+
+    env = _android(run)
+    env._launch_marker = (1700000000.0, "2026-09-16 10:00:00")
+
+    assert env.app_crash_tombstone() == []
+    assert not any("unroot" in " ".join(c) for c in calls)
+
+
 def test_the_tombstone_bound_compares_device_epochs_on_both_sides() -> None:
     # Never a device-side rendering resolved through the *host's* timezone: a UTC emulator driven
     # from any other zone would otherwise place every fresh tombstone hours from the marker.
