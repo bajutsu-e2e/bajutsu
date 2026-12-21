@@ -108,6 +108,12 @@ def test_parse_clipboard_result_decodes_and_loud_fails() -> None:
         adb.parse_clipboard_result("Broadcast completed: result=0")
 
 
+def test_parse_clipboard_result_fails_loudly_when_the_app_lacks_focus() -> None:
+    # A null primary clip (no input focus) is not an empty clipboard: it must not read as "".
+    with pytest.raises(adb.DeviceError, match="input focus"):
+        adb.parse_clipboard_result(f"Broadcast completed: result={adb.CLIPBOARD_RESULT_UNREADABLE}")
+
+
 @pytest.mark.parametrize(
     "data", ["abc", "/w==", "Q09V!!UE9O"], ids=["bad-padding", "not-utf8", "non-alphabet"]
 )

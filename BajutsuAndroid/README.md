@@ -43,6 +43,8 @@ execute on the device.
 
 The receiver sets `result=1` on success. If the app embeds no receiver, the code stays `0`, and bajutsu
 fails loudly rather than reading an empty clipboard as success.
+A receiver that finds the clipboard hidden (`getPrimaryClip()` is null while the app lacks input focus on
+Android 10+) sets `result=6`, and bajutsu fails with a message that names the missing focus.
 
 ## Integrate
 
