@@ -1148,9 +1148,9 @@ class ResidentServerTest {
      * deadline, a non-editable holder for the caller to refuse by name, or null.
      *
      * Waiting for such a node rather than any node: a tap's focus arrives after the tap, so until then
-     * the cache can still name the node from before it, in a form the previous text field. That field
-     * is editable, so only its own focus state tells it apart, and it is never returned: `/type` would
-     * overwrite it, since `ACTION_SET_TEXT` needs no focus.
+     * the cache can still name the node from before it, which is often the previous text field. That
+     * field is editable too, so only its focus state tells the two apart, and it is never returned:
+     * `/type` would overwrite it, since `ACTION_SET_TEXT` needs no focus.
      */
     private fun awaitInputFocus(): AccessibilityNodeInfo? {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -1167,7 +1167,14 @@ class ResidentServerTest {
                 val windows = automation.windows.joinToString {
                     "${it.root?.packageName}(type=${it.type} active=${it.isActive} focused=${it.isFocused})"
                 }
-                Log.w(TAG, "no editable node held input focus; windows, front to back: $windows")
+                val named = node?.let {
+                    "${it.className} in ${it.packageName} (editable=${it.isEditable} focused=${it.isFocused})"
+                } ?: "nothing"
+                Log.w(
+                    TAG,
+                    "no focused editable node held input focus; the cache named $named; " +
+                        "windows, front to back: $windows",
+                )
                 return node?.takeUnless { it.isEditable }
             }
             SystemClock.sleep(FOCUS_POLL_MS)

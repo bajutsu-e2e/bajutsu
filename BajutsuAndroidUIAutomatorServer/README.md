@@ -42,7 +42,8 @@ whatever app is on screen. For that reason it lives in its own Gradle project, n
   applies it with `ACTION_SET_TEXT`.
 - Both text paths type only into an editable node that reports itself focused. The accessibility
   cache can still name the previous field after a tap, so the server never types into an editable
-  node without focus. If that node, or none, is all it finds by the deadline, it answers `409`.
+  node without focus. When the focus budget runs out with only such a node found, or with nothing
+  focused at all, the server answers `409`.
 
 ### Window difference reconciled in Python
 
