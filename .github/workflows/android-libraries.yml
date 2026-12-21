@@ -60,8 +60,9 @@ jobs:
                 status=1
               fi
             done
+            # Two leading spaces: a direct child of <project>, not the <name> or <url> of a license.
             for element in name description url licenses developers scm; do
-              if ! grep -q "<$element>" "$base.pom"; then
+              if ! grep -q "^  <$element>" "$base.pom"; then
                 echo "::error::$artifact POM has no <$element>"
                 status=1
               fi

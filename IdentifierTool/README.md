@@ -33,9 +33,7 @@ Replace `<version>` with a published version:
 debugImplementation("io.github.bajutsu-e2e:bajutsu-identifier-tool:<version>")
 ```
 
-Use `debugImplementation`, because this is a test and debug tool. Code in `src/main` that calls the
-library then fails to compile in a release build. Put those calls in the `debug` source set, or give
-the release build no-op stand-ins.
+Use `debugImplementation`, because this is a test and debug tool.
 
 The library declares `androidx.compose.ui` as `compileOnly`, so its POM does not list Compose. An app
 that calls the Compose helpers brings Compose itself.
@@ -79,9 +77,12 @@ Modifier
 
 Every function tags unconditionally, and none of them checks a flag. A library artifact cannot read a
 field like `BuildConfig.ACCESSIBLE`, which Gradle generates per application module on an arbitrary
-consumer's own classpath. The on/off decision is therefore yours. Wrap the calls in your own check:
-a `BuildConfig` field, a Gradle build type, or no check at all when identifiers should always be
-present in your instrumented build.
+consumer's own classpath. The on/off decision is therefore yours.
+
+With `debugImplementation`, a release build has no copy of the library, so a runtime `BuildConfig`
+check in `src/main` does not compile there. Put the calls in your own wrapper functions, with the real
+ones in the `debug` source set and no-op ones in the `release` source set. A runtime check works
+within a build that has the dependency.
 
 ## The `android:id` caveat (Views only)
 

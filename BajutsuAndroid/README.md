@@ -56,7 +56,8 @@ Add the library, then call these functions once each from `Application.onCreate`
 - `startPush(context)`
 
 Call them in a **test/debug build only**. These calls are the Android peer
-of BajutsuKit's `App.init()`.
+of BajutsuKit's `App.init()`. Put the calling code in the `debug` source set, such as
+`src/debug/java/.../MyApp.kt`, so a release build never sees it.
 
 Register the receiver before any Activity, so it is ready whichever screen bajutsu drives first. A
 launcher `Activity.onCreate` can be skipped when a multi-Activity app resumes into another entry.
@@ -68,16 +69,15 @@ import dev.bajutsu.android.Bajutsu
 class MyApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        if (BuildConfig.DEBUG) {
-            Bajutsu.startClipboard(this)
-            Bajutsu.startLocation(this)
-            Bajutsu.startPush(this)
-        }
+        Bajutsu.startClipboard(this)
+        Bajutsu.startLocation(this)
+        Bajutsu.startPush(this)
     }
 }
 ```
 
-Point the manifest's `<application android:name>` at this class. The manifest declares neither
+Point the `<application android:name>` of the debug manifest (`src/debug/AndroidManifest.xml`) at
+this class. The manifest declares neither
 receiver. Each `start` function registers its receiver at runtime. A receiver exists once you call its
 function, and not before. Each call is idempotent, so it never double-registers. An app that does not need the
 location on a real device can skip `startLocation`. An app whose scenarios use no `push` step can
@@ -90,9 +90,9 @@ Replace `<version>` with a published version:
 debugImplementation("io.github.bajutsu-e2e:bajutsu-android:<version>")
 ```
 
-Use `debugImplementation`, because this is a test and debug tool. Code in `src/main` that calls the
-library then fails to compile in a release build. Put those calls in the `debug` source set, or give
-the release build a no-op stand-in.
+Use `debugImplementation`, because this is a test and debug tool. A release build then has no copy
+of the library, so code in `src/main` cannot call it. Keep the calls in the `debug` source set, or
+give the release build a no-op stand-in.
 
 The library declares OkHttp as `compileOnly`, so its POM does not list OkHttp. An app that calls
 `BajutsuNet.interceptor()` brings OkHttp itself.
