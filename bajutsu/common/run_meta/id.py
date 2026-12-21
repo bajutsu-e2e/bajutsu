@@ -20,7 +20,7 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from bajutsu.common.run_meta.artifact_perms import RUN_DIR_MODE
+from bajutsu.common.run_meta.artifact_perms import RUN_DIR_MODE, make_run_dir
 
 # The single source of truth for the run-id timestamp shape. `strftime`/`strptime` compatible.
 RUN_ID_FORMAT = "%Y%m%d-%H%M%S"
@@ -47,7 +47,7 @@ def reserve_run_id(runs_dir: str | Path, prefix: str = "") -> str:
     The timestamp has one-second resolution, so two runs started in the same second against one
     runs directory would otherwise share a directory and overwrite each other's verdict files.
     `mkdir` without `exist_ok` is the atomic claim; on a clash the id keeps its sortable timestamp
-    prefix and gains a ``-2``, ``-3``… suffix.
+    prefix and gains a zero-padded ``-02``, ``-03``… suffix (so ids still sort in mint order).
 
     Args:
         runs_dir: The runs root; created (owner-only) if absent.
@@ -56,19 +56,17 @@ def reserve_run_id(runs_dir: str | Path, prefix: str = "") -> str:
     Returns:
         The reserved run id; its directory already exists, owner-only (BE-0131).
     """
-    root = Path(runs_dir)
-    root.mkdir(parents=True, exist_ok=True)
+    root = make_run_dir(Path(runs_dir))
     base = new_run_id(prefix)
     attempt = 1
     while True:
-        run_id = base if attempt == 1 else f"{base}-{attempt}"
+        run_id = base if attempt == 1 else f"{base}-{attempt:02d}"
         try:
             (root / run_id).mkdir(mode=RUN_DIR_MODE)
         except FileExistsError:
             attempt += 1
             continue
-        # mkdir's mode is masked by the umask, so pin it as `make_run_dir` does.
-        (root / run_id).chmod(RUN_DIR_MODE)
+        make_run_dir(root / run_id)  # mkdir's mode is umask-masked; re-pin it owner-only
         return run_id
 
 

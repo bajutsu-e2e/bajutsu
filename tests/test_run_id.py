@@ -68,7 +68,7 @@ def test_reserve_run_id_gives_same_second_runs_distinct_dirs(tmp_path: Path) -> 
         first = reserve_run_id(tmp_path)
         second = reserve_run_id(tmp_path)
         third = reserve_run_id(tmp_path)
-    assert [first, second, third] == ["20260613-153045", "20260613-153045-2", "20260613-153045-3"]
+    assert [first, second, third] == ["20260613-153045", "20260613-153045-02", "20260613-153045-03"]
     for run_id in (first, second, third):
         assert (tmp_path / run_id).stat().st_mode & 0o777 == 0o700
     assert parse_run_id_timestamp(second) == datetime(2026, 6, 13, 15, 30, 45, tzinfo=UTC)
