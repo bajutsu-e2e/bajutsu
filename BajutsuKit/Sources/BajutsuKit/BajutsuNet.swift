@@ -40,6 +40,9 @@ public enum BajutsuNet {
     /// The reporting session is kept separate so the report POST is never itself intercepted.
     internal static let reportSession: URLSession = .init(configuration: .ephemeral)
 
+    /// The loopback as `URL.host` spells it, lowercased.
+    internal static let loopbackHosts: [String] = ["127.0.0.1", "localhost", "::1"]
+
     private static let millisecondsPerSecond: Double = 1_000
     private static let pingTimeout: TimeInterval = 2
     private static let pingSuccessStatus: Int = 204
@@ -192,7 +195,7 @@ public enum BajutsuNet {
 
     /// Whether every candidate is the loopback: the Simulator's one collector, shared with the Mac.
     internal static func onLoopback(_ candidates: [URL]) -> Bool {
-        candidates.allSatisfy { ["127.0.0.1", "localhost", "::1"].contains($0.host ?? "") }
+        candidates.allSatisfy { loopbackHosts.contains($0.host?.lowercased() ?? "") }
     }
 
     /// `reachableCollector` as a production round runs it: the real probe and its per-round bound.

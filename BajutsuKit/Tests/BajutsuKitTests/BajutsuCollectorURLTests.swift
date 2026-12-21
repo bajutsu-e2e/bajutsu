@@ -45,6 +45,8 @@ internal final class BajutsuCollectorURLTests: XCTestCase {
             "http:/[::1]:9/report",
             "http://[::1]:9/report",
             "https://localhost/status",
+            "http://LOCALHOST:9/report",
+            "http:/LocalHost:9/report",
         ]
         for raw in loopbacks {
             let request: URLRequest = .init(url: try XCTUnwrap(URL(string: raw)))
