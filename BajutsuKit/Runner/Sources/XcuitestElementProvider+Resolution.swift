@@ -36,7 +36,7 @@ extension XcuitestElementProvider {
         {
             return candidate
         }
-        return self.uniquelyIdentifiedElement(matching: backing.recorded, in: root)
+        return self.uniquelyIdentifiedElement(for: backing, in: root)
     }
 
     /// `liveElement(for:)`, keeping the snapshot it verified against so a fast tap reads the frame
@@ -54,7 +54,7 @@ extension XcuitestElementProvider {
         {
             return (candidate, snapshot)
         }
-        guard let found = self.uniquelyIdentifiedElement(matching: backing.recorded, in: root),
+        guard let found = self.uniquelyIdentifiedElement(for: backing, in: root),
             let snapshot = try? found.snapshot()
         else { return nil }
         return (found, snapshot)
@@ -95,10 +95,17 @@ extension XcuitestElementProvider {
     }
 
     /// Resolve one semantic identity without depending on snapshot hierarchy shape.
+    ///
+    /// Refuses an element the snapshot saw with a distinct twin: once the twin is gone the survivor
+    /// matches by identity, yet it is the other control, so the honest answer is stale.
     private func uniquelyIdentifiedElement(
-        matching recorded: RecordedAttributes,
+        for backing: PositionPathBacking,
         in root: XCUIApplication
     ) -> XCUIElement? {
+        let recorded: RecordedAttributes = backing.recorded
+        guard !backing.hasDistinctTwin else {
+            return nil
+        }
         guard recorded.identifier != nil || recorded.label != nil else {
             return nil
         }

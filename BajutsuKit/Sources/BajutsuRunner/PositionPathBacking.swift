@@ -9,12 +9,22 @@ public final class PositionPathBacking {
     public let recorded: RecordedAttributes
     /// The application root `path` is relative to; `.app` for everything but a presented browser.
     public let root: ElementRoot
+    /// Whether the same snapshot held another element with this identity that is a different control, not
+    /// a duplicate registration (it differs in value or frame). The flat-query fallback must not
+    /// resolve such an element by identity alone: with its twin gone, the survivor is the *other* control.
+    public let hasDistinctTwin: Bool
 
     /// Creates the backing for one snapshotted element.
-    public init(path: PositionPath, recorded: RecordedAttributes, root: ElementRoot = .app) {
+    public init(
+        path: PositionPath,
+        recorded: RecordedAttributes,
+        root: ElementRoot = .app,
+        hasDistinctTwin: Bool = false
+    ) {
         self.path = path
         self.recorded = recorded
         self.root = root
+        self.hasDistinctTwin = hasDistinctTwin
     }
 
     deinit {

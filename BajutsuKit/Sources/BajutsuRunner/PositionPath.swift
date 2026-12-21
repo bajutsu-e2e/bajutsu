@@ -27,7 +27,7 @@ public func flattenSnapshot(
     in elementRoot: ElementRoot = .app,
     prune: (SnapshotNode) -> Bool = { _ in false }
 ) -> [ElementSnapshot] {
-    var out: [ElementSnapshot] = []
+    var found: [(path: PositionPath, recorded: RecordedAttributes)] = []
     func appendDescendants(of node: SnapshotNode, at path: PositionPath) {
         for (index, child) in node.nodeChildren.enumerated() where !prune(child) {
             let childPath: [Int] = path + [index]
@@ -38,25 +38,55 @@ public func flattenSnapshot(
                 traits: child.nodeTraits,
                 frame: child.nodeFrame
             )
-            out.append(
-                ElementSnapshot(
-                    identifier: recorded.identifier,
-                    label: recorded.label,
-                    value: recorded.value,
-                    traits: recorded.traits,
-                    frame: recorded.frame,
-                    backingElement: PositionPathBacking(
-                        path: childPath,
-                        recorded: recorded,
-                        root: elementRoot
-                    )
-                )
-            )
+            found.append((childPath, recorded))
             appendDescendants(of: child, at: childPath)
         }
     }
     appendDescendants(of: root, at: [])
-    return out
+    // Grouped by identity so the twin check stays linear on a screen with thousands of elements.
+    let byIdentity: [IdentityKey: [RecordedAttributes]] = Dictionary(
+        grouping: found.map(\.recorded),
+        by: IdentityKey.init
+    )
+    return found.map { entry in
+        let recorded: RecordedAttributes = entry.recorded
+        let hasTwin: Bool = (byIdentity[IdentityKey(recorded)] ?? []).contains { other in
+            isDistinctTwin(recorded, other)
+        }
+        return ElementSnapshot(
+            identifier: recorded.identifier,
+            label: recorded.label,
+            value: recorded.value,
+            traits: recorded.traits,
+            frame: recorded.frame,
+            backingElement: PositionPathBacking(
+                path: entry.path,
+                recorded: recorded,
+                root: elementRoot,
+                hasDistinctTwin: hasTwin
+            )
+        )
+    }
+}
+
+/// The fields `attributesMatch` compares, as a hashable key.
+private struct IdentityKey: Hashable {
+    let identifier: String?
+    let label: String?
+    let traits: [String]
+
+    init(_ recorded: RecordedAttributes) {
+        self.identifier = recorded.identifier
+        self.label = recorded.label
+        self.traits = recorded.traits
+    }
+}
+
+/// Whether *other* shares *recorded*'s identity yet is a different control: it differs in value or frame,
+/// the same split `resolvableMatchingIndex` draws between a duplicate registration and two controls.
+private func isDistinctTwin(_ recorded: RecordedAttributes, _ other: RecordedAttributes) -> Bool {
+    attributesMatch(recorded: recorded, current: other)
+        && !(recorded.value == other.value && framesEqual(recorded.frame, other.frame))
 }
 
 /// Whether a re-derived element still matches what was recorded at snapshot time.

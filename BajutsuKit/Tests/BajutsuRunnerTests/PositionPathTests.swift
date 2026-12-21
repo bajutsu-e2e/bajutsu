@@ -45,6 +45,32 @@ internal final class PositionPathTests: XCTestCase {
         XCTAssertEqual(recorded.frame.width, 3)
     }
 
+    internal func testFlattenMarksElementsWithADistinctTwin() {
+        // Two identical "Delete" rows at different frames are two controls: neither may be recovered by
+        // identity once the other is gone.
+        let tree = PositionPathFakeNode(children: [
+            PositionPathFakeNode(id: "d", label: "Delete", value: nil, traits: ["button"], frame: (0, 0, 10, 10)),
+            PositionPathFakeNode(id: "d", label: "Delete", value: nil, traits: ["button"], frame: (0, 50, 10, 10)),
+            PositionPathFakeNode(id: "solo", label: "Solo", value: nil, traits: ["button"], frame: (0, 90, 10, 10)),
+        ])
+
+        let flat: [ElementSnapshot] = flattenSnapshot(root: tree)
+
+        XCTAssertEqual(flat.map { self.backing($0).hasDistinctTwin }, [true, true, false])
+    }
+
+    internal func testFlattenTreatsADuplicateRegistrationAsNoTwin() {
+        // One control reported twice at one frame (an alert button) is recoverable by identity.
+        let tree = PositionPathFakeNode(children: [
+            PositionPathFakeNode(id: "ok", label: "OK", value: nil, traits: ["button"], frame: (0, 0, 10, 10)),
+            PositionPathFakeNode(id: "ok", label: "OK", value: nil, traits: ["button"], frame: (0, 0, 10, 10)),
+        ])
+
+        let flat: [ElementSnapshot] = flattenSnapshot(root: tree)
+
+        XCTAssertEqual(flat.map { self.backing($0).hasDistinctTwin }, [false, false])
+    }
+
     internal func testFlattenDefaultsEveryBackingToTheAppRoot() {
         let tree = PositionPathFakeNode(children: [
             PositionPathFakeNode(id: "A", children: [PositionPathFakeNode(id: "A1")])
