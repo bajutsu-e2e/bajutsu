@@ -84,19 +84,24 @@ def test_the_raw_transport_reads_the_phases_off_the_reply_header(monkeypatch: An
     class _Connection:
         sock = None
 
-        def __init__(self, *_args: Any, **_kwargs: Any) -> None: ...
+        def __init__(self, *_args: Any, **_kwargs: Any) -> None:
+            pass
 
-        def connect(self) -> None: ...
+        def connect(self) -> None:
+            pass
 
-        def request(self, *_args: Any, **_kwargs: Any) -> None: ...
+        def request(self, *_args: Any, **_kwargs: Any) -> None:
+            pass
 
         def getresponse(self) -> _Response:
             return _Response()
 
-        def close(self) -> None: ...
+        def close(self) -> None:
+            pass
 
-    monkeypatch.setattr(http.client, "HTTPConnection", _Connection)
-
-    reply = _raw_http_transport("127.0.0.1", 1)("GET", "/screenshot", None)
+    # Scoped to the call: a fixture teardown that builds a urllib opener needs the real class.
+    with monkeypatch.context() as patch:
+        patch.setattr(http.client, "HTTPConnection", _Connection)
+        reply = _raw_http_transport("127.0.0.1", 1)("GET", "/screenshot", None)
 
     assert reply.phases_ms == {"grab": 41.2}
