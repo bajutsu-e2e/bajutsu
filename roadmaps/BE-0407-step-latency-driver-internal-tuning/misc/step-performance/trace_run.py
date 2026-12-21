@@ -6,6 +6,8 @@ CLI starts, so the numbers describe the shipped code paths. Threads are supporte
 pipeline's `ThreadPoolExecutor` workers). `bajutsu run` hands its work to a child process
 (`python -m bajutsu.run.internal`, BE-0449), which wrappers installed here would never reach, so the
 tracer runs that run body in this process instead.
+Any other command that spawns that module (`triage --rerun`, the MCP run tool, a served job) still
+runs untraced: its trace comes out empty.
 
 Usage (from the repo root, with the same arguments `bajutsu run` takes):
 
