@@ -1118,6 +1118,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     render_settle: RenderSettle | None = None,
     cycle_settle: CycleSettle | None = None,
     chain: ScenarioChainEmitter | None = None,
+    reuse_before_screenshot: bool = True,
 ) -> RunResult:
     """Run one scenario deterministically, firing capturePolicy rules into `sink`.
 
@@ -1366,6 +1367,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             render_settle,
             actuation_marks,
             cycle_settle,
+            reuse_before_screenshot,
         )
 
     try:
@@ -1963,6 +1965,7 @@ def _config_for(cfg: _LoopConfig, rt: TargetRuntime) -> _LoopConfig:
         mailbox=rt.mailbox,
         webview_bridge=rt.webview_bridge,
         transitions=rt.transitions,
+        reuse_before_screenshot=rt.reuse_before_screenshot,
         render_settle=rt.render_settle,
         cycle_settle=rt.cycle_settle,
         interrupts=rt.interrupts,
@@ -2010,6 +2013,7 @@ def _run_steps(
     render_settle: RenderSettle | None = None,
     actuation_marks: dict[str, ActuationMark] | None = None,
     cycle_settle: CycleSettle | None = None,
+    reuse_before_screenshot: bool = True,
 ) -> str | None:
     """Run one phase's step loop, appending outcomes; return the failure string or None.
 
@@ -2073,6 +2077,7 @@ def _run_steps(
         hide_markers=hide_markers,
         render_settle=render_settle or RenderSettle(),
         cycle_settle=cycle_settle or CycleSettle(),
+        reuse_before_screenshot=reuse_before_screenshot,
     )
     # Imported in the body, not at module load: `_StepRunner` calls six helpers from this module,
     # so rule 5 breaks the cycle the split creates on the single edge back into it.

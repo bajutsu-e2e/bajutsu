@@ -76,6 +76,13 @@ class Evidence(_Model):
         alias="visualCompare",
         description="How `visual` assertions compare: `exact` or `pixelmatch`; `exact` when unset.",
     )
+    # Whether a step's `before.png` may be copied from the previous step's `after.png` when the
+    # screen is proven unchanged; `never` keeps every one a fresh, pixel-exact capture (BE-0588).
+    reuse_before_screenshot: Literal["auto", "never"] | None = Field(
+        default=None,
+        alias="reuseBeforeScreenshot",
+        description="Whether `before.png` may copy the previous `after.png`: `auto` (when unset) or `never`.",
+    )
     # An input injected as `${secrets.X}`, masked in evidence because of that role; the list unions
     # with `defaults.evidence.secrets`, so a target adding one never stops masking a team-wide one.
     secrets: list[str] = Field(

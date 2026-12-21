@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0588](BE-0588-before-screenshot-reuse-under-interrupts-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0588%22) |
 | トピック | ドライバとバックエンドのアーキテクチャ |
 | 関連 | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture-ja.md)、[BE-0403](../BE-0403-screenshot-tree-pairing/BE-0403-screenshot-tree-pairing-ja.md)、[BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md)、[BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md)、[BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md)、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、[BE-0461](../BE-0461-request-boundary-alert-resolution/BE-0461-request-boundary-alert-resolution-ja.md)、[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) |
@@ -165,15 +165,23 @@ iOS のランナーは、このアラートを、解決つきの `/elements` 読
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 単位 1 — 読み取りのあとに撮る順序と、ツリーの等しさの判定
-- [ ] 単位 2 — 解決つきの読み取りへの、割り込み報告の畳み込み
-- [ ] 単位 3 — 再利用そのもの。2 つの証明の出どころを対象とし、`alert_guard` の下で適用する
-- [ ] 単位 4 — 設定のスイッチ、ステップごとの出どころフィールド、ドキュメント
+- [x] 単位 1 — 読み取りのあとに撮る順序と、ツリーの等しさの判定
+- [x] ~~単位 2 — 解決つきの読み取りへの、割り込み報告の畳み込み~~
+  - コードは不要でした。[BE-0461](../BE-0461-request-boundary-alert-resolution/BE-0461-request-boundary-alert-resolution-ja.md)
+    が、記録と `springboardChecked` をすべての解決つきの応答に畳み込んでいます。
+- [x] 単位 3 — 再利用そのもの。2 つの証明の出どころを対象とし、`alert_guard` の下で適用する
+  - セレクタのステップが証明を持つのは、最初の読み取りが解決つきの場合だけです（`for` か `gone` の
+    `wait` と、`scroll`）。`tap` のようなハンドル経由の操作は、素の読み取りの中で解決します
+    （[BE-0461](../BE-0461-request-boundary-alert-resolution/BE-0461-request-boundary-alert-resolution-ja.md)）。
+    そのため `interrupts` の項目がなければ、撮り直します。
+- [x] 単位 4 — 設定のスイッチ、ステップごとの出どころフィールド、ドキュメント
 - [ ] 単位 5 — showcase の測定
 
 ログ：
 
 - 2026-12-15 — 提案した。Issue #3091〜#3096 は同じ調査から出たもので、別の費用を扱う。
+- 2026-12-21 — 単位 1、3、4 を実装し、単位 2 はコードなしで閉じました。単位 5 は Simulator を備えた
+  Mac が必要なため、未完了です。
 
 ## 参考
 

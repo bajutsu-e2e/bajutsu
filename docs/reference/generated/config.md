@@ -295,6 +295,7 @@ Configurable thresholds for ``bajutsu doctor``'s id-coverage grading.
 | `collectNetwork` | boolean |  | `true` | Whether the app's network exchanges are collected for `request` assertions; the `--network` / `--no-network` flag wins. |
 | `webcam` | [WebcamSettings](#webcamsettings) |  |  | The camera a `webcam` capture records; set it on the target the rig's machine runs. |
 | `visualCompare` | `"exact"` or `"pixelmatch"` |  |  | How `visual` assertions compare: `exact` or `pixelmatch`; `exact` when unset. |
+| `reuseBeforeScreenshot` | `"auto"` or `"never"` |  |  | Whether `before.png` may copy the previous `after.png`: `auto` (when unset) or `never`. |
 | `secrets` | list of string |  |  | Inputs injected as `${secrets.X}` that are masked in evidence; unions with the defaults. |
 
 ## Paths
