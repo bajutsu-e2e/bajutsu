@@ -22,6 +22,14 @@ name: refresh (reusable)
 
 on:
   workflow_call:
+    # Declared by name so a caller passes exactly these three (zizmor's secrets-inherit).
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: false
+      AWS_BEDROCK_ROLE_ARN:
+        required: false
+      AUTOMATION_BOT_PRIVATE_KEY:
+        required: false
     inputs:
       label:
         description: "'roadmap' or 'docs' — names the refresh in logs and the PR body"

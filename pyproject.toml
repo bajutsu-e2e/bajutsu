@@ -155,6 +155,9 @@ dev = [
     # (no system package needed). The non-uv checks are actionlint and gitleaks (CI-installed).
     "shellcheck-py>=0.10",
     "types-pyyaml>=6.0",
+    # Security linter for the GitHub Actions workflows, beside actionlint. A dev dependency so
+    # `make lint-zizmor` resolves through uv with no separate install to skip.
+    "zizmor>=1.33",
 ]
 
 [project.scripts]
