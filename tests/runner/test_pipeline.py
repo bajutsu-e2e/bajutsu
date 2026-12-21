@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import threading
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -3218,3 +3219,33 @@ def test_a_cancelled_engine_pass_fails_only_the_scenarios_it_would_have_run(
         ("b", "chromium", "00-b", False),
         ("a", "webkit", "00-a", False),
     ]
+
+
+def test_run_all_parallel_stops_starting_scenarios_after_a_raise() -> None:
+    names = ("a", "b", "c", "d", "e")
+    scenarios = [
+        Scenario.model_validate({"name": n, "steps": [{"tap": {"id": "ok"}}]}) for n in names
+    ]
+    started: list[str] = []
+    b_raised = threading.Event()
+
+    def lease(eff: Effective, s: Scenario) -> Lease:
+        started.append(s.name)
+        if s.name == "a":
+            # Hold one worker so the other is the only one that can pick up queued scenarios.
+            assert b_raised.wait(timeout=10)
+        if s.name == "b":
+            b_raised.set()
+            raise simctl.DeviceError("no device")
+        return Lease(
+            driver=_fake_driver(),
+            sink=NullSink(),
+            relaunch=None,
+            control=None,
+            collector=None,
+            release=lambda: None,
+        )
+
+    with pytest.raises(simctl.DeviceError):
+        run_all(_eff(), scenarios, lease, workers=2)
+    assert set(started) <= {"a", "b"}

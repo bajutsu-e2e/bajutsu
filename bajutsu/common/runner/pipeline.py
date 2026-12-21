@@ -7,7 +7,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_EXCEPTION, CancelledError, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -2725,6 +2725,38 @@ def with_lifecycle_phases(
     return folded
 
 
+def _run_parallel(
+    runner: _ScenarioRunner, scenarios: list[Scenario], workers: int
+) -> list[RunResult]:
+    """Run scenarios on a pool and stop starting new ones after the first exception."""
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        # `Executor.map` would let free workers keep starting queued scenarios until the iterator
+        # reaches the failed index; the exception aborts the run with no manifest, so that work
+        # (and its hooks) is pure waste. The flag stops a worker that frees up before the cancel
+        # below lands; the cancel drops what is still queued.
+        failed = threading.Event()
+
+        def _guarded(i: int, s: Scenario) -> RunResult:
+            if failed.is_set():  # pragma: no cover - races the cancel below; either path is correct
+                raise CancelledError
+            try:
+                return runner.run_one(i, s)
+            except BaseException:
+                failed.set()
+                raise
+
+        futures = [pool.submit(_guarded, i, s) for i, s in enumerate(scenarios)]
+        wait(futures, return_when=FIRST_EXCEPTION)
+        for f in futures:
+            f.cancel()
+        # Surface the real fault, not the `CancelledError` of a scenario that sits earlier in order.
+        for f in futures:
+            exc = None if f.cancelled() else f.exception()
+            if exc is not None and not isinstance(exc, CancelledError):
+                raise exc
+        return [f.result() for f in futures]
+
+
 def run_all(
     eff: Effective,
     scenarios: list[Scenario],
@@ -3006,8 +3038,7 @@ def run_all(
     if workers > 1:
         # >1 hands each worker its own device + per-device resources; the runner is frozen and
         # holds no per-scenario mutable state, so sharing it across workers adds none.
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            return list(pool.map(lambda pair: runner.run_one(*pair), list(enumerate(scenarios))))
+        return _run_parallel(runner, scenarios, workers)
     return [runner.run_one(i, s) for i, s in enumerate(scenarios)]
 
 
