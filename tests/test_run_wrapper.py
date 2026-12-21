@@ -388,10 +388,11 @@ def test_a_killed_wrapper_takes_the_run_down_with_it(workspace: Path) -> None:
     assert (run_dir / "manifest.json").is_file()
 
 
-# A child that ignores the graceful SIGTERM, so only a hard kill ends it.
+# A child that records the graceful SIGTERM in a marker file and then ignores it: a test can wait
+# on the request having arrived, and only a hard kill ends this child.
 _STUBBORN = (
-    "import signal, sys, time\n"
-    "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+    "import pathlib, signal, sys, time\n"
+    "signal.signal(signal.SIGTERM, lambda *_: pathlib.Path('sigterm.marker').touch())\n"
     "print('ready', flush=True)\n"
     "time.sleep(60)\n"
 )
@@ -422,7 +423,7 @@ def test_a_second_ctrl_c_stops_the_child_at_once(
         assert proc.stdout is not None and proc.stdout.readline() == b"ready\n"
         child = _child_of(proc.pid, time.monotonic() + 30)
         proc.send_signal(signal.SIGINT)
-        time.sleep(0.5)
+        assert _wait_until((workspace / "sigterm.marker").exists)
         assert _alive(child)  # the graceful request alone does not end this child
         proc.send_signal(signal.SIGINT)
         assert proc.wait(timeout=10) == 128 + signal.SIGINT
