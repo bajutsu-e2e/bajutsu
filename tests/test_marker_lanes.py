@@ -41,13 +41,14 @@ def _named(path: Path, lanes: str) -> bool:
     dirs = [str(d) for d in rel.parents if d not in (Path("tests"), Path())]
     # Match the directory as a whole path argument, on a lane line that also selects one of the
     # file's markers: a mention of a file under it, a `paths:` filter entry like `tests/serve/**`,
-    # and a directory run under another `-m` all run nothing.
+    # and a directory run under another `-m` all run nothing. Shell continuations are rejoined first,
+    # since a long `pytest` command is wrapped at the backslash.
     markers = {
         m.group(0).rsplit(".", 1)[-1] for m in MARKER.finditer(path.read_text(encoding="utf-8"))
     }
     return path.name in lanes or any(
         re.search(rf"(?<![\w/]){re.escape(d)}(?![\w/])", line) and marker in line
-        for line in lanes.splitlines()
+        for line in re.sub(r"\\\n\s*", " ", lanes).splitlines()
         for d in dirs
         for marker in markers
     )
