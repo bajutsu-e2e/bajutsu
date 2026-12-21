@@ -39,7 +39,11 @@ def _named(path: Path, lanes: str) -> bool:
     # `pytest tests/serve -m postgres`). `tests` itself is too broad to match on.
     rel = path.relative_to(ROOT)
     dirs = [str(d) for d in rel.parents if d not in (Path("tests"), Path())]
-    return path.name in lanes or any(d in lanes for d in dirs)
+    # Match the directory as a whole path argument: a mention of a file under it, or a `paths:`
+    # filter entry like `tests/serve/**`, runs nothing.
+    return path.name in lanes or any(
+        re.search(rf"(?<![\w/]){re.escape(d)}(?![\w/])", lanes) for d in dirs
+    )
 
 
 def _gated_files() -> list[Path]:
