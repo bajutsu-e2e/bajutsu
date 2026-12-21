@@ -9,7 +9,7 @@ import Foundation
 internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
     private static let handledKey: String = "BajutsuHandled"
     private static let drainChunkSize: Int = 4_096
-    private static var installed: Bool = false
+    internal private(set) static var installed: Bool = false
 
     private var inner: URLSession?
     private var innerTask: URLSessionDataTask?
