@@ -6,7 +6,7 @@ when it has one, else a ``.hold`` entry in the artifact store. A read asks both 
 repository `None` cannot tell a run with no row from a row with no hold. Placing a hold is the
 editor's; releasing one re-enables an irreversible removal, so it is the admin's, like a purge (both
 by path in `authz.required_role`). A protected collection holds its members' runs too
-(`operations.collections`). Deterministic reads and writes of stored state, no verdict.
+(`serve.collections`). Deterministic reads and writes of stored state, no verdict.
 """
 
 from __future__ import annotations
@@ -18,13 +18,22 @@ from typing import Any
 from bajutsu.common.run_meta.hold import HOLD_REASON_MAX, RunHold, hold_reason
 from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit
+from bajutsu.serve.collections import protections
 from bajutsu.serve.helpers import valid_run_id
-from bajutsu.serve.operations.collections import collection_docs, protections
 from bajutsu.serve.state import ServeState
 
 _logger = logging.getLogger("bajutsu.serve.operations")
 
 _NOT_FOUND = ({"error": "no such run"}, 404)
+
+
+def collection_docs(state: ServeState, org: str, *, strict: bool = False) -> list[dict[str, Any]]:
+    """*org*'s collection documents, read once for a caller that asks about many runs.
+
+    A purge path passes *strict*: a collection it cannot read may be the one that holds the run.
+    """
+    store = state.for_org(org).collections
+    return store.list(strict=strict) if store is not None else []
 
 
 def run_hold(state: ServeState, org: str, run_id: str) -> RunHold | None:

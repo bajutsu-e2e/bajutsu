@@ -14,10 +14,12 @@ from ._functions import (
     STEP,
     TITLE_MAX,
     check_text,
+    member_runs,
     new_document,
     now_iso,
     parse_member,
     protection_of,
+    protections,
 )
 from .collection_store import CollectionStore
 from .local_collection_store import LocalCollectionStore
@@ -33,8 +35,10 @@ __all__ = [
     "CollectionStore",
     "LocalCollectionStore",
     "check_text",
+    "member_runs",
     "new_document",
     "now_iso",
     "parse_member",
     "protection_of",
+    "protections",
 ]

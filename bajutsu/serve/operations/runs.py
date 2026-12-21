@@ -25,10 +25,9 @@ from bajutsu.serve.helpers import valid_run_id
 from bajutsu.serve.jobs import index_run_trees
 from bajutsu.serve.operations.collections import (
     UNREADABLE,
-    collection_docs,
     collections_holding,
 )
-from bajutsu.serve.operations.holds import run_holds
+from bajutsu.serve.operations.holds import collection_docs, run_holds
 from bajutsu.serve.state import ServeState
 
 _logger = logging.getLogger("bajutsu.serve.operations")

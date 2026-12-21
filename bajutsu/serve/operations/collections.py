@@ -27,13 +27,16 @@ from bajutsu.serve.collections import (
     TITLE_MAX,
     CollectionStore,
     check_text,
+    member_runs,
     new_document,
     now_iso,
     parse_member,
     protection_of,
+    protections,
 )
 from bajutsu.serve.collections.archive import build_archive
 from bajutsu.serve.collections.resolve import Reader, resolve
+from bajutsu.serve.operations.holds import collection_docs, held_runs
 from bajutsu.serve.state import ServeState
 
 _logger = logging.getLogger(__name__)
@@ -119,8 +122,6 @@ def get_collection(state: ServeState, slug: str, *, actor: str | None = None) ->
         return _NOT_FOUND
     view = resolve(doc, read)
     # Each member names its run's holds here, since the run list shows only its newest runs.
-    from bajutsu.serve.operations.holds import held_runs  # holds imports this module
-
     holds = held_runs(state, state.org_of(actor))
     protected = protections(store.list())
     for member in view["members"]:
@@ -420,25 +421,6 @@ def collection_archive(
     return build_archive(slug, view, zips), None
 
 
-def collection_docs(state: ServeState, org: str, *, strict: bool = False) -> list[dict[str, Any]]:
-    """*org*'s collection documents, read once for a caller that asks about many runs.
-
-    A purge path passes *strict*: a collection it cannot read may be the one that holds the run.
-    """
-    store = state.for_org(org).collections
-    return store.list(strict=strict) if store is not None else []
-
-
-def _member_runs(doc: dict[str, Any]) -> set[str]:
-    # A hand-edited file may hold anything; only a well-formed member names a run.
-    members = doc.get("members")
-    return {
-        m["run"]
-        for m in (members if isinstance(members, list) else [])
-        if isinstance(m, dict) and isinstance(m.get("run"), str)
-    }
-
-
 def collections_holding(
     state: ServeState, org: str, run_id: str, *, docs: list[dict[str, Any]] | None = None
 ) -> list[str]:
@@ -449,22 +431,7 @@ def collections_holding(
     """
     if docs is None:
         docs = collection_docs(state, org)
-    return [str(doc.get("slug")) for doc in docs if run_id in _member_runs(doc)]
-
-
-def protections(docs: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-    """Each run a protected collection among *docs* holds, with those protections (BE-0594).
-
-    A purge removes a whole run, so a scenario or step member holds its whole run.
-    """
-    out: dict[str, list[dict[str, Any]]] = {}
-    for doc in docs:
-        if (protection := protection_of(doc)) is None:
-            continue
-        entry = {"slug": str(doc.get("slug")), **protection.as_dict()}
-        for run_id in _member_runs(doc):
-            out.setdefault(run_id, []).append(entry)
-    return out
+    return [str(doc.get("slug")) for doc in docs if run_id in member_runs(doc)]
 
 
 def _audit(

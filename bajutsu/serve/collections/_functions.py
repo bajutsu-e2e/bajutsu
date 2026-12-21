@@ -50,6 +50,31 @@ def protection_of(doc: Mapping[str, Any]) -> RunHold | None:
     return None if raw is None else RunHold.from_json(json.dumps(raw))
 
 
+def member_runs(doc: dict[str, Any]) -> set[str]:
+    # A hand-edited file may hold anything; only a well-formed member names a run.
+    members = doc.get("members")
+    return {
+        m["run"]
+        for m in (members if isinstance(members, list) else [])
+        if isinstance(m, dict) and isinstance(m.get("run"), str)
+    }
+
+
+def protections(docs: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """Each run a protected collection among *docs* holds, with those protections (BE-0594).
+
+    A purge removes a whole run, so a scenario or step member holds its whole run.
+    """
+    out: dict[str, list[dict[str, Any]]] = {}
+    for doc in docs:
+        if (protection := protection_of(doc)) is None:
+            continue
+        entry = {"slug": str(doc.get("slug")), **protection.as_dict()}
+        for run_id in member_runs(doc):
+            out.setdefault(run_id, []).append(entry)
+    return out
+
+
 def member_id(kind: str, run: str, scenario: str = "", step: str = "") -> str:
     """A stable id for one reference, so adding the same member twice is a no-op."""
     raw = "\0".join((kind, run, scenario, step))
