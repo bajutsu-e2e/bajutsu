@@ -29,6 +29,9 @@ _SCROLL_DURATION_SECONDS = 1.0
 _PINCH_VELOCITY = 1.0
 _ROTATE_VELOCITY = 1.0
 
+# How many times one query re-reads the tree when an element goes stale mid-snapshot (issue #3019).
+_SNAPSHOT_ATTEMPTS = 3
+
 # iOS reports every frame and coordinate in points, on this route as on the runner channel.
 _UNIT = "point"
 
@@ -77,10 +80,21 @@ class XcuitestLiveDriver:
         # One broad `findElements` for the handles, then the attributes per element. Correctness over
         # round-trips for this seam-establishing slice; a bulk page-source read is a follow-on perf
         # pass. The gate fakes the wire, so the chattiness costs nothing here.
-        element_ids = self._client.find_elements("xpath", "//*")
+        # An element can leave the tree between `findElements` and its own attribute reads (a screen
+        # transition mid-poll); re-take the whole snapshot a bounded number of times rather than
+        # failing the step on a transient the next poll would not see.
+        for attempt in range(_SNAPSHOT_ATTEMPTS):
+            try:
+                return self._read_tree()
+            except WebDriverError as exc:
+                if not exc.is_stale_element or attempt == _SNAPSHOT_ATTEMPTS - 1:
+                    raise
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    def _read_tree(self) -> tuple[list[base.Element], dict[int, str]]:
         elements: list[base.Element] = []
         handles: dict[int, str] = {}
-        for element_id in element_ids:
+        for element_id in self._client.find_elements("xpath", "//*"):
             el = self._snapshot(element_id)
             elements.append(el)
             handles[id(el)] = element_id

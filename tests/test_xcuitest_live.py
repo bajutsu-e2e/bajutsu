@@ -944,3 +944,55 @@ def test_live_environment_still_refuses_bajutsus_own_launch_keys() -> None:
     env = XcuitestLiveEnvironment("xcuitest", _ENDPOINT, transport_factory=lambda _e: _FakeGrid([]))
     with pytest.raises(base.UnsupportedAction):
         env.start(_live_eff(), ResolvedPreconditions(launch_env={"BAJUTSU_MOCKS": "[]"}))
+
+
+class _StaleGrid(_FakeGrid):
+    """A grid whose element `e1` answers 404 `stale element reference` for its first N attribute reads."""
+
+    def __init__(self, elements: list[dict[str, Any]], *, stale_reads: int, code: str) -> None:
+        super().__init__(elements)
+        self._stale_reads = stale_reads
+        self._code = code
+
+    def _route(self, method: str, path: str) -> tuple[int, Any]:
+        if "/element/e1/attribute/type" in path and self._stale_reads > 0:
+            self._stale_reads -= 1
+            return 404, {"value": {"error": self._code, "message": "gone"}}
+        return super()._route(method, path)
+
+
+_STALE_EL = {
+    "id": "e1",
+    "name": "btn",
+    "label": "OK",
+    "value": None,
+    "type": "XCUIElementTypeButton",
+    "enabled": "true",
+    "selected": "false",
+    "rect": _rect(0, 0, 10, 10),
+}
+
+
+@pytest.mark.parametrize("code", ["stale element reference", "no such element"])
+def test_query_rereads_the_snapshot_when_an_element_goes_stale(code: str) -> None:
+    client = WebDriverClient(_StaleGrid([_STALE_EL], stale_reads=2, code=code))
+    client.new_session({})
+    (el,) = XcuitestLiveDriver(client).query()
+    assert el["identifier"] == "btn"
+
+
+def test_query_stale_retry_is_bounded() -> None:
+    client = WebDriverClient(
+        _StaleGrid([_STALE_EL], stale_reads=99, code="stale element reference")
+    )
+    client.new_session({})
+    with pytest.raises(WebDriverError, match="status=404"):
+        XcuitestLiveDriver(client).query()
+
+
+def test_query_does_not_retry_a_non_stale_error() -> None:
+    grid = _StaleGrid([_STALE_EL], stale_reads=1, code="invalid session id")
+    client = WebDriverClient(grid)
+    client.new_session({})
+    with pytest.raises(WebDriverError):
+        XcuitestLiveDriver(client).query()
