@@ -274,18 +274,17 @@ _render_settled_locations = _deep_step_locations(
 )
 
 
-def _press_steps(sc: Scenario) -> Iterator[tuple[str, Step, bool]]:
-    """Every `press` step with its path, and whether it sits inside a `web:` block (BE-0527).
+def _scoped_steps(sc: Scenario) -> Iterator[tuple[str, Step, bool]]:
+    """Every step with its path, and whether it sits inside a `web:` block (BE-0527).
 
-    Wider than `_walk_scenario` for `_deep_step_locations`' reason: a `press` in a `web:` / `app:`
+    Wider than `_walk_scenario` for `_deep_step_locations`' reason: a step in a `web:` / `app:`
     block or an interrupt's recovery steps would otherwise pass preflight and fail mid-run. A
     `web:` block's steps run on the web-view context, so its flag carries into everything nested.
     """
 
     def found(pairs: Iterator[tuple[str, Step]], in_web: bool) -> Iterator[tuple[str, Step, bool]]:
         for path, step in pairs:
-            if step.press is not None:
-                yield path, step, in_web
+            yield path, step, in_web
             if step.web is not None:
                 yield from found(_walk_steps(step.web.steps, f"{path} > web"), True)
             if step.app is not None:
@@ -295,6 +294,11 @@ def _press_steps(sc: Scenario) -> Iterator[tuple[str, Step, bool]]:
     for i, entry in enumerate(sc.interrupts):
         if isinstance(entry, Interrupt):
             yield from found(_walk_steps(entry.steps, f"interrupts[{i}] "), False)
+
+
+def _press_steps(sc: Scenario) -> Iterator[tuple[str, Step, bool]]:
+    """Every `press` step with its path, and whether it sits inside a `web:` block (BE-0527)."""
+    return ((path, step, in_web) for path, step, in_web in _scoped_steps(sc) if step.press)
 
 
 def _press_key_locations(key: str) -> Callable[[Scenario], list[str]]:
@@ -318,6 +322,28 @@ def _press_in_web(sc: Scenario) -> list[str]:
         "the block)"
         for path, _, in_web in _press_steps(sc)
         if in_web
+    ]
+
+
+def _gestures_in_web(sc: Scenario) -> list[str]:
+    """The reasons for every gesture inside a `web:` block that the web-view context refuses.
+
+    The context driver raises `UnsupportedAction` for these, so the location rule says so before
+    the lease instead of mid-block. The driver's raise stays as the backstop for an interrupt's
+    recovery step, which fires inside a block the walk cannot see (#3016).
+    """
+    return [
+        f"{path}: {name} inside a web: block (the web-view context cannot perform it; move it "
+        "out of the block)"
+        for path, step, in_web in _scoped_steps(sc)
+        if in_web
+        for name, present in (
+            ("doubleTap", step.double_tap),
+            ("longPress", step.long_press),
+            ("swipe", step.swipe),
+            ("scroll", step.scroll),
+        )
+        if present is not None
     ]
 
 
@@ -608,6 +634,7 @@ def unsupported(
             reasons.extend(f"{path}: {req.label} needs {need}" for path in req.locations(scenario))
     # No capability set satisfies a location rule, so it fails on every backend alike.
     reasons.extend(_press_in_web(scenario))
+    reasons.extend(_gestures_in_web(scenario))
     return reasons
 
 

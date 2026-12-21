@@ -75,6 +75,25 @@ def test_press_inside_web_block_is_refused_whatever_the_tokens() -> None:
     assert reasons[0].startswith("step 1 > web[0]: press inside a web: block")
 
 
+def test_web_refused_gestures_inside_web_block_are_refused_before_the_lease() -> None:
+    # #3016: the web-view context raises UnsupportedAction for these, so preflight says so first.
+    steps = [
+        {"doubleTap": {"id": "a"}},
+        {"longPress": {"sel": {"id": "a"}, "duration": 1}},
+        {"swipe": {"on": {"id": "a"}, "direction": "up"}},
+        {"scroll": {"to": {"id": "b"}, "direction": "down"}},
+    ]
+    sc = _sc(steps=[{"web": {"within": {"id": "w"}, "steps": steps}}])
+    caps = _BASE | {base.Capability.WEBVIEW} | _ALL_KEYS
+    reasons = capability_preflight.unsupported(sc, caps)
+    assert [r.split(" inside")[0].split(": ")[1] for r in reasons] == [
+        "doubleTap",
+        "longPress",
+        "swipe",
+        "scroll",
+    ]
+
+
 def test_press_taps_into_then_sends_the_key() -> None:
     field: base.Element = {
         "identifier": "f",
