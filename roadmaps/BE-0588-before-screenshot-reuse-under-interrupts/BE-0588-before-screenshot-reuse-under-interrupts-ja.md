@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0588%22) |
+| 実装 PR | [#3284](https://github.com/bajutsu-e2e/bajutsu/pull/3284)（単位 1、3、4） |
 | トピック | ドライバとバックエンドのアーキテクチャ |
 | 関連 | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture-ja.md)、[BE-0403](../BE-0403-screenshot-tree-pairing/BE-0403-screenshot-tree-pairing-ja.md)、[BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md)、[BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md)、[BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md)、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、[BE-0461](../BE-0461-request-boundary-alert-resolution/BE-0461-request-boundary-alert-resolution-ja.md)、[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) |
 <!-- /BE-METADATA -->
@@ -180,7 +181,7 @@ iOS のランナーは、このアラートを、解決つきの `/elements` 読
 ログ：
 
 - 2026-12-15 — 提案した。Issue #3091〜#3096 は同じ調査から出たもので、別の費用を扱う。
-- 2026-12-21 — 単位 1、3、4 を実装し、単位 2 はコードなしで閉じました。単位 5 は Simulator を備えた
+- 2026-12-21 — [#3284](https://github.com/bajutsu-e2e/bajutsu/pull/3284)：単位 1、3、4 を実装し、単位 2 はコードなしで閉じました。単位 5 は Simulator を備えた
   Mac が必要なため、未完了です。
 
 ## 参考
