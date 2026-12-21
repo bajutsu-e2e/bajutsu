@@ -426,8 +426,9 @@ def _unsupported_selector_todo(sel: base.Selector) -> str:
     elif "value" in sel:
         field, reason = "value", _VALUE_REASON
     elif (combo := _combination_reason(sel)) is not None:
-        combined = "+".join(f for f in _ADDRESSING_FIELDS if f in sel)
-        field, reason = ("traits" if combo is _TRAITS_REASON else combined), combo
+        # An empty `traits: []` constrains nothing, so it stays out of the label too.
+        present = [f for f in _ADDRESSING_FIELDS if f in sel and (f != "traits" or sel["traits"])]
+        field, reason = ("traits" if combo is _TRAITS_REASON else "+".join(present)), combo
     elif "tag" in sel:
         field, reason = "tag", _TAG_REASON
     else:  # an `idMatches` glob the CSS attribute operators cannot express

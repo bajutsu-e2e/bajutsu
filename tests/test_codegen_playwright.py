@@ -598,3 +598,8 @@ def test_a_full_page_visual_assertion_takes_the_todo_path_never_a_viewport_check
     )
     assert code.count("// TODO: visual assertion is not generated") == 2
     assert "toHaveScreenshot" not in code and "fullPage" not in code
+
+
+def test_empty_traits_stays_out_of_the_collision_label() -> None:
+    code = _gen("- name: x\n  steps:\n    - tap: { id: a.b, label: Save, traits: [] }\n")
+    assert "// TODO: unsupported selector ('id+label':" in code
