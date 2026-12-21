@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0594%22) |
-| 実装 PR | [#3146](https://github.com/bajutsu-e2e/bajutsu/pull/3146) |
+| 実装 PR | [#3146](https://github.com/bajutsu-e2e/bajutsu/pull/3146), [#3273](https://github.com/bajutsu-e2e/bajutsu/pull/3273) |
 | トピック | Web UI のホスティング |
 <!-- /BE-METADATA -->
 
@@ -174,7 +174,7 @@ Web UI のテンプレート（`bajutsu/templates/serve.*.mjs`）に次の操作
   ように、レコードができる前に保護した実行では、後からインデックスやジョブの完了がレコードを書く
   ときに `.hold` をそのレコードへ移します。保護の置き場所は 1 か所に保たれ、データベースを読む
   実行履歴にも保護が表示されます。
-- 2026-12-21：単位 3 と 4 を実装しました。コレクションの保護とその経路、拒否する編集、そして
+- 2026-12-21：単位 3 と 4 を [#3273](https://github.com/bajutsu-e2e/bajutsu/pull/3273) で実装しました。コレクションの保護とその経路、拒否する編集、そして
   Web UI です。設計にない追加があります。実行の一覧は、保護されたコレクションを `hold` とは別の
   `protectedBy` に載せます。そのため、実行の **Release** が示すのはその実行自身の保護だけです。
   `GET /api/runs/{id}/hold` は一覧の件数上限より古い実行を 1 件読み、コレクションの各メンバーは

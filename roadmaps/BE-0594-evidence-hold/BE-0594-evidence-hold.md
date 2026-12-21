@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0594%22) |
-| Implementing PR | [#3146](https://github.com/bajutsu-e2e/bajutsu/pull/3146) |
+| Implementing PR | [#3146](https://github.com/bajutsu-e2e/bajutsu/pull/3146), [#3273](https://github.com/bajutsu-e2e/bajutsu/pull/3273) |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 
@@ -247,7 +247,7 @@ Log:
   `/runs/<id>/`, as the local store refuses `.trash/`. And a run held before it had a row, such as
   one `bajutsu run` wrote outside the server, has its `.hold` moved onto the row that indexing or
   job completion writes later, so the hold keeps one home and the DB-backed history lists it.
-- 2026-12-21 — Units 3 and 4 landed: collection protection, its routes and refused edits, and the
+- 2026-12-21 — Units 3 and 4 landed in [#3273](https://github.com/bajutsu-e2e/bajutsu/pull/3273): collection protection, its routes and refused edits, and the
   Web UI. Additions beyond the design. Listings name protections in a `protectedBy` field beside
   `hold`, so **Release** on a run only ever offers the run's own hold. `GET /api/runs/{id}/hold`
   reads one run older than the listing's window, and each collection member carries its `hold`.
