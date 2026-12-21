@@ -5103,3 +5103,16 @@ def test_run_concurrently_raises_first_failure_and_logs_the_rest(
     with caplog.at_level("WARNING"), pytest.raises(RuntimeError, match="first"):
         xe._run_concurrently([first, second])
     assert "second" in caplog.text  # the sibling's failure is not silently dropped
+
+
+def test_run_concurrently_raises_a_device_timeout_ahead_of_an_ordinary_failure() -> None:
+    from bajutsu.common.platform_lifecycle.environments.xcuitest import xcuitest_environment as xe
+
+    def ordinary() -> None:
+        raise RuntimeError("ordinary")
+
+    def wedged() -> None:
+        raise simctl.DeviceTimeout("wedged")
+
+    with pytest.raises(simctl.DeviceTimeout):
+        xe._run_concurrently([ordinary, wedged])

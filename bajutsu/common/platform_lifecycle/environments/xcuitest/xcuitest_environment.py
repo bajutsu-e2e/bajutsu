@@ -2433,8 +2433,9 @@ def _run_concurrently(steps: list[Callable[[], None]]) -> None:
     with ThreadPoolExecutor(max_workers=len(steps)) as pool:
         futures = [pool.submit(step) for step in steps]
     failures = [exc for future in futures if (exc := future.exception()) is not None]
-    # A `DeviceTimeout` must reach the recovery ladder (BE-0363); a later failure is logged so a
-    # sibling's timeout is never silently dropped behind an earlier ordinary error.
+    # A `DeviceTimeout` must reach the recovery ladder (BE-0363), so it is raised ahead of an
+    # ordinary sibling failure; the rest are logged rather than dropped.
+    failures.sort(key=lambda exc: not isinstance(exc, simctl.DeviceTimeout))
     for extra in failures[1:]:
         _logger.warning("a sibling device call also failed: %s", extra)
     if failures:
