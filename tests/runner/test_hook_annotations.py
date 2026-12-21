@@ -251,3 +251,21 @@ def test_a_file_over_the_size_cap_is_not_collected(
     fits, over = result.records[0].files
     assert fits.stored is not None
     assert over.stored is None and "larger than the 4-byte cap" in (over.reason or "")
+
+
+def test_an_annotation_entry_stopped_by_a_cancel_records_the_cancel_not_a_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bajutsu.common.capability.route_tokens import report_annotations
+
+    monkeypatch.setenv("BAJUTSU_CANCEL_GRACE", "5")
+    monkeypatch.setattr(hc, "not_cancelled", lambda: True)  # a runner built now starts cancelled
+    entry = HookCommand(
+        cmd=_script(tmp_path, "check.sh", "sleep 5"), annotate="Accessibility", timeout=30
+    )
+    result, _ = _run(tmp_path, entry)
+    (record,) = hc.hook_record_dicts(result.records)
+    assert record["cancelled"] is True
+    assert "timedOut" not in record
+    (row,) = report_annotations([record])
+    assert "cancelled" in str(row)

@@ -352,6 +352,8 @@ class HookRecord:
     # How the command ended: its exit code, or a timeout. Neither when it never started.
     exit_code: int | None = None
     timed_out: bool = False
+    # Stopped by the run's cancel, not by its own `timeout`; kept apart so the report can say which.
+    cancelled: bool = False
     files: tuple[AttachedFile, ...] = ()
     scenario_id: str = ""
     evidence_prefix: str = ""
@@ -816,7 +818,7 @@ class HookRunner:
         # the command *ended*, and what kept it from starting or handing back its values.
         ended: str | None = None
         broken: str | None = None
-        timed_out = ran = False
+        timed_out = ran = cancelled = False
         exit_code: int | None = None
         timeout = entry.timeout if budget is None else min(entry.timeout, budget)
         try:
@@ -825,7 +827,8 @@ class HookRunner:
             # A cancel-stopped command did run, so its files are still collected, but it did not
             # time out: the record must not claim it did.
             code, ran = -1, True
-            timed_out = not (expired.output or b"").startswith(CANCELLED_NOTE.encode())
+            cancelled = (expired.output or b"").startswith(CANCELLED_NOTE.encode())
+            timed_out = not cancelled
             ended = _expiry_reason(expired, timeout)
         except OSError as e:  # the executable is missing / not executable
             code, broken = -1, f"could not start: {e}"
@@ -883,6 +886,7 @@ class HookRunner:
             failure=reason,
             exit_code=exit_code,
             timed_out=timed_out,
+            cancelled=cancelled,
             files=files,
         )
         return record, failure, values
@@ -1297,6 +1301,8 @@ def _annotation_keys(record: HookRecord) -> dict[str, object]:
         keys["exitCode"] = record.exit_code
     if record.timed_out:
         keys["timedOut"] = True
+    if record.cancelled:
+        keys["cancelled"] = True
     if record.scenario_id:
         keys["scenarioId"] = record.scenario_id
     if record.evidence_prefix:
