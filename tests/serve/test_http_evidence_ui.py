@@ -277,7 +277,7 @@ def test_holds_and_protections_are_wired_into_every_run_list(tmp_path: Path) -> 
         ("collections.held", collections),
     ):
         assert f"'{badge}'" in module
-    assert "canRelease&&r&&r.hold" in evidence  # Release is the admin's alone
+    assert "canRelease&&r.hold?btn(" in evidence  # Release is the admin's alone
     assert "canRelease&&r.hold" in panels
     assert "disabled:isHeld(r)" in panels  # no "Delete forever" on a held run
     assert "canRelease&&v.protection" in collections

@@ -309,8 +309,8 @@ function holdSection(r,id){
   if(!r)return '';
   const lines=holdLines(r);
   const btn=(label,action,testid)=>component('button-default').render('normal',{label,action,id:'ev-act-'+action,testid});
-  const buttons=(canEdit?btn(r&&r.hold?'Change reason':'Hold','hold','evidence.hold'):'')
-    +(canRelease&&r&&r.hold?btn('Release','release','evidence.release'):'');
+  const buttons=(canEdit?btn(r.hold?'Change reason':'Hold','hold','evidence.hold'):'')
+    +(canRelease&&r.hold?btn('Release','release','evidence.release'):'');
   if(!lines.length&&!buttons)return '';
   return '<div class="evact-head">Hold</div>'
     +lines.map(l=>`<div class="subhint" data-testid="evidence.hold-reason">${esc(l)}</div>`).join('')
