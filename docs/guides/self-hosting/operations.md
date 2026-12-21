@@ -118,7 +118,7 @@ To keep a whole group, protect its evidence collection. A protected collection h
 
 A protected collection still accepts new members, a new title, a new note, and a new order. Removing a member or deleting the collection answers 409 with the error `protected`. Either edit would drop a hold.
 
-A held run still opens, exports, and moves to the Trash. A purge of it answers 409 with the error `held`, and a bulk purge keeps it and lists it under `held`. Every run listing and the Trash carry a `hold` field for the run's own hold. They also carry a `protectedBy` list that names its protected collections. A run released past the window goes at the next sweep. If serve cannot read a collection file, a purge and a collection delete answer 503. They remove nothing.
+A held run still opens, exports, and moves to the Trash. A purge of it answers 409 with the error `held`, and a bulk purge keeps it and lists it under `held`. Every run listing and the Trash carry a `hold` field for the run's own hold. They also carry a `protectedBy` list that names its protected collections. A run released past the window goes at the next sweep. An unreadable collection file makes a purge or a collection delete answer 503.
 
 A hold lives in serve alone. An S3 or Google Cloud Storage lifecycle rule or object lock still deletes the objects behind it.
 
