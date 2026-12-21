@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0591%22) |
+| Implementing PR | [#3266](https://github.com/bajutsu-e2e/bajutsu/pull/3266) |
 | Topic | Platform support |
 | Related | [BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
 <!-- /BE-METADATA -->
@@ -132,7 +133,7 @@ This item adds no term. It uses "device log" and "evidence interval" as the glos
 
 Log:
 
-- 2026-12-21: Units 1 and 2 landed with the documentation part of unit 3 (PR_LINK). The measurement
+- 2026-12-21: Units 1 and 2 landed with the documentation part of unit 3 ([#3266](https://github.com/bajutsu-e2e/bajutsu/pull/3266)). The measurement
   part of unit 3 needs a Simulator and stays open.
 
 ## References

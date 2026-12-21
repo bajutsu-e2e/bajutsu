@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0591%22) |
+| 実装 PR | [#3266](https://github.com/bajutsu-e2e/bajutsu/pull/3266) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics-ja.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md) |
 <!-- /BE-METADATA -->
@@ -112,7 +113,7 @@ NOT (subsystem == "com.apple.dt.xctest" AND category == "Default")
 
 ログ：
 
-- 2026-12-21：単位 1 と 2 を、単位 3 のドキュメント部分とともに実装しました（PR_LINK）。単位 3 の
+- 2026-12-21：単位 1 と 2 を、単位 3 のドキュメント部分とともに実装しました（[#3266](https://github.com/bajutsu-e2e/bajutsu/pull/3266)）。単位 3 の
   計測には Simulator が必要なため、未完了のままです。
 
 ## 参考
