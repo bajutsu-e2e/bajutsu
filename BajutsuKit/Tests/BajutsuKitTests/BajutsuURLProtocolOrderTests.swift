@@ -31,7 +31,7 @@ internal final class BajutsuURLProtocolOrderTests: XCTestCase {
         }
 
         func urlProtocol(_: URLProtocol, didFailWithError _: Error) {
-            // A stub never fails.
+            self.reportedAtFinish = BajutsuExchangeStore.shared.latest?.path
         }
 
         func urlProtocol(_: URLProtocol, didReceive _: URLAuthenticationChallenge) {
@@ -60,6 +60,28 @@ internal final class BajutsuURLProtocolOrderTests: XCTestCase {
         let client: Client = .init()
         let interceptor: BajutsuURLProtocol = .init(request: URLRequest(url: url), cachedResponse: nil, client: client)
         interceptor.startLoading()
+        XCTAssertEqual(client.reportedAtFinish, path)
+    }
+
+    internal func testALiveExchangeIsReportedBeforeTheAppHearsItFinished() throws {
+        try self.assertReportedBeforeFinish(path: "/live-reported-before-finish", error: nil)
+    }
+
+    internal func testAFailedExchangeIsReportedBeforeTheAppHearsItFailed() throws {
+        try self.assertReportedBeforeFinish(path: "/failed-reported-before-finish", error: URLError(.timedOut))
+    }
+
+    /// Ends a forwarded load by calling the delegate method itself, so nothing touches the network.
+    private func assertReportedBeforeFinish(path: String, error: Error?) throws {
+        let collector: URL = try XCTUnwrap(URL(string: "http://127.0.0.1:4100"))
+        BajutsuNet.resolution.settle(collector)
+        defer { BajutsuNet.resolution.settle(nil) }
+        let url: URL = try XCTUnwrap(URL(string: "https://api.example.com\(path)"))
+        let client: Client = .init()
+        let interceptor: BajutsuURLProtocol = .init(request: URLRequest(url: url), cachedResponse: nil, client: client)
+        let session: URLSession = .init(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        interceptor.urlSession(session, task: session.dataTask(with: url), didCompleteWithError: error)
         XCTAssertEqual(client.reportedAtFinish, path)
     }
 

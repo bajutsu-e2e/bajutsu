@@ -82,9 +82,9 @@ bajutsu never pairs a request with a response afterwards.
 | `mocked` | `true` when a mock served it. |
 | `error` | Why no response arrived. Set only without a `status`. |
 
-- **Order.** The collector keeps exchanges in arrival order, which is completion order. A request that finishes
-  second is second, whatever its start time. On iOS, `BajutsuKit` sends one report at a time to keep
-  that order.
+- **Order.** The collector keeps exchanges in arrival order. On iOS that is completion order:
+  `BajutsuKit` sends one report at a time, so a request that finishes second is second, whatever its
+  start time. On Android a report can still overtake an earlier one.
 - **Scope.** bajutsu clears the collector before each scenario ([`pool.py`](../../../bajutsu/common/runner/pool.py)). Wait for the exchange before asserting.
   An assertion reads what the app has reported so far. A `wait: { until: { request: ... } }` is the
   condition wait.

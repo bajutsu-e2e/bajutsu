@@ -9,8 +9,7 @@ internal final class ReportSender: @unchecked Sendable {
     /// Bounds how long a collector that stops answering holds back the reports behind it.
     private static let timeout: TimeInterval = 10
 
-    /// Also keeps serialization and signing off the caller's thread: a screen report is made from
-    /// `viewDidAppear`, a main-thread callback XCTest's automation session is timing-sensitive around.
+    /// Also keeps serialization and signing off the caller's thread.
     private let queue: DispatchQueue = .init(label: "dev.bajutsu.report-sender", qos: .utility)
 
     /// Queue `payload` for delivery, without waiting for it.
@@ -28,7 +27,9 @@ internal final class ReportSender: @unchecked Sendable {
             let answered: DispatchSemaphore = .init(value: 0)
             let task: URLSessionDataTask = session.dataTask(with: req) { _, _, _ in answered.signal() }
             task.resume()
-            answered.wait()
+            // Bounded too: `timeoutInterval` is an idle timeout, not a limit on the whole task, and a
+            // completion that never arrives must not stall every report behind it.
+            _ = answered.wait(timeout: .now() + Self.timeout * 2)
         }
     }
 

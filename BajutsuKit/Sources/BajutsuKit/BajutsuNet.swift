@@ -27,18 +27,19 @@ public enum BajutsuNet {
     /// report sent to one of them, whichever the search ends up choosing.
     internal private(set) static var collectorCandidates: [URL] = []
     /// Where reports go, or wait while a real device's collector is still being found.
-    internal static let resolution: CollectorResolution = .init { payload, url in
-        let sender: ReportSender = url.lastPathComponent == "transitions" ? transitionSender : exchangeSender
-        sender.post(payload, to: url, credential: collectorCredential, session: reportSession)
+    internal static let resolution: CollectorResolution = .init { payload, url, stream in
+        switch stream {
+        case .exchange:
+            exchangeSender.post(payload, to: url, credential: collectorCredential, session: reportSession)
+
+        case .transition:
+            // Nothing reads transitions by order, only by when they arrive, so none waits for another.
+            postJSON(payload, to: url, credential: collectorCredential, session: reportSession)
+        }
     }
 
     /// Delivers the exchange reports one at a time, in the order they were made.
     private static let exchangeSender: ReportSender = .init()
-    /// Delivers the screen-transition reports apart from the exchanges.
-    ///
-    /// The collector keeps the two streams apart and times a transition by its arrival, so one must
-    /// not wait behind a large exchange body.
-    private static let transitionSender: ReportSender = .init()
     /// The per-run token (`BAJUTSU_COLLECTOR_TOKEN`) every request to the collector proves, so the
     /// collector accepts only this run's app — signed when the host announces it
     /// (`BAJUTSU_COLLECTOR_AUTH`, BE-0459), else as a bearer header; nil unless bajutsu injected one.
@@ -178,7 +179,7 @@ public enum BajutsuNet {
         if let text = String(data: exchange.body, encoding: .utf8), !text.isEmpty {
             payload["responseBody"] = text
         }
-        resolution.send(payload, path: nil)
+        resolution.send(payload, stream: .exchange)
     }
 
     private static func stringHeaders(_ headers: [AnyHashable: Any]) -> [String: String] {
@@ -281,10 +282,12 @@ public enum BajutsuNet {
 
     /// POST a JSON payload to the collector, fire-and-forget, authenticated with the per-run credential.
     ///
-    /// For a payload whose order against others does not matter (the control channel's
-    /// acknowledgement); exchange and transition reports go through `ReportSender` instead.
+    /// For a payload whose order against others does not matter: a screen transition, or the control
+    /// channel's acknowledgement. Exchange reports go through `ReportSender` instead.
     ///
-    /// Serialization and the `dataTask` handoff are dispatched off the caller's thread.
+    /// Serialization and the `dataTask` handoff are dispatched off the caller's thread. A screen
+    /// report is made from `viewDidAppear`, a main-thread callback XCTest's automation session is
+    /// timing-sensitive around.
     internal static func postJSON(
         _ payload: [String: Any],
         to url: URL,
