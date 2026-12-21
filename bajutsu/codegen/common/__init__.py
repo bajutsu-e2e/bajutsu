@@ -19,6 +19,7 @@ from ._functions import _RUNTIME_ONLY_HINT as _RUNTIME_ONLY_HINT
 from ._functions import _SETUP_COMMENT as _SETUP_COMMENT
 from ._functions import (
     WHITESPACE_ESCAPES,
+    IdentAllocator,
     class_name,
     css_todo,
     device_group_todo,
@@ -55,6 +56,7 @@ __all__ = [
     "CleanupEmission",
     "CodeGenerator",
     "CodegenError",
+    "IdentAllocator",
     "class_name",
     "css_todo",
     "device_group_todo",

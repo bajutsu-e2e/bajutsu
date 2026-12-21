@@ -23,11 +23,11 @@ from __future__ import annotations
 
 from bajutsu.codegen.common import (
     CleanupEmission,
+    IdentAllocator,
     class_name,
     device_group_todo,
     escape_literal,
     eval_todo,
-    ident,
     indent_lines,
     interrupts_setup_lines,
     is_plain_substring,
@@ -617,6 +617,7 @@ class _XcuitestGen:
 
     def __init__(self, class_name: str) -> None:
         self._class_name = class_name
+        self._idents = IdentAllocator()
 
     def file_preamble(self) -> list[str]:
         return [
@@ -645,7 +646,7 @@ class _XcuitestGen:
 
     # `app` is the instance property; XCTest makes a fresh test-case instance per method.
     def scenario_open(self, name: str) -> str:
-        return f"  func {ident(name)}() {{"
+        return f"  func {self._idents.allocate(name)}() {{"
 
     def cleanup_lines(self, cleanup: list[CleanupRule]) -> CleanupEmission:
         # `XCTAssert` records a failure rather than throwing, so a `do`/`catch` around the body would

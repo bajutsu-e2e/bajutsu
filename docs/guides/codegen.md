@@ -34,7 +34,7 @@ Each scenario becomes one test. XCUITest and UI Automator emit a method, and Pla
 | UI Automator | `<Stem>UITest`, built the same way | `test_<scenario_name>` |
 | Playwright | `test.describe('<Stem>')`, spaced and title-cased | The scenario name as written |
 
-The stem is the `--out` file name without its last extension ([`cli.py`](../../bajutsu/codegen/cli.py)). On stdout, the stem is the scenario file's stem. So `-o smoke.spec.ts` gives the group `Smoke Spec`. A leading digit gets a `_` prefix. Test names keep letters, digits, and `_`. An empty stem gives the class `Generated<Suffix>`. An empty scenario name gives `test_scenario` ([`class_name`, `ident`](../../bajutsu/codegen/common/_functions.py)).
+The stem is the `--out` file name without its last extension ([`cli.py`](../../bajutsu/codegen/cli.py)). On stdout, the stem is the scenario file's stem. So `-o smoke.spec.ts` gives the group `Smoke Spec`. A leading digit gets a `_` prefix. Test names keep letters, digits, and `_`. An empty stem gives the class `Generated<Suffix>`. An empty scenario name gives `test_scenario`. Two names in one file can map to one identifier, such as `login-flow` and `login flow`. The second one gets a `_2` suffix and a third gets `_3`. The class still compiles ([`class_name`, `ident`, `IdentAllocator`](../../bajutsu/codegen/common/_functions.py)).
 
 An excerpt of the Playwright output for `smoke.yaml` on stdout, where the stem is `smoke`:
 

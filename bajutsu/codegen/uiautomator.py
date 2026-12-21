@@ -29,11 +29,11 @@ import re
 
 from bajutsu.codegen.common import (
     CleanupEmission,
+    IdentAllocator,
     class_name,
     device_group_todo,
     escape_literal,
     eval_todo,
-    ident,
     indent_lines,
     interrupts_setup_lines,
     is_plain_substring,
@@ -566,6 +566,7 @@ class _UiAutomatorGen:
 
     def __init__(self, class_name: str, package: str) -> None:
         self._class_name = class_name
+        self._idents = IdentAllocator()
         self._package = package
 
     def file_preamble(self) -> list[str]:
@@ -1154,7 +1155,7 @@ class _UiAutomatorGen:
         ]
 
     def scenario_open(self, name: str) -> str:
-        return f"  @Test\n  fun {ident(name)}() {{"
+        return f"  @Test\n  fun {self._idents.allocate(name)}() {{"
 
     def cleanup_lines(self, cleanup: list[CleanupRule]) -> CleanupEmission:
         # JUnit4's `@After` is per class, and reading the test's outcome inside it needs a
