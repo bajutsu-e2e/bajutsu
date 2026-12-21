@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 import struct
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -31,7 +31,9 @@ _ENUMERATION = """
 
 
 @pytest.fixture(autouse=True)
-def _fresh_display_cache() -> None:
+def _fresh_display_cache() -> Iterator[None]:
+    simctl.forget_displays()
+    yield
     simctl.forget_displays()
 
 
