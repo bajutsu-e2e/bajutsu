@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import errno
 import contextlib
+import errno
 import logging
 import subprocess
 from collections.abc import Mapping, Sequence
