@@ -72,6 +72,23 @@ class DbCollectionStore:
         if self._engine.dialect.name == "sqlite":
             session.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
+    def create(self, doc: dict[str, Any]) -> bool:
+        from sqlalchemy.exc import IntegrityError
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import CollectionRow
+
+        with Session(self._engine) as session:
+            self._lock_writes(session)
+            if session.get(CollectionRow, (self._org_id, doc["slug"])) is not None:
+                return False
+            session.add(CollectionRow(org_id=self._org_id, slug=doc["slug"], doc=doc))
+            try:
+                session.commit()
+            except IntegrityError:  # PostgreSQL: a concurrent create took the slug first
+                return False
+            return True
+
     def modify(self, slug: str, change: Change) -> tuple[bool, Refusal]:
         from sqlalchemy.orm import Session
 

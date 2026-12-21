@@ -78,6 +78,14 @@ class LocalCollectionStore:
             Path(tmp).unlink(missing_ok=True)
             raise
 
+    def create(self, doc: dict[str, Any]) -> bool:
+        with _WRITES:
+            # `_read`, so a file the system cannot read is never overwritten as absent.
+            if self._read(str(doc["slug"])) is not None:
+                return False
+            self.save(doc)
+            return True
+
     def modify(self, slug: str, change: Change) -> tuple[bool, Refusal]:
         with _WRITES:
             doc = self.get(slug)

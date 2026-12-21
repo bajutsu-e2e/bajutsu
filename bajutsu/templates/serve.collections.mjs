@@ -87,10 +87,10 @@ function failing(c){
   if(f)return `<span class="evfail">✗ ${esc(f.phase)}-${esc(String(f.index))} ${esc(f.action)}${f.reason?' — '+esc(f.reason):''}</span>`;
   return c.failure?`<span class="evfail">✗ ${esc(c.failure)}</span>`:'';
 }
-// A protected collection holds every member's run; otherwise the run's own holds decide.
+// Every hold on the member's run: its own, and each protected collection that holds it.
 function memberLock(run){
   const held=col.view.members.find(m=>m.run===run);
-  return lockBadge(protectionTitle(col.view.protection)||holdLines(held).join('\n'),'collections.held');
+  return lockBadge(holdLines(held).join('\n'),'collections.held');
 }
 function cellRow(c,slug){
   const hist=(c.history||[]).length

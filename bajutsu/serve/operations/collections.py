@@ -43,6 +43,9 @@ _NOT_FOUND = ({"error": "no such collection"}, 404)
 _NO_STORE = ({"error": "collections need a collection store"}, 409)
 # Removing a member or the collection would release a hold without the admin role (BE-0594).
 _PROTECTED = ({"error": "protected"}, 409)
+# A removal that cannot read what protects the evidence refuses. The fixed text keeps the server
+# path an `OSError` names out of the response.
+UNREADABLE = ({"error": "a collection could not be read; try again"}, 503)
 
 
 def _refuse_protected(doc: dict[str, Any]) -> tuple[Any, int] | None:
@@ -188,15 +191,22 @@ def create_collection(
     for key, limit in (("title", TITLE_MAX), ("note", NOTE_MAX)):
         if (problem := check_text(body, key, limit)) is not None:
             return {"error": problem}, 400
+    taken = ({"error": f"a collection named {slug!r} exists"}, 409)
     if store.get(slug) is not None:
-        return {"error": f"a collection named {slug!r} exists"}, 409
+        return taken
     doc = new_document(slug, body.get("title") or slug, body.get("note") or "")
     members = _members_from(body.get("members", []))
     if isinstance(members, str):
         return {"error": members}, 400
     if (problem := _merge(doc, members)) is not None:
         return {"error": problem}, 400
-    store.save(doc)
+    try:
+        created = store.create(doc)
+    except OSError:
+        _logger.warning("collection create refused: its slug could not be read", exc_info=True)
+        return UNREADABLE
+    if not created:
+        return taken
     _audit(state, actor, org, "collection.create", "collection.created", slug)
     return {"ok": True, "slug": slug}, 200
 
@@ -248,7 +258,11 @@ def delete_collection(state: ServeState, slug: str, *, actor: str | None = None)
     if len(ctx) == 2:
         return ctx
     org, store, _ = ctx
-    found, refusal = store.delete(slug, refuse=_refuse_protected)
+    try:
+        found, refusal = store.delete(slug, refuse=_refuse_protected)
+    except OSError:
+        _logger.warning("collection delete refused: it could not be read", exc_info=True)
+        return UNREADABLE
     if not found:
         return _NOT_FOUND
     if refusal is not None:

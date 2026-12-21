@@ -23,7 +23,11 @@ from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit, effective_role, role_allows
 from bajutsu.serve.helpers import valid_run_id
 from bajutsu.serve.jobs import index_run_trees
-from bajutsu.serve.operations.collections import collection_docs, collections_holding
+from bajutsu.serve.operations.collections import (
+    UNREADABLE,
+    collection_docs,
+    collections_holding,
+)
 from bajutsu.serve.operations.holds import run_holds
 from bajutsu.serve.state import ServeState
 
@@ -78,7 +82,11 @@ def delete_run(
     if purge and _forbidden_purge(state, actor):
         return {"error": "forbidden"}, 403
     org = state.org_of(actor)
-    docs = collection_docs(state, org, strict=purge)
+    try:
+        docs = collection_docs(state, org, strict=purge)
+    except OSError:
+        _logger.warning("purge refused: a collection could not be read", exc_info=True)
+        return UNREADABLE
     holds = run_holds(state, org, run_id, docs=docs)
     # A hold blocks only the step nobody can undo; the move to the Trash still proceeds (BE-0594).
     if purge and holds:
@@ -131,7 +139,11 @@ def bulk_delete_runs(
     not_found: list[str] = []
     held_runs: list[str] = []
     held: set[str] = set()
-    docs = collection_docs(state, org, strict=purge)
+    try:
+        docs = collection_docs(state, org, strict=purge)
+    except OSError:
+        _logger.warning("bulk purge refused: a collection could not be read", exc_info=True)
+        return UNREADABLE
     for run_id in ids:
         if valid_run_id(run_id):
             held.update(collections_holding(state, org, run_id, docs=docs))

@@ -106,6 +106,7 @@ def test_a_protected_collection_refuses_the_two_edits_that_drop_a_hold(tmp_path:
     assert ops.delete_collection(state, "rel") == ({"error": "protected"}, 409)
     assert ops.remove_member(state, "rel", "m-absent")[1] == 404
     assert ops.add_members(state, "rel", {"members": [{"run": "r2"}]})[1] == 200
+    assert ops.delete_run(state, "r2", purge=True)[1] == 409  # the later member's run is held too
     body = {"title": "New", "note": "n", "order": _member_ids(state, "rel")[::-1]}
     assert ops.update_collection(state, "rel", body)[1] == 200
     assert ops.get_collection(state, "rel")[0]["protection"]["reason"] == "release 1.4"
@@ -237,6 +238,30 @@ def test_a_guarded_edit_saves_only_when_it_is_not_refused(store: CollectionStore
     assert removed == (True, None)
 
 
+def test_create_never_overwrites_a_stored_collection(store: CollectionStore) -> None:
+    assert store.create(new_document("a", "A", ""))
+    store.modify("a", lambda doc: doc.update(protection={"reason": "keep"}))
+
+    assert not store.create(new_document("a", "B", ""))
+
+    saved = store.get("a")
+    assert saved is not None and saved["title"] == "A" and protection_of(saved) is not None
+
+
+def test_creating_over_an_unreadable_collection_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state = _state(tmp_path)
+    _collect(state, "rel")
+
+    def fail(path: Path, *args: Any, **kwargs: Any) -> str:
+        raise OSError("too many open files")
+
+    monkeypatch.setattr(Path, "read_text", fail)
+
+    assert ops.create_collection(state, {"slug": "rel"})[1] == 503
+
+
 def test_protection_changes_are_audited(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:
@@ -360,12 +385,13 @@ def test_an_unreadable_collection_blocks_every_purge(
 
     monkeypatch.setattr(Path, "read_text", fail)
 
-    with pytest.raises(OSError, match="too many"):
-        ops.delete_run(state, "r1", purge=True)
-    with pytest.raises(OSError, match="too many"):
-        ops.bulk_delete_runs(state, {"ids": ["r1"], "purge": True})
-    with pytest.raises(OSError, match="too many"):
-        ops.delete_collection(state, "rel")
+    refusals = [
+        ops.delete_run(state, "r1", purge=True),
+        ops.bulk_delete_runs(state, {"ids": ["r1"], "purge": True}),
+        ops.delete_collection(state, "rel"),
+    ]
+    # The fixed text keeps the server path an `OSError` names out of the response.
+    assert refusals == [({"error": "a collection could not be read; try again"}, 503)] * 3
     assert ops.sweep_expired_trash(state, now=datetime.now(UTC) + _LATER) == 0
     assert [e["id"] for e in state.artifacts.list_trashed_runs()] == ["r1"]
 
@@ -403,10 +429,8 @@ def test_an_unlistable_collection_directory_blocks_every_purge(
     monkeypatch.setattr(Path, "iterdir", fail)
 
     assert state.collections.list() == []
-    with pytest.raises(OSError, match="too many"):
-        ops.delete_run(state, "r1", purge=True)
-    with pytest.raises(OSError, match="too many"):
-        ops.bulk_delete_runs(state, {"ids": ["r1"], "purge": True})
+    assert ops.delete_run(state, "r1", purge=True)[1] == 503
+    assert ops.bulk_delete_runs(state, {"ids": ["r1"], "purge": True})[1] == 503
     assert ops.sweep_expired_trash(state, now=datetime.now(UTC) + _LATER) == 0
     assert [e["id"] for e in state.artifacts.list_trashed_runs()] == ["r1"]
 
