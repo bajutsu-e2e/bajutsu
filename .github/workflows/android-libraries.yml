@@ -119,8 +119,10 @@ jobs:
               exit 1
             fi
           done
-          ../scripts/gradle_retry_429.sh ./gradlew ":$LIBRARY:publishAndReleaseToMavenCentral" \
-            "-PVERSION_NAME=$VERSION"
+          # Resolve, build, and sign under the 429 retry: resolution is the throttled phase.
+          ../scripts/gradle_retry_429.sh ./gradlew ":$LIBRARY:publishToMavenLocal" "-PVERSION_NAME=$VERSION"
+          # The upload runs once, never retried: the portal refuses a version twice.
+          ./gradlew ":$LIBRARY:publishAndReleaseToMavenCentral" "-PVERSION_NAME=$VERSION"
 
       - name: Create the GitHub Release
         env:
