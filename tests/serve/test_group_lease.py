@@ -214,8 +214,10 @@ def _run_threads(target: Callable[[str], None], count: int) -> None:
         except BaseException as e:  # reported below, attributed to its thread
             errors[name] = e
 
+    # Daemon, so a hung leaser fails the assertion below rather than blocking interpreter exit.
     threads = [
-        threading.Thread(target=guarded, args=(f"w{n}",), name=f"w{n}") for n in range(count)
+        threading.Thread(target=guarded, args=(f"w{n}",), name=f"w{n}", daemon=True)
+        for n in range(count)
     ]
     for t in threads:
         t.start()
