@@ -97,6 +97,9 @@ class WebContextDriver:
                 Actuation(gesture="scroll", via="bridge", unit=_UNIT, target=eid)
             )
             self._bridge.scroll_to(self._webview_id, eid)
+            # Frames are viewport-relative, so the scroll just made `el["frame"]` stale: re-resolve
+            # to tap where the element is now, not where it was.
+            el = resolve_unique(self.query(), sel)
         x, y, w, h = el["frame"]
         point = (x + w / 2, y + h / 2)
         self._log_point("tap", point, el)
