@@ -1178,14 +1178,15 @@ def _spawn(
             # `PermissionError` escaping here would be reported as "could not start", the opposite
             # of what happened, and the surviving process would go unmentioned.
             if (note := _terminate(proc)) is not None:
-                expired.output = note.encode()
+                prior = expired.output.decode(errors="replace") if expired.output else ""
+                expired.output = f"{prior} {note}".strip().encode()
             raise
 
 
 def _expiry_reason(expired: subprocess.TimeoutExpired, timeout: float) -> str:
     note = expired.output.decode(errors="replace") if expired.output else ""
-    if note == CANCELLED_NOTE:
-        return "stopped: the run was cancelled"
+    if note.startswith(CANCELLED_NOTE):
+        return f"stopped: the run was cancelled{note[len(CANCELLED_NOTE) :]}"
     return f"timed out after {timeout:g}s{f' {note}' if note else ''}"
 
 

@@ -980,3 +980,19 @@ def test_bind_cancel_reaches_the_step_gate_and_the_hook_runner(tmp_path: Path) -
     _bind_cancel(gate, session, source)  # type: ignore[arg-type]
     assert gate.source is source and session.runner.cancelled is source
     _bind_cancel(_LateCancel(), None, source)  # a run with no hooks binds only the gate
+
+
+def test_a_cancel_keeps_its_reason_when_the_command_cannot_be_stopped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BAJUTSU_CANCEL_GRACE", "5")
+    monkeypatch.setattr(hc, "_terminate", lambda proc: "and is still running")
+    runner = _runner(tmp_path)
+    runner.cancelled = lambda: True
+    result = runner.run_list(
+        "beforeScenario",
+        [HookCommand(name="slow", cmd=_script(tmp_path, "slow.sh", "sleep 2"), timeout=300)],
+        _ctx(),
+    )
+    assert "stopped: the run was cancelled and is still running" in result.reason
+    assert "timed out" not in result.reason
