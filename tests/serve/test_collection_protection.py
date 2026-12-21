@@ -455,3 +455,21 @@ def test_postgresql_takes_no_write_lock_of_its_own() -> None:
     session = SimpleNamespace()  # any use of it would raise: the row lock is the whole guard
 
     DbCollectionStore(cast(Engine, engine), "acme")._lock_writes(cast(Session, session))
+
+
+def test_a_create_that_loses_the_slug_to_a_concurrent_one_answers_taken(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine = engine_from_url(f"sqlite:///{tmp_path / 'serve.db'}")
+    Base.metadata.create_all(engine)
+    SqlRepository(engine).ensure_org("acme", slug="acme", name="acme")
+    store = DbCollectionStore(engine, "acme")
+    assert store.create(new_document("a", "A", ""))
+    # PostgreSQL locks no absent row, so both creates can read the slug as free.
+    monkeypatch.setattr(Session, "get", lambda *args, **kwargs: None)
+
+    assert not store.create(new_document("a", "B", ""))
+
+    monkeypatch.undo()
+    saved = store.get("a")
+    assert saved is not None and saved["title"] == "A"
