@@ -47,6 +47,7 @@ from bajutsu.codegen.common import (
     render_test_file,
     sleep_comment,
     sleep_ms,
+    step_lines,
     totp_todo,
     web_selector_todo,
     websocket_todo,
@@ -1174,7 +1175,7 @@ class _UiAutomatorGen:
             else ["} finally {"]
         )
         for rule in cleanup:
-            lines = [line for step in rule.steps for line in _emit_step(step)]
+            lines = [line for step in rule.steps for line in step_lines(self, step)]
             if rule.on == "always":
                 epilogue.extend(indent_lines(lines))
             else:

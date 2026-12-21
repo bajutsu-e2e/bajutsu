@@ -39,6 +39,7 @@ from bajutsu.codegen.common import (
     placeholder_todo,
     render_test_file,
     sleep_comment,
+    step_lines,
     totp_todo,
     web_selector_todo,
     websocket_todo,
@@ -660,7 +661,7 @@ class _XcuitestGen:
         if branching:
             block.extend(indent_lines(["let bajutsuPassed = testRun?.hasSucceeded == true"]))
         for rule in cleanup:
-            lines = [line for step in rule.steps for line in _emit_step(step)]
+            lines = [line for step in rule.steps for line in step_lines(self, step)]
             if rule.on == "always":
                 block.extend(indent_lines(lines))
             else:

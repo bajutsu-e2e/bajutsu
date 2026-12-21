@@ -624,3 +624,17 @@ def test_placeholder_in_type_and_assertion_is_a_labeled_todo() -> None:
     assert "// TODO: step type — runtime-substituted ${...} placeholder; not generated" in code
     assert "// TODO: assert label — runtime-substituted ${...} placeholder; not generated" in code
     assert "a.d" in code  # a clean assertion in the same step still emits
+
+
+def test_placeholder_in_a_cleanup_step_is_a_labeled_todo() -> None:
+    code = _gen(
+        "- name: x\n  steps:\n    - tap: {id: a.b}\n  cleanup:\n    - on: always\n"
+        "      steps:\n        - type: {into: {id: a.b}, text: '${secrets.password}'}\n"
+    )
+    assert "${secrets.password}" not in code
+    assert "// TODO: step type — runtime-substituted ${...} placeholder; not generated" in code
+
+
+def test_placeholder_in_a_step_name_does_not_suppress_the_step() -> None:
+    code = _gen("- name: x\n  steps:\n    - tap: {id: a.b}\n      name: 'open ${vars.id}'\n")
+    assert "TODO" not in code

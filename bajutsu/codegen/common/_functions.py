@@ -208,6 +208,10 @@ def placeholder_todo(model: Step | Assertion, kind: str) -> str | None:
     silent semantic difference from `bajutsu run`. Only the field name is named, never its value.
     """
     for field, value in model.model_dump(by_alias=True, exclude_none=True).items():
+        # `name` and `from` are report / provenance metadata no target emits: a token in one leaves
+        # the generated call identical, so it must not suppress an otherwise faithful step.
+        if field in {"name", "from"}:
+            continue
         if _has_placeholder(value):
             return (
                 f"// TODO: {kind} {_collapse_line_terminators(str(field))} — "
@@ -416,7 +420,7 @@ def _reject_runtime_only(step: Step) -> None:
         raise CodegenError(f"codegen does not support the `extract` capture — {_RUNTIME_ONLY_HINT}")
 
 
-def _step_lines(gen: CodeGenerator, step: Step) -> list[str]:
+def step_lines(gen: CodeGenerator, step: Step) -> list[str]:
     # `openUrl` / `navigate` keep their own labelled TODO, and an `assert` step checks each
     # assertion itself so a clean one still emits.
     own_handling = (
@@ -451,11 +455,11 @@ def _scenario_lines(
         inner.append(_SETUP_COMMENT)
         for step in scenario.setup:
             _reject_runtime_only(step)
-            inner.extend(_step_lines(gen, step))
+            inner.extend(step_lines(gen, step))
         inner.append("")
     for step in scenario.steps:
         _reject_runtime_only(step)
-        inner.extend(_step_lines(gen, step))
+        inner.extend(step_lines(gen, step))
     if scenario.expect:
         inner.append("")
         inner.append(_EXPECT_COMMENT)
