@@ -20,7 +20,7 @@ def _filter_entries() -> list[str]:
     steps = workflow["jobs"]["changes"]["steps"]
     step = next(s for s in steps if s.get("id") == "filter")
     filters = yaml.safe_load(step["with"]["filters"])
-    return list(filters["serve_db"])
+    return [str(entry).removeprefix("!") for entry in filters["serve_db"]]
 
 
 def _tracked() -> list[str]:
