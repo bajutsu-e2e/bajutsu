@@ -26,6 +26,19 @@ _SCREEN_ID = re.compile(r"^\s*Screen ID: (\d+)\s*$")
 _SCREEN_TYPE = re.compile(r"^\s*Screen Type: (\S+)\s*$")
 _BMP_PIXEL_OFFSET_AT = 10
 
+# The set of built-in displays only changes with the device model, so one successful enumeration
+# answers every later scenario start on the same Simulator. A posture change or a failed capture
+# drops the entry (`forget_displays`), because those are the moments the answer may have moved.
+_display_ids: dict[str, list[int]] = {}
+
+
+def forget_displays(udid: str | None = None) -> None:
+    """Drop the cached display list of `udid`, or of every device when None."""
+    if udid is None:
+        _display_ids.clear()
+    else:
+        _display_ids.pop(udid, None)
+
 
 def integrated_display_ids(enumeration: str) -> list[int]:
     """The screen ids of the built-in displays in `simctl io enumerate` output, in listed order."""
@@ -75,7 +88,9 @@ def _is_lit(udid: str, display: int, run: RunFn) -> bool:
         return not is_black_bitmap(shot.read_bytes())
 
 
-def lit_display(udid: str, run: RunFn, prefer: int | None = None) -> int | None:
+def lit_display(
+    udid: str, run: RunFn, prefer: int | None = None, *, refresh: bool = False
+) -> int | None:
     """The lit built-in display of a device that has several, or None when there is nothing to choose.
 
     None means simctl needs no `--display`: the device has one display, or the displays could not be
@@ -85,11 +100,19 @@ def lit_display(udid: str, run: RunFn, prefer: int | None = None) -> int | None:
         udid: The target Simulator.
         run: The subprocess runner for simctl.
         prefer: The display to probe first, so an unchanged pose costs one capture.
+        refresh: Ask simctl again instead of using the display list cached for this device.
     """
     if not is_valid_device_id(udid):
         raise DeviceError(f"invalid device id: {udid!r}")
     try:
-        displays = integrated_display_ids(run(enumerate_cmd(udid), None))
+        if refresh:
+            forget_displays(udid)
+        displays = _display_ids.get(udid)
+        if displays is None:
+            displays = integrated_display_ids(run(enumerate_cmd(udid), None))
+            # An empty list means the output was unreadable, which is worth asking again.
+            if displays:
+                _display_ids[udid] = displays
         if len(displays) < 2:
             return None
         for display in sorted(displays, key=lambda d: d != prefer):

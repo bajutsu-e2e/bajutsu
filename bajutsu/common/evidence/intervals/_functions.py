@@ -319,7 +319,7 @@ class _FollowingRecorder:
         return self._proc.await_stdout(timeout) if self._proc else None
 
     def follow(self) -> None:
-        display = simctl.lit_display(self._udid, self._env_run, prefer=self._display)
+        display = simctl.lit_display(self._udid, self._env_run, prefer=self._display, refresh=True)
         if display is None or display == self._display or self._proc is None:
             return
         self._finish_segment(signal.SIGINT, _VIDEO_FINALIZE_TIMEOUT)

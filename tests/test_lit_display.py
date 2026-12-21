@@ -31,6 +31,11 @@ _ENUMERATION = """
 
 
 @pytest.fixture(autouse=True)
+def _fresh_display_cache() -> None:
+    simctl.forget_displays()
+
+
+@pytest.fixture(autouse=True)
 def _no_real_join(monkeypatch: pytest.MonkeyPatch) -> None:
     def unexpected(argv: list[str], timeout: float) -> None:
         raise AssertionError(f"unstubbed join: {argv}")
@@ -133,6 +138,53 @@ def test_an_unreadable_device_leaves_simctl_to_report_it() -> None:
         raise subprocess.CalledProcessError(1, args)
 
     assert simctl.lit_display(UDID, run) is None
+
+
+def _enumerations(device: _Device) -> int:
+    return sum("enumerate" in cmd for cmd in device.commands)
+
+
+def test_the_display_list_is_asked_once_per_device() -> None:
+    device = _Device(lit=3)
+    simctl.lit_display(UDID, device.run)
+    simctl.lit_display(UDID, device.run)
+    assert _enumerations(device) == 1
+
+
+def test_a_single_display_device_is_never_asked_again() -> None:
+    device = _Device(lit=None, enumeration=_ENUMERATION.split("(3)")[0])
+    for _ in range(3):
+        assert simctl.lit_display(UDID, device.run) is None
+    assert _enumerations(device) == 1
+
+
+def test_an_unreadable_enumeration_is_asked_again() -> None:
+    device = _Device(lit=None, enumeration="")
+    simctl.lit_display(UDID, device.run)
+    simctl.lit_display(UDID, device.run)
+    assert _enumerations(device) == 2
+
+
+def test_refresh_asks_simctl_again() -> None:
+    device = _Device(lit=3)
+    simctl.lit_display(UDID, device.run)
+    simctl.lit_display(UDID, device.run, refresh=True)
+    assert _enumerations(device) == 2
+
+
+def test_a_failed_screenshot_drops_the_cached_list(tmp_path: Path) -> None:
+    device = _Device(lit=3)
+    simctl.lit_display(UDID, device.run)
+
+    def failing(args: list[str], env: Mapping[str, str] | None = None) -> str:
+        if "screenshot" in args and not any("probe" in a for a in args):
+            raise subprocess.CalledProcessError(1, args)
+        return device.run(args, env)
+
+    with pytest.raises(subprocess.CalledProcessError):
+        simctl.Env(UDID, run=failing).screenshot(str(tmp_path / "shot.png"))
+    simctl.lit_display(UDID, device.run)
+    assert _enumerations(device) == 2
 
 
 def test_env_screenshot_names_the_lit_display(tmp_path: Path) -> None:
