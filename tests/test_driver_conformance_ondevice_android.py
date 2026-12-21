@@ -167,7 +167,8 @@ def _api_32_known_divergences(request: pytest.FixtureRequest) -> None:
     request.applymarker(
         pytest.mark.xfail(
             reason=f"the copy never reaches the clipboard on API {sdk}; cause not yet established",
-            strict=False,
+            # Strict so a fix is noticed: an XPASS fails instead of passing quietly.
+            strict=True,
         )
     )
 

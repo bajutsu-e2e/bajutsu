@@ -19,6 +19,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -163,13 +164,34 @@ def _wait_for(path: Path, text: str, deadline: float) -> None:
     pytest.fail(f"{text!r} never appeared in {path}")
 
 
+@pytest.fixture
+def default_signal() -> Iterator[Callable[[signal.Signals], None]]:
+    """Reset a signal to its default for the test, undoing an inherited ignore.
+
+    `nohup` and a backgrounded shell hand the test process an ignored SIGINT or SIGTERM, which the
+    spawned wrapper inherits and rightly leaves ignored. Skipping would void the cancel guarantee
+    without notice, so the test makes the signal deliverable and restores the old handler after.
+    """
+    saved: dict[signal.Signals, Any] = {}
+
+    def reset(sig: signal.Signals) -> None:
+        # Only an inherited ignore survives exec, so only that needs undoing; replacing a Python
+        # handler would cost this process its KeyboardInterrupt for the length of the test.
+        if signal.getsignal(sig) != signal.SIG_IGN:
+            return
+        saved.setdefault(sig, signal.SIG_IGN)
+        signal.signal(sig, signal.SIG_DFL)
+
+    yield reset
+    for sig, handler in saved.items():
+        signal.signal(sig, handler)
+
+
 @pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT])
 def test_a_signal_cancels_the_run_which_still_writes_its_manifest(
-    workspace: Path, sig: signal.Signals
+    workspace: Path, sig: signal.Signals, default_signal: Callable[[signal.Signals], None]
 ) -> None:
-    if signal.getsignal(sig) == signal.SIG_IGN:
-        # An ignored signal is inherited as ignored, and the wrapper rightly leaves it so.
-        pytest.skip(f"{sig.name} is ignored in this test process")
+    default_signal(sig)
     out, err = workspace / "out.txt", workspace / "err.txt"
     with out.open("w") as stdout, err.open("w") as stderr:
         proc = subprocess.Popen(
@@ -391,9 +413,10 @@ def _once(workspace: Path) -> subprocess.Popen[bytes]:
 
 
 @_needs_pgrep
-def test_a_second_ctrl_c_stops_the_child_at_once(workspace: Path) -> None:
-    if signal.getsignal(signal.SIGINT) == signal.SIG_IGN:
-        pytest.skip("SIGINT is ignored in this test process")
+def test_a_second_ctrl_c_stops_the_child_at_once(
+    workspace: Path, default_signal: Callable[[signal.Signals], None]
+) -> None:
+    default_signal(signal.SIGINT)
     proc = _once(workspace)
     try:
         assert proc.stdout is not None and proc.stdout.readline() == b"ready\n"
