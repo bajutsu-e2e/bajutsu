@@ -151,8 +151,8 @@ class _TypingAgent:
 @pytest.mark.parametrize(
     ("name_args", "written_name", "leased"),
     [
-        ([], "log in with password ${secrets.PASSWORD}.yaml", False),
-        (["--name", "pw hunter2"], "pw ${secrets.PASSWORD}.yaml", False),
+        ([], "log in with password PASSWORD.yaml", False),
+        (["--name", "pw hunter2"], "pw PASSWORD.yaml", False),
         # A device lease supplies the secret only after the file was named, so the name keeps
         # what the user typed while the scenario is still masked.
         (["--name", "login"], "login.yaml", True),
