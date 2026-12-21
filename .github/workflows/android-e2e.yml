@@ -198,6 +198,11 @@ jobs:
       - name: Build the ${{ env.SMOKE_TOOLKIT }} showcase APK
         run: make -C demos/showcase/android "$SMOKE_TOOLKIT-build"
 
+      # BajutsuNet's JVM tests (no emulator, no Android SDK). One shard runs them; the step list is shared.
+      - name: Test the BajutsuAndroid network interceptor
+        if: env.SMOKE_SHARD == 'compose-a'
+        run: scripts/gradle_retry_429.sh demos/showcase/android/gradlew -p BajutsuAndroid/jvm-test test
+
       # Build the resident UI Automator server APKs (BE-0245) so the adb backend's reads run over the
       # resident channel by default (bajutsu/platform_lifecycle.py).
       - name: Build the resident UI Automator server APKs
