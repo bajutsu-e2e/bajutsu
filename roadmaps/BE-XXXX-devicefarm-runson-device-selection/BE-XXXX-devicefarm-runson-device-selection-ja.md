@@ -97,7 +97,7 @@ Device Farm で使う Android のターゲットは、現在と同じく `runsOn
 
 スキーマは、実機で動きうるターゲットの `ios.model` と `ios.os` を拒否します。実機には照合するプールがなかったからです。Device Farm はそのプールを提供します。本項目は単一の `kind: device` に限って読み込み時の規則を外し、実行時の拒否は残します。そのターゲットのローカルの run は、同じ理由でデバイス操作の前に失敗します。`any` と kind のリストには読み込み時の規則を残します。どちらも Device Farm が拒否する指定です。この変更がなければ、2つの条件は Device Farm の Simulator でしか使えません。
 
-この変更の前提は、テスト用マシンが iPhone 実機の情報を読めることです。単位 1 で読めないと判明した場合は、この変更を取り下げます。そのとき、実機への条件は拒否のままです。条件はデバイス上でも確認するため、一覧の照合だけでは足りません。
+この変更の前提は、テスト用マシンが iPhone 実機の情報を読めることです。単位 1 で読めないと判明した場合は、この変更を取り下げます。そのとき Device Farm は、`family` を含む iPhone 実機への条件をすべて拒否します。worker は `kind: device` の family トークンを広告しません。条件はデバイス上でも確認するため、一覧の照合だけでは足りません。
 
 ### `run-set` の job の振り分け
 
@@ -138,7 +138,7 @@ Device Farm で使う Android のターゲットは、現在と同じく `runsOn
 
 用語集：**device catalog**（`ListDevices` がプロジェクトに返すデバイス群）は、ドライバとプラットフォームのページに追加します。**match token**（worker の条件照合の方法を示す capability token）は、サーバと worker のページに追加します。
 
-対象外は、job あたり複数台の予約、Device Farm での `kind: any` と kind のリスト、静的プールを使うスクリプト [`devicefarm_submit.py`](../../scripts/devicefarm_submit.py) の変更です。このスクリプトはプールと、デフォルトの worker 環境を使い続けます。そのため、このスクリプトの run では実機への条件が拒否のままです。
+対象外は、job あたり複数台の予約、Device Farm での `kind: any` と kind のリスト、静的プールを使うスクリプト [`devicefarm_submit.py`](../../scripts/devicefarm_submit.py) の変更です。このスクリプトはプールと、デフォルトの worker 環境を使い続けます。そのため、このスクリプトの run では iPhone 実機への条件が拒否のままです。
 
 ## 検討した代替案
 

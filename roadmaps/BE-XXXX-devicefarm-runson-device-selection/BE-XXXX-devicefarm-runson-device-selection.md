@@ -105,7 +105,8 @@ An Android target for Device Farm declares `runsOn.android.kind: device`, as it 
 The schema refuses `ios.model` and `ios.os` on a target that may run on a physical device. A physical iPhone had no pool to match. Device Farm now supplies one. This item removes the load-time rule for a scalar `kind: device` and keeps the refusal at run time. A local run on such a target still fails before any device work, with the same reason.
 The load-time rule stays for `any` and for kind lists, which Device Farm refuses anyway. Without this change, the two conditions would work on Device Farm Simulators alone.
 
-The change depends on the test machine reading facts from a physical iPhone. If our first unit finds that it cannot, we drop this change. Physical-iPhone conditions then stay refused. The catalog alone is not enough. The device must confirm each condition too.
+The change depends on the test machine reading facts from a physical iPhone. If our first unit finds that it cannot, we drop this change. Device Farm then refuses every condition on a physical iPhone, `family` included.
+The worker advertises no family token for `kind: device`. The catalog alone is not enough. The device must confirm each condition too.
 
 ### Routing `run-set` jobs
 
