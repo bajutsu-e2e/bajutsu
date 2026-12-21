@@ -169,10 +169,12 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
   - With two or more displays, the screenshot passes `screencap -d` with the lit display's id. A screen recording does not follow a fold.
 - **Deadlines.** Each adb command bajutsu waits on runs under a deadline set by `bounded_run`. The `screenrecord` and `logcat` streams an interval owns are long-lived and carry none.
   - The default is 120 seconds.
-  - `install`, `install-multiple`, `uninstall`, `push`, `pull`, `wait-for-device`, and `connect` get 300 seconds.
+  - Commands that move a payload or wait out a restart get 300 seconds.
+    - These are `install`, `install-multiple`, `uninstall`, `push`.
+    - Also `pull`, `wait-for-device`, and `connect`.
   - A command past its deadline raises `adb.DeviceTimeout`. The type extends `adb.DeviceError` and the platform-neutral `DeviceTimeout`.
   - A wedged adbd fails the scenario with a named device fault, as iOS does with `simctl.DeviceTimeout`.
-  - The background screenshot join waits out the deadline and a grace period, then raises `adb.DeviceTimeout` itself.
+  - The background screenshot join waits out two deadlines plus slack. Then it raises `adb.DeviceTimeout` itself.
 - **Limits.** No native `NETWORK` capability. Network observation needs the in-app library.
 
 ### playwright (web)
