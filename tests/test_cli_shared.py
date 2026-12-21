@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import pytest
 import typer
 
@@ -9,10 +11,13 @@ from bajutsu.cli._shared import (
     _build_alert_guard,
     _build_alert_locator,
     _select_actuator_or_exit,
+    close_pools,
     resolve_system_alert_handling_flag,
 )
 from bajutsu.common.agents.ai_redaction import ai_redactor
 from bajutsu.common.config import Effective, load_config, resolve
+from bajutsu.common.runner.types import Lease, LeaseFn
+from bajutsu.common.scenario import Scenario
 
 
 def _eff(
@@ -132,3 +137,51 @@ def test_default_config_is_the_single_config_source_constant() -> None:
     from bajutsu.common import config_source
 
     assert _shared.DEFAULT_CONFIG is config_source.DEFAULT_CONFIG
+
+
+# --- close_pools: never mask a bring-up error, but still surface a genuine teardown defect ----
+
+
+def _pool_pair(shutdown: Callable[[], None]) -> dict[str, tuple[LeaseFn, Callable[[], None]]]:
+    def _lease_unused(eff: Effective, s: Scenario) -> Lease:
+        raise AssertionError("this pool's lease is never called in a teardown-only test")
+
+    return {"fake": (_lease_unused, shutdown)}
+
+
+def testclose_pools_raises_the_first_teardown_defect_when_nothing_else_is_in_flight() -> None:
+    def boom() -> None:
+        raise RuntimeError("wiring defect")
+
+    with pytest.raises(RuntimeError, match="wiring defect"):
+        close_pools(_pool_pair(boom))
+
+
+def testclose_pools_mid_run_swallows_and_warns_instead_of_raising(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def boom() -> None:
+        raise RuntimeError("wiring defect")
+
+    close_pools(_pool_pair(boom), mid_run=True)  # must not raise
+    assert "wiring defect" in capsys.readouterr().err
+
+
+def _raise_the_real_failure() -> None:
+    def boom() -> None:
+        raise RuntimeError("teardown defect")
+
+    try:
+        raise ValueError("the real failure")
+    finally:
+        close_pools(_pool_pair(boom))  # mid_run not passed — self-detects via sys.exc_info()
+
+
+def testclose_pools_never_masks_an_exception_already_propagating(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # BE-0428 regression: called from a `finally` while a different exception unwinds, raising the
+    # first teardown defect would silently replace it — even with `mid_run` left at its default.
+    with pytest.raises(ValueError, match="the real failure"):
+        _raise_the_real_failure()
+    assert "teardown defect" in capsys.readouterr().err
