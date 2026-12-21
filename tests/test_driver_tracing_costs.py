@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import http.client
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from bajutsu.common.drivers import tracing
-from bajutsu.common.drivers.xcuitest import XcuitestDriver, _parse_phases, _Reply
+from bajutsu.common.drivers.xcuitest import (
+    XcuitestDriver,
+    _parse_phases,
+    _raw_http_transport,
+    _Reply,
+)
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.orchestrator.loop._emitting_outcomes import _EmittingOutcomes
@@ -63,3 +69,34 @@ def test_an_untraced_run_writes_the_same_evidence_and_records_nothing(tmp_path: 
 
     assert (tmp_path / "after.png").read_bytes() == b"png"
     assert tracing.current_trace() is None
+
+
+def test_the_raw_transport_reads_the_phases_off_the_reply_header(monkeypatch: Any) -> None:
+    class _Response:
+        status = 200
+
+        def read(self) -> bytes:
+            return b"png"
+
+        def getheader(self, name: str) -> str | None:
+            return "grab=41.2" if name == "Bajutsu-Phases" else None
+
+    class _Connection:
+        sock = None
+
+        def __init__(self, *_args: Any, **_kwargs: Any) -> None: ...
+
+        def connect(self) -> None: ...
+
+        def request(self, *_args: Any, **_kwargs: Any) -> None: ...
+
+        def getresponse(self) -> _Response:
+            return _Response()
+
+        def close(self) -> None: ...
+
+    monkeypatch.setattr(http.client, "HTTPConnection", _Connection)
+
+    reply = _raw_http_transport("127.0.0.1", 1)("GET", "/screenshot", None)
+
+    assert reply.phases_ms == {"grab": 41.2}
