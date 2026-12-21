@@ -739,6 +739,7 @@
     "bajutsu/serve/server/migrations/versions/0038_run_chain_hashes.py": 100.0,
     "bajutsu/serve/server/migrations/versions/0039_run_chain_reported_at.py": 100.0,
     "bajutsu/serve/server/migrations/versions/0040_run_hold.py": 100.0,
+    "bajutsu/serve/server/migrations/versions/0041_sessions_expires_at_index.py": 100.0,
     "bajutsu/serve/server/models/__init__.py": 100.0,
     "bajutsu/serve/server/models/api_key.py": 100.0,
     "bajutsu/serve/server/models/audit_log.py": 100.0,
