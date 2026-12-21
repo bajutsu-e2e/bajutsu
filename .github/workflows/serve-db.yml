@@ -61,10 +61,10 @@ jobs:
         with:
           filters: |
             serve_db:
-              - 'bajutsu/serve/server/db.py'
-              - 'bajutsu/serve/server/models.py'
+              - 'bajutsu/serve/server/db/**'
+              - 'bajutsu/serve/server/models/**'
               - 'bajutsu/serve/server/migrations/**'
-              - 'bajutsu/serve/server/oauth.py'
+              - 'bajutsu/serve/server/oauth/**'
               - 'tests/conftest.py'
               - 'tests/serve/**'
               - '.github/workflows/serve-db.yml'
