@@ -68,8 +68,8 @@ def _row(title: str, trait: str) -> base.Element:
 
 @pytest.mark.parametrize(
     "traits",
-    [("button", "staticText"), ("staticText",)],
-    ids=["swiftui-row-button-and-text", "uikit-text-only"],
+    [("button", "staticText"), ("cell", "staticText"), ("staticText",)],
+    ids=["swiftui-row-button-and-text", "uikit-cell-and-text", "uikit-text-only"],
 )
 def test_the_noax_suite_acts_on_one_row_on_either_toolkit(traits: tuple[str, ...]) -> None:
     text = (_SHOWCASE / "ios/scenarios-noax/notices.yaml").read_text(encoding="utf-8")
