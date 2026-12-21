@@ -2950,14 +2950,15 @@ def test_device_act_uncertain_invalidates_settled_key() -> None:
     assert driver._settled_key is None
 
 
-def test_device_act_rejected_is_not_reinjected_by_coordinate() -> None:
+def test_device_act_rejected_fails_the_step_without_a_coordinate_injection() -> None:
     # A 500 from /act can leave part of a gesture landed (a double tap's first tap), so the driver
-    # must not inject the whole gesture again by coordinate; it arms the barrier and treats it as landed.
+    # must neither inject the whole gesture again by coordinate nor pass a touch the platform refused.
     act, seen = _recording_act([AdbGestureRejected("resident actuation returned HTTP 500")])
     run, calls = _capturing_run([FIXTURE])
     driver = AdbDriver("U", run=run, act=act)
     driver._settled_key = ()
-    driver.double_tap({"id": "stable.submit"})
+    with pytest.raises(base.UnsupportedAction, match="doubleTap failed on the resident server"):
+        driver.double_tap({"id": "stable.submit"})
     assert len(seen) == 1
     assert driver._settled_key is None
     assert not any("input" in c for c in calls)
