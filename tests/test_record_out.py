@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 import typer
+import yaml
 from typer.testing import CliRunner
 
 from bajutsu.cli import app
@@ -213,6 +214,7 @@ def test_record_masks_a_secret_in_the_auto_named_file_and_the_console(
     assert [p.name for p in written] == [written_name]
     text = written[0].read_text(encoding="utf-8")
     assert "hunter2" not in text
-    # The scenario's own name keeps the token that the file stem drops.
-    assert "${secrets.PASSWORD}" in text
+    # The scenario's own `name:` keeps the token the stem drops. It comes from the goal, not from
+    # `--name`, so every case carries the masked goal.
+    assert yaml.safe_load(text)[0]["name"] == "log in with password ${secrets.PASSWORD}"
     assert ("type", "hunter2") in driver.actions
