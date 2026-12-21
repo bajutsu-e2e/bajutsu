@@ -207,22 +207,35 @@ def test_context_variables_reach_the_command(tmp_path: Path) -> None:
     assert second.split() == ["2", "success", str(tmp_path / "runs" / "20260101-000000")]
 
 
-def test_no_run_directory_leaves_bajutsu_run_dir_unset(tmp_path: Path) -> None:
+def test_no_run_directory_passes_an_inherited_bajutsu_run_dir_through(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = tmp_path / "inherited.txt"
+    runner = _runner(tmp_path)
+    monkeypatch.setenv("BAJUTSU_RUN_DIR", "/leaked")
+    runner.run_list(
+        "beforeRun",
+        [HookCommand(cmd=_script(tmp_path, "nodir.sh", f'echo "[$BAJUTSU_RUN_DIR]" > {seen}'))],
+        _ctx(),
+    )
+    # The process's own value is inherited; what matters is that no run directory is invented.
+    assert seen.read_text().strip() == "[/leaked]"
+
+
+def test_no_run_directory_leaves_bajutsu_run_dir_unset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # Under `sandbox` the run directory is not mounted, so the variable must not point at a path the
     # command cannot reach.
     seen = tmp_path / "unset.txt"
     runner = _runner(tmp_path)
-    os.environ["BAJUTSU_RUN_DIR"] = "/leaked"
-    try:
-        runner.run_list(
-            "beforeRun",
-            [HookCommand(cmd=_script(tmp_path, "nodir.sh", f'echo "[$BAJUTSU_RUN_DIR]" > {seen}'))],
-            _ctx(),
-        )
-    finally:
-        del os.environ["BAJUTSU_RUN_DIR"]
-    # The process's own value is inherited; what matters is that no run directory is invented.
-    assert seen.read_text().strip() == "[/leaked]"
+    monkeypatch.delenv("BAJUTSU_RUN_DIR", raising=False)
+    runner.run_list(
+        "beforeRun",
+        [HookCommand(cmd=_script(tmp_path, "nodir.sh", f'echo "[$BAJUTSU_RUN_DIR]" > {seen}'))],
+        _ctx(),
+    )
+    assert seen.read_text().strip() == "[]"
 
 
 def test_logs_are_copied_into_the_run_directory_with_secrets_masked(tmp_path: Path) -> None:
