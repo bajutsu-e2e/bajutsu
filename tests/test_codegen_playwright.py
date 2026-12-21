@@ -576,3 +576,21 @@ def test_a_full_page_visual_assertion_takes_the_todo_path_never_a_viewport_check
     )
     assert code.count("// TODO: visual assertion is not generated") == 2
     assert "toHaveScreenshot" not in code and "fullPage" not in code
+
+
+_Y = (
+    "- name: x\n  steps:\n"
+    "    - type: {into: {id: a.b}, text: '${secrets.password}'}\n"
+    "    - assert:\n"
+    "        - label: {sel: {id: a.c}, equals: '${vars.name}'}\n"
+    "        - exists: {id: a.d}\n"
+)
+
+
+def test_placeholder_in_type_and_assertion_is_a_labeled_todo() -> None:
+    code = _gen(_Y)
+    assert "${secrets.password}" not in code
+    assert "${vars.name}" not in code
+    assert "// TODO: step type — runtime-substituted ${...} placeholder; not generated" in code
+    assert "// TODO: assert label — runtime-substituted ${...} placeholder; not generated" in code
+    assert "a.d" in code  # a clean assertion in the same step still emits

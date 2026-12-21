@@ -190,6 +190,32 @@ def manual_todo(label: str, bypass: str | None) -> str:
     return f"{safe_label} — {bypass_hint(safe_bypass)}; not generated"
 
 
+def _has_placeholder(value: object) -> bool:
+    if isinstance(value, str):
+        return "${" in value
+    if isinstance(value, dict):
+        return any(_has_placeholder(v) for v in value.values())
+    if isinstance(value, list):
+        return any(_has_placeholder(v) for v in value)
+    return False
+
+
+def placeholder_todo(model: Step | Assertion, kind: str) -> str | None:
+    """The `// TODO` for a step or assertion carrying a `${...}` placeholder, else None.
+
+    The runner substitutes `${secrets.*}` / `${vars.*}` at run time; a generated test has no binding
+    to read them from, so emitting the value would type or assert the literal placeholder text, a
+    silent semantic difference from `bajutsu run`. Only the field name is named, never its value.
+    """
+    for field, value in model.model_dump(by_alias=True, exclude_none=True).items():
+        if _has_placeholder(value):
+            return (
+                f"// TODO: {kind} {_collapse_line_terminators(str(field))} — "
+                "runtime-substituted ${...} placeholder; not generated"
+            )
+    return None
+
+
 def device_group_todo(step: Step) -> str | None:
     """The `// TODO` for an `installApp` or `setPrimaryTarget` step (BE-0447), else None.
 
@@ -390,6 +416,17 @@ def _reject_runtime_only(step: Step) -> None:
         raise CodegenError(f"codegen does not support the `extract` capture — {_RUNTIME_ONLY_HINT}")
 
 
+def _step_lines(gen: CodeGenerator, step: Step) -> list[str]:
+    # `openUrl` / `navigate` keep their own labelled TODO, and an `assert` step checks each
+    # assertion itself so a clean one still emits.
+    own_handling = (
+        step.open_url is not None or step.navigate is not None or step.assert_ is not None
+    )
+    if not own_handling and (todo := placeholder_todo(step, "step")) is not None:
+        return [todo]
+    return gen.step_lines(step)
+
+
 def _scenario_lines(
     scenario: Scenario, app_launch_env: dict[str, str], gen: CodeGenerator
 ) -> list[str]:
@@ -414,11 +451,11 @@ def _scenario_lines(
         inner.append(_SETUP_COMMENT)
         for step in scenario.setup:
             _reject_runtime_only(step)
-            inner.extend(gen.step_lines(step))
+            inner.extend(_step_lines(gen, step))
         inner.append("")
     for step in scenario.steps:
         _reject_runtime_only(step)
-        inner.extend(gen.step_lines(step))
+        inner.extend(_step_lines(gen, step))
     if scenario.expect:
         inner.append("")
         inner.append(_EXPECT_COMMENT)

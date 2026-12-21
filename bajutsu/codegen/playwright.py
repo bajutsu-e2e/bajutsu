@@ -39,6 +39,7 @@ from bajutsu.codegen.common import (
     parallel_todo,
     parse_json_todo,
     permissions_setup_lines,
+    placeholder_todo,
     render_test_file,
     sleep_comment,
     sleep_ms,
@@ -631,6 +632,8 @@ def _emit_wait(w: Wait) -> list[str]:
 # One branch per assertion kind: the count tracks the schema's size, not tangled logic, and a split
 # would leave no single place a new assertion kind clearly belongs (BE-0386).
 def _emit_assertion(a: Assertion) -> list[str]:  # noqa: C901, PLR0911
+    if (todo := placeholder_todo(a, "assert")) is not None:
+        return [todo]
     if a.exists is not None:
         sel = a.exists.sel.as_selector()
         loc = _locator(sel)

@@ -1068,3 +1068,21 @@ def test_open_url_is_a_labeled_todo() -> None:
     # BE-0487: the driver's scoped `am start` intent has no counterpart in a generated test.
     code = _gen('- name: x\n  steps:\n    - openUrl: "myapp://orders/42"\n')
     assert '// TODO: openUrl("myapp://orders/42") — am start VIEW intent; not generated' in code
+
+
+_Y = (
+    "- name: x\n  steps:\n"
+    "    - type: {into: {id: a.b}, text: '${secrets.password}'}\n"
+    "    - assert:\n"
+    "        - label: {sel: {id: a.c}, equals: '${vars.name}'}\n"
+    "        - exists: {id: a.d}\n"
+)
+
+
+def test_placeholder_in_type_and_assertion_is_a_labeled_todo() -> None:
+    code = _gen(_Y)
+    assert "${secrets.password}" not in code
+    assert "${vars.name}" not in code
+    assert "// TODO: step type — runtime-substituted ${...} placeholder; not generated" in code
+    assert "// TODO: assert label — runtime-substituted ${...} placeholder; not generated" in code
+    assert "a.d" in code  # a clean assertion in the same step still emits
