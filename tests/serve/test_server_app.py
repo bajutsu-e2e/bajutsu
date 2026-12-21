@@ -942,7 +942,10 @@ def test_job_sse_emits_keepalive_then_log_and_done(tmp_path: Path) -> None:
 
     t = threading.Thread(target=consume, daemon=True)
     t.start()
-    time.sleep(0.08)  # idle -> keepalive(s)
+    give_up = time.monotonic() + 5  # publish only after the idle stream emitted a keepalive
+    while ":keepalive\n\n" not in out:
+        assert time.monotonic() < give_up, "no keepalive"
+        time.sleep(0.005)
     state.logbus.publish("s", "hi\n")
     state.logbus.close("s", '{"status": "done", "ok": true, "id": "s"}')
     t.join(timeout=2)

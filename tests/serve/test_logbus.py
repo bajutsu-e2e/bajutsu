@@ -80,7 +80,11 @@ def test_inmemory_stream_timeout_yields_heartbeat_then_line() -> None:
 
     t = threading.Thread(target=consume, daemon=True)
     t.start()
-    time.sleep(0.1)  # stay idle so the timeout fires at least once
+    # Publish only once the consumer has seen an idle heartbeat, not after a guessed wall delay.
+    give_up = time.monotonic() + 5
+    while None not in got:
+        assert time.monotonic() < give_up, "no idle heartbeat"
+        time.sleep(0.005)
     bus.publish("j", "x")
     bus.close("j")
     t.join(timeout=2)
