@@ -8,6 +8,9 @@ import Foundation
 internal final class ReportSender: @unchecked Sendable {
     /// Bounds how long a collector that stops answering holds back the reports behind it.
     private static let timeout: TimeInterval = 10
+    /// The most one report is waited for: `timeout` only bounds idle time, not the whole task, and a
+    /// completion that never arrives must not stall every report behind it.
+    private static let answerWait: TimeInterval = 20
 
     /// Also keeps serialization and signing off the caller's thread.
     private let queue: DispatchQueue = .init(label: "dev.bajutsu.report-sender", qos: .utility)
@@ -27,9 +30,7 @@ internal final class ReportSender: @unchecked Sendable {
             let answered: DispatchSemaphore = .init(value: 0)
             let task: URLSessionDataTask = session.dataTask(with: req) { _, _, _ in answered.signal() }
             task.resume()
-            // Bounded too: `timeoutInterval` is an idle timeout, not a limit on the whole task, and a
-            // completion that never arrives must not stall every report behind it.
-            _ = answered.wait(timeout: .now() + Self.timeout * 2)
+            _ = answered.wait(timeout: .now() + Self.answerWait)
         }
     }
 
