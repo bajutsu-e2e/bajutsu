@@ -3,7 +3,9 @@ capture timed and attributed to the step in flight.
 
 No product code is modified: the wrappers below are installed on the imported modules before the
 CLI starts, so the numbers describe the shipped code paths. Threads are supported (the run
-pipeline's `ThreadPoolExecutor` workers); a run that forks worker processes is not traced there.
+pipeline's `ThreadPoolExecutor` workers). `bajutsu run` hands its work to a child process
+(`python -m bajutsu.run.internal`, BE-0449), which wrappers installed here would never reach, so the
+tracer runs that run body in this process instead.
 
 Usage (from the repo root, with the same arguments `bajutsu run` takes):
 
@@ -248,6 +250,14 @@ def main() -> None:
     _install_evidence_wrappers()
     _install_step_wrapper()
     atexit.register(_summarize, out)
+    if argv[:1] == ["run"]:
+        # The same body the child executes, kept in-process so the wrappers above apply to it.
+        from bajutsu import cli
+        from bajutsu.run.internal import PROG_NAME, build_app
+
+        cli.bootstrap(configure_logging=True)
+        build_app()(args=argv[1:], prog_name=PROG_NAME)
+        return
     from bajutsu.cli import app
 
     sys.argv = ["bajutsu", *argv]
