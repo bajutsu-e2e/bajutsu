@@ -71,7 +71,7 @@ On iOS, `response.phases_ms` holds the runner's own timings in milliseconds:
 
 | Call | Phases |
 |---|---|
-| Screenshot | `app_state`, `frame`, `grab`, `encode` |
+| Screenshot | `app_state`, `grab`, `encode`, plus `frame` when the app is in the foreground |
 | Tap | `synthesis`, `ledger_log` (the runner's log lines around the touch), `resolve` (the rest) |
 
 Under `inApp`, `synthesis` includes what the app draws while it handles the touch. The `--touch-markers` overlay is one such drawing.

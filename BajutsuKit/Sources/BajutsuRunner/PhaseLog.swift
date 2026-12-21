@@ -39,9 +39,13 @@ public final class PhaseLog: @unchecked Sendable {
 
     /// Runs *work* and hands *report* the phases measured inside it.
     ///
+    /// Nests, as `SynthesisLedger.collect` does: an inner collection leaves the outer one's phases
+    /// as it found them.
+    ///
     /// *remainder*, when given, names a phase holding whatever of the whole span no `measure` claimed.
     internal func collect<T>(into report: PhaseReport?, remainder: String?, _ work: () -> T) -> T {
         self.lock.lock()
+        let outer: [String: Double] = self.phases
         self.phases = [:]
         self.lock.unlock()
         let start: UInt64 = self.now()
@@ -49,6 +53,7 @@ public final class PhaseLog: @unchecked Sendable {
         let total: Double = self.milliseconds(since: start)
         self.lock.lock()
         var measured: [String: Double] = self.phases
+        self.phases = outer
         self.lock.unlock()
         if let remainder {
             measured[remainder] = max(total - measured.values.reduce(0, +), 0)

@@ -40,22 +40,43 @@ internal final class PhaseLogTests: XCTestCase {
         XCTAssertNil(report.headerValue)
     }
 
+    internal func testANestedCollectionLeavesTheOuterPhases() {
+        let ticks = Ticks()
+        let log = PhaseLog { ticks.next() }
+        let outer = PhaseReport()
+        let inner = PhaseReport()
+
+        log.collect(into: outer, remainder: nil) {
+            log.measure("synthesis", noTouch)
+            log.collect(into: inner, remainder: nil, noTouch)
+        }
+
+        XCTAssertEqual(outer.phases, ["synthesis": 1])
+    }
+
+    internal func testAScreenshotReplyCarriesThePhaseHeader() throws {
+        let transport = LegacyBackedTransport()
+        try APIHandler(provider: FakeElementProvider()).registerHandlers(on: transport)
+
+        let response: HTTPResponse? = self.reply(
+            from: transport,
+            to: HTTPRequest(method: "GET", path: "/screenshot", body: nil)
+        )
+
+        let header: String = response?.headers[PhaseReport.headerName] ?? ""
+        XCTAssertTrue(header.contains("grab="), header)
+    }
+
     internal func testATapReplyCarriesThePhaseHeader() throws {
         let provider = FakeElementProvider()
         provider.ledger = .shared
         let transport = LegacyBackedTransport()
         try APIHandler(provider: provider).registerHandlers(on: transport)
-        let replied = XCTestExpectation(description: "the tap answered")
-        var response: HTTPResponse?
 
-        // Off the main thread, which has to spin for the operation's `DispatchQueue.main.sync`.
-        DispatchQueue.global().async {
-            response = transport.respond(
-                to: HTTPRequest(method: "POST", path: "/tap", body: Data(#"{"point":[1,2]}"#.utf8))
-            )
-            replied.fulfill()
-        }
-        self.wait(for: [replied], timeout: 10)
+        let response: HTTPResponse? = self.reply(
+            from: transport,
+            to: HTTPRequest(method: "POST", path: "/tap", body: Data(#"{"point":[1,2]}"#.utf8))
+        )
 
         XCTAssertEqual(response?.statusCode, HTTPStatusCode.success)
         let header: String = response?.headers[PhaseReport.headerName] ?? ""
@@ -75,6 +96,18 @@ internal final class PhaseLogTests: XCTestCase {
         }
 
         XCTAssertNil(report.headerValue)
+    }
+
+    /// Asks off the main thread, which has to spin for the operation's `DispatchQueue.main.sync`.
+    private func reply(from transport: LegacyBackedTransport, to request: HTTPRequest) -> HTTPResponse? {
+        let replied = XCTestExpectation(description: "the request was answered")
+        var response: HTTPResponse?
+        DispatchQueue.global().async {
+            response = transport.respond(to: request)
+            replied.fulfill()
+        }
+        self.wait(for: [replied], timeout: 10)
+        return response
     }
 
     deinit {

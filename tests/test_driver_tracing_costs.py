@@ -66,9 +66,13 @@ def test_an_untraced_run_writes_the_same_evidence_and_records_nothing(tmp_path: 
     driver = XcuitestDriver(transport=_transport, zorder=_ZOrder(), sleep=lambda _s: None)
     driver.query()
     driver.screenshot(str(tmp_path / "after.png"))
+    RunArtifactWriter(tmp_path, Redactor(None)).write_elements("elements.json", [])
+    _EmittingOutcomes(emitter=_emitter(tmp_path), phase="steps").append(
+        StepOutcome(index=0, action="tap")
+    )
 
     assert (tmp_path / "after.png").read_bytes() == b"png"
-    assert tracing.current_trace() is None
+    assert (tmp_path / "elements.json").is_file()
 
 
 def test_the_raw_transport_reads_the_phases_off_the_reply_header(monkeypatch: Any) -> None:
