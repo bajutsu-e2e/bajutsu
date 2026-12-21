@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+from collections import defaultdict
 from collections.abc import Callable
 from pathlib import Path
 
@@ -20,9 +22,16 @@ class LocalScenarioStore:
 
     def __init__(self, resolve_dir: Callable[[str | None, str | None, str], Path | None]) -> None:
         self._resolve_dir = resolve_dir
+        # Held here, not on the per-request scope: a record job writes its file only when it
+        # finishes, so the paths handed out at dispatch must outlive the request. Keyed by dir
+        # because one store serves several scenario dirs.
+        self._reserved: defaultdict[Path, set[Path]] = defaultdict(set)
+        self._reserve_lock = threading.Lock()
 
     def scope(
         self, app: str | None, *, session: str | None = None, org: str = ""
     ) -> ScenarioScope | None:
         scn_dir = self._resolve_dir(app, session, org)
-        return LocalScenarioScope(scn_dir) if scn_dir is not None else None
+        if scn_dir is None:
+            return None
+        return LocalScenarioScope(scn_dir, self._reserved[scn_dir], self._reserve_lock)

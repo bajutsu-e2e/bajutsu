@@ -152,6 +152,28 @@ def test_selector_label_traits_and_role() -> None:
     assert "await page.getByRole('button', { name: 'Save', exact: true }).click();" in code
 
 
+def test_multiple_addressing_fields_fall_back_to_todo() -> None:
+    # A single locator would drop a constraint and match more than the scenario says (#3054).
+    code = _gen(
+        "- name: x\n  steps:\n"
+        "    - tap: { id: a.b, label: Save }\n"
+        "    - tap: { traits: [button, link] }\n"
+        "    - tap: { traits: [notEnabled] }\n"
+        "    - assert:\n"
+        "        - exists: { sel: { traits: [selected] } }\n"
+        "    - tap: { traits: [button, notEnabled] }\n"
+    )
+    assert "getByTestId('a.b')" not in code
+    assert "getByRole(" not in code
+    assert code.count("// TODO: unsupported selector ('traits':") == 4
+    assert code.count("// TODO: unsupported selector ('id+label':") == 1
+
+
+def test_empty_traits_list_does_not_block_the_locator() -> None:
+    code = _gen("- name: x\n  steps:\n    - tap: { id: a.b, traits: [] }\n")
+    assert "await page.getByTestId('a.b').click();" in code
+
+
 def test_id_candidate_list_emits_primary_candidate() -> None:
     # A generated test targets one platform (web here), so a cross-platform candidate list (BE-0221)
     # emits its primary (first, dotted SPEC) candidate — the id the web build surfaces as data-testid.
@@ -608,3 +630,8 @@ def test_placeholder_in_a_cleanup_step_is_a_labeled_todo() -> None:
 def test_placeholder_in_a_step_name_does_not_suppress_the_step() -> None:
     code = _gen("- name: x\n  steps:\n    - tap: {id: a.b}\n      name: 'open ${vars.id}'\n")
     assert "TODO" not in code
+
+
+def test_empty_traits_stays_out_of_the_collision_label() -> None:
+    code = _gen("- name: x\n  steps:\n    - tap: { id: a.b, label: Save, traits: [] }\n")
+    assert "// TODO: unsupported selector ('id+label':" in code
