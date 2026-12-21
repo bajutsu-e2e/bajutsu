@@ -140,6 +140,13 @@ def test_an_author_row_in_a_body_table_is_not_metadata(tmp_path: Path) -> None:
     roadmap = tmp_path / "roadmaps"
     _write_item(roadmap, "BE-9001-table", body="| Author | Runs the model | The credential |\n")
     assert lr.author_problems(roadmap) == []
+    # Even when the metadata block has lost its own row.
+    item = next(roadmap.glob("BE-9001-table/BE-9001-table.md"))
+    lines = item.read_text(encoding="utf-8").splitlines(keepends=True)
+    first = next(i for i, line in enumerate(lines) if line.startswith("| Author |"))
+    del lines[first]
+    item.write_text("".join(lines), encoding="utf-8")
+    assert lr.author_problems(roadmap) == []
 
 
 def test_bilingual_header_link_is_not_flagged(tmp_path: Path) -> None:

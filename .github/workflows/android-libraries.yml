@@ -10,6 +10,7 @@ on:
       - IdentifierTool/**
       - android-libraries/**
       - scripts/android_release_tag.py
+      - scripts/gradle_retry_429.sh
       - .github/workflows/android-libraries.yml
   push:
     tags:
@@ -29,7 +30,8 @@ jobs:
     name: Verify publications
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Cold builds: the 429 wrapper may wait about 10 minutes on top of the build itself.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -47,7 +49,7 @@ jobs:
 
       - name: Publish both libraries to the local Maven repository
         working-directory: android-libraries
-        run: ./gradlew publishToMavenLocal
+        run: ../scripts/gradle_retry_429.sh ./gradlew publishToMavenLocal
 
       - name: Check every expected file exists
         run: |
@@ -117,7 +119,8 @@ jobs:
               exit 1
             fi
           done
-          ./gradlew ":$LIBRARY:publishAndReleaseToMavenCentral" "-PVERSION_NAME=$VERSION"
+          ../scripts/gradle_retry_429.sh ./gradlew ":$LIBRARY:publishAndReleaseToMavenCentral" \
+            "-PVERSION_NAME=$VERSION"
 
       - name: Create the GitHub Release
         env:
