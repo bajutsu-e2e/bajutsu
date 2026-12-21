@@ -64,7 +64,8 @@ does not absorb that issue. The total is about 8 seconds per showcase run.
 ### What clean guarantees today
 
 `clean` runs `_prepare_simulator(cold=False)` in `xcuitest_environment.py`. In order, it
-does five steps:
+does five steps. Steps 3 to 5 run as the permission chain (3, then 4) alongside the location
+clear (5), and all finish before the app launches:
 
 1. Uninstalls the bundle. That deletes the app's data container and its extension
    containers. It deletes an app-group container with its last member app.

@@ -44,7 +44,7 @@ showcase の 1 回の実行は、94 秒のうち 56 秒をシナリオ間で使�
 
 ### 現在の clean の保証
 
-`clean` は `xcuitest_environment.py` の `_prepare_simulator(cold=False)` を実行します。手順は次の 5 つです。
+`clean` は `xcuitest_environment.py` の `_prepare_simulator(cold=False)` を実行します。手順は次の 5 つです。手順 3 から 5 は、権限の処理（3 のあとに 4）と位置情報のクリア（5）が並行して走り、どちらもアプリの起動前に終わります。
 
 第 1 に、バンドルをアンインストールします。アプリのデータコンテナと拡張機能のコンテナが消えます。App Group コンテナは、最後の所属アプリと一緒に消えます。
 

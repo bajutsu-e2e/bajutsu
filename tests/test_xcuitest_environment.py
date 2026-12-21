@@ -5087,3 +5087,19 @@ def test_privacy_steps_keep_reset_before_grants() -> None:
     calls.clear()
     env._privacy_steps(_Env(), "com.x", None, False)()  # type: ignore[arg-type]
     assert calls == []  # overwrite with no permissions: no privacy call at all
+
+
+def test_run_concurrently_raises_first_failure_and_logs_the_rest(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from bajutsu.common.platform_lifecycle.environments.xcuitest import xcuitest_environment as xe
+
+    def first() -> None:
+        raise RuntimeError("first")
+
+    def second() -> None:
+        raise ValueError("second")
+
+    with caplog.at_level("WARNING"), pytest.raises(RuntimeError, match="first"):
+        xe._run_concurrently([first, second])
+    assert "second" in caplog.text  # the sibling's failure is not silently dropped

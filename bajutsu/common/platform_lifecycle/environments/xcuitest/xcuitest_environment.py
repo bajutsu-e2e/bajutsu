@@ -1289,7 +1289,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
             # The privacy chain (reset, then grants — both write TCC, so their order is the contract)
             # and the location clear touch independent device state, so they run side by side and
             # join before the launch (BE-0276, BE-0475). Each simctl call is a separate process, so
-            # the overlap hides one call's latency per scenario boundary.
+            # the overlap hides one call's latency per scenario boundary. That two simctl processes
+            # may share one UDID is not yet verified on a device; revert to sequential calls if a
+            # boundary ever fails intermittently here.
             privacy = self._privacy_steps(e, ios.bundle_id, permissions, clean_reinstall)
             _run_concurrently([privacy, e.clear_location])
         except subprocess.CalledProcessError as exc:
@@ -2430,8 +2432,13 @@ def _run_concurrently(steps: list[Callable[[], None]]) -> None:
     """
     with ThreadPoolExecutor(max_workers=len(steps)) as pool:
         futures = [pool.submit(step) for step in steps]
-    for future in futures:
-        future.result()
+    failures = [exc for future in futures if (exc := future.exception()) is not None]
+    # A `DeviceTimeout` must reach the recovery ladder (BE-0363); a later failure is logged so a
+    # sibling's timeout is never silently dropped behind an earlier ordinary error.
+    for extra in failures[1:]:
+        _logger.warning("a sibling device call also failed: %s", extra)
+    if failures:
+        raise failures[0]
 
 
 def _bind_member(driver: base.Driver, bundle_id: str, target: RunnerTarget) -> None:
