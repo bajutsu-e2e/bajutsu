@@ -161,7 +161,8 @@ Keys: [Web](../generated/scenario-steps.md#web), [App](../generated/scenario-ste
 - Preflight also refuses `doubleTap`, `longPress`, `swipe` and `scroll` there, before any device work.
 - Inside a `web:` block the bridge performs `tap`, `tapPoint` and `type`. Every other action step
   fails with `UnsupportedAction`. That covers `doubleTap`, `longPress`, `swipe` and `scroll`. It covers
-  `pinch` and `rotate`. It also covers the text-editing steps, `selectOption` and `chooseFiles`
+  `pinch` and `rotate`. It also covers `select`, `clear`, `delete`, `copy` and `paste`, plus
+  `selectOption` and `chooseFiles`
   ([`web_context_driver.py`](../../../bajutsu/common/drivers/webview/web_context_driver.py)).
 - `app.bundleId` names any installed app, and is the package name on Android. It accepts `${...}`
   tokens. Blocks nest. The runner leaves the app even when an inner step fails ([`_step_runner.py`](../../../bajutsu/common/orchestrator/loop/_step_runner.py)).
