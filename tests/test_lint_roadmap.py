@@ -144,6 +144,12 @@ def test_bilingual_header_link_is_not_flagged(tmp_path: Path) -> None:
     assert lr.broken_links(roadmap) == []
 
 
+def test_an_author_row_in_a_designs_own_table_is_not_the_metadata(tmp_path: Path) -> None:
+    roadmap = tmp_path / "roadmaps"
+    _write_item(roadmap, "BE-9001-roles", body="| Role |\n|---|\n| Author | Runs the model |\n")
+    assert lr.author_problems(roadmap) == []
+
+
 def _write_doc(repo: Path, rel: str, body: str) -> Path:
     """Create a Markdown file at ``repo/rel`` (a docs page or a top-level README/CLAUDE)."""
     path = repo / rel
