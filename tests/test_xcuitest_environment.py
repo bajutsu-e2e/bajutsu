@@ -936,7 +936,8 @@ def test_cold_spawn_pins_the_system_locale_and_reboots_for_it(
     # bootstatus (waiting that one out too) -> spawn (the read-back that verifies it took) -> privacy
     # (the default `reinstall: clean` resets permissions on every prepare, not just a warm resume) ->
     # location (the per-scenario clear, before the app launches, BE-0475).
-    assert _verbs(simctl_calls) == [
+    # The privacy chain and the location clear run concurrently, so only their membership is ordered.
+    assert _verbs(simctl_calls)[:11] == [
         "boot",
         "bootstatus",
         "list",
@@ -948,9 +949,8 @@ def test_cold_spawn_pins_the_system_locale_and_reboots_for_it(
         "boot",
         "bootstatus",
         "spawn",
-        "privacy",
-        "location",
     ]
+    assert sorted(_verbs(simctl_calls)[11:]) == ["location", "privacy"]
 
 
 def test_cold_spawn_skips_the_extra_boot_when_the_device_already_matches(
