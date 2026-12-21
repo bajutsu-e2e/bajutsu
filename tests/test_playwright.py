@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -681,6 +682,31 @@ def test_long_press_raises_element_not_tappable_when_covered() -> None:
     with pytest.raises(base.ElementNotTappable):
         drv.long_press({"id": "x"}, 0.0)
     assert page.mouse.calls == []
+
+
+def test_tap_raises_element_not_tappable_for_an_off_viewport_target() -> None:
+    # `ok` stays true off-viewport (so `is_tappable` does not read it as covered), but a click there
+    # lands on nothing, so every tap-family action must fail instead of passing silently.
+    off = {"ok": True, "cover": None, "rect": None, "viaLabel": False, "offscreen": True}
+    acts: list[Callable[[Any], None]] = [
+        lambda d: d.tap({"id": "x"}),
+        lambda d: d.double_tap({"id": "x"}),
+        lambda d: d.long_press({"id": "x"}, 0.0),
+    ]
+    for act in acts:
+        drv, page = _driver([_rec(identifier="x", frame=[0, 5000, 10, 10])])
+        page.evaluate_returns = [off]
+        with pytest.raises(base.ElementNotTappable, match="outside the viewport"):
+            act(drv)
+        assert page.mouse.calls == []
+
+
+def test_is_tappable_stays_true_for_an_off_viewport_target() -> None:
+    drv, page = _driver([_rec(identifier="x", frame=[0, 5000, 10, 10])])
+    page.evaluate_returns = [
+        {"ok": True, "cover": None, "rect": None, "viaLabel": False, "offscreen": True}
+    ]
+    assert drv.is_tappable({"id": "x"}) is True
 
 
 def test_tap_clicks_when_the_point_hits_the_element() -> None:
@@ -2145,6 +2171,19 @@ def test_tap_on_an_iframe_element_fails_when_the_iframe_is_covered() -> None:
         drv.tap({"id": "inner"})
     assert page.mouse.calls == []
     assert child.evaluated == []  # the inner check never ran
+
+
+def test_tap_on_an_iframe_element_past_the_viewport_fails_without_the_inner_check() -> None:
+    off = {"ok": True, "cover": None, "rect": None, "offscreen": True}
+    child = _FakeChildFrame(
+        [_rec(identifier="inner", frame=[10, 20, 30, 10])],
+        _FakeIframeHost([100, 50, 200, 150], hit=off),
+    )
+    drv, page = _framed_driver([], [child])
+    with pytest.raises(base.ElementNotTappable, match="outside the viewport"):
+        drv.tap({"id": "inner"})
+    assert page.mouse.calls == []
+    assert child.evaluated == []
 
 
 def test_tap_on_an_iframe_element_reports_an_inner_cover_in_main_page_pixels() -> None:

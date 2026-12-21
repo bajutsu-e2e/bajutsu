@@ -55,7 +55,7 @@ Rule 16 comes before rule 17, so `index` against an empty list reports out of ra
 | [`AmbiguousSelector`](../../bajutsu/common/drivers/base/ambiguous_selector.py) | Rule 18. | Message ends with ``add `within` or `index` to disambiguate``. |
 | [`CssSelectorUnsupported`](../../bajutsu/common/drivers/base/css_selector_unsupported.py) | Rule 1. | Raised by `matches`. |
 | [`TagSnapshotMissing`](../../bajutsu/common/drivers/base/tagged_elements.py) | Rule 10. | A `RuntimeError`, outside `SelectorError`: a place that takes a selector was not routed to the tagged layer. |
-| [`ElementNotTappable`](../../bajutsu/common/drivers/base/element_not_tappable.py) | The element resolved but another element covers it. | Not a `SelectorError`. |
+| [`ElementNotTappable`](../../bajutsu/common/drivers/base/element_not_tappable.py) | The element resolved but another element covers it, or (web) its center is outside the viewport. | Not a `SelectorError`. |
 
 An ambiguous selector fails at once. The runner never retries it and never picks the first match.
 

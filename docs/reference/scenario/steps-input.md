@@ -26,7 +26,8 @@ in one step, or none, fail at load ([`Step`](../../../bajutsu/common/scenario/mo
   the step at once.
 - A tap on a covered element scrolls down by up to 3 steps, then up by up to 6 steps ([`gestures.py`](../../../bajutsu/common/orchestrator/actions/handlers/gestures.py)). Once the
   element is tappable, the tap runs again. If neither direction helps, the step fails and names
-  what covers the element.
+  what covers the element. On web, a tap on an element whose center is outside the viewport takes
+  the same path.
 
 Other pages define these actions:
 
