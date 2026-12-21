@@ -21,6 +21,7 @@ from pathlib import Path
 
 import bajutsu
 from bajutsu.common.backend_cli import simctl
+from bajutsu.common.platform_lifecycle.environments._bounded import run_bounded
 
 # The packaged products directory: ``.xctestrun`` plus the test bundles beside it, populated by the
 # release build step (``make runner-bundle``) and force-included via pyproject ``artifacts``. Absent
@@ -339,10 +340,9 @@ def _rebuild_bundle() -> None:
             "xcuitest bundled runner is stale and cannot be rebuilt: " + "; ".join(missing)
         )
     try:
-        subprocess.run(
-            ["make", "runner-bundle"],  # noqa: S607 — make resolved on PATH; argv list
+        run_bounded(
+            ["make", "runner-bundle"],
             cwd=repo_root(),
-            check=True,
             timeout=_REBUILD_TIMEOUT_SECONDS,
         )
     except subprocess.TimeoutExpired as exc:

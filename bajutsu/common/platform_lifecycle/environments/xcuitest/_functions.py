@@ -32,6 +32,7 @@ from bajutsu.common.config.schema.xcuitest_config import (
 )
 from bajutsu.common.devices.version import Version
 from bajutsu.common.drivers.zorder import ZOrderResponder
+from bajutsu.common.platform_lifecycle.environments._bounded import run_bounded
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import (
     bundled_products_dir,
     bundled_runner_build_info,
@@ -779,7 +780,7 @@ def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
             f"xcuitest build command is not valid shell syntax: {build!r} ({exc})"
         ) from exc
     try:
-        subprocess.run(argv, cwd=build_cwd, check=True, timeout=_RUNNER_BUILD_TIMEOUT_SECONDS)
+        run_bounded(argv, cwd=build_cwd, timeout=_RUNNER_BUILD_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired as exc:
         gate.record(RUNNER_BUILD_FIELD, build, exit_code=None, cwd=build_cwd)
         raise simctl.DeviceError(

@@ -26,6 +26,7 @@ from pathlib import Path
 from xml.parsers.expat import ExpatError
 
 from bajutsu.common.platform_lifecycle.environments import _bundled_runner
+from bajutsu.common.platform_lifecycle.environments._bounded import run_bounded
 
 from .errors import DeviceRunnerError
 from .signing import SigningConfig, describe_lookup, find_signing_file, load_signing
@@ -62,9 +63,7 @@ def _timeout_message(argv: list[str], exc: subprocess.TimeoutExpired) -> str:
 
 def _capture(argv: list[str]) -> str:
     try:
-        return subprocess.run(
-            argv, capture_output=True, text=True, check=True, timeout=_CAPTURE_TIMEOUT_SECONDS
-        ).stdout
+        return run_bounded(argv, timeout=_CAPTURE_TIMEOUT_SECONDS, capture=True)
     except subprocess.TimeoutExpired as exc:
         raise DeviceRunnerError(_timeout_message(argv, exc)) from exc
     except subprocess.CalledProcessError as exc:
@@ -82,7 +81,7 @@ def _execute(argv: list[str]) -> None:
     # Inherits stdio: an `xcodebuild` signing build runs for minutes and its own log is the
     # diagnostic a user needs when it fails, so it streams rather than being captured.
     try:
-        subprocess.run(argv, check=True, timeout=_BUILD_TIMEOUT_SECONDS)
+        run_bounded(argv, timeout=_BUILD_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired as exc:
         raise DeviceRunnerError(_timeout_message(argv, exc)) from exc
     except (subprocess.CalledProcessError, OSError) as exc:
