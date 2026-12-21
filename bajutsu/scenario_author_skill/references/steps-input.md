@@ -143,6 +143,7 @@ Form: `press: <key>` or `press: { key, count?, into? }`. Keys: [Press](../genera
   `maxScrolls` steps (default 15), or when a step stops changing the scrolled region ([`scroll.py`](../../../bajutsu/common/scenario/models/actions/scroll.py), [handler](../../../bajutsu/common/orchestrator/actions/handlers/scroll.py)).
   `within` limits the gesture to one scrollable container.
 - Platforms: all backends. `pinch` and `rotate` need `multiTouch`, which every backend declares.
+  A web target on WebKit or Firefox does not declare it, so preflight refuses the step there.
 
 ## Example
 

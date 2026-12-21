@@ -1078,6 +1078,17 @@ def test_capabilities() -> None:
     assert base.Capability.TEXT_SELECTION in caps  # Ctrl+A / Ctrl+C actuate (BE-0280)
 
 
+@pytest.mark.parametrize(
+    ("kind", "has_multi_touch"),
+    [("chromium", True), ("chrome", True), ("edge", True), ("webkit", False), ("firefox", False)],
+)
+def test_multi_touch_only_on_chromium_based_kinds(kind: str, has_multi_touch: bool) -> None:
+    # pinch/rotate go through a CDP session, which Playwright offers on Chromium only (#2992).
+    drv, _ = _driver([])
+    drv._browser_kind = kind
+    assert (base.Capability.MULTI_TOUCH in drv.capabilities()) is has_multi_touch
+
+
 def test_notification_banner_frame_is_none() -> None:
     # No OS-level foreground banner on the web; this backend never advertises
     # HANDLE_NOTIFICATION_BANNER (BE-0416).

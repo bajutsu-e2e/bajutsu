@@ -1754,6 +1754,10 @@ class PlaywrightDriver:
     # builds that update outside Playwright, which nothing measures.
     FULL_PAGE_SCREENSHOT_KINDS: frozenset[str] = frozenset({"chromium", "webkit", "firefox"})
 
+    # The browser kinds that keep `multiTouch`: `pinch` and `rotate` synthesize touches through a CDP session,
+    # which Playwright provides on Chromium-based browsers only. `chrome` and `edge` are Chromium channels.
+    MULTI_TOUCH_KINDS: frozenset[str] = frozenset({"chromium", "chrome", "edge"})
+
     # Playwright has a genuine semantic click, native auto-waiting, native network observation +
     # stubbing, and (via CDP touch synthesis) two-finger gestures (BE-0054). Class constant so the
     # preflight (BE-0082) reads it via `backends.capabilities_for` without starting a browser.
@@ -1792,6 +1796,8 @@ class PlaywrightDriver:
             caps.discard(base.Capability.VIEWPORT_RESIZE)
         if self._browser_kind not in self.FULL_PAGE_SCREENSHOT_KINDS:
             caps.discard(base.Capability.FULL_PAGE_SCREENSHOT)
+        if self._browser_kind not in self.MULTI_TOUCH_KINDS:
+            caps.discard(base.Capability.MULTI_TOUCH)
         return caps
 
 
