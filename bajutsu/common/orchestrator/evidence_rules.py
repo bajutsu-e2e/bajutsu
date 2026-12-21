@@ -9,7 +9,6 @@ from collections.abc import Mapping
 from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator.css_target import css_matches, resolve_element
 from bajutsu.common.scenario import CaptureRule, Extract, Scenario, Selector, Step
-from bajutsu.common.scenario.models.steps.interrupt import screen_entries
 from bajutsu.common.scenario.step_walk import nested_steps
 
 # Scenario-wide interval recordings, in canonical order. These are heavy, so they are opt-in
@@ -173,7 +172,7 @@ def requested_intervals(scenario: Scenario, config_capture: list[str] | None = N
         *scenario.setup,
         *scenario.steps,
         *(s for rule in scenario.cleanup for s in rule.steps),
-        *(s for entry in screen_entries(scenario.interrupts) for s in entry.steps),
+        *(s for entry in scenario.screens for s in entry.steps),
     ]
     requested.update(
         _kind_of(token) for step in nested_steps(phase_steps) for token in (step.capture or [])
