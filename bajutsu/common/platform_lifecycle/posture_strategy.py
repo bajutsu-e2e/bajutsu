@@ -22,6 +22,7 @@ from bajutsu.common.capability import command_gate
 from bajutsu.common.capability.command_gate import CommandRefused
 from bajutsu.common.devices.os import DeviceOS
 from bajutsu.common.drivers import base
+from bajutsu.common.native_windows import is_native_windows, kill_process_tree
 from bajutsu.common.scenario import Posture, PostureStrategyName
 
 _logger = logging.getLogger(__name__)
@@ -153,14 +154,18 @@ def _run_argv(
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        encoding="utf-8",
         cwd=cwd,
         start_new_session=True,
     )
     try:
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(proc.pid, signal.SIGKILL)
+        if is_native_windows():
+            kill_process_tree(proc.pid)
+        else:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
         # A helper that made its own session escapes the group and still holds the pipes, so the
         # reap is bounded as well: the command's bound has to end the wait even then.
         with contextlib.suppress(subprocess.TimeoutExpired):

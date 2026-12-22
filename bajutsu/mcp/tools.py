@@ -129,7 +129,9 @@ def _run_bounded(cmd: list[str], timeout: float) -> tuple[int, str, str, str]:
             ),
         )
     try:
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        proc = subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8"
+        )
     finally:
         _ENVIRON_LOCK.release()
     try:

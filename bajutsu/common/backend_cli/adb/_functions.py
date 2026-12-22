@@ -204,7 +204,13 @@ def bounded_run(
     timeout = timeout_for(args)
     try:
         return subprocess.run(
-            args, capture_output=True, text=text, check=True, input=input, timeout=timeout
+            args,
+            capture_output=True,
+            text=text,
+            encoding="utf-8" if text else None,
+            check=True,
+            input=input,
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired as exc:
         raise DeviceTimeout(
@@ -229,7 +235,12 @@ def bounded_push_run(args: list[str]) -> str:
     """
     try:
         return subprocess.run(
-            args, capture_output=True, text=True, check=True, timeout=PUSH_BROADCAST_TIMEOUT_S
+            args,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+            timeout=PUSH_BROADCAST_TIMEOUT_S,
         ).stdout
     except subprocess.TimeoutExpired:
         raise DeviceError(

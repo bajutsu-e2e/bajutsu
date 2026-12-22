@@ -997,17 +997,6 @@ def test_on_windows_the_public_run_calls_the_body_in_process(
     assert seen == [{"target_name": "demo"}]
 
 
-def test_on_windows_worker_once_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from bajutsu.serve.cli import worker as worker_cli
-
-    spec = _spec_file(tmp_path, {"cmd": ["never-run"]})
-    monkeypatch.setattr(os, "name", "nt")
-    with pytest.raises(typer.BadParameter) as caught:
-        worker_cli._run_once(spec, None)
-    monkeypatch.undo()
-    assert "POSIX" in str(caught.value)
-
-
 def test_on_windows_the_step_prompt_reads_without_select(monkeypatch: pytest.MonkeyPatch) -> None:
     import io
     import select

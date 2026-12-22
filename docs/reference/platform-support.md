@@ -20,7 +20,9 @@ A backend, also called an actuator, drives each platform through one driver inte
 
 Each driver declares `HOST_OS`, the operating systems it runs on. [`host_os_for`](../../bajutsu/common/backends.py) reads it without building a driver. `xcuitest` declares `darwin`. The other backends declare no restriction.
 
-A worker reports its operating system as `linux`, `windows`, or `darwin` ([`current_host_os`](../../bajutsu/common/backends.py)). It advertises actuators whose `HOST_OS` includes that system. A Linux worker serves web and Android jobs, never iOS ([`worker_capability.py`](../../bajutsu/common/capability/worker_capability.py)).
+On Windows, web and Android runs work natively. `serve`, `worker`, and `hooks` commands need WSL2, where Bajutsu runs as on Linux ([Windows](../start/windows.md)).
+
+A worker reports its operating system as `linux` or `darwin` ([`current_host_os`](../../bajutsu/common/backends.py)). It advertises actuators whose `HOST_OS` includes that system. A Linux worker serves web and Android jobs, never iOS ([`worker_capability.py`](../../bajutsu/common/capability/worker_capability.py)).
 
 ## Capability preflight
 

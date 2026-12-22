@@ -48,6 +48,7 @@ from bajutsu.common.cloud.devicefarm import RunInterrupted
 from bajutsu.common.evidence.redaction import LineCredentialMasker, Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.handoff import REQUEST_LINE_PREFIX
+from bajutsu.common.native_windows import unsupported_on_windows
 from bajutsu.common.run_identity.step_chain import CHAIN_LINE_PREFIX
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 from bajutsu.common.run_meta.object_store import content_type_for
@@ -736,6 +737,9 @@ def worker(
     posts the result to POST /api/worker/result. With `--once`, executes one job spec from a file
     instead and exits with its exit code.
     """
+    if (why := unsupported_on_windows("`bajutsu worker`")) is not None:
+        typer.echo(why, err=True)
+        raise typer.Exit(2)
     worker_file, capability = _worker_file_or_exit(worker_config)
     if once is not None:
         _register_environment_or_exit(capability.environment)
@@ -1653,19 +1657,11 @@ def _run_once(path: Path, worker_file: Path | None, environment: str = LOCAL) ->
     """Execute the one job spec in *path* without a server; the exit code for the caller (BE-0449).
 
     A spec that cannot run without a server is refused before anything runs, with exit 2 like any
-    other usage error, and so is any spec on Windows (see the body). Under a device-cloud
+    other usage error. Under a device-cloud
     *environment* the spec must be that provider's batch, submitted with no ARN stored (BE-0448).
     """
     from bajutsu.serve.server import one_shot
 
-    if os.name == "nt":
-        # The one-shot path relays signals to its child's process group and watches it through an
-        # inherited pipe, neither of which Windows offers; refusing beats a run nothing can cancel.
-        raise typer.BadParameter(
-            "`bajutsu worker --once` needs a POSIX host (macOS or Linux) for now; "
-            "on Windows, run `bajutsu run` directly",
-            param_hint="--once",
-        )
     try:
         spec = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:

@@ -1,7 +1,7 @@
 # Quickstart
 
-This tutorial takes you from a clone to a first `PASS` on the web backend. It runs on any OS, needs
-no device, and ends with a report you can open. See [concepts](../concepts.md) for the rules the
+This tutorial takes you from a clone to a first `PASS` on the web backend. It runs on macOS and
+Linux, and on [Windows through WSL2](windows.md). It needs no device, and ends with a report you can open. See [concepts](../concepts.md) for the rules the
 runner follows.
 
 ## Prerequisites

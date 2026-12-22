@@ -44,7 +44,12 @@ _ADB_READ_TIMEOUT_S = 15.0
 def _timed_adb(args: list[str]) -> str:
     """Run one adb read, raising `subprocess.TimeoutExpired` once it outlasts the read timeout."""
     return subprocess.run(
-        args, capture_output=True, text=True, check=True, timeout=_ADB_READ_TIMEOUT_S
+        args,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=_ADB_READ_TIMEOUT_S,
     ).stdout
 
 
