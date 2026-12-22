@@ -22,7 +22,7 @@ Each driver declares `HOST_OS`, the operating systems it runs on. [`host_os_for`
 
 On Windows, web and Android runs work natively. `serve`, `worker`, and `hooks` commands need WSL2, where Bajutsu runs as on Linux ([Windows](../start/windows.md)).
 
-A worker reports its operating system as `linux` or `darwin` ([`current_host_os`](../../bajutsu/common/backends.py)). It advertises actuators whose `HOST_OS` includes that system. A Linux worker serves web and Android jobs, never iOS ([`worker_capability.py`](../../bajutsu/common/capability/worker_capability.py)).
+A machine's operating system is `linux`, `darwin`, or `windows` ([`current_host_os`](../../bajutsu/common/backends.py)). A run on that machine picks its backends by this value. A worker reports the same value, but never `windows`, because native Windows refuses workers. It advertises actuators whose `HOST_OS` includes that system. A Linux worker serves web and Android jobs, never iOS ([`worker_capability.py`](../../bajutsu/common/capability/worker_capability.py)).
 
 ## Capability preflight
 

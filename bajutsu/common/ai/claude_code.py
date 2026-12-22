@@ -303,6 +303,7 @@ def _default_runner(
             capture_output=True,
             text=True,
             encoding="utf-8",
+            errors="replace",
             cwd=cwd,
             env=_child_env(),
             timeout=timeout,
