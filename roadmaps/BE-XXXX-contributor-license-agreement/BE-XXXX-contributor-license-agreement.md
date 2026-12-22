@@ -101,11 +101,10 @@ requests and authors that predate the check.
   - `bajutsu-approver-bot[bot]`
   - `bajutsu-automation-bot[bot]`
   - `github-actions[bot]`
-- **Agent identity.** Commits from an agent run carry the author `Claude <noreply@anthropic.com>`.
-  GitHub resolves that address to the account `claude`. The allowlist names that account, never
-  the raw author name or address. A commit author is author-supplied. Any contributor could set
-  `user.name` and `user.email` to match an allowlisted identity and skip the check.
-  The maintainer who pushes the branch signs for the run's work.
+- **Agent runs.** GitHub authenticates the pull request author and the commenter. A commit author
+  is a value the author supplies, and resolving it to an account does not change that. The
+  allowlist therefore holds only authenticated logins, and no agent identity. An agent run reaches
+  the default branch through a maintainer's pull request. That maintainer signs for the run's work.
 - **Committee members.** The licensor needs no signature. Members of
   `@bajutsu-e2e/steering-committee` also skip the check.
   The workflow resolves the exemption from the team's current membership, not from a copy of it.
@@ -130,7 +129,7 @@ requests and authors that predate the check.
   event. The author signs once, and no commit changes. A maintainer re-runs the check on an idle
   pull request.
 - **Past contributors.** We audit `git shortlog` for authors besides the licensor.
-  The bots and the agent identity stay out of the audit.
+  The bots and the `Claude` author stay out of the audit, because a maintainer signs for each run.
   We ask each remaining author to sign retroactively. When an author declines, we consider
   replacing their contributions.
 
