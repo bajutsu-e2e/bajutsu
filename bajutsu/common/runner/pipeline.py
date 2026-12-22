@@ -40,6 +40,7 @@ from bajutsu.common.capability import capability_preflight
 from bajutsu.common.capability.capability_preflight import steps_for_target
 from bajutsu.common.capability.command_policy import COMMAND_EXECUTIONS_KEY
 from bajutsu.common.capability.route_tokens import HOOKS_KEY
+from bajutsu.common.capability.secret_scope import UNBOUND_SECRETS_KEY
 from bajutsu.common.capability.settings_support import check_settings
 from bajutsu.common.capability.version_floors import (
     Axis,
@@ -3069,6 +3070,7 @@ def run_and_report(
     config_source: dict[str, str] | None = None,
     identity: RunIdentity | None = None,
     command_executions: list[dict[str, Any]] | None = None,
+    unbound_secrets: list[dict[str, str]] | None = None,
     label: str | None = None,
     golden_context: GoldenContext | None = None,
     lease_udid_spec: str = "booted",
@@ -3168,6 +3170,7 @@ def run_and_report(
         config_source=config_source,
         identity=identity,
         command_executions=command_executions,
+        unbound_secrets=unbound_secrets,
         target=eff.target,
         label=label,
         request_headers=request_header_records(_effs_of(targets).values() or [eff], scenarios),
@@ -3198,6 +3201,7 @@ def run_matrix_and_report(
     config_source: dict[str, str] | None = None,
     identity: RunIdentity | None = None,
     command_executions: list[dict[str, Any]] | None = None,
+    unbound_secrets: list[dict[str, str]] | None = None,
     label: str | None = None,
     cancelled: CancelSource = not_cancelled,
     worker_failures: Mapping[int, str] | None = None,
@@ -3292,6 +3296,7 @@ def run_matrix_and_report(
         config_source=config_source,
         identity=identity,
         command_executions=command_executions,
+        unbound_secrets=unbound_secrets,
         target=eff.target,
         label=label,
         request_headers=request_header_records([eff], scenarios),
@@ -3321,6 +3326,7 @@ def report_run_matrix(
     config_source: dict[str, str] | None = None,
     identity: RunIdentity | None = None,
     command_executions: list[dict[str, Any]] | None = None,
+    unbound_secrets: list[dict[str, str]] | None = None,
     label: str | None = None,
     worker_failures: Mapping[int, str] | None = None,
     hooks: HookSession | None = None,
@@ -3371,6 +3377,7 @@ def report_run_matrix(
         config_source=config_source,
         identity=identity,
         command_executions=command_executions,
+        unbound_secrets=unbound_secrets,
         target=eff.target,
         label=label,
         request_headers=request_header_records([eff, *(target_effs or {}).values()], scenarios),
@@ -3470,6 +3477,7 @@ def _assemble_report(
     config_source: dict[str, str] | None = None,
     identity: RunIdentity | None = None,
     command_executions: list[dict[str, Any]] | None = None,
+    unbound_secrets: list[dict[str, str]] | None = None,
     target: str | None = None,
     label: str | None = None,
     plan_order: Sequence[int] | None = None,
@@ -3541,6 +3549,10 @@ def _assemble_report(
     # stays answerable. Copied, since the gate keeps the list it may still append to.
     if command_executions:
         provenance[COMMAND_EXECUTIONS_KEY] = [dict(entry) for entry in command_executions]
+    # The declared secret names the worker's policy left unbound, with the config source (names only,
+    # never values), so a reader of the stored run can tell "refused" from "never declared".
+    if unbound_secrets:
+        provenance[UNBOUND_SECRETS_KEY] = [dict(entry) for entry in unbound_secrets]
     # What each hook phase did, with the run-dir-relative path of its masked log (BE-0491), so the
     # report renders the phases as their own blocks and an offline re-render can too.
     if hook_records:

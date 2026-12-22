@@ -89,14 +89,23 @@ class WebContextDriver:
         el = resolve_unique(self.query(), sel)
         eid = el.get("identifier")
         if eid:
-            # Recorded as its own actuation: it moves the content the tap's point was computed
-            # against, which is exactly the "the coordinate was computed against a screen that then
-            # changed" class the record exists to make visible. The bridge scrolls by element, not by
-            # coordinate, so there is no point to state.
+            # Recorded as its own actuation: it moves the page's content, which the evidence has to
+            # show even though the point below is resolved after the scroll lands. The bridge
+            # scrolls by element, not by coordinate, so there is no point to state.
             self._actuations.record(
                 Actuation(gesture="scroll", via="bridge", unit=_UNIT, target=eid)
             )
             self._bridge.scroll_to(self._webview_id, eid)
+            # Frames are viewport-relative, so the scroll just made `el["frame"]` stale: re-resolve
+            # to tap where the element is now, not where it was.
+            el = resolve_unique(self.query(), sel)
+            if el.get("identifier") != eid:
+                # An `index` selector can bind another node once the scroll changes the candidate
+                # set; tapping it would actuate on an element nothing scrolled into view.
+                raise ElementNotFound(
+                    f"web: {sel} resolved to {el.get('identifier')!r} after scrolling {eid!r} into"
+                    " view; the page changed under the scroll"
+                )
         x, y, w, h = el["frame"]
         point = (x + w / 2, y + h / 2)
         self._log_point("tap", point, el)

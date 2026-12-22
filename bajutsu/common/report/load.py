@@ -210,7 +210,7 @@ def _system_alert(stored: object) -> SystemAlertTap | None:
 
 
 def _before_screenshot(stored: object) -> BeforeScreenshot | None:
-    # Absent on every run before schemaVersion 33; a value of the wrong shape reads the same way, but
+    # Absent on every run before schemaVersion 34; a value of the wrong shape reads the same way, but
     # says so, as a malformed `system_alert` does.
     if stored is None:
         return None

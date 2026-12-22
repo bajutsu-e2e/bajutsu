@@ -342,6 +342,7 @@
     "bajutsu/common/packaging.py": 100.0,
     "bajutsu/common/platform_lifecycle/__init__.py": 100.0,
     "bajutsu/common/platform_lifecycle/device_control.py": 94.51,
+    "bajutsu/common/platform_lifecycle/environments/_bounded.py": 100.0,
     "bajutsu/common/platform_lifecycle/environments/_bundled_runner.py": 98.85,
     "bajutsu/common/platform_lifecycle/environments/android/android_environment.py": 94.44,
     "bajutsu/common/platform_lifecycle/environments/device_runner/build.py": 96.11,

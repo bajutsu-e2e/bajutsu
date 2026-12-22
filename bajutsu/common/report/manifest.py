@@ -170,11 +170,14 @@ def _run_backend(results: list[RunResult]) -> str:
 # v32 (BE-0581): provenance carries "chain", the step hash chain's algorithm, length, and head hash.
 # It never enters the scenario hash or a verdict. Absent on every older run, which a reader treats as
 # a run with no chain.
-# v33 (BE-0588): a step may carry "before_screenshot" — "source" (`fresh` or `reused`) for its
+# v33 (BE-0492): provenance carries "unboundSecrets", the declared secret names the worker's policy
+# left unbound, so a report can tell a refused name from one never declared. Absent on every older
+# run, which a reader treats as a run that cannot say.
+# v34 (BE-0588): a step may carry "before_screenshot" — "source" (`fresh` or `reused`) for its
 # `before.png`, and "declined", why a previous step's `after.png` was not copied. Null on a step that
 # wrote none, and absent on older runs, which a reader treats as unknown. Each artifact also carries
 # "copied_from", the artifact whose bytes it copies, or null.
-SCHEMA_VERSION = 33
+SCHEMA_VERSION = 34
 
 REDACTION_RULES_KEY = "redactionRules"
 
