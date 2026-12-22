@@ -265,6 +265,17 @@ completed exchange to the collector as JSON matching bajutsu's `NetworkExchange`
 separate client, so the report is never itself intercepted. OkHttp is a `compileOnly` dependency here,
 and the app brings its own version.
 
+The interceptor never reads a response body ahead of the app, so a streaming or long-poll response
+reaches the app as it would without bajutsu. The
+[Android app contract](../docs/reference/scenario/network.md#the-android-app-contract) states when an
+exchange is reported and what its `responseBody` holds.
+
+The [`jvm-test`](jvm-test) project checks this on a plain JVM, without an Android SDK:
+
+```bash
+demos/showcase/android/gradlew -p BajutsuAndroid/jvm-test test
+```
+
 **Test/debug only.** The interceptor records headers and bodies. Gate the `configure` call behind a
 debug flag, as shown above. Also configure bajutsu's `redact` to mask secrets in the written evidence
 (`network.json`). [BajutsuKit's Safety note](../BajutsuKit/README.md#safety) states the same caveat for

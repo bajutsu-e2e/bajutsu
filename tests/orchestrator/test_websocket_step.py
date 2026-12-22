@@ -208,7 +208,7 @@ def test_a_send_that_blocks_runs_into_the_deadline_and_is_unblocked() -> None:
             lambda: 0.3 - (time.monotonic() - start),
             lambda: False,
         )
-    assert release.is_set() and time.monotonic() - start < 5
+    assert release.is_set() and time.monotonic() - start < 9  # under the peer's 10 s stall
 
 
 def test_nothing_to_send_never_reports_a_send_failure() -> None:

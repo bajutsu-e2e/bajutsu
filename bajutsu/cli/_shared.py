@@ -10,6 +10,7 @@ import atexit
 import contextlib
 import json
 import os
+import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, get_args, overload
@@ -83,6 +84,7 @@ if TYPE_CHECKING:
     from bajutsu.common.runner.conditions import ConditionContext
     from bajutsu.common.runner.hook_commands import ConditionJudge
     from bajutsu.common.runner.hook_session import HookSession
+    from bajutsu.common.runner.types import LeaseFn
     from bajutsu.common.scenario import CleanupRule, Scenario, Step
     from bajutsu.common.scenario.models.hook_command import HookWhen
 
@@ -1392,3 +1394,32 @@ def _build_alert_guard(
     if locator is None:
         return None
     return SystemAlertGuard(locator, vision_instruction or None).dismiss
+
+
+def close_pools(
+    pools: Mapping[str, tuple[LeaseFn, Callable[[], None]]], *, mid_run: bool = False
+) -> None:
+    """Shut every pool down, letting the first wiring defect surface once they all have.
+
+    A pool's `shutdown()` raises the first lease-teardown defect it stashed (BE-0342), and that
+    must still reach the operator — but not at the cost of leaving another platform's collectors
+    listening, so the remaining pools are shut down first and the earliest defect re-raised after.
+
+    `mid_run` (set by a caller unwinding an exception of its own, or by this function's own
+    `finally`-time check below) downgrades that re-raise to a warning: a teardown defect raised from
+    a `finally` while a different exception is already propagating would silently replace it, the
+    same failure mode `guarded_teardown`'s own `mid_run` flag exists to rule out.
+    """
+    first: BaseException | None = None
+    for actuator, (_lease, shutdown) in pools.items():
+        try:
+            shutdown()
+        except Exception as exc:  # noqa: BLE001  # the other pools must still shut down first
+            typer.echo(f"warning: shutting down the {actuator} pool failed ({exc})", err=True)
+            first = first or exc
+    if first is None:
+        return
+    if mid_run or sys.exc_info()[0] is not None:
+        typer.echo(f"warning: device pool teardown failed ({first}); continuing", err=True)
+        return
+    raise first

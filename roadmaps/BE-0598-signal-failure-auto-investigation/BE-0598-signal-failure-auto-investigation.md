@@ -205,8 +205,8 @@ Three jobs share the work:
 | Job | Does | Holds |
 |---|---|---|
 | `author` | Runs the model and saves the patch | The provider credential |
-| `check` | Applies the patch and runs `make check` | Only a read token |
-| `publish` | Opens the Draft pull request | The automation App's token |
+| Check | Applies the patch and runs `make check` | Only a read token |
+| Publish | Opens the Draft pull request | The automation App's token |
 
 The check job is new. Today `refresh.yml` runs `make check` inside `author`, and that step moves
 into the check job. The gate runs the code that the model wrote. So it must not run beside the
