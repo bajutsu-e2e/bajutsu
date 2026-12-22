@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
-| Implementing PR | TBD |
+| Implementing PR | [#3298](https://github.com/bajutsu-e2e/bajutsu/pull/3298) |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -89,6 +89,10 @@ one included, pays for that run again.
 - [x] Unit 3 — report a post-merge failure.
 - [x] Unit 4 — keep the required check honest.
 - [x] Unit 5 — narrow the trigger.
+
+Log:
+
+- 2026-12-22 — all five units, in [#3298](https://github.com/bajutsu-e2e/bajutsu/pull/3298).
 
 ## References
 

@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
-| 実装 PR | TBD |
+| 実装 PR | [#3298](https://github.com/bajutsu-e2e/bajutsu/pull/3298) |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -88,6 +88,10 @@ macOS 分かかるため、プッシュが 1 回だけの共有コードのプ�
 - [x] 単位 3：マージ後の失敗を報告する。
 - [x] 単位 4：必須チェックの正しさを保つ。
 - [x] 単位 5：起動条件を絞る。
+
+ログ：
+
+- 2026-12-22：5 単位すべてを [#3298](https://github.com/bajutsu-e2e/bajutsu/pull/3298) で実装しました。
 
 ## 参考
 
