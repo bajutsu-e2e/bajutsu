@@ -1,4 +1,4 @@
-.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze typecheck typecheck-tests typecheck-ty \
+.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze lint-android lint-android-sdk typecheck typecheck-tests typecheck-ty \
         lock-check lint-tools lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors coverage-floors-new lint-maestro-compat maestro-compat \
@@ -100,7 +100,7 @@ preflight:
 
 # Shell scripts the gate lints. The git hooks have no .sh suffix, so they're listed explicitly, as
 # are the hook drop-ins under .bagu/hooks/.
-SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg .bagu/hooks/prepare-commit-msg.d/10-roadmap-refs.sh scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/install-lint-tools.sh scripts/lint_secrets.sh scripts/lint_swift.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
+SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg .bagu/hooks/prepare-commit-msg.d/10-roadmap-refs.sh scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/install-lint-tools.sh scripts/lint_secrets.sh scripts/lint_swift.sh scripts/lint_android.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
 
 # Modules whose public surface has migrated to the Google-style docstring standard (BE-0065),
 # enforced by `lint-docstrings`. This list GROWS module-by-module as more migrate; keep it the
@@ -153,6 +153,7 @@ lint-imports:
 format:
 	uv run ruff format .
 	@scripts/lint_swift.sh --fix
+	@scripts/lint_android.sh --fix
 
 format-check:
 	uv run ruff format --check .
@@ -166,6 +167,20 @@ lint-swift:
 # workflow runs them.
 lint-swift-analyze:
 	@scripts/lint_swift.sh analyze
+
+# ktlint and detekt over the Android sources, every rule on. Needs a JVM but no Android SDK; skips
+# locally without Java (scripts/lint_android.sh).
+lint-android:
+	@scripts/lint_android.sh
+
+# Android Lint, every check on. It needs the Android SDK and Gradle builds, so it stays out of
+# `check`; .github/workflows/android-lint.yml runs it. The two libraries have no Gradle build of
+# their own, so the showcase build lints them.
+lint-android-sdk:
+	cd demos/showcase/android && ../../../scripts/gradle_retry_429.sh ./gradlew \
+		:bajutsu-android:lintDebug :identifier-tool:lintDebug --continue
+	cd BajutsuAndroidUIAutomatorServer && ../scripts/gradle_retry_429.sh ./gradlew :server:lintDebug --continue
+	cd IdentifierTool/sample && ../../scripts/gradle_retry_429.sh ./gradlew :app:lintDebug --continue
 
 # BE-0388: `tests/` runs under the same strict mypy as the rest, with one setting relaxed for the
 # pattern a pytest suite conventionally uses — a bare `def test_x():` carries no return annotation,
@@ -471,7 +486,7 @@ coverage-floors-new: test
 # predicts "green in CI". The uv-native checks run identically everywhere; actionlint and gitleaks
 # are the exceptions — CI installs each one, and locally `make lint-tools` does. Both steps fail
 # when the tool is absent (see lint-actions / lint-secrets above).
-check: hooks lint-tools format-check lint lint-swift lint-docstrings lint-imports lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
+check: hooks lint-tools format-check lint lint-swift lint-android lint-docstrings lint-imports lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
 
 # Generated API reference (BE-0065). Deliberately NOT in `check`: like on-device E2E, the
 # reference build is a separate, heavier path (it pulls the `docs` extra) and must not slow the

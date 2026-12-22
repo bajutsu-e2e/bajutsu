@@ -30,7 +30,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 _RUNNER_SOURCES = _ROOT / "BajutsuKit/Sources/BajutsuRunner"
 _ANDROID_SERVER = (
     _ROOT / "BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server"
-    "/ResidentServerTest.kt"
+    "/RunnerProtocol.kt"
 )
 
 # An edit to the iOS contract has to decide whether `IOS_RUNNER_PROTOCOL` rises. After deciding,

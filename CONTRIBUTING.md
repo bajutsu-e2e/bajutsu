@@ -14,7 +14,7 @@ make check                    # the gate; `make setup` already ran inside the ne
 
 [`make setup`](Makefile) wires the Git commit scripts and runs `uv sync --group dev` (Python 3.13 via
 [uv](https://docs.astral.sh/uv/)). It also installs `gitleaks` and `actionlint` ([`install-lint-tools.sh`](scripts/install-lint-tools.sh)). On macOS it installs SwiftLint too. It adds the
-`--no-verify` guard to your shell rc ([`install-no-verify-guard.sh`](scripts/install-no-verify-guard.sh)). Running it twice is safe. [`make worktree`](scripts/worktree.sh) runs it inside the new worktree.
+`--no-verify` guard to your shell rc ([`install-no-verify-guard.sh`](scripts/install-no-verify-guard.sh)). Running it twice is safe. [`make worktree`](scripts/worktree.sh) runs it inside the new worktree. `make lint-android` downloads its own `ktlint` and `detekt` and needs Java.
 
 ## Before you push
 

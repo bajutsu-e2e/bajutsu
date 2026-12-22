@@ -20,9 +20,9 @@ from bajutsu.common.drivers.adb._functions import _HEADS_UP_STATUS_BAR, _NOTIFIC
 _SERVER = (
     Path(__file__).resolve().parents[1]
     / "BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server"
-    / "ResidentServerTest.kt"
 )
-_SOURCE = _SERVER.read_text(encoding="utf-8")
+# The whole package, so a check on what calls what covers every file the server is split into.
+_SOURCE = "\n".join(path.read_text(encoding="utf-8") for path in sorted(_SERVER.glob("*.kt")))
 # Comments may name `waitForIdle`; only code can call it.
 _CODE = re.sub(r"/\*.*?\*/|//[^\n]*", "", _SOURCE, flags=re.DOTALL)
 
@@ -71,7 +71,7 @@ def test_no_idle_wait_escapes_the_budget() -> None:
     # A bare call waits for whatever `Configurator` last said, so it runs only inside `WaitBudget`,
     # right after that class has set the bound.
     assert len(re.findall(r"device\.waitForIdle\(\)", _CODE)) == 1
-    budget_class = _CODE[_CODE.index("private class WaitBudget") :]
+    budget_class = _CODE[_CODE.index("internal class WaitBudget") :]
     await_idle = budget_class[budget_class.index("fun awaitIdle()") :]
     assert "device.waitForIdle()" in await_idle[: await_idle.index("fun ", 1)]
 
@@ -83,7 +83,9 @@ def test_every_dump_runs_under_a_bound_of_its_own() -> None:
     # past, and a dump outside `settled` waits under whatever bound `Configurator` last held.
     calls = re.findall(r"dumpHierarchy\(device[,)]", _CODE)
     assert len(calls) == 2, calls  # `settledDump` and `settledActBounds`
-    settled = _CODE[_CODE.index("private fun <T> settled") : _CODE.index("private fun settledDump")]
+    settled = _CODE[
+        _CODE.index("private fun <T> settled") : _CODE.index("internal fun settledDump")
+    ]
     assert settled.count("budget.capDumpWaits()") == settled.count("read()")
 
 

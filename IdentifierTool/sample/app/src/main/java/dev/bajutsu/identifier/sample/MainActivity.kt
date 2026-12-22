@@ -17,26 +17,28 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val status = TextView(this).apply {
-            text = "idle"
-            accessibilityId("status_label")
-            accessibilityStateValue("idle")
-        }
-        val refresh = Button(this).apply {
-            text = "Refresh"
-            accessibilityId("refresh_button")
-            setOnClickListener {
-                status.text = "refreshed"
-                status.accessibilityStateValue("refreshed")
+        val status =
+            TextView(this).apply {
+                setText(R.string.status_idle)
+                accessibilityId("status_label")
+                accessibilityStateValue("idle")
             }
-        }
+        val refresh =
+            Button(this).apply {
+                setText(R.string.refresh)
+                accessibilityId("refresh_button")
+                setOnClickListener {
+                    status.setText(R.string.status_refreshed)
+                    status.accessibilityStateValue("refreshed")
+                }
+            }
 
         setContentView(
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(status)
                 addView(refresh)
-            }
+            },
         )
     }
 }

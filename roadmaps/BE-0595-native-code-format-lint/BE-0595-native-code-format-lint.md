@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0595](BE-0595-native-code-format-lint.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0595%22) |
 | Topic | Codebase quality & technical debt |
 <!-- /BE-METADATA -->
@@ -82,7 +82,7 @@ Three tools cover the roles the Swift side splits between two:
 | `detekt` | static analysis, with all rules on |
 | Android Lint | platform rules, with every check on and warnings as errors |
 
-Where a `detekt` layout rule disagrees with `ktlint`, we switch it off. The showcase apps stay outside the scope, as they do for Swift.
+Where a `detekt` layout rule disagrees with `ktlint`, we switch it off. `detekt` runs without a classpath, so the rules that need type resolution do not fire. The showcase apps stay outside the scope, as they do for Swift.
 
 ### Unit 6: Clear the existing Kotlin findings
 
@@ -109,13 +109,15 @@ The scope is the three directories named in the introduction, tests included. Th
 - [x] Unit 2: Clear the existing Swift findings
 - [x] Unit 3: Swift gate and CI
 - [x] Unit 4: SwiftLint analyzer rules
-- [ ] Unit 5: Kotlin configuration
-- [ ] Unit 6: Clear the existing Kotlin findings
-- [ ] Unit 7: Kotlin gate and CI
+- [x] Unit 5: Kotlin configuration
+- [x] Unit 6: Clear the existing Kotlin findings
+- [x] Unit 7: Kotlin gate and CI
 
 Log:
 
 - 2026-12-14: Proposal written. This change implements units 1 to 4.
+- 2026-12-22: Units 5 to 7 implemented. `detekt` counts guard clauses out of `ReturnCount`, and
+  Android Lint ignores the checks that only report a newer release.
 
 ## References
 

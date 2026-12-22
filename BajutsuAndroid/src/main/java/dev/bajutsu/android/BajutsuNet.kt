@@ -35,7 +35,10 @@ object BajutsuNet {
     // `@Volatile` reference set with one assignment, so a request racing [configure] can never observe
     // a URL with a stale/absent token (two separate `@Volatile` fields could, and the tokenless report
     // would then be 401'd by the collector).
-    private data class CollectorConfig(val url: String, val token: String?)
+    private data class CollectorConfig(
+        val url: String,
+        val token: String?,
+    )
 
     @Volatile private var config: CollectorConfig? = null
 
@@ -43,6 +46,8 @@ object BajutsuNet {
 
     // Bound the response body copy so a large download is never buffered whole just to report it.
     private const val BODY_PEEK_LIMIT = 64L * 1024
+
+    private val JSON = "application/json".toMediaType()
 
     // A dedicated client for the report POST, so the report is never itself intercepted (mirrors
     // iOS's separate reportSession). Built lazily the first time an exchange is reported.
@@ -62,9 +67,17 @@ object BajutsuNet {
     }
 
     /** The interceptor the app adds to its `OkHttpClient.Builder`; inert until [configure] runs. */
-    fun interceptor(): Interceptor = Interceptor { chain ->
+    fun interceptor(): Interceptor =
+        Interceptor { chain ->
+            val cfg = config
+            if (cfg == null) chain.proceed(chain.request()) else observe(chain, cfg)
+        }
+
+    private fun observe(
+        chain: Interceptor.Chain,
+        cfg: CollectorConfig,
+    ): Response {
         val request = chain.request()
-        val cfg = config ?: return@Interceptor chain.proceed(request) // not observing
         val startedAt = System.currentTimeMillis()
         val response =
             try {
@@ -80,24 +93,36 @@ object BajutsuNet {
             }
         // report() reads the response body (peekBody) and builds JSON — real I/O that can throw (a
         // truncated body, a JSONException). An interceptor that throws fails the app's own call even
-        // though the network response was fine, so a report failure must never escape this lambda.
+        // though the network response was fine, so a report failure must never escape this function.
         runCatching { report(cfg, request, response, System.currentTimeMillis() - startedAt) }
             .onFailure { Log.w(TAG, "failed to report exchange to the collector", it) }
-        response
+        return response
     }
 
-    private fun report(cfg: CollectorConfig, request: Request, response: Response, durationMs: Long) {
+    private fun report(
+        cfg: CollectorConfig,
+        request: Request,
+        response: Response,
+        durationMs: Long,
+    ) {
         val payload =
             basePayload(request, durationMs)
                 .put("status", response.code)
                 .put("responseHeaders", headersJson(response.headers))
         // peekBody clones up to the limit without consuming the stream the caller still reads.
-        response.peekBody(BODY_PEEK_LIMIT).string().takeIf { it.isNotEmpty() }
+        response
+            .peekBody(BODY_PEEK_LIMIT)
+            .string()
+            .takeIf { it.isNotEmpty() }
             ?.let { payload.put("responseBody", it) }
         post(cfg, payload)
     }
 
-    private fun reportFailure(cfg: CollectorConfig, request: Request, durationMs: Long) {
+    private fun reportFailure(
+        cfg: CollectorConfig,
+        request: Request,
+        durationMs: Long,
+    ) {
         // No response reached the interceptor, so status/responseHeaders/responseBody are absent —
         // NetworkExchange accepts a null status, matching iOS's failed-exchange report.
         post(cfg, basePayload(request, durationMs))
@@ -106,7 +131,10 @@ object BajutsuNet {
     // The request-side payload common to a completed and a failed exchange. Field names / shape mirror
     // NetworkExchange (bajutsu/evidence/network.py); startedAt is omitted, as on iOS — the collector
     // timestamps arrival itself.
-    private fun basePayload(request: Request, durationMs: Long): JSONObject {
+    private fun basePayload(
+        request: Request,
+        durationMs: Long,
+    ): JSONObject {
         val payload =
             JSONObject()
                 .put("method", request.method)
@@ -118,29 +146,42 @@ object BajutsuNet {
         return payload
     }
 
-    private fun post(cfg: CollectorConfig, payload: JSONObject) {
-        val post = Request.Builder()
-            .url(cfg.url)
-            .post(payload.toString().toRequestBody(JSON))
-            .apply { cfg.token?.let { header("Authorization", "Bearer $it") } }
-            .build()
+    private fun post(
+        cfg: CollectorConfig,
+        payload: JSONObject,
+    ) {
+        val post =
+            Request
+                .Builder()
+                .url(cfg.url)
+                .post(payload.toString().toRequestBody(JSON))
+                .apply { cfg.token?.let { header("Authorization", "Bearer $it") } }
+                .build()
         // Fire-and-forget: a report must never block or fail the app's own request, but a failure here
         // must still leave a trace — otherwise a `request` assertion just fails with "exchange not
         // observed" and nothing points at the real cause. Both a transport failure (collector
         // unreachable, tunnel torn down mid-request) and a rejection by the collector (a 401 on a
         // missing/mismatched token, a 5xx) are logged.
-        reportClient.newCall(post).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                Log.w(TAG, "failed to POST exchange to the collector", e)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                if (!response.isSuccessful) {
-                    Log.w(TAG, "collector rejected the exchange report (HTTP ${response.code})")
+        reportClient.newCall(post).enqueue(
+            object : Callback {
+                override fun onFailure(
+                    call: Call,
+                    e: IOException,
+                ) {
+                    Log.w(TAG, "failed to POST exchange to the collector", e)
                 }
-                response.close()
-            }
-        })
+
+                override fun onResponse(
+                    call: Call,
+                    response: Response,
+                ) {
+                    if (!response.isSuccessful) {
+                        Log.w(TAG, "collector rejected the exchange report (HTTP ${response.code})")
+                    }
+                    response.close()
+                }
+            },
+        )
     }
 
     private fun headersJson(headers: Headers): JSONObject {
@@ -162,6 +203,4 @@ object BajutsuNet {
             Buffer().also { body.writeTo(it) }.readUtf8().takeIf { it.isNotEmpty() }
         }.getOrNull()
     }
-
-    private val JSON = "application/json".toMediaType()
 }
