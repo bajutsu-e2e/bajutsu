@@ -137,7 +137,7 @@ The three actions below live under `.github/actions/` in the Bajutsu repository.
 
 Its outputs are `artifact-url` and `artifact-name`. The remaining inputs are in [`action.yml`](../../.github/actions/post-evidence/action.yml).
 
-**[`post-pr-artifact`](../../.github/actions/post-pr-artifact/action.yml)** publishes the run as a page in the pull request's Artifacts tab. The page lists every scenario and shows screenshots and videos in place. Each scenario section folds, and one that did not pass starts open. The table links each scenario to its section. GitHub offers [pull request artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) as a preview. Each reader enables them under **Feature preview**.
+**[`post-pr-artifact`](../../.github/actions/post-pr-artifact/action.yml)** publishes the run as a page in the pull request's Artifacts tab. The page lists every scenario and shows screenshots and videos in place. A scenario gets a section when it did not pass, or has a screenshot or a video. The table links that scenario to its section. Each section folds, and one that did not pass starts open. GitHub offers [pull request artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) as a preview. Each reader enables them under **Feature preview**.
 
 Attaching files needs `contents: write`. Give that permission to a second job that runs no scenario:
 
