@@ -1,8 +1,11 @@
 # Getting started on Windows
 
 This tutorial takes you from a fresh Windows machine to a first `PASS` and its report. Pick one of
-two routes. Native Windows is the shorter one. Windows Subsystem for Linux (WSL2), the Linux
-environment built into Windows, also runs the web UI.
+two routes:
+
+- **Native Windows** is the shorter one. It runs `bajutsu run` on web and Android.
+- **Windows Subsystem for Linux (WSL2)** is the Linux environment built into Windows. It runs everything
+  Linux runs, including the web UI, the worker, and `hooks` commands.
 
 ## Choose a route
 

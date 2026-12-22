@@ -43,6 +43,10 @@ web() {
 		curl -sf -o /dev/null http://127.0.0.1:8787/index.html && break
 		sleep 0.2
 	done
+	curl -sf -o /dev/null http://127.0.0.1:8787/index.html || {
+		echo "the demo server did not answer on 127.0.0.1:8787 within 20 s" >&2
+		exit 1
+	}
 	say "web scenarios"
 	BAJUTSU_MIN_WAIT_TIMEOUT=10 bajutsu run --target web --backend web \
 		--config demos/web/demo.config.yaml --no-network --exclude network,stream --workers 2

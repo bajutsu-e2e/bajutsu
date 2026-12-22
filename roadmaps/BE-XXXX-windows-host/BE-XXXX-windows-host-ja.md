@@ -76,12 +76,13 @@ Windows は子プロセスへ `SIGINT` を送れません。そこで画面録�
 
 ### 単位 4：両方の経路を Actions で確かめる
 
-1つのワークフローに4つのジョブを置きます。デモは1つのスクリプトで、Git Bash と Ubuntu の両方から動かします。
+1つのワークフローに5つのジョブを置きます。デモは1つのスクリプトで、Git Bash と Ubuntu の両方から動かします。
 
 | ジョブ | プルリクエストで動く条件 | 確認すること |
 |---|---|---|
 | `native-web` | Python コアか web デモの変更 | パイプに流したヘルプ、web シナリオ、`doctor`、`serve` の拒否 |
 | `native-android` | Windows 固有のコードの変更 | APK のビルド、エミュレータの起動、2つのシナリオ、録画 |
+| `wsl-web` | Windows 固有のコードの変更 | WSL2 の中で、パイプに流したヘルプと web シナリオ |
 | `wsl-android` | Windows 固有のコードの変更 | WSL2 の中で `native-android` と同じ内容 |
 | `setup-script` | Windows 固有のコードの変更 | 両方の経路での単位 6、Windows 側から開く web UI |
 

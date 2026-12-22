@@ -75,12 +75,13 @@ target or a scenario declares a `hooks` command.
 
 ### Unit 4: prove both routes on Actions
 
-One workflow holds four jobs. One script drives the demos, in Git Bash and in Ubuntu.
+One workflow holds five jobs. One script drives the demos, in Git Bash and in Ubuntu.
 
 | Job | Runs on a pull request | Checks |
 |---|---|---|
 | `native-web` | When the Python core or the web demo changes | Piped help, web scenarios, `doctor`, the refusal of `serve` |
 | `native-android` | When Windows-specific code changes | APK build, emulator boot, two scenarios, a recording |
+| `wsl-web` | When Windows-specific code changes | Piped help and web scenarios, inside WSL2 |
 | `wsl-android` | When Windows-specific code changes | The same as `native-android`, inside WSL2 |
 | `setup-script` | When Windows-specific code changes | Unit 6 on both routes, the web UI from a Windows client |
 
