@@ -84,7 +84,8 @@ requests and authors that predate the check.
   Each entry holds the GitHub handle, the account id, the signing time, and the agreement version.
   The author's GitHub profile already shows the first two.
 - **Enforcement.** The check name `CLA` joins the required checks of the default-branch
-  ruleset. The implementation adds it through `.bagu/` configuration, so `bagu-setup` sets it.
+  ruleset. `.bagu/config.toml` holds no required-check setting. A person therefore adds the check
+  to the ruleset through `bagu-setup`, outside this repository's files.
 - **Workflow safety.** The workflow pins actions by commit hash, as the existing workflows do. Its
   token carries the narrowest scopes. The `make lint-zizmor` step passes with no new suppression.
 - **Ownership.** `CODEOWNERS` assigns `.github/` to `@bajutsu-e2e/steering-committee`. The
@@ -92,15 +93,19 @@ requests and authors that predate the check.
 
 ### Unit 3: exemptions for bots and agents
 
-- **Bot allowlist.** The check skips four bot accounts.
+- **Bot allowlist.** The action's allowlist exempts four bot accounts.
+  The job still reports a passing `CLA` status. A skipped job reports nothing. That leaves the
+  required check pending and blocks the automatic merge lane of
+  [BE-0593](../BE-0593-bot-approved-automerge-feat-fix/BE-0593-bot-approved-automerge-feat-fix.md).
   - `dependabot[bot]`
   - `bajutsu-approver-bot[bot]`
   - `bajutsu-automation-bot[bot]`
   - `github-actions[bot]`
 - **Agent identity.** Commits from an agent run carry the author `Claude <noreply@anthropic.com>`.
-  The check reads commit authors, so the allowlist includes that identity. The maintainer who
-  pushes the branch signs for the run's work.
-  We verify, with the action's other inputs, that it can allowlist an author with no GitHub account.
+  GitHub resolves that address to the account `claude`. The allowlist names that account, never
+  the raw author name or address. A commit author is author-supplied. Any contributor could set
+  `user.name` and `user.email` to match an allowlisted identity and skip the check.
+  The maintainer who pushes the branch signs for the run's work.
 - **Committee members.** The licensor needs no signature. Members of
   `@bajutsu-e2e/steering-committee` also skip the check.
   The allowlist names their handles, and the committee reviews each change to it.
@@ -124,8 +129,8 @@ requests and authors that predate the check.
   pull request.
 - **Past contributors.** We audit `git shortlog` for authors besides the licensor.
   The bots and the agent identity stay out of the audit.
-  We ask each remaining author to sign retroactively. We review the contributions of an author who
-  declines for replacement.
+  We ask each remaining author to sign retroactively. When an author declines, we consider
+  replacing their contributions.
 
 ### Glossary
 
@@ -150,7 +155,7 @@ No existing glossary entry changes meaning.
 | No agreement | Apache-2.0 stays the sole grant, with no signed statement of authority. |
 
 The DCO is lighter. It checks each commit for a `Signed-off-by` trailer. We chose the CLA for the
-relicensing right and for the explicit statement of authority.
+wider rights it can grant the licensor and for the explicit statement of authority.
 
 Apache-2.0's default suffices for distribution. It lacks the three items named in the motivation.
 The choice depends on whether the licensor wants them.
