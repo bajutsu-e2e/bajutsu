@@ -9,84 +9,44 @@ concurrency:
   group: windows-probe-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  native-web:
+  native:
+    strategy: { fail-fast: false, matrix: { lane: [web, android] } }
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     defaults: { run: { shell: bash } }
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with: { persist-credentials: false }
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
-      - run: uv sync --extra web
-      - name: CLI as it is
-        continue-on-error: true
-        run: uv run --no-sync bajutsu --help 2>&1 | tail -25
-      - name: Make the pty import lazy, for this job only
-        run: sed -i 's/^import pty$//; s/master, slave = pty.openpty()/import pty; master, slave = pty.openpty()/' bajutsu/common/drivers/xcuitest/touch_monitor.py
-      - name: CLI with the import made lazy
-        run: uv run --no-sync bajutsu --help 2>&1 | tail -25
-      - run: uv run --no-sync playwright install chromium
-      - name: Smoke, default encoding
-        continue-on-error: true
-        run: |
-          (cd demos/web/app && exec python -m http.server 8787 --bind 127.0.0.1 >/dev/null 2>&1) &
-          for _ in $(seq 1 50); do curl -sf -o /dev/null http://127.0.0.1:8787/index.html && break; sleep 0.2; done
-          uv run --no-sync bajutsu run --target web --backend web --config demos/web/demo.config.yaml --no-network --scenario demos/web/scenarios/smoke.yaml
-      - name: Every web scenario, two workers
-        if: always()
-        env: { BAJUTSU_MIN_WAIT_TIMEOUT: "10" }
-        run: |
-          (cd demos/web/app && exec python -m http.server 8787 --bind 127.0.0.1 >/dev/null 2>&1) &
-          for _ in $(seq 1 50); do curl -sf -o /dev/null http://127.0.0.1:8787/index.html && break; sleep 0.2; done
-          uv run --no-sync bajutsu run --target web --backend web --config demos/web/demo.config.yaml --no-network --exclude network,stream --workers 2
-      - name: serve starts
-        if: always()
-        continue-on-error: true
-        run: timeout 25 uv run --no-sync bajutsu serve --config demos/web/demo.config.yaml --port 8799 2>&1 | tail -25
+      - run: scripts/windows_probe.sh ${{ matrix.lane }}
   wsl:
+    strategy: { fail-fast: false, matrix: { lane: [web, android] } }
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     defaults: { run: { shell: pwsh } }
     steps:
+      - run: wsl --install Ubuntu-24.04 --no-launch
+      - run: |
+          wsl -d Ubuntu-24.04 -u root --cd ~ -- git clone -q https://github.com/bajutsu-e2e/bajutsu
+          wsl -d Ubuntu-24.04 -u root --cd /root/bajutsu -- git checkout -q $env:GITHUB_SHA
+          wsl -d Ubuntu-24.04 -u root --cd /root/bajutsu -- bash scripts/windows_probe.sh ${{ matrix.lane }}
+          exit $LASTEXITCODE
+  native-tests:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with: { persist-credentials: false }
-      - name: Install
-        run: |
-          $env:WSL_UTF8 = "1"
-          wsl --version; wsl --status
-          wsl --install Ubuntu-24.04 --no-launch
-          wsl --list --verbose
-          exit 0
-      - name: Kernel and KVM
-        run: |
-          $env:WSL_UTF8 = "1"
-          wsl -d Ubuntu-24.04 -u root -- bash -c 'uname -r; nproc; free -g | head -2; ls -l /dev/kvm; grep -cE "vmx|svm" /proc/cpuinfo; true'
-          wsl --list --verbose
-      - name: Web end to end inside WSL
-        run: |
-          $src = (wsl -d Ubuntu-24.04 -u root -- wslpath -a ($env:GITHUB_WORKSPACE -replace '\\','/'))
-          wsl -d Ubuntu-24.04 -u root -- bash -c "set -e; cp -r '$src' /root/bajutsu; cd /root/bajutsu; apt-get update -qq; apt-get install -y -qq make curl git python3 >/dev/null; curl -LsSf https://astral.sh/uv/install.sh | sh; export PATH=/root/.local/bin:`$PATH; uv sync -q --extra web; uv run playwright install --with-deps chromium >/dev/null; make -C demos/web e2e | tail -5"
-  android:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    defaults: { run: { shell: pwsh } }
-    steps:
-      - name: Acceleration and boot
-        run: |
-          $sdk = $env:ANDROID_HOME
-          systeminfo | Select-String -Pattern "Hyper-V|Virtualization|hypervisor"
-          Get-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform | Format-List FeatureName,State
-          $tools = (Get-ChildItem "$sdk\cmdline-tools" -Directory | Select-Object -First 1).FullName
-          $img = "system-images;android-34;google_apis;x86_64"
-          cmd /c "echo y| `"$tools\bin\sdkmanager.bat`" emulator platform-tools `"$img`" > NUL"
-          & "$sdk\emulator\emulator.exe" -accel-check
-          cmd /c "echo no| `"$tools\bin\avdmanager.bat`" create avd -n probe -k `"$img`" --force"
-          $p = Start-Process "$sdk\emulator\emulator.exe" -ArgumentList "-avd probe -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 4096 -cores 2" -PassThru -RedirectStandardOutput emu.log -RedirectStandardError emu.err
-          $adb = "$sdk\platform-tools\adb.exe"; $t = Get-Date; $ok = $false
-          while (((Get-Date) - $t).TotalMinutes -lt 12 -and -not $p.HasExited) {
-            if ((& $adb shell getprop sys.boot_completed 2>$null) -match "1") { $ok = $true; break }
-            Start-Sleep 5
-          }
-          "booted=$ok after $([int]((Get-Date) - $t).TotalSeconds)s exited=$($p.HasExited)"
-          Get-Content emu.log -Tail 40; Get-Content emu.err -Tail 20
-          if (-not $ok) { exit 1 }
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+      - run: |
+          sed -i 's/^import pty$//; s/master, slave = pty.openpty()/import pty; master, slave = pty.openpty()/' bajutsu/common/drivers/xcuitest/touch_monitor.py
+          sed -i 's/^from bajutsu.repl.tui import run as run_tui$/run_tui = None/' bajutsu/repl/cli.py
+          uv sync -q --group dev
+          timeout 2000 uv run --no-sync pytest -q --tb=line -p no:cacheprovider >pytest.log 2>&1 || true
+          tail -3 pytest.log
+          grep -E '^(FAILED|ERROR)' pytest.log | sed -E 's/^(FAILED|ERROR) ([^: ]+).*/\2/' | sort | uniq -c | sort -rn | head -90
+          echo '--- causes'
+          grep -oE '(AttributeError|ModuleNotFoundError|ValueError|OSError|PermissionError|FileNotFoundError|NotImplementedError|UnicodeDecodeError|UnicodeEncodeError|AssertionError|BadParameter)[^,]{0,70}' pytest.log | cut -c1-90 | sort | uniq -c | sort -rn | head -50
