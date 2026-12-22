@@ -70,10 +70,10 @@ def test_missing_test_runner_runs_the_build_command(
     runner = tmp_path / "Built.xctestrun"
     cfg = XcuitestConfig.model_validate({"testRunner": str(runner), "build": "make runner"})
 
-    def _fake_run(argv: list[str], cwd: Path | None = None, check: bool = False) -> None:
+    def _fake_run(argv: list[str], cwd: Path | None = None, timeout: float = 0) -> None:
         runner.write_bytes(b"")  # the build produces the configured path
 
-    monkeypatch.setattr(subprocess, "run", _fake_run)
+    monkeypatch.setattr(xcuitest_impl, "run_bounded", _fake_run)
     assert xcuitest._resolve_runner(cfg, "simulator") == runner
 
 
@@ -86,11 +86,11 @@ def test_the_build_command_runs_in_build_cwd(
     cfg = XcuitestConfig.model_validate({"testRunner": str(runner), "build": "make runner"})
     seen: list[Path | None] = []
 
-    def _fake_run(argv: list[str], cwd: Path | None = None, check: bool = False) -> None:
+    def _fake_run(argv: list[str], cwd: Path | None = None, timeout: float = 0) -> None:
         seen.append(cwd)
         runner.write_bytes(b"")
 
-    monkeypatch.setattr(subprocess, "run", _fake_run)
+    monkeypatch.setattr(xcuitest_impl, "run_bounded", _fake_run)
     assert xcuitest._resolve_runner(cfg, "simulator", build_cwd=tmp_path) == runner
     assert seen == [tmp_path]
 
@@ -115,7 +115,7 @@ def test_a_build_the_policy_does_not_run_is_refused_without_running(
         {"testRunner": str(tmp_path / "Built.xctestrun"), "build": "make runner"}
     )
     ran: list[list[str]] = []
-    monkeypatch.setattr(subprocess, "run", lambda argv, **_kw: ran.append(argv))
+    monkeypatch.setattr(xcuitest_impl, "run_bounded", lambda argv, **_kw: ran.append(argv))
     gate = _install_deny()
     with pytest.raises(simctl.DeviceError, match=r"driver\.runner\.build .*uploaded: deny"):
         xcuitest._resolve_runner(cfg, "simulator", build_cwd=tmp_path)
@@ -139,10 +139,10 @@ def test_a_failing_build_command_is_a_device_error(
         {"testRunner": str(tmp_path / "Built.xctestrun"), "build": "make runner"}
     )
 
-    def _fake_run(argv: list[str], cwd: Path | None = None, check: bool = False) -> None:
+    def _fake_run(argv: list[str], cwd: Path | None = None, timeout: float = 0) -> None:
         raise subprocess.CalledProcessError(2, argv)
 
-    monkeypatch.setattr(subprocess, "run", _fake_run)
+    monkeypatch.setattr(xcuitest_impl, "run_bounded", _fake_run)
     with pytest.raises(simctl.DeviceError, match="xcuitest build command failed: make runner"):
         xcuitest._resolve_runner(cfg, "simulator", build_cwd=tmp_path)
 
@@ -559,7 +559,7 @@ def test_ensure_fresh_noops_without_bajutsukit_source(monkeypatch: pytest.Monkey
     # definitionally current — never even reached to check a hash.
     monkeypatch.setattr(_bundled_runner, "runner_source_present", lambda: False)
     monkeypatch.setattr(_bundled_runner, "source_hash", _boom)
-    monkeypatch.setattr(subprocess, "run", _boom)
+    monkeypatch.setattr(_bundled_runner, "run_bounded", _boom)
     _bundled_runner.ensure_bundled_runner_fresh()
 
 
@@ -570,7 +570,7 @@ def test_ensure_fresh_noops_when_skip_env_var_is_set(
     monkeypatch.setattr(_bundled_runner, "runner_source_present", lambda: True)
     monkeypatch.setenv("BAJUTSU_SKIP_RUNNER_BUNDLE", "1")
     monkeypatch.setattr(_bundled_runner, "source_hash", _boom)
-    monkeypatch.setattr(subprocess, "run", _boom)
+    monkeypatch.setattr(_bundled_runner, "run_bounded", _boom)
     _bundled_runner.ensure_bundled_runner_fresh()
 
 
@@ -584,7 +584,7 @@ def test_ensure_fresh_noops_when_the_bundle_already_matches(
     monkeypatch.setattr(
         _bundled_runner, "bundled_runner_build_info", lambda: {"sourceHash": "abc123"}
     )
-    monkeypatch.setattr(subprocess, "run", _boom)
+    monkeypatch.setattr(_bundled_runner, "run_bounded", _boom)
     _bundled_runner.ensure_bundled_runner_fresh()
 
 
@@ -615,7 +615,7 @@ def test_ensure_fresh_rebuilds_when_the_hash_differs(
         calls.append(list(argv))
         state["built"] = True  # a real `make runner-bundle` would stamp the matching sourceHash
 
-    monkeypatch.setattr(subprocess, "run", _run)
+    monkeypatch.setattr(_bundled_runner, "run_bounded", _run)
 
     _bundled_runner.ensure_bundled_runner_fresh()
 
@@ -646,7 +646,7 @@ def test_ensure_fresh_rebuilds_when_no_bundle_is_staged_yet(
         calls.append(list(argv))
         state["built"] = True  # a real `make runner-bundle` would stage the products and the hash
 
-    monkeypatch.setattr(subprocess, "run", _run)
+    monkeypatch.setattr(_bundled_runner, "run_bounded", _run)
 
     _bundled_runner.ensure_bundled_runner_fresh()
 
@@ -670,7 +670,7 @@ def test_ensure_fresh_raises_when_the_rebuild_leaves_a_mismatch(
     )
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
     calls: list[list[str]] = []
-    monkeypatch.setattr(subprocess, "run", _recording_run(calls))
+    monkeypatch.setattr(_bundled_runner, "run_bounded", _recording_run(calls))
 
     with pytest.raises(simctl.DeviceError, match="still does not match"):
         _bundled_runner.ensure_bundled_runner_fresh()
@@ -684,7 +684,7 @@ def test_ensure_fresh_raises_naming_the_missing_tool(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(_bundled_runner, "bundled_products_dir", lambda: None)
     monkeypatch.setattr(_bundled_runner, "bundled_runner_build_info", lambda: None)
     monkeypatch.setattr(shutil, "which", lambda name: None)
-    monkeypatch.setattr(subprocess, "run", _boom)
+    monkeypatch.setattr(_bundled_runner, "run_bounded", _boom)
 
     with pytest.raises(simctl.DeviceError, match=r"xcodebuild.*install Xcode"):
         _bundled_runner.ensure_bundled_runner_fresh()
@@ -702,7 +702,7 @@ def test_ensure_fresh_raises_when_the_build_fails(
     def _failing_run(argv: list[str], **kwargs: Any) -> None:
         raise subprocess.CalledProcessError(1, argv)
 
-    monkeypatch.setattr(subprocess, "run", _failing_run)
+    monkeypatch.setattr(_bundled_runner, "run_bounded", _failing_run)
 
     with pytest.raises(simctl.DeviceError, match="rebuild failed"):
         _bundled_runner.ensure_bundled_runner_fresh()
@@ -737,7 +737,7 @@ def test_ensure_fresh_rebuilds_only_once_under_concurrent_callers(
         calls.append(list(argv))
         state["built"] = True
 
-    monkeypatch.setattr(subprocess, "run", _slow_run)
+    monkeypatch.setattr(_bundled_runner, "run_bounded", _slow_run)
 
     def _call() -> None:
         start.wait()
@@ -864,7 +864,7 @@ def test_runner_source_never_runs_build_or_materializes(
     def _boom(*args: object, **kwargs: Any) -> object:
         raise AssertionError("runner_source must not run build or materialize")
 
-    monkeypatch.setattr(subprocess, "run", _boom)
+    monkeypatch.setattr(xcuitest_impl, "run_bounded", _boom)
     monkeypatch.setattr(xcuitest_impl, "materialize", _boom)
 
     assert xcuitest.runner_source(None, "simulator") == "bundled (wheel-shipped Simulator runner)"

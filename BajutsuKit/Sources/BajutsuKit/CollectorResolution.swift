@@ -10,12 +10,16 @@ import Foundation
 /// meanwhile wait in a buffer, sent in order once a collector is known. Without that buffer the
 /// launch's earliest exchanges would be lost, and a network assertion on them would fail.
 internal final class CollectorResolution: @unchecked Sendable {
-    internal typealias Post = (_ payload: [String: Any], _ url: URL) -> Void
+    /// Hands one report on for delivery.
+    ///
+    /// Called with the lock held while the buffer is flushed, so it must return without waiting and
+    /// must not call back into this instance.
+    internal typealias Post = (_ payload: [String: Any], _ url: URL, _ stream: ReportStream) -> Void
 
-    /// A report waiting for the collector: its JSON body and the path under the collector URL.
+    /// A report waiting for the collector: its JSON body and the stream it belongs to.
     internal struct Pending {
         internal let payload: [String: Any]
-        internal let path: String?
+        internal let stream: ReportStream
     }
 
     /// How long a search runs, how often it retries, and what it asks each candidate.
@@ -66,8 +70,8 @@ internal final class CollectorResolution: @unchecked Sendable {
         self.init(capacity: Self.defaultCapacity, post: post)
     }
 
-    private static func target(_ url: URL, _ path: String?) -> URL {
-        path.map { url.appendingPathComponent($0) } ?? url
+    private static func target(_ url: URL, _ stream: ReportStream) -> URL {
+        stream.path.map { url.appendingPathComponent($0) } ?? url
     }
 
     /// Take `url` as the collector at once, with no search (the Simulator's single URL).
@@ -106,16 +110,16 @@ internal final class CollectorResolution: @unchecked Sendable {
     }
 
     /// Send `payload` to the collector now, hold it while one is being looked for, or drop it.
-    internal func send(_ payload: [String: Any], path: String?) {
+    internal func send(_ payload: [String: Any], stream: ReportStream) {
         self.lock.lock()
         if let resolved {
             self.lock.unlock()
-            self.post(payload, Self.target(resolved, path))
+            self.post(payload, Self.target(resolved, stream), stream)
             return
         }
         if self.searching {
             if self.buffer.count < self.capacity {
-                self.buffer.append(Pending(payload: payload, path: path))
+                self.buffer.append(Pending(payload: payload, stream: stream))
             } else {
                 self.dropped += 1
                 if self.dropped == 1 {
@@ -127,22 +131,23 @@ internal final class CollectorResolution: @unchecked Sendable {
     }
 
     private func finish(_ url: URL?) {
+        // Held until the buffer is flushed: a `send` that saw the collector any earlier would post
+        // ahead of the older reports still waiting.
         self.lock.lock()
+        defer { self.lock.unlock() }
         self.resolved = url
         self.searching = false
         let held: [CollectorResolution.Pending] = self.buffer
-        let lost: Int = self.dropped
         self.buffer = []
-        self.lock.unlock()
         guard let url else {
             NSLog("BajutsuKit: no collector answered; discarding %d held reports", held.count)
             return
         }
-        if lost > 0 {
-            NSLog("BajutsuKit: collector found; %d reports were dropped while searching", lost)
+        if self.dropped > 0 {
+            NSLog("BajutsuKit: collector found; %d reports were dropped while searching", self.dropped)
         }
         for report in held {
-            self.post(report.payload, Self.target(url, report.path))
+            self.post(report.payload, Self.target(url, report.stream), report.stream)
         }
     }
 

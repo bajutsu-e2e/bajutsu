@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from bajutsu.common.drivers import base
@@ -29,6 +29,12 @@ _SCROLL_DURATION_SECONDS = 1.0
 _PINCH_VELOCITY = 1.0
 _ROTATE_VELOCITY = 1.0
 
+# How many times one query reads the whole tree before a stale element fails the step (issue #3019).
+_SNAPSHOT_ATTEMPTS = 3
+# Spaces the attempts so they do not all land inside one screen transition; the re-read round trip is
+# the condition wait, this backoff only spaces it (same reasoning as the runner route's stale retry).
+_SNAPSHOT_BACKOFF_BASE_SECONDS = 0.5
+
 # iOS reports every frame and coordinate in points, on this route as on the runner channel.
 _UNIT = "point"
 
@@ -53,8 +59,12 @@ class XcuitestLiveDriver:
         }
     )
 
-    def __init__(self, client: WebDriverClient) -> None:
+    def __init__(
+        self, client: WebDriverClient, *, sleep: Callable[[float], None] = time.sleep
+    ) -> None:
         self._client = client
+        # Injectable so the stale-snapshot backoff adds no wall time under test.
+        self._sleep = sleep
         # The device screen size (BE-0326), fetched once from the session; fixed for a session.
         self._screen: base.Point | None = None
         # What this driver actually actuated, drained per step by the run loop.
@@ -77,10 +87,27 @@ class XcuitestLiveDriver:
         # One broad `findElements` for the handles, then the attributes per element. Correctness over
         # round-trips for this seam-establishing slice; a bulk page-source read is a follow-on perf
         # pass. The gate fakes the wire, so the chattiness costs nothing here.
-        element_ids = self._client.find_elements("xpath", "//*")
+        # An element can leave the tree between `findElements` and its own attribute reads (a screen
+        # transition mid-poll); re-take the whole snapshot a bounded number of times rather than
+        # failing the step on a transient the next poll would not see.
+        for attempt in range(_SNAPSHOT_ATTEMPTS):
+            try:
+                return self._read_tree()
+            except WebDriverError as exc:
+                if not exc.is_stale_element or attempt == _SNAPSHOT_ATTEMPTS - 1:
+                    raise
+                if attempt:
+                    # The first re-read runs at once (BE-0407 Unit 12, as on the runner route): the
+                    # `//*` re-read is itself the wait, on a screen that may already have settled
+                    # by the time the stale reply came back. A second stale in a row means that
+                    # re-read did not catch up, so backoff applies from there on.
+                    self._sleep(_SNAPSHOT_BACKOFF_BASE_SECONDS * 2 ** (attempt - 1))
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    def _read_tree(self) -> tuple[list[base.Element], dict[int, str]]:
         elements: list[base.Element] = []
         handles: dict[int, str] = {}
-        for element_id in element_ids:
+        for element_id in self._client.find_elements("xpath", "//*"):
             el = self._snapshot(element_id)
             elements.append(el)
             handles[id(el)] = element_id

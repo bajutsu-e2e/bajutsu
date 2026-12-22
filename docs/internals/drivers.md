@@ -145,7 +145,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
   - `screencap` captures the rotated display upright. `screenrecord` keeps the frame it started with and letterboxes the turned content.
   - The root `sendevent` path maps points against the natural touchscreen axes. It scales each point by the display size from `wm size`, not by the accessibility tree's extent. Off rotation 0 or on an unreadable dump, a double tap uses `input tap`.
   - A two-finger gesture there needs the resident gesture server. Without it, the step fails with `UnsupportedAction`.
-- **Foldable displays.** A foldable Simulator has two built-in displays. `simctl` captures neither without `--display`. `simctl io enumerate` reports both as powered on, so [`displays.py`](../../bajutsu/common/backend_cli/simctl/displays.py) picks the lit one from the pixels. Never run `simctl io screenConfig power` on such a device: it breaks SpringBoard.
+- **Foldable displays.** A foldable Simulator has two built-in displays. `simctl` captures neither without `--display`. `simctl io enumerate` reports both as powered on, so [`displays.py`](../../bajutsu/common/backend_cli/simctl/displays.py) picks the lit one from the pixels. Bajutsu asks `simctl` for the list once per device. A posture step, a screenshot error, or a recording that cannot start drops the cached list. Never run `simctl io screenConfig power` on such a device: it breaks SpringBoard.
   - `/screenshot` applies the capture's orientation, which saves the inner display upright.
   - A device records one display at a time. After `setPosture`, the video moves to the lit display. [`join_segments.swift`](../../bajutsu/common/evidence/intervals/join_segments.swift) then joins the segments into one `scenario.mp4` on one timeline. If the join fails, the segments stay beside it.
   - A recording keeps each panel's native orientation, so the inner display appears on its side.
@@ -157,6 +157,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
 
 - **Transport.** A W3C WebDriver client ([`web_driver_client.py`](../../bajutsu/common/drivers/xcuitest_live/web_driver_client.py)) against an endpoint given as the udid.
 - **Capabilities.** Declared in [`xcuitest_live_driver.py`](../../bajutsu/common/drivers/xcuitest_live/xcuitest_live_driver.py): query, elements, and screenshot. Also semantic tap, condition wait, and multi-touch. Everything else raises `UnsupportedAction`.
+- **Stale elements.** A query reads the tree with one `findElements`, then each element's attributes. A screen transition can remove an element mid-read. The server then answers `stale element reference` or `no such element`. The query re-takes the whole snapshot, three attempts at most. The first re-read runs at once, and a short backoff separates the later attempts. A third stale reply raises `WebDriverError`, as does any other WebDriver error. A gesture whose element goes stale after it resolved is not retried.
 
 ### adb (Android)
 
