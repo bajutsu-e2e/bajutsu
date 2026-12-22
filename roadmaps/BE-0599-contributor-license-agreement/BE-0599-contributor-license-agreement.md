@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-contributor-license-agreement-ja.md)
+**English** · [日本語](BE-0599-contributor-license-agreement-ja.md)
 
-# BE-XXXX — Contributor License Agreement (CLA) for external contributions
+# BE-0599 — Contributor License Agreement (CLA) for external contributions
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-contributor-license-agreement.md) |
+| Proposal | [BE-0599](BE-0599-contributor-license-agreement.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0599%22) |
 | Topic | Contributor workflow |
 <!-- /BE-METADATA -->
 
