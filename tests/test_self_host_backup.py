@@ -149,7 +149,8 @@ def test_restore_loads_the_newest_dump_then_the_bucket(stack: _Stack) -> None:
     restore = next(i for i, call in enumerate(calls) if "pg_restore" in call)
     pull = next(i for i, call in enumerate(calls) if call.endswith("backup pull"))
     assert restore < pull
-    assert any(call.endswith("backup forget") for call in calls[restore:pull])
+    # A rehearsal shares the live node's target, so a restore only reads from it.
+    assert not any(call.endswith(("backup forget", "backup push")) for call in calls)
     assert any(call.endswith("backup cat bajutsu-20260102T000000Z.dump") for call in calls)
 
 

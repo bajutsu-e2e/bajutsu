@@ -136,6 +136,13 @@ A restore keeps nothing written after the last dump. With the nightly schedule, 
 
 7. Start the workers.
 
+8. Accept the restored database for backups, which otherwise refuse to run.
+   Skip this on a [rehearsal](#rehearse-the-restore).
+
+   ```sh
+   docker compose --profile backup run --rm backup forget
+   ```
+
 ### Jobs in the queue at dump time
 
 | Status in the dump | After the restore |
@@ -158,7 +165,7 @@ This copies the objects the bucket lacks, and keeps the ones it has. `mc` prints
 
 ## Rehearse the restore
 
-Run this drill on a spare machine after you set up the backup, and again after you change the stack. Stop or isolate its workers, so restored jobs do not run.
+Run this drill on a spare machine after you set up the backup, and again after you change the stack. Stop or isolate its workers, so restored jobs do not run. Do not run `backup forget` or `backup.sh` there, because it shares the live target.
 
 1. [Restore](#restore) the latest dump.
 2. Sign in, and check that the run history is there.
