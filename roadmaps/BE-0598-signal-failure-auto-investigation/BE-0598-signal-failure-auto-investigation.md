@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-signal-failure-auto-investigation-ja.md)
+**English** · [日本語](BE-0598-signal-failure-auto-investigation-ja.md)
 
-# BE-XXXX — Investigate a failing signal job automatically and draft its fix
+# BE-0598 — Investigate a failing signal job automatically and draft its fix
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-signal-failure-auto-investigation.md) |
+| Proposal | [BE-0598](BE-0598-signal-failure-auto-investigation.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0598%22) |
 | Topic | CI / build infrastructure |
 | Related | [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md), [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr.md), [BE-0561](../BE-0561-ci-execution-plan-redesign/BE-0561-ci-execution-plan-redesign.md), [BE-0580](../BE-0580-ci-capacity-auto-rerun/BE-0580-ci-capacity-auto-rerun.md) |
 <!-- /BE-METADATA -->
@@ -204,7 +204,7 @@ Three jobs share the work:
 
 | Job | Does | Holds |
 |---|---|---|
-| Author | Runs the model and saves the patch | The provider credential |
+| `author` | Runs the model and saves the patch | The provider credential |
 | Check | Applies the patch and runs `make check` | Only a read token |
 | Publish | Opens the Draft pull request | The automation App's token |
 
