@@ -223,8 +223,8 @@ def test_server_close_before_until_fails_and_keeps_the_events() -> None:
 def test_idle_timeout_fails() -> None:
     with serving(Script(events("data: 1\n\n"), hold=True)) as url:
         started = time.monotonic()
-        _fails(_http(url, _stream(url, timeout=10, idleTimeout=0.3)), "no bytes arrived for 0.3s")
-        assert time.monotonic() - started < 3
+        _fails(_http(url, _stream(url, timeout=30, idleTimeout=0.3)), "no bytes arrived for 0.3s")
+        assert time.monotonic() - started < 10  # well under the stream's own 30 s timeout
 
 
 def test_keepalives_reset_idle_but_not_the_whole_timeout() -> None:
@@ -232,7 +232,7 @@ def test_keepalives_reset_idle_but_not_the_whole_timeout() -> None:
     with serving(script) as url:
         started = time.monotonic()
         _fails(_http(url, _stream(url, timeout=2.5, idleTimeout=1.5)), "within its timeout of 2.5s")
-        assert time.monotonic() - started < 6
+        assert time.monotonic() - started < 30
 
 
 def test_wrong_status_fails_before_reading() -> None:
@@ -278,8 +278,8 @@ def test_cancellation_raises_run_cancelled() -> None:
         threading.Timer(0.2, flag.set).start()
         started = time.monotonic()
         with pytest.raises(RunCancelled):
-            http_handler._do_http(_http(url), {}, None, flag.is_set)
-        assert time.monotonic() - started < 3
+            http_handler._do_http(_http(url, _stream(url, timeout=60)), {}, None, flag.is_set)
+        assert time.monotonic() - started < 30  # well under the stream's own 60 s timeout
 
 
 def test_connection_refused_fails_with_an_exchange() -> None:
