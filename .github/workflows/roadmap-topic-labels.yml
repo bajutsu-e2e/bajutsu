@@ -44,6 +44,8 @@ jobs:
       # the changed-file list (`gh api pulls/{pr}/files`) and the base comparison are both relative
       # to the head, so the script must read each item's current Topic from the head tree. The merge
       # ref would blend in concurrent base edits and misclassify a Topic change.
+      # The credential stays persisted: the sync below `git fetch`es the base commit, and a failed
+      # fetch makes it skip green. Recorded in .github/zizmor.yml.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}

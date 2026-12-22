@@ -85,3 +85,18 @@ def test_a_step_that_cannot_fail_the_job_does_not_count() -> None:
 def test_the_exception_lists_name_only_real_gate_steps() -> None:
     # A step renamed in the Makefile would otherwise leave a dead exemption behind.
     assert (_LOCAL_ONLY | set(_RUN_DIRECTLY) | set(_RUN_ELSEWHERE)) <= set(_gate_steps())
+
+
+def test_zizmor_ignores_name_only_real_workflow_files() -> None:
+    # A workflow renamed or deleted would otherwise leave its exemption behind, for a later file
+    # of the same name to inherit unreviewed.
+    config = yaml.safe_load((_ROOT / ".github/zizmor.yml").read_text())
+    github = _ROOT / ".github"
+    present = {
+        path.name
+        for pattern in ("workflows/*.yml", "actions/*/action.yml")
+        for path in github.glob(pattern)
+    }
+    ignored = {name for rule in config["rules"].values() for name in rule.get("ignore", [])}
+    assert ignored, "zizmor.yml lists no ignores; the test would pass vacuously"
+    assert ignored <= present, f"dead zizmor ignores: {sorted(ignored - present)}"
