@@ -170,7 +170,10 @@ def _run_backend(results: list[RunResult]) -> str:
 # v32 (BE-0581): provenance carries "chain", the step hash chain's algorithm, length, and head hash.
 # It never enters the scenario hash or a verdict. Absent on every older run, which a reader treats as
 # a run with no chain.
-SCHEMA_VERSION = 32
+# v33 (BE-0492): provenance carries "unboundSecrets", the declared secret names the worker's policy
+# left unbound, so a report can tell a refused name from one never declared. Absent on every older
+# run, which a reader treats as a run that cannot say.
+SCHEMA_VERSION = 33
 
 REDACTION_RULES_KEY = "redactionRules"
 

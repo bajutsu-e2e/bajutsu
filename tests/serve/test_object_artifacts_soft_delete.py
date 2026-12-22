@@ -9,7 +9,9 @@ in-memory fake, so no boto3 / real bucket touches the gate.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
+from _run_import import RUN_ID, real_run
 from _shared import FakeObjectStore
 
 from bajutsu.serve.server.artifacts import ObjectStorageArtifactStore
@@ -96,7 +98,10 @@ def test_soft_deleted_run_is_unreachable_on_every_read_path() -> None:
     objects = {**_manifest("r1"), "runs/r1/scenario.yaml": b"name: s\n"}
     store = _store(objects)
     assert store.get("r1/report.html") is not None
+    assert not store.exists("r1/.deleted")
     store.soft_delete_run("r1")
+    assert store.exists("r1/.deleted")  # the probe `collections` relies on stays true
+    assert store.open_bytes("r1/.deleted") is None
     assert store.get("r1/report.html") is None
     assert store.open_bytes("r1/manifest.json") is None
     assert not store.exists("r1/manifest.json")
@@ -116,3 +121,18 @@ def test_a_sibling_run_stays_readable_when_another_is_trashed() -> None:
     store = _store({**_manifest("r1"), **_manifest("r2")})
     store.soft_delete_run("r1")
     assert store.get("r2/report.html") is not None
+
+
+def test_render_report_is_refused_for_a_trashed_run_that_renders_when_live(
+    tmp_path: Path,
+) -> None:
+    run_dir = real_run(tmp_path)
+    objects = {
+        f"runs/{RUN_ID}/{p.relative_to(run_dir).as_posix()}": p.read_bytes()
+        for p in run_dir.rglob("*")
+        if p.is_file()
+    }
+    store = _store(objects)
+    assert store.render_report(RUN_ID) is not None  # the render path is open before the delete
+    store.soft_delete_run(RUN_ID)
+    assert store.render_report(RUN_ID) is None
