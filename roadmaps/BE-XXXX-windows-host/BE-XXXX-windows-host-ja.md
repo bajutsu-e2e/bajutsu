@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| 実装 PR | [#3289](https://github.com/bajutsu-e2e/bajutsu/pull/3289) |
 | トピック | プラットフォーム対応 |
 <!-- /BE-METADATA -->
 
