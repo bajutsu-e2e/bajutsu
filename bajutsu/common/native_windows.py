@@ -39,7 +39,9 @@ def use_utf8_output() -> None:
     for stream in (sys.stdout, sys.stderr):
         # A test or an embedder may have swapped in a stream that has no encoding to change.
         if (reconfigure := getattr(stream, "reconfigure", None)) is not None:
-            reconfigure(encoding="utf-8")
+            # Without `errors`, `reconfigure` resets it to strict, and standard error is meant to
+            # escape what it cannot encode instead of raising.
+            reconfigure(encoding="utf-8", errors=stream.errors)
 
 
 def kill_process_tree(pid: int) -> None:

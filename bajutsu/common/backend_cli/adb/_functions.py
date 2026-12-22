@@ -208,6 +208,7 @@ def bounded_run(
             capture_output=True,
             text=text,
             encoding="utf-8" if text else None,
+            errors="replace" if text else None,
             check=True,
             input=input,
             timeout=timeout,
@@ -239,6 +240,7 @@ def bounded_push_run(args: list[str]) -> str:
             capture_output=True,
             text=True,
             encoding="utf-8",
+            errors="replace",
             check=True,
             timeout=PUSH_BROADCAST_TIMEOUT_S,
         ).stdout

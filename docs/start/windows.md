@@ -1,67 +1,60 @@
-# Windows
+# Getting started on Windows
 
-This page sets Bajutsu up on a Windows machine. Windows Subsystem for Linux (WSL2) is the Linux
-environment built into Windows. It runs every feature that Linux runs. Native Windows runs `bajutsu run` on web and Android without WSL2. The
-iOS Simulator needs a Mac on either route ([platform support](../reference/platform-support.md)).
+This tutorial takes you from a fresh Windows machine to a first `PASS` and its report. Pick one of
+two routes. Native Windows is the shorter one. Windows Subsystem for Linux (WSL2), the Linux
+environment built into Windows, also runs the web UI.
 
 ## Choose a route
 
 ✅ = works, ❌ = refused with a message that names WSL2.
 
-| Feature | WSL2 | Native Windows |
+| Feature | Native Windows | WSL2 |
 |---|---|---|
 | `bajutsu run` on web | ✅ | ✅ |
 | `bajutsu run` on Android | ✅ | ✅ |
-| `bajutsu serve` | ✅ | ❌ |
-| `bajutsu worker` | ✅ | ❌ |
-| Commands under [`hooks`](../reference/config-hooks.md) | ✅ | ❌ |
+| `bajutsu doctor` | ✅ | ✅ |
+| `bajutsu serve`, the web UI | ❌ | ✅ |
+| `bajutsu worker` | ❌ | ✅ |
+| Commands under [`hooks`](../reference/config-hooks.md) | ❌ | ✅ |
 
-On native Windows, [`bajutsu repl`](../../bajutsu/repl/cli.py) reads one line at a time.
-It does not open its full-screen view.
+The iOS Simulator needs a Mac on either route
+([platform support](../reference/platform-support.md)).
 
-## Set up WSL2
+## Set up with one command
 
-1. Install Ubuntu from PowerShell, then restart if Windows asks for it.
+[`setup_windows.ps1`](../../scripts/setup_windows.ps1) does every setup step of a route, runs the web
+demo, and opens its report. It skips what is already there, so you can run it again. It does not
+set up Android. Run it in PowerShell.
+
+- For native Windows, it clones into `bajutsu` in your home folder.
 
     ```powershell
-    wsl --install Ubuntu-24.04
+    irm https://raw.githubusercontent.com/bajutsu-e2e/bajutsu/main/scripts/setup_windows.ps1 | iex
     ```
 
-2. In the Ubuntu shell, install `make`, Git, and [uv](https://docs.astral.sh/uv/).
+- For WSL2, it installs Ubuntu and asks you to create an Ubuntu user. If Windows needs a
+  restart, run the same command again after it.
 
-    ```bash
-    sudo apt-get update && sudo apt-get install -y make git curl unzip
-    curl -LsSf https://astral.sh/uv/install.sh | sh
+    ```powershell
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/bajutsu-e2e/bajutsu/main/scripts/setup_windows.ps1))) -Route wsl
     ```
 
-3. Clone the repository inside the Linux home directory, not under `/mnt/c`. The Windows drive is
-   slower and drops Linux file permissions.
+The demo run ends with a `PASS` line. Continue with [your first scenario](first-scenario.md). The two
+routes below give the same steps by hand.
 
-    ```bash
-    cd ~ && git clone https://github.com/bajutsu-e2e/bajutsu && cd bajutsu
+## Route A: native Windows
+
+Run every command in PowerShell.
+
+1. Install [Git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/), then open a new
+   PowerShell window. uv installs Python on demand.
+
+    ```powershell
+    winget install --id Git.Git -e
+    winget install --id astral-sh.uv -e
     ```
 
-4. Follow the [quickstart](quickstart.md) from its install step. Chromium needs extra libraries on
-   Linux. Install them before the demo step.
-
-    ```bash
-    uv run playwright install --with-deps chromium
-    ```
-
-5. For Android, install the Android SDK and its emulator inside Ubuntu, then follow
-   [Android emulator](android.md). The emulator needs `/dev/kvm`.
-   WSL2 provides it when nested virtualization is on.
-
-    ```bash
-    ls /dev/kvm
-    ```
-
-6. For the web UI, run `make serve` in Ubuntu, then open the address it prints in a Windows browser.
-
-## Set up native Windows
-
-1. Install [git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/), then clone the repository
-   from PowerShell.
+2. Clone the repository and install the web backend with its browser.
 
     ```powershell
     git clone https://github.com/bajutsu-e2e/bajutsu
@@ -70,30 +63,110 @@ It does not open its full-screen view.
     uv run playwright install chromium
     ```
 
-2. Serve the demo app in one terminal. The `make` recipes of the other pages need WSL2.
+3. Serve the demo app. Leave this window open.
 
     ```powershell
     uv run python -m http.server 8787 --bind 127.0.0.1 --directory demos/web/app
     ```
 
-3. Run the demo scenario in a second terminal. The last line starts with `PASS`.
+4. Open a second PowerShell window in the `bajutsu` folder and run one scenario.
 
     ```powershell
-    uv run bajutsu run --scenario demos/web/scenarios/smoke.yaml --target web --backend web --config demos/web/demo.config.yaml
+    uv run bajutsu run --target web --backend web --config demos/web/demo.config.yaml --no-network --scenario demos/web/scenarios/smoke.yaml
     ```
 
-4. For Android, install a JDK 17 and the Android SDK, and put `adb` on `PATH`. Build the app with
-   `gradlew.bat`, start an emulator, then use the `run` command of [Android emulator](android.md).
+    You can ignore a line about `cooperative cancellation`. The last line reads as follows.
+
+    ```text
+    PASS  C:\path\to\bajutsu\runs\20261222-060214\manifest.json
+    ```
+
+5. Open the report in your browser, using the run id printed above.
 
     ```powershell
-    cd demos/showcase/android
-    .\gradlew.bat :compose:assembleA11yDebug
+    start runs\<run-id>\report.html
     ```
+
+6. Continue with [your first scenario](first-scenario.md). Keep the server of step 3 running in
+   place of its first step. In PowerShell, write each command on one line, without the trailing `\`.
+
+The `make` recipes on other pages need WSL2. On this route,
+[`bajutsu repl`](../../bajutsu/repl/cli.py) reads one line at a time and does not open its
+full-screen view.
+
+## Route B: WSL2
+
+1. Install Ubuntu from PowerShell. Restart Windows if it asks, then open Ubuntu from the Start menu
+   and create a user.
+
+    ```powershell
+    wsl --install Ubuntu-24.04
+    ```
+
+2. In the Ubuntu window, install the tools, then open a new Ubuntu window.
+
+    ```bash
+    sudo apt-get update && sudo apt-get install -y make git curl unzip
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    ```
+
+3. Clone the repository into the Linux home directory, not under `/mnt/c`. The Windows drive is
+   slower and drops Linux file permissions.
+
+    ```bash
+    cd ~ && git clone https://github.com/bajutsu-e2e/bajutsu && cd bajutsu
+    ```
+
+4. Install the web backend, and Chromium with the libraries it needs on Linux.
+
+    ```bash
+    uv sync --extra web
+    uv run playwright install --with-deps chromium
+    ```
+
+5. Run the demo. The last line starts with `PASS`.
+
+    ```bash
+    make -C demos/web e2e
+    ```
+
+6. Open the folder of reports in Windows Explorer, then open `report.html` in the newest folder.
+
+    ```bash
+    explorer.exe runs
+    ```
+
+7. Start the [web UI](../guides/web-ui.md), then open `http://localhost:8765` in a Windows browser.
+
+    ```bash
+    make serve ARGS="--config demos/web/demo.config.yaml"
+    ```
+
+8. Continue with [your first scenario](first-scenario.md). Its commands work as written.
+
+## Add Android
+
+Finish either route first, then follow [Android emulator](android.md) with these differences.
+
+| Step | Native Windows | WSL2 |
+|---|---|---|
+| Android SDK, JDK 17, emulator | Install them on Windows | Install them inside Ubuntu |
+| Build the showcase app | In `demos/showcase/android`, run `.\gradlew.bat :compose:assembleA11yDebug` | As written |
+| Emulator acceleration | Windows Hypervisor Platform | `/dev/kvm`, present when nested virtualization is on |
+| Run one scenario | The PowerShell command below | As written |
+
+On native Windows, run the scenario from the repository root.
+
+```powershell
+uv run bajutsu run --scenario demos/showcase/scenarios/smoke.yaml --target showcase-compose --udid booted --backend android --config demos/showcase/showcase.config.yaml
+```
 
 ## When something goes wrong
 
-| Symptom | Cause and fix |
+| Symptom | Fix |
 |---|---|
-| `needs Linux or macOS; on Windows, run it inside WSL2` | The feature needs WSL2. Set it up as above. |
-| `ls /dev/kvm` finds nothing in WSL2 | Nested virtualization is off. Turn on virtualization in the firmware settings, and keep `nestedVirtualization` on in `.wslconfig`. |
-| `cooperative cancellation is unavailable` on native Windows | Expected. A canceled run writes no report there ([`cancellation.py`](../../bajutsu/common/cancellation.py)). |
+| `needs Linux or macOS; on Windows, run it inside WSL2` | The feature needs route B. |
+| `uv` or `git` is not recognized | Open a new window, so that it reads the updated `PATH`. |
+| `ls /dev/kvm` finds nothing in WSL2 | Turn on virtualization in the firmware settings. Keep `nestedVirtualization` on in `.wslconfig`. |
+| A canceled native run leaves no report | Expected on native Windows ([`cancellation.py`](../../bajutsu/common/cancellation.py)). |
+| `device operation timed out` on the first Android run | A new emulator is still busy after its first boot. Run the command again a few minutes later. |

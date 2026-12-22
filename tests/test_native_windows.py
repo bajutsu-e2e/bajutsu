@@ -17,7 +17,6 @@ from bajutsu.common import native_windows
 from bajutsu.common.config.effective.hook_phases import HookPhases
 from bajutsu.common.config.schema.hook_command import HookCommand
 from bajutsu.common.evidence.intervals import _subprocess_proc
-from bajutsu.common.platform_lifecycle import posture_strategy
 
 # The standard-library modules CPython leaves out on Windows, as the C modules behind them.
 _POSIX_ONLY = ("termios", "fcntl", "pwd", "grp", "resource", "_curses", "readline", "syslog")
@@ -26,7 +25,7 @@ _POSIX_ONLY = ("termios", "fcntl", "pwd", "grp", "resource", "_curses", "readlin
 @pytest.fixture
 def on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     # The one predicate every branch reads. Faking `os.name` instead would switch `pathlib` too.
-    for module in (native_windows, _subprocess_proc, posture_strategy):
+    for module in (native_windows, _subprocess_proc):
         monkeypatch.setattr(module, "is_native_windows", lambda: True)
 
 
@@ -112,10 +111,22 @@ def test_output_is_utf8_whatever_the_code_page(
 ) -> None:
     raw = io.BytesIO()
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="cp1252"))
-    monkeypatch.setattr(sys, "stderr", io.StringIO())  # no encoding to change, and no error
-    native_windows.use_utf8_output()
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+    native_windows.use_utf8_output()  # standard error has no encoding to change, and no error
     print("✅ 自然言語", flush=True)
     assert raw.getvalue().decode("utf-8").strip() == "✅ 自然言語"
+
+
+def test_an_error_that_cannot_be_encoded_is_still_escaped(
+    on_windows: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Python opens standard error with `backslashreplace`, so a traceback never fails to print.
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="cp1252", errors="backslashreplace")
+    monkeypatch.setattr(sys, "stderr", stream)
+    native_windows.use_utf8_output()
+    print("bad \udcff ✅", file=sys.stderr, flush=True)
+    assert raw.getvalue().decode("utf-8").strip() == "bad \\udcff ✅"
 
 
 def test_output_is_left_alone_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -138,21 +149,6 @@ def test_a_recording_is_stopped_without_sigint(
     )
     proc.stop(signal.SIGINT, 10.0)
     assert proc._proc.returncode is not None
-
-
-def test_a_timed_out_posture_command_ends_its_process_tree(
-    on_windows: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    killed: list[int] = []
-
-    def kill(pid: int) -> None:
-        killed.append(pid)
-        os.kill(pid, signal.SIGKILL)
-
-    monkeypatch.setattr(posture_strategy, "kill_process_tree", kill)
-    with pytest.raises(subprocess.TimeoutExpired):
-        posture_strategy._run_argv([sys.executable, "-c", "import time; time.sleep(60)"], 0.2, None)
-    assert len(killed) == 1
 
 
 def test_a_process_tree_is_ended_with_taskkill(monkeypatch: pytest.MonkeyPatch) -> None:

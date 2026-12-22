@@ -1,7 +1,7 @@
 # Bajutsu on a Windows host: natively, and inside WSL2, on hosted runners.
 #
 # `native-web` fires on every change to the Python core, because one top-level import of a POSIX-only
-# module stops every command there. The three slower lanes run nightly, on demand, and on a PR that
+# module stops every command there. The slower lanes run nightly, on demand, and on a PR that
 # changes this workflow or the Windows-specific code. None is a required check, so a path filter on
 # the trigger cannot leave a merge waiting.
 name: E2E (windows)
@@ -13,6 +13,7 @@ on:
     paths:
       - ".github/workflows/windows-e2e-signals.yml"
       - "scripts/windows_e2e.sh"
+      - "scripts/setup_windows.ps1"
       - "bajutsu/**"
       - "demos/web/**"
       - "pyproject.toml"
@@ -46,7 +47,7 @@ jobs:
         run: |
           full=true
           if [ -n "$BASE_SHA" ] && git diff --quiet "$BASE_SHA...HEAD" -- \
-            .github/workflows/windows-e2e-signals.yml scripts/windows_e2e.sh \
+            .github/workflows/windows-e2e-signals.yml scripts/windows_e2e.sh scripts/setup_windows.ps1 \
             bajutsu/common/native_windows.py bajutsu/common/evidence/intervals/_subprocess_proc.py; then
             full=false
           fi
@@ -54,7 +55,7 @@ jobs:
 
   native-web:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -92,13 +93,42 @@ jobs:
             emulator.log
           if-no-files-found: ignore
 
-  wsl:
+  # The setup script as a person runs it: Windows PowerShell 5.1, and no uv beforehand.
+  setup-script:
     needs: changes
     if: needs.changes.outputs.full == 'true'
     strategy:
       fail-fast: false
       matrix:
-        lane: [web, android]
+        route: [native, wsl]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      ROUTE: ${{ matrix.route }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # Twice, because a second run must find everything in place. Root, because a new Ubuntu asks a
+      # person to create its user.
+      - name: Run the setup script twice
+        shell: powershell
+        run: |
+          foreach ($pass in 1..2) {
+            ./scripts/setup_windows.ps1 -Route $env:ROUTE -NoOpen -WslUser root -Ref $env:GITHUB_SHA
+          }
+      # What a person does next: the server listens inside WSL2, and the browser is on Windows.
+      - name: Open the web UI from Windows
+        if: matrix.route == 'wsl'
+        run: |
+          $serve = "cd /root/bajutsu && /root/.local/bin/uv run --no-sync bajutsu serve --config demos/web/demo.config.yaml"
+          Start-Process wsl -NoNewWindow -ArgumentList "-d Ubuntu-24.04 -u root -- bash -c `"$serve`""
+          curl.exe -sSf --retry 30 --retry-delay 1 --retry-all-errors -o NUL http://localhost:8765/
+          exit $LASTEXITCODE
+
+  wsl-android:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     runs-on: windows-latest
     timeout-minutes: 60
     env:
@@ -117,17 +147,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           wsl -d Ubuntu-24.04 -u root --cd /root/bajutsu -- git checkout -q $env:GITHUB_SHA
           exit $LASTEXITCODE
-      - name: Drive the ${{ matrix.lane }} demo
-        env:
-          LANE: ${{ matrix.lane }}
+      - name: Drive the Android demo
         run: |
-          wsl -d Ubuntu-24.04 -u root --cd /root/bajutsu -- bash scripts/windows_e2e.sh $env:LANE
-          exit $LASTEXITCODE
-      # What a user does after `make serve`: the server listens inside WSL2, the browser is on Windows.
-      - name: Open the web UI from Windows
-        if: matrix.lane == 'web'
-        run: |
-          $serve = "cd /root/bajutsu && /root/.local/bin/uv run --no-sync bajutsu serve --config demos/web/demo.config.yaml"
-          Start-Process wsl -NoNewWindow -ArgumentList "-d Ubuntu-24.04 -u root -- bash -c `"$serve`""
-          curl.exe -sSf --retry 30 --retry-delay 1 --retry-all-errors -o NUL http://localhost:8765/
+          wsl -d Ubuntu-24.04 -u root --cd /root/bajutsu -- bash scripts/windows_e2e.sh android
           exit $LASTEXITCODE

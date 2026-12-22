@@ -46,6 +46,8 @@ web() {
 	say "web scenarios"
 	BAJUTSU_MIN_WAIT_TIMEOUT=10 bajutsu run --target web --backend web \
 		--config demos/web/demo.config.yaml --no-network --exclude network,stream --workers 2
+	say "doctor"
+	bajutsu doctor --target web --backend web --config demos/web/demo.config.yaml
 	say "the server is refused with a reason"
 	refusal=$(bajutsu serve 2>&1) && {
 		echo "serve started on native Windows" >&2
@@ -91,7 +93,10 @@ boot_emulator() {
 		fi
 		sleep 3
 	done
-	echo "booted in $((SECONDS - started)) s"
+	# A first boot reports complete with minutes of broadcasts still queued, longer than the drain that
+	# a run bounds before each launch. A queue that never empties is left for the run to report.
+	adb shell timeout 600 cmd activity wait-for-broadcast-idle >/dev/null || true
+	echo "ready in $((SECONDS - started)) s"
 	for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
 		adb shell settings put global "$scale" 0
 	done
@@ -115,6 +120,14 @@ android() {
 	# `evidence` records the screen, and stopping a recording is host-specific.
 	say "recordings"
 	find runs -name '*.mp4' -size +0 | grep .
+	# A recording cut off before it was finalized has bytes but no index, so nothing can play it.
+	# The output decides, not the exit status: what `grep -L` returns differs between versions.
+	local unplayable
+	unplayable=$(grep -rLaF moov --include='*.mp4' runs || true)
+	if [ -n "$unplayable" ]; then
+		printf 'no moov atom, so the clip cannot play:\n%s\n' "$unplayable" >&2
+		exit 1
+	fi
 }
 
 case $lane in

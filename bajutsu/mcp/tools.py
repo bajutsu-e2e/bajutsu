@@ -20,6 +20,7 @@ from bajutsu.common.config import Effective, load_config_file, resolve
 from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.doctor import DoctorProbeError, probe_screen, render, score
 from bajutsu.common.drivers import base
+from bajutsu.common.native_windows import is_native_windows, kill_process_tree
 from bajutsu.run import INTERNAL_MODULE as INTERNAL_RUN_MODULE
 from bajutsu.run.device_matrix import first_run_device
 
@@ -106,14 +107,21 @@ def _probe_device(
         lease.release()
 
 
+# How long a killed run's pipes may take to close. A process the run started can hold them open.
+_REAP_TIMEOUT_SECONDS = 5.0
+
+
 def _run_bounded(cmd: list[str], timeout: float) -> tuple[int, str, str, str]:
     """Run *cmd* for at most *timeout* seconds: its exit code, stdout, stderr, and what cut it short.
 
-    The last value is "" for a run that finished on its own. A run that outlasts the timeout is
-    cancelled cooperatively: SIGTERM, so it runs its own teardown and writes its manifest and
-    verdict line (BE-0370), then a kill of the leader alone once the grace window passes with the
-    run still alive. Unlike `serve`'s group-wide escalation this signals no process group, so a
-    driver child of a run killed before its teardown stays live.
+    The last value is "" for a run that finished on its own. On Linux and macOS, a run that outlasts
+    the timeout is cancelled cooperatively: SIGTERM, so it runs its own teardown and writes its
+    manifest and verdict line (BE-0370), then a kill of the leader alone once the grace window passes
+    with the run still alive. Unlike `serve`'s group-wide escalation this signals no process group,
+    so a driver child of a run killed before its teardown stays live. Native Windows has no
+    cooperative signal, so there the run and every process it started end at once, with no manifest
+    and no verdict line. On either host, a process that outlives the run and still holds its pipes
+    costs the captured output, never an endless wait.
     """
     # The child copies the environment as it starts, so it must not start inside a probe's edit.
     # The wait is bounded so a wedged probe cannot hold the tool with nothing reported back, and
@@ -130,22 +138,33 @@ def _run_bounded(cmd: list[str], timeout: float) -> tuple[int, str, str, str]:
         )
     try:
         proc = subprocess.Popen(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8"
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
     finally:
         _ENVIRON_LOCK.release()
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        proc.terminate()
+        if is_native_windows():
+            kill_process_tree(proc.pid)
+        else:
+            proc.terminate()
     else:
         return proc.returncode, stdout, stderr, ""
+    cut_short = f"bajutsu_run timed out after {timeout:g} s; the run was cancelled"
     try:
         stdout, stderr = proc.communicate(timeout=grace_seconds())
     except subprocess.TimeoutExpired:
         proc.kill()
-        stdout, stderr = proc.communicate()
-    cut_short = f"bajutsu_run timed out after {timeout:g} s; the run was cancelled"
+        try:
+            stdout, stderr = proc.communicate(timeout=_REAP_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            return 1, "", "", cut_short
     return proc.returncode, stdout, stderr, cut_short
 
 

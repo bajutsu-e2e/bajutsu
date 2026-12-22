@@ -58,8 +58,9 @@ to UTF-8. A redirected `bajutsu --help` otherwise ends in an encoding error.
 
 Windows delivers no `SIGINT` to a child process. A screen recording ends when Bajutsu ends
 the local `adb` process. The existing interrupt over `adb` finalizes the file on the
-device. Bajutsu stops a late posture command with `taskkill`, which ends its whole process
-tree. It reads the output of `adb`, Git, and the `claude` CLI as UTF-8, whatever the code page.
+device. Windows has no process groups. When a `bajutsu mcp` run times out, `taskkill` ends
+it, including its process tree. Bajutsu reads the output of `adb`, Git, and the
+`claude` CLI as UTF-8, whatever the code page.
 
 ### Unit 3: refuse what needs WSL2
 
@@ -69,13 +70,14 @@ target or a scenario declares a `hooks` command.
 
 ### Unit 4: prove both routes on Actions
 
-One workflow holds three jobs, and one script drives them in Git Bash and in Ubuntu.
+One workflow holds four jobs. One script drives the demos, in Git Bash and in Ubuntu.
 
 | Job | Runs on a pull request | Checks |
 |---|---|---|
-| `native-web` | When the Python core or the web demo changes | Piped help, web scenarios, the refusal of `serve` |
+| `native-web` | When the Python core or the web demo changes | Piped help, web scenarios, `doctor`, the refusal of `serve` |
 | `native-android` | When Windows-specific code changes | APK build, emulator boot, two scenarios, a recording |
-| `wsl` | When Windows-specific code changes | Web and Android scenarios, the web UI from a Windows client |
+| `wsl-android` | When Windows-specific code changes | The same as `native-android`, inside WSL2 |
+| `setup-script` | When Windows-specific code changes | Unit 6 on both routes, the web UI from a Windows client |
 
 Each job also runs nightly and on demand. The workflow is a signal, not a required check. A hosted
 Windows runner offers hardware acceleration to an emulator on either route. The prototype runs
@@ -83,14 +85,27 @@ confirmed it.
 
 ### Unit 5: document the routes
 
-A new page, `docs/start/windows.md`, compares the routes and gives the steps for each. A
-`.gitattributes` rule keeps shell scripts on LF line endings. A checkout made by Git for Windows
-otherwise breaks them inside WSL2.
+A new page, `docs/start/windows.md`, is a getting-started tutorial. For each route, it goes from a
+fresh machine to a first `PASS`. A `.gitattributes` rule keeps shell scripts on LF line endings. A
+checkout made by Git for Windows otherwise breaks them inside WSL2.
+
+### Unit 6: set up with one command
+
+`scripts/setup_windows.ps1` takes a machine from nothing to a `PASS` and its report. By default it
+sets up native Windows. `-Route wsl` sets up WSL2.
+
+- It installs Git and uv through `winget`, or Ubuntu through `wsl --install`.
+- It clones Bajutsu, installs Chromium, and runs the web demo.
+- It skips what is already there. A second run after a restart picks up where the first one stopped.
+- It leaves Android out, because the Android SDK is large and asks a person to accept its licenses.
 
 ### Not covered
 
 A hosted runner is not a desktop. Sleep, a firewall product, a home-edition Windows, and a phone on
 USB remain unchecked. A check on a physical machine is a separate follow-up and blocks nothing here.
+The same holds for the restart that `wsl --install` can need, and for creating the Ubuntu user.
+
+No job drives `record`, `crawl`, `audit`, or `mcp` on native Windows.
 
 ### Glossary
 
@@ -118,8 +133,9 @@ USB remain unchecked. A check on a physical machine is a separate follow-up and 
 - [x] Unit 3 — Refuse what needs WSL2.
 - [x] Unit 4 — Prove both routes on Actions.
 - [x] Unit 5 — Document the routes.
+- [x] Unit 6 — Set up with one command.
 
-Log: 2026-12-22, all five units landed together with this proposal.
+Log: 2026-12-22, all six units landed together with this proposal.
 
 ## References
 
