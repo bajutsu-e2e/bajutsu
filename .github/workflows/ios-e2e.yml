@@ -49,10 +49,11 @@
 # runs both toolkits to prove the runner is app-agnostic).
 # Runs on every relevant PR, after a merge to `main`, and on demand (the Actions tab /
 # `gh workflow run ios-e2e.yml`).
-# The gate is tiered to spare hosted macOS slots (`changes.outputs.tier`): a PR on the iOS-specific
-# surface runs every job (`full`, still narrowed for a scenario-only change); a PR relevant only through shared code runs `build` and `run`
-# (`core`), and `codegen`, `bundled-runner`, `conformance` and `fault-injection` run after the merge
-# (`post-merge`), where a failure opens an Issue. A merge queue entry is always `full`.
+# The gate is tiered to spare hosted macOS slots (`changes.outputs.tier`). A PR that reaches the
+# iOS-specific surface runs every job (`full`), still narrowed for a scenario-only change. A PR
+# relevant only through shared code runs `build` and `run` (`core`). The merge to `main` then runs
+# every gate job but `run` (`post-merge`), where a failure opens an Issue. A merge queue entry is
+# always `full`.
 name: iOS E2E (Simulator)
 
 on:
