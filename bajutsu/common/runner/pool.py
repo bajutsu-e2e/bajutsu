@@ -465,6 +465,9 @@ def device_pool(  # noqa: C901, PLR0915
             if zorder is not None:
                 extra_env["BAJUTSU_ZORDER_PORT"] = str(zorder[0])
                 extra_env["BAJUTSU_ZORDER_TOKEN"] = zorder[1]
+            # Resolved before any prestart is requested, so a scenario it rejects leaves no request
+            # behind on a warm environment.
+            preconditions = resolve_preconditions(eff, scenario.preconditions)
             prestart_kinds = tuple(
                 kind
                 for kind in requested_intervals(scenario, eff.capture)
@@ -482,7 +485,7 @@ def device_pool(  # noqa: C901, PLR0915
                 udid,
                 eff,
                 actuator,
-                resolve_preconditions(eff, scenario.preconditions),
+                preconditions,
                 env_run,
                 extra_env,
                 record_video_dir,

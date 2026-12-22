@@ -632,7 +632,9 @@ def _end_orphaned_log_streams(paths: list[Path]) -> None:
         return
     pids = [int(token) for token in found.split() if token.isdigit()]
     for pid in pids:
-        _logger.warning("ending an orphaned log stream (pid %s) still writing %s", pid, existing)
+        _logger.warning(
+            "ending an orphaned log stream (pid %s) still writing one of %s", pid, existing
+        )
         _end_process(pid)
 
 

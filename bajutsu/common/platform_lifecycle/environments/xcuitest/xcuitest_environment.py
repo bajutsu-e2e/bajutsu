@@ -376,7 +376,12 @@ class XcuitestEnvironment(_DeviceEnvironment):
     ) -> base.Driver:
         # The route's settings table decides what this launch may apply (BE-0467): an unsupported
         # setting the target does not ignore raises, and an ignored one is dropped before any branch.
-        pre, permissions = enforce_settings(self._actuator, eff, pre, permissions, self._udid)
+        try:
+            pre, permissions = enforce_settings(self._actuator, eff, pre, permissions, self._udid)
+        except BaseException:
+            # The request belongs to the start it was made for; `_start` is what normally clears it.
+            self._prestart_request = None
+            raise
         self._abandon_prestart()
         stale = self._group
         try:

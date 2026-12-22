@@ -189,8 +189,8 @@ class FileSink:
         `driver_interval` provider (Playwright-native on web, adb `logcat` on Android),
         and failing that the simctl starters drive iOS, which need a `udid`.
 
-        Every capture is spawned before any start is confirmed, so their start waits overlap
-        (BE-0586).
+        Every simctl capture is spawned before any start is confirmed, so their start waits overlap
+        (BE-0586); the webcam and the driver-supplied lanes still confirm inside their own start.
         """
         if not kinds:
             return []

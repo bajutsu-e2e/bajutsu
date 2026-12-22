@@ -63,7 +63,7 @@ The config default is `capture: [screenshot.after, elements, actionLog]` ([`evid
 
 ## Record the app launch on iOS
 
-By default, an iOS Simulator records from scenario start, after the app launches. List a kind under `evidence.prestart` to start it before the launch. The video and the device log then hold the app's startup. Their start waits also overlap the launch.
+By default, an iOS Simulator records from scenario start, after the app launches. List a kind under `evidence.prestart` to start it before the launch. The video and the device log then hold the app's startup. The video confirms its start while the app launches. The device log waits for its first output before the launch, so it keeps its opening lines.
 
 ```yaml
 targets:
@@ -72,7 +72,7 @@ targets:
       prestart: [video, deviceLog]
 ```
 
-1. The scenario or `defaults.evidence.capture` must request the kind. A kind that a later step alone requests starts at scenario start.
+1. The scenario or `defaults.evidence.capture` must request the kind. Any step's inline `capture` counts, the same as a `capturePolicy` rule.
 2. It applies when the run reuses a warm runner. A cold runner start records from scenario start.
 3. The video player opens on the launch. A step's seek offset still lands on that step.
 4. The first frames and log lines can show the home screen or the previous scenario's last screen.

@@ -5185,3 +5185,28 @@ def test_an_interrupt_during_the_warm_launch_stops_the_prestarted_captures(
     with pytest.raises(KeyboardInterrupt):
         env.start(eff, ResolvedPreconditions())
     assert "stop video" in _marks(simctl_calls)
+
+
+def test_a_start_refused_by_its_settings_drops_the_prestart_request(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _prestart_captures(monkeypatch, simctl_calls)
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    env.start(eff, ResolvedPreconditions())
+
+    def refuse(*_a: object, **_k: object) -> None:
+        raise base.UnsupportedAction("refused")
+
+    env.request_prestart(Prestart(tmp_path, ("video",)))
+    with monkeypatch.context() as patched:
+        patched.setattr(
+            "bajutsu.common.platform_lifecycle.environments.xcuitest.xcuitest_environment."
+            "enforce_settings",
+            refuse,
+        )
+        with pytest.raises(base.UnsupportedAction):
+            env.start(eff, ResolvedPreconditions())
+    env.start(eff, ResolvedPreconditions())  # warm, and it asked for nothing
+    assert env.prestarted_intervals() == []

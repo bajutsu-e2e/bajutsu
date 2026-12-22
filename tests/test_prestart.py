@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import signal
 import subprocess
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -71,20 +72,29 @@ def _no_display(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_deferred_start_stamps_the_lines_arrival_not_the_confirmation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    class _Stamping(_Proc):
+        arrived = threading.Event()
+        stamped = 0.0
+
+        def await_stderr(self, needle: str, timeout: float) -> float | None:
+            self.stamped = time.monotonic()
+            self.arrived.set()
+            return self.stamped
+
     _no_display(monkeypatch)
+    proc = _Stamping("video", [])
     interval = intervals.start_video(
         "UDID",
         tmp_path / "v.mp4",
-        spawn=_spawn(_Proc("video", [], line_after=0.05)),
+        spawn=_spawn(proc),
         confirm_started=True,
         defer_confirmation=True,
     )
     assert interval.start_confirmed is None  # returned from the spawn without waiting
-    time.sleep(0.3)
-    asked_at = time.monotonic()
+    assert proc.arrived.wait(10.0)  # the line is read before anyone asks for it
     interval.confirm_start()
     assert interval.start_confirmed is True
-    assert interval.true_start is not None and interval.true_start < asked_at - 0.15
+    assert interval.true_start == proc.stamped
 
 
 def test_a_recorder_that_exits_silent_ends_the_wait_and_captures_the_stall(
