@@ -829,11 +829,12 @@ class DriverConformanceContract:
         # length unchanged from an empty start) would look identical to "value not observable" and
         # be masked. A backend that claims the value fails here instead.
         driver.tap({"id": FIELD_ID})
-        # Growth past a pre-typing read, not `> 0`: the field keeps text earlier cases left in it,
-        # so an absolute bar would pass before the character publishes.
-        before = len(field_value(driver))
+        # A change from the pre-typing value, not `> 0` or growth: the field keeps text earlier cases
+        # left in it, so an absolute bar would pass before the character publishes, and a selection
+        # one of them left active makes the typed character replace text, which shrinks the field.
+        before = field_value(driver)
         driver.type_text("a")
-        grew = _field_becomes(driver, lambda value: len(value) > before)
+        grew = _field_becomes(driver, lambda value: value != before)
         baseline = len(field_value(driver))
         if not grew and not _surfaces_field_value(harness):
             pytest.skip("backend does not surface the field value; focus effect not observable")
