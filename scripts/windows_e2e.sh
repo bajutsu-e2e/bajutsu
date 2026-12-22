@@ -80,10 +80,21 @@ install_android_sdk() {
 
 gradle() { (cd "$1" && "./gradlew$script_ext" -q "$2"); }
 
+# Keep the system's "isn't responding" dialogs off the screen, as the Linux lane does and for the same
+# reason: see `ANR_QUIET` in demos/showcase/android/Makefile.
+quiet_system_dialogs() {
+	adb shell settings put global hide_error_dialogs 1
+	adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
+	echo "hide_error_dialogs=$(adb shell settings get global hide_error_dialogs | tr -d '\r')"
+}
+
 boot_emulator() {
+	# The Linux lane's size where it fits. The whole WSL2 machine holds half of the runner's memory.
+	local memory=4096
+	[ "$native" -eq 0 ] || memory=8192
 	emulator -accel-check
 	emulator -avd e2e -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot \
-		-memory 3072 -cores 2 >"$root/emulator.log" 2>&1 &
+		-memory "$memory" -cores 2 >"$root/emulator.log" 2>&1 &
 	local started=$SECONDS
 	until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do
 		if [ $((SECONDS - started)) -gt 600 ]; then
@@ -113,6 +124,7 @@ android() {
 	boot_emulator
 	for scenario in smoke evidence; do
 		say "android $scenario"
+		quiet_system_dialogs
 		BAJUTSU_MIN_WAIT_TIMEOUT=15 bajutsu run --target showcase-compose --udid booted \
 			--backend android --config demos/showcase/showcase.config.yaml \
 			--scenario "demos/showcase/scenarios/$scenario.yaml"
