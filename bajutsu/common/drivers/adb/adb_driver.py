@@ -1715,12 +1715,14 @@ class AdbDriver(CoordinateTreeDriver):
         into view — the determinism core is untouched. Only the *coordinate* moves to the device, which
         reads the element's bounds from its own dump microseconds before injecting.
 
-        Returns False, never raising, on every *infrastructure* reason the device path cannot serve
-        this gesture: no channel, an element whose identity this read did not record, a `stale` reply
-        that re-resolving did not settle, or a channel fault. The caller then injects a coordinate
+        Returns False on every *infrastructure* reason the device path cannot serve this gesture: no
+        channel, an element whose identity this read did not record, a `stale` reply that re-resolving
+        did not settle, or a channel fault that injected nothing. The caller then injects a coordinate
         exactly as before, so a device without the endpoint is no worse off than one that never had
-        it. It does still raise `ElementNotTappable` — a real test outcome, not an infrastructure
-        fallback — when the resolved target is covered; see below.
+        it. Two outcomes still raise, as real test outcomes rather than infrastructure fallbacks:
+        `ElementNotTappable` when the resolved target is covered (see below), and `UnsupportedAction`
+        when the server's injector refused a gesture that may already have landed partway
+        (`AdbGestureRejected`).
 
         This is the resident channel's own resolution, distinct from `_resolve_frame_and_screen`'s (the
         coordinate-path fallback below): both enforce the same tappability check, since a resident
@@ -1814,6 +1816,17 @@ class AdbDriver(CoordinateTreeDriver):
                 self.invalidate_settled_cache()
                 self._arm_catchup(pre_key, mark)
                 return True
+            except AdbGestureRejected as exc:
+                # The server's `false` from an injector does not mean nothing reached the screen: a
+                # double tap's second tap, a tap's UP, a multi-step swipe, or a timed-out injection
+                # can all leave part of the gesture landed, so a coordinate injection could be a
+                # second touch. Fail the step, as the two-finger path does, rather than pass a touch
+                # the platform refused: Android has no delivery judgment to catch it afterwards.
+                self._actuations.settle(False)
+                self.invalidate_settled_cache()
+                raise base.UnsupportedAction(
+                    f"{kind} failed on the resident server: {exc}"
+                ) from exc
             except AdbResidentError as exc:
                 # A blip on the *act* call specifically — distinct from `_read_source`'s own
                 # `AdbResidentError`, which does latch the read channel off until the server is back

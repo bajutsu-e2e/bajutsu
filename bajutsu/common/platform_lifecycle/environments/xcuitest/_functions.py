@@ -32,6 +32,7 @@ from bajutsu.common.config.schema.xcuitest_config import (
 )
 from bajutsu.common.devices.version import Version
 from bajutsu.common.drivers.zorder import ZOrderResponder
+from bajutsu.common.platform_lifecycle.environments._bounded import run_bounded
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import (
     bundled_products_dir,
     bundled_runner_build_info,
@@ -755,6 +756,10 @@ def _classify_runner(
     return "bundled", None, None
 
 
+# Generous: a real build runs for minutes. Exists only to turn a hung xcodebuild into a diagnostic.
+_RUNNER_BUILD_TIMEOUT_SECONDS = 60 * 60
+
+
 def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
     """Run `driver.runner.build` from *build_cwd*, if the worker's command policy lets it (BE-0492).
 
@@ -775,7 +780,12 @@ def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
             f"xcuitest build command is not valid shell syntax: {build!r} ({exc})"
         ) from exc
     try:
-        subprocess.run(argv, cwd=build_cwd, check=True)
+        run_bounded(argv, cwd=build_cwd, timeout=_RUNNER_BUILD_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired as exc:
+        gate.record(RUNNER_BUILD_FIELD, build, exit_code=None, cwd=build_cwd)
+        raise simctl.DeviceError(
+            f"xcuitest build command timed out after {exc.timeout:g}s: {build}"
+        ) from exc
     except subprocess.CalledProcessError as exc:
         gate.record(RUNNER_BUILD_FIELD, build, exit_code=exc.returncode, cwd=build_cwd)
         raise simctl.DeviceError(f"xcuitest build command failed: {build}") from exc
@@ -1120,6 +1130,28 @@ def _runner_process_env(environ: Mapping[str, str]) -> dict[str, str]:
     return forwarded
 
 
+# A fixed prefix so the stale sweep can tell a leaked patched copy from a real `.xctestrun`.
+_PATCHED_XCTESTRUN_PREFIX = "bajutsu-patched-"
+# Far longer than any run, so a sweep never removes a copy a concurrent run is still using.
+_PATCHED_XCTESTRUN_MAX_AGE_S = 24 * 60 * 60
+
+
+def _sweep_stale_patched_xctestruns(directory: Path) -> None:
+    """Delete patched `.xctestrun` copies left by a hard-killed run, past their max age.
+
+    Teardown unlinks the copy in a `finally`, which SIGKILL or an OOM kill skips; each leaked file
+    also holds that run's forwarded environment values. Best effort: a file that vanishes or cannot
+    be removed is skipped.
+    """
+    cutoff = time.time() - _PATCHED_XCTESTRUN_MAX_AGE_S
+    for stale in directory.glob(f"{_PATCHED_XCTESTRUN_PREFIX}*.xctestrun"):
+        try:
+            if stale.stat().st_mtime < cutoff:
+                stale.unlink(missing_ok=True)
+        except OSError:
+            continue
+
+
 def _patch_xctestrun_env(runner_path: Path, forwarded: Mapping[str, str]) -> Path:
     """Write a copy of the .xctestrun with *forwarded* merged into each target's env.
 
@@ -1137,7 +1169,10 @@ def _patch_xctestrun_env(runner_path: Path, forwarded: Mapping[str, str]) -> Pat
         target["TestingEnvironmentVariables"] = env_vars
     # `__TESTROOT__` in the plist resolves relative to the .xctestrun's own directory, so the
     # patched copy must sit beside the original (next to the built products) to still find them.
-    fd, path = tempfile.mkstemp(suffix=".xctestrun", dir=str(runner_path.parent))
+    _sweep_stale_patched_xctestruns(runner_path.parent)
+    fd, path = tempfile.mkstemp(
+        prefix=_PATCHED_XCTESTRUN_PREFIX, suffix=".xctestrun", dir=str(runner_path.parent)
+    )
     with os.fdopen(fd, "wb") as f:
         plistlib.dump(plist, f)
     return Path(path)

@@ -11,6 +11,7 @@ variables.
 
 from __future__ import annotations
 
+import html
 import os
 import re
 import shutil
@@ -140,7 +141,12 @@ def _cell(text: str) -> str:
 
 def _section(scenario: pe.ScenarioView, media: Media, zip_url: str) -> list[str]:
     icon = "✅" if scenario.ok else "❌"
-    out = ["", f"## {icon} {pe.code(' '.join(scenario.name.split()), 200)}"]
+    name = " ".join(scenario.name.split())
+    name = name if len(name) <= 200 else name[:200] + "…"
+    # HTML, not a heading, so the section folds; Markdown is not read inside `<summary>`, hence the
+    # escape. A failed scenario starts open.
+    tag = "<details>" if scenario.ok else "<details open>"
+    out = ["", tag, f"<summary>{icon} <code>{html.escape(name)}</code></summary>"]
     if not scenario.ok:
         out += ["", *pe.failure_reason(scenario)]
     for file in media.attached:
@@ -152,7 +158,7 @@ def _section(scenario: pe.ScenarioView, media: Media, zip_url: str) -> list[str]
             "",
             f"**{file.label}** is not attached. It is {pe.code(file.where, 300)} in {home}.",
         ]
-    return out
+    return [*out, "", "</details>"]
 
 
 def render(
@@ -178,12 +184,21 @@ def render(
             f"| {_cell(s.name)} | {'✅ passed' if s.ok else '❌ failed'} | {len(s.steps)} |"
             for _, s in scenarios
         ]
+    body = "\n".join(lines)
+    truncated = len(body) > MAX_BODY_CHARS
+    body = body[:MAX_BODY_CHARS]
+    # A section goes in whole or not at all: cutting inside one leaves its fold open over the
+    # notice, and app text in a failure reason makes the tags unsafe to search for afterwards.
     for (_, scenario), item in zip(scenarios, media, strict=True):
-        if not scenario.ok or item.attached or item.omitted:
-            lines += _section(scenario, item, doc.zip_url)
-    body = "\n".join(lines).rstrip() + "\n"
-    if len(body) > MAX_BODY_CHARS:
-        body = body[:MAX_BODY_CHARS].rstrip() + "\n\n…document truncated.\n"
+        if truncated or (scenario.ok and not item.attached and not item.omitted):
+            continue
+        longer = "\n".join([body, *_section(scenario, item, doc.zip_url)])
+        truncated = len(longer) > MAX_BODY_CHARS
+        if not truncated:
+            body = longer
+    body = body.rstrip() + "\n"
+    if truncated:
+        body += "\n…document truncated.\n"
     return body
 
 

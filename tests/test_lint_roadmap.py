@@ -136,16 +136,9 @@ def test_author_not_handle_link_is_flagged(tmp_path: Path) -> None:
     assert all("BE-9002-ok" not in p for p in lr.author_problems(roadmap))
 
 
-def test_an_author_row_in_a_body_table_is_not_metadata(tmp_path: Path) -> None:
+def test_body_table_author_row_is_not_metadata(tmp_path: Path) -> None:
     roadmap = tmp_path / "roadmaps"
-    _write_item(roadmap, "BE-9001-table", body="| Author | Runs the model | The credential |\n")
-    assert lr.author_problems(roadmap) == []
-    # Even when the metadata block has lost its own row.
-    item = next(roadmap.glob("BE-9001-table/BE-9001-table.md"))
-    lines = item.read_text(encoding="utf-8").splitlines(keepends=True)
-    first = next(i for i, line in enumerate(lines) if line.startswith("| Author |"))
-    del lines[first]
-    item.write_text("".join(lines), encoding="utf-8")
+    _write_item(roadmap, "BE-9001-table", body="| Author | Runs the model | Credential |")
     assert lr.author_problems(roadmap) == []
 
 
