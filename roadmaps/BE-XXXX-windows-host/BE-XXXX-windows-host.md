@@ -62,6 +62,10 @@ device. Windows has no process groups. When a `bajutsu mcp` run times out, `task
 it, including its process tree. Bajutsu reads the output of `adb`, Git, and the
 `claude` CLI as UTF-8, whatever the code page.
 
+The interrupt over `adb` skips a recorder that is already finalizing. The recorder on Android handles
+one stop signal. A second one ends it at once, which left an unplayable file on a slow device. The
+WSL2 prototype hit that race. Linux and macOS had it too.
+
 ### Unit 3: refuse what needs WSL2
 
 One module, `bajutsu/common/native_windows.py`, owns the platform check and the message. `serve` and

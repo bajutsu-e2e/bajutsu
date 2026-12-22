@@ -386,13 +386,21 @@ def screenrecord_pids_cmd(serial: str) -> list[str]:
 def interrupt_pids_cmd(serial: str, pids: Iterable[str]) -> list[str]:
     """Send SIGINT to device-side `pids` — stops a `screenrecord` so it finalizes its mp4.
 
-    `screenrecord` treats SIGINT as "stop and finalize", and a repeat is harmless, so this is safe to
-    send to a recorder the local client's own SIGINT already reached. `|| true` keeps a pid that has
-    already exited (`kill` exits 1) from raising in the `RunFn`. Each pid is quoted: the values come
-    from device output, and an unquoted metacharacter would run as extra shell.
+    `screenrecord` handles one stop signal and then restores the default action, so a second one kills
+    it before it writes the `moov` atom. Ending the local client already sends it a SIGHUP, and a slow
+    device is still finalizing when this arrives. So a pid is skipped once it no longer catches
+    SIGINT: signal 2 is bit 1 of the last hex digit of `SigCgt`. An unreadable status still sends.
+    `|| true` keeps a pid that has already exited (`kill` exits 1) from raising in the `RunFn`. Each
+    pid is quoted: the values come from device output, and an unquoted metacharacter would run as
+    extra shell.
     """
     quoted = " ".join(shlex.quote(pid) for pid in pids)
-    return _adb(serial, "shell", f"kill -INT {quoted} 2>/dev/null || true")
+    script = (
+        f"for p in {quoted}; do "
+        'case "$(grep SigCgt "/proc/$p/status" 2>/dev/null)" in '
+        '*[014589cd]) ;; *) kill -INT "$p" 2>/dev/null ;; esac; done; true'
+    )
+    return _adb(serial, "shell", script)
 
 
 def file_size_cmd(serial: str, device_path: str) -> list[str]:
