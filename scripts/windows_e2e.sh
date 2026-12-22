@@ -97,6 +97,7 @@ quiet_system_dialogs() {
 report_device_load() {
 	say "device load"
 	adb shell cat /proc/loadavg || true
+	adb shell dumpsys cpuinfo | head -14 || true
 	adb logcat -d -b system,main | grep -A 24 ' ANR in ' | cut -c1-200 | head -120 || true
 }
 
@@ -134,6 +135,8 @@ android() {
 	gradle demos/showcase/android :compose:assembleA11yDebug
 	gradle BajutsuAndroidUIAutomatorServer :server:assembleDebug
 	gradle BajutsuAndroidUIAutomatorServer :server:assembleDebugAndroidTest
+	# The idle Gradle daemons would keep gigabytes that the emulator needs.
+	gradle demos/showcase/android --stop
 	say "emulator"
 	boot_emulator
 	for scenario in smoke evidence; do
