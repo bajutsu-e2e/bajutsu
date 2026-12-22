@@ -41,6 +41,7 @@ from bajutsu.common.capability.command_policy import (
     command_requirement,
     named_requirement,
 )
+from bajutsu.common.capability.secret_scope import UNBOUND_SECRETS_KEY, unbound_notices
 from bajutsu.common.capability.settings_support import (
     Route,
     route_for,
@@ -195,6 +196,7 @@ def report_notices(provenance: Mapping[str, object] | None) -> list[str]:
             "another run of it may land elsewhere"
         )
     notices += command_notices(provenance.get(COMMAND_EXECUTIONS_KEY))
+    notices += unbound_notices(provenance.get(UNBOUND_SECRETS_KEY))
     return notices
 
 

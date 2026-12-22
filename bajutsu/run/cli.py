@@ -768,7 +768,7 @@ def _resolve_secrets(
 
 def _scoped_secrets(
     effs: Collection[Effective], source: str, worker: WorkerCapability
-) -> tuple[dict[str, str], list[str]]:
+) -> tuple[dict[str, str], list[str], list[dict[str, str]]]:
     """`_resolve_secrets` under the secret scope of a config from *source* on this worker.
 
     A config from a source this worker does not trust with its own environment names only the
@@ -778,9 +778,13 @@ def _scoped_secrets(
     """
     execution = worker.command_execution
     declared = [n for eff in effs for n in eff.secrets]
-    if withheld := secret_scope.withheld_names(declared, source, execution):
-        typer.echo(f"note: secrets left unbound: {secret_scope.refusal(withheld, source)}")
-    return _resolve_secrets(effs, secret_scope.config_named_env(source, execution))
+    records = secret_scope.unbound_records(
+        secret_scope.withheld_names(declared, source, execution), source
+    )
+    for notice in secret_scope.unbound_notices(records):
+        typer.echo(f"note: {notice}")
+    bindings, values = _resolve_secrets(effs, secret_scope.config_named_env(source, execution))
+    return bindings, values, records
 
 
 def _ref_root(eff: Effective, scenario: Sequence[str], files: Sequence[Path]) -> Path:
@@ -2749,6 +2753,8 @@ class _RunPlan:
     # The worker's command policy for this run's config, and the record of every governed command
     # it met (BE-0492); `manifest.json` carries the record as `commandExecutions`.
     command_gate: CommandGate
+    # The declared secret names the worker's policy left unbound (`manifest.json` `unboundSecrets`).
+    unbound_secrets: list[dict[str, str]]
     # The run's hook phases (BE-0491): `beforeRun` before the first scenario, `afterRun` after the
     # last, and the outputs a scenario's `${hooks.<name>.<key>}` token reads. None when no target
     # declares a hook command, so a run without them does no hook work at all.
@@ -3008,6 +3014,7 @@ def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str
                 config_source=plan.config_source,
                 label=plan.label,
                 gate=plan.command_gate,
+                unbound_secrets=plan.unbound_secrets,
                 hooks=plan.hooks,
                 pattern_counter=plan.pattern_counter,
                 target_effs={name: setup.eff for name, setup in plan.targets.items()},
@@ -3055,6 +3062,8 @@ class _UnstartedRun:
     label: str
     # None for a run that stopped before the config's commands were governed (an empty rerun).
     gate: CommandGate | None
+    # The declared secret names the secret scope left unbound, recorded even when the run fails early.
+    unbound_secrets: list[dict[str, str]] = field(default_factory=list)
     # The run's hook session, so a run that failed in `beforeRun` still renders the hook block and
     # the link to the log its command wrote (BE-0491).
     hooks: HookSession | None = None
@@ -3097,6 +3106,7 @@ def _fail_before_scenarios(run: _UnstartedRun, message: str, *, exit_code: int =
         worker_failures=dict.fromkeys(range(len(run.scenarios)), message),
         config_source=run.config_source,
         command_executions=run.gate.records if run.gate is not None else None,
+        unbound_secrets=run.unbound_secrets,
         label=run.label or None,
         pattern_counter=run.pattern_counter,
         patterns=patterns,
@@ -3196,6 +3206,7 @@ def _dispatch_single(
             config_source=plan.config_source,
             identity=plan.identity,
             command_executions=plan.command_gate.records,
+            unbound_secrets=plan.unbound_secrets,
             label=plan.label or None,
             golden_context=plan.golden_context,
             lease_udid_spec=plan.udid_spec,
@@ -3295,6 +3306,7 @@ def _dispatch_matrix(
         config_source=plan.config_source,
         identity=plan.identity,
         command_executions=plan.command_gate.records,
+        unbound_secrets=plan.unbound_secrets,
         cancelled=plan.cancelled,
         worker_failures=plan.worker_failures,
         hooks=plan.hooks,
@@ -3400,6 +3412,7 @@ def _dispatch_runs(
         config_source=plan.config_source,
         identity=plan.identity,
         command_executions=plan.command_gate.records,
+        unbound_secrets=plan.unbound_secrets,
         label=plan.label or None,
         worker_failures=plan.worker_failures,
         hooks=plan.hooks,
@@ -4260,7 +4273,9 @@ def run_body(
     _reject_two_grid_targets(scenarios, target_effs, target_name)
     # Every declared target's own `secrets` names, not only the primary's — a `${secrets.X}` a step
     # routed elsewhere uses may be declared only on that target's own config (BE-0428).
-    secret_bindings, secret_values = _scoped_secrets(target_effs.values(), config_origin, worker)
+    secret_bindings, secret_values, unbound_secrets = _scoped_secrets(
+        target_effs.values(), config_origin, worker
+    )
     # Before any build: the worker's command policy decides whether the config's builds, server, and
     # runner build run here (BE-0492).
     gate = _install_command_gate_or_exit(
@@ -4293,6 +4308,7 @@ def run_body(
                 config_source=config_source,
                 label=label,
                 gate=gate,
+                unbound_secrets=unbound_secrets,
                 target_effs=effs,
                 # No matrix was planned before the refusal, so nothing can be called unformed:
                 # `self.not_found` is all this run knows.
@@ -4466,6 +4482,7 @@ def run_body(
                 label=label,
                 evidence_store=evidence_store,
                 command_gate=gate,
+                unbound_secrets=unbound_secrets,
                 hooks=hook_session,
                 conditions=conditions,
                 score=score,
