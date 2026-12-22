@@ -7,6 +7,7 @@ local listener shows what the run actually sent. The fake backend stands in for 
 
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -99,6 +100,11 @@ def test_a_config_from_another_source_does_not_read_the_workers_own_variable(
     assert "note: secrets left unbound: WORKER_OWN: " in output and f"the {source} source" in output
     # The request still went out, with the token unbound as for any name absent from the environment.
     assert seen and not _sent(seen, _WORKER_VALUE)
+    # The stored run keeps the same fact, names only: no value, nothing about the worker's env.
+    [manifest] = (tmp_path / "runs").glob("*/manifest.json")
+    provenance = json.loads(manifest.read_text(encoding="utf-8"))["provenance"]
+    assert provenance["unboundSecrets"] == [{"name": "WORKER_OWN", "source": source}]
+    assert _WORKER_VALUE not in manifest.read_text(encoding="utf-8")
 
 
 def test_a_config_from_another_source_reads_the_jobs_own_secret(
@@ -110,6 +116,8 @@ def test_a_config_from_another_source_reads_the_jobs_own_secret(
     code, output = _run(tmp_path, base, "APP_PASSWORD", "uploaded")
     assert code == 0, output
     assert "left unbound" not in output
+    [manifest] = (tmp_path / "runs").glob("*/manifest.json")
+    assert "unboundSecrets" not in json.loads(manifest.read_text(encoding="utf-8"))["provenance"]
     assert _sent(seen, _JOB_VALUE)
 
 

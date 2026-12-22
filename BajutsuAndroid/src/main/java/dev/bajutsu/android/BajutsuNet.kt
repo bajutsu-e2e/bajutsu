@@ -10,9 +10,15 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
+import okio.ForwardingSource
+import okio.Source
+import okio.buffer
 import org.json.JSONObject
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * In-app network observation for bajutsu on Android — the OkHttp peer of BajutsuKit's `URLProtocol`.
@@ -22,8 +28,10 @@ import java.io.IOException
  * `BAJUTSU_COLLECTOR` intent extra. Unlike iOS's `URLProtocol` — which swizzles into every
  * `URLSession` transparently — Android has no single OS-level HTTP hook that reaches every client, so
  * the app under test adds one line, `.addInterceptor(BajutsuNet.interceptor())`, to its
- * `OkHttpClient.Builder`. The interceptor reports each completed exchange to the collector, where a
- * step's `request` assertion checks it. The JSON it POSTs mirrors bajutsu's `NetworkExchange`
+ * `OkHttpClient.Builder`. The interceptor reports each exchange whose response body the app reads or
+ * closes to the collector, where a step's `request` assertion checks it. It copies that body as the
+ * app reads it rather than ahead of it, so observing never delays the response; a body left open with
+ * less than [BODY_COPY_LIMIT] read is never reported. The JSON it POSTs mirrors bajutsu's `NetworkExchange`
  * (`bajutsu/network.py`) field-for-field, so the collector and the assertion pipeline need no change.
  *
  * **Test/debug only.** It captures headers and bodies. Reporting is inert until [configure] finds
@@ -44,8 +52,13 @@ object BajutsuNet {
 
     private const val TAG = "BajutsuNet"
 
-    // Bound the response body copy so a large download is never buffered whole just to report it.
-    private const val BODY_PEEK_LIMIT = 64L * 1024
+    private const val SWITCHING_PROTOCOLS = 101
+    private const val NO_CONTENT = 204
+    private const val NOT_MODIFIED = 304
+    private val BODILESS_STATUSES = setOf(SWITCHING_PROTOCOLS, NO_CONTENT, NOT_MODIFIED)
+
+    // Bound each body copy so a large transfer is never buffered whole just to report it.
+    private const val BODY_COPY_LIMIT = 64L * 1024
 
     private val JSON = "application/json".toMediaType()
 
@@ -70,10 +83,10 @@ object BajutsuNet {
     fun interceptor(): Interceptor =
         Interceptor { chain ->
             val cfg = config
-            if (cfg == null) chain.proceed(chain.request()) else observe(chain, cfg)
+            if (cfg == null) chain.proceed(chain.request()) else exchange(chain, cfg)
         }
 
-    private fun observe(
+    private fun exchange(
         chain: Interceptor.Chain,
         cfg: CollectorConfig,
     ): Response {
@@ -91,31 +104,110 @@ object BajutsuNet {
                     .onFailure { Log.w(TAG, "failed to report failed exchange to the collector", it) }
                 throw e
             }
-        // report() reads the response body (peekBody) and builds JSON — real I/O that can throw (a
-        // truncated body, a JSONException). An interceptor that throws fails the app's own call even
-        // though the network response was fine, so a report failure must never escape this function.
-        runCatching { report(cfg, request, response, System.currentTimeMillis() - startedAt) }
-            .onFailure { Log.w(TAG, "failed to report exchange to the collector", it) }
-        return response
+        return observe(cfg, request, response, System.currentTimeMillis() - startedAt)
     }
 
-    private fun report(
+    // Never reads the body itself: waiting here for bytes (as `peekBody` does) would withhold the
+    // response from the app until a streaming or long-poll endpoint had sent enough of them.
+    private fun observe(
         cfg: CollectorConfig,
         request: Request,
         response: Response,
         durationMs: Long,
-    ) {
+    ): Response {
+        // The request side is copied now, not when the response body ends: by then the app may have
+        // released what its request body reads from, such as an upload's temp file.
         val payload =
-            basePayload(request, durationMs)
+            runCatching { basePayload(request, durationMs) }
+                .onFailure { Log.w(TAG, "failed to report exchange to the collector", it) }
+                .getOrNull()
+                ?: return response
+        val body = response.body
+        if (body == null || !hasCopyableBody(request, response, body)) {
+            report(cfg, payload, response, null)
+            return response
+        }
+        val copying =
+            CopyingSource(body.source()) { copy ->
+                report(cfg, payload, response, copy.takeIf { it.size > 0 }?.let { decodedText(body, it) })
+            }
+        return response
+            .newBuilder()
+            .body(copying.buffer().asResponseBody(body.contentType(), body.contentLength()))
+            .build()
+    }
+
+    // False where the app may never read the body (so waiting for it would lose the exchange), or
+    // where the stream has no end to wait for. A 101's body also belongs to the upgraded protocol.
+    private fun hasCopyableBody(
+        request: Request,
+        response: Response,
+        body: ResponseBody,
+    ): Boolean {
+        val type = body.contentType()
+        val isEventStream = type?.type == "text" && type.subtype == "event-stream"
+        return !isEventStream &&
+            request.method != "HEAD" &&
+            response.code !in BODILESS_STATUSES &&
+            body.contentLength() != 0L
+    }
+
+    /**
+     * Passes the response body through to the app, keeping the first [BODY_COPY_LIMIT] bytes it reads.
+     *
+     * [onDone] runs once, at whichever comes first: the end of the stream, a full copy, a read
+     * failure, or `close()`.
+     */
+    private class CopyingSource(
+        delegate: Source,
+        private val onDone: (Buffer) -> Unit,
+    ) : ForwardingSource(delegate) {
+        private val copy = Buffer()
+        private val done = AtomicBoolean(false)
+
+        override fun read(
+            sink: Buffer,
+            byteCount: Long,
+        ): Long {
+            val read =
+                try {
+                    super.read(sink, byteCount)
+                } catch (e: IOException) {
+                    finish()
+                    throw e
+                }
+            if (read > 0 && !done.get()) {
+                sink.copyTo(copy, sink.size - read, minOf(read, BODY_COPY_LIMIT - copy.size))
+            }
+            if (read == -1L || copy.size >= BODY_COPY_LIMIT) finish()
+            return read
+        }
+
+        override fun close() {
+            finish()
+            super.close()
+        }
+
+        private fun finish() {
+            if (done.compareAndSet(false, true)) onDone(copy)
+        }
+    }
+
+    // Runs inside the app's own call or body read, so a failure here (a JSONException, say) must
+    // never escape: it would fail a request whose network response was fine.
+    private fun report(
+        cfg: CollectorConfig,
+        payload: JSONObject,
+        response: Response,
+        responseBody: String?,
+    ) {
+        runCatching {
+            payload
                 .put("status", response.code)
                 .put("responseHeaders", headersJson(response.headers))
-        // peekBody clones up to the limit without consuming the stream the caller still reads.
-        response
-            .peekBody(BODY_PEEK_LIMIT)
-            .string()
-            .takeIf { it.isNotEmpty() }
-            ?.let { payload.put("responseBody", it) }
-        post(cfg, payload)
+            responseBody?.let { payload.put("responseBody", it) }
+            post(cfg, payload)
+        }.onFailure { Log.w(TAG, "failed to report exchange to the collector", it) }
     }
 
     private fun reportFailure(
@@ -184,23 +276,29 @@ object BajutsuNet {
         )
     }
 
-    private fun headersJson(headers: Headers): JSONObject {
-        val obj = JSONObject()
-        for (i in 0 until headers.size) obj.put(headers.name(i), headers.value(i))
-        return obj
-    }
-
     private fun requestBody(request: Request): String? {
         val body = request.body ?: return null
         // A one-shot or duplex body can be written only once (by the network call itself), so copying
         // it here would corrupt the request; skip those rather than break the app under test.
         if (body.isOneShot() || body.isDuplex()) return null
-        // Bound like the response body (BODY_PEEK_LIMIT): an unknown or large body is skipped rather
+        // Bound like the response body (BODY_COPY_LIMIT): an unknown or large body is skipped rather
         // than fully materialized into memory just to report it.
         val length = body.contentLength()
-        if (length < 0 || length > BODY_PEEK_LIMIT) return null
+        if (length < 0 || length > BODY_COPY_LIMIT) return null
         return runCatching {
             Buffer().also { body.writeTo(it) }.readUtf8().takeIf { it.isNotEmpty() }
         }.getOrNull()
     }
 }
+
+internal fun headersJson(headers: Headers): JSONObject {
+    val obj = JSONObject()
+    for (i in 0 until headers.size) obj.put(headers.name(i), headers.value(i))
+    return obj
+}
+
+// Decoded by OkHttp, so the charset and BOM rules match what the app's own `string()` applies.
+internal fun decodedText(
+    body: ResponseBody,
+    copy: Buffer,
+): String? = runCatching { copy.asResponseBody(body.contentType(), copy.size).string() }.getOrNull()
