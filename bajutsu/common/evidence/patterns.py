@@ -233,6 +233,7 @@ RUN_DOCUMENT = Scope(
             "targets",
             "target_devices",
             "toolSource",
+            "unboundSecrets",
         }
     ),
     root=frozenset({"label", "target"}),
