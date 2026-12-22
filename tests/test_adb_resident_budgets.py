@@ -83,9 +83,12 @@ def test_every_dump_runs_under_a_bound_of_its_own() -> None:
     # past, and a dump outside `settled` waits under whatever bound `Configurator` last held.
     calls = re.findall(r"dumpHierarchy\(device[,)]", _CODE)
     assert len(calls) == 2, calls  # `settledDump` and `settledActBounds`
-    settled = _CODE[
-        _CODE.index("private fun <T> settled") : _CODE.index("internal fun settledDump")
-    ]
+    opened = _CODE.index("private fun <T> settled")
+    closed = _CODE.index("internal fun settledDump")
+    # `_SOURCE` concatenates the package's files by name, so the slice is the `settled` body only
+    # while both anchors keep this order. Inverted, it is empty and the count below compares zeroes.
+    assert opened < closed, "settledDump no longer follows settled in the concatenated source"
+    settled = _CODE[opened:closed]
     assert settled.count("budget.capDumpWaits()") == settled.count("read()")
 
 
