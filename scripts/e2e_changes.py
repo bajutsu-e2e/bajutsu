@@ -16,7 +16,7 @@ split into two testable pieces:
   ``bajutsu/common/runner/…`` commit on main would then trip the filter and burn the metered jobs on, say,
   a roadmap-only PR. The merge-base diff yields only what the PR itself changed.
 
-- ``is_relevant`` is keyed by lane. Every lane shares ``_RUN_PATH`` — the run / codegen / record
+- ``is_relevant`` is keyed by lane. Every lane shares ``_RUN_PATH`` — the run / codegen
   surface each backend exercises — and adds its own driver, app, scenarios, conformance harness, and
   workflow file. BE-0333 inverts the default for ``bajutsu/``: the shared core sweeps the *whole*
   package and carves out only what is explicitly classified out — the periphery no lane exercises
@@ -36,6 +36,14 @@ Invoked by each workflow with ``BASE_SHA`` / ``HEAD_SHA`` in the environment and
 the lane (``ios`` — the default — / ``android`` / ``web``); it writes ``relevant=true|false`` to
 ``GITHUB_OUTPUT``. An empty ``BASE_SHA`` (a manual ``workflow_dispatch`` with no PR context) always
 counts as relevant.
+
+The iOS gate is also tiered, because hosted macOS slots are what CI runs short of. The ``tier``
+output is ``full`` (every gate job), ``core`` (``build`` and ``run`` only) or ``post-merge``. A pull
+request that reaches the iOS-specific surface (``_IOS_SPECIFIC_SHARED`` plus the lane's own
+fragment) is ``full``; one relevant only through shared code is ``core``, and the jobs it leaves out
+run after the merge. ``E2E_EVENT`` names the triggering event: ``merge_group`` is always ``full``,
+and ``push`` (to ``main``) is ``post-merge``, which runs every gate job except ``run``, unnarrowed.
+The other lanes always report ``full`` and read it nowhere.
 
 BE-0561 splits the iOS and Android lanes into a gate workflow (``<lane>-e2e.yml``) and a signal
 workflow (``<lane>-e2e-signals.yml``). ``E2E_TIER`` names the tier the ``changes`` job decides for:
@@ -88,7 +96,7 @@ import subprocess
 from collections.abc import Iterable
 from pathlib import Path
 
-# The run / codegen / record surface every backend's E2E exercises — identical across the iOS,
+# The run / codegen surface every backend's E2E exercises — identical across the iOS,
 # Android, and web lanes, so it lives here once. BE-0333 inverts the default for `bajutsu/`: rather
 # than a hand-kept positive list of the modules the run path imports — which silently under-fired the
 # day a listed module became a package (`config`, BE-0252; `platform_lifecycle`) or a new run-path
@@ -110,10 +118,15 @@ from pathlib import Path
 # - `_LANE_CLAIMED` — per-backend leaves the shared core must NOT fire on every lane, each re-added
 #   by the lane fragment(s) whose backend imports it (the four driver leaves, the four lifecycle
 #   `Environment` leaves, the serve backend + templates the web dogfood drives, the provisioner, the
-#   resident-channel Python side, and the `record` CLI command the Android lane does not run).
+#   resident-channel Python side, the `record` feature no iOS job executes, and the Playwright and
+#   UI Automator code generators).
 #   Sweeping these into the shared core would fire, e.g., the macOS jobs on an adb-only change no
 #   XCUITest backend imports — the regression PR #1405 fixed.
 _PERIPHERY_EXCLUSIONS: tuple[tuple[str, str], ...] = (
+    (
+        "bajutsu/scenario_author_skill/",
+        "the skill bundle `bajutsu skill install` copies into a project; no lane runs that command",
+    ),
     (
         "bajutsu/common/ai/",
         "the AI provider adapters — no run / codegen / record path imports them for a run's verdict",
@@ -233,7 +246,14 @@ _LANE_CLAIMED: tuple[str, ...] = (
     "bajutsu/common/backend_cli/adb_resident/",
     "bajutsu/serve/",
     "bajutsu/templates/",
-    "bajutsu/record/cli.py",
+    # No iOS job runs `bajutsu record` or anything that calls into the package. The CLI imports it
+    # when it registers its commands, which the fast gate's imports already cover.
+    "bajutsu/record/",
+    # `codegen/emit.py` imports these two, but the iOS codegen job emits XCUITest only, so nothing
+    # in them executes there.
+    "bajutsu/codegen/playwright.py",
+    "bajutsu/codegen/_playwright_dict_match.py",
+    "bajutsu/codegen/uiautomator.py",
 )
 
 
@@ -276,10 +296,10 @@ _RUN_PATH = (
 )
 
 # Each lane re-adds the per-backend leaves `_LANE_CLAIMED` carved out of the shared sweep — only the
-# driver module(s), lifecycle environment(s), and (for iOS / web) the `record` CLI command its own
-# backend imports — plus the non-`bajutsu/` surface it owns: its showcase apps, scenarios, conformance
+# driver module(s), lifecycle environment(s), code generator, and `record` modules it needs — plus the non-`bajutsu/` surface it owns: its showcase apps, scenarios, conformance
 # harness module, and workflow file. `bajutsu codegen` is on the shared sweep now (every lane relays
-# it), so no lane names it; `record` is claimed here because the Android lane does not run it.
+# it), so no lane names it. `record` is claimed by the web lane, whose serve dogfood reaches it, and
+# by Android without the `record` command it does not run.
 #
 # The per-backend leaves default to over-firing: anything the shared sweep does not carve out —
 # including a newly added driver or environment module — fires all three, and a lane fragment only
@@ -292,7 +312,6 @@ _LANE_PATHS: dict[str, str] = {
         # bundled runner) — the iOS half of the `platform_lifecycle/` carve-out above.
         r"|bajutsu/common/platform_lifecycle/environments/xcuitest/"
         r"|bajutsu/common/platform_lifecycle/environments/xcuitest_live\.py$"
-        r"|bajutsu/record/cli\.py$"
         r"|tests/test_driver_conformance_ondevice\.py$"
         r"|tests/test_fault_injection_ondevice\.py$"
         # The pool-isolation assertion the lane's two-device job gates on (BE-0298). Claimed per lane
@@ -348,6 +367,8 @@ _LANE_PATHS: dict[str, str] = {
         # The Android lifecycle environment (boot, install, the BE-0236 provision profile) — the
         # Android half of the `platform_lifecycle/` carve-out.
         r"|bajutsu/common/platform_lifecycle/environments/android/"
+        r"|bajutsu/codegen/uiautomator\.py$"
+        r"|bajutsu/record/(?!cli\.py$)"
         r"|demos/showcase/android/"
         r"|demos/showcase/scenarios/"
         r"|demos/showcase/showcase\.config\.yaml$"
@@ -385,7 +406,8 @@ _LANE_PATHS: dict[str, str] = {
         # real. Web-only: no other lane invokes it, and the lanes never run `scripts/install.sh`,
         # its other caller.
         r"|bajutsu/common/provisioning/provision/"
-        r"|bajutsu/record/cli\.py$"
+        r"|bajutsu/codegen/(?:playwright|_playwright_dict_match)\.py$"
+        r"|bajutsu/record/"
         # The serve-UI dogfood (BE-0058) drives the served SPA, so the serve backend and its templates
         # are web-CI-relevant whenever they change, not only when the harness itself does.
         r"|bajutsu/serve/"
@@ -402,10 +424,26 @@ _LANE_PATHS: dict[str, str] = {
     ),
 }
 
+# The part of the shared core that is nevertheless iOS-specific: a change here runs the whole iOS
+# gate on the pull request, as a change to the lane's own fragment does.
+_IOS_SPECIFIC_SHARED = (
+    r"|bajutsu/codegen/xcuitest\.py$"
+    r"|bajutsu/common/backend_cli/simctl/"
+    r"|bajutsu/common/platform_lifecycle/environments/ios\.py$"
+    r"|bajutsu/common/platform_lifecycle/environments/_bundled_runner\.py$"
+    r"|bajutsu/common/platform_lifecycle/environments/_bounded\.py$"
+    r"|bajutsu/common/platform_lifecycle/environments/device_runner/"
+    # The on-device conformance and fault-injection harnesses.
+    r"|tests/driver_conformance\.py$"
+    r"|tests/fault_injection\.py$"
+    # The tiering itself, so it never ships without the jobs it decides about having run.
+    r"|scripts/e2e_changes\.py$"
+)
+
 # A Markdown file outside `bajutsu/` is documentation: no lane builds, installs, or runs it, so it
 # fires nothing even where a directory prefix (`demos/`, `BajutsuKit/`, `BajutsuAndroid/`) claims
-# the folder it sits in. `bajutsu/` is the exception because the package ships Markdown as data
-# (the scenario-author skill bundle), which a run reads.
+# the folder it sits in. `bajutsu/` is the exception because the package ships Markdown as data, so
+# the lists above classify it like code.
 _PROSE_PREFIX = r"(?!(?!bajutsu/).*\.md$)"
 
 # The parallel-run surface the concurrent-device `pool` job guards (BE-0298) — narrower than any
@@ -477,6 +515,18 @@ _LANE_RE: dict[tuple[str, str], re.Pattern[str]] = {
 }
 
 DEFAULT_LANE = "ios"
+
+FULL_TIER = "full"
+CORE_TIER = "core"
+POST_MERGE_TIER = "post-merge"
+
+_IOS_FULL_RE = re.compile(
+    r"^"
+    + _PROSE_PREFIX
+    + r"(?:"
+    + (_IOS_SPECIFIC_SHARED + _LANE_PATHS["ios"]).removeprefix("|")
+    + r")"
+)
 
 # The workflow files each lane's jobs live in, gate first (BE-0561).
 _LANE_WORKFLOWS: dict[str, tuple[str, ...]] = {
@@ -592,6 +642,21 @@ def touches_pool(paths: Iterable[str], lane: str = DEFAULT_LANE, tier: str = GAT
     """
     paths = list(paths)
     return is_relevant(paths, lane, tier) and any(_POOL_RE.match(path) for path in paths)
+
+
+def gate_job_tier(paths: Iterable[str], lane: str = DEFAULT_LANE, event: str = "") -> str:
+    """Which of a relevant change's gate jobs run: ``full``, ``core``, or ``post-merge``.
+
+    Only the iOS lane is tiered. ``merge_group`` is ``full``, being the last run before ``main``; a
+    scenario-only change is still narrowed within it.
+    """
+    if lane != DEFAULT_LANE:
+        return FULL_TIER
+    if event == "push":
+        return POST_MERGE_TIER
+    if event == "merge_group" or any(_IOS_FULL_RE.match(path) for path in paths):
+        return FULL_TIER
+    return CORE_TIER
 
 
 def classify_change(paths: Iterable[str], lane: str = DEFAULT_LANE, tier: str = GATE_TIER) -> str:
@@ -930,13 +995,16 @@ def _write_outputs(lines: list[str]) -> None:
             fh.write("\n".join(lines) + "\n")
 
 
-def _emit(relevant: bool, shared: bool, affected: list[str], pool: bool) -> None:
+def _emit(
+    relevant: bool, shared: bool, affected: list[str], pool: bool, tier: str = FULL_TIER
+) -> None:
     """Print the verdict and append it to ``GITHUB_OUTPUT`` when the workflow provides one.
 
     Emits the three outputs the lane's jobs read (BE-0322): ``relevant`` (run any metered job at
     all), ``shared`` (a shared-code change — fire the whole lane), and ``affected`` (a JSON array of
     the scenario-keyed jobs a scenario-only change reached; empty unless the change was narrowed),
-    plus ``pool`` (the change reached the parallel-run surface, so the two-device job runs — BE-0298).
+    plus ``pool`` (the change reached the parallel-run surface, so the two-device job runs — BE-0298)
+    and ``tier`` (which gate jobs run; see ``gate_job_tier``).
     """
     _write_outputs(
         [
@@ -944,6 +1012,7 @@ def _emit(relevant: bool, shared: bool, affected: list[str], pool: bool) -> None
             f"shared={str(shared).lower()}",
             f"affected={json.dumps(affected)}",
             f"pool={str(pool).lower()}",
+            f"tier={tier}",
         ]
     )
 
@@ -1030,7 +1099,10 @@ def main() -> int:
     if not base:
         # workflow_dispatch: no PR context, so nothing to path-gate against — run the whole lane,
         # the two-device job included (a manual dispatch is how that job is exercised on demand).
-        _emit(relevant=True, shared=True, affected=[], pool=True)
+        # An empty base on a push (the first post-merge run, or an API error) is still post-merge.
+        after_merge = lane == DEFAULT_LANE and os.environ.get("E2E_EVENT") == "push"
+        job_tier = POST_MERGE_TIER if after_merge else FULL_TIER
+        _emit(relevant=True, shared=True, affected=[], pool=True, tier=job_tier)
         if tier == SIGNALS_TIER:
             _emit_signals(None, lane)
         return 0
@@ -1048,12 +1120,17 @@ def main() -> int:
         # A scenario-only change narrows to the jobs that declare a changed scenario; anything else —
         # a shared-code change, or a scenario-only change the workflows can't attribute (`None`) —
         # fires the whole lane, the safe over-selection.
-        affected = _affected_or_fallback(changed, lane) if kind == "scenario-only" else None
+        job_tier = gate_job_tier(changed, lane, os.environ.get("E2E_EVENT", ""))
+        # The post-merge diff spans every merge since the last green run, so it is not narrowed: a
+        # narrowed run would leave jobs skipped and the post-merge failure Issue unable to close.
+        narrow = kind == "scenario-only" and job_tier != POST_MERGE_TIER
+        affected = _affected_or_fallback(changed, lane) if narrow else None
         _emit(
             relevant=True,
             shared=affected is None,
             affected=affected or [],
             pool=touches_pool(changed, lane, tier),
+            tier=job_tier,
         )
     if tier == SIGNALS_TIER:
         _emit_signals(changed, lane)

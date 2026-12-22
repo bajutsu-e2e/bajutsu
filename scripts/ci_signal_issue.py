@@ -7,8 +7,11 @@ signal workflow hands its `needs` results here: a failure opens the lane's Issue
 one already open, and a run where every job succeeded closes it. The decision reads job results
 only; no model is involved, and nothing here reaches a scenario's verdict.
 
-Environment: ``LANE`` (``ios`` / ``android``), ``WORKFLOW_FILE``, ``NEEDS_JSON`` (``toJSON(needs)``),
-``GH_TOKEN``, and the runner's own ``GITHUB_REPOSITORY`` / ``GITHUB_RUN_ID`` / ``GITHUB_SHA`` /
+The iOS gate workflow's run after a merge reports the same way, as the ``ios-post-merge`` lane.
+
+Environment: ``LANE`` (``ios`` / ``android`` / ``ios-post-merge``), ``WORKFLOW_FILE``,
+``GREEN_EVENT`` (the event whose last green run bounds the compare link; ``schedule`` by default),
+``NEEDS_JSON`` (``toJSON(needs)``), ``GH_TOKEN``, and the runner's own ``GITHUB_REPOSITORY`` / ``GITHUB_RUN_ID`` / ``GITHUB_SHA`` /
 ``GITHUB_SERVER_URL``. Standard library only: the job runs the system ``python3``.
 """
 
@@ -22,7 +25,13 @@ from collections.abc import Callable, Mapping, Sequence
 Gh = Callable[[Sequence[str]], str]
 
 LABEL = "e2e-signal-failure"
-_LANE_NAMES = {"ios": "iOS", "android": "Android"}
+_TITLES = {
+    "ios": "[CI signal] iOS signal jobs are failing on main",
+    "android": "[CI signal] Android signal jobs are failing on main",
+    # The iOS gate jobs a shared-code pull request leaves to the run after its merge. A separate
+    # Issue, so a green nightly signal run cannot close it.
+    "ios-post-merge": "[CI signal] iOS post-merge jobs are failing on main",
+}
 # A job killed by its `timeout-minutes` reports `cancelled`, so it counts as a failure; a cancelled
 # *run* never reaches this script, because the calling job is guarded on `!cancelled()`.
 _FAILED = ("failure", "cancelled")
@@ -44,7 +53,7 @@ def all_succeeded(needs: Mapping[str, Mapping[str, object]]) -> bool:
 
 def issue_title(lane: str) -> str:
     """The title that identifies a lane's Issue, so a later run finds the one already open."""
-    return f"[CI signal] {_LANE_NAMES[lane]} signal jobs are failing on main"
+    return _TITLES[lane]
 
 
 def _open_issue(gh: Gh, repo: str, title: str) -> int | None:
@@ -55,10 +64,10 @@ def _open_issue(gh: Gh, repo: str, title: str) -> int | None:
     return next((int(i["number"]) for i in json.loads(listing) if i["title"] == title), None)
 
 
-def _last_green_sha(gh: Gh, repo: str, workflow: str) -> str | None:
+def _last_green_sha(gh: Gh, repo: str, workflow: str, event: str) -> str | None:
     listing = gh(
         ["run", "list", "--repo", repo, "--workflow", workflow, "--branch", "main",
-         "--event", "schedule", "--status", "success", "--limit", "1", "--json", "headSha"]
+         "--event", event, "--status", "success", "--limit", "1", "--json", "headSha"]
     )  # fmt: skip
     runs = json.loads(listing)
     return str(runs[0]["headSha"]) if runs else None
@@ -69,15 +78,13 @@ def failure_report(
 ) -> str:
     """The text of the Issue body, and of each later comment, for one failing run."""
     lines = [
-        f"Failed signal jobs: {', '.join(f'`{job}`' for job in failed)}",
+        f"Failed jobs: {', '.join(f'`{job}`' for job in failed)}",
         "",
         f"- Run: {run_url}",
     ]
     lines.append(f"- Commit: {sha}")
     if green and green != sha:
-        lines.append(
-            f"- Changes since the last green nightly run: {repo_url}/compare/{green}...{sha}"
-        )
+        lines.append(f"- Changes since the last green run: {repo_url}/compare/{green}...{sha}")
     lines += [
         "",
         "How to respond: [signal job failures]"
@@ -105,13 +112,12 @@ def report(env: Mapping[str, str], *, gh: Gh = _gh) -> str:
             return "unchanged"
         gh(
             ["issue", "close", str(number), "--repo", repo,
-             "--comment", f"Every signal job passed: {run_url}"]
+             "--comment", f"Every job passed: {run_url}"]
         )  # fmt: skip
         return "closed"
 
-    body = failure_report(
-        failed, run_url, repo_url, sha, _last_green_sha(gh, repo, env["WORKFLOW_FILE"])
-    )
+    green = _last_green_sha(gh, repo, env["WORKFLOW_FILE"], env.get("GREEN_EVENT", "schedule"))
+    body = failure_report(failed, run_url, repo_url, sha, green)
     if number is not None:
         gh(["issue", "comment", str(number), "--repo", repo, "--body", body])
         return "commented"

@@ -22,6 +22,7 @@ import yaml
 from scripts.e2e_changes import (
     _ADB_CORE_PATHS,
     _ANDROID_MAKEFILE_JOB_TARGETS,
+    _IOS_SPECIFIC_SHARED,
     _LANE_CLAIMED,
     _LANE_PATHS,
     _LANE_SCENARIO_PATHS,
@@ -35,6 +36,7 @@ from scripts.e2e_changes import (
     affected_jobs,
     changed_files,
     classify_change,
+    gate_job_tier,
     is_relevant,
     job_scenario_map,
     lane_job_scenario_map,
@@ -80,8 +82,8 @@ def test_markdown_in_an_adb_core_folder_books_no_signal_job() -> None:
 
 
 def test_markdown_inside_the_package_still_fires() -> None:
-    # The package ships Markdown as data a run reads (the scenario-author skill bundle).
-    assert is_relevant(["bajutsu/scenario_author_skill/SKILL.md"], "ios") is True
+    # The package ships Markdown as data, so the prose carve-out stops at `bajutsu/`.
+    assert is_relevant(["bajutsu/templates/report.md"], "web") is True
 
 
 def test_code_beside_a_readme_still_fires() -> None:
@@ -116,7 +118,6 @@ def test_run_path_top_level_modules_are_relevant() -> None:
         "bajutsu/common/evidence/golden.py",
         "bajutsu/common/drivers/elements.py",
         "bajutsu/codegen/emit.py",
-        "bajutsu/record/loop.py",
         "bajutsu/common/backend_cli/adb.py",
         "bajutsu/common/backend_cli/simctl.py",
         # runner/pipeline.py and orchestrator/loop.py unconditional imports
@@ -199,7 +200,6 @@ def test_previously_missed_run_path_modules_now_fire() -> None:
         "bajutsu/common/report/from_grouping.py",
         "bajutsu/common/deprecations.py",
         "bajutsu/common/run_meta/object_store.py",
-        "bajutsu/record/capture.py",
     ):
         assert is_relevant([module]) is True, module
 
@@ -841,6 +841,7 @@ def test_every_plain_literal_path_in_the_filter_exists() -> None:
         ("shared", _RUN_PATH),
         ("pool", _POOL_PATHS),
         ("adb core", _ADB_CORE_PATHS),
+        ("iOS-specific shared", _IOS_SPECIFIC_SHARED.removeprefix("|")),
         *_LANE_PATHS.items(),
         *_LANE_SIGNAL_PATHS.items(),
     ]:
@@ -877,8 +878,8 @@ def test_main_respects_the_e2e_lane_env(tmp_path: Path, monkeypatch: pytest.Monk
     pr_tip = _commit(tmp_path, "BajutsuAndroid/src/Clipboard.kt", "android app SDK only")
 
     for lane, expected in (
-        ("android", "relevant=true\nshared=true\naffected=[]\npool=false\n"),
-        ("web", "relevant=false\nshared=false\naffected=[]\npool=false\n"),
+        ("android", "relevant=true\nshared=true\naffected=[]\npool=false\ntier=full\n"),
+        ("web", "relevant=false\nshared=false\naffected=[]\npool=false\ntier=full\n"),
     ):
         output = tmp_path / f"github_output_{lane}"
         monkeypatch.setenv("E2E_LANE", lane)
@@ -976,7 +977,8 @@ def test_main_workflow_dispatch_is_always_relevant(
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     assert main() == 0
     assert (
-        output.read_text(encoding="utf-8") == "relevant=true\nshared=true\naffected=[]\npool=true\n"
+        output.read_text(encoding="utf-8")
+        == "relevant=true\nshared=true\naffected=[]\npool=true\ntier=full\n"
     )
 
 
@@ -999,7 +1001,7 @@ def test_main_emits_false_for_a_roadmap_only_pr(
     assert main() == 0
     assert (
         output.read_text(encoding="utf-8")
-        == "relevant=false\nshared=false\naffected=[]\npool=false\n"
+        == "relevant=false\nshared=false\naffected=[]\npool=false\ntier=full\n"
     )
 
 
@@ -1883,7 +1885,7 @@ def test_main_narrows_a_scenario_only_ios_change_to_the_affected_jobs(
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     assert main() == 0
     assert output.read_text(encoding="utf-8") == (
-        'relevant=true\nshared=false\naffected=["codegen", "run"]\npool=false\n'
+        'relevant=true\nshared=false\naffected=["codegen", "run"]\npool=false\ntier=full\n'
     )
 
 
@@ -1905,7 +1907,7 @@ def test_main_narrows_a_shared_scenario_to_every_job_that_declares_it(
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     assert main() == 0
     assert output.read_text(encoding="utf-8") == (
-        'relevant=true\nshared=false\naffected=["bundled-runner", "run"]\npool=false\n'
+        'relevant=true\nshared=false\naffected=["bundled-runner", "run"]\npool=false\ntier=full\n'
     )
 
 
@@ -1929,7 +1931,7 @@ def test_main_falls_back_to_the_whole_fleet_for_an_unattributable_scenario(
     assert main() == 0
     assert (
         output.read_text(encoding="utf-8")
-        == "relevant=true\nshared=true\naffected=[]\npool=false\n"
+        == "relevant=true\nshared=true\naffected=[]\npool=false\ntier=full\n"
     )
 
 
@@ -1954,7 +1956,7 @@ def test_main_keeps_the_android_lane_whole_fleet_on_a_scenario_change(
     assert main() == 0
     assert (
         output.read_text(encoding="utf-8")
-        == "relevant=true\nshared=true\naffected=[]\npool=false\n"
+        == "relevant=true\nshared=true\naffected=[]\npool=false\ntier=full\n"
     )
 
 
@@ -1979,7 +1981,7 @@ def test_main_narrows_a_codegen_scenario_change_to_the_codegen_job(
     assert main() == 0
     assert (
         output.read_text(encoding="utf-8")
-        == 'relevant=true\nshared=false\naffected=["codegen"]\npool=false\n'
+        == 'relevant=true\nshared=false\naffected=["codegen"]\npool=false\ntier=full\n'
     )
 
 
@@ -2005,7 +2007,7 @@ def test_main_narrows_a_network_scenario_change_to_the_network_job(
     assert main() == 0
     assert (
         output.read_text(encoding="utf-8")
-        == 'relevant=true\nshared=false\naffected=["network"]\npool=false\n'
+        == 'relevant=true\nshared=false\naffected=["network"]\npool=false\ntier=full\n'
     )
 
 
@@ -2028,7 +2030,7 @@ def test_main_narrows_a_visual_scenario_change_to_the_visual_job(
     assert main() == 0
     assert (
         output.read_text(encoding="utf-8")
-        == 'relevant=true\nshared=false\naffected=["visual"]\npool=false\n'
+        == 'relevant=true\nshared=false\naffected=["visual"]\npool=false\ntier=full\n'
     )
 
 
@@ -2051,7 +2053,7 @@ def test_main_narrows_an_app_crash_scenario_change_to_its_signal_job(
     assert main() == 0
     assert (
         output.read_text(encoding="utf-8")
-        == 'relevant=true\nshared=false\naffected=["app-crash"]\npool=false\n'
+        == 'relevant=true\nshared=false\naffected=["app-crash"]\npool=false\ntier=full\n'
     )
 
 
@@ -2082,7 +2084,7 @@ def test_main_signals_tier_selects_the_jobs_a_scenario_edit_touches(
         tmp_path, monkeypatch, "ios", "demos/showcase/scenarios/navigation.yaml", '["bug"]'
     )
     assert out == (
-        'relevant=true\nshared=false\naffected=["actuation"]\npool=false\n'
+        'relevant=true\nshared=false\naffected=["actuation"]\npool=false\ntier=full\n'
         'touched=["actuation"]\nsignals_changed=false\nadb_core=false\nsignal_jobs=["actuation"]\n'
     )
 
@@ -2136,3 +2138,180 @@ def test_main_raises_on_a_misconfigured_e2e_tier(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setenv("E2E_TIER", "signals")
     with pytest.raises(ValueError, match="signals"):
         main()
+
+
+# --- The iOS gate's tiers --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "BajutsuKit/Sources/A.swift",
+        "Package.swift",
+        "Package.resolved",
+        "bajutsu/common/drivers/xcuitest/xcuitest_driver.py",
+        "bajutsu/common/drivers/xcuitest_live/xcuitest_live_driver.py",
+        "bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py",
+        "bajutsu/common/platform_lifecycle/environments/_bundled_runner.py",
+        "bajutsu/common/platform_lifecycle/environments/_bounded.py",
+        "bajutsu/common/platform_lifecycle/environments/device_runner/__init__.py",
+        "bajutsu/common/backend_cli/simctl/env.py",
+        "bajutsu/codegen/xcuitest.py",
+        "demos/showcase/scenarios/smoke.yaml",
+        ".github/workflows/ios-e2e.yml",
+        ".github/actions/setup-ios-toolchain/action.yml",
+        "tests/driver_conformance.py",
+        "tests/fault_injection.py",
+        "tests/test_driver_conformance_ondevice.py",
+        "tests/test_fault_injection_ondevice.py",
+        "scripts/e2e_changes.py",
+    ],
+)
+def test_the_ios_specific_surface_runs_every_gate_job(path: str) -> None:
+    assert is_relevant([path], "ios")
+    assert gate_job_tier([path], "ios", "pull_request") == "full"
+    # One iOS-specific file is enough, whatever shared code rides along.
+    assert gate_job_tier(["bajutsu/common/runner/pipeline.py", path], "ios") == "full"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "bajutsu/common/runner/pipeline.py",
+        "bajutsu/common/scenario/interp.py",
+        "bajutsu/codegen/emit.py",
+        "bajutsu/brand_new_module.py",
+        "pyproject.toml",
+        "uv.lock",
+    ],
+)
+def test_shared_code_alone_runs_the_core_ios_jobs(path: str) -> None:
+    assert is_relevant([path], "ios")
+    assert gate_job_tier([path], "ios", "pull_request") == "core"
+
+
+def test_an_irrelevant_ios_specific_path_does_not_raise_the_tier() -> None:
+    paths = [
+        "bajutsu/common/runner/pipeline.py",
+        "BajutsuKit/README.md",
+        "demos/showcase/README.md",
+    ]
+    assert gate_job_tier(paths, "ios", "pull_request") == "core"
+
+
+def test_the_merge_queue_runs_every_job_and_a_push_runs_the_post_merge_set() -> None:
+    shared = ["bajutsu/common/runner/pipeline.py"]
+    assert gate_job_tier(shared, "ios", "merge_group") == "full"
+    assert gate_job_tier(shared, "ios", "push") == "post-merge"
+    assert gate_job_tier(["BajutsuKit/Sources/A.swift"], "ios", "push") == "post-merge"
+
+
+@pytest.mark.parametrize("lane", ["android", "web"])
+def test_only_the_ios_lane_is_tiered(lane: str) -> None:
+    assert gate_job_tier(["bajutsu/common/runner/pipeline.py"], lane, "pull_request") == "full"
+
+
+@pytest.mark.parametrize(
+    ("event", "path", "expected"),
+    [
+        (
+            "pull_request",
+            "bajutsu/common/scenario/interp.py",
+            "relevant=true\nshared=true\naffected=[]\npool=false\ntier=core\n",
+        ),
+        (
+            "merge_group",
+            "bajutsu/common/scenario/interp.py",
+            "relevant=true\nshared=true\naffected=[]\npool=false\ntier=full\n",
+        ),
+        # The post-merge run is never narrowed to the changed scenario's jobs.
+        (
+            "push",
+            "demos/showcase/scenarios/components.yaml",
+            "relevant=true\nshared=true\naffected=[]\npool=false\ntier=post-merge\n",
+        ),
+    ],
+)
+def test_main_tiers_the_ios_gate_by_event(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, event: str, path: str, expected: str
+) -> None:
+    _init_repo(tmp_path, monkeypatch)
+    base = _commit(tmp_path, "README.md", "seed")
+    head = _commit(tmp_path, path, "change")
+    output = tmp_path / "github_output"
+    monkeypatch.setenv("E2E_EVENT", event)
+    monkeypatch.setenv("BASE_SHA", base)
+    monkeypatch.setenv("HEAD_SHA", head)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    assert main() == 0
+    assert output.read_text(encoding="utf-8") == expected
+
+
+def test_main_without_a_green_base_is_still_post_merge_on_a_push(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("BASE_SHA", raising=False)
+    monkeypatch.setenv("E2E_EVENT", "push")
+    output = tmp_path / "github_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    assert main() == 0
+    assert output.read_text(encoding="utf-8").endswith("tier=post-merge\n")
+
+
+def test_the_post_merge_jobs_are_exactly_the_ones_the_core_tier_skips() -> None:
+    # A job left out of one side would either never run after a merge or never report its failure.
+    jobs = yaml.safe_load((_REPO_ROOT / ".github/workflows/ios-e2e.yml").read_text("utf-8"))["jobs"]
+    skipped_by_core = {j for j, job in jobs.items() if "tier != 'core'" in str(job.get("if", ""))}
+    assert skipped_by_core == {"codegen", "bundled-runner", "conformance", "fault-injection"}
+    assert set(jobs["report-failures"]["needs"]) == skipped_by_core | {"changes", "build", "e2e"}
+
+
+# --- Paths no iOS job executes ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("path", "lanes"),
+    [
+        ("bajutsu/scenario_author_skill/SKILL.md", set[str]()),
+        ("bajutsu/codegen/playwright.py", {"web"}),
+        ("bajutsu/codegen/_playwright_dict_match.py", {"web"}),
+        ("bajutsu/codegen/uiautomator.py", {"android"}),
+        ("bajutsu/record/loop.py", {"android", "web"}),
+        ("bajutsu/record/capture.py", {"android", "web"}),
+        ("bajutsu/record/cli.py", {"web"}),
+    ],
+)
+def test_paths_no_ios_job_executes_leave_the_ios_lane_alone(path: str, lanes: set[str]) -> None:
+    assert (_REPO_ROOT / path).is_file()
+    assert {lane for lane in ("ios", "android", "web") if is_relevant([path], lane)} == lanes
+
+
+def test_the_record_package_has_no_importer_on_the_ios_run_path() -> None:
+    # The proof behind excluding `bajutsu/record/`. `bajutsu run` does load it, through the serve
+    # one-shot wrapper's imports, but these are the only modules that call into it, and none runs
+    # inside an iOS job. A new importer fails here, so the exclusion is looked at again.
+    importers = {
+        path.relative_to(_REPO_ROOT).as_posix()
+        for path in (_REPO_ROOT / "bajutsu").rglob("*.py")
+        if "record" not in path.relative_to(_REPO_ROOT / "bajutsu").parts[:1]
+        and any(
+            m.startswith("bajutsu.record")
+            for m in _bajutsu_imports(path.relative_to(_REPO_ROOT).as_posix())
+        )
+    }
+    assert importers == {
+        "bajutsu/common/agents/claude_enrich.py",
+        "bajutsu/common/agents/enrich.py",
+        "bajutsu/crawl/cli.py",
+        "bajutsu/serve/operations/capture.py",
+        "bajutsu/serve/operations/reads.py",
+    }
+
+
+def test_the_ios_codegen_recipes_emit_xcuitest_only() -> None:
+    # The proof behind excluding the other two generators: the iOS codegen job runs these recipes,
+    # and none of them asks for another format than the default.
+    text = showcase_makefile_text()
+    assert text is not None
+    assert "bajutsu codegen" in text
+    assert "--emit" not in text
