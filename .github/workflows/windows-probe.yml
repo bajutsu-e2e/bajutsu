@@ -28,6 +28,7 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           uv sync -q --group dev
+          set +e
           case $PART in
           rest) set -- tests --ignore=tests/serve --ignore=tests/runner ;;
           *) set -- "tests/$PART" ;;
