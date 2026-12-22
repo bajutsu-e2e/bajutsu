@@ -2,12 +2,14 @@ package dev.bajutsu.android
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.Response
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
@@ -114,6 +116,19 @@ class BajutsuNetTest {
         val response = call(MockResponse().setHeader("Content-Length", "10"), method = "HEAD")
         assertFalse(assertNotNull(report()).has("responseBody"))
         response.close()
+    }
+
+    // An app may delete an upload's temp file once `execute()` returns, before it reads the response.
+    @Test
+    fun requestBodyIsCopiedBeforeTheAppGetsTheResponse() {
+        val upload = File.createTempFile("upload", ".txt").apply { writeText("payload") }
+        server.enqueue(MockResponse().setBody("ok"))
+        val request = Request.Builder().url(server.url("/path")).post(upload.asRequestBody()).build()
+        client.newCall(request).execute().use { response ->
+            upload.delete()
+            response.body!!.string()
+        }
+        assertEquals("payload", assertNotNull(report()).optString("requestBody"))
     }
 
     @Test

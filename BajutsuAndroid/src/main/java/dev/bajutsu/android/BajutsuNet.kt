@@ -28,9 +28,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * `BAJUTSU_COLLECTOR` intent extra. Unlike iOS's `URLProtocol` — which swizzles into every
  * `URLSession` transparently — Android has no single OS-level HTTP hook that reaches every client, so
  * the app under test adds one line, `.addInterceptor(BajutsuNet.interceptor())`, to its
- * `OkHttpClient.Builder`. The interceptor reports each completed exchange to the collector, where a
- * step's `request` assertion checks it. A report waits for the app to read or close the response body, so
- * observing never delays the response. The JSON it POSTs mirrors bajutsu's `NetworkExchange`
+ * `OkHttpClient.Builder`. The interceptor reports each exchange whose response body the app reads or
+ * closes to the collector, where a step's `request` assertion checks it. It copies that body as the
+ * app reads it rather than ahead of it, so observing never delays the response; a body left open with
+ * less than [BODY_COPY_LIMIT] read is never reported. The JSON it POSTs mirrors bajutsu's `NetworkExchange`
  * (`bajutsu/network.py`) field-for-field, so the collector and the assertion pipeline need no change.
  *
  * **Test/debug only.** It captures headers and bodies. Reporting is inert until [configure] finds
@@ -91,13 +92,19 @@ object BajutsuNet {
     // Never reads the body itself: waiting here for bytes (as `peekBody` does) would withhold the
     // response from the app until a streaming or long-poll endpoint had sent enough of them.
     private fun observe(cfg: CollectorConfig, request: Request, response: Response, durationMs: Long): Response {
+        // The request side is copied now, not when the response body ends: by then the app may have
+        // released what its request body reads from, such as an upload's temp file.
+        val payload =
+            runCatching { basePayload(request, durationMs) }
+                .onFailure { Log.w(TAG, "failed to report exchange to the collector", it) }
+                .getOrNull() ?: return response
         val body = response.body
         if (body == null || !hasCopyableBody(request, response, body)) {
-            report(cfg, request, response, durationMs, null)
+            report(cfg, payload, response, null)
             return response
         }
         val copying = CopyingSource(body.source()) { copy ->
-            report(cfg, request, response, durationMs, copy.takeIf { it.size > 0 }?.let { text(body, it) })
+            report(cfg, payload, response, copy.takeIf { it.size > 0 }?.let { text(body, it) })
         }
         return response.newBuilder()
             .body(copying.buffer().asResponseBody(body.contentType(), body.contentLength()))
@@ -157,18 +164,11 @@ object BajutsuNet {
 
     // Runs inside the app's own call or body read, so a failure here (a JSONException, say) must
     // never escape: it would fail a request whose network response was fine.
-    private fun report(
-        cfg: CollectorConfig,
-        request: Request,
-        response: Response,
-        durationMs: Long,
-        responseBody: String?,
-    ) {
+    private fun report(cfg: CollectorConfig, payload: JSONObject, response: Response, responseBody: String?) {
         runCatching {
-            val payload =
-                basePayload(request, durationMs)
-                    .put("status", response.code)
-                    .put("responseHeaders", headersJson(response.headers))
+            payload
+                .put("status", response.code)
+                .put("responseHeaders", headersJson(response.headers))
             responseBody?.let { payload.put("responseBody", it) }
             post(cfg, payload)
         }.onFailure { Log.w(TAG, "failed to report exchange to the collector", it) }
