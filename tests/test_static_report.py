@@ -97,3 +97,26 @@ def test_script_entry_writes_the_page(tmp_path: Path, monkeypatch: pytest.Monkey
     monkeypatch.setattr(sys, "argv", ["static_report.py", str(tmp_path), str(output)])
     runpy.run_path(str(_ACTION / "static_report.py"), run_name="__main__")
     assert "passes" in output.read_text(encoding="utf-8")
+
+
+def test_unfinished_run_says_incomplete(tmp_path: Path) -> None:
+    result = tmp_path / "s0" / "result.json"
+    result.parent.mkdir()
+    result.write_text(json.dumps({"scenario": {"scenario": "half", "ok": True}}), encoding="utf-8")
+    page = static_report.render(pe.load_runs(tmp_path))
+    assert "incomplete" in page
+    assert "has no manifest.json" in page
+
+
+def test_unreadable_schema_is_named(tmp_path: Path) -> None:
+    manifest = {"schemaVersion": 0, "scenarios": [{"scenario": "old", "ok": True}]}
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    page = static_report.render(pe.load_runs(tmp_path))
+    assert "incomplete" in page
+    assert "unsupported manifest schema" in page
+
+
+def test_no_results_says_incomplete(tmp_path: Path) -> None:
+    page = static_report.render(pe.load_runs(tmp_path))
+    assert "incomplete" in page
+    assert "No results found" in page

@@ -111,14 +111,32 @@ def _scenario(run: pe.RunView, scenario: pe.ScenarioView, key: str, budget: int)
     )
 
 
+def _notices(runs: list[pe.RunView]) -> list[str]:
+    """Why the counts may not cover the whole run, so a partial one never reads as a clean pass."""
+    if not runs:
+        return ["No results found."]
+    notes = []
+    for run in runs:
+        if run.manifest is None:
+            notes.append(f"The run did not complete: {run.key} has no manifest.json.")
+        elif not run.schema_ok:
+            notes.append(
+                f"{run.key} has an unsupported manifest schema; its scenarios are omitted."
+            )
+    return notes
+
+
 def render(runs: list[pe.RunView]) -> str:
     """The whole page: verdict, failed scenarios opened first, then the passing ones folded."""
     pairs = [(r, s) for r in runs if r.schema_ok for s in r.scenarios]
     failed = [p for p in pairs if not p[1].ok]
     passed = [p for p in pairs if p[1].ok]
+    notices = _notices(runs)
+    incomplete = '<span class="ng">incomplete</span> · ' if notices else ""
     body = [
-        f'<h1><span class="ng">{len(failed)} failed</span> · '
+        f'<h1>{incomplete}<span class="ng">{len(failed)} failed</span> · '
         f'<span class="ok">{len(passed)} passed</span></h1>',
+        *(f'<p class="reason">{html.escape(note)}</p>' for note in notices),
         '<div class="sub">Click a screenshot to see it full size.</div>',
     ]
     size = len(CSS)
