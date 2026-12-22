@@ -228,9 +228,8 @@ and writes `relevant=true|false`.
 - The iOS-specific surface is the lane's own files plus the iOS modules and harnesses that
   `_IOS_SPECIFIC_SHARED` lists in the script.
 - A post-merge run diffs from the last green one.
-- A post-merge run with an error opens its own Issue, labelled `e2e-signal-failure`. Find the change
-  in the listed commits, then fix or revert it.
-- Dispatch `ios-e2e.yml` on `main` to check a fix.
+- A post-merge run with an error opens its own Issue, labelled `e2e-signal-failure`. The response
+  bullets below cover it. Dispatch `ios-e2e.yml`, not the signal workflow, to check a fix.
 - The Issue closes when every job of a later post-merge run passes. A revert with no other iOS change
   leaves it open until such a run.
 - Add the `e2e-signals` label to run all signal jobs before merge. Use it when a change reaches

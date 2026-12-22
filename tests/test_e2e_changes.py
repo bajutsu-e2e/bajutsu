@@ -82,8 +82,11 @@ def test_markdown_in_an_adb_core_folder_books_no_signal_job() -> None:
 
 
 def test_markdown_inside_the_package_still_fires() -> None:
-    # The package ships Markdown as data, so the prose carve-out stops at `bajutsu/`.
+    # The package ships Markdown as data, so the prose carve-out stops at `bajutsu/` and the lists
+    # classify it like code. No such file ships outside the scenario-author skill bundle, which
+    # `_PERIPHERY_EXCLUSIONS` carves out, so the first path is a stand-in.
     assert is_relevant(["bajutsu/templates/report.md"], "web") is True
+    assert is_relevant(["bajutsu/scenario_author_skill/SKILL.md"], "web") is False
 
 
 def test_code_beside_a_readme_still_fires() -> None:
@@ -2315,3 +2318,11 @@ def test_the_ios_codegen_recipes_emit_xcuitest_only() -> None:
     assert text is not None
     assert "bajutsu codegen" in text
     assert "--emit" not in text
+
+
+def test_a_new_environment_module_defaults_to_the_full_tier() -> None:
+    environments = "bajutsu/common/platform_lifecycle/environments"
+    assert gate_job_tier([f"{environments}/brand_new.py"], "ios") == "full"
+    for other in ("fake.py", "web.py", "android/android_environment.py"):
+        paths = ["bajutsu/common/scenario/interp.py", f"{environments}/{other}"]
+        assert gate_job_tier(paths, "ios") == "core", other

@@ -433,6 +433,10 @@ _IOS_SPECIFIC_SHARED = (
     r"|bajutsu/common/platform_lifecycle/environments/_bundled_runner\.py$"
     r"|bajutsu/common/platform_lifecycle/environments/_bounded\.py$"
     r"|bajutsu/common/platform_lifecycle/environments/device_runner/"
+    # The leaves above are named so a rename fails the path-existence test. This branch carries the
+    # default, so a new module here lands `full` rather than `core`: over-tiering only over-spends,
+    # while under-tiering ships an iOS break that only the deferred jobs can see.
+    r"|bajutsu/common/platform_lifecycle/environments/(?!android/|web\.py$|fake\.py$)"
     # The on-device conformance and fault-injection harnesses.
     r"|tests/driver_conformance\.py$"
     r"|tests/fault_injection\.py$"
