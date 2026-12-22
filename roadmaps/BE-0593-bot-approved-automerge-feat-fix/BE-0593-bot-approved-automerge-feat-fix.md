@@ -278,6 +278,20 @@ Log:
 - [#3140](https://github.com/bajutsu-e2e/bajutsu/pull/3140) — Withdrew Unit 5 and turned the merge queue off. The queue
   dropped [#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) twice because the required-checks ruleset
   covered the queue's own branches, and once because an Android build could not download its packages.
+- [#3170](https://github.com/bajutsu-e2e/bajutsu/pull/3170) — Widened the approver App's title match from `feat`
+  and `fix` alone to `chore`, `refactor`, `test`, and `perf` too, so only `ci` and `docs` still wait for a
+  person; `pr.auto_merge_types` grew to the same six types. The App's comment now lists the changed
+  files that `CODEOWNERS` covers, up to 30 names.
+- [#3176](https://github.com/bajutsu-e2e/bajutsu/pull/3176) — Stopped the approver App from contradicting itself
+  on a pull request that touches a `CODEOWNERS` path: it used to approve while a second comment said a
+  steering-committee approval was still needed. The App now withholds its approval, and dismisses one it
+  already gave, while GitHub's code-owner review request stays open, and keeps one comment that states
+  either answer. A changed answer replaces that comment instead of editing it, so a push adds no second
+  copy.
+- [#3193](https://github.com/bajutsu-e2e/bajutsu/pull/3193) — Had the approver App turn on GitHub's native
+  auto-merge itself, ahead of posting its approval, since GitHub refuses auto-merge on a pull request
+  that can already merge. A failure to enable it only warns and never blocks the approval. The App
+  disarms auto-merge again only when it withdraws an approval for the `no-automerge` label.
 
 ## References
 

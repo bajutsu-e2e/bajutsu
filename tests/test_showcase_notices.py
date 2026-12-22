@@ -6,6 +6,9 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
+
+from bajutsu.common.drivers import base
 
 _SHOWCASE = Path(__file__).parents[1] / "demos" / "showcase"
 # Past what a 13-inch iPad or a large Android tablet shows at once, so "the last row is
@@ -48,3 +51,33 @@ def test_the_scenarios_target_only_rows_the_apps_seed(scenario: str, pattern: st
     body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
     assert {int(n) for n in re.findall(pattern, body)} == {1, 2, _ROWS}
     assert "scroll:" in body  # a bounded condition wait, not a per-device swipe chain
+
+
+def _row(title: str, trait: str) -> base.Element:
+    return {
+        "identifier": None,
+        "label": title,
+        "traits": [trait],
+        "value": None,
+        # A device insets the text in its row, so the pair stays distinct whatever the
+        # duplicate-collapse key holds.
+        "frame": (8.0, 8.0, 84.0, 28.0) if trait == "staticText" else (0.0, 0.0, 100.0, 44.0),
+        "nativeZ": None,
+    }
+
+
+@pytest.mark.parametrize(
+    "traits",
+    [("button", "staticText"), ("cell", "staticText"), ("staticText",)],
+    ids=["swiftui-row-button-and-text", "uikit-cell-and-text", "uikit-text-only"],
+)
+def test_the_noax_suite_acts_on_one_row_on_either_toolkit(traits: tuple[str, ...]) -> None:
+    text = (_SHOWCASE / "ios/scenarios-noax/notices.yaml").read_text(encoding="utf-8")
+    steps = [step for scenario in yaml.safe_load(text) for step in scenario["steps"]]
+    targets = [s["tap"] for s in steps if "tap" in s]
+    targets += [s["scroll"]["to"] for s in steps if "scroll" in s]
+    rows = [sel for sel in targets if sel["label"].startswith("Notice ")]
+    assert rows
+    for sel in rows:
+        tree = [_row(sel["label"], trait) for trait in traits]
+        assert base.resolve_unique(tree, sel) == tree[0]

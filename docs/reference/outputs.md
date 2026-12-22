@@ -90,7 +90,7 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 ## manifest.json
 
-`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 32. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 33. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|
@@ -112,6 +112,8 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 | `redactionRules` | How often each `redact.patterns` rule matched, never what it matched |
 
 [`provenance`](../../bajutsu/common/run_identity/stamp.py) holds `scenarioHash`, `toolVersion`, `gitRevision`, and `configSource` for a Git config. `scenarioHash` is a `SHA-256` digest of the scenario as run plus fixture digests. `targets.<name>` records the build and source each target ran. `toolSource` records Bajutsu's own commit. Equal hashes group runs for flakiness analysis.
+
+`provenance.unboundSecrets` lists the `evidence.secrets` names that the worker's policy left unbound. Each entry is `{name, source}`. The report shows it as a run notice. The record holds no values. It does not say whether the worker sets the variable. See [server](../guides/self-hosting/server.md).
 
 ### Executor
 

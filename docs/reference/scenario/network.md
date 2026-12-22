@@ -61,8 +61,14 @@ To check how a server answers a header on a socket, use the [`websocket` step](s
    fails, and no exchange arrives.
 
 - bajutsu sees OkHttp traffic alone, not `HttpURLConnection`, other clients, or a `WebView`.
-- The library (same file) copies a response body up to 64 KiB. It skips a request body that is one-shot, duplex,
-  of unknown length, or over that limit.
+- The library (same file) copies up to 64 KiB of a response body as the app reads it. It reports the
+  exchange when the body ends or reaches that limit. A read error or the app closing the body also
+  sends the report.
+- A body the app closes unread has no `responseBody`. A `responseSchema` assertion on it fails.
+- The app may read less than 64 KiB and leave the body open. That exchange never arrives.
+- Some exchanges skip that wait and carry no `responseBody`. These are `text/event-stream`, `101`,
+  `204`, and `304` responses. A `HEAD` response and a zero-length one skip it too.
+- The library skips a request body that is one-shot, duplex, of unknown length, or over 64 KiB.
 - The app reports a transport error with no `status`, as iOS does.
 - The library reads no `BAJUTSU_MOCKS` and has no control channel. `mocks` and `setMocks` stub no
   Android traffic.
