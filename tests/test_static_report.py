@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import json
+import runpy
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -88,3 +89,11 @@ def test_screenshot_over_budget_is_named(tmp_path: Path, monkeypatch: pytest.Mon
     page = static_report.render(_run(tmp_path, [_scenario("passes", True, True, "a.png")]))
     assert "Screenshot omitted: a.png" in page
     assert "data:image" not in page
+
+
+def test_script_entry_writes_the_page(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _run(tmp_path, [_scenario("passes", True, True, "a.png")])
+    output = tmp_path / "page.html"
+    monkeypatch.setattr(sys, "argv", ["static_report.py", str(tmp_path), str(output)])
+    runpy.run_path(str(_ACTION / "static_report.py"), run_name="__main__")
+    assert "passes" in output.read_text(encoding="utf-8")
