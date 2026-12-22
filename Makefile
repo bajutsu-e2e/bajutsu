@@ -1,5 +1,5 @@
 .PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze typecheck typecheck-tests typecheck-ty \
-        lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
+        lock-check lint-tools lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors coverage-floors-new lint-maestro-compat maestro-compat \
         check new-roadmap-item \
@@ -231,6 +231,13 @@ lint-tools:
 lint-actions:
 	@command -v actionlint >/dev/null 2>&1 || { echo "lint-actions: actionlint not installed — run 'make lint-tools'" >&2; exit 1; }
 	actionlint -color
+
+# Security counterpart of lint-actions: credential persistence, excessive permissions, dangerous
+# triggers, secrets inheritance. `--offline` skips the audits that need a GitHub token, so the gate
+# runs the same everywhere; `--min-severity low` leaves out Informational noise. Exceptions live,
+# each with a reason, in .github/zizmor.yml.
+lint-zizmor:
+	uv run zizmor --offline --min-severity low .github
 
 # BE-0129: a proportionate guardrail for the serve Web UI's vanilla JS. Since BE-0247 the section
 # files bajutsu/templates/serve.*.mjs (~3.2k lines total, no build step) are native ES modules —
@@ -464,7 +471,7 @@ coverage-floors-new: test
 # predicts "green in CI". The uv-native checks run identically everywhere; actionlint and gitleaks
 # are the exceptions — CI installs each one, and locally `make lint-tools` does. Both steps fail
 # when the tool is absent (see lint-actions / lint-secrets above).
-check: hooks lint-tools format-check lint lint-swift lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-proposals lint-be-refs lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
+check: hooks lint-tools format-check lint lint-swift lint-docstrings lint-imports lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
 
 # Generated API reference (BE-0065). Deliberately NOT in `check`: like on-device E2E, the
 # reference build is a separate, heavier path (it pulls the `docs` extra) and must not slow the

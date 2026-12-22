@@ -689,6 +689,7 @@ class AdbDriver(CoordinateTreeDriver):
         self._touch_probed = False
         # The true display size (BE-0326), resolved once via `wm size`; the resolution is fixed for a run.
         self._screen: base.Point | None = None
+        self._natural_screen: base.Point | None = None
         # The outstanding read-lag barrier for a pan, if any (see `_advance_catchup`). Closed by the
         # first read that shows the pan and holds, so a run whose tree keeps up never waits.
         self._catchup: _Catchup | None = None
@@ -1446,26 +1447,11 @@ class AdbDriver(CoordinateTreeDriver):
 
     def _center(self, sel: base.Selector) -> tuple[base.Point, base.Element]:
         """The target's frame center, plus the element it came from (for the actuation record)."""
-        point, _, el = self._center_with_screen(sel)
-        return point, el
+        frame, el = self._resolve_frame_and_screen(sel)
+        return base.frame_center(frame), el
 
-    def _center_with_screen(
-        self, sel: base.Selector
-    ) -> tuple[base.Point, base.Point, base.Element]:
-        """The target's frame center and the screen extent, both in tree (pixel) coordinates.
-
-        The screen extent lets the sendevent double-tap scale a center into the touch device's raw
-        range (BE-0208); it is constant across a scroll, so the settled tree gives it even when the
-        target itself was only reached by scrolling. The resolved element travels with them so the
-        caller records what it actuated without resolving twice.
-        """
-        frame, screen, el = self._resolve_frame_and_screen(sel)
-        return base.frame_center(frame), screen, el
-
-    def _resolve_frame_and_screen(
-        self, sel: base.Selector
-    ) -> tuple[base.Frame, base.Point, base.Element]:
-        """The target's frame, the screen extent (both in tree pixels), and the resolved element.
+    def _resolve_frame_and_screen(self, sel: base.Selector) -> tuple[base.Frame, base.Element]:
+        """The target's frame (in tree pixels) and the resolved element.
 
         Shared by the center-based actuators (tap / double-tap) and the two-finger gestures (BE-0232),
         which need the frame's size, not just its center — so an occluded `pinch` / `rotate` target
@@ -1481,7 +1467,7 @@ class AdbDriver(CoordinateTreeDriver):
         # `zIndex` and the ordinary undecorated case on either toolkit; can misjudge a View-based
         # layout that uses `elevation`, which reorders drawing without reordering the accessibility
         # tree (measured on-device during this feature's design spike, not merely theorized).
-        return el["frame"], screen_size_from_elements(tree), el
+        return el["frame"], el
 
     def _resolve_target(
         self, sel: base.Selector, *, scoped: bool = False
@@ -1729,12 +1715,14 @@ class AdbDriver(CoordinateTreeDriver):
         into view — the determinism core is untouched. Only the *coordinate* moves to the device, which
         reads the element's bounds from its own dump microseconds before injecting.
 
-        Returns False, never raising, on every *infrastructure* reason the device path cannot serve
-        this gesture: no channel, an element whose identity this read did not record, a `stale` reply
-        that re-resolving did not settle, or a channel fault. The caller then injects a coordinate
+        Returns False on every *infrastructure* reason the device path cannot serve this gesture: no
+        channel, an element whose identity this read did not record, a `stale` reply that re-resolving
+        did not settle, or a channel fault that injected nothing. The caller then injects a coordinate
         exactly as before, so a device without the endpoint is no worse off than one that never had
-        it. It does still raise `ElementNotTappable` — a real test outcome, not an infrastructure
-        fallback — when the resolved target is covered; see below.
+        it. Two outcomes still raise, as real test outcomes rather than infrastructure fallbacks:
+        `ElementNotTappable` when the resolved target is covered (see below), and `UnsupportedAction`
+        when the server's injector refused a gesture that may already have landed partway
+        (`AdbGestureRejected`).
 
         This is the resident channel's own resolution, distinct from `_resolve_frame_and_screen`'s (the
         coordinate-path fallback below): both enforce the same tappability check, since a resident
@@ -1828,6 +1816,17 @@ class AdbDriver(CoordinateTreeDriver):
                 self.invalidate_settled_cache()
                 self._arm_catchup(pre_key, mark)
                 return True
+            except AdbGestureRejected as exc:
+                # The server's `false` from an injector does not mean nothing reached the screen: a
+                # double tap's second tap, a tap's UP, a multi-step swipe, or a timed-out injection
+                # can all leave part of the gesture landed, so a coordinate injection could be a
+                # second touch. Fail the step, as the two-finger path does, rather than pass a touch
+                # the platform refused: Android has no delivery judgment to catch it afterwards.
+                self._actuations.settle(False)
+                self.invalidate_settled_cache()
+                raise base.UnsupportedAction(
+                    f"{kind} failed on the resident server: {exc}"
+                ) from exc
             except AdbResidentError as exc:
                 # A blip on the *act* call specifically — distinct from `_read_source`'s own
                 # `AdbResidentError`, which does latch the read channel off until the server is back
@@ -1895,7 +1894,7 @@ class AdbDriver(CoordinateTreeDriver):
         # narrows that gap to five process spawns (BE-0208), though a loaded host can still miss the
         # window and land the touches as two single taps. Both stay as the degraded path for a device
         # with no resident channel.
-        point, screen, el = self._center_with_screen(sel)
+        point, el = self._center(sel)
         # The tree-space point, not the raw touch-device range `scale_to_touch` maps it into below: the
         # raw range is an artifact of the injection method, and recording it would make two double-taps
         # on the same element look like different coordinates.
@@ -1904,7 +1903,9 @@ class AdbDriver(CoordinateTreeDriver):
         # as unturned takes `sendevent` (BE-0585).
         dev = self._touch_device() if self._rooted() and self._read_rotation() == 0 else None
         if dev is not None:
-            raw_x, raw_y = adb.scale_to_touch(point, screen, dev)
+            # The raw range spans the physical display, so the denominator is the unswapped display
+            # size, never the a11y tree's extent nor the rotation-dependent `viewport()`.
+            raw_x, raw_y = adb.scale_to_touch(point, self._display_size(), dev)
             cmd = adb.sendevent_double_tap_cmd(self.serial, dev.path, raw_x, raw_y)
         else:
             cmd = adb.double_tap_cmd(self.serial, point[0], point[1])
@@ -2033,11 +2034,21 @@ class AdbDriver(CoordinateTreeDriver):
         # misjudge an off-screen center as on-screen; `wm size` reports the real display. Cached: the
         # resolution is fixed for a run, and `setOrientation` drops the cache (`forget_viewport`).
         if self._screen is None:
-            w, h = _parse_wm_size(self._run(adb.wm_size_cmd(self.serial)))
+            w, h = self._display_size()
             # `wm size` keeps the natural orientation, while the tree's bounds follow the applied
             # rotation, which an app locked to landscape turns even with no step asking (BE-0585).
             self._screen = (h, w) if (self._read_rotation() or 0) % 2 else (w, h)
         return self._screen
+
+    def _display_size(self) -> base.Point:
+        """The display size as `wm size` reports it, in the natural orientation, cached.
+
+        The raw touch axes stay natural whatever the rotation, so the `sendevent` paths scale against
+        this, not `viewport()` (whose rotation swap can be stale after an app turns the display).
+        """
+        if self._natural_screen is None:
+            self._natural_screen = _parse_wm_size(self._run(adb.wm_size_cmd(self.serial)))
+        return self._natural_screen
 
     def _read_rotation(self) -> int | None:
         """The applied rotation in quarter turns, or None when the dump cannot be read."""
@@ -2054,6 +2065,7 @@ class AdbDriver(CoordinateTreeDriver):
     def forget_viewport(self) -> None:
         """Drop the cached display size and scale: a rotation or a fold changes them (BE-0585)."""
         self._screen = None
+        self._natural_screen = None
         self._display_scale = None
 
     def read_lag(self) -> float:
@@ -2227,7 +2239,7 @@ class AdbDriver(CoordinateTreeDriver):
         server = self._gesture_server_usable()
         if not server and not self._rooted():
             raise base.UnsupportedAction(self._no_two_finger_route(action))
-        frame, screen, el = self._resolve_frame_and_screen(sel)
+        frame, el = self._resolve_frame_and_screen(sel)
         # gesture_anchor keeps both fingers (and a ~2x pinch-out) inside the target (BE-0251).
         cx, cy, half = base.gesture_anchor(frame)
         if half <= 0:
@@ -2268,6 +2280,8 @@ class AdbDriver(CoordinateTreeDriver):
                 f"{action} not possible (no touchscreen node found in getevent — cannot fire a "
                 "two-finger contact)"
             )
+        # Against the display, not the tree's extent: the raw range spans the whole physical screen.
+        screen = self._display_size()
         raw_start = (
             adb.scale_to_touch(start[0], screen, dev),
             adb.scale_to_touch(start[1], screen, dev),
