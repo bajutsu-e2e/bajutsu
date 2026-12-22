@@ -438,6 +438,10 @@ def act(
     Raises:
         AdbActUncertain: the request went out but its reply was lost or unsigned, so the gesture may
             have landed.
+        AdbGestureRejected: the platform rejected the injection (`500`). The injector's `false` also
+            covers a multi-step gesture that failed partway (a double tap's second tap, a tap whose
+            UP was lost) and an injection timeout that dispatches afterwards, so part of it may have
+            landed.
         AdbResidentError: the channel could not be reached, or answered anything else — including the
             `404` an older server without the endpoint returns. The driver degrades to its coordinate
             actuators, so a device that cannot serve this is never worse off than before.
@@ -490,6 +494,8 @@ def act(
             return ActOutcome(acted=False, published_mark=None)
         if resp.status == _NO_ENDPOINT_STATUS:
             raise AdbActUnsupported(f"resident server has no /act endpoint (HTTP {resp.status})")
+        if resp.status == _INJECT_FAILED_STATUS:
+            raise AdbGestureRejected(f"resident actuation returned HTTP {resp.status}: {body}")
         if resp.status != 200:
             raise AdbResidentError(f"resident actuation returned HTTP {resp.status}: {body}")
         # `_parse_mark` reads a malformed value as no value, so a garbled header degrades to "the
