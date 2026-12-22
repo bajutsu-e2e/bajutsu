@@ -68,6 +68,7 @@ jobs:
         with:
           # Full history so the script's merge-base (three-dot) diff can find the PR's fork point.
           fetch-depth: 0
+          persist-credentials: false
       - name: Detect relevant paths
         id: filter
         env:
@@ -90,6 +91,8 @@ jobs:
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       # Explicit 'false' opts out of this action's read-only default: this job is the one writer.
       - name: Set up the Android toolchain
@@ -127,6 +130,8 @@ jobs:
       UV_NO_DEV: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -239,6 +244,8 @@ jobs:
       UV_NO_DEV: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -338,6 +345,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -422,6 +431,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -523,6 +534,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -604,6 +617,8 @@ jobs:
       UV_NO_DEV: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -712,6 +727,8 @@ jobs:
       UV_NO_DEV: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -871,6 +888,8 @@ jobs:
       POOL_AVD: bajutsu-pool
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -998,6 +1017,8 @@ jobs:
         api-level: [33, 32]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -1117,6 +1138,8 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: File or update the signal-failure issue
         env:
           LANE: android
