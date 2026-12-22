@@ -108,6 +108,7 @@ jobs:
         with:
           # Full history so the script's merge-base (three-dot) diff can find the PR's fork point.
           fetch-depth: 0
+          persist-credentials: false
       - name: Detect relevant paths
         id: filter
         env:
@@ -181,6 +182,8 @@ jobs:
       SMOKE_SHARD: compose-a
     steps: &smoke-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -380,6 +383,8 @@ jobs:
       UV_NO_DEV: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -483,6 +488,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -606,6 +613,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain

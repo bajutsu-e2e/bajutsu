@@ -41,6 +41,9 @@ jobs:
     env:
       UV_NO_SYNC: "1"
     steps:
+      # The credential stays persisted: the proposal-lint and coverage-floor steps below
+      # `git fetch` the PR's base commit, and that fetch must not depend on anonymous Git access
+      # staying open. The exemption is recorded in .github/zizmor.yml.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Install uv
@@ -153,6 +156,9 @@ jobs:
 
       - name: Lint workflows (actionlint)
         run: ./actionlint -color
+
+      - name: Lint workflows for security (zizmor)
+        run: make lint-zizmor
 
       # The serve UI modules are build-step-free browser JS, so a slip would otherwise reach a
       # browser unchecked. `node` ships on ubuntu-latest: `make lint-js` runs `node --check`, then

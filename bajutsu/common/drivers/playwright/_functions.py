@@ -416,10 +416,10 @@ def _iframe_records(
     `crossOriginFrame`. An element scrolled or clipped
     outside any enclosing iframe's box is not on screen and is left out; one outside the main
     viewport is kept, the same as a main-document element (BE-0326). A frame that detaches or
-    navigates mid-snapshot is skipped: its content is not observable in this snapshot, and the next
-    condition-wait poll reads it again. An injected page without a frame tree yields nothing.
-    `on_skip` is called once per such detached or navigated frame, so a full-page capture can refuse
-    a tree that left one unread (BE-0536).
+    navigates mid-snapshot is skipped: its content is not observable in this snapshot. `on_skip` is
+    called once per such detached or navigated frame, so the caller can refuse or re-read a tree that
+    left one unread (BE-0536); `query()` re-reads and then fails rather than return it. An injected
+    page without a frame tree yields nothing.
     """
     main = getattr(page, "main_frame", None)
     if main is None:
