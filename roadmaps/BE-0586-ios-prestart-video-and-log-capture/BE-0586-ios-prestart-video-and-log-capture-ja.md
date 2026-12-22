@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0586%22) |
+| 実装 PR | [#3285](https://github.com/bajutsu-e2e/bajutsu/pull/3285) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md), [BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result-ja.md) |
 <!-- /BE-METADATA -->
@@ -165,7 +166,7 @@ XCUITest のウォームな再開は、Simulator を整え、古いアプリを�
 ログ：
 
 - 2026-12-15：showcase スイートのシナリオ速度の調査を受けて提案しました。
-- 2026-12-21：単位 1〜4、6、7 を実装しました。単位 5 は未完了です。ログを先に確認する順序、開始と停止の
+- 2026-12-21：[#3285](https://github.com/bajutsu-e2e/bajutsu/pull/3285) で単位 1〜4、6、7 を実装しました。単位 5 は未完了です。ログを先に確認する順序、開始と停止の
   重ね合わせ、`lsof` の一括化は入りましたが、ログストリームの最初の出力を確かめる Simulator での
   スパイクはまだ実行していません。短縮できた時間もまだ計測していません。
 
