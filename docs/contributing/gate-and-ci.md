@@ -224,7 +224,7 @@ and writes `relevant=true|false`.
 | `core` | A PR whose iOS-relevant changes are all shared code | `build`, `run` |
 | `post-merge` | A push to `main` that is relevant to iOS | All but `run` |
 
-- Within a tier, a change confined to scenarios still skips the scenario jobs it does not reach.
+- On a PR or queue entry, a scenario edit still skips the jobs that do not run that scenario.
 - The iOS-specific surface is the lane's own files plus the iOS modules and harnesses that
   `_IOS_SPECIFIC_SHARED` lists in the script.
 - A post-merge run diffs from the last green one.
