@@ -129,7 +129,8 @@ requests and authors that predate the check.
   event. The author signs once, and no commit changes. A maintainer re-runs the check on an idle
   pull request.
 - **Past contributors.** We audit `git shortlog` for authors besides the licensor.
-  The bots and the `Claude` author stay out of the audit, because a maintainer signs for each run.
+  The bots stay out of the audit. For the `Claude` author, the audit records the maintainer who
+  pushed each run and asks that maintainer to sign, unless the committee exemption covers them.
   We ask each remaining author to sign retroactively. When an author declines, we consider
   replacing their contributions.
 
