@@ -291,6 +291,7 @@ jobs:
         with:
           # Full history so the script's merge-base (three-dot) diff can find the PR's fork point.
           fetch-depth: 0
+          persist-credentials: false
       - name: Detect relevant paths
         id: filter
         env:
@@ -318,6 +319,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the iOS toolchain
         id: toolchain
@@ -479,6 +482,8 @@ jobs:
       BAJUTSU_MIN_WAIT_TIMEOUT: "20"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the iOS toolchain
         id: toolchain
@@ -590,6 +595,8 @@ jobs:
       UV_NO_DEV: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the iOS toolchain
         id: toolchain
@@ -663,6 +670,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the iOS toolchain
         id: toolchain
@@ -723,6 +732,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the iOS toolchain
         id: toolchain
@@ -866,6 +877,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the iOS toolchain
         id: toolchain
@@ -1008,6 +1021,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           sparse-checkout: scripts
+          persist-credentials: false
       - name: Check E2E results
         env:
           GH_TOKEN: ${{ github.token }}
