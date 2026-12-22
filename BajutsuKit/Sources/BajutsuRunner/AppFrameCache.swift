@@ -11,13 +11,18 @@ import Foundation
 /// A class, so no exclusive access to the cache is held while *read* runs: an XCTest query can spin
 /// the run loop, and whatever runs on it may ask for the frame too.
 public final class AppFrameCache {
+    private enum Facing {
+        case landscape
+        case portrait
+    }
+
     private var cached: CGRect?
-    private var facedLandscape: Bool?
+    private var faced: Facing?
 
     /// An empty cache, so the first read is live.
     public init() {
         self.cached = nil
-        self.facedLandscape = nil
+        self.faced = nil
     }
 
     /// The cached frame, or else a live one from *read*, kept unless it is `.zero`.
@@ -55,10 +60,11 @@ public final class AppFrameCache {
     /// Call it before every read. The frame's own shape says nothing: in iPad Split View a window is
     /// portrait-shaped on a landscape screen.
     public func invalidateIfTurned(landscape: Bool) {
-        if let faced = self.facedLandscape, faced != landscape {
+        let facing: Facing = landscape ? .landscape : .portrait
+        if let faced = self.faced, faced != facing {
             self.invalidate()
         }
-        self.facedLandscape = landscape
+        self.faced = facing
     }
 
     deinit {
