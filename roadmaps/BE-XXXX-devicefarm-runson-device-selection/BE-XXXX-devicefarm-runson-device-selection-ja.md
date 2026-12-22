@@ -109,7 +109,7 @@ Device Farm で使う Android のターゲットは、現在と同じく `runsOn
 | `devicefarm` | `match:catalog` と、`kinds` の各 kind の family トークン |
 | `leased`、`appium` | どちらも条件を拒否するので、広告しない |
 
-サーバは、iOS か Android のターゲットが条件を宣言する場合に限り、グループの job にトークンを要求します。web の job の振り分けは現在のままです。要求するのは、条件を守れる環境の any-of グループです（[BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md)）。
+サーバは、iOS か Android のターゲットが条件を宣言する場合に限り、グループの job にトークンを要求します。web の job の振り分けは現在のままです。トークンは、条件を守れる環境を表します。2つ以上ある場合は any-of グループにします（[BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md)）。
 
 | 条件を守れる環境 | 要求するトークン |
 |---|---|

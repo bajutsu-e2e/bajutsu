@@ -72,7 +72,7 @@ Device Farm then picks whichever kept device is free. A job with no condition sk
 |---|---|
 | No listed device meets the conditions | The job fails before any upload, naming the condition and the values that Device Farm lists |
 | Devices match, all busy | The worker schedules the run and waits in Device Farm's queue |
-| A cap passes | The worker stops the run on Device Farm, then fails the job |
+| Either cap elapses | The worker stops the run on Device Farm, then fails the job |
 
 The first row applies to an open range too. A local pool records such a run as not applicable. A Device Farm job holds one scenario and no local pool. A silent skip would hide a condition that never runs.
 
@@ -120,7 +120,8 @@ A device-cloud worker advertises no family token today, and a `family` job thus 
 | `devicefarm` | `match:catalog`, plus the family tokens of each kind in its `kinds` |
 | `leased`, `appium` | Neither; both refuse conditions |
 
-The server adds a token to an iOS or Android group job when its target declares a condition. Web jobs route as today. The token is an any-of group of the environments that can honor the condition ([BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md)):
+The server adds a token to an iOS or Android group job when its target declares a condition. Web jobs route as today. The token names the environments that can honor the condition.
+Two or more of them form an any-of group ([BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md)):
 
 | Who can honor the condition | Required token |
 |---|---|
