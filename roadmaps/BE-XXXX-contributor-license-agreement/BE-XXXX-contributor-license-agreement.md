@@ -108,7 +108,9 @@ requests and authors that predate the check.
   The maintainer who pushes the branch signs for the run's work.
 - **Committee members.** The licensor needs no signature. Members of
   `@bajutsu-e2e/steering-committee` also skip the check.
-  The allowlist names their handles, and the committee reviews each change to it.
+  The workflow resolves the exemption from the team's current membership, not from a copy of it.
+  If the action takes only a static allowlist, removing a departing member's handle belongs to the
+  same change that removes them from the committee.
   Every other maintainer signs like any author.
 - **Trade-off.** A skipped member grants the licensor no CLA rights over their work.
   The committee decides whether to cover that work another way.
