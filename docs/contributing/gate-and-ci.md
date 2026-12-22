@@ -17,7 +17,7 @@ the step list. Each step also runs alone as `make <step>`.
 | `format-check` | `ruff format --check .` (`make format` fixes it, plus the Kotlin sources, and on macOS the Swift sources) |
 | `lint` | `ruff check .` |
 | `lint-swift` | SwiftLint and `swift-format` over `BajutsuKit/` and `Package.swift`, zero findings; skips off macOS, where the Swift workflow runs it ([`lint_swift.sh`](../../scripts/lint_swift.sh)) |
-| `lint-android` | `ktlint` and `detekt` over the Android Kotlin sources, every rule on, zero findings (`detekt` runs without a classpath, so its type-resolution rules do not fire); skips without Java outside CI ([`lint_android.sh`](../../scripts/lint_android.sh)) |
+| `lint-android` | `ktlint` and `detekt` over the Android Kotlin sources, every rule on, zero findings (`detekt` runs without a classpath, so it skips its type-resolution rules); skips without Java outside CI ([`lint_android.sh`](../../scripts/lint_android.sh)) |
 | `lint-docstrings` | Google-style docstrings on the `DOCSTRING_PATHS` surface (see [writing](writing.md)) |
 | `lint-imports` | The core, contract, and periphery import boundaries (`import-linter`, configured in [`pyproject.toml`](../../pyproject.toml)) |
 | `lint-sh` | `shellcheck` over the scripts listed in `SHELL_SCRIPTS` |

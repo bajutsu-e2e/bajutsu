@@ -82,7 +82,7 @@ Three tools cover the roles the Swift side splits between two:
 | `detekt` | static analysis, with all rules on |
 | Android Lint | platform rules, with every check on and warnings as errors |
 
-Where a `detekt` layout rule disagrees with `ktlint`, we switch it off. `detekt` runs without a classpath, so the rules that need type resolution do not fire. The showcase apps stay outside the scope, as they do for Swift.
+Where a `detekt` layout rule disagrees with `ktlint`, we switch it off. `detekt` runs without a classpath, so the rules that need type resolution are skipped. The showcase apps stay outside the scope, as they do for Swift.
 
 ### Unit 6: Clear the existing Kotlin findings
 
