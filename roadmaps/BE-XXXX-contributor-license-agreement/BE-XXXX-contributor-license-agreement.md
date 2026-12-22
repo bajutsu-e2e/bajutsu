@@ -101,8 +101,12 @@ requests and authors that predate the check.
   The check reads commit authors, so the allowlist includes that identity. The maintainer who
   pushes the branch signs for the run's work.
   We verify, with the action's other inputs, that it can allowlist an author with no GitHub account.
-- **Maintainers.** The licensor needs no signature. Every other maintainer signs like any author.
-  The allowlist never names a person.
+- **Committee members.** The licensor needs no signature. Members of
+  `@bajutsu-e2e/steering-committee` also skip the check.
+  The allowlist names their handles, and the committee reviews each change to it.
+  Every other maintainer signs like any author.
+- **Trade-off.** A skipped member grants the licensor no CLA rights over their work.
+  The committee decides whether to cover that work another way.
 
 ### Unit 4: contributor documentation
 
