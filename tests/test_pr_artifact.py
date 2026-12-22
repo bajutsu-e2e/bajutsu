@@ -334,3 +334,20 @@ def test_each_scenario_folds_and_a_failed_one_starts_open(
     assert "<details open>\n<summary>❌ <code>a &lt;/summary&gt; b</code></summary>\n\n" in body
     assert "<details>\n<summary>✅ <code>00-home</code></summary>\n\n" in body
     assert body.count("\n\n</details>") == 2
+
+
+def test_a_truncated_page_keeps_its_notice_outside_every_fold(
+    action_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _make_run(action_env, [_scenario("00-login", ok=False), _scenario("01-home", ok=False)])
+    gh = _Gh(0, 0)
+    assert _run(monkeypatch, gh) == 0
+    whole = gh.bodies[0]
+    # Cut in the middle of the second section, then in the middle of the first.
+    for limit in (whole.rindex("</details>") - 5, whole.index("</details>") - 5):
+        monkeypatch.setattr(pa, "MAX_BODY_CHARS", limit)
+        gh = _Gh(0)
+        assert _run(monkeypatch, gh) == 0
+        body = gh.bodies[0]
+        assert body.count("<details") == body.count("</details>")
+        assert body.endswith("…document truncated.\n")

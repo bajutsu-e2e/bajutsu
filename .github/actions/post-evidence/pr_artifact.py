@@ -189,7 +189,12 @@ def render(
             lines += _section(scenario, item, doc.zip_url)
     body = "\n".join(lines).rstrip() + "\n"
     if len(body) > MAX_BODY_CHARS:
-        body = body[:MAX_BODY_CHARS].rstrip() + "\n\n…document truncated.\n"
+        cut = body[:MAX_BODY_CHARS]
+        # Drop the section the cut fell in: left open, it would fold the notice away with it.
+        opened = cut.rfind("\n<details")
+        if opened != -1:
+            cut = cut[:opened]
+        body = cut.rstrip() + "\n\n…document truncated.\n"
     return body
 
 
