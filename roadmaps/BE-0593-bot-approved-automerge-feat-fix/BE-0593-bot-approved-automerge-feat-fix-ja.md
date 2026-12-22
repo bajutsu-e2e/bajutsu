@@ -180,6 +180,9 @@ auto_merge_types = ["feat", "fix"]   # デフォルトの [] なら現在の動�
 - [#3133](https://github.com/bajutsu-e2e/bajutsu/pull/3133) — 初めて実際に動かした結果をもとに、単位 1 を直した。当初の設計では Contents の権限を与えておらず、GitHub は App の承認を必要な承認に数えなかった。App に Contents の write 権限を与えると、[#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) に付いていた承認がすぐに数えられた。必要な設定はほかに2つあった。`auto-approve.yml` に `pull_request_target` を許可する Actions ポリシーと、App ID に代わる Client ID である（[#3131](https://github.com/bajutsu-e2e/bajutsu/pull/3131)）。
 - [#3134](https://github.com/bajutsu-e2e/bajutsu/pull/3134) — 承認 App が新しい承認を投稿すると、それまでの承認（直近5件まで）を outdated として折りたたむようにした。push のたびに新しい承認が必要で、GitHub は投稿済みのレビューを削除できないためである。あわせて、人の承認が必要な理由（対象外のタイトル、または `CODEOWNERS` が持つパスへの変更）を1つのコメントで示すようにした。このコメントは App がその場で書き換え、理由がなくなると削除する。
 - [#3140](https://github.com/bajutsu-e2e/bajutsu/pull/3140) — 単位 5 を取り下げ、マージキューを無効にした。キューは [#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) を3回外した。2回は、必須チェックのルールセットがキュー自身のブランチも対象にしていたためである。残りの1回は、Android のビルドがパッケージをダウンロードできなかったためである。
+- [#3170](https://github.com/bajutsu-e2e/bajutsu/pull/3170) — 承認 App のタイトル一致の対象に `chore`、`refactor`、`test`、`perf` を加え、`ci` と `docs` だけが引き続き人間の承認を待つようにした。`pr.auto_merge_types` も同じ6種類に広げた。App のコメントには、変更されたファイルのうち `CODEOWNERS` が持つものを、最大30件まで列挙するようにした。
+- [#3176](https://github.com/bajutsu-e2e/bajutsu/pull/3176) — 承認 App が、`CODEOWNERS` の対象パスを変更したプルリクエストで矛盾しないようにした。以前は承認しながら、別のコメントで人間の承認が必要だと述べていた。いまはコードオーナーレビューの要求が開いている間、承認を保留し、すでに出した承認は取り下げる。App のコメントは1つに絞り、どちらの判定かをその1つで述べる。判定が変わったときはコメントを編集せず、削除してから新しく投稿するため、push のたびに同じ文が増えることはない。
+- [#3193](https://github.com/bajutsu-e2e/bajutsu/pull/3193) — 承認 App 自身が、承認する前に GitHub 標準の auto-merge を有効にするようにした。すでにマージできるプルリクエストに GitHub が auto-merge を許さないため、有効化を承認より先に行う。有効化に失敗しても警告だけにとどめ、承認は妨げない。App が auto-merge を解除するのは、`no-automerge` ラベルで承認を取り下げるときだけである。
 
 ## 参考
 

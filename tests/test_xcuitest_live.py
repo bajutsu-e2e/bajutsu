@@ -193,7 +193,7 @@ def test_query_normalizes_disabled_and_selected_traits() -> None:
     )
     client = WebDriverClient(grid)
     client.new_session({})
-    (el,) = XcuitestLiveDriver(client).query()
+    (el,) = XcuitestLiveDriver(client, sleep=lambda _s: None).query()
     assert base.Trait.NOT_ENABLED in el["traits"]
     assert base.Trait.SELECTED in el["traits"]
 
@@ -928,7 +928,7 @@ def test_query_raises_webdriver_error_on_null_rect_coordinate() -> None:
     client = WebDriverClient(grid)
     client.new_session({})
     with pytest.raises(WebDriverError):
-        XcuitestLiveDriver(client).query()
+        XcuitestLiveDriver(client, sleep=lambda _s: None).query()
 
 
 def test_live_environment_has_no_device_catalog_and_no_device_control() -> None:
@@ -944,3 +944,74 @@ def test_live_environment_still_refuses_bajutsus_own_launch_keys() -> None:
     env = XcuitestLiveEnvironment("xcuitest", _ENDPOINT, transport_factory=lambda _e: _FakeGrid([]))
     with pytest.raises(base.UnsupportedAction):
         env.start(_live_eff(), ResolvedPreconditions(launch_env={"BAJUTSU_MOCKS": "[]"}))
+
+
+class _StaleGrid(_FakeGrid):
+    """A grid whose element `e1` answers 404 with *code* for its first *stale_reads* reads."""
+
+    def __init__(self, elements: list[dict[str, Any]], *, stale_reads: int, code: str) -> None:
+        super().__init__(elements)
+        self._stale_reads = stale_reads
+        self._code = code
+
+    def _route(self, method: str, path: str) -> tuple[int, Any]:
+        if "/element/e1/attribute/type" in path and self._stale_reads > 0:
+            self._stale_reads -= 1
+            return 404, {"value": {"error": self._code, "message": "gone"}}
+        return super()._route(method, path)
+
+
+_STALE_EL = {
+    "id": "e1",
+    "name": "btn",
+    "label": "OK",
+    "value": None,
+    "type": "XCUIElementTypeButton",
+    "enabled": "true",
+    "selected": "false",
+    "rect": _rect(0, 0, 10, 10),
+}
+
+
+@pytest.mark.parametrize("code", ["stale element reference", "no such element"])
+def test_query_rereads_the_snapshot_when_an_element_goes_stale(code: str) -> None:
+    client = WebDriverClient(_StaleGrid([_STALE_EL], stale_reads=2, code=code))
+    client.new_session({})
+    (el,) = XcuitestLiveDriver(client, sleep=lambda _s: None).query()
+    assert el["identifier"] == "btn"
+
+
+def test_query_stale_retry_is_bounded() -> None:
+    client = WebDriverClient(
+        _StaleGrid([_STALE_EL], stale_reads=99, code="stale element reference")
+    )
+    client.new_session({})
+    with pytest.raises(WebDriverError, match="status=404"):
+        XcuitestLiveDriver(client, sleep=lambda _s: None).query()
+
+
+def test_query_does_not_retry_a_non_stale_error() -> None:
+    grid = _StaleGrid([_STALE_EL], stale_reads=1, code="invalid session id")
+    client = WebDriverClient(grid)
+    client.new_session({})
+    with pytest.raises(WebDriverError):
+        XcuitestLiveDriver(client, sleep=lambda _s: None).query()
+
+
+def test_query_stale_retry_backs_off_between_attempts() -> None:
+    client = WebDriverClient(_StaleGrid([_STALE_EL], stale_reads=2, code="stale element reference"))
+    client.new_session({})
+    slept: list[float] = []
+    XcuitestLiveDriver(client, sleep=slept.append).query()
+    assert slept == [0.5]  # the first re-read is immediate; backoff starts at the second
+
+
+def test_query_stale_retry_replaces_the_whole_snapshot() -> None:
+    # The second element goes stale after the first was already read: the re-read must not keep the
+    # first attempt's partial result, or `query()` would return `first` twice.
+    first = {**_STALE_EL, "id": "e0", "name": "first"}
+    second = {**_STALE_EL, "id": "e1", "name": "second"}
+    client = WebDriverClient(_StaleGrid([first, second], stale_reads=1, code="no such element"))
+    client.new_session({})
+    els = XcuitestLiveDriver(client, sleep=lambda _s: None).query()
+    assert [e["identifier"] for e in els] == ["first", "second"]

@@ -3,6 +3,8 @@
 # view — so reaching it genuinely requires a scroll. Rows are addressed by their visible title
 # ("Notice N", exact so "Notice 5" never matches "Notice 50"), and the detail by its visible body
 # ("Details for stable notice number N."). Run over XCUITest (`--backend ios`).
+# A SwiftUI row reports its title twice, as the row button and as the text inside it, so a step that
+# acts on a row takes `index: 0`. `traits: [button]` would not do: the UIKit row is not a button.
 - name: the list has off-screen rows
   preconditions:
     subject:
@@ -24,7 +26,7 @@
   steps:
     - tap: { label: "Notices", traits: [button] }
     - wait: { for: { label: "Notice 2" }, timeout: 10 }
-    - tap: { label: "Notice 2" }
+    - tap: { label: "Notice 2", index: 0 }
     - wait: { for: { label: "Details for stable notice number 2." }, timeout: 5 }
     - back: {}
     - wait: { for: { label: "Notice 1" }, timeout: 5 }
@@ -44,8 +46,8 @@
     - wait: { for: { label: "Notice 1" }, timeout: 10 }
     - assert:
         - exists: { label: "Notice 50", negate: true }   # off-screen before scrolling
-    - scroll: { to: { label: "Notice 50" }, direction: down }
-    - tap: { label: "Notice 50" }
+    - scroll: { to: { label: "Notice 50", index: 0 }, direction: down }
+    - tap: { label: "Notice 50", index: 0 }
     - wait: { for: { label: "Details for stable notice number 50." }, timeout: 5 }
   expect:
     - exists: { label: "Details for stable notice number 50." }

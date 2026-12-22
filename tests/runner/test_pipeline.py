@@ -3271,3 +3271,20 @@ def test_run_all_parallel_stops_starting_scenarios_after_a_raise() -> None:
     with pytest.raises(simctl.DeviceError):
         run_all(_eff(), scenarios, lease, workers=2)
     assert set(started) <= {"a", "b"}
+
+
+def test_run_and_report_records_unbound_secrets(tmp_path: Path) -> None:
+    scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
+    records = [{"name": "WORKER_OWN", "source": "uploaded"}]
+    _, manifest = run_and_report(
+        _eff(), scenarios, _lease, tmp_path / "runs", "run1", unbound_secrets=records
+    )
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    assert data["provenance"]["unboundSecrets"] == records
+    assert "WORKER_OWN" in (manifest.parent / "report.html").read_text(encoding="utf-8")
+
+
+def test_run_and_report_omits_unbound_secrets_when_none(tmp_path: Path) -> None:
+    scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
+    _, manifest = run_and_report(_eff(), scenarios, _lease, tmp_path / "runs", "run1")
+    assert "unboundSecrets" not in json.loads(manifest.read_text(encoding="utf-8"))["provenance"]

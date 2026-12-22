@@ -46,6 +46,7 @@ from bajutsu.cli._shared import (
     _select_actuator_or_exit,
     _start_hooks_or_exit,
     _with_worker_device,
+    close_pools,
     component_config_dir,
     read_manifests,
 )
@@ -72,7 +73,6 @@ from bajutsu.common.scenario import (
     _scenarios_declaring_targets,
     load_expanded_scenarios,
 )
-from bajutsu.run.cli import _close_pools
 from bajutsu.run.device_matrix import (
     TargetLanes,
     any_conditions,
@@ -422,7 +422,7 @@ class _RunPools:
         Every pool is stopped even when one raises, and a teardown defect never replaces an
         exception already in flight: it is warned about instead.
         """
-        _close_pools(
+        close_pools(
             {f"{engine} {','.join(udids)}": pool for (engine, udids), pool in self._pools.items()}
         )
 

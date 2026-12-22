@@ -362,6 +362,28 @@ def test_a_real_device_runner_is_reached_through_a_usbmux_bridge(
     assert bridge.closed
 
 
+def test_patch_xctestrun_env_sweeps_only_stale_prefixed_copies(tmp_path: Path) -> None:
+    from bajutsu.common.platform_lifecycle.environments.xcuitest import _functions as fns
+
+    runner = tmp_path / "Runner.xctestrun"
+    runner.write_bytes(plistlib.dumps({"T": {"TestingEnvironmentVariables": {}}}))
+    old = time.time() - fns._PATCHED_XCTESTRUN_MAX_AGE_S - 60
+    stale = tmp_path / f"{fns._PATCHED_XCTESTRUN_PREFIX}old.xctestrun"
+    fresh = tmp_path / f"{fns._PATCHED_XCTESTRUN_PREFIX}new.xctestrun"
+    real_old = tmp_path / "Other.xctestrun"
+    for f in (stale, fresh, real_old):
+        f.write_bytes(b"x")
+    for f in (stale, real_old):
+        os.utime(f, (old, old))
+
+    patched = fns._patch_xctestrun_env(runner, {"K": "V"})
+
+    assert not stale.exists()
+    assert fresh.exists() and real_old.exists() and runner.exists()
+    assert patched.name.startswith(fns._PATCHED_XCTESTRUN_PREFIX)
+    assert plistlib.loads(patched.read_bytes())["T"]["TestingEnvironmentVariables"] == {"K": "V"}
+
+
 def test_runner_process_env_strips_the_prefix_and_ignores_everything_else() -> None:
     # Only prefixed names cross, under their stripped name; a bare prefix names nothing, and the
     # BAJUTSU_ namespace is refused outright (BE-0362).
