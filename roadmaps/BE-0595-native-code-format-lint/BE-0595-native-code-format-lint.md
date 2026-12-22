@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0595%22) |
+| Implementing PR | [#3138](https://github.com/bajutsu-e2e/bajutsu/pull/3138), [#3286](https://github.com/bajutsu-e2e/bajutsu/pull/3286) |
 | Topic | Codebase quality & technical debt |
 <!-- /BE-METADATA -->
 
@@ -116,7 +117,7 @@ The scope is the three directories named in the introduction, tests included. Th
 Log:
 
 - 2026-12-14: Proposal written. This change implements units 1 to 4.
-- 2026-12-22: Units 5 to 7 implemented. `detekt` counts guard clauses out of `ReturnCount`, and
+- 2026-12-22: Units 5 to 7 implemented in [#3286](https://github.com/bajutsu-e2e/bajutsu/pull/3286). `detekt` counts guard clauses out of `ReturnCount`, and
   Android Lint ignores the checks that only report a newer release.
 
 ## References

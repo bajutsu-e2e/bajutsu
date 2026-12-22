@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0595%22) |
+| 実装 PR | [#3138](https://github.com/bajutsu-e2e/bajutsu/pull/3138), [#3286](https://github.com/bajutsu-e2e/bajutsu/pull/3286) |
 | トピック | コードベース品質・技術的負債 |
 <!-- /BE-METADATA -->
 
@@ -111,7 +112,7 @@ Swift では 2 つのツールが担う役割を、Kotlin では次の 3 つで�
 
 ログ：2026-12-14 に提案を作成し、単位 1 から 4 を実装しました。
 
-ログ：2026-12-22 に単位 5 から 7 を実装しました。`detekt` の `ReturnCount` はガード節を数えない設定にし、
+ログ：2026-12-22 に [#3286](https://github.com/bajutsu-e2e/bajutsu/pull/3286) で単位 5 から 7 を実装しました。`detekt` の `ReturnCount` はガード節を数えない設定にし、
 Android Lint では新しいリリースの存在だけを報告するチェックを無効にしています。
 
 ## 参考
