@@ -183,7 +183,7 @@ lint-swift-analyze:
 # `bajutsu/` too, which `tests` imports. Nesting the second cache under `.mypy_cache/` keeps
 # `.gitignore` as is.
 typecheck:
-	uv run mypy bajutsu demos scripts .github/actions/post-evidence/post_evidence.py .github/actions/post-evidence/pr_artifact.py
+	uv run mypy bajutsu demos scripts .github/actions/post-evidence/post_evidence.py .github/actions/post-evidence/pr_artifact.py .github/actions/post-evidence/static_report.py
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs tests
 	$(MAKE) typecheck-ty
 
