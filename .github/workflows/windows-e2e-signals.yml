@@ -7,8 +7,6 @@
 name: E2E (windows)
 
 on:
-  push:  # temporary: proves the lanes before the pull request opens
-    branches: [claude/busy-keller-ujhy88]
   pull_request:
     paths:
       - ".github/workflows/windows-e2e-signals.yml"

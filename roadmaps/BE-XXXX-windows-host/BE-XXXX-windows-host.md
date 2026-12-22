@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-XXXX](BE-XXXX-windows-host.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
 | Topic | Platform support |
 <!-- /BE-METADATA -->

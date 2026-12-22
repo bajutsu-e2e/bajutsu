@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-XXXX](BE-XXXX-windows-host-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
 | トピック | プラットフォーム対応 |
 <!-- /BE-METADATA -->
