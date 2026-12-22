@@ -601,3 +601,13 @@ def test_default_cache_root_sits_beside_the_simulator_cache(
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     assert build.default_cache_root() == tmp_path / "bajutsu" / "xcuitest-runner-device"
     assert _bundled_runner._cache_root() == tmp_path / "bajutsu" / "xcuitest-runner"
+
+
+def test_capture_and_execute_time_out_instead_of_hanging(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(build, "_CAPTURE_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(build, "_BUILD_TIMEOUT_SECONDS", 0.2)
+    hang = [sys.executable, "-c", "import time; time.sleep(30)"]
+    with pytest.raises(DeviceRunnerError, match=r"timed out after 0\.2s: .*time\.sleep"):
+        build._capture(hang)
+    with pytest.raises(DeviceRunnerError, match=r"timed out after 0\.2s"):
+        build._execute(hang)

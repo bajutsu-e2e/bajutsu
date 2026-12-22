@@ -19,6 +19,7 @@ from run_cli import invoke
 from typer.testing import CliRunner
 
 from bajutsu.cli import app
+from bajutsu.common.capability.secret_scope import JOB_SECRET_NAMES_ENV, job_secret_names_value
 
 runner = CliRunner()
 
@@ -31,7 +32,7 @@ def _dead_port() -> int:
     return port
 
 
-def _project(tmp_path: Path, modes: str) -> tuple[Path, Path, Path]:
+def _project(tmp_path: Path, modes: str, extra: str = "") -> tuple[Path, Path, Path]:
     port = _dead_port()
     cfg = tmp_path / "bajutsu.config.yaml"
     cfg.write_text(
@@ -41,7 +42,7 @@ def _project(tmp_path: Path, modes: str) -> tuple[Path, Path, Path]:
         f"    subject: {{url: 'http://127.0.0.1:{port}/'}}\n"
         "    hooks:\n"
         "      beforeRun:\n"
-        "        - {name: server, cmd: 'false', timeout: 5}\n",
+        "        - {name: server, cmd: 'false', timeout: 5}\n" + extra,
         encoding="utf-8",
     )
     scenario = tmp_path / "smoke.yaml"
@@ -53,8 +54,8 @@ def _project(tmp_path: Path, modes: str) -> tuple[Path, Path, Path]:
     return cfg, scenario, worker
 
 
-def _run(tmp_path: Path, modes: str, source: str) -> tuple[int, str, Path]:
-    cfg, scenario, worker = _project(tmp_path, modes)
+def _run(tmp_path: Path, modes: str, source: str, extra: str = "") -> tuple[int, str, Path]:
+    cfg, scenario, worker = _project(tmp_path, modes, extra)
     runs = tmp_path / "runs"
     result = invoke(
         runner,
@@ -366,3 +367,17 @@ def test_a_refused_rerun_still_records_what_it_reruns(tmp_path: Path) -> None:
     assert data["ok"] is False
     # No matrix was planned, so a cell with coordinates is not reported as missing from the suite.
     assert "notFound" not in data
+
+
+def test_a_refused_hook_run_still_records_unbound_secrets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The run stops at the hook refusal, before any scenario, and keeps the names the secret scope
+    # left unbound.
+    monkeypatch.setenv(JOB_SECRET_NAMES_ENV, job_secret_names_value([]))
+    extra = "    evidence: {secrets: [WORKER_OWN]}\n"
+    code, output, runs = _run(tmp_path, "{uploaded: deny}", "uploaded", extra)
+    assert code == 2, output
+    [manifest] = runs.glob("*/manifest.json")
+    provenance = json.loads(manifest.read_text(encoding="utf-8"))["provenance"]
+    assert provenance["unboundSecrets"] == [{"name": "WORKER_OWN", "source": "uploaded"}]
