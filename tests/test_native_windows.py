@@ -103,6 +103,8 @@ def test_a_command_without_scenarios_refuses_a_hook_command_too(
         )
     assert caught.value.exit_code == 2
     assert released == ["lease"]
+    with pytest.raises(typer.Exit):  # a caller that holds no lease passes no cleanup
+        _shared._start_hooks_or_exit(resolve(config, "demo"), run_id="r", runs_dir=tmp_path)
     assert not list(tmp_path.iterdir())
 
 

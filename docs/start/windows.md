@@ -22,9 +22,9 @@ The iOS Simulator needs a Mac on either route
 
 ## Set up with one command
 
-[`setup_windows.ps1`](../../scripts/setup_windows.ps1) does every setup step of a route, runs the web
-demo, and opens its report. It skips what is already there, so you can run it again. It does not
-set up Android. Run it in PowerShell.
+[`setup_windows.ps1`](../../scripts/setup_windows.ps1) does every setup step of a route and runs the
+web demo. It skips what is already there, so you can run it again. It does not set up Android. Run
+it in PowerShell.
 
 - For native Windows, it clones into `bajutsu` in your home folder.
 
@@ -39,8 +39,14 @@ set up Android. Run it in PowerShell.
     & ([scriptblock]::Create((irm https://raw.githubusercontent.com/bajutsu-e2e/bajutsu/main/scripts/setup_windows.ps1))) -Route wsl
     ```
 
-The demo run ends with a `PASS` line. Continue with [your first scenario](first-scenario.md). The two
-routes below give the same steps by hand.
+The demo run ends with a `PASS` line. Then the report opens on native Windows. On WSL2 the folder of
+reports opens, and the newest folder in it holds `report.html`. Continue as follows.
+
+- On native Windows, open PowerShell in the `bajutsu` folder. Continue from the third step of route
+  A, which serves the demo app again.
+- On WSL2, open Ubuntu, then continue with [your first scenario](first-scenario.md).
+
+The two routes below give the same steps by hand.
 
 ## Route A: native Windows
 

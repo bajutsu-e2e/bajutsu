@@ -25,9 +25,11 @@ param(
     [string]$Ref = ''
 )
 
-# In a function, so that a run through `iex` leaves nothing behind in the caller's session.
+# In a function, so that a run through `iex` keeps its settings out of the caller's session.
 function Install-Bajutsu {
     $ErrorActionPreference = 'Stop'
+    # PowerShell 7 can turn a non-zero exit into an error, and some checks below expect one.
+    $PSNativeCommandUseErrorActionPreference = $false
     $ProgressPreference = 'SilentlyContinue'
     $repository = 'https://github.com/bajutsu-e2e/bajutsu'
     $distribution = 'Ubuntu-24.04'
@@ -41,6 +43,15 @@ function Install-Bajutsu {
         if ($LASTEXITCODE -ne 0) { throw "$What did not finish (exit code $LASTEXITCODE)." }
     }
 
+    # An installer updates the saved PATH, never the one an open window already has.
+    function Update-Path {
+        $env:Path = @(
+            $env:Path
+            [Environment]::GetEnvironmentVariable('Path', 'Machine')
+            [Environment]::GetEnvironmentVariable('Path', 'User')
+        ) -join ';'
+    }
+
     function Install-Tool([string]$Name, [string]$Id, [string]$Site) {
         if (Get-Command $Name -ErrorAction SilentlyContinue) { return }
         if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
@@ -51,18 +62,14 @@ function Install-Bajutsu {
             winget install --id $Id -e --source winget --silent `
                 --accept-source-agreements --accept-package-agreements
         }
-        # An installer updates the saved PATH, never the one this window already has.
-        $env:Path = @(
-            $env:Path
-            [Environment]::GetEnvironmentVariable('Path', 'Machine')
-            [Environment]::GetEnvironmentVariable('Path', 'User')
-        ) -join ';'
+        Update-Path
         if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
             throw "$Name is installed. Open a new PowerShell window and run this again."
         }
     }
 
     function Install-Native {
+        Update-Path
         Install-Tool 'git' 'Git.Git' 'https://git-scm.com'
         Install-Tool 'uv' 'astral-sh.uv' 'https://docs.astral.sh/uv/'
 
@@ -86,7 +93,7 @@ function Install-Bajutsu {
         finally { Pop-Location }
 
         Write-Step 'Done'
-        Write-Host "Bajutsu is in $checkout. Next: docs/start/first-scenario.md"
+        Write-Host "Bajutsu is in $checkout. Next: step 3 of Route A in docs/start/windows.md"
     }
 
     function Invoke-Demo {
@@ -143,12 +150,15 @@ function Install-Bajutsu {
             if ($LASTEXITCODE -ne 0) {
                 Write-Step 'Create your Ubuntu user, then type: exit'
                 wsl -d $distribution
+                wsl -d $distribution -u root --exec id -u 1000 | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw 'Ubuntu has no user yet. Run this again and create one.' }
             }
         }
         # Quoted, because PowerShell 7 expands a bare ~ to the Windows home directory. No command
         # here holds a dollar sign or a double quote, which wsl.exe and PowerShell 5.1 rewrite.
-        function Invoke-Linux([string]$What, [string]$Command) {
-            Invoke-Checked $What { wsl -d $distribution @as --cd '~' --exec bash -c $Command }
+        # Not named $Command: the block runs inside Invoke-Checked, whose own $Command would hide it.
+        function Invoke-Linux([string]$What, [string]$Line) {
+            Invoke-Checked $What { wsl -d $distribution @as --cd '~' --exec bash -c $Line }
         }
 
         Write-Step 'Installing the Linux tools'
@@ -165,8 +175,9 @@ function Install-Bajutsu {
         }
         Invoke-Linux 'uv sync' 'cd ~/bajutsu && ~/.local/bin/uv sync --extra web'
         $playwright = wsl -d $distribution @as --cd '~' --exec bash -c 'realpath bajutsu/.venv/bin/playwright'
+        # Without bytecode, which root would leave in the user's environment for uv to trip over.
         Invoke-Checked 'The Chromium libraries' {
-            wsl -d $distribution -u root --exec $playwright install-deps chromium
+            wsl -d $distribution -u root --exec env PYTHONDONTWRITEBYTECODE=1 $playwright install-deps chromium
         }
 
         Write-Step 'Running the demo'

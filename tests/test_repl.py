@@ -1194,6 +1194,15 @@ def test_repl_uses_the_tui_front_end_on_a_real_terminal(
     assert calls == [front_end]
 
 
+def test_the_tui_is_loaded_when_it_opens(monkeypatch: pytest.MonkeyPatch) -> None:
+    # `cli.py` never imports `curses` itself, because every command loads it, on Windows too.
+    opened: list[object] = []
+    monkeypatch.setattr("bajutsu.repl.tui.run", opened.append)
+    session = ReplSession(FakeDriver(screen=[]))
+    repl_cli.run_tui(session)
+    assert opened == [session]
+
+
 def test_repl_exits_2_when_the_device_cannot_be_brought_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
