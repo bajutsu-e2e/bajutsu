@@ -45,6 +45,7 @@ from bajutsu.cli._shared import (
     _without_engine_condition,
     _worker_backends,
     check_listed_browsers,
+    close_pools,
     parse_engine_flag,
     resolve_system_alert_handling_flag,
 )
@@ -3147,38 +3148,9 @@ def _open_pools(plan: _RunPlan) -> dict[str, tuple[LeaseFn, Callable[[], None]]]
         # `mid_run=True`: a pool that came up before a later one failed to must not have its own
         # teardown defect replace the bring-up error that's already propagating — the same
         # mask-the-real-fault risk `guarded_teardown`'s own `mid_run` flag exists to rule out.
-        _close_pools(pools, mid_run=True)
+        close_pools(pools, mid_run=True)
         raise
     return pools
-
-
-def _close_pools(
-    pools: Mapping[str, tuple[LeaseFn, Callable[[], None]]], *, mid_run: bool = False
-) -> None:
-    """Shut every pool down, letting the first wiring defect surface once they all have.
-
-    A pool's `shutdown()` raises the first lease-teardown defect it stashed (BE-0342), and that
-    must still reach the operator — but not at the cost of leaving another platform's collectors
-    listening, so the remaining pools are shut down first and the earliest defect re-raised after.
-
-    `mid_run` (set by a caller unwinding an exception of its own, or by this function's own
-    `finally`-time check below) downgrades that re-raise to a warning: a teardown defect raised from
-    a `finally` while a different exception is already propagating would silently replace it, the
-    same failure mode `guarded_teardown`'s own `mid_run` flag exists to rule out.
-    """
-    first: BaseException | None = None
-    for actuator, (_lease, shutdown) in pools.items():
-        try:
-            shutdown()
-        except Exception as exc:  # noqa: BLE001  # the other pools must still shut down first
-            typer.echo(f"warning: shutting down the {actuator} pool failed ({exc})", err=True)
-            first = first or exc
-    if first is None:
-        return
-    if mid_run or sys.exc_info()[0] is not None:
-        typer.echo(f"warning: device pool teardown failed ({first}); continuing", err=True)
-        return
-    raise first
 
 
 def _dispatch_single(
@@ -3240,7 +3212,7 @@ def _dispatch_single(
             rerun=plan.rerun,
         )
     finally:
-        _close_pools(pools)
+        close_pools(pools)
 
 
 def _dispatch_matrix(
@@ -3303,9 +3275,9 @@ def _dispatch_matrix(
                 evidence_prefix=engine,
             )
         finally:
-            # Through `_close_pools`, not a bare `shutdown()`: a stashed lease-teardown defect must
+            # Through `close_pools`, not a bare `shutdown()`: a stashed lease-teardown defect must
             # not replace the pass's own exception (a `DeviceError` `_dispatch` reports as exit 2).
-            _close_pools({engine: (lease, shutdown)})
+            close_pools({engine: (lease, shutdown)})
 
     return run_matrix_and_report(
         plan.eff,
@@ -3545,7 +3517,7 @@ def _run_cell(
     finally:
         # The engine stays in the label: two web pools can differ only by it, and a shared label
         # would drop one pool's shutdown.
-        _close_pools({f"{k[0]} {','.join(k[1])} {k[2]}".rstrip(): v for k, v in pools.items()})
+        close_pools({f"{k[0]} {','.join(k[1])} {k[2]}".rstrip(): v for k, v in pools.items()})
 
 
 def _write_zip(manifest: Path) -> None:

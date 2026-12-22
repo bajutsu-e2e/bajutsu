@@ -255,7 +255,8 @@ def test_negative_index_maps_to_count_offset() -> None:
 def test_within_stays_unsupported() -> None:
     # `within` is geometric frame containment, not tree descendants — no faithful XCUITest query.
     code = _gen("- name: x\n  steps:\n    - tap: { id: row.action, within: { id: list.row } }\n")
-    assert 'el("UNSUPPORTED_SELECTOR").tap()' in code
+    assert "UNSUPPORTED_SELECTOR" not in code
+    assert "// TODO: unsupported selector" in code
 
 
 def test_label_matches_literal_maps_to_contains() -> None:
@@ -266,7 +267,8 @@ def test_label_matches_literal_maps_to_contains() -> None:
 def test_label_matches_regex_stays_unsupported() -> None:
     # A real regex (anchors/metachars) has no faithful NSPredicate form (re.search vs full match).
     code = _gen("- name: x\n  steps:\n    - tap: { labelMatches: '^Item ' }\n")
-    assert 'el("UNSUPPORTED_SELECTOR").tap()' in code
+    assert "UNSUPPORTED_SELECTOR" not in code
+    assert "// TODO: unsupported selector" in code
 
 
 def test_traits_map_to_element_type_and_state() -> None:
@@ -638,3 +640,31 @@ def test_placeholder_in_a_cleanup_step_is_a_labeled_todo() -> None:
 def test_placeholder_in_a_step_name_does_not_suppress_the_step() -> None:
     code = _gen("- name: x\n  steps:\n    - tap: {id: a.b}\n      name: 'open ${vars.id}'\n")
     assert "TODO" not in code
+
+
+_VACUOUS = """
+- name: vacuous
+  steps:
+    - assert:
+        - exists: { sel: { labelMatches: '^Foo.*' }, negate: true }
+        - count: { sel: { label: x, within: { id: c.d } }, equals: 0 }
+        - enabled: { id: ok, within: { id: c.d } }
+        - disabled: { labelMatches: '^Foo' }
+        - selected: { labelMatches: '^Foo' }
+        - label: { sel: { labelMatches: '^Foo' }, equals: a }
+        - value: { sel: { labelMatches: '^Foo' }, equals: a }
+"""
+
+
+def test_unsupported_selector_assertions_become_todos_not_vacuous_checks() -> None:
+    code = _gen(_VACUOUS)
+    assert "UNSUPPORTED_SELECTOR" not in code
+    assert "XCTAssert" not in code
+    assert code.count("// TODO: unsupported selector") == 7
+
+
+def test_unmapped_trait_becomes_a_todo_not_a_placeholder_tap() -> None:
+    code = _gen("- name: x\n  steps:\n    - tap: { id: a, traits: [secureTextField] }\n")
+    assert "// TODO: unsupported selector" in code
+    assert "UNSUPPORTED_SELECTOR" not in code
+    assert ".tap()" not in code
