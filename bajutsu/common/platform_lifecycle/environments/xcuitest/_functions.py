@@ -32,6 +32,7 @@ from bajutsu.common.config.schema.xcuitest_config import (
 )
 from bajutsu.common.devices.version import Version
 from bajutsu.common.drivers.zorder import ZOrderResponder
+from bajutsu.common.platform_lifecycle.environments._bounded import run_bounded
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import (
     bundled_products_dir,
     bundled_runner_build_info,
@@ -755,6 +756,10 @@ def _classify_runner(
     return "bundled", None, None
 
 
+# Generous: a real build runs for minutes. Exists only to turn a hung xcodebuild into a diagnostic.
+_RUNNER_BUILD_TIMEOUT_SECONDS = 60 * 60
+
+
 def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
     """Run `driver.runner.build` from *build_cwd*, if the worker's command policy lets it (BE-0492).
 
@@ -775,7 +780,12 @@ def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
             f"xcuitest build command is not valid shell syntax: {build!r} ({exc})"
         ) from exc
     try:
-        subprocess.run(argv, cwd=build_cwd, check=True)
+        run_bounded(argv, cwd=build_cwd, timeout=_RUNNER_BUILD_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired as exc:
+        gate.record(RUNNER_BUILD_FIELD, build, exit_code=None, cwd=build_cwd)
+        raise simctl.DeviceError(
+            f"xcuitest build command timed out after {exc.timeout:g}s: {build}"
+        ) from exc
     except subprocess.CalledProcessError as exc:
         gate.record(RUNNER_BUILD_FIELD, build, exit_code=exc.returncode, cwd=build_cwd)
         raise simctl.DeviceError(f"xcuitest build command failed: {build}") from exc
