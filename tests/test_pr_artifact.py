@@ -277,7 +277,7 @@ def test_a_passing_scenario_beyond_the_budget_names_its_files(
     monkeypatch.setenv("PE_MAX_FILES", "2")
     gh = _Gh(0)
     assert _run(monkeypatch, gh) == 0
-    assert "<summary>✅ <code>00-home</code></summary>" in gh.bodies[0]
+    assert '<summary><a id="scenario-2"></a>✅ <code>00-home</code></summary>' in gh.bodies[0]
     assert f"{run.name}/00-home/scenario.webm" in gh.bodies[0]
 
 
@@ -285,7 +285,7 @@ def test_app_text_cannot_break_the_table(action_env: Path, monkeypatch: pytest.M
     _make_run(action_env, [_scenario("00-x", ok=True, name="a | b\n| @team")])
     gh = _Gh(0)
     assert _run(monkeypatch, gh) == 0
-    assert "| ` a \\| b \\| @team ` | ✅ passed | 1 |" in gh.bodies[0]
+    assert "| [` a \\| b \\| @team `](#scenario-1) | ✅ passed | 1 |" in gh.bodies[0]
 
 
 def test_a_runaway_document_is_cut(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -331,8 +331,13 @@ def test_each_scenario_folds_and_a_failed_one_starts_open(
     gh = _Gh(0)
     assert _run(monkeypatch, gh) == 0
     body = gh.bodies[0]
-    assert "<details open>\n<summary>❌ <code>a &lt;/summary&gt; b</code></summary>\n\n" in body
-    assert "<details>\n<summary>✅ <code>00-home</code></summary>\n\n" in body
+    assert (
+        '<details open>\n<summary><a id="scenario-1"></a>❌ <code>a &lt;/summary&gt; b</code></summary>\n\n'
+        in body
+    )
+    assert (
+        '<details>\n<summary><a id="scenario-2"></a>✅ <code>00-home</code></summary>\n\n' in body
+    )
     assert body.count("\n\n</details>") == 2
 
 
@@ -365,3 +370,15 @@ def test_app_text_with_tags_cannot_mislead_the_truncation(
     assert _run(monkeypatch, gh) == 0
     assert "<details" not in gh.bodies[0]
     assert gh.bodies[0].endswith("…document truncated.\n")
+
+
+def test_the_table_links_each_scenario_to_its_section(
+    action_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _make_run(action_env, [_scenario("00-home", ok=True), _scenario("01-login", ok=False)])
+    gh = _Gh(0)
+    assert _run(monkeypatch, gh) == 0
+    body = gh.bodies[0]
+    assert "| [` 01-login `](#scenario-1) | ❌ failed |" in body
+    assert "| [` 00-home `](#scenario-2) | ✅ passed |" in body
+    assert body.index('<a id="scenario-1"></a>❌') < body.index('<a id="scenario-2"></a>✅')

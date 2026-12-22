@@ -139,14 +139,22 @@ def _cell(text: str) -> str:
     return pe.code(" ".join(text.split()), 200).replace("|", "\\|")
 
 
-def _section(scenario: pe.ScenarioView, media: Media, zip_url: str) -> list[str]:
+def _has_section(scenario: pe.ScenarioView, media: Media) -> bool:
+    return not scenario.ok or bool(media.attached or media.omitted)
+
+
+def _section(scenario: pe.ScenarioView, media: Media, zip_url: str, anchor: str) -> list[str]:
     icon = "✅" if scenario.ok else "❌"
     name = " ".join(scenario.name.split())
     name = name if len(name) <= 200 else name[:200] + "…"
     # HTML, not a heading, so the section folds; Markdown is not read inside `<summary>`, hence the
     # escape. A failed scenario starts open.
     tag = "<details>" if scenario.ok else "<details open>"
-    out = ["", tag, f"<summary>{icon} <code>{html.escape(name)}</code></summary>"]
+    out = [
+        "",
+        tag,
+        f'<summary><a id="{anchor}"></a>{icon} <code>{html.escape(name)}</code></summary>',
+    ]
     if not scenario.ok:
         out += ["", *pe.failure_reason(scenario)]
     for file in media.attached:
@@ -180,19 +188,23 @@ def render(
         lines += ["", notice]
     if scenarios:
         lines += ["", "| Scenario | Result | Steps |", "|---|---|---|"]
-        lines += [
-            f"| {_cell(s.name)} | {'✅ passed' if s.ok else '❌ failed'} | {len(s.steps)} |"
-            for _, s in scenarios
-        ]
+        for number, ((_, s), item) in enumerate(zip(scenarios, media, strict=True), start=1):
+            # Numbered, not named: two runs can hold one scenario name.
+            cell = _cell(s.name)
+            if _has_section(s, item):
+                cell = f"[{cell}](#scenario-{number})"
+            result = "✅ passed" if s.ok else "❌ failed"
+            lines.append(f"| {cell} | {result} | {len(s.steps)} |")
     body = "\n".join(lines)
     truncated = len(body) > MAX_BODY_CHARS
     body = body[:MAX_BODY_CHARS]
     # A section goes in whole or not at all: cutting inside one leaves its fold open over the
     # notice, and app text in a failure reason makes the tags unsafe to search for afterwards.
-    for (_, scenario), item in zip(scenarios, media, strict=True):
-        if truncated or (scenario.ok and not item.attached and not item.omitted):
+    for number, ((_, scenario), item) in enumerate(zip(scenarios, media, strict=True), start=1):
+        if truncated or not _has_section(scenario, item):
             continue
-        longer = "\n".join([body, *_section(scenario, item, doc.zip_url)])
+        section = _section(scenario, item, doc.zip_url, f"scenario-{number}")
+        longer = "\n".join([body, *section])
         truncated = len(longer) > MAX_BODY_CHARS
         if not truncated:
             body = longer
