@@ -88,6 +88,14 @@ quiet_system_dialogs() {
 	echo "hide_error_dialogs=$(adb shell settings get global hide_error_dialogs | tr -d '\r')"
 }
 
+# Which process stopped responding, and what held the CPU then. With the dialogs off, a starved device
+# otherwise shows only as a slow read or a refused tap.
+report_device_load() {
+	say "device load"
+	adb shell cat /proc/loadavg || true
+	adb logcat -d -b system,main | grep -A 24 ' ANR in ' | cut -c1-200 | head -120 || true
+}
+
 boot_emulator() {
 	# The Linux lane's size where it fits. The whole WSL2 machine holds half of the runner's memory.
 	local memory=4096
@@ -108,6 +116,8 @@ boot_emulator() {
 	# a run bounds before each launch. A queue that never empties is left for the run to report.
 	adb shell timeout 600 cmd activity wait-for-broadcast-idle >/dev/null || true
 	echo "ready in $((SECONDS - started)) s"
+	adb logcat -G 16M
+	trap report_device_load EXIT
 	for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
 		adb shell settings put global "$scale" 0
 	done

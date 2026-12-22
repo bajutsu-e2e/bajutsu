@@ -1,0 +1,42 @@
+# Temporary: find which tests crash or hang the suite on native Windows. Removed before the merge.
+name: windows probe
+on:
+  push:
+    branches: [claude/busy-keller-ujhy88]
+permissions:
+  contents: read
+concurrency:
+  group: windows-probe
+  cancel-in-progress: true
+jobs:
+  native-tests:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [serve, runner, rest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+      - name: Run the suite
+        shell: bash
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          uv sync -q --group dev
+          case $PART in
+          rest) set -- tests --ignore=tests/serve --ignore=tests/runner ;;
+          *) set -- "tests/$PART" ;;
+          esac
+          timeout 1300 uv run --no-sync --with pytest-timeout pytest "$@" -v -n 4 --tb=short -p no:cacheprovider \
+            --timeout 60 --timeout-method thread --max-worker-restart 300 >pytest.log 2>&1 || echo "exit $?"
+          tail -2 pytest.log | cut -c1-300
+          echo '--- crashed'
+          grep -aE "crashed while running|node down|^\+.* Timeout" pytest.log | sort | uniq -c | cut -c1-250 | head -80
+          echo '--- failures by file'
+          grep -aE '^(FAILED|ERROR) ' pytest.log | sed -E 's/^(FAILED|ERROR) ([^: ]+).*/\2/' | sort | uniq -c | sort -rn | head -120
+          echo '--- failures'
+          grep -aE '^(FAILED|ERROR) ' pytest.log | cut -c1-230 | head -700
