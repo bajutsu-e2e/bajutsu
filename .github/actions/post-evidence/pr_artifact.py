@@ -184,17 +184,21 @@ def render(
             f"| {_cell(s.name)} | {'✅ passed' if s.ok else '❌ failed'} | {len(s.steps)} |"
             for _, s in scenarios
         ]
+    body = "\n".join(lines)
+    truncated = len(body) > MAX_BODY_CHARS
+    body = body[:MAX_BODY_CHARS]
+    # A section goes in whole or not at all: cutting inside one leaves its fold open over the
+    # notice, and app text in a failure reason makes the tags unsafe to search for afterwards.
     for (_, scenario), item in zip(scenarios, media, strict=True):
-        if not scenario.ok or item.attached or item.omitted:
-            lines += _section(scenario, item, doc.zip_url)
-    body = "\n".join(lines).rstrip() + "\n"
-    if len(body) > MAX_BODY_CHARS:
-        cut = body[:MAX_BODY_CHARS]
-        # Drop the section the cut fell in: left open, it would fold the notice away with it.
-        opened = cut.rfind("\n<details")
-        if opened != -1:
-            cut = cut[:opened]
-        body = cut.rstrip() + "\n\n…document truncated.\n"
+        if truncated or (scenario.ok and not item.attached and not item.omitted):
+            continue
+        longer = "\n".join([body, *_section(scenario, item, doc.zip_url)])
+        truncated = len(longer) > MAX_BODY_CHARS
+        if not truncated:
+            body = longer
+    body = body.rstrip() + "\n"
+    if truncated:
+        body += "\n…document truncated.\n"
     return body
 
 

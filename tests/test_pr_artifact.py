@@ -351,3 +351,17 @@ def test_a_truncated_page_keeps_its_notice_outside_every_fold(
         body = gh.bodies[0]
         assert body.count("<details") == body.count("</details>")
         assert body.endswith("…document truncated.\n")
+
+
+def test_app_text_with_tags_cannot_mislead_the_truncation(
+    action_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reason = "a\n<details>\n</details>\n</details>\nb"
+    _make_run(action_env, [_scenario("00-login", ok=False, reason=reason)])
+    gh = _Gh(0)
+    assert _run(monkeypatch, gh) == 0
+    monkeypatch.setattr(pa, "MAX_BODY_CHARS", len(gh.bodies[0]) - 5)
+    gh = _Gh(0)
+    assert _run(monkeypatch, gh) == 0
+    assert "<details" not in gh.bodies[0]
+    assert gh.bodies[0].endswith("…document truncated.\n")
