@@ -1,14 +1,14 @@
-[English](BE-XXXX-signal-failure-auto-investigation.md) · **日本語**
+[English](BE-0598-signal-failure-auto-investigation.md) · **日本語**
 
-# BE-XXXX — 失敗したシグナルのジョブを自動で調査し、修正案を作る
+# BE-0598 — 失敗したシグナルのジョブを自動で調査し、修正案を作る
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-signal-failure-auto-investigation-ja.md) |
+| 提案 | [BE-0598](BE-0598-signal-failure-auto-investigation-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0598%22) |
 | トピック | CI / build infrastructure |
 | 関連 | [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md), [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr-ja.md), [BE-0561](../BE-0561-ci-execution-plan-redesign/BE-0561-ci-execution-plan-redesign-ja.md), [BE-0580](../BE-0580-ci-capacity-auto-rerun/BE-0580-ci-capacity-auto-rerun-ja.md) |
 <!-- /BE-METADATA -->

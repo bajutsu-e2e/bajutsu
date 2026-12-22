@@ -1714,17 +1714,28 @@ def test_act_raises_on_a_server_without_the_endpoint() -> None:
         server.shutdown()
 
 
-def test_act_raises_when_the_platform_rejected_the_injection() -> None:
-    # The Kotlin endpoint answers a non-{200,404,409} status when the injector itself
-    # (UiDevice.click / .swipe / injectInputEvent) reports the touch never reached the screen — never
-    # a silent 200. That must surface as a channel fault so `_device_act` degrades to the coordinate
-    # path for this one gesture, exactly as any other resident-side fault does; nothing was injected,
-    # so the coordinate path is not a second touch.
+def test_act_raises_gesture_rejected_when_the_platform_rejected_the_injection() -> None:
+    # The Kotlin endpoint answers 500 when an injector returns false. That does not mean nothing
+    # landed (a double tap's second tap, a lost UP, a timed-out injection), so it surfaces as the
+    # distinct `AdbGestureRejected` the driver refuses to re-inject from.
     port, server = _serve_once()
     _SourceHandler.act_status = 500
     try:
-        with pytest.raises(AdbResidentError, match="500"):
+        with pytest.raises(AdbGestureRejected, match="500"):
             adb_resident.act(port, _act_request())
+    finally:
+        server.shutdown()
+
+
+def test_act_raises_a_plain_channel_error_on_any_other_status() -> None:
+    # Only 500 is the injector's own refusal; any other status is a server fault that injected nothing
+    # and stays the base `AdbResidentError`, which the driver may safely fall back from.
+    port, server = _serve_once()
+    _SourceHandler.act_status = 503
+    try:
+        with pytest.raises(AdbResidentError, match="503") as info:
+            adb_resident.act(port, _act_request())
+        assert not isinstance(info.value, AdbGestureRejected)
     finally:
         server.shutdown()
 
