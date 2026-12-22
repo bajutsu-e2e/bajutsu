@@ -61,7 +61,7 @@ def _gated_files() -> list[Path]:
     )
 
 
-FOLDED_RUN = re.compile(r"^(\s*)(?:-\s+)?run:\s*>-?\s*$")
+FOLDED_RUN = re.compile(r"^(\s*(?:-\s+)?)run:\s*>-?\s*$")
 
 
 def _fold(text: str) -> str:
@@ -131,3 +131,12 @@ def test_fold_rejoins_both_wrapping_styles() -> None:
     )
     assert "pytest tests/serve -m postgres" in folded
     assert "pytest tests/web -m web" in folded
+
+
+def test_fold_stops_at_the_steps_sibling_keys() -> None:
+    folded = _fold(
+        "      - run: >-\n          pytest tests/serve\n          -m postgres\n"
+        "        # note: tests/report under -m web\n        env:\n          A: b\n"
+    )
+    assert "pytest tests/serve -m postgres\n" in folded
+    assert "web" not in folded.splitlines()[0]
