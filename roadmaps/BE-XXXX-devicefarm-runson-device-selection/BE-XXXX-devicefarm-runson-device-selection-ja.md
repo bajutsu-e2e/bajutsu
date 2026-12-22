@@ -91,13 +91,13 @@ worker は `AVAILABILITY` フィルタを加えません。submit の時点で�
 
 パッケージ内の run は `devicefarm-host` 環境で動きます。[`remote_condition_problems`](../../bajutsu/common/config/preconditions.py) はこの環境をリモートとみなすため、現在は条件をすべて拒否します。本項目は、予約したデバイスを1台だけのプールとして扱います。run はデバイスの情報を読み、ローカル実行と同じように条件を照合します。条件を満たさないデバイスでは run が失敗します。
 
-Device Farm で使う Android のターゲットは、現在と同じく `runsOn.android.kind: device` を宣言します。Device Farm の端末はすべて実機ですが、スキーマのデフォルト値は `emulator` だからです。`emulator` のターゲットの条件は、宣言の有無を問わず拒否します。
+Device Farm で使う Android のターゲットは、現在と同じく `runsOn.android.kind: device` を宣言します。submit はこの値を読みませんが、端末上の run は読みます。[`_require_kind`](../../bajutsu/common/platform_lifecycle/environments/android/android_environment.py) が `emulator` のターゲットをそこで止めます。Device Farm の端末はすべて実機ですが、スキーマのデフォルト値は `emulator` だからです。`emulator` のターゲットの条件は、宣言の有無を問わず拒否します。
 
 ### iPhone 実機に対する条件
 
 スキーマは、実機で動きうるターゲットの `ios.model` と `ios.os` を拒否します。実機には照合するプールがなかったからです。Device Farm はそのプールを提供します。本項目は単一の `kind: device` に限って読み込み時の規則を外し、実行時の拒否は残します。そのターゲットのローカルの run は、同じ理由でデバイス操作の前に失敗します。`any` と kind のリストには読み込み時の規則を残します。どちらも Device Farm が拒否する指定です。この変更がなければ、2つの条件は Device Farm の Simulator でしか使えません。
 
-この変更の前提は、テスト用マシンが iPhone 実機の情報を読めることです。単位 1 で読めないと判明した場合は、この変更を取り下げます。そのとき Device Farm は、`family` を含む iPhone 実機への条件をすべて拒否します。worker は `kind: device` の family トークンを広告しません。条件はデバイス上でも確認するため、一覧の照合だけでは足りません。
+この変更の前提は、テスト用マシンが iPhone 実機の情報を読めることです。単位 1 で読めないと判明した場合は、この変更を取り下げます。その場合に限り、Device Farm は `family` を含む iPhone 実機への条件をすべて拒否します。worker も `kind: device` の family トークンを広告しません。条件はデバイス上でも確認するため、一覧の照合だけでは足りません。
 
 ### `run-set` の job の振り分け
 
@@ -118,7 +118,7 @@ Device Farm で使う Android のターゲットは、現在と同じく `runsOn
 | Device Farm だけ（iPhone 実機の `os` など） | `match:catalog` |
 | どちらも不可 | 要求をステータス400で拒否 |
 
-本項目より前の worker は `match:` トークンを広告しません。条件を持つ job は worker の更新まで待つことになるため、運用者はサーバより先に worker を更新します。条件のない job の振り分けは、現在と変わらないままです。トークンは job に provider 名を書かないので、[BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease-ja.md) の実行環境を指定しない要求は保たれます。
+本項目より前の worker は `match:` トークンを広告しません。条件を持つ job は、トークンを持つ worker が現れるまで queue に残ります。この待ちは、文書化された[更新手順](../../docs/guides/self-hosting/operations.md#upgrade)（サーバが先、次に全 worker）のままで吸収できます。条件のない job の振り分けは、現在と変わらないままです。トークンは job に provider 名を書かないので、[BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease-ja.md) の実行環境を指定しない要求は保たれます。
 
 ### 基本原則との整合
 

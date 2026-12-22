@@ -98,15 +98,17 @@ The packaged run uses an environment named `devicefarm-host`.
 Today that environment refuses every condition.
 [`remote_condition_problems`](../../bajutsu/common/config/preconditions.py) treats the environment as remote. This item treats the reserved device as a pool of one. The run reads its facts and matches the conditions as a local run does. A device that does not meet a condition fails the run.
 
-An Android target for Device Farm declares `runsOn.android.kind: device`, as it must today. Every Device Farm phone is physical, while the schema's default is `emulator`. This item refuses conditions on an `emulator` target, even a default one.
+An Android target for Device Farm declares `runsOn.android.kind: device`, as it must today.
+The submit does not read the field, but the run on the phone does.
+[`_require_kind`](../../bajutsu/common/platform_lifecycle/environments/android/android_environment.py) stops an `emulator` target there. Every Device Farm phone is physical, while the schema's default is `emulator`. This item refuses conditions on an `emulator` target, even a default one.
 
 ### Conditions on a physical iPhone
 
 The schema refuses `ios.model` and `ios.os` on a target that may run on a physical device. A physical iPhone had no pool to match. Device Farm now supplies one. This item removes the load-time rule for a scalar `kind: device` and keeps the refusal at run time. A local run on such a target still fails before any device work, with the same reason.
 The load-time rule stays for `any` and for kind lists, which Device Farm refuses anyway. Without this change, the two conditions would work on Device Farm Simulators alone.
 
-The change depends on the test machine reading facts from a physical iPhone. If our first unit finds that it cannot, we drop this change. Device Farm then refuses every condition on a physical iPhone, `family` included.
-The worker advertises no family token for `kind: device`. The catalog alone is not enough. The device must confirm each condition too.
+The change depends on the test machine reading facts from a physical iPhone. If our first unit finds that it cannot, we drop this change. In that case Device Farm refuses every condition on a physical iPhone, `family` included.
+The worker then advertises no family token for `kind: device` either. The catalog alone is not enough. The device must confirm each condition too.
 
 ### Routing `run-set` jobs
 
@@ -127,7 +129,8 @@ The server adds a token to an iOS or Android group job when its target declares 
 | Device Farm alone, such as `os` on a physical iPhone | `match:catalog` |
 | Neither | The request is refused with status 400 |
 
-Workers that predate this item advertise no `match:` token. A conditioned job waits for a worker that does. An operator thus upgrades workers before the server. Jobs with no condition route as today. Adding the tokens never names a provider on the job, which keeps [BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease.md)'s placement-free requests.
+Workers that predate this item advertise no `match:` token. A conditioned job stays queued until a worker carries one.
+The documented [upgrade order](../../docs/guides/self-hosting/operations.md#upgrade), server first and then every worker, already covers that wait. Jobs with no condition route as today. Adding the tokens never names a provider on the job, which keeps [BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease.md)'s placement-free requests.
 
 ### Prime directives
 
