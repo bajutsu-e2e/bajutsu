@@ -4,11 +4,12 @@ element properties into runtime vars.*."""
 from __future__ import annotations
 
 import fnmatch
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 
 from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator.css_target import css_matches, resolve_element
 from bajutsu.common.scenario import CaptureRule, Extract, Scenario, Selector, Step
+from bajutsu.common.scenario.step_walk import nested_steps
 
 # Scenario-wide interval recordings, in canonical order. These are heavy, so they are opt-in
 # (BE-0028): recorded only when a scenario actually requests the kind (see requested_intervals).
@@ -156,30 +157,10 @@ def _run_extract(
     return True, ""
 
 
-def _all_steps(steps: list[Step]) -> Iterator[Step]:
-    """Every step, descending into the nested bodies of `if` / `forEach` / `while` / `parallel`.
-
-    An `if` / `forEach` / `while` body is walked so a nested step's inline `capture` is seen too. A
-    `parallel` child can carry none (BE-0522), so that body is walked only to keep this pass
-    uniform with the other nested step lists.
-    """
-    for step in steps:
-        yield step
-        if step.if_ is not None:
-            yield from _all_steps(step.if_.then)
-            if step.if_.else_ is not None:
-                yield from _all_steps(step.if_.else_)
-        if step.for_each is not None:
-            yield from _all_steps(step.for_each.steps)
-        if step.while_ is not None:
-            yield from _all_steps(step.while_.steps)
-        if step.parallel is not None:
-            yield from _all_steps(step.parallel.steps)
-
-
 def requested_intervals(scenario: Scenario, config_capture: list[str] | None = None) -> list[str]:
     """The scenario-wide interval kinds (video / deviceLog / appTrace) the scenario actually
-    asks for — via a `capturePolicy` rule, any step's inline `capture` (nested steps included), or
+    asks for — via a `capturePolicy` rule, any step's inline `capture` (every nested body
+    `nested_steps` walks, and an interrupt entry's `steps`), or
     the config's `defaults.capture` baseline (`config_capture`, BE-0028's third source). Empty by
     default, so a scenario that requests no heavy capture records none.
 
@@ -192,9 +173,10 @@ def requested_intervals(scenario: Scenario, config_capture: list[str] | None = N
         *scenario.setup,
         *scenario.steps,
         *(s for rule in scenario.cleanup for s in rule.steps),
+        *(s for entry in scenario.screens for s in entry.steps),
     ]
     requested.update(
-        _kind_of(token) for step in _all_steps(phase_steps) for token in (step.capture or [])
+        _kind_of(token) for step in nested_steps(phase_steps) for token in (step.capture or [])
     )
     requested.update(_kind_of(token) for token in (config_capture or []))
     return [kind for kind in _SCENARIO_INTERVALS if kind in requested]

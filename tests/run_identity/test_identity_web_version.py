@@ -127,17 +127,24 @@ def test_redirect_loop_is_a_fetch_failure(site) -> None:  # type: ignore[no-unty
 
 def test_deadline_bounds_a_slow_read(site, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     # The socket timeout stays at its default, so only the wall-clock bound can end this read.
+    import threading
     import time
 
+    release = threading.Event()
+
     def slow(_p: str) -> Reply:
-        time.sleep(1.5)
+        release.wait(30)
         return 200, b'{"version": "1"}', {}
 
     base = site(slow)
     monkeypatch.setattr(web_version, "TIMEOUT_SECONDS", 0.3)
     started = time.monotonic()
-    assert read_url_version(_src(base))[0] == Gap(Reason.VERSION_FETCH_FAILED)
-    assert time.monotonic() - started < 1.2
+    try:
+        assert read_url_version(_src(base))[0] == Gap(Reason.VERSION_FETCH_FAILED)
+        # The server never answers on its own, so only the deadline can end the read well before 30 s.
+        assert time.monotonic() - started < 20
+    finally:
+        release.set()
 
 
 def _hook(commit_key: str | None = None) -> WebVersionSource:

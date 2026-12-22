@@ -26,6 +26,7 @@ from pathlib import Path
 from xml.parsers.expat import ExpatError
 
 from bajutsu.common.platform_lifecycle.environments import _bundled_runner
+from bajutsu.common.platform_lifecycle.environments._bounded import run_bounded
 
 from .errors import DeviceRunnerError
 from .signing import SigningConfig, describe_lookup, find_signing_file, load_signing
@@ -38,6 +39,12 @@ _CACHE_DIR_NAME = "xcuitest-runner-device"
 # entry built by the older logic becomes a miss instead of being reused.
 _BUILD_FORMAT = 1
 _PARTIAL_MARKER = ".partial-"
+# Generous: a cold signing build runs for many minutes. The bound only exists so a hung xcodebuild
+# cannot block a run with no diagnostic (it is a hang detector, not a performance budget).
+_BUILD_TIMEOUT_SECONDS = 60 * 60
+# Reads such as `security find-identity` return at once; one that waits on a Keychain dialog nobody
+# can answer on a headless host would otherwise hang forever.
+_CAPTURE_TIMEOUT_SECONDS = 60
 # A signing build legitimately runs for many minutes (package resolution plus two signed products),
 # so a partial is presumed abandoned only after a full day, never while a concurrent build is live.
 _STALE_PARTIAL_AGE_SECONDS = 24 * 60 * 60
@@ -50,9 +57,15 @@ _PROFILE_DIRS = (
 _IDENTITY_RE = re.compile(r'^\s*\d+\)\s+([0-9A-F]{40})\s+"(.+)"\s*$', re.MULTILINE)
 
 
+def _timeout_message(argv: list[str], exc: subprocess.TimeoutExpired) -> str:
+    return f"command timed out after {exc.timeout:g}s: {' '.join(argv)}"
+
+
 def _capture(argv: list[str]) -> str:
     try:
-        return subprocess.run(argv, capture_output=True, text=True, check=True).stdout
+        return run_bounded(argv, timeout=_CAPTURE_TIMEOUT_SECONDS, capture=True)
+    except subprocess.TimeoutExpired as exc:
+        raise DeviceRunnerError(_timeout_message(argv, exc)) from exc
     except subprocess.CalledProcessError as exc:
         # The exit status alone says nothing; stderr is where `security` / `xcodebuild` explain.
         detail = (exc.stderr or "").strip()
@@ -68,7 +81,9 @@ def _execute(argv: list[str]) -> None:
     # Inherits stdio: an `xcodebuild` signing build runs for minutes and its own log is the
     # diagnostic a user needs when it fails, so it streams rather than being captured.
     try:
-        subprocess.run(argv, check=True)
+        run_bounded(argv, timeout=_BUILD_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired as exc:
+        raise DeviceRunnerError(_timeout_message(argv, exc)) from exc
     except (subprocess.CalledProcessError, OSError) as exc:
         raise DeviceRunnerError(f"command failed: {' '.join(argv)}: {exc}") from exc
 

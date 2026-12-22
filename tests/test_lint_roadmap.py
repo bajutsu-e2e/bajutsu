@@ -136,18 +136,18 @@ def test_author_not_handle_link_is_flagged(tmp_path: Path) -> None:
     assert all("BE-9002-ok" not in p for p in lr.author_problems(roadmap))
 
 
+def test_body_table_author_row_is_not_metadata(tmp_path: Path) -> None:
+    roadmap = tmp_path / "roadmaps"
+    _write_item(roadmap, "BE-9001-table", body="| Author | Runs the model | Credential |")
+    assert lr.author_problems(roadmap) == []
+
+
 def test_bilingual_header_link_is_not_flagged(tmp_path: Path) -> None:
     # The same-directory bilingual header link (no directory component) is not an item cross-link.
     roadmap = tmp_path / "roadmaps"
     header = "**English** · [日本語](BE-9001-source-ja.md)\n"
     _write_item(roadmap, "BE-9001-source", body=header)
     assert lr.broken_links(roadmap) == []
-
-
-def test_an_author_row_in_a_designs_own_table_is_not_the_metadata(tmp_path: Path) -> None:
-    roadmap = tmp_path / "roadmaps"
-    _write_item(roadmap, "BE-9001-roles", body="| Role |\n|---|\n| Author | Runs the model |\n")
-    assert lr.author_problems(roadmap) == []
 
 
 def _write_doc(repo: Path, rel: str, body: str) -> Path:

@@ -59,8 +59,7 @@ _SCHEME_RE = re.compile(r"[a-z][a-z0-9+.-]*:")
 _FENCE_RE = re.compile(r"^\s*(```|~~~)")
 _CODE_SPAN_RE = re.compile(r"(`+)(.+?)\1")
 _AUTHOR_RE = re.compile(r"^\|\s*(?:Author|提案者)\s*\|\s*(?P<val>.+?)\s*\|\s*$", re.MULTILINE)
-# The author rule reads the metadata block alone: a design's own table may have an "Author" row.
-_METADATA_RE = re.compile(r"<!-- BE-METADATA -->(.*?)<!-- /BE-METADATA -->", re.DOTALL)
+_META_BLOCK_RE = re.compile(r"<!-- BE-METADATA -->\n(.*?)\n<!-- /BE-METADATA -->", re.DOTALL)
 _HANDLE_RE = re.compile(r"^\[@[^\]]+\]\(https://github\.com/[^)]+\)$")
 
 
@@ -200,7 +199,9 @@ def author_problems(roadmap: Path) -> list[str]:
     """Items whose ``Author`` value is not a GitHub-handle link."""
     problems: list[str] = []
     for source in _item_files(roadmap):
-        block = _METADATA_RE.search(source.read_text(encoding="utf-8"))
+        # Body tables may have an ``Author`` row of their own; a missing block is the format
+        # check's finding, not this one's.
+        block = _META_BLOCK_RE.search(source.read_text(encoding="utf-8"))
         for m in _AUTHOR_RE.finditer(block.group(1) if block else ""):
             if not _HANDLE_RE.match(m.group("val")):
                 rel = source.relative_to(roadmap.parent)
