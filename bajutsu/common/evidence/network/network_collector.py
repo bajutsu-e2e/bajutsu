@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
+from bajutsu.common.native_windows import is_native_windows
+
 from ._functions import _make_handler
 from .app_command import AppCommand
 from .app_command_report import AppCommandReport
@@ -335,7 +337,7 @@ class NetworkCollector:
             try:
                 return self.start(port)
             except OSError as exc:
-                if exc.errno != errno.EADDRINUSE:
+                if exc.errno != errno.EADDRINUSE and not _held_on_windows(exc):
                     # Not "port taken" (EACCES, EADDRNOTAVAIL, loopback down) — the next port
                     # will not fix it, so surface it rather than burn the whole band masking it
                     # as occupancy.
@@ -381,19 +383,38 @@ def _is_loopback(host: str) -> bool:
         return False
 
 
+def _held_on_windows(exc: OSError) -> bool:
+    """Whether Windows refused one port because another program, or Windows itself, holds it.
+
+    Windows answers `WSAEACCES`, not "address in use", for a port held exclusively, and for the ranges
+    it sets aside for Hyper-V, which an emulator needs.
+    """
+    return is_native_windows() and exc.errno == errno.EACCES
+
+
 def _bind(host: str, port: int, handler: Any) -> ThreadingHTTPServer:
     """The receiver's server on `host`; `::` falls back to every IPv4 interface without IPv6."""
     if host != "::":
-        return ThreadingHTTPServer((host, port), handler)
+        return _CollectorServer((host, port), handler)
     try:
         return _DualStackServer((host, port), handler)
     except OSError as exc:
         if exc.errno not in (errno.EAFNOSUPPORT, errno.EADDRNOTAVAIL):
             raise
-        return ThreadingHTTPServer(("0.0.0.0", port), handler)  # noqa: S104 — token-gated, see start()
+        return _CollectorServer(("0.0.0.0", port), handler)  # noqa: S104 — token-gated, see start()
 
 
-class _DualStackServer(ThreadingHTTPServer):
+class _CollectorServer(ThreadingHTTPServer):
+    """A `ThreadingHTTPServer` that never shares its port."""
+
+    def server_bind(self) -> None:
+        # On Windows the reuse option lets a second collector bind a port that is already served, so
+        # two parallel runs would read each other's traffic. Elsewhere it only skips `TIME_WAIT`.
+        self.allow_reuse_address = not is_native_windows()
+        super().server_bind()
+
+
+class _DualStackServer(_CollectorServer):
     """A `ThreadingHTTPServer` on `::` that also accepts IPv4, for a real device's collector."""
 
     address_family = socket.AF_INET6

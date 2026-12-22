@@ -1,5 +1,4 @@
-# Temporary: find what crashes the suite and what starves the emulator on native Windows. Removed
-# before the merge.
+# Temporary: find what crashes the suite on native Windows. Removed before the merge.
 name: windows probe
 on:
   push:
@@ -42,32 +41,3 @@ jobs:
           grep -aE '^(FAILED|ERROR) ' pytest.log | sed -E 's/^(FAILED|ERROR) ([^: ]+).*/\2/' | sort | uniq -c | sort -rn | head -120
           echo '--- failures'
           grep -aE '^(FAILED|ERROR) ' pytest.log | cut -c1-230 | head -700
-
-  android:
-    runs-on: windows-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [mem4096, cores4, atd, atd4096]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
-      - name: Drive one variant
-        shell: bash
-        env:
-          VARIANT: ${{ matrix.variant }}
-        run: |
-          s=scripts/windows_e2e.sh
-          case $VARIANT in *4096) sed -i 's/memory=8192/memory=4096/' $s ;; esac
-          case $VARIANT in cores4) sed -i 's/-cores 2/-cores 4/' $s ;; esac
-          case $VARIANT in atd*)
-            sed -i 's/android-34;google_apis;/android-34;aosp_atd;/' $s
-            sed -i 's/^\tadb logcat -G 16M$/&; adb shell setprop debug.hwui.drawing_enabled 1/' $s ;;
-          esac
-          git diff --stat
-          systeminfo | grep -iE 'memory|processor' || true
-          (while sleep 60; do powershell -NoProfile -Command '$o=Get-CimInstance Win32_OperatingSystem; $c=(Get-CimInstance Win32_Processor|Measure-Object LoadPercentage -Average).Average; "HOST freeMB={0} cpu={1} {2}" -f [int]($o.FreePhysicalMemory/1024),$c,((Get-Process|sort WS -Desc|select -First 4|%{$_.Name+":"+[int]($_.WS/1MB)}) -join " ")'; done) &
-          bash $s android

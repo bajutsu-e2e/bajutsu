@@ -164,6 +164,7 @@ class _Child:
         self.killed.set()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_a_signal_becomes_one_cancel_and_the_handlers_come_back() -> None:
     before = signal.getsignal(signal.SIGTERM)
     child = _Child()
@@ -177,6 +178,7 @@ def test_a_signal_becomes_one_cancel_and_the_handlers_come_back() -> None:
     assert signal.getsignal(signal.SIGTERM) == before
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_a_second_ctrl_c_kills_the_child_at_once() -> None:
     child = _Child()
     with one_shot.cancel_on_signals(child) as signalled:
@@ -188,6 +190,7 @@ def test_a_second_ctrl_c_kills_the_child_at_once() -> None:
     assert child.calls == ["cancel", "kill"]
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_a_continue_reaches_the_childs_group() -> None:
     sent: list[tuple[int, int]] = []
 
@@ -403,6 +406,7 @@ def _cancel_one_shot_on(tmp_path: Path, send: Any) -> tuple[int, _CancellablePro
     return code, proc
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_a_signal_cancels_a_one_shot_run_gracefully(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -651,6 +655,7 @@ def piped_stdin(monkeypatch: pytest.MonkeyPatch) -> Any:
         writer.close()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_the_step_prompt_ends_on_a_cancel(piped_stdin: Any) -> None:
     with pytest.raises(EOFError):
         run_cli._read_step_line("step> ", lambda: True)

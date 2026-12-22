@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import errno
 import io
 import os
 import signal
+import socket
 import subprocess
 import sys
 from pathlib import Path
 
+import _lease_stub as lease_stub
 import pytest
 import typer
 from typer.testing import CliRunner
@@ -17,6 +20,8 @@ from bajutsu.common import native_windows
 from bajutsu.common.config.effective.hook_phases import HookPhases
 from bajutsu.common.config.schema.hook_command import HookCommand
 from bajutsu.common.evidence.intervals import _subprocess_proc
+from bajutsu.common.evidence.network import network_collector
+from bajutsu.common.runner.device_provider import lease_command
 
 # The standard-library modules CPython leaves out on Windows, as the C modules behind them.
 _POSIX_ONLY = ("termios", "fcntl", "pwd", "grp", "resource", "_curses", "readline", "syslog")
@@ -25,7 +30,7 @@ _POSIX_ONLY = ("termios", "fcntl", "pwd", "grp", "resource", "_curses", "readlin
 @pytest.fixture
 def on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     # The one predicate every branch reads. Faking `os.name` instead would switch `pathlib` too.
-    for module in (native_windows, _subprocess_proc):
+    for module in (native_windows, _subprocess_proc, network_collector, lease_command):
         monkeypatch.setattr(module, "is_native_windows", lambda: True)
 
 
@@ -47,6 +52,7 @@ def test_every_command_loads_without_the_posix_only_modules() -> None:
     assert "doctor" in done.stdout
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="checks every host but Windows")
 def test_nothing_is_refused_off_windows() -> None:
     assert native_windows.unsupported_on_windows("a hook command") is None
 
@@ -131,6 +137,7 @@ def test_an_error_that_cannot_be_encoded_is_still_escaped(
     assert raw.getvalue().decode("utf-8").strip() == "bad \\udcff ✅"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="checks every host but Windows")
 def test_output_is_left_alone_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     stream = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
     monkeypatch.setattr(sys, "stdout", stream)
@@ -158,3 +165,43 @@ def test_a_process_tree_is_ended_with_taskkill(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(subprocess, "run", lambda argv, **_kw: ran.append(argv))
     native_windows.kill_process_tree(4242)
     assert ran == [["taskkill", "/F", "/T", "/PID", "4242"]]
+
+
+def test_a_leased_device_is_returned_without_a_signal(
+    on_windows: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A termination on Windows would end the command before it could give the device back.
+    monkeypatch.setattr(
+        subprocess.Popen, "send_signal", lambda *_a: pytest.fail("ended before it could return it")
+    )
+    command, log = lease_stub.lease_command(tmp_path)
+    lease_command.borrow_device(
+        command, platform="ios", device=None, acquire_timeout=10, release_timeout=5
+    ).release()
+    assert lease_stub.events(log)[-1] == "stdin closed ios"
+
+
+def test_two_collectors_never_share_a_port(on_windows: None) -> None:
+    # Windows would let the second bind the same port and read the first one's traffic.
+    collector = network_collector.NetworkCollector()
+    collector.start()
+    try:
+        assert collector._server is not None
+        reuse = collector._server.socket.getsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR)
+        assert reuse == 0
+    finally:
+        collector.stop()
+
+
+def test_a_port_windows_sets_aside_is_skipped(
+    on_windows: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refused = network_collector._BRIDGE_PORT_BASE
+
+    def start(self: network_collector.NetworkCollector, port: int = 0) -> int:
+        if port == refused:
+            raise PermissionError(errno.EACCES, "forbidden by its access permissions")
+        return port
+
+    monkeypatch.setattr(network_collector.NetworkCollector, "start", start)
+    assert network_collector.NetworkCollector().start_bridgeable() == refused + 1

@@ -74,7 +74,9 @@ install_android_sdk() {
 		mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
 	fi
 	tools=$ANDROID_HOME/cmdline-tools/latest/bin
-	image="system-images;android-34;google_apis;x86_64"
+	# The image built for tests. The one with Google's apps spends minutes on their first start, and the
+	# nested virtualization of a hosted runner cannot keep up: the device stops answering.
+	image="system-images;android-34;aosp_atd;x86_64"
 	export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 	# `yes` ends on a closed pipe, which pipefail would report as this step's result.
 	(yes || true) 2>/dev/null | "$tools/sdkmanager$script_ext" --licenses >/dev/null
@@ -122,6 +124,8 @@ boot_emulator() {
 	adb shell timeout 600 cmd activity wait-for-broadcast-idle >/dev/null || true
 	echo "ready in $((SECONDS - started)) s"
 	adb logcat -G 16M
+	# This image skips drawing to save time, and the recordings need it.
+	adb shell setprop debug.hwui.drawing_enabled 1
 	trap report_device_load EXIT
 	for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
 		adb shell settings put global "$scale" 0
