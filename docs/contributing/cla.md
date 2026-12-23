@@ -32,7 +32,7 @@ GitHub authenticates the pull request author. A commit author name is free text.
 |---|---|
 | The comment lists `@you` as still to sign | Post the signing comment from your own account. |
 | The comment says a commit author has no linked account | Add the commit email to a GitHub account, or rewrite the author. Then push again. |
-| You signed and the check still fails | Post the signing phrase again. When the pull request has no `CLA` run to re-run, push a commit or reopen it. |
+| You signed and the check still fails | Post the signing phrase alone in a new comment, because the workflow records an exact match. When the pull request has no `CLA` run to re-run, push a commit or reopen it. |
 | Your employer holds rights in your work | Ask the maintainers for a corporate agreement before you sign. |
 
 ## Records
@@ -45,7 +45,7 @@ Each entry in `signatures/cla.json` on the `cla-signatures` branch holds five fi
 - the agreement version, which is the commit that last changed `CLA.md`
 - the link to the signing comment
 
-A signature matches on the account id, so a renamed login stays signed. The workflow commits to the `cla-signatures` branch. The ruleset excludes that branch from required status checks. It blocks deletion and force pushes of that branch, which holds the sole record.
+A signature matches on the account id, so a renamed login stays signed. The workflow commits to the `cla-signatures` branch. That branch holds the sole record. The person who enables the check excludes the branch from the ruleset's required status checks. They also block its deletion and force pushes.
 
 ## References
 

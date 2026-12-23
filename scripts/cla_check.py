@@ -153,7 +153,7 @@ def render_comment(verdict: Verdict, repo: str) -> str:
     """The text of the one status comment; the agreement link is absolute because a PR resolves none."""
     if verdict.ok:
         return f"{MARKER}\nAll contributors of this pull request have signed the CLA."
-    link = f"https://github.com/{repo}/blob/main/{AGREEMENT_PATH}"
+    link = f"https://github.com/{repo}/blob/HEAD/{AGREEMENT_PATH}"
     lines = [MARKER, f"Every contributor must sign the [CLA]({link}) once."]
     if verdict.missing:
         names = ", ".join(f"@{p.login}" for p in verdict.missing)
@@ -247,8 +247,10 @@ def _ensure_branch(gh: Gh, repo: str) -> None:
     """Create the signatures branch with no parent, holding an empty record, when it is absent."""
     try:
         gh(["api", f"repos/{repo}/git/ref/heads/{SIGNATURES_BRANCH}"])
-    except subprocess.CalledProcessError:
-        pass
+    except subprocess.CalledProcessError as exc:
+        stderr = exc.stderr or ""
+        if "404" not in stderr and "Not Found" not in stderr:
+            raise
     else:
         return
     content = json.dumps({"signedContributors": []}, indent=2) + "\n"
@@ -387,7 +389,8 @@ def main(argv: Sequence[str] | None = None, *, gh: Gh = _gh) -> int:
             print("::error::Contributors of this pull request have not signed the CLA.")
             return 1
         return 0
-    sign(gh, args.repo, args.pr, args.comment_id)
+    if not sign(gh, args.repo, args.pr, args.comment_id):
+        print("::warning::The comment is not exactly the signing phrase; nothing was recorded.")
     return 0
 
 

@@ -121,7 +121,7 @@ def test_the_signing_phrase_is_matched_exactly(text: str, expected: bool) -> Non
 def test_the_comment_names_who_must_sign_and_the_phrase() -> None:
     text = cla.render_comment(cla.Verdict((ALICE,), ("Mallory",)), "o/r")
     assert cla.MARKER in text
-    assert "(https://github.com/o/r/blob/main/CLA.md)" in text
+    assert "(https://github.com/o/r/blob/HEAD/CLA.md)" in text
     assert "@alice" in text
     assert cla.SIGN_PHRASE in text
     assert "`Mallory`" in text
@@ -338,6 +338,23 @@ def test_sign_ignores_a_comment_that_is_not_the_phrase() -> None:
     gh = FakeGh(sign_comment=_signing("looks good"))
     assert not cla.sign(gh, "o/r", 5, "1", now=NOW)
     assert gh.puts == 0
+
+
+def test_main_warns_when_a_comment_is_not_exactly_the_phrase(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    gh = FakeGh(sign_comment=_signing(cla.SIGN_PHRASE + " Thanks!"))
+    assert cla.main(["sign", "--repo", "o/r", "--pr", "5", "--comment-id", "1"], gh=gh) == 0
+    assert "::warning::The comment is not exactly the signing phrase" in capsys.readouterr().out
+    assert gh.puts == 0
+
+
+def test_a_failed_branch_read_other_than_not_found_surfaces_as_itself() -> None:
+    def broken(args: Sequence[str]) -> str:
+        raise _err("gh: Server Error (HTTP 500)")
+
+    with pytest.raises(subprocess.CalledProcessError, match="1"):
+        cla._ensure_branch(broken, "o/r")
 
 
 def test_sign_does_not_record_twice() -> None:
