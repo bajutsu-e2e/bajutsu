@@ -119,6 +119,7 @@ blocking.
 | [`ci-capacity-rerun.yml`](../../.github/workflows/ci-capacity-rerun.yml) | `iOS E2E (Simulator)` ends in `failure` | Re-runs a macOS job that never started for runner capacity |
 | [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Dispatch | Manual device-cloud submit |
 | [`claude-review.yml`](../../.github/workflows/claude-review.yml) | PR open, reopen, push; `@claude review` comment | AI review (job `ai review`); red while a finding thread is unresolved |
+| [`cla.yml`](../../.github/workflows/cla.yml) (`CLA`) | PR open, reopen, push; merge queue; signing comment | Signature check ([guide](cla.md)); inert until `CLA_ENABLED` is `true` |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | PR open, edit, reopen, push | Title lint ([`pr_lint.py`](../../.bagu/lib/pr_lint.py) `--title-only`) |
 | [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) | PR open, edit, push, label, or draft change | Approves an eligible PR whose title type is not `ci` or `docs` ([the lane](pull-requests.md#the-automatic-approval-lane)) |
 | [`roadmap-topic-labels.yml`](../../.github/workflows/roadmap-topic-labels.yml) | PR | Syncs topic labels |

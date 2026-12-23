@@ -397,6 +397,20 @@ def test_sign_warns_when_the_rerun_is_refused(capsys: pytest.CaptureFixture[str]
     assert "re-run refused" in capsys.readouterr().out
 
 
+def test_main_signs_through_the_command_line_the_workflow_runs() -> None:
+    gh = FakeGh(sign_comment=_signing())
+    assert cla.main(["sign", "--repo", "o/r", "--pr", "5", "--comment-id", "1"], gh=gh) == 0
+    assert gh.doc["signedContributors"][0]["id"] == 101
+
+
+def test_the_rerun_lookup_filters_on_the_pull_request_head_sha() -> None:
+    gh = FakeGh(sign_comment=_signing())
+    cla.sign(gh, "o/r", 5, "1", now=NOW)
+    lookup = next(c[1] for c in gh.calls if "workflows/cla.yml/runs" in c[1])
+    assert "head_sha=h1" in lookup
+    assert "event=pull_request_target" in lookup
+
+
 def test_a_failing_read_other_than_not_found_propagates() -> None:
     def broken(args: Sequence[str]) -> str:
         raise _err("gh: Server Error (HTTP 500)")
@@ -416,11 +430,14 @@ def _workflow() -> dict[Any, Any]:
 
 def test_the_workflow_never_checks_out_the_pull_request_head() -> None:
     """`pull_request_target` runs with write access, so nothing from the PR may execute there."""
+    checkouts = 0
     for job in _workflow()["jobs"].values():
         for step in job["steps"]:
             if str(step.get("uses", "")).startswith("actions/checkout"):
+                checkouts += 1
                 assert "ref" not in step.get("with", {})
                 assert step["with"]["persist-credentials"] is False
+    assert checkouts == 2
 
 
 def test_the_workflow_triggers_on_the_target_comment_and_queue_events() -> None:
@@ -433,6 +450,13 @@ def test_the_required_check_is_a_job_named_cla_that_runs_for_every_non_comment_e
     job = _workflow()["jobs"]["cla"]
     assert job["name"] == "CLA"
     assert job["if"] == "github.event_name != 'issue_comment'"
+
+
+def test_the_signature_job_runs_only_on_a_pull_request_comment() -> None:
+    """The write path must never open on a plain issue comment."""
+    condition = _workflow()["jobs"]["signature"]["if"]
+    assert "github.event_name == 'issue_comment'" in condition
+    assert "github.event.issue.pull_request" in condition
 
 
 def test_concurrency_is_per_job_so_an_unrelated_comment_cannot_cancel_a_check() -> None:

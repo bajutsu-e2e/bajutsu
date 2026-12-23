@@ -23,8 +23,10 @@ same gate.
 
 ## Sign the CLA
 
-Every contributor signs the Contributor License Agreement ([CLA](CLA.md)) once. When your pull
-request fails the `CLA` check, post the signing comment that the bot quotes. The check then turns green with no new commit.
+Every contributor signs the Contributor License Agreement ([CLA](CLA.md)) once. That starts the day
+a maintainer turns the `CLA` check on. The agreement is still a draft, so no pull request needs a
+signature yet. When the check fails your pull request, post the signing comment the bot quotes.
+The check then turns green with no new commit.
 [`docs/contributing/cla.md`](docs/contributing/cla.md) lists who must sign and how to fix it.
 
 ## Where the rules live

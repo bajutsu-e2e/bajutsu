@@ -107,9 +107,9 @@ requests and authors that predate the check.
   author is a value the author supplies. So the check requires the pull request
   author, unless that author is exempt. A commit author with a GitHub account adds one more
   signer. A commit author with no account fails the check until the author links the email.
-- **Bot exemption.** A pull request from one of four bot accounts passes. The job still reports a
-  passing `CLA` status, because a skipped job reports nothing. That would leave the required check
-  pending and block the automatic merge lane of
+- **Bot exemption.** A pull request from one of four bot accounts passes. The job still runs and
+  reports a passing `CLA` status. It never skips: a skipped job reports nothing, which leaves the
+  required check pending and blocks the automatic merge lane of
   [BE-0593](../BE-0593-bot-approved-automerge-feat-fix/BE-0593-bot-approved-automerge-feat-fix.md).
   - `dependabot[bot]`
   - `bajutsu-approver-bot[bot]`

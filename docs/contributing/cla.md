@@ -20,7 +20,7 @@ Legend: ✅ signs, ❌ does not sign.
 | Contributor | Must sign |
 |---|---|
 | The pull request author | ✅ Always, unless exempt |
-| Each other commit author with a GitHub account | ✅ |
+| Each other Git commit author with a GitHub account (a `Co-Authored-By` trailer is not read) | ✅ |
 | A commit author named `Claude` | ❌ The pull request author signs for the work |
 | The listed bots and the steering committee | ❌ A pull request they open skips the check |
 
