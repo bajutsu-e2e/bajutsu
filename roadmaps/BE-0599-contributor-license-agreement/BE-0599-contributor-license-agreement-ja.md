@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0599%22) |
+| 実装 PR | [#3300](https://github.com/bajutsu-e2e/bajutsu/pull/3300) |
 | トピック | コントリビューターワークフロー |
 <!-- /BE-METADATA -->
 
@@ -129,7 +130,7 @@ Apache-2.0 のデフォルトは、配布には十分です。足りないのは
 
 **ログ**
 
-- 2026-12-23：単位2から4と、単位1の下書きを入れた。アクションが見るのはコミットの作者だけなので、署名チェックはアクションではなくスクリプトにした。
+- 2026-12-23：[#3300](https://github.com/bajutsu-e2e/bajutsu/pull/3300) で単位2から4と、単位1の下書きを入れた。アクションが見るのはコミットの作者だけなので、署名チェックはアクションではなくスクリプトにした。
 
 ## 参考
 

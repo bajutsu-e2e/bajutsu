@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0599%22) |
+| Implementing PR | [#3300](https://github.com/bajutsu-e2e/bajutsu/pull/3300) |
 | Topic | Contributor workflow |
 <!-- /BE-METADATA -->
 
@@ -190,7 +191,7 @@ The choice depends on whether the licensor wants them.
 
 **Log**
 
-- 2026-12-23: Units 2 to 4 landed with a draft of Unit 1. The check is a script, not the
+- 2026-12-23: [#3300](https://github.com/bajutsu-e2e/bajutsu/pull/3300) landed units 2 to 4 with a draft of Unit 1. The check is a script, not the
   action. The action reads the commit authors and skips the pull request author.
 
 ## References
