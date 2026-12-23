@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-windows-host-ja.md)
+**English** · [日本語](BE-0600-windows-host-ja.md)
 
-# BE-XXXX — Run Bajutsu on Windows
+# BE-0600 — Run Bajutsu on Windows
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-windows-host.md) |
+| Proposal | [BE-0600](BE-0600-windows-host.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0600%22) |
 | Implementing PR | [#3289](https://github.com/bajutsu-e2e/bajutsu/pull/3289) |
 | Topic | Platform support |
 <!-- /BE-METADATA -->
