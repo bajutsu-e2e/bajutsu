@@ -12,3 +12,11 @@ uv.lock merge=uv-lock
 # resolution that looks right while leaving a deployment its source no longer matches.
 apm.lock.yaml merge=apm-generated
 .claude/skills/** merge=apm-generated
+
+# Git for Windows converts text to CRLF on checkout by default, and a shell reads the carriage return
+# as part of each command. Everything a shell runs keeps LF, so a checkout made on Windows also works
+# from Git Bash and from WSL2.
+*.sh text eol=lf
+gradlew text eol=lf
+.githooks/* text eol=lf
+Makefile text eol=lf

@@ -5,6 +5,7 @@ Launch the browser app that runs scenarios, shows their reports, and authors new
 ## Prerequisites
 
 - A checkout with `make setup` done.
+- Linux or macOS. On Windows, launch it inside WSL2 ([Windows](../start/windows.md)).
 - A config file that declares at least one target. See [concepts](../concepts.md) for how targets carry per-app differences.
 - Backend tools for the platform you drive: the iOS Simulator needs macOS. See [platform support](../reference/platform-support.md).
 

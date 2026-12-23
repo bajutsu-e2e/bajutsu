@@ -164,6 +164,7 @@ class _Child:
     """A `subprocess.Popen` double: one exit code and output, after *hangs* timed-out waits."""
 
     def __init__(self, returncode: int, stdout: str, stderr: str, hangs: int = 0) -> None:
+        self.pid = 4242
         self.returncode = returncode
         self._output = (stdout, stderr)
         self._hangs = hangs
@@ -243,7 +244,38 @@ def test_run_tool_kills_a_run_that_outlasts_the_grace_window(
         "bajutsu_run timed out after 600 s; the run was cancelled",
     ]
     assert child.signals == ["terminate", "kill"]
-    assert child.timeouts[-1] is None
+    assert None not in child.timeouts
+
+
+def test_run_tool_reports_a_killed_run_whose_pipes_stay_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A process the run started can hold the pipes after the run is dead. The tool still answers.
+    child = _fake_child(monkeypatch, returncode=0, stdout="lost", stderr="lost", hangs=3)
+
+    text = _run(_demo_tools(tmp_path).call_tool("bajutsu_run", {"target": "demo"})).content[0].text
+
+    assert text.splitlines() == [
+        "FAIL",
+        "bajutsu_run timed out after 600 s; the run was cancelled",
+    ]
+    assert len(child.timeouts) == 3
+
+
+def test_run_tool_ends_the_whole_process_tree_on_native_windows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # `terminate` there ends the leader alone and at once, which orphans the browser or `adb`.
+    child = _fake_child(monkeypatch, returncode=1, stdout="", stderr="", hangs=1)
+    killed: list[int] = []
+    monkeypatch.setattr("bajutsu.mcp.tools.is_native_windows", lambda: True)
+    monkeypatch.setattr("bajutsu.mcp.tools.kill_process_tree", killed.append)
+
+    text = _run(_demo_tools(tmp_path).call_tool("bajutsu_run", {"target": "demo"})).content[0].text
+
+    assert "timed out after 600 s" in text
+    assert killed == [child.pid]
+    assert child.signals == []
 
 
 def test_overlapping_probes_never_see_or_restore_each_others_lease_variables(

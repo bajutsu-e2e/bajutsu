@@ -283,6 +283,7 @@
     "bajutsu/common/handoff/handoff_response.py": 100.0,
     "bajutsu/common/lint.py": 86.48,
     "bajutsu/common/mailbox.py": 98.29,
+    "bajutsu/common/native_windows.py": 100.0,
     "bajutsu/common/orchestrator/actions/_registry.py": 98.94,
     "bajutsu/common/orchestrator/actions/handlers/_gesture_math.py": 100.0,
     "bajutsu/common/orchestrator/actions/handlers/device.py": 91.95,

@@ -142,7 +142,7 @@ A scenario's `redact:` adds its `labels`, `headers`, and `fields` to the config'
 
 The run also masks a secret value in its percent-encoded, HTML-escaped, and JSON-escaped forms. It masks a Basic auth token that carries one too.
 
-Run directories are mode `0700`, and sensitive files such as `network.json` and `elements.json` are `0600`. See [`artifact_perms.py`](../../bajutsu/common/run_meta/artifact_perms.py).
+Run directories are mode `0700`, and sensitive files such as `network.json` and `elements.json` are `0600`. See [`artifact_perms.py`](../../bajutsu/common/run_meta/artifact_perms.py). Native Windows ignores these modes, so the files take the permissions of the folder that holds them.
 
 ### What masking does not cover
 
