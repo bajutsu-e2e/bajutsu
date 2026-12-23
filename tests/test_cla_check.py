@@ -350,11 +350,16 @@ def test_main_warns_when_a_comment_is_not_exactly_the_phrase(
 
 
 def test_a_failed_branch_read_other_than_not_found_surfaces_as_itself() -> None:
+    calls: list[Sequence[str]] = []
+
     def broken(args: Sequence[str]) -> str:
+        calls.append(args)
         raise _err("gh: Server Error (HTTP 500)")
 
     with pytest.raises(subprocess.CalledProcessError, match="1"):
         cla._ensure_branch(broken, "o/r")
+    # A swallowed read would walk the create path and call `gh` again.
+    assert len(calls) == 1
 
 
 def test_sign_does_not_record_twice() -> None:
