@@ -30,16 +30,22 @@ def new(
     ),
     force: bool = typer.Option(False, "--force", help="overwrite the output file if it exists"),
 ) -> None:
-    """Make a key pair: write the seed to a file only you can read, and print the public key.
+    """Make a key pair: write the seed to a file, and print the public key.
 
-    Send the public key to serve when you register the environment.
+    Send the public key to serve when you register the environment. Only you can read the seed
+    file, except on native Windows, where the permissions of its folder, or of the file `--force`
+    overwrites, apply.
     """
     path = Path(out)
+    # A symlink would put the seed in a file this command did not name.
+    if path.is_symlink():
+        typer.echo(f"refusing to write through the symlink {path}")
+        raise typer.Exit(2)
     if path.exists() and not force:
         typer.echo(f"refusing to overwrite {path} (pass --force)")
         raise typer.Exit(2)
     seed, public_key = generate_signing_pair()
-    # Never follows a symlink, which would put the seed in a file this command did not name.
+    # Where the host has it, O_NOFOLLOW also refuses a symlink planted after the check above.
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
     try:
         fd = os.open(path, flags, 0o600)

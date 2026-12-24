@@ -10,7 +10,7 @@ Make the key pair on the machine that runs scenarios. The seed stays there and s
 bajutsu executor-key new -o executor-seed.key
 ```
 
-The command writes the seed to an owner-readable file and prints the public key.
+The command writes the seed to a file in mode `0600` and prints the public key. It refuses an output path that is a symlink. Native Windows ignores the mode. There a new file takes the permissions of its folder. A file that `--force` overwrites keeps its own.
 
 ## Register an environment
 
