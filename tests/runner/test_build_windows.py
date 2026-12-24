@@ -96,9 +96,23 @@ def test_a_bare_name_with_a_suffix_is_left_to_windows(spawned: list[list[str]]) 
     assert spawned == [["gradlew.bat", "build"]]
 
 
-def test_an_empty_command_is_not_resolved(spawned: list[list[str]]) -> None:
-    _build("  ")
-    assert spawned == [[]]
+@pytest.mark.parametrize("windows", [True, False])
+def test_an_empty_command_fails_cleanly(
+    spawned: list[list[str]], monkeypatch: pytest.MonkeyPatch, windows: bool
+) -> None:
+    monkeypatch.setattr(build, "is_native_windows", lambda: windows)
+    with pytest.raises(BuildError, match="is empty"):
+        _build("  ")
+    assert spawned == []
+
+
+def test_a_quoted_path_entry_is_searched(
+    spawned: list[list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "tool.bat").touch()
+    monkeypatch.setenv("PATH", f'"{tmp_path}"')
+    _build("tool")
+    assert spawned == [[str(tmp_path / "tool.bat")]]
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="spawns a batch file through CreateProcess")
@@ -109,11 +123,14 @@ def test_an_empty_command_is_not_resolved(spawned: list[list[str]]) -> None:
 def test_windows_starts_the_build(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, program: str
 ) -> None:
-    script = '@echo off\r\necho %~1> "%~dp0ran"\r\n'
+    script = '@echo off\necho %~1> "%~dp0ran"\n'  # text mode writes CRLF on Windows
     for directory in (tmp_path, tmp_path / "with space", tmp_path / "bin"):
         directory.mkdir(exist_ok=True)
         (directory / "tool.bat").write_text(script)
     (tmp_path / "bin" / "onpath.cmd").write_text(script)
     monkeypatch.setenv("PATH", str(tmp_path / "bin") + os.pathsep + os.environ["PATH"])
     build_app(f'{program} "a b"', None, cwd=tmp_path, force=True)
-    assert [ran.read_text().strip() for ran in tmp_path.rglob("ran")] == ["a b"]
+    ran_in = {"onpath": "bin", '".\\with space\\tool.bat"': "with space"}.get(program, ".")
+    ran = list(tmp_path.rglob("ran"))
+    assert [p.relative_to(tmp_path).parent.as_posix() for p in ran] == [ran_in]
+    assert [p.read_text().strip() for p in ran] == ["a b"]

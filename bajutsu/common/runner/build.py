@@ -29,7 +29,7 @@ from bajutsu.common.capability.command_gate import CommandRefused
 from bajutsu.common.capability.command_policy import SUBJECT_BUILD_FIELD
 from bajutsu.common.native_windows import is_native_windows
 
-# What Windows appends to a bare command name, in the order it prefers them.
+# The suffixes `cmd` tries for a bare name, in its default order. Windows itself appends only `.exe`.
 _WINDOWS_EXECUTABLE_SUFFIXES = (".com", ".exe", ".bat", ".cmd")
 
 
@@ -63,7 +63,10 @@ def _windows_program(program: str, cwd: Path, search_path: str) -> str:
         return program
     # A bare name is looked up on the parent's PATH with only `.exe` appended, so search the
     # child's PATH for every suffix. Relative entries would resolve from the parent's directory.
-    for directory in filter(os.path.isabs, search_path.split(os.pathsep)):
+    for entry in search_path.split(os.pathsep):
+        directory = entry.strip('"')  # Windows accepts a quoted PATH entry.
+        if not Path(directory).is_absolute():
+            continue
         for suffix in _WINDOWS_EXECUTABLE_SUFFIXES:
             candidate = Path(directory) / (program + suffix)
             if candidate.is_file():
@@ -113,8 +116,10 @@ def build_app(build: str | None, app_path: str | None, *, cwd: Path, force: bool
         argv = _split_windows(build) if windows else shlex.split(build)
     except ValueError as e:
         raise BuildError(f"build command is not valid shell syntax: {build!r} ({e})") from e
+    if not argv:
+        raise BuildError(f"build command is empty: {build!r}")
     env = _build_env()
-    if windows and argv:
+    if windows:
         argv[0] = _windows_program(argv[0], cwd, env["PATH"])
     try:
         code = subprocess.run(argv, cwd=cwd, check=False, env=env).returncode

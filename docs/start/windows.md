@@ -177,7 +177,7 @@ A target's `subject.build` also runs on native Windows. Bajutsu splits the comma
 - Bajutsu looks up a program written with `\` or `/` from the config's directory. Write its extension, as in `.\gradlew.bat`.
 - A bare name such as `gradle` also finds a `.bat` or `.cmd` file on `PATH`.
 
-A build is one program and its arguments, not a shell line. Put a sequence of commands into a script. Windows runs a `.bat` or `.cmd` file through `cmd`. Some characters in an argument keep their `cmd` meaning there, even inside quotes. Examples are `&`, `|`, and `%`. Put such an argument into the script itself. In YAML, single quotes keep a backslash unchanged: `build: '.\gradlew.bat assembleDebug'`.
+Windows runs a `.bat` or `.cmd` file through `cmd`. Some characters in an argument keep their `cmd` meaning there, even inside quotes. Examples are `&`, `|`, and `%`. Put such an argument into the script itself. In YAML, single quotes keep a backslash unchanged: `build: '.\gradlew.bat assembleDebug'`.
 
 ## When something goes wrong
 
