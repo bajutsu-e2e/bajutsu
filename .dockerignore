@@ -7,20 +7,20 @@
 .git
 
 # Python / build caches and virtualenvs — rebuilt in the image, never copied in.
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-*.egg-info/
+**/__pycache__
+**/*.py[cod]
+**/.venv
+**/venv
+**/*.egg-info
 build/
 dist/
-.mypy_cache/
-.ruff_cache/
-.pytest_cache/
-.coverage
-.coverage.*
-coverage.json
-htmlcov/
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+**/.coverage
+**/.coverage.*
+**/coverage.json
+**/htmlcov
 
 # Secrets and local server state, at any depth: a bare pattern here matches the context root alone,
 # and the self-host `.env` sits two directories down. `.env.example` is the tracked template.
@@ -36,9 +36,9 @@ htmlcov/
 deploy/self-host/config
 
 # Local run output and scratch — never part of a reproducible image.
-tmp/
+**/tmp
 **/runs
 **/uploads
 # ...but not the source package of the same name.
 !bajutsu/serve/uploads
-.DS_Store
+**/.DS_Store

@@ -12,7 +12,10 @@ _DOCKERIGNORE = Path(__file__).resolve().parents[1] / ".dockerignore"
 def _regex(pattern: str) -> re.Pattern[str]:
     # The subset of Docker's matching this file uses: `**/` spans any number of directories
     # (including none), `*` and `?` stay inside one path segment, and `[...]` is a character class.
-    tokens = re.split(r"(\*\*/|\*|\?|\[[^\]]*\])", pattern.rstrip("/"))
+    stripped = pattern.rstrip("/")
+    if re.search(r"\*\*(?!/)", stripped) or stripped.startswith("/"):
+        raise ValueError(f".dockerignore pattern outside this matcher's subset: {pattern!r}")
+    tokens = re.split(r"(\*\*/|\*|\?|\[[^\]]*\])", stripped)
     translated = {"**/": "(?:.*/)?", "*": "[^/]*", "?": "[^/]"}
     return re.compile(
         "".join(translated.get(t, t if t.startswith("[") else re.escape(t)) for t in tokens)
@@ -58,6 +61,24 @@ def _excluded(path: str) -> bool:
 )
 def test_secret_bearing_files_stay_out_of_the_build_context(path: str) -> None:
     assert _excluded(path)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "bajutsu/serve/__pycache__/x.cpython-313.pyc",
+        "demos/web/.venv/bin/python",
+        "demos/web/tmp/out.log",
+    ],
+)
+def test_nested_caches_and_scratch_stay_out_of_the_build_context(path: str) -> None:
+    assert _excluded(path)
+
+
+@pytest.mark.parametrize("pattern", ["deploy/**", "deploy/**config", "/deploy"])
+def test_matcher_refuses_a_pattern_it_cannot_model(pattern: str) -> None:
+    with pytest.raises(ValueError, match="outside this matcher's subset"):
+        _regex(pattern)
 
 
 @pytest.mark.parametrize(
