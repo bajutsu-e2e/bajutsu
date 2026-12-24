@@ -22,9 +22,23 @@ dist/
 coverage.json
 htmlcov/
 
-# Local run output, secrets, and scratch — never part of a reproducible image.
+# Secrets and local server state, at any depth: a bare pattern here matches the context root alone,
+# and the self-host `.env` sits two directories down. `.env.example` is the tracked template.
+**/.env*
+!**/.env.example
+**/.aws
+**/*.pem
+**/.claude
+**/.bajutsu
+**/bajutsu.db*
+**/provider-settings.json
+# The self-host launch config is mounted at run time (docker-compose.yml), never baked in.
+deploy/self-host/config
+
+# Local run output and scratch — never part of a reproducible image.
 tmp/
-runs/
-uploads/
-.env
+**/runs
+**/uploads
+# ...but not the source package of the same name.
+!bajutsu/serve/uploads
 .DS_Store

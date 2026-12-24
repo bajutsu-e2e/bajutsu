@@ -38,6 +38,12 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
    cp .env.example .env
    ```
 
+   The image build leaves `.env` out ([`.dockerignore`](../../../.dockerignore)).
+
+   An image that holds `/app/deploy/self-host/.env` carries these secrets, so do not share it. Rebuild it with `docker compose build`, which covers both `migrate` and `bajutsu`.
+
+   If you shared one, rotate every secret in the file. An existing database keeps its old password. Change it there with `ALTER ROLE bajutsu PASSWORD`. A new `BAJUTSU_SECRETS_KEY` cannot read the secrets stored under the old one, so enter them again.
+
 2. Fill in at least these variables:
 
    | Variable | Meaning |
