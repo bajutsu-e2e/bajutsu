@@ -85,9 +85,9 @@ internal final class CollectorResolution: @unchecked Sendable {
     /// Search `candidates` in the background until one answers or the policy's `deadline` passes.
     ///
     /// `onSettled` runs once with the chosen URL, or nil when the search gave up, after the buffer
-    /// has been flushed or discarded. While a search runs, or once a collector is known, this does
-    /// nothing and never calls `onSettled`: a second search that gave up would discard the reports
-    /// held for the first, or clear the collector it found (a repeat `startIfEnabled()`).
+    /// has been flushed or discarded. A repeat call (`startIfEnabled()` again) does nothing and never
+    /// calls `onSettled` while a search runs or once a collector is known: a second search that gave
+    /// up would discard the reports the first search still holds, or clear the collector it found.
     internal func search(
         _ candidates: [URL],
         credential: CollectorCredential?,
