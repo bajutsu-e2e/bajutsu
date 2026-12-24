@@ -1,6 +1,7 @@
 package dev.bajutsu.android.server
 
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
 
@@ -35,6 +36,9 @@ object RequestReader {
     // Far above any text a scenario types, which is the only body a request carries.
     const val MAX_BODY_BYTES = 1 shl 20
 
+    // Far above the longest request target the host sends.
+    const val MAX_LINE_BYTES = 8192
+
     /**
      * The next request; null at end of input, an empty target if the request line does not parse.
      *
@@ -55,7 +59,14 @@ object RequestReader {
             val line = readLine(input) ?: break
             if (line.isEmpty()) break
             if (line.startsWith(CONTENT_LENGTH_HEADER, ignoreCase = true)) {
-                contentLength = line.substringAfter(':').trim().toIntOrNull() ?: 0
+                // A body of unknown length cannot be drained, so it would be read as the next
+                // request line: refuse rather than desynchronize the connection.
+                val declared = line.substringAfter(':').trim().toIntOrNull()
+                if (declared == null || declared < 0) {
+                    warn("unreadable Content-Length; ending the connection")
+                    return Request("", "", null, "")
+                }
+                contentLength = declared
             } else if (line.startsWith(AUTHORIZATION_HEADER, ignoreCase = true)) {
                 authorization = line.substringAfter(':').trim()
             }
@@ -66,7 +77,7 @@ object RequestReader {
             warn("request body over $MAX_BODY_BYTES bytes; ending the connection")
             return Request("", "", null, "")
         }
-        val body = ByteArray(maxOf(contentLength, 0))
+        val body = ByteArray(contentLength)
         var filled = 0
         while (filled < body.size) {
             val read = input.read(body, filled, body.size - filled)
@@ -81,7 +92,13 @@ object RequestReader {
         return Request(words[0], target, authorization, String(body, StandardCharsets.UTF_8))
     }
 
-    /** One line without its `\n` or `\r\n`; null when the input has already ended. */
+    /**
+     * One line without its `\n` or `\r\n`; null when the input has already ended.
+     *
+     * Bounded like the body, and before authentication just as it is: any app on the device can open
+     * the loopback port, so a line that never ends must not exhaust the heap. The server's accept
+     * loop catches the exception and drops that one connection.
+     */
     private fun readLine(input: InputStream): String? {
         val line = ByteArrayOutputStream()
         while (true) {
@@ -92,6 +109,9 @@ object RequestReader {
                 break
             }
             line.write(byte)
+            if (line.size() > MAX_LINE_BYTES) {
+                throw IOException("request line over $MAX_LINE_BYTES bytes")
+            }
         }
         return String(line.toByteArray(), StandardCharsets.UTF_8).removeSuffix("\r")
     }

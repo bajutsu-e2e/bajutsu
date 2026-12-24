@@ -1,10 +1,12 @@
 package dev.bajutsu.android.server
 
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.io.InputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -66,6 +68,23 @@ class RequestReaderTest {
 
         assertEquals("", next(ByteArrayInputStream(bytes))?.target)
         assertEquals(1, warnings.size)
+    }
+
+    @Test
+    fun aBodyOfUnreadableLengthIsRefused() {
+        for (length in listOf("9999999999", "abc", "-5")) {
+            val bytes = "POST /type HTTP/1.1\r\nContent-Length: $length\r\n\r\nbody".toByteArray()
+
+            assertEquals(length, "", next(ByteArrayInputStream(bytes))?.target)
+        }
+        assertEquals(3, warnings.size)
+    }
+
+    @Test
+    fun aLineThatNeverEndsIsCutOff() {
+        val bytes = "X".repeat(RequestReader.MAX_LINE_BYTES + 1).toByteArray()
+
+        assertThrows(IOException::class.java) { next(ByteArrayInputStream(bytes)) }
     }
 
     @Test
