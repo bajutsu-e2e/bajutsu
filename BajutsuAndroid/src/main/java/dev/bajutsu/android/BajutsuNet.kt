@@ -3,6 +3,7 @@ package dev.bajutsu.android
 import android.util.Log
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Dispatcher
 import okhttp3.Headers
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,6 +19,7 @@ import okio.Source
 import okio.buffer
 import org.json.JSONObject
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -54,7 +56,18 @@ object BajutsuNet {
 
     // A dedicated client for the report POST, so the report is never itself intercepted (mirrors
     // iOS's separate reportSession). Built lazily the first time an exchange is reported.
-    private val reportClient by lazy { OkHttpClient() }
+    //
+    // One call at a time, first in first out: the collector keeps exchanges in arrival order and
+    // `requestSequence` reads that as completion order, which POSTs on parallel connections would
+    // break. The call timeout bounds how long a collector that stops answering holds back the reports
+    // queued behind it.
+    private val reportClient by lazy {
+        OkHttpClient.Builder()
+            .dispatcher(Dispatcher().apply { maxRequests = 1 })
+            .callTimeout(REPORT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
+    private const val REPORT_TIMEOUT_SECONDS = 10L
 
     /**
      * Enable reporting from the launch env, mirroring iOS's `startIfEnabled`.
