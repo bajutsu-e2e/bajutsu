@@ -19,8 +19,9 @@ def test_a_hidden_middle_pane_body_takes_no_space() -> None:
     css = (_TEMPLATES / "serve.views.css").read_text(encoding="utf-8")
     shell = (_TEMPLATES / "serve.html.j2").read_text(encoding="utf-8")
     for element_id in ("ev-report", "ev-collection"):
-        assert f'<div class="evbody" id="{element_id}"' in shell
-    assert re.search(r"(?m)^\.evbody\[hidden\]\{display:none\}", css)
+        tag = re.search(rf'<div[^>]*\bid="{element_id}"[^>]*>', shell)
+        assert tag and re.search(r'\bclass="[^"]*\bevbody\b', tag.group())
+    assert re.search(r"(?m)^\.evbody\[hidden\]\s*\{\s*display\s*:\s*none\s*[;}]", css)
 
 
 def test_the_crawl_paths_close_an_open_collection_page() -> None:
