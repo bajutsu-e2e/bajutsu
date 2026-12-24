@@ -57,10 +57,12 @@ object BajutsuNet {
     // A dedicated client for the report POST, so the report is never itself intercepted (mirrors
     // iOS's separate reportSession). Built lazily the first time an exchange is reported.
     //
-    // One call at a time, first in first out: the collector keeps exchanges in arrival order and
-    // `requestSequence` reads that as completion order, which POSTs on parallel connections would
-    // break. The call timeout bounds how long a collector that stops answering holds back the reports
-    // queued behind it.
+    // One call at a time, first in first out: the collector keeps exchanges in arrival order, so
+    // arrival must follow the order in which this interceptor reports, which POSTs on parallel
+    // connections would break. That order is report order, not completion order: a response the app
+    // keeps reading (an event stream, a 101, a body past BODY_COPY_LIMIT) is reported before it ends.
+    // The call timeout bounds how long a collector that stops answering holds back the reports queued
+    // behind it.
     private val reportClient by lazy {
         OkHttpClient.Builder()
             .dispatcher(Dispatcher().apply { maxRequests = 1 })
