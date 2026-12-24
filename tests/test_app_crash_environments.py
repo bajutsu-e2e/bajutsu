@@ -900,17 +900,18 @@ def test_an_unroot_that_fails_to_run_is_logged_rather_than_raising(
     assert any("could not restore adbd" in r.message for r in caplog.records)
 
 
-@pytest.mark.parametrize("hung", ["unroot", "wait-for-device", "id -u"])
-def test_a_restore_that_times_out_keeps_the_pulled_tombstone(
-    hung: str, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize("fault", [adb.DeviceTimeout, adb.DeviceError])
+@pytest.mark.parametrize("failing", ["unroot", "wait-for-device", "id -u"])
+def test_a_restore_that_hits_a_device_fault_keeps_the_pulled_tombstone(
+    failing: str, fault: type[adb.DeviceError], caplog: pytest.LogCaptureFixture
 ) -> None:
     unrooting = False
 
     def run(cmd: list[str]) -> str:
         nonlocal unrooting
         unrooting = unrooting or cmd[-1] == "unroot"
-        if unrooting and " ".join(cmd).endswith(hung):
-            raise adb.DeviceTimeout(f"device operation timed out: {hung}")
+        if unrooting and " ".join(cmd).endswith(failing):
+            raise fault(f"device operation failed: {failing}")
         if "stat" in " ".join(cmd):
             return "1700000005 /data/tombstones/tombstone_00\n"
         if cmd[-2:] == ["id", "-u"]:
