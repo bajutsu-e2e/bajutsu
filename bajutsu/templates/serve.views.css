@@ -1600,6 +1600,9 @@ main.is-entering,.insightpanel.is-entering,.tile-root.is-entering,.tile-root.is-
 .evcenter{min-width:0}
 
 .evbody{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+/* The report and a collection's page share the middle pane; the display above outranks the UA's
+   [hidden]{display:none}, so without this the hidden one keeps half the height. */
+.evbody[hidden]{display:none}
 
 .evbody>.empty{margin:auto}
 
