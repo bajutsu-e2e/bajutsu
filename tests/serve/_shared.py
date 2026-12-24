@@ -21,7 +21,6 @@ from conftest import FakeObjectStore as FakeObjectStore
 from conftest import StubArtifactStore as StubArtifactStore
 from conftest import log_field as log_field
 
-import bajutsu
 from bajutsu import serve as srv
 
 SCENARIO = "- name: alpha\n  steps:\n    - tap: { id: home.title }\n- name: beta\n  steps:\n    - tap: { id: x }\n"
@@ -227,7 +226,7 @@ def _admitted(target: Any, job: srv.Job, **caps: int) -> srv.Job | None:
     return job if job in target.submit(job, **caps) else None
 
 
-_TEMPLATES = Path(bajutsu.__file__).parent / "templates"
+_TEMPLATES = Path(srv.__file__).parents[1] / "templates"
 # BE-0560 unit 5 split serve.css into layers; read the concatenated layer set in served order
 # so the checks below keep covering every rule the shell serves.
 _SERVE_CSS = "".join(
