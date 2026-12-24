@@ -33,8 +33,8 @@ def new(
     """Make a key pair: write the seed to a file, and print the public key.
 
     Send the public key to serve when you register the environment. Only you can read the seed
-    file, except on native Windows, where the permissions of its folder, or of the file `--force`
-    overwrites, apply.
+    file. On native Windows the file instead takes the permissions of its folder, or those of
+    the file `--force` overwrites.
     """
     path = Path(out)
     # A symlink would put the seed in a file this command did not name.
