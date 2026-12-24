@@ -397,6 +397,8 @@ function scenarioName(dir){
 // A past crawl's map as a static view: its screens, the transitions between them, and the crash
 // and flow files the crawl wrote. The live, interactive map stays in the Crawl tab.
 async function openCrawl(r){
+  hook('closeCollectionPage')();
+  address='';syncShareAddress('evidence');  // a closed collection's link must not survive a reload
   lib.selected=r.id;lib.compare=null;lib.spot=null;
   const rep=$('#ev-report');
   rep.innerHTML='<div class="empty">Loading the screen map…</div>';
@@ -575,6 +577,7 @@ function initEvidence(){
   // there serves the two of them.
   $('#sidebar').addEventListener('click',e=>{
     const b=e.target.closest('.kindtab');if(!b)return;
+    hook('closeCollectionPage')();
     setKind(b.dataset.kind);lib.selected=null;lib.compare=null;lib.spot=null;
     // A crawl has no share URL, so the run the address named leaves with the run list.
     address='';syncShareAddress('evidence');
