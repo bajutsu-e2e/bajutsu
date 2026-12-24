@@ -440,8 +440,8 @@ class ResidentServerTest {
         val x = bounds.centerX()
         val y = bounds.centerY()
         // Each injector's boolean return is the only signal that the touch actually reached the
-        // screen — `UiDevice.click` / `.swipe` and `UiAutomation.injectInputEvent` (via
-        // [injectDoubleTap]) all report `false` when the platform rejects the event. Answering
+        // screen — `UiDevice.click` and `UiAutomation.injectInputEvent` (via [injectLongPress] and
+        // [injectDoubleTap]) both report `false` when the platform rejects the event. Answering
         // `200 OK` regardless would hand the host a *confirmed* landing: the publish header and the
         // tree below would be trusted for a gesture that may have stopped partway. A non-200 (see
         // [INJECT_FAILED_STATUS]) instead tells the host the gesture was refused, so it fails the
@@ -450,11 +450,8 @@ class ResidentServerTest {
         val landed = when (kind) {
             "tap" -> device.click(x, y)
             "longPress" -> {
-                // `UiDevice` has no press-and-hold, so a zero-length swipe over the requested duration
-                // is the press: the same shape the host's `input swipe x y x y <ms>` takes, minus the
-                // process startup. Steps pace the drag, so one step per ~10ms holds the contact down.
                 val ms = paramOf(target, "durationMs")?.toIntOrNull() ?: DEFAULT_LONG_PRESS_MS
-                device.swipe(x, y, x, y, (ms / SWIPE_STEP_MS).coerceAtLeast(1))
+                injectLongPress(x, y, ms.toLong())
             }
             "doubleTap" -> injectDoubleTap(x, y)
             else -> return respond(out, BAD_REQUEST, TEXT, "unknown kind $kind\n".bytes())
@@ -1319,6 +1316,19 @@ class ResidentServerTest {
         SystemClock.sleep(TAP_HOLD_MS + INTER_TAP_MS)
         val secondOk = injectTap(automation, first + TAP_HOLD_MS + INTER_TAP_MS, x, y)
         return firstOk && secondOk
+    }
+
+    /** A contact held at `x`,`y` for `durationMs`, as long as the host's `input swipe x y x y <ms>`. */
+    private fun injectLongPress(x: Int, y: Int, durationMs: Long): Boolean {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        return PressAndHold.inject(durationMs, SystemClock::uptimeMillis, SystemClock::sleep) { phase, down, at ->
+            val action = when (phase) {
+                PressAndHold.Phase.DOWN -> MotionEvent.ACTION_DOWN
+                PressAndHold.Phase.UP -> MotionEvent.ACTION_UP
+                PressAndHold.Phase.CANCEL -> MotionEvent.ACTION_CANCEL
+            }
+            inject(automation, action, down, at, x, y)
+        }
     }
 
     /** One down/up contact at `x`,`y`, stamped from `downTime` and held for [TAP_HOLD_MS]. */
@@ -2188,10 +2198,10 @@ class ResidentServerTest {
         // XCUITest channel does for its own stale handles (BE-0289).
         const val STALE_STATUS = "409 Conflict"
 
-        // The platform rejected the injection (`UiDevice.click` / `.swipe` /
+        // The platform rejected the injection (`UiDevice.click` /
         // `UiAutomation.injectInputEvent` returned false). That is not proof nothing landed: a double
-        // tap's second tap can be refused after the first landed, a tap can lose its UP, a swipe can
-        // fail partway, and an injection timeout can still dispatch afterwards. The host's
+        // tap's second tap can be refused after the first landed, a tap or long press can lose its
+        // UP, and an injection timeout can still dispatch afterwards. The host's
         // `adb_resident.act` raises `AdbGestureRejected` for it and does not re-inject by coordinate.
         const val INJECT_FAILED_STATUS = "500 Internal Server Error"
 
@@ -2281,9 +2291,6 @@ class ResidentServerTest {
         // 300ms one-row animation, so a step still in flight shows before the reply goes out.
         const val PICKER_LANDING_HOLD_MS = 400L
 
-        // `UiDevice.swipe` paces a drag in steps of about this long, so a press-and-hold's duration is
-        // requested as a step count.
-        const val SWIPE_STEP_MS = 10
         const val DEFAULT_LONG_PRESS_MS = 700
 
         // The double tap's two intervals, both comfortably inside the platform's 300ms window and
