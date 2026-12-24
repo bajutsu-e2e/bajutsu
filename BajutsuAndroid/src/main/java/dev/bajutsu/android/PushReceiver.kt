@@ -10,7 +10,6 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONObject
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A push notification bajutsu delivered to the app (BE-0498), mapped on the host from the
@@ -78,7 +77,7 @@ class PushReceiver(private val handler: BajutsuPushHandler?) : BroadcastReceiver
                 .setName(CHANNEL_ID)
                 .build(),
         )
-        val id = nextId.incrementAndGet()
+        val id = nextPushId(persistedIds(context))
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(smallIcon(context))
             .setAutoCancel(true)
@@ -111,6 +110,18 @@ class PushReceiver(private val handler: BajutsuPushHandler?) : BroadcastReceiver
         )
     }
 
+    @SuppressLint("ApplySharedPref") // the app may be killed right after the push, losing an async write
+    private fun persistedIds(context: Context): PushIdStore {
+        val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        return object : PushIdStore {
+            override var lastId: Int
+                get() = preferences.getInt(LAST_ID, 0)
+                set(value) {
+                    preferences.edit().putInt(LAST_ID, value).commit()
+                }
+        }
+    }
+
     private fun smallIcon(context: Context): Int =
         context.applicationInfo.icon.takeIf { it != 0 } ?: android.R.drawable.ic_dialog_info
 
@@ -133,6 +144,7 @@ class PushReceiver(private val handler: BajutsuPushHandler?) : BroadcastReceiver
 
     private companion object {
         const val CHANNEL_ID = "bajutsu"
-        val nextId = AtomicInteger()
+        const val PREFERENCES = "dev.bajutsu.push"
+        const val LAST_ID = "lastId"
     }
 }
