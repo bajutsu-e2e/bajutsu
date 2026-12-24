@@ -119,7 +119,7 @@ def test_the_signing_phrase_is_matched_exactly(text: str, expected: bool) -> Non
 
 
 def test_the_comment_names_who_must_sign_and_the_phrase() -> None:
-    text = cla.render_comment(cla.Verdict((ALICE,), ("Mallory",)), "o/r")
+    text = cla.render_comment(cla.Verdict((ALICE,), ("Mallory",)), "o/r", "draft")
     assert cla.MARKER in text
     assert "(https://github.com/o/r/blob/HEAD/CLA.md)" in text
     assert "@alice" in text
@@ -128,13 +128,13 @@ def test_the_comment_names_who_must_sign_and_the_phrase() -> None:
 
 
 def test_the_passing_comment_has_no_phrase() -> None:
-    assert cla.SIGN_PHRASE not in cla.render_comment(cla.Verdict((), ()), "o/r")
+    assert cla.SIGN_PHRASE not in cla.render_comment(cla.Verdict((), ()), "o/r", "draft")
 
 
 def test_a_commit_author_name_cannot_break_out_of_its_code_span() -> None:
-    text = cla.render_comment(cla.Verdict((), ("x` @everyone [l](http://e)\n",)), "o/r")
+    text = cla.render_comment(cla.Verdict((), ("x` @everyone [l](http://e)\n",)), "o/r", "draft")
     assert "`x @everyone [l](http://e)`" in text
-    assert "(empty name)" in cla.render_comment(cla.Verdict((), ("`",)), "o/r")
+    assert "(empty name)" in cla.render_comment(cla.Verdict((), ("`",)), "o/r", "draft")
 
 
 # --- the GitHub flow ------------------------------------------------------------------------
@@ -159,13 +159,18 @@ class FakeGh:
         rule_violation: bool = False,
         rerun_refused: bool = False,
         runs: list[dict[str, Any]] | None = None,
+        version: str | None = "draft",
+        signed_version: str | None = "draft",
     ) -> None:
         self.pr_author = pr_author or {"id": 101, "login": "alice"}
         self.commits = commits or []
         self.branch = signed is not None
         self.doc: dict[str, Any] = {
-            "signedContributors": [{"id": i, "login": f"u{i}"} for i in signed or []]
+            "signedContributors": [
+                {"id": i, "login": f"u{i}", "version": signed_version} for i in signed or []
+            ]
         }
+        self.version = version
         self.comments = comments or []
         self.sign_comment = sign_comment
         self.conflicts = conflicts
@@ -190,6 +195,7 @@ class FakeGh:
 
     def _routes(self) -> list[tuple[str, Callable[[list[str]], str]]]:
         return [
+            ("repos/o/r/contents/CLA.md", lambda _a: self._agreement()),
             ("repos/o/r/contents/", lambda _a: self._contents()),
             ("repos/o/r/git/ref/heads/", lambda _a: self._ref()),
             ("repos/o/r/git/trees", lambda _a: json.dumps({"sha": "tree1"})),
@@ -207,6 +213,11 @@ class FakeGh:
                 lambda _a: json.dumps({"workflow_runs": self.runs}),
             ),
         ]
+
+    def _agreement(self) -> str:
+        line = f"Version: {self.version}\n" if self.version is not None else ""
+        text = f"# Contributor License Agreement (CLA)\n\n{line}\nBody.\n"
+        return json.dumps({"content": base64.b64encode(text.encode()).decode()})
 
     def _ref(self) -> str:
         if not self.branch:
@@ -282,6 +293,34 @@ def test_check_passes_without_a_comment_for_a_signed_author() -> None:
     assert gh.comments == []
 
 
+def test_a_signature_of_an_earlier_version_no_longer_counts() -> None:
+    """Whoever signed the draft signs again once the text carries a new version."""
+    gh = FakeGh(commits=[_commit("alice", 101, "Alice")], signed=[101], version="1")
+    verdict = cla.check(gh, "o/r", 5)
+    assert verdict.missing == (ALICE,)
+    assert "version `1`" in gh.comments[0]["body"]
+
+
+def test_a_signature_with_no_version_does_not_count() -> None:
+    gh = FakeGh(commits=[_commit("alice", 101, "Alice")], signed=[101], signed_version=None)
+    assert not cla.check(gh, "o/r", 5).ok
+
+
+def test_a_signature_of_the_current_version_counts() -> None:
+    gh = FakeGh(
+        commits=[_commit("alice", 101, "Alice")], signed=[101], version="2", signed_version="2"
+    )
+    assert cla.check(gh, "o/r", 5).ok
+
+
+def test_the_agreement_without_a_version_line_stops_the_check(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    gh = FakeGh(commits=[_commit("alice", 101, "Alice")], signed=[101], version=None)
+    assert cla.main(["check", "--repo", "o/r", "--pr", "5"], gh=gh) == 1
+    assert "has no `Version:` line" in capsys.readouterr().out
+
+
 def test_check_edits_its_comment_in_place_once_signed() -> None:
     gh = FakeGh(
         commits=[_commit("alice", 101, "Alice")],
@@ -325,6 +364,7 @@ def test_sign_creates_the_branch_and_records_the_commenter() -> None:
     assert cla.sign(gh, "o/r", 5, "1", now=NOW)
     entry = gh.doc["signedContributors"][0]
     assert (entry["id"], entry["login"], entry["agreement"]) == (101, "alice", "deadbeef")
+    assert entry["version"] == "draft"
     assert entry["signedAt"] == "2026-12-23T12:00:00+00:00"
 
 
@@ -360,6 +400,13 @@ def test_a_failed_branch_read_other_than_not_found_surfaces_as_itself() -> None:
         cla._ensure_branch(broken, "o/r")
     # A swallowed read would walk the create path and call `gh` again.
     assert len(calls) == 1
+
+
+def test_sign_again_for_a_new_version_keeps_the_earlier_entry() -> None:
+    gh = FakeGh(sign_comment=_signing(), signed=[101], version="2", signed_version="1")
+    assert cla.sign(gh, "o/r", 5, "1", now=NOW)
+    entries = gh.doc["signedContributors"]
+    assert [(e["id"], e["version"]) for e in entries] == [(101, "1"), (101, "2")]
 
 
 def test_sign_does_not_record_twice() -> None:

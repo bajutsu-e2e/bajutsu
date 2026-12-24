@@ -86,7 +86,10 @@ requests and authors that predate the check.
   pull request's last check. The check turns green.
 - **Storage.** Signatures live in a JSON file on a dedicated branch.
   Each entry holds the GitHub handle and the account id. It also holds the signing time, the
-  agreement version, and the comment link.
+  agreement version, and the comment link. The version is a `Version:` line in `CLA.md` that a
+  person changes when the terms change. The check counts only signatures of the current version,
+  so a new text asks everyone to sign again, and a typo fix does not. Whoever signs the draft
+  signs again once the reviewed text carries its own version.
   The author's GitHub profile already shows the first two.
 - **Enforcement.** The workflow does nothing, and still passes, until a person sets the
   repository variable `CLA_ENABLED` to `true`. The person sets it once the agreement text is

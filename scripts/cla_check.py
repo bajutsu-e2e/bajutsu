@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
@@ -41,6 +42,9 @@ Gh = Callable[[Sequence[str]], str]
 SIGNATURES_BRANCH = "cla-signatures"
 SIGNATURES_PATH = "signatures/cla.json"
 AGREEMENT_PATH = "CLA.md"
+# The agreement's version is a line a person edits when the terms change, so a typo fix keeps every
+# signature while a new text asks everyone to sign again.
+VERSION_LINE = re.compile(r"^Version:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
 SIGN_PHRASE = "I have read the CLA and I agree to its terms."
 # Marks the one comment this script keeps current, so a rerun edits it and never adds a second.
 MARKER = "<!-- bajutsu-cla -->"
@@ -149,12 +153,15 @@ def _safe(name: str) -> str:
     return cleaned or "(empty name)"
 
 
-def render_comment(verdict: Verdict, repo: str) -> str:
+def render_comment(verdict: Verdict, repo: str, version: str) -> str:
     """The text of the one status comment; the agreement link is absolute because a PR resolves none."""
     if verdict.ok:
         return f"{MARKER}\nAll contributors of this pull request have signed the CLA."
     link = f"https://github.com/{repo}/blob/HEAD/{AGREEMENT_PATH}"
-    lines = [MARKER, f"Every contributor must sign the [CLA]({link}) once."]
+    lines = [
+        MARKER,
+        f"Every contributor must sign the [CLA]({link}) once for each version. This is version `{version}`.",
+    ]
     if verdict.missing:
         names = ", ".join(f"@{p.login}" for p in verdict.missing)
         lines += [
@@ -186,8 +193,27 @@ def _person(raw: dict[str, Any] | None) -> Person | None:
     return Person(int(raw["id"]), str(raw["login"]))
 
 
-def read_signatures(gh: Gh, repo: str) -> tuple[set[int], str | None, dict[str, Any]]:
-    """`(signed ids, blob sha, document)`; an absent file or branch is an empty record."""
+def agreement_version(gh: Gh, repo: str) -> str:
+    """The `Version:` line of the default branch's `CLA.md`; a missing line fails loudly.
+
+    A guess here would count signatures against the wrong text, so an unreadable version stops the
+    check instead.
+    """
+    info = json.loads(gh(["api", f"repos/{repo}/contents/{AGREEMENT_PATH}"]))
+    match = VERSION_LINE.search(base64.b64decode(info["content"]).decode())
+    if match is None:
+        raise RuntimeError(f"{AGREEMENT_PATH} has no `Version:` line")
+    return match.group(1)
+
+
+def read_signatures(
+    gh: Gh, repo: str, version: str | None = None
+) -> tuple[set[int], str | None, dict[str, Any]]:
+    """`(signed ids, blob sha, document)`; an absent file or branch is an empty record.
+
+    With `version`, only entries that name it count as signed. The document keeps every entry, so
+    the record of an earlier version stays.
+    """
     try:
         raw = gh(["api", f"repos/{repo}/contents/{SIGNATURES_PATH}?ref={SIGNATURES_BRANCH}"])
     except subprocess.CalledProcessError as exc:
@@ -196,7 +222,11 @@ def read_signatures(gh: Gh, repo: str) -> tuple[set[int], str | None, dict[str, 
         raise
     info = json.loads(raw)
     doc = json.loads(base64.b64decode(info["content"]).decode())
-    ids = {int(entry["id"]) for entry in doc.get("signedContributors", [])}
+    ids = {
+        int(entry["id"])
+        for entry in doc.get("signedContributors", [])
+        if version is None or entry.get("version") == version
+    }
     return ids, str(info["sha"]), doc
 
 
@@ -209,9 +239,10 @@ def check(gh: Gh, repo: str, pr: int) -> Verdict:
         (_person(c.get("author")), str((c.get("commit", {}).get("author") or {}).get("name", "")))
         for c in commits
     ]
-    signed, _, _ = read_signatures(gh, repo)
+    version = agreement_version(gh, repo)
+    signed, _, _ = read_signatures(gh, repo, version)
     verdict = decide(pr_author, authors, signed)
-    _upsert_comment(gh, repo, pr, render_comment(verdict, repo), quiet=verdict.ok)
+    _upsert_comment(gh, repo, pr, render_comment(verdict, repo, version), quiet=verdict.ok)
     return verdict
 
 
@@ -238,7 +269,7 @@ def _upsert_comment(gh: Gh, repo: str, pr: int, body: str, *, quiet: bool) -> No
         gh(["api", f"repos/{repo}/issues/{pr}/comments", "-f", f"body={body}"])
 
 
-def _agreement_version(gh: Gh, repo: str) -> str:
+def _agreement_commit(gh: Gh, repo: str) -> str:
     out = gh(["api", f"repos/{repo}/commits?path={AGREEMENT_PATH}&per_page=1", "--jq", ".[0].sha"])
     return out.strip() or "unknown"
 
@@ -297,9 +328,10 @@ def _ensure_branch(gh: Gh, repo: str) -> None:
 def record_signature(gh: Gh, repo: str, person: Person, comment_url: str, now: datetime) -> bool:
     """Append `person` to the file; `False` when already there. Retries a lost write race."""
     _ensure_branch(gh, repo)
-    version = _agreement_version(gh, repo)
+    version = agreement_version(gh, repo)
+    commit = _agreement_commit(gh, repo)
     for _ in range(_RETRIES):
-        ids, sha, doc = read_signatures(gh, repo)
+        ids, sha, doc = read_signatures(gh, repo, version)
         if person.id in ids:
             return False
         doc.setdefault("signedContributors", []).append(
@@ -307,7 +339,8 @@ def record_signature(gh: Gh, repo: str, person: Person, comment_url: str, now: d
                 "id": person.id,
                 "login": person.login,
                 "signedAt": now.isoformat(timespec="seconds"),
-                "agreement": version,
+                "version": version,
+                "agreement": commit,
                 "comment": comment_url,
             }
         )
@@ -383,14 +416,18 @@ def main(argv: Sequence[str] | None = None, *, gh: Gh = _gh) -> int:
         if name == "sign":
             p.add_argument("--comment-id", required=True)
     args = parser.parse_args(argv)
-    if args.mode == "check":
-        verdict = check(gh, args.repo, args.pr)
-        if not verdict.ok:
-            print("::error::Contributors of this pull request have not signed the CLA.")
-            return 1
-        return 0
-    if not sign(gh, args.repo, args.pr, args.comment_id):
-        print("::warning::The comment is not exactly the signing phrase; nothing was recorded.")
+    try:
+        if args.mode == "check":
+            verdict = check(gh, args.repo, args.pr)
+            if not verdict.ok:
+                print("::error::Contributors of this pull request have not signed the CLA.")
+                return 1
+            return 0
+        if not sign(gh, args.repo, args.pr, args.comment_id):
+            print("::warning::The comment is not exactly the signing phrase; nothing was recorded.")
+    except RuntimeError as exc:
+        print(f"::error::{exc}")
+        return 1
     return 0
 
 

@@ -4,12 +4,17 @@
 > review the wording before the `CLA` check becomes a required check. Until then no one is asked
 > to rely on it.
 
+Version: draft
+
+A signature covers the version named here. A person changes this line when the terms change, and
+every contributor then signs again. A change that leaves the terms alone, such as a typo fix, keeps
+the version. The `draft` version never carries over to the reviewed text.
+
 This agreement is between you ("You") and Akira Matsuda ("Licensor"), the copyright holder named
 in [`NOTICE`](NOTICE). It covers every contribution You submit to the Bajutsu repository.
 
-You sign once, by posting the signing phrase on a pull request. The signature is recorded with
-your GitHub account, the time, and the version of this file. The version is the commit that last
-changed this file.
+You sign once for each version, by posting the signing phrase on a pull request. The signature is
+recorded with your GitHub account, the time, and the version of this file.
 
 ## 1. Definitions
 

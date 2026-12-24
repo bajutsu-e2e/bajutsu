@@ -2,7 +2,7 @@
 
 Guide to the `CLA` check on pull requests: its rules, how to sign, and how to fix a failing check.
 
-Every contributor signs the [CLA](../../CLA.md) once. The [`CLA` workflow](../../.github/workflows/cla.yml) fails a pull request until its contributors have signed. It records each signature on the `cla-signatures` branch. The workflow does nothing, and passes, until the repository variable `CLA_ENABLED` is `true`. A merge waits for the check once the default branch ruleset lists `CLA` as a required check. See [required checks](gate-and-ci.md#required-checks).
+Every contributor signs the [CLA](../../CLA.md) once for each version. The [`CLA` workflow](../../.github/workflows/cla.yml) fails a pull request until its contributors have signed. It records each signature on the `cla-signatures` branch. The workflow does nothing, and passes, until the repository variable `CLA_ENABLED` is `true`. A merge waits for the check once the default branch ruleset lists `CLA` as a required check. See [required checks](gate-and-ci.md#required-checks).
 
 ## Sign
 
@@ -11,7 +11,7 @@ Every contributor signs the [CLA](../../CLA.md) once. The [`CLA` workflow](../..
 3. Post a comment with the signing phrase: `I have read the CLA and I agree to its terms.`
 4. Wait for the workflow to re-run. The check turns green with no new commit.
 
-One signature covers every later pull request. A person signs for themselves. An agent never posts the phrase for a person.
+One signature covers every later pull request under the same version. A person signs for themselves. An agent never posts the phrase for a person.
 
 ## Who must sign
 
@@ -37,15 +37,16 @@ GitHub authenticates the pull request author. A commit author name is free text.
 
 ## Records
 
-Each entry in `signatures/cla.json` on the `cla-signatures` branch holds five fields:
+Each entry in `signatures/cla.json` on the `cla-signatures` branch holds six fields:
 
 - the account id
 - the login
 - the signing time
-- the agreement version, which is the commit that last changed `CLA.md`
+- the agreement version, which is the `Version:` line of `CLA.md`
+- the commit that last changed `CLA.md`, for audit
 - the link to the signing comment
 
-A signature matches on the account id, so a renamed login stays signed. The workflow commits to the `cla-signatures` branch. That branch holds the sole record. The person who enables the check excludes the branch from the ruleset's required status checks. They also block its deletion and force pushes.
+A signature counts for the version it names. A person changes the `Version:` line when the terms change, and every contributor then signs again. A typo fix keeps the version. The earlier entries stay on record. A signature matches on the account id, so a renamed login stays signed. The workflow commits to the `cla-signatures` branch. That branch holds the sole record. The person who enables the check excludes the branch from the ruleset's required status checks. They also block its deletion and force pushes.
 
 ## References
 
