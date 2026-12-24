@@ -20,7 +20,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
-import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -136,13 +135,14 @@ class ResidentServerTest {
      */
     private fun handle(client: Socket, device: UiDevice, readMark: ReadMark) {
         // A stalled client (slow or incomplete request) must not block the single-threaded accept
-        // loop: without a read timeout, readLine() would wait forever and wedge the whole server.
+        // loop: without a read timeout, a read would wait forever and wedge the whole server.
         // With the connection now reused, the same timeout doubles as the idle ceiling on it.
         client.soTimeout = SO_TIMEOUT_MS
         // A reply is small and the host blocks on it, so Nagle's delay buys nothing and can cost a
         // round trip's worth of latency on exactly the exchanges this unit is shortening.
         client.tcpNoDelay = true
-        val reader = client.getInputStream().bufferedReader(StandardCharsets.UTF_8)
+        // One buffered stream for the whole connection; see `RequestReader`.
+        val input = client.getInputStream().buffered()
         val out = client.getOutputStream()
         while (true) {
             // Two different silences, told apart because only one is ordinary. `soTimeout` governs
@@ -152,7 +152,7 @@ class ResidentServerTest {
             // went quiet, the ordinary end of a reused connection.
             val started = Started()
             val request = try {
-                readRequest(reader, started) ?: return
+                RequestReader.next(input, started) { Log.w(TAG, it) } ?: return
             } catch (e: SocketTimeoutException) {
                 if (started.value) {
                     Log.w(TAG, "connection went quiet mid-request; nothing was served", e)
@@ -213,70 +213,6 @@ class ResidentServerTest {
             }
             out.flush()
         }
-    }
-
-    /** Whether a request line has been read yet, so the caller can tell an idle peer from a fault. */
-    private class Started {
-        var value = false
-    }
-
-    /**
-     * One parsed request: its method, the target (path plus any query), the `Authorization` value if
-     * it sent one, and the body, empty when there is none.
-     */
-    private class Request(
-        val method: String,
-        val target: String,
-        val authorization: String?,
-        val body: String,
-    )
-
-    /**
-     * The next request; null at end of input, an empty target if the request line does not parse.
-     *
-     * Always consumes the whole body, which became load-bearing once the connection is reused: bytes
-     * left unread would be parsed as the *next* request on it, so a desynchronized connection would
-     * answer wrong rather than fail. Only `/type` and `/keys` read what it holds. Nothing here logs the body or
-     * its length, because a typed value may be a secret.
-     */
-    private fun readRequest(reader: BufferedReader, started: Started): Request? {
-        val requestLine = reader.readLine() ?: return null
-        started.value = true
-        val words = requestLine.split(' ')
-        val target = words.getOrNull(1) ?: return Request("", "", null, "")
-        // Drain the remaining request headers so the client sees a clean, complete exchange.
-        var contentLength = 0
-        var authorization: String? = null
-        while (true) {
-            val line = reader.readLine() ?: break
-            if (line.isEmpty()) break
-            if (line.startsWith(CONTENT_LENGTH_HEADER, ignoreCase = true)) {
-                contentLength = line.substringAfter(':').trim().toIntOrNull() ?: 0
-            } else if (line.startsWith(AUTHORIZATION_HEADER, ignoreCase = true)) {
-                authorization = line.substringAfter(':').trim()
-            }
-        }
-        // The body is read before the request can be authenticated, since the signature covers it,
-        // so its size is bounded here: an unbounded one would let any client exhaust the heap.
-        if (contentLength > MAX_BODY_BYTES) {
-            Log.w(TAG, "request body over $MAX_BODY_BYTES bytes; ending the connection")
-            return Request("", "", null, "")
-        }
-        val body = StringBuilder()
-        var left = contentLength
-        val buffer = CharArray(DRAIN_CHUNK)
-        while (left > 0) {
-            val read = reader.read(buffer, 0, minOf(left, buffer.size))
-            // A peer gone mid-body: nothing was served, and a partial text must not reach `/type`.
-            if (read < 0) {
-                Log.w(TAG, "connection ended mid-body; nothing was served")
-                return null
-            }
-            val chunk = String(buffer, 0, read)
-            body.append(chunk)
-            left -= chunk.toByteArray(StandardCharsets.UTF_8).size
-        }
-        return Request(words[0], target, authorization, body.toString())
     }
 
     /** One query parameter's decoded value, or null when the target does not carry it. */
@@ -2180,14 +2116,6 @@ class ResidentServerTest {
         val PREFETCH_FLAGS =
             AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST or
                 AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE
-
-        // Read so a body can be taken off a reused connection; see `readRequest`.
-        const val CONTENT_LENGTH_HEADER = "content-length:"
-        const val AUTHORIZATION_HEADER = "authorization:"
-
-        // Far above any text a scenario types, which is the only body a request carries.
-        const val MAX_BODY_BYTES = 1 shl 20
-        const val DRAIN_CHUNK = 4096
 
         const val TEXT = "text/plain; charset=utf-8"
         const val BAD_REQUEST = "400 Bad Request"
