@@ -697,6 +697,8 @@ def scroll_to_target(
         reversed_step, reverse_next = reverse_next, False
         previous = view
         elements = _region_after_step(driver, previous, within_loc, viewport, axis)
+        # The app may have turned during the step; a backend caching the size answers from its cache.
+        viewport = _viewport(driver, elements)
 
 
 def scroll_until_tappable(

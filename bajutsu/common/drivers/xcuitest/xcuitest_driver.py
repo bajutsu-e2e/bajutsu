@@ -310,7 +310,8 @@ class XcuitestDriver:
             self._transport = _traced_transport
         # Injectable so the stale re-resolution backoff (BE-0289) adds no wall time under test.
         self._sleep = sleep
-        # The device screen size (BE-0326), fetched once from the runner; fixed for a run.
+        # The device screen size (BE-0326), fetched from the runner on demand and dropped whenever it
+        # may have changed: see `forget_viewport`'s callers.
         self._screen: base.Point | None = None
         # What this driver actually actuated, drained per step by the run loop.
         self._actuations = ActuationLog()
@@ -401,6 +402,10 @@ class XcuitestDriver:
                 "foreground step addressed to its target"
             )
         reply = self._transport("GET", path, None)
+        # An app that rotates itself sends no `/orientation`, so a changed tree is the host's only
+        # sign of it (BE-0326). An unchanged one keeps the cached size and costs no round trip.
+        if reply.raw != self._raw_bytes:
+            self.forget_viewport()
         self._raw_bytes = reply.raw
         self._last_tree_reply = reply
         elements, handles = self._parse_elements(reply)
@@ -712,6 +717,9 @@ class XcuitestDriver:
         # still visible above the fold would tap a different control than the one the selector
         # named (the redirect is for a container inflated over an on-screen control, BE-0373).
         cx, cy = base.frame_center(el["frame"])
+        # Read afresh: a tap the runner resolved read no tree here, so nothing else would have shown
+        # that the app had turned. A refusal is rare enough to pay the round trip every time.
+        self.forget_viewport()
         vw, vh = self.viewport()
         if not (0.0 <= cx <= vw and 0.0 <= cy <= vh):
             raise refused
@@ -947,6 +955,8 @@ class XcuitestDriver:
         reply = self._post_touch("/tap", {"point": [p[0], p[1]]}, record=record)
         if reply.status != _OK:
             raise XcuitestChannelError(f"coordinate tap failed ({reply.status}) at {p}")
+        # The tap may turn the app, and another coordinate tap can follow with no tree read between.
+        self.forget_viewport()
 
     def pinch(self, sel: base.Selector, scale: float) -> None:
         handle, el = self._resolve_handle(sel)
@@ -979,7 +989,7 @@ class XcuitestDriver:
         # The device screen size from the resident runner (BE-0326). The flattened element tree
         # excludes the app window and can hold buffered off-screen ScrollView children, so
         # `screen_size_from_elements` overshoots the screen — a `scroll` stop condition off that would
-        # judge an off-screen center as on-screen and drive the gesture off-screen. Cached for the run.
+        # judge an off-screen center as on-screen and drive the gesture off-screen.
         if self._screen is None:
             reply = self._transport("GET", "/screen", None)
             if reply.status != _OK or reply.size is None:
@@ -1506,7 +1516,7 @@ class XcuitestDriver:
         return self._orientation("GET", None)
 
     def forget_viewport(self) -> None:
-        """Drop the cached screen size, which a rotation swaps (BE-0585)."""
+        """Drop the cached screen size, which a rotation swaps, the app's own included (BE-0585)."""
         self._screen = None
 
     def _orientation(self, method: str, body: Mapping[str, Any] | None) -> base.OrientationReading:
