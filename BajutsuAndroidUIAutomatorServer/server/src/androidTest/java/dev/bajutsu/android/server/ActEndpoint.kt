@@ -8,9 +8,6 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.uiautomator.UiDevice
 
-// `UiDevice.swipe` paces a drag in steps of about this long, so a press-and-hold's duration is
-// requested as a step count.
-private const val SWIPE_STEP_MS = 10
 private const val DEFAULT_LONG_PRESS_MS = 700
 
 // The double tap's two intervals, both comfortably inside the platform's 300ms window and
@@ -63,8 +60,8 @@ internal fun answerAct(
     budget.report()
     val bounds = wanted.boundsIn(matches)
     // Each injector's boolean return is the only signal that the touch actually reached the
-    // screen — `UiDevice.click` / `.swipe` and `UiAutomation.injectInputEvent` (via
-    // [injectDoubleTap]) all report `false` when the platform rejects the event. Answering
+    // screen — `UiDevice.click` and `UiAutomation.injectInputEvent` (via [injectLongPress] and
+    // [injectDoubleTap]) both report `false` when the platform rejects the event. Answering
     // `200 OK` regardless would hand the host a *confirmed* landing: the publish header and the
     // tree below would be trusted for a gesture that may have stopped partway. A non-200 (see
     // [INJECT_FAILED_STATUS]) instead tells the host the gesture was refused, so it fails the
@@ -91,11 +88,8 @@ private fun injectTouch(
         }
 
         "longPress" -> {
-            // `UiDevice` has no press-and-hold, so a zero-length swipe over the requested duration
-            // is the press: the same shape the host's `input swipe x y x y <ms>` takes, minus the
-            // process startup. Steps pace the drag, so one step per ~10ms holds the contact down.
             val ms = request.param("durationMs")?.toIntOrNull() ?: DEFAULT_LONG_PRESS_MS
-            device.swipe(x, y, x, y, (ms / SWIPE_STEP_MS).coerceAtLeast(1))
+            injectLongPress(x, y, ms.toLong())
         }
 
         "doubleTap" -> {
@@ -105,6 +99,24 @@ private fun injectTouch(
         else -> {
             refuse(BAD_REQUEST, "unknown kind $kind\n")
         }
+    }
+}
+
+// A contact held at `x`,`y` for `durationMs`, as long as the host's `input swipe x y x y <ms>`.
+private fun injectLongPress(
+    x: Int,
+    y: Int,
+    durationMs: Long,
+): Boolean {
+    val automation = uiAutomation()
+    return PressAndHold.inject(durationMs, SystemClock::uptimeMillis, SystemClock::sleep) { phase, down, at ->
+        val action =
+            when (phase) {
+                PressAndHold.Phase.DOWN -> MotionEvent.ACTION_DOWN
+                PressAndHold.Phase.UP -> MotionEvent.ACTION_UP
+                PressAndHold.Phase.CANCEL -> MotionEvent.ACTION_CANCEL
+            }
+        inject(automation, action, down, at, Point(x, y))
     }
 }
 

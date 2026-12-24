@@ -1864,8 +1864,42 @@ def test_warm_resume_reapplies_the_per_scenario_reset(
     # the per-scenario reset ran on the warm path, before the app relaunch:
     assert "install" in verbs  # app reinstalled (reinstall=clean → uninstall + install)
     assert "privacy" in verbs  # the camera permission was granted via `simctl privacy`
-    assert "terminate" in verbs and "launch" in verbs  # the app was restarted
+    assert "uninstall" in verbs and "launch" in verbs  # the app was restarted
+    assert "terminate" not in verbs  # the uninstall already killed it (#3092)
     assert "openurl" in verbs  # the deeplink was opened
+
+
+@pytest.mark.parametrize(
+    ("reinstall", "with_path", "uninstalled"),
+    [("clean", True, True), ("clean", False, False), ("overwrite", True, False)],
+)
+def test_prepare_simulator_reports_whether_it_uninstalled_the_app(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    reinstall: str,
+    with_path: bool,
+    uninstalled: bool,
+) -> None:
+    # The warm resume skips its terminate only on this answer (#3092): `clean` with no
+    # `subject.path` never uninstalls, so reading the policy alone would skip a needed terminate.
+    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    app = tmp_path / "App.app"
+    app.mkdir()
+    path = f", path: {app}" if with_path else ""
+    cfg = (
+        "targets:\n"
+        "  s:\n"
+        "    platform: ios\n"
+        f"    subject: {{id: com.x{path}}}\n"
+        "    driver:\n"
+        f"      runner: {{testRunner: {_write_runner(tmp_path)}}}\n"
+    )
+    eff = resolve(load_config(cfg), "s")
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+    pre = ResolvedPreconditions(reinstall=reinstall)  # type: ignore[arg-type]
+
+    assert env._prepare_simulator(eff, pre, None, cold=False) is uninstalled
+    assert ("uninstall" in _verbs(simctl_calls)) is uninstalled
 
 
 def test_clean_reinstall_resets_permissions_even_when_the_scenario_names_none(

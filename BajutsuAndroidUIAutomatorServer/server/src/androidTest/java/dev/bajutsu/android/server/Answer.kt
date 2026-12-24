@@ -13,10 +13,10 @@ internal const val BAD_REQUEST = "400 Bad Request"
 // XCUITest channel does for its own stale handles (BE-0289).
 internal const val STALE_STATUS = "409 Conflict"
 
-// The platform rejected the injection (`UiDevice.click` / `.swipe` /
+// The platform rejected the injection (`UiDevice.click` /
 // `UiAutomation.injectInputEvent` returned false). That is not proof nothing landed: a double
-// tap's second tap can be refused after the first landed, a tap can lose its UP, a swipe can
-// fail partway, and an injection timeout can still dispatch afterwards. The host's
+// tap's second tap can be refused after the first landed, a tap or long press can lose its
+// UP, and an injection timeout can still dispatch afterwards. The host's
 // `adb_resident.act` raises `AdbGestureRejected` for it and does not re-inject by coordinate.
 internal const val INJECT_FAILED_STATUS = "500 Internal Server Error"
 

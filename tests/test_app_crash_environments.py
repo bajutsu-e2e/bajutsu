@@ -494,7 +494,7 @@ def test_a_cold_spawn_stamps_the_launch_marker_before_spawning_the_runner(
     # `_spawn_cold_with_retry` is even called, not merely that it ends up set by the time `start`
     # returns (which would also pass a stamp taken *after* the spawn).
     env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID)
-    env._prepare_simulator = lambda *a, **kw: None  # type: ignore[method-assign]
+    env._prepare_simulator = lambda *a, **kw: False  # type: ignore[method-assign]
     env._launch_params = lambda *a, **kw: ({}, [])  # type: ignore[method-assign]
     monkeypatch.setattr(
         xcuitest_environment, "_resolve_runner", lambda *a, **kw: Path("/tmp/Runner.xctestrun")
@@ -526,7 +526,7 @@ def test_a_cold_spawn_builds_the_runner_from_the_rebased_config_dir(
     # #2277: the runner's `build` must run where the config's paths were rebased, not the shell's
     # directory — dropping `build_cwd` at this call site would silently undo the fix.
     env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID)
-    env._prepare_simulator = lambda *a, **kw: None  # type: ignore[method-assign]
+    env._prepare_simulator = lambda *a, **kw: False  # type: ignore[method-assign]
     env._launch_params = lambda *a, **kw: ({}, [])  # type: ignore[method-assign]
     seen: list[object] = []
 
@@ -580,7 +580,7 @@ def test_resume_warm_stamps_the_launch_marker_before_launching_the_app(
     # same app on the same Simulator.
     env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID)
     env._app_launched_at = 1000.0
-    env._prepare_simulator = lambda *a, **kw: None  # type: ignore[method-assign]
+    env._prepare_simulator = lambda *a, **kw: False  # type: ignore[method-assign]
     env._launch_params = lambda *a, **kw: ({}, [])  # type: ignore[method-assign]
     monkeypatch.setattr("bajutsu.common.backend_cli.simctl.Env.terminate", lambda self, b: None)
 
@@ -599,6 +599,27 @@ def test_resume_warm_stamps_the_launch_marker_before_launching_the_app(
 
     assert seen == [env._app_launched_at]
     assert seen[0] is not None and seen[0] > 1000.0
+
+
+@pytest.mark.parametrize(("uninstalled", "terminated"), [(True, 0), (False, 1)])
+def test_resume_warm_terminates_only_when_the_prep_did_not_uninstall(
+    monkeypatch: pytest.MonkeyPatch, uninstalled: bool, terminated: int
+) -> None:
+    # An uninstall already killed the app, so a second terminate is wasted work on every warm
+    # boundary (#3092); a prep that did not uninstall (`overwrite`, or `clean` with no
+    # `subject.path`) leaves it running and still needs the terminate.
+    from bajutsu.common.backend_cli import simctl
+
+    env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID)
+    env._prepare_simulator = lambda *a, **kw: uninstalled  # type: ignore[method-assign]
+    env._launch_params = lambda *a, **kw: ({}, [])  # type: ignore[method-assign]
+    calls: list[str] = []
+    monkeypatch.setattr(simctl.Env, "terminate", lambda self, b: calls.append(b))
+    monkeypatch.setattr(simctl.Env, "launch", lambda self, *a, **k: None)
+
+    env._resume_warm(_ios_eff(None), ResolvedPreconditions(), None, None, FakeDriver([]))
+
+    assert len(calls) == terminated
 
 
 # --- Android: the launch marker and the two capture layers -----------------------------------------

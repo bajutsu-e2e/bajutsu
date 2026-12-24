@@ -97,6 +97,7 @@ nav:
       - First scenario: start/first-scenario.md
       - iOS Simulator: start/ios.md
       - Android emulator: start/android.md
+      - Getting started on Windows: start/windows.md
       - Onboard your app: start/onboard-your-app.md
   - Guides:
       - Overview: guides/README.md

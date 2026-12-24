@@ -75,7 +75,7 @@ from ._shared import _LOCALE_KEY as _LOCALE_KEY
 from ._shared import RunFn
 from .device_error_type import DeviceError
 from .device_timeout import DeviceTimeout
-from .displays import integrated_display_ids, lit_display
+from .displays import forget_displays, integrated_display_ids, lit_display
 from .env import _NO_TCC_SERVICE as _NO_TCC_SERVICE
 from .env import _PBCOPY_MAX_ATTEMPTS as _PBCOPY_MAX_ATTEMPTS
 from .env import _PBCOPY_RETRY_DELAY_S as _PBCOPY_RETRY_DELAY_S
@@ -109,6 +109,7 @@ __all__ = [
     "erase_cmd",
     "export_globals_cmd",
     "foreground_cmd",
+    "forget_displays",
     "get_app_container_cmd",
     "home_cmd",
     "install_cmd",
