@@ -6,8 +6,8 @@ internal interface PushIdStore {
 }
 
 /**
- * The id for the next posted push, used as both its notification id and its `PendingIntent` request
- * code. Both can outlive the app process (a crash or a low-memory kill, though not a force-stop), so a
+ * The id for the next posted push, from which its notification id and its `PendingIntent` request
+ * code come. Both can outlive the app process (a crash or a low-memory kill, though not a force-stop), so a
  * repeated id would replace the earlier notification and rewrite its extras.
  */
 internal fun nextPushId(store: PushIdStore): Int = (store.lastId + 1).also { store.lastId = it }

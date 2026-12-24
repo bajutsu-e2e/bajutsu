@@ -95,16 +95,20 @@ class PushReceiver(private val handler: BajutsuPushHandler?) : BroadcastReceiver
 
     @SuppressLint("MissingPermission") // checked by areNotificationsEnabled(); a race is caught above
     private fun post(manager: NotificationManagerCompat, id: Int, builder: NotificationCompat.Builder) {
-        manager.notify(id, builder.build())
+        // Tagged, so these ids cannot replace a notification the app posts itself under the same number.
+        manager.notify(NOTIFICATION_TAG, id, builder.build())
     }
 
     private fun contentIntent(context: Context, push: BajutsuPush, id: Int): PendingIntent? {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
         for ((key, value) in push.data) launch.putExtra(key, value)
-        // One request code per notification, so two posted pushes keep their own extras.
+        // One request code per notification, so two posted pushes keep their own extras. Request codes
+        // are package-wide, so the offset keeps clear of the low numbers an app picks for its own. The
+        // intent stays the plain launch intent: a different identity would make a tap stack a second
+        // launcher activity on a running task.
         return PendingIntent.getActivity(
             context,
-            id,
+            REQUEST_CODE_BASE + id,
             launch,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -144,7 +148,9 @@ class PushReceiver(private val handler: BajutsuPushHandler?) : BroadcastReceiver
 
     private companion object {
         const val CHANNEL_ID = "bajutsu"
+        const val NOTIFICATION_TAG = "dev.bajutsu.push"
         const val PREFERENCES = "dev.bajutsu.push"
         const val LAST_ID = "lastId"
+        const val REQUEST_CODE_BASE = 0x42410000
     }
 }
