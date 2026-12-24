@@ -1141,7 +1141,8 @@ class AndroidEnvironment:
             self._run(adb.unroot_cmd(self._serial))
             self._run(adb.wait_for_device_cmd(self._serial))
             still_root = self._run(adb.id_u_cmd(self._serial)).strip() == "0"
-        except (subprocess.CalledProcessError, OSError) as exc:
+        except (subprocess.CalledProcessError, OSError, adb.DeviceTimeout) as exc:
+            # This runs in a `finally`: a raise would discard the tombstone already pulled.
             logger.warning(
                 "android: could not restore adbd to unrooted on %s (%s); later scenarios on this "
                 "device may actuate differently than they would have",

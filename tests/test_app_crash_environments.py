@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import el as _el
 
-from bajutsu.common.backend_cli import simctl
+from bajutsu.common.backend_cli import adb, simctl
 from bajutsu.common.config import AndroidConfig, Effective, IosConfig, ResolvedPreconditions
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.platform_lifecycle import AndroidEnvironment
@@ -897,6 +897,35 @@ def test_an_unroot_that_fails_to_run_is_logged_rather_than_raising(
     with caplog.at_level("WARNING"):
         assert env.app_crash_tombstone() == []
 
+    assert any("could not restore adbd" in r.message for r in caplog.records)
+
+
+@pytest.mark.parametrize("hung", ["unroot", "wait-for-device", "id -u"])
+def test_a_restore_that_times_out_keeps_the_pulled_tombstone(
+    hung: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    unrooting = False
+
+    def run(cmd: list[str]) -> str:
+        nonlocal unrooting
+        unrooting = unrooting or cmd[-1] == "unroot"
+        if unrooting and " ".join(cmd).endswith(hung):
+            raise adb.DeviceTimeout(f"device operation timed out: {hung}")
+        if "stat" in " ".join(cmd):
+            return "1700000005 /data/tombstones/tombstone_00\n"
+        if cmd[-2:] == ["id", "-u"]:
+            return "2000\n"
+        if "cat" in cmd:
+            return "backtrace:\n  #00 pc 0000\n"
+        return ""
+
+    env = _android(run)
+    env._launch_marker = (1700000000.0, "2026-09-16 10:00:00")
+
+    with caplog.at_level("WARNING"):
+        found = env.app_crash_tombstone()
+
+    assert [name for name, _ in found] == ["tombstone_00"]
     assert any("could not restore adbd" in r.message for r in caplog.records)
 
 
