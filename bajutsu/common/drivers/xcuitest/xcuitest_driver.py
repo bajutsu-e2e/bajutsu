@@ -6,6 +6,7 @@ import base64
 import json
 import logging
 import time
+import weakref
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
@@ -245,9 +246,15 @@ class XcuitestDriver:
         carry = (
             self._drain_carry
         )  # captured below instead of `self` — see `_DrainCarry`'s docstring
+        driver_ref = weakref.ref(self)  # weak for the same reason
 
         def _tracking_transport(method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
             reply = _channel_transport(method, path, body)
+            # Anything but a read may turn the app, and `viewport()` can follow with no tree read
+            # between (a `tapPoint` after a `tap`), so the cached screen size goes here. Dropping it
+            # costs a round trip only to a caller that next asks for it.
+            if method != "GET" and (driver := driver_ref()) is not None:
+                driver.forget_viewport()
             if _is_resolving_read(method, path) or path == "/systemAlert/resolve":
                 # A resolving read, and `/systemAlert/resolve` (Unit 3), drain the runner's whole
                 # store into the reply, as `/tap` does, so they leave the carry just as current
@@ -403,7 +410,7 @@ class XcuitestDriver:
             )
         reply = self._transport("GET", path, None)
         # An app that rotates itself sends no `/orientation`, so a changed tree is the host's only
-        # sign of it (BE-0326). An unchanged one keeps the cached size and costs no round trip.
+        # sign of a turn it made unprompted (BE-0326). An unchanged one costs no round trip.
         if reply.raw != self._raw_bytes:
             self.forget_viewport()
         self._raw_bytes = reply.raw
@@ -717,9 +724,6 @@ class XcuitestDriver:
         # still visible above the fold would tap a different control than the one the selector
         # named (the redirect is for a container inflated over an on-screen control, BE-0373).
         cx, cy = base.frame_center(el["frame"])
-        # Read afresh: a tap the runner resolved read no tree here, so nothing else would have shown
-        # that the app had turned. A refusal is rare enough to pay the round trip every time.
-        self.forget_viewport()
         vw, vh = self.viewport()
         if not (0.0 <= cx <= vw and 0.0 <= cy <= vh):
             raise refused
@@ -955,8 +959,6 @@ class XcuitestDriver:
         reply = self._post_touch("/tap", {"point": [p[0], p[1]]}, record=record)
         if reply.status != _OK:
             raise XcuitestChannelError(f"coordinate tap failed ({reply.status}) at {p}")
-        # The tap may turn the app, and another coordinate tap can follow with no tree read between.
-        self.forget_viewport()
 
     def pinch(self, sel: base.Selector, scale: float) -> None:
         handle, el = self._resolve_handle(sel)

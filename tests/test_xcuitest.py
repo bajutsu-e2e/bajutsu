@@ -50,7 +50,10 @@ from bajutsu.common.drivers.xcuitest import (
     _with_retry,
 )
 from bajutsu.common.drivers.xcuitest import xcuitest_driver as xcuitest_driver_module
-from bajutsu.common.orchestrator.actions.handlers.scroll import scroll_to_target
+from bajutsu.common.orchestrator.actions.handlers.scroll import (
+    _MIN_STEP_FRACTION,
+    scroll_to_target,
+)
 
 
 def _el_wire(
@@ -3929,6 +3932,44 @@ def test_scroll_notices_an_app_that_rotates_during_the_step() -> None:
     scroll_to_target(_driver(turning), {"id": "target"}, "down", None, max_scrolls=1)
 
     assert runner.count("/scroll") == 1
+
+
+def test_scroll_judges_no_step_across_a_self_rotation() -> None:
+    # The rows below y=402 leave the landscape screen, which must not read as a step that flung past.
+    def rows(*ys: float) -> list[dict[str, Any]]:
+        return [_el_wire(f"h-{y}", f"row.{y}", "Row", frame=(20.0, y, 300.0, 40.0)) for y in ys]
+
+    target = _el_wire("h", "target", "Target", frame=(20.0, 100.0, 40.0, 40.0))
+    trees = [rows(500.0, 600.0), [*rows(500.0, 600.0), *rows(100.0)], [target]]
+    runner = _SelfRotating(trees[0], trees[0])
+
+    def turning(method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
+        reply = runner(method, path, body)
+        if path == "/scroll":
+            runner.rotated = True
+            runner.after = trees[min(runner.count("/scroll"), 2)]
+        return reply
+
+    scroll_to_target(
+        _driver(turning), {"id": "target"}, "down", None, max_scrolls=3, amount=_MIN_STEP_FRACTION
+    )
+
+    assert runner.count("/scroll") == 2
+
+
+@pytest.mark.parametrize("gesture", ["swipe", "scroll", "tap"])
+def test_a_gesture_drops_the_screen_size_it_may_have_changed(gesture: str) -> None:
+    runner = _SelfRotating([_el_wire("h", "a", "A")], [_el_wire("h", "a", "A")])
+    driver = _driver(runner)
+    assert driver.viewport() == _SCREEN
+    runner.rotated = True
+
+    if gesture == "tap":
+        driver.tap({"id": "a"})
+    else:
+        getattr(driver, gesture)((10.0, 10.0), (20.0, 20.0))
+
+    assert driver.viewport() == _LANDSCAPE
 
 
 def test_a_refused_tap_after_a_self_rotation_is_judged_on_the_new_size() -> None:
