@@ -1684,7 +1684,7 @@ div:is([class*=head],.planhd),header:is([class*=head],.planhd),.evlib .hhead{ali
 .colnote{display:flex;flex-direction:column;gap:var(--sp-2)}
 /* The tiler gives a field `flex-basis:9rem` to claim the width of a row, and in this column that basis
    is a height. Doubled ancestors outrank the tiler's rule. */
-.tile-root .tile-leaf .colnote>*{flex:none}
+.tile-root .tile-leaf .colnote :is(input,select,textarea,button){flex:none}
 /* `.bj-input` fixes a one-line height, which would override the note's `rows`. */
 .colnote textarea{height:auto}
 .colmembers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sp-1)}

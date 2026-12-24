@@ -9,26 +9,19 @@ so this pins the declaration that opts the column out, and the fix was measured 
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
-import bajutsu
-
-_VIEWS_CSS = (Path(bajutsu.__file__).parent / "templates" / "serve.views.css").read_text(
-    encoding="utf-8"
-)
+from _shared import stylesheet_declarations
 
 
 def test_the_collection_editor_column_opts_out_of_the_tiler_field_basis() -> None:
     """The override must outrank `.tile-leaf :is(input:not(…),…)`, so it names both ancestors."""
-    css = re.sub(r"/\*.*?\*/", "", _VIEWS_CSS, flags=re.DOTALL)
-    rule = re.search(r"\.tile-root \.tile-leaf \.colnote>\*\s*\{([^}]*)\}", css)
-    assert rule, "nothing stops the tiler's field basis from setting the editor fields' height"
-    assert re.search(r"\bflex\s*:\s*none\b", rule.group(1))
+    rule = stylesheet_declarations(
+        ".tile-root .tile-leaf .colnote :is(input,select,textarea,button)"
+    )
+    assert re.search(r"\bflex\s*:\s*none\b", rule)
 
 
 def test_the_note_keeps_its_two_rows() -> None:
     """Without the tiler's basis the component's one-line height would clip the second row."""
-    css = re.sub(r"/\*.*?\*/", "", _VIEWS_CSS, flags=re.DOTALL)
-    rule = re.search(r"\.colnote textarea\s*\{([^}]*)\}", css)
-    assert rule, "`.bj-input`'s fixed height overrides the note textarea's `rows`"
-    assert re.search(r"\bheight\s*:\s*auto\b", rule.group(1))
+    rule = stylesheet_declarations(".colnote textarea")
+    assert re.search(r"\bheight\s*:\s*auto\b", rule)
