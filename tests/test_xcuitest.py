@@ -3957,6 +3957,23 @@ def test_scroll_judges_no_step_across_a_self_rotation() -> None:
     assert runner.count("/scroll") == 2
 
 
+def test_scroll_reports_no_earlier_steps_blindness_after_a_self_rotation() -> None:
+    # A screen-filling element reports no position, so the first step's motion goes unobserved. The
+    # second turns the app, and the bound's message must not repeat that verdict for it.
+    full = [_el_wire("h", "full", "Full", frame=(0.0, 0.0, *_SCREEN))]
+    runner = _SelfRotating(full, full)
+
+    def turning(method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
+        reply = runner(method, path, body)
+        runner.rotated = runner.count("/scroll") >= 2
+        return reply
+
+    with pytest.raises(base.ElementNotFound, match="not on-screen") as caught:
+        scroll_to_target(_driver(turning), {"id": "absent"}, "down", None, max_scrolls=2)
+
+    assert "could not be observed" not in str(caught.value)
+
+
 @pytest.mark.parametrize("gesture", ["swipe", "scroll", "tap"])
 def test_a_gesture_drops_the_screen_size_it_may_have_changed(gesture: str) -> None:
     runner = _SelfRotating([_el_wire("h", "a", "A")], [_el_wire("h", "a", "A")])

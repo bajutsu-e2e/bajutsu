@@ -703,6 +703,7 @@ def scroll_to_target(
         viewport = refreshed
         if turned:
             previous = digest = None
+            unobserved = False
 
 
 def scroll_until_tappable(
