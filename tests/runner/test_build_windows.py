@@ -23,6 +23,8 @@ def spawned(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
         return subprocess.CompletedProcess(argv, 0)
 
     monkeypatch.setattr(build, "is_native_windows", lambda: True)
+    # A real Windows host would resolve `cmd` from its own PATH.
+    monkeypatch.setenv("PATH", "")
     monkeypatch.setattr(subprocess, "run", run)
     return argvs
 
