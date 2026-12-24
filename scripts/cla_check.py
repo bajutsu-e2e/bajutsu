@@ -44,7 +44,7 @@ SIGNATURES_PATH = "signatures/cla.json"
 AGREEMENT_PATH = "CLA.md"
 # The agreement's version is a line a person edits when the terms change, so a typo fix keeps every
 # signature while a new text asks everyone to sign again.
-VERSION_LINE = re.compile(r"^Version:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
+VERSION_LINE = re.compile(r"^Version:[ \t]*(\S.*?)[ \t]*$", re.MULTILINE)
 SIGN_PHRASE = "I have read the CLA and I agree to its terms."
 # Marks the one comment this script keeps current, so a rerun edits it and never adds a second.
 MARKER = "<!-- bajutsu-cla -->"

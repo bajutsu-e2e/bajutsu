@@ -6,9 +6,10 @@
 
 Version: draft
 
-A signature covers the version named here. A person changes this line when the terms change, and
-every contributor then signs again. A change that leaves the terms alone, such as a typo fix, keeps
-the version. The `draft` version never carries over to the reviewed text.
+A signature covers the version named here, which is the whole rest of the line. A person changes
+this line when the terms change, and every contributor then signs again. A change that leaves the
+terms alone, such as a typo fix, keeps the version. The `draft` version never carries over to the
+reviewed text.
 
 This agreement is between you ("You") and Akira Matsuda ("Licensor"), the copyright holder named
 in [`NOTICE`](NOTICE). It covers every contribution You submit to the Bajutsu repository.

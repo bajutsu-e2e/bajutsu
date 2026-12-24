@@ -313,6 +313,24 @@ def test_a_signature_of_the_current_version_counts() -> None:
     assert cla.check(gh, "o/r", 5).ok
 
 
+def test_a_version_may_hold_spaces_and_the_whole_line_is_the_version() -> None:
+    version = "1.0 (2027-01-15)"
+    ok = FakeGh(
+        commits=[_commit("alice", 101, "Alice")],
+        signed=[101],
+        version=version,
+        signed_version=version,
+    )
+    assert cla.check(ok, "o/r", 5).ok
+    stale = FakeGh(
+        commits=[_commit("alice", 101, "Alice")],
+        signed=[101],
+        version=version,
+        signed_version="1.0",
+    )
+    assert not cla.check(stale, "o/r", 5).ok
+
+
 def test_the_agreement_without_a_version_line_stops_the_check(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

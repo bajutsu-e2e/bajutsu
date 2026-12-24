@@ -42,7 +42,7 @@ Each entry in `signatures/cla.json` on the `cla-signatures` branch holds six fie
 - the account id
 - the login
 - the signing time
-- the agreement version, which is the `Version:` line of `CLA.md`
+- the agreement version, which is the rest of the `Version:` line of `CLA.md`
 - the commit that last changed `CLA.md`, for audit
 - the link to the signing comment
 
