@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Literal
 from xml.parsers.expat import ExpatError
 
 from bajutsu.common.backend_cli import simctl
+from bajutsu.common.bounded_process import run_bounded
 from bajutsu.common.capability import command_gate
 from bajutsu.common.capability.command_gate import CommandRefused
 from bajutsu.common.capability.command_policy import RUNNER_BUILD_FIELD
@@ -32,7 +33,6 @@ from bajutsu.common.config.schema.xcuitest_config import (
 )
 from bajutsu.common.devices.version import Version
 from bajutsu.common.drivers.zorder import ZOrderResponder
-from bajutsu.common.platform_lifecycle.environments._bounded import run_bounded
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import (
     bundled_products_dir,
     bundled_runner_build_info,

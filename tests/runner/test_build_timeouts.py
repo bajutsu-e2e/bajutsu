@@ -14,8 +14,9 @@ from pathlib import Path
 
 import pytest
 
+from bajutsu.common import bounded_process
 from bajutsu.common.backend_cli import simctl
-from bajutsu.common.platform_lifecycle.environments import _bounded, _bundled_runner
+from bajutsu.common.platform_lifecycle.environments import _bundled_runner
 from bajutsu.common.platform_lifecycle.environments.xcuitest import _functions
 
 HANG = f"{shlex.quote(sys.executable)} -c 'import time; time.sleep(30)'"
@@ -29,7 +30,7 @@ def test_runner_build_times_out(monkeypatch: pytest.MonkeyPatch, tmp_path: Path)
 
 def test_timeout_kills_the_grandchild_too(tmp_path: Path) -> None:
     # `subprocess.run(timeout=)` kills only the direct child; the process group must die together.
-    from bajutsu.common.platform_lifecycle.environments._bounded import run_bounded
+    from bajutsu.common.bounded_process import run_bounded
 
     pidfile = tmp_path / "pid"
     script = f"sleep 30 & echo $! > {pidfile}; wait"
@@ -64,17 +65,19 @@ def test_timeout_on_native_windows_kills_the_process_tree(
         killed.append(pid)
         os.kill(pid, signal.SIGKILL)
 
-    monkeypatch.setattr(_bounded, "is_native_windows", lambda: True)
-    monkeypatch.setattr(_bounded, "kill_process_tree", _kill_tree)
+    monkeypatch.setattr(bounded_process, "is_native_windows", lambda: True)
+    monkeypatch.setattr(bounded_process, "kill_process_tree", _kill_tree)
     with pytest.raises(subprocess.TimeoutExpired):
-        _bounded.run_bounded(["sleep", "30"], timeout=0.2)
+        bounded_process.run_bounded(["sleep", "30"], timeout=0.2)
     assert len(killed) == 1
 
 
 def test_a_worker_thread_runs_without_installing_handlers() -> None:
     # Only the main thread may set a signal handler; a pooled caller must still get its output.
     with ThreadPoolExecutor(max_workers=1) as pool:
-        out = pool.submit(_bounded.run_bounded, ["echo", "ok"], timeout=5, capture=True).result()
+        out = pool.submit(
+            bounded_process.run_bounded, ["echo", "ok"], timeout=5, capture=True
+        ).result()
     assert out == "ok\n"
 
 
@@ -84,7 +87,7 @@ def test_a_stop_kills_the_group_and_is_then_raised_again(monkeypatch: pytest.Mon
     previous = signal.signal(signal.SIGHUP, signal.SIG_DFL)
     proc = subprocess.Popen(["sleep", "30"], text=True, start_new_session=True)
     try:
-        with _bounded._stopping_with_caller(proc):
+        with bounded_process._stopping_with_caller(proc):
             handler = signal.getsignal(signal.SIGHUP)
             assert callable(handler)
             handler(signal.SIGHUP, None)
@@ -93,3 +96,12 @@ def test_a_stop_kills_the_group_and_is_then_raised_again(monkeypatch: pytest.Mon
     finally:
         proc.kill()
         signal.signal(signal.SIGHUP, previous)
+
+
+def test_the_given_environment_reaches_the_command() -> None:
+    # `subject.build` relies on it for the venv's `bin` on PATH.
+    env = {"MARKER": "x", "PATH": os.environ["PATH"]}
+    out = bounded_process.run_bounded(
+        ["sh", "-c", "echo $MARKER"], timeout=5, capture=True, env=env
+    )
+    assert out == "x\n"

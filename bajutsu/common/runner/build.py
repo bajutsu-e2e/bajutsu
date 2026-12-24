@@ -23,11 +23,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+from bajutsu.common.bounded_process import run_bounded
 from bajutsu.common.capability import command_gate
 from bajutsu.common.capability.command_gate import CommandRefused
 from bajutsu.common.capability.command_policy import SUBJECT_BUILD_FIELD
 from bajutsu.common.config.schema import DEFAULT_BUILD_TIMEOUT_SECONDS
-from bajutsu.common.platform_lifecycle.environments._bounded import run_bounded
 
 
 class BuildError(RuntimeError):
