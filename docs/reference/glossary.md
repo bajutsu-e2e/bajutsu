@@ -35,7 +35,7 @@ Eight category pages follow this one in the navigation. They cover concepts, the
 - **Not applicable**: A run for which no available device qualifies. It neither passes nor fails. See [outputs](outputs.md#manifestjson).
 - **Platform**: The kind of system under test: `ios`, `android`, or `web`. A target names one. See [concepts](../concepts.md#platform-backend-target-subject).
 - **Preconditions**: The scenario block that merges over the target's `subject` before the first step. See [phases](scenario/phases.md).
-- **Preflight**: The check that refuses a scenario needing a capability its backend lacks ([`preflight.py`](../../bajutsu/common/capability/preflight.py)). See [platform support](platform-support.md#capability-preflight).
+- **Preflight**: The check that refuses a scenario needing a capability its backend lacks ([`capability_preflight.py`](../../bajutsu/common/capability/capability_preflight.py)). See [platform support](platform-support.md#capability-preflight).
 - **Provenance**: The `from:` field that records why a step exists. The manifest's `provenance` block fingerprints the run. See [outputs](outputs.md#manifestjson).
 - **Record**: `bajutsu record`, which explores the app with AI toward a goal and writes a scenario ([`record`](../../bajutsu/record/cli.py)). See [AI authoring](../guides/ai-authoring.md).
 - **Redact**: The rules that mask configured values in evidence before it lands on disk ([`redaction.py`](../../bajutsu/common/evidence/redaction.py)). See [evidence](../guides/evidence.md).
