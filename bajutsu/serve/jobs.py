@@ -21,7 +21,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 from collections.abc import Generator
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -543,10 +542,8 @@ class _BuildOutput:
             _log(self._job, f"reading the build's output failed ({e}) — stopping the process")
             _terminate(self._proc)
 
-    def finish(self, deadline: float) -> None:
-        """Wait for the rest of the output, until *deadline* (`time.monotonic`) or a cancel."""
-        while self._thread.is_alive() and not self._job.cancelled and time.monotonic() < deadline:
-            self._thread.join(0.1)
+    def finish(self) -> None:
+        """Wait briefly for the rest of the output, then stop whatever still holds it open."""
         self._thread.join(_BUILD_DRAIN_SECONDS)
         if not self._thread.is_alive():
             return
@@ -610,7 +607,6 @@ def _build_app(state: ServeState, job: Job) -> bool:
             bufsize=1,
             start_new_session=True,  # own process group, so a cancel can stop its children too
         )
-        deadline = time.monotonic() + job.build_timeout
         output = None
         with _build_deadline(proc, job.build_timeout, expired):
             if _register_proc(job, proc):
@@ -621,7 +617,7 @@ def _build_app(state: ServeState, job: Job) -> bool:
                 job.exit_code, job.status, job.proc = proc.returncode or 1, "done", None
                 job.proc_graceful = False
             return False
-        output.finish(deadline)
+        output.finish()
         code = proc.returncode
     except OSError as e:
         _log(job, f"build failed: {e}")

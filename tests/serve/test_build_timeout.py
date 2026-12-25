@@ -80,6 +80,15 @@ def test_a_child_left_holding_the_output_does_not_fail_a_finished_build(tmp_path
     assert _gone(int((tmp_path / "child.pid").read_text()))
 
 
+def test_a_left_child_delays_a_finished_build_by_the_drain_window_only(tmp_path: Path) -> None:
+    started = time.monotonic()
+    ok, job = _build(tmp_path, "sleep 60 &\necho $! > child.pid\nexit 0", timeout=60)
+    assert time.monotonic() - started < 15
+    assert ok is True
+    assert "build ok" in job.lines
+    assert _gone(int((tmp_path / "child.pid").read_text()))
+
+
 def test_a_failing_build_within_the_limit_keeps_its_exit_code(tmp_path: Path) -> None:
     ok, job = _build(tmp_path, "exit 3", timeout=60)
     assert ok is False
