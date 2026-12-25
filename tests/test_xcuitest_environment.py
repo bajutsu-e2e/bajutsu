@@ -3792,7 +3792,7 @@ def test_a_crash_report_that_cannot_be_read_is_skipped(
     # filter the entry out before ever reading it.
     os.utime(unreadable, (spawned_at + 1, spawned_at + 1))
     _write_ips(reports, "xcodebuild-fine.ips", pid=pid, when=spawned_at + 1)
-    with caplog.at_level(logging.DEBUG):
+    with caplog.at_level(logging.DEBUG, logger="bajutsu"):
         captured = dict(env.take_crash_snapshot()())
     assert f"cannot read the crash report {unreadable}" in caplog.text
     assert "xcodebuild-fine.ips" in captured
