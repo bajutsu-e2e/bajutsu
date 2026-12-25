@@ -1219,11 +1219,15 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # group's runner target with the wrong app (BE-0447).
         self._bundle_id = ios.bundle_id
         self._app_path = ios.app_path
-        self._prepare_simulator(eff, pre, permissions, cold=False)
+        uninstalled = self._prepare_simulator(eff, pre, permissions, cold=False)
         launch_env, launch_args = self._launch_params(eff, pre, extra_env)
         e = simctl.Env(self._udid, run=self._run)
         try:
-            e.terminate(ios.bundle_id)
+            # An uninstall already killed the app, so a terminate here has nothing to stop;
+            # `launch` passes --terminate-running-process for anything that relaunched it since
+            # (#3092). A `clean` target with no `subject.path` never uninstalls, so it still needs it.
+            if not uninstalled:
+                e.terminate(ios.bundle_id)
             if _can_rotate(eff):
                 self._reset_orientation(driver)
             # The cross-lease warm-reuse launch (BE-0291), and the fourth site this marker is stamped
@@ -1249,8 +1253,10 @@ class XcuitestEnvironment(_DeviceEnvironment):
         permissions: Mapping[str, str] | None,
         *,
         cold: bool,
-    ) -> None:
+    ) -> bool:
         """The simctl device prep shared by the cold spawn and the warm resume.
+
+        Returns whether it uninstalled the app, which also stops it.
 
         `cold` runs the full device reset (erase → boot); a warm resume skips it — the Simulator is
         already booted under the live runner, and `erase` would shut it down (so a warm resume never
@@ -1259,6 +1265,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         """
         ios = require_ios(eff)
         e = simctl.Env(self._udid, run=self._run)
+        uninstalled = False
         try:
             if cold:
                 self._reset_simulator(e, eff, pre)
@@ -1271,6 +1278,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
                     )
                 if clean_reinstall:
                     e.uninstall(ios.bundle_id)
+                    uninstalled = True
                     # The uninstall above always requires a fresh install right after it, whatever
                     # was tracked before — nothing survives to compare against.
                     self._installed_app_digest = None
@@ -1285,6 +1293,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
                     self._installed_app_digest = digest
             if clean_reinstall and self._provision.app_preinstalled:
                 self._reinstall_provisioned(e, ios.bundle_id)
+                uninstalled = True
             if clean_reinstall:
                 # Neither `uninstall` nor `install` touches TCC.db — verified on-device, only
                 # `erase` above does — so `clean` must reset permissions itself, the same way
@@ -1308,6 +1317,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             e.clear_location()
         except subprocess.CalledProcessError as exc:
             raise simctl.device_error(exc) from exc
+        return uninstalled
 
     def _reset_simulator(self, e: simctl.Env, eff: Effective, pre: ResolvedPreconditions) -> None:
         """The cold half of `_prepare_simulator`: erase, boot, and pin the locale.

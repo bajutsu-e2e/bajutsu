@@ -14,6 +14,15 @@ from typing import Any
 HOLD_REASON_MAX = 500
 
 
+def hold_reason(body: dict[str, Any]) -> str | None:
+    """The request *body*'s trimmed ``reason`` when it is 1 to `HOLD_REASON_MAX` characters."""
+    raw = body.get("reason")
+    if not isinstance(raw, str):
+        return None
+    reason = raw.strip()
+    return reason if 1 <= len(reason) <= HOLD_REASON_MAX else None
+
+
 @dataclass(frozen=True)
 class RunHold:
     """Who held a run, when (ISO-8601 UTC), and why."""

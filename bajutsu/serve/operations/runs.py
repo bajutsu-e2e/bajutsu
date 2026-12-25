@@ -23,8 +23,11 @@ from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit, effective_role, role_allows
 from bajutsu.serve.helpers import valid_run_id
 from bajutsu.serve.jobs import index_run_trees
-from bajutsu.serve.operations.collections import collections_holding
-from bajutsu.serve.operations.holds import run_holds
+from bajutsu.serve.operations.collections import (
+    UNREADABLE,
+    collections_holding,
+)
+from bajutsu.serve.operations.holds import collection_docs, run_holds
 from bajutsu.serve.state import ServeState
 
 _logger = logging.getLogger("bajutsu.serve.operations")
@@ -78,12 +81,17 @@ def delete_run(
     if purge and _forbidden_purge(state, actor):
         return {"error": "forbidden"}, 403
     org = state.org_of(actor)
-    holds = run_holds(state, org, run_id)
+    try:
+        docs = collection_docs(state, org, strict=purge)
+    except OSError:
+        _logger.warning("purge refused: a collection could not be read", exc_info=True)
+        return UNREADABLE
+    holds = run_holds(state, org, run_id, docs=docs)
     # A hold blocks only the step nobody can undo; the move to the Trash still proceeds (BE-0594).
     if purge and holds:
         return {"error": "held", "holds": holds}, 409
     # Named before the move, which still proceeds: a stored run must stay removable (BE-0574).
-    held = collections_holding(state, org, run_id)
+    held = collections_holding(state, org, run_id, docs=docs)
     if not _apply_delete(state, org, run_id, purge=purge, actor=actor, now=datetime.now(UTC)):
         return _NOT_FOUND
     return {"ok": True, "purged": purge, "collections": held, "holds": holds}, 200
@@ -130,12 +138,15 @@ def bulk_delete_runs(
     not_found: list[str] = []
     held_runs: list[str] = []
     held: set[str] = set()
-    store = state.for_org(org).collections
-    docs = store.list() if store is not None else []
+    try:
+        docs = collection_docs(state, org, strict=purge)
+    except OSError:
+        _logger.warning("bulk purge refused: a collection could not be read", exc_info=True)
+        return UNREADABLE
     for run_id in ids:
         if valid_run_id(run_id):
             held.update(collections_holding(state, org, run_id, docs=docs))
-            if run_holds(state, org, run_id):
+            if run_holds(state, org, run_id, docs=docs):
                 held_runs.append(run_id)
                 if purge:
                     continue  # the rest of the batch still goes (BE-0594)
@@ -208,10 +219,17 @@ def sweep_expired_trash(
         for rec in repo.list_deleted_runs(org_id=org, before=cutoff):
             expired[rec.id] = None
     purged = 0
+    # One collection listing per sweep, and none when nothing has expired.
+    try:
+        docs = collection_docs(state, org, strict=True) if expired else []
+    except OSError:
+        # The history read that triggered the sweep still answers; the next one tries again.
+        _logger.warning("retention sweep skipped: a collection could not be read", exc_info=True)
+        return 0
     for run_id in expired:
         # A held run stays in the Trash past the window (BE-0594). No event: the sweep runs on every
         # history read, so one would repeat each time; the Trash listing shows the hold instead.
-        if run_holds(state, org, run_id):
+        if run_holds(state, org, run_id, docs=docs):
             continue
         purged += 1
         store.purge_run(run_id)

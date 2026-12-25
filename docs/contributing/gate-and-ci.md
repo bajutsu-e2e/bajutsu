@@ -110,6 +110,7 @@ blocking.
 | [`serve-db.yml`](../../.github/workflows/serve-db.yml) (`serve db (postgres)`) | PR, merge queue, dispatch | Required gate |
 | [`ios-e2e-signals.yml`](../../.github/workflows/ios-e2e-signals.yml) | Nightly, dispatch, PR touching its own scenarios or label `e2e-signals` | Signal |
 | [`android-e2e-signals.yml`](../../.github/workflows/android-e2e-signals.yml) | Nightly, dispatch, PR touching its own scenarios or label `e2e-signals` | Signal |
+| [`windows-e2e-signals.yml`](../../.github/workflows/windows-e2e-signals.yml) (`E2E (windows)`) | PR on Python core or web demo paths, nightly, dispatch | Signal; the Android, WSL2, and setup script lanes run on a PR that changes Windows-specific code |
 | [`swift.yml`](../../.github/workflows/swift.yml) | PR and push on Swift paths, dispatch | Signal |
 | [`mcp-wire.yml`](../../.github/workflows/mcp-wire.yml) | PR on Model Context Protocol (MCP) paths, dispatch | Signal |
 | [`dependency-audit.yml`](../../.github/workflows/dependency-audit.yml) | PR and push on dependency paths, weekly | Signal |

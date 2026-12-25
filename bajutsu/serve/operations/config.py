@@ -270,6 +270,10 @@ def config_info(
         # to someone the server would let triage and approve (BE-0554). A report like
         # `capabilities`: both routes still check the role themselves.
         "canEdit": not (actor and forbidden_for_role(state, actor, "POST", "/api/triage")),
+        # Whether this caller may release a hold or a protection (BE-0594); the server checks too.
+        "canRelease": not (
+            actor and forbidden_for_role(state, actor, "DELETE", "/api/runs/x/hold")
+        ),
         # What this deployment can actually serve, so the UI disables Capture where the routes are
         # not served and asks for the org roster only where there is one to ask for (#1721).
         "capabilities": serve_capabilities(state, actor),

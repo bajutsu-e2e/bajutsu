@@ -1159,8 +1159,9 @@ def test_repl_launches_the_app_and_drives_the_typed_commands(
     assert driver.actions == [("tap", {"id": "stable.save"})]
 
 
+@pytest.mark.parametrize(("windows", "front_end"), [(False, "tui"), (True, "line")])
 def test_repl_uses_the_tui_front_end_on_a_real_terminal(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, windows: bool, front_end: str
 ) -> None:
     """The routing decision only — `run_tui` itself is unit-tested in `test_repl_tui.py`.
 
@@ -1168,10 +1169,13 @@ def test_repl_uses_the_tui_front_end_on_a_real_terminal(
     is exactly what every other test here relies on to keep exercising `repl_loop`; this test forces
     both ends to report a tty, from inside the launch stub (the earliest point in the command body
     that runs after `CliRunner` has swapped `sys.stdin`/`sys.stdout` for its captured streams), to
-    confirm `cli.py` picks the TUI when a real terminal is actually driving it.
+    confirm `cli.py` picks the TUI when a real terminal is actually driving it. Native Windows has
+    no `curses`, so there the same terminal gets the line-at-a-time loop.
     """
     calls: list[str] = []
     monkeypatch.setattr(repl_cli, "run_tui", lambda session: calls.append("tui"))
+    monkeypatch.setattr(repl_cli, "repl_loop", lambda *_a: calls.append("line"))
+    monkeypatch.setattr(repl_cli, "is_native_windows", lambda: windows)
     monkeypatch.setattr(
         "bajutsu.common.backend_cli.simctl.resolve_udid", lambda u, run=None: "FAKE-UDID"
     )
@@ -1187,7 +1191,16 @@ def test_repl_uses_the_tui_front_end_on_a_real_terminal(
         app, ["repl", "--target", "demo", "--config", str(_fake_config(tmp_path))]
     )
     assert result.exit_code == 0
-    assert calls == ["tui"]
+    assert calls == [front_end]
+
+
+def test_the_tui_is_loaded_when_it_opens(monkeypatch: pytest.MonkeyPatch) -> None:
+    # `cli.py` never imports `curses` itself, because every command loads it, on Windows too.
+    opened: list[object] = []
+    monkeypatch.setattr("bajutsu.repl.tui.run", opened.append)
+    session = ReplSession(FakeDriver(screen=[]))
+    repl_cli.run_tui(session)
+    assert opened == [session]
 
 
 def test_repl_exits_2_when_the_device_cannot_be_brought_up(

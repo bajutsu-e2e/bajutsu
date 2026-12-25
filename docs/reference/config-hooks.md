@@ -6,6 +6,7 @@ A `hooks` entry is an exit code and an output file, never a verdict.
 The scenario's assertions still decide pass or fail, as [concepts.md](../concepts.md) says.
 [config.md](config.md#hooks) covers the step lists of the same block.
 Scenarios declare their own lists in [phases](scenario/phases.md).
+On Windows, a command runs inside WSL2 alone ([Windows](../start/windows.md)).
 
 ## Lifecycle
 

@@ -65,6 +65,8 @@ _EXPECTED: frozenset[tuple[str, str]] = frozenset(
         ("PATCH", "/api/collections/{slug}"),
         ("POST", "/api/collections/{slug}/members"),
         ("DELETE", "/api/collections/{slug}/members/{member}"),
+        ("POST", "/api/collections/{slug}/protection"),
+        ("DELETE", "/api/collections/{slug}/protection"),
         ("DELETE", "/api/collections/{slug}"),
         ("GET", "/api/metrics/targets"),
         ("GET", "/api/crawl/runs"),
@@ -157,6 +159,7 @@ _EXPECTED: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/runs/bulk-delete"),
         ("POST", "/api/runs/rescan"),
         ("POST", "/api/runs/{run_id}/restore"),
+        ("GET", "/api/runs/{run_id}/hold"),
         ("POST", "/api/runs/{run_id}/hold"),
         ("POST", "/api/crawl/runs/{run_id}/hold"),
         # --- DELETE ---
