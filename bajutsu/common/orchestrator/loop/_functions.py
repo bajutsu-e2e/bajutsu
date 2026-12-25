@@ -19,6 +19,7 @@ from bajutsu.common.cancellation import (
     grace_seconds,
     not_cancelled,
 )
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.actuation import Actuation
 from bajutsu.common.drivers.webview import DomSource
@@ -1115,6 +1116,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     app_launch_unconfirmed: bool = False,
     roster: TargetRoster | None = None,
     derived_secrets: DerivedSecrets | None = None,
+    on_device_timeout: Callable[[], None] | None = None,
     render_settle: RenderSettle | None = None,
     cycle_settle: CycleSettle | None = None,
     chain: ScenarioChainEmitter | None = None,
@@ -1178,6 +1180,10 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     scenario's very first failing step, having no earlier step to have observed the app running, would
     read an app that never launched as one that crashed. Both default to the inert value, so a caller
     with no lease behind it (a test constructing a scenario directly) sees the unchanged behavior.
+
+    `on_device_timeout` is called when a device command ran out its deadline. The scenario fails like
+    on any other device fault, but the host stopped answering, so the caller can spare later scenarios
+    the same wait (BE-0374).
 
     Unlike every other exception this catches, `base.BackendCrashError` is never turned into a
     `failure` here — it propagates, so the run pipeline's own crash-retry loop can see it. The
@@ -1367,6 +1373,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             render_settle,
             actuation_marks,
             cycle_settle,
+            on_device_timeout,
             reuse_before_screenshot,
         )
 
@@ -1490,6 +1497,12 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 # before a lease (BE-0466). Failing this scenario keeps one bypassed check from
                 # escaping `run_all` and discarding every other scenario's result.
                 failure = f"unsupported: {exc}"
+            except device_errors.DeviceError as exc:
+                # A device fault outside a step body (an `expect` read); a step's own is already its
+                # outcome. Failing this scenario keeps the results the run has earned.
+                if isinstance(exc, device_errors.DeviceTimeout) and on_device_timeout is not None:
+                    on_device_timeout()
+                failure = f"device fault: {exc}"
             except RunCancelled:
                 # A cancelled run is a failed run, not a silent gap: the scenario the cancel interrupted
                 # (or one whose first boundary was already past it) fails with the one spelling
@@ -2013,6 +2026,7 @@ def _run_steps(
     render_settle: RenderSettle | None = None,
     actuation_marks: dict[str, ActuationMark] | None = None,
     cycle_settle: CycleSettle | None = None,
+    on_device_timeout: Callable[[], None] | None = None,
     reuse_before_screenshot: bool = True,
 ) -> str | None:
     """Run one phase's step loop, appending outcomes; return the failure string or None.
@@ -2077,6 +2091,7 @@ def _run_steps(
         hide_markers=hide_markers,
         render_settle=render_settle or RenderSettle(),
         cycle_settle=cycle_settle or CycleSettle(),
+        on_device_timeout=on_device_timeout,
         reuse_before_screenshot=reuse_before_screenshot,
     )
     # Imported in the body, not at module load: `_StepRunner` calls six helpers from this module,

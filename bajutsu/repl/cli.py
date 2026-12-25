@@ -35,6 +35,7 @@ from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.devices.browsers import BROWSER_KINDS
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.xcuitest import XcuitestChannelError
+from bajutsu.common.native_windows import is_native_windows
 from bajutsu.common.platform_lifecycle import (
     Environment,
     WebEnvironment,
@@ -51,7 +52,14 @@ from bajutsu.common.run_meta.id import new_run_id
 from bajutsu.common.runner import launch_driver
 from bajutsu.repl.loop import repl_loop
 from bajutsu.repl.session import ReplSession
-from bajutsu.repl.tui import run as run_tui
+
+
+def run_tui(session: ReplSession) -> None:
+    """Open the curses front end, imported on use: Windows has no `curses`, and the CLI loads this
+    module there for every command."""
+    from bajutsu.repl.tui import run
+
+    run(session)
 
 
 def _close_owned_session(env: Environment, driver: base.Driver, eff: Effective) -> None:
@@ -231,7 +239,8 @@ def repl(
     try:
         # The ncurses-style TUI needs a real terminal on both ends; piped input/output (a script, a
         # test harness) falls back to the plain line-at-a-time loop, the way most terminal tools do.
-        if sys.stdin.isatty() and sys.stdout.isatty():
+        # So does native Windows, which has no `curses`.
+        if sys.stdin.isatty() and sys.stdout.isatty() and not is_native_windows():
             run_tui(ReplSession(driver))
         else:
             repl_loop(ReplSession(driver), input, say)

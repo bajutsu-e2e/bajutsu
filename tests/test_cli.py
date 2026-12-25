@@ -8,6 +8,7 @@ an unknown backend explicitly rather than leaning on the host's toolchain.
 from __future__ import annotations
 
 import re
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -3378,6 +3379,7 @@ def test_run_declares_the_touch_markers_flag() -> None:
     assert "touch_markers" in set(cli_flags.option_names("run"))
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_run_hands_the_pipeline_a_live_cancellation_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

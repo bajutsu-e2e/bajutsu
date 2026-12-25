@@ -168,7 +168,7 @@ A scenario's `redact:` adds its `labels`, `headers`, and `fields` to the config'
 
 The run also masks a secret value in its percent-encoded, HTML-escaped, and JSON-escaped forms. It masks a Basic auth token that carries one too.
 
-Run directories are mode `0700`, and sensitive files such as `network.json` and `elements.json` are `0600`. See [`artifact_perms.py`](../../bajutsu/common/run_meta/artifact_perms.py).
+Run directories are mode `0700`, and sensitive files such as `network.json` and `elements.json` are `0600`. See [`artifact_perms.py`](../../bajutsu/common/run_meta/artifact_perms.py). Native Windows ignores these modes, so the files take the permissions of the folder that holds them.
 
 ### What masking does not cover
 
@@ -182,7 +182,7 @@ Run directories are mode `0700`, and sensitive files such as `network.json` and 
 
 ## Group runs into a collection
 
-A collection is a named, ordered list of references to runs, scenarios, and steps. It answers one question, such as a release sign-off or a bug report. It stores references, so a run stays the single copy of its evidence and keeps its masking. Every role reads collections. The editor role creates and edits them through `/api/collections`.
+A collection is a named, ordered list of references to runs, scenarios, and steps. It answers one question, such as a release sign-off or a bug report. It stores references, so a run stays the single copy of its evidence and keeps its masking. Every role reads collections. The editor role creates and edits them through `/api/collections`. A protected collection also keeps every purge away from its members' runs. See [trash and holds](self-hosting/operations.md#trash-and-holds).
 
 | Member | Reference | What it adds |
 |---|---|---|
@@ -193,7 +193,7 @@ A collection is a named, ordered list of references to runs, scenarios, and step
 1. Create the collection with `POST /api/collections` and a lowercase slug.
 2. Add members with `POST /api/collections/<slug>/members`. Pass `"includeReruns": true` to bring in every `run --rerun-failed` run of an added run.
 3. Read `GET /api/collections/<slug>`. A run and its reruns form one chain. Each scenario cell shows its latest recorded outcome and keeps the earlier ones as history. A member whose run is in the Trash or deleted reads as `missing`. It returns when you restore the run.
-4. Share the group with `/?tab=evidence&collection=<slug>`. Download it with `GET /api/collections/<slug>.zip` or `bajutsu export --collection <slug>`. The archive holds `<slug>/collection.json`, `index.html`, and one `<runId>/` folder per run.
+4. Share the group with `/?tab=evidence&collection=<slug>`. Download it with `GET /api/collections/<slug>.zip` or `bajutsu export --collection <slug>`. The archive holds `<slug>/collection.json`, `index.html`, and one `<runId>/` folder per run. It carries no hold and no protection.
 
 The `consistency` field of the view and of `collection.json` compares recorded hashes, never a device:
 

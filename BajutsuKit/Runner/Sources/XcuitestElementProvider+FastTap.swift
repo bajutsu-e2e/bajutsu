@@ -20,7 +20,7 @@ extension XcuitestElementProvider {
                 guard let frame = (own as? any XCUIElementSnapshot)?.frame else {
                     return false
                 }
-                return self.appFrame.contains(CGPoint(x: frame.midX, y: frame.midY))
+                return self.appFrameContains(CGPoint(x: frame.midX, y: frame.midY))
             },
             isHittable: { element.isHittable },
             exists: { element.exists },
