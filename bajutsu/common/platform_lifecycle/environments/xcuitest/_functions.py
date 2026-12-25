@@ -767,6 +767,8 @@ def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
     Raises:
         simctl.DeviceError: The policy does not run the build — named, rather than reported as a bare
             missing testRunner — or the command is unparseable or failed.
+        RunCancelled: The run was cancelled before or during the build; a started build is still
+            recorded as run.
     """
     gate = command_gate.current()
     if gate.check("build", RUNNER_BUILD_FIELD, build) != "host":

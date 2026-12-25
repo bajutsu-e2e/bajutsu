@@ -109,8 +109,16 @@ def test_a_cancel_during_bring_up_fails_the_scenario_instead_of_ending_the_run()
         state["cancelled"] = True
         raise RunCancelled
 
-    results = run_all(_eff(), _scenarios("a", "b"), lease, cancelled=lambda: state["cancelled"])
+    results = run_all(
+        _eff(),
+        _scenarios("a", "b"),
+        lease,
+        cancelled=lambda: state["cancelled"],
+        resolve_actuator=lambda _s: "xcuitest",
+    )
     assert [r.failure for r in results] == [CANCELLED_FAILURE, CANCELLED_FAILURE]
+    # The scenario that reached bring-up names the actuator resolved for it.
+    assert results[0].backend == "xcuitest"
 
 
 def test_a_cancel_during_a_crash_respawn_keeps_the_crash_in_the_failure() -> None:
@@ -127,3 +135,11 @@ def test_a_cancel_during_a_crash_respawn_keeps_the_crash_in_the_failure() -> Non
     assert result.failure is not None
     assert result.failure.startswith(f"{CANCELLED_FAILURE}: ")
     assert "runner died" in result.failure
+
+
+def test_a_captured_command_outliving_one_poll_slice_keeps_all_its_output() -> None:
+    # `_communicate` retries `proc.communicate` after each `TimeoutExpired` slice; this pins its
+    # premise that the retries accumulate what was already read rather than dropping it.
+    script = "import time; print('first', flush=True); time.sleep(0.5); print('second')"
+    out = bounded_process.run_bounded([sys.executable, "-c", script], timeout=30, capture=True)
+    assert out.split() == ["first", "second"]

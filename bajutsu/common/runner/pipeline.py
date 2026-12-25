@@ -837,15 +837,21 @@ class _ScenarioRunner:
             return self._cancelled_result(i, s, sid)
         return None
 
-    def _cancelled_result(self, i: int, s: Scenario, sid: str) -> RunResult:
-        """The result of a scenario a cancel stopped before any of its steps ran."""
+    def _cancelled_result(
+        self, i: int, s: Scenario, sid: str, actuator: str | None = None
+    ) -> RunResult:
+        """The result of a scenario a cancel stopped before any of its steps ran.
+
+        *actuator* is the scenario's own resolved actuator; `_never_runs` runs before that
+        resolution, so it falls back to the runner-level one.
+        """
         if self.progress is not None:
             self.progress(f"✘ scenario {i + 1}/{self.total}: {s.name} (cancelled)")
         return RunResult(
             scenario=s.name,
             ok=False,
             steps=[],
-            backend=self.actuator or "",
+            backend=actuator or self.actuator or "",
             sid=sid,
             failure=CANCELLED_FAILURE,
         )
@@ -1531,7 +1537,7 @@ class _ScenarioRunner:
                     if last_crash is not None:
                         cancelled_recovery = True
                         break
-                    return self._cancelled_result(i, s, sid)
+                    return self._cancelled_result(i, s, sid, actuator)
                 except BackendCrashError as crash:
                     # Nothing is released here: `_lease_set` already rolls back its own partial
                     # bring-up, and `_run_on_lease` owns the whole set's release in its `finally`
