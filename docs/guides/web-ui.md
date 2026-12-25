@@ -116,7 +116,9 @@ The Collections list sits above the run list in the Evidence library. It stays f
 3. Check the badge. `mismatch` means two members recorded different app or scenario hashes. Its panel lists each hash and the members that carry it. Grouping and export still work. The page shows the server's `consistency` field and computes nothing.
 4. Share it. **Copy link** copies the collection address. **Download .zip** returns every member's evidence. The pane also shows the matching `bajutsu export --collection` command.
 
-A member in the Trash or deleted shows as `missing`. The run's return from the Trash clears the mark. Trashing a run that a collection holds names the collections in the confirmation. Every role reads collections. The editor role alone sees the controls that add, reorder, rename, or delete. The server checks the role on each call. The collection API and archive are in [Group runs into a collection](evidence.md#group-runs-into-a-collection).
+A member in the Trash or deleted shows as `missing`. The run's return from the Trash clears the mark. Trashing a run that a collection holds names the collections in the confirmation. Every role reads collections. The editor role alone sees the controls that edit or protect a collection. The server checks the role on each call. The collection API and archive are in [Group runs into a collection](evidence.md#group-runs-into-a-collection).
+
+A lock badge marks a held run in the run, crawl, Trash, and collection lists. The action pane's **Hold** button asks for a reason, and an admin sees **Release**. **Protect** on a collection holds every member's run and turns off **Remove member** and **Delete collection**. In the Trash, a held run shows its reason, and **Delete forever** is inactive. The delete confirmation says that a held run stays in the Trash. The routes and roles are in [trash and holds](self-hosting/operations.md#trash-and-holds).
 
 ## Share by URL
 

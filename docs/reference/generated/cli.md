@@ -143,7 +143,7 @@ Make the signing key of a registered execution environment.
 
 ## bajutsu executor-key new
 
-Make a key pair: write the seed to a file only you can read, and print the public key.
+Make a key pair: write the seed to a file, and print the public key.
 
 | Option | Type | Default | Description |
 |---|---|---|---|

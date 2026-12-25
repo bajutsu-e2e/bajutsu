@@ -604,6 +604,7 @@
     "bajutsu/serve/cli/worker_relay.py": 97.22,
     "bajutsu/serve/collections/_functions.py": 93.1,
     "bajutsu/serve/collections/archive.py": 98.33,
+    "bajutsu/serve/collections/collection_store.py": 100.0,
     "bajutsu/serve/collections/local_collection_store.py": 94.33,
     "bajutsu/serve/collections/resolve.py": 99.54,
     "bajutsu/serve/commands.py": 100.0,

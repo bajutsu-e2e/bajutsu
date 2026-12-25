@@ -61,8 +61,7 @@ events need no read of the field's content.
 ### The `/type` endpoint
 
 The host sends `POST /type` with the text as a base64 body. The text stays out of the request target
-because a typed value may be a secret, and a target is what a proxy or a log would keep. Base64 also
-keeps the server's character reader counting bytes one-for-one against `Content-Length`. The server
+because a typed value may be a secret, and a target is what a proxy or a log would keep. The server
 logs neither the body nor its length.
 
 The server then performs these steps:
