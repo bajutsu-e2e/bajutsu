@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import signal
+import sys
 import threading
 import time
 from pathlib import Path
@@ -12,6 +14,7 @@ import pytest
 from _shared import FakeProc
 
 from bajutsu import serve as srv
+from bajutsu.serve import jobs
 from bajutsu.serve import operations as ops
 from bajutsu.serve.helpers import target_build_timeout
 from bajutsu.serve.jobs import _build_app, _build_deadline
@@ -33,6 +36,11 @@ class _Recorder:
 
     def dispatch(self, state: srv.ServeState, job: srv.Job) -> None:
         self.jobs.append(job)
+
+
+@pytest.fixture(autouse=True)
+def _short_drain(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(jobs, "_BUILD_DRAIN_SECONDS", 0.5)
 
 
 def _build(tmp_path: Path, script: str, *, timeout: float) -> tuple[bool, srv.Job]:
@@ -134,7 +142,7 @@ def test_a_target_with_no_native_build_reads_the_default_limit(tmp_path: Path, t
     assert target_build_timeout(cfg, target) == 3600
 
 
-def test_a_process_with_no_readable_group_is_killed_itself() -> None:
+def test_a_process_with_no_pid_is_killed_itself() -> None:
     expired = threading.Event()
     killed = threading.Event()
 
@@ -145,6 +153,31 @@ def test_a_process_with_no_readable_group_is_killed_itself() -> None:
     with _build_deadline(_Proc(), 0.01, expired):
         assert killed.wait(timeout=5)
     assert expired.is_set()
+
+
+# Starts a child in a session of its own, which the group kill cannot reach, holding the output.
+_ESCAPE = """
+import subprocess
+child = subprocess.Popen(["sleep", "30"], start_new_session=True)
+with open("child.pid", "w") as f:
+    f.write(str(child.pid))
+"""
+
+
+@pytest.mark.parametrize(("then", "ok", "code"), [("exit 0", True, None), ("exit 3", False, 3)])
+def test_a_child_outside_the_group_cannot_hold_the_job(
+    tmp_path: Path, then: str, ok: bool, code: int | None
+) -> None:
+    (tmp_path / "escape.py").write_text(_ESCAPE, encoding="utf-8")
+    try:
+        started = time.monotonic()
+        built, job = _build(tmp_path, f"{sys.executable} escape.py\n{then}", timeout=2)
+        assert time.monotonic() - started < 15
+        assert (built, job.exit_code) == (ok, code)
+        assert any("stopped reading" in line for line in job.lines)
+        assert not any("did not finish" in line for line in job.lines)
+    finally:
+        os.kill(int((tmp_path / "child.pid").read_text()), signal.SIGKILL)
 
 
 def test_a_build_of_an_already_cancelled_job_is_stopped(tmp_path: Path) -> None:
