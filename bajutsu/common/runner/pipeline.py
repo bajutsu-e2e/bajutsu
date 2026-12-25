@@ -2232,6 +2232,11 @@ class _ScenarioRunner:
                         s, lz, others, handler, writer, sid, primary_ctx, primary_target
                     ),
                     derived_secrets=derived,
+                    # The host stopped answering, which is not this scenario's doing: later ones fail
+                    # at once instead of each spending a deadline on it (BE-0374).
+                    on_device_timeout=lambda: self.run_crash_budget.mark_given_up(
+                        "a device command timed out during an earlier scenario"
+                    ),
                     chain=self._chain_emitter(sid),
                 )
             result.sid = sid  # the evidence-dir slug, so the matrix links to the real dir (BE-0076)

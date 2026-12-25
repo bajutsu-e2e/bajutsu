@@ -34,6 +34,7 @@ from ._bidi_headers import BidiHeaderInjector, free_port
 from ._frame_scope import _FrameScope
 from ._functions import (
     _add_cookies,
+    _attached_frames,
     _device_context_kwargs,
     _id_args,
     _iframe_elements,
@@ -716,6 +717,22 @@ class PlaywrightDriver:
             records = read if isinstance(read, list) else []
         return [(el, None) for el in parse_dom(records)]
 
+    def _read_documents(
+        self, on_skip: Callable[[], None], tagged: bool
+    ) -> list[tuple[base.Element, _FrameScope | None]]:
+        """One read of the main document, then of every iframe in it.
+
+        `on_skip` is called when an iframe went unread, or left the page during the read. The latter
+        matters even though a removed frame holds nothing: the main document was read while the frame
+        was still there, so an element that moved out of it as it closed would be in neither half.
+        """
+        present = _attached_frames(self._page)
+        main = self._main_elements(tagged)
+        frames = _iframe_elements(self._page, self._id_attributes, on_skip, tagged)
+        if any(frame.is_detached() for frame in present):
+            on_skip()
+        return [*main, *frames]
+
     def _scoped_query(
         self, on_skip: Callable[[], None] | None = None, tagged: bool | None = None
     ) -> list[tuple[base.Element, _FrameScope | None]]:
@@ -731,21 +748,15 @@ class PlaywrightDriver:
         # capture and retakes it; a tap resolves against what was read), so it opts out of the
         # re-read and the fault below.
         if on_skip is not None:
-            main = self._main_elements(tagged)
-            return main + list(_iframe_elements(self._page, self._id_attributes, on_skip, tagged))
+            return self._read_documents(on_skip, tagged)
         # A frame left unread would let a negated `exists` or a wait-for-gone pass on a read that
         # never happened, so the snapshot is re-read until every frame reads or the attempts run out.
         # Each attempt re-reads the main document too, so both halves describe one document.
         for attempt in range(_QUERY_ATTEMPTS):
-            main = self._main_elements(tagged)
             skipped: list[None] = []
-            frames = list(
-                _iframe_elements(
-                    self._page, self._id_attributes, partial(skipped.append, None), tagged
-                )
-            )
+            scoped = self._read_documents(partial(skipped.append, None), tagged)
             if not skipped:
-                return main + frames
+                return scoped
             if attempt < _QUERY_ATTEMPTS - 1:
                 self._await_document()
                 # The main frame's load state is already settled when only an iframe reloaded, so

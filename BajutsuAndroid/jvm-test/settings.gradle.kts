@@ -1,5 +1,5 @@
-// Runs BajutsuNet on a plain JVM. The library itself is an Android module, but BajutsuNet touches the
-// platform only through `Log` (stubbed here) and `org.json`, so no Android SDK is needed.
+// Runs BajutsuNet and PushIds on a plain JVM. The library itself is an Android module, but these touch
+// the platform at most through `Log` (stubbed here) and `org.json`, so no Android SDK is needed.
 pluginManagement {
     repositories {
         mavenCentral()

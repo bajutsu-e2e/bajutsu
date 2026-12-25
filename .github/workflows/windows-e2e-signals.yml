@@ -12,6 +12,7 @@ on:
       - ".github/workflows/windows-e2e-signals.yml"
       - "scripts/windows_e2e.sh"
       - "scripts/setup_windows.ps1"
+      - "tests/runner/test_build_windows.py"
       - "bajutsu/**"
       - "demos/web/**"
       - "pyproject.toml"
@@ -62,6 +63,9 @@ jobs:
       - name: Drive the web demo
         shell: bash
         run: scripts/windows_e2e.sh web
+      # The gate runs on Linux, so only here does `subject.build` start through Windows itself.
+      - name: Check how the build command starts
+        run: uv run --group dev pytest -n0 tests/runner/test_build_windows.py
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         if: always()
         with:

@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0592](BE-0592-ios-cheap-app-reset-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0592%22) |
+| 実装 PR | [#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md), [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md), [BE-0447](../BE-0447-install-app-step/BE-0447-install-app-step.md), [BE-0475](../BE-0475-ios-runner-set-location/BE-0475-ios-runner-set-location.md), [BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics.md), [BE-0473](../BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts.md), [BE-0557](../BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md) |
 <!-- /BE-METADATA -->
@@ -155,6 +156,8 @@ showcase の 1 回の実行は、94 秒のうち 56 秒をシナリオ間で使�
 ログは次のとおりです。
 
 2026-12-15：上の測定とともに提案しました。
+
+2026-12-21：[#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259) で、単位 1 の前半として、ホスト側のプローブ（`make ios-reset-probe`）と、状態を仕込んでから確認するシナリオ群（`demos/showcase/ios/scenarios-reset/`）を追加しました。Simulator での調査はまだ実行していないため、単位 1 は未完了で、製品コードは変えていません。showcase アプリは App Group も拡張機能も宣言しておらず、プローブは keychain と通知の状態を仕込めません。これらの行には、フィクスチャアプリか手作業の確認が必要です。
 
 ## 参考
 

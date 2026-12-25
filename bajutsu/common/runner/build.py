@@ -17,6 +17,7 @@ long-running, cancellable, log-streaming job model; this is the synchronous, rai
 
 from __future__ import annotations
 
+import ntpath
 import os
 import shlex
 import subprocess
@@ -28,6 +29,10 @@ from bajutsu.common.capability import command_gate
 from bajutsu.common.capability.command_gate import CommandRefused
 from bajutsu.common.capability.command_policy import SUBJECT_BUILD_FIELD
 from bajutsu.common.config.schema import DEFAULT_BUILD_TIMEOUT_SECONDS
+from bajutsu.common.native_windows import is_native_windows
+
+# The suffixes `cmd` tries for a bare name, in its default order. Windows itself appends only `.exe`.
+_WINDOWS_EXECUTABLE_SUFFIXES = (".com", ".exe", ".bat", ".cmd")
 
 
 class BuildError(RuntimeError):
@@ -40,6 +45,49 @@ def _build_env() -> dict[str, str]:
     env = dict(os.environ)
     env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
     return env
+
+
+def _split_windows(build: str) -> list[str]:
+    # POSIX quoting, so a config reads the same on every host, but with no escape character: a
+    # backslash is Windows' path separator, and POSIX rules would delete it.
+    lexer = shlex.shlex(build, posix=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    lexer.escape = ""
+    return list(lexer)
+
+
+def _windows_program(program: str, cwd: Path, search_path: str) -> str:
+    # Windows looks up a relative program from the parent's directory, not the child's `cwd`.
+    if "/" in program or "\\" in program:
+        return ntpath.abspath(ntpath.join(str(cwd), program))
+    if ntpath.splitext(program)[1]:
+        return program
+    # A bare name is looked up on the parent's PATH with only `.exe` appended, so search the
+    # child's PATH for every suffix. Relative entries would resolve from the parent's directory.
+    for entry in search_path.split(os.pathsep):
+        directory = entry.strip('"')  # Windows accepts a quoted PATH entry.
+        if not Path(directory).is_absolute():
+            continue
+        for suffix in _WINDOWS_EXECUTABLE_SUFFIXES:
+            candidate = Path(directory) / (program + suffix)
+            if candidate.is_file():
+                return str(candidate)
+    return program
+
+
+def _argv(build: str, cwd: Path, search_path: str) -> list[str]:
+    windows = is_native_windows()
+    try:
+        # A mis-quoted build string is a clean failure, not a traceback.
+        argv = _split_windows(build) if windows else shlex.split(build)
+    except ValueError as e:
+        raise BuildError(f"build command is not valid shell syntax: {build!r} ({e})") from e
+    if not argv:
+        raise BuildError(f"build command is empty: {build!r}")
+    if windows:
+        argv[0] = _windows_program(argv[0], cwd, search_path)
+    return argv
 
 
 def build_app(
@@ -87,13 +135,11 @@ def build_app(
         sys.stderr.write(f"rebuilding the app: {build}\n")
     else:
         sys.stderr.write(f"app binary missing ({app_path}) — building: {build}\n")
-    try:
-        argv = shlex.split(build)  # a mis-quoted build string is a clean failure, not a traceback
-    except ValueError as e:
-        raise BuildError(f"build command is not valid shell syntax: {build!r} ({e})") from e
+    env = _build_env()
+    argv = _argv(build, cwd, env["PATH"])
     code = 0
     try:
-        run_bounded(argv, cwd=cwd, timeout=timeout, env=_build_env())
+        run_bounded(argv, cwd=cwd, timeout=timeout, env=env)
     except subprocess.TimeoutExpired as e:
         gate.record(SUBJECT_BUILD_FIELD, build, cwd=cwd)
         raise BuildError(

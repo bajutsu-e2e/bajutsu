@@ -8,10 +8,11 @@ import {
   $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob,
   openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable, hook, registerHooks,
-  restoreRun, purgeRun, retentionDays, labelParam, loadLabels, setLabelChoice, copyShareLink,
+  restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, loadLabels, setLabelChoice, copyShareLink,
 } from './serve.core.mjs';
 import {component} from './serve.components.mjs';
 import {triageFixState} from './serve.pure.mjs';
+import {holdLines, isHeld} from './serve.compare.mjs';
 
 // ---- Record: author a scenario from a goal ----
 async function recDone(j){
@@ -587,13 +588,27 @@ function fmtDeletedAt(iso){
   const d=new Date(iso);
   return isNaN(d.getTime())?iso:d.toLocaleString();
 }
+// A held run keeps its Restore and loses "Delete forever"; the server refuses that purge too.
+function trashRow(r){
+  const lines=holdLines(r),btn=(kind,data)=>component(kind).render('normal',data);
+  return `<li data-id="${esc(r.id)}" data-testid="trash.item"><span class="hid">${esc(r.id)}</span>`
+    +lockBadge(lines.join('\n'),'trash.held')
+    +`<span class="hsum">deleted ${esc(fmtDeletedAt(r.deletedAt))}${lines.map(l=>' · '+esc(l)).join('')}</span><span class="trashacts">`
+    +(canRelease&&r.hold?btn('button-default',{label:'Release',action:'release',testid:'trash.release'}):'')
+    +btn('button-default',{label:'Restore',action:'restore',testid:'trash.restore'})
+    +btn('button-danger',{label:'Delete forever',action:'purge',testid:'trash.purge',disabled:isHeld(r)})
+    +'</span></li>';
+}
+async function releaseTrashRun(id){
+  if(await releaseHold(id))loadTrash();
+}
 async function loadTrash(){
   const list=$('#trash-list');if(!list)return;
   const note=$('#trash-note');if(note)note.textContent=trashHeaderNote();
   const runs=await getJSON('/api/runs/trash',null);
   if(!runs){list.innerHTML='<li class="muted">trash unavailable</li>';return}
   if(!runs.length){list.innerHTML=`<li>${component('empty-state').render('normal',{testid:'trash.empty',text:'Trash is empty'})}</li>`;return}
-  list.innerHTML=runs.map(r=>`<li data-id="${esc(r.id)}" data-testid="trash.item"><span class="hid">${esc(r.id)}</span><span class="hsum">deleted ${esc(fmtDeletedAt(r.deletedAt))}</span><span class="trashacts">${component('button-default').render('normal',{label:'Restore',action:'restore',testid:'trash.restore'})}${component('button-danger').render('normal',{label:'Delete forever',action:'purge',testid:'trash.purge'})}</span></li>`).join('');
+  list.innerHTML=runs.map(trashRow).join('');
 }
 async function restoreTrashRun(id){
   const d=await restoreRun(id);
@@ -605,7 +620,7 @@ async function purgeTrashRun(id){
   // a hosted backend gets a 403 (no purge right); surface it plainly rather than silently doing nothing.
   if(!window.confirm(`Permanently delete run ${id}?\n\nThis cannot be undone — its report, screenshots, video, and network capture are erased for good.`))return;
   const d=await purgeRun(id);
-  if(d&&d.error)window.alert(d.error==='forbidden'?'Only an admin can permanently delete a run.':'Delete failed: '+d.error);
+  if(d&&d.error)window.alert(d.error==='forbidden'?'Only an admin can permanently delete a run.':d.error==='held'?'A hold covers this run. Release it first.':'Delete failed: '+d.error);
   loadTrash();
 }
 
@@ -975,6 +990,7 @@ function initPanels(){
     const li=act.closest('li[data-id]');if(!li)return;
     if(act.dataset.action==='restore')restoreTrashRun(li.dataset.id);
     else if(act.dataset.action==='purge')purgeTrashRun(li.dataset.id);
+    else if(act.dataset.action==='release')releaseTrashRun(li.dataset.id);
   });
   $('#view-insights').addEventListener('click',e=>{
     const btn=e.target.closest('button');if(!btn)return;
