@@ -1677,9 +1677,9 @@ class _ScenarioRunner:
                 f"{budget.total_attempts} attempts: {last_crash}"
             )
         # Every branch above (the `if`/`elif` chain and this trailing `else`) is reached only after a
-        # crash: the `except BackendCrashError` above is the sole path that leaves the loop without
-        # returning (`break`) or that lets it run out of attempts, and it sets `last_crash` — which
-        # the type-checker cannot see from here.
+        # crash: every path that leaves the loop without returning (a `break`, or running out of
+        # attempts) has had `except BackendCrashError` set `last_crash` — which the type-checker
+        # cannot see from here.
         assert last_crash is not None
         if crashed_lz is not None:
             failure += self._write_crash_artifacts(crashed_lz, s, sid, derived.values)
