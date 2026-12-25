@@ -117,9 +117,10 @@ The rules:
   The runner then re-evaluates `expect` once.
 - **Device fault.** A `DeviceError` ([`device_error.py`](../../bajutsu/common/devices/errors/device_error.py)) during a step or `expect` fails that scenario.
   The reason carries `device fault:`. Earlier steps keep their results, `cleanup` runs, and the next scenario starts.
-  After a `DeviceTimeout`, later scenarios fail at once without a lease, because the host stopped answering.
-  A `DeviceError` while leasing a device ends the run with exit 2 and no report, except on a forced-erase retry.
-  There, a refused lease falls back to a plain respawn, and one that times out fails that scenario and every later one.
+  After a `DeviceTimeout`, the device service has stopped answering. Later scenarios fail at once without a lease.
+  A `DeviceError` while leasing a device ends the run with exit 2 and no report.
+  A forced-erase retry differs. A refused lease falls back to a plain respawn.
+  A lease that times out fails that scenario and every later one.
 - **Cancel.** A cancel request raises `RunCancelled` ([`cancellation.py`](../../bajutsu/common/cancellation.py)) at a step boundary or inside a poll.
   The scenario ends with `failure: "cancelled"`.
 - **`--step` gate.** A scenario driven by hand under `--step`
