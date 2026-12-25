@@ -1239,6 +1239,9 @@ class ResidentServerTest {
      * `nativeZ` target's case: the reply cannot carry that reading, so a tree it seeded would report
      * every position as absent, and building one anyway would spend a settled dump per gesture on a
      * body the host discards.
+     *
+     * A dump that fails also gets the bare `ok`, with the publish header: the gesture has landed, and
+     * the host only loses the read it would have saved.
      */
     private fun respondLanded(
         out: OutputStream,
@@ -1255,8 +1258,11 @@ class ResidentServerTest {
         // never outrun the body it is stamped on, or a stale tree would certify as caught up.
         val mark = readMark.current()
         val budget = WaitBudget("act tree", device, ACT_TREE_BUDGET_MS, idleCapMs)
-        val dump = settledDump(device, budget, traverse)
+        val dump = BestEffort.orNull({ Log.w(TAG, "the post-gesture dump failed; answering ok", it) }) {
+            settledDump(device, budget, traverse)
+        }
         budget.report()
+        if (dump == null) return respond(out, "200 OK", TEXT, "ok\n".bytes(), published)
         respond(
             out,
             "200 OK",

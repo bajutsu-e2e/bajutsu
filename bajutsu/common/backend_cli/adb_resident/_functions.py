@@ -432,8 +432,8 @@ def act(
         (`_ACT_PUBLISH_HEADER`). A server that never sends that header reports no confirmation, which
         is what leaves the driver's read-lag barrier armed exactly as it was. A confirmed gesture also
         carries the tree the device dumped after that publish (`read`), which is the host's next read
-        already answered (BE-0407 unit 19) — unless `want_tree` is False, which tells the device not
-        to take that dump at all.
+        already answered (BE-0407 unit 19) — unless the device could not dump it, or `want_tree` is
+        False, which tells the device not to take that dump at all.
 
     Raises:
         AdbActUncertain: the request went out but its reply was lost or unsigned, so the gesture may
@@ -778,10 +778,10 @@ def _act_read(resp: http.client.HTTPResponse, raw: bytes) -> HierarchyRead | Non
     """The caught-up tree a confirmed gesture's reply carries, or None when it carries none.
 
     The read mark is what distinguishes the two bodies this endpoint can answer: a bare `ok` from an
-    unconfirmed gesture, and the post-publish dump from a confirmed one (BE-0407 unit 19). Keyed off
-    the header rather than the content type because that is the same signal the driver already trusts
-    to decide the tree is not stale — a body with no mark is one the driver could not have used
-    anyway. An older server sends neither, so it needs no version negotiation.
+    unconfirmed gesture or one whose post-publish dump failed, and that dump from a confirmed one
+    (BE-0407 unit 19). Keyed off the header rather than the content type because that is the same
+    signal the driver already trusts to decide the tree is not stale — a body with no mark is one the
+    driver could not have used anyway. An older server sends neither, so it needs no version negotiation.
 
     A body that will not decode or will not narrow yields None rather than raising: the gesture itself
     landed, and losing this optimisation only costs the read it would have saved. It is still said out

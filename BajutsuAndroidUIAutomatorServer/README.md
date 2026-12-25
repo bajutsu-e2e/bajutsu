@@ -36,6 +36,8 @@ whatever app is on screen. For that reason it lives in its own Gradle project, n
   bajutsu's `parse_hierarchy` already parses. The XML comes from `UiDevice.dumpWindowHierarchy()`.
   When that call cannot serialize the screen's text, the server walks the accessibility nodes
   itself and writes a `.` for each character XML forbids.
+- `POST /act` injects a tap, long press, or double tap. When the server cannot dump the tree after
+  a gesture that landed, it answers a bare `ok` that still names the publish event.
 - `POST /keys` types text into the focused editable field as key events, a password field included.
   The text arrives as a base64 request body. The reply names the field's text-change event when the
   server saw one. A focused node that is not editable gets `412`, with nothing injected.
