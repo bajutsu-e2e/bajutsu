@@ -55,7 +55,22 @@ def test_a_fault_in_a_step_fails_that_step_and_keeps_the_earlier_ones() -> None:
     assert [s.index for s in result.steps] == list(range(len(result.steps)))
 
 
-def test_a_fault_inside_a_block_is_recorded_once_per_level() -> None:
+def test_a_fault_in_a_nested_step_is_recorded_once_per_level() -> None:
+    class _Untappable(FakeDriver):
+        """A driver whose screen still reads but whose taps no longer reach the device."""
+
+        def tap(self, sel: base.Selector, *, timeout: float | None = None) -> None:
+            raise simctl.DeviceError("the browser is gone")
+
+    result = _run(
+        _Untappable([_OK]),
+        steps=[{"if": {"condition": {"exists": {"id": "ok"}}, "then": [{"tap": {"id": "ok"}}]}}],
+    )
+    assert [(s.action, s.ok) for s in result.steps] == [("tap", False), ("if_", False)]
+    assert all("device fault: the browser is gone" in s.reason for s in result.steps)
+
+
+def test_a_fault_in_a_block_condition_is_recorded_on_the_block_alone() -> None:
     result = _run(
         _FaultyDriver(after=0),
         steps=[{"if": {"condition": {"exists": {"id": "ok"}}, "then": [{"tap": {"id": "ok"}}]}}],
