@@ -22,6 +22,7 @@ from xml.parsers.expat import ExpatError
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.bounded_process import run_bounded
+from bajutsu.common.cancellation import RunCancelled, active_cancel_source
 from bajutsu.common.capability import command_gate
 from bajutsu.common.capability.command_gate import CommandRefused
 from bajutsu.common.capability.command_policy import RUNNER_BUILD_FIELD
@@ -779,8 +780,13 @@ def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
         raise simctl.DeviceError(
             f"xcuitest build command is not valid shell syntax: {build!r} ({exc})"
         ) from exc
+    if active_cancel_source()():
+        raise RunCancelled  # before the `try`: a build that never started is not recorded as run
     try:
         run_bounded(argv, cwd=build_cwd, timeout=_RUNNER_BUILD_TIMEOUT_SECONDS)
+    except RunCancelled:
+        gate.record(RUNNER_BUILD_FIELD, build, exit_code=None, cwd=build_cwd)
+        raise
     except subprocess.TimeoutExpired as exc:
         gate.record(RUNNER_BUILD_FIELD, build, exit_code=None, cwd=build_cwd)
         raise simctl.DeviceError(

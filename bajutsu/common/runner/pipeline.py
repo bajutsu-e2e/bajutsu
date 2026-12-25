@@ -32,6 +32,7 @@ from bajutsu.common.backends import (
 from bajutsu.common.cancellation import (
     CANCELLED_FAILURE,
     CancelSource,
+    RunCancelled,
     cancelled_teardown_seconds,
     grace_seconds,
     not_cancelled,
@@ -833,17 +834,21 @@ class _ScenarioRunner:
                 scenario=s.name, ok=False, steps=[], backend="", sid=sid, failure=worker_failure
             )
         if self.cancelled():
-            if self.progress is not None:
-                self.progress(f"✘ scenario {i + 1}/{self.total}: {s.name} (cancelled)")
-            return RunResult(
-                scenario=s.name,
-                ok=False,
-                steps=[],
-                backend=self.actuator or "",
-                sid=sid,
-                failure=CANCELLED_FAILURE,
-            )
+            return self._cancelled_result(i, s, sid)
         return None
+
+    def _cancelled_result(self, i: int, s: Scenario, sid: str) -> RunResult:
+        """The result of a scenario a cancel stopped before any of its steps ran."""
+        if self.progress is not None:
+            self.progress(f"✘ scenario {i + 1}/{self.total}: {s.name} (cancelled)")
+        return RunResult(
+            scenario=s.name,
+            ok=False,
+            steps=[],
+            backend=self.actuator or "",
+            sid=sid,
+            failure=CANCELLED_FAILURE,
+        )
 
     def _teardown_deadline(self) -> float | None:
         """When a cancelled run's hook teardown must finish by, or None when nothing cancelled it.
@@ -1520,6 +1525,13 @@ class _ScenarioRunner:
                         ),
                         lz,
                     )
+                except RunCancelled:
+                    # A cancel stopped this attempt's bring-up (a runner build). Without a result
+                    # here it would end the run with no manifest (BE-0370).
+                    if last_crash is not None:
+                        cancelled_recovery = True
+                        break
+                    return self._cancelled_result(i, s, sid)
                 except BackendCrashError as crash:
                     # Nothing is released here: `_lease_set` already rolls back its own partial
                     # bring-up, and `_run_on_lease` owns the whole set's release in its `finally`
