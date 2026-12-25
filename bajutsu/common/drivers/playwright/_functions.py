@@ -387,6 +387,30 @@ def _intersect(a: base.Frame, b: base.Frame | None) -> base.Frame | None:
     return (x, y, right - x, bottom - y)
 
 
+def _attached_children(frame: Any) -> list[Any]:
+    """`frame`'s child frames that are still in the page.
+
+    Playwright's Python client never takes a removed `<iframe>` out of its parent's `child_frames`; it
+    only marks the frame detached. Reading one fails for as long as the page lives, so it has to be
+    told apart from a live frame whose read failed.
+    """
+    return [child for child in frame.child_frames if not child.is_detached()]
+
+
+def _attached_frames(page: _Page) -> list[Any]:
+    """Every `<iframe>`'s frame in the page now, nested ones included."""
+    main = getattr(page, "main_frame", None)
+    if main is None:
+        return []
+    out: list[Any] = []
+    pending = _attached_children(main)
+    while pending:
+        frame = pending.pop()
+        out.append(frame)
+        pending += _attached_children(frame)
+    return out
+
+
 def _iframe_elements(
     page: _Page,
     id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
@@ -415,11 +439,12 @@ def _iframe_records(
     iframe — out of reach of the parent's script — is read too, its elements marked
     `crossOriginFrame`. An element scrolled or clipped
     outside any enclosing iframe's box is not on screen and is left out; one outside the main
-    viewport is kept, the same as a main-document element (BE-0326). A frame that detaches or
-    navigates mid-snapshot is skipped: its content is not observable in this snapshot, and the next
-    condition-wait poll reads it again. An injected page without a frame tree yields nothing.
-    `on_skip` is called once per such detached or navigated frame, so a full-page capture can refuse
-    a tree that left one unread (BE-0536).
+    viewport is kept, the same as a main-document element (BE-0326). A frame already removed from the
+    page has no content to read, so it is left out without a word. A frame that detaches or
+    navigates mid-read is skipped: its content is not observable in this snapshot. `on_skip` is
+    called once per such detached or navigated frame, so the caller can refuse or re-read a tree that
+    left one unread (BE-0536); `query()` re-reads and then fails rather than return it. An injected
+    page without a frame tree yields nothing.
     """
     main = getattr(page, "main_frame", None)
     if main is None:
@@ -433,7 +458,7 @@ def _iframe_records(
         clip: base.Frame | None,
         hosts: tuple[tuple[Any, base.Point], ...],
     ) -> None:
-        for child in frame.child_frames:
+        for child in _attached_children(frame):
             try:
                 # A handle pins its DOM node until disposed, and query() is what condition waits
                 # poll, so the box is read and the handle released at once.
@@ -482,7 +507,7 @@ def _wedge_guard[F: Callable[..., Any]](method: F) -> F:
     A renderer crash, a hung page, a navigation timeout — any Playwright error from a page operation —
     re-raises as `simctl.DeviceError`. Only the crawl recovers from it: a pool worker isolates the
     wedge (handing its frontier entry back and relaunching the browser) instead of sinking the crawl.
-    On the `run` path it is a device fault that ends the run, so the message does not call it
+    On the `run` path it is a device fault that fails the scenario, so the message does not call it
     recoverable (issue #2509). Selection failures (`base.SelectorError`) and an obstructed-target
     failure (`base.ElementNotTappable`) are not wedges and pass through unchanged, as do real bugs
     (any non-Playwright exception).

@@ -42,7 +42,9 @@ from bajutsu.serve.operations.collections import (
     delete_collection,
     get_collection,
     list_collections,
+    protect_collection,
     remove_member,
+    unprotect_collection,
     update_collection,
 )
 from bajutsu.serve.operations.config import (
@@ -82,7 +84,7 @@ from bajutsu.serve.operations.dispatch import (
 from bajutsu.serve.operations.doctor import doctor_check
 from bajutsu.serve.operations.enrich import start_enrich
 from bajutsu.serve.operations.evidence import generate_upload_urls
-from bajutsu.serve.operations.holds import hold_run, release_run
+from bajutsu.serve.operations.holds import get_run_hold, hold_run, release_run
 from bajutsu.serve.operations.lint import lint_scenario, scenario_schema
 from bajutsu.serve.operations.metrics import PROMETHEUS_CONTENT_TYPE, render_metrics
 from bajutsu.serve.operations.oidc import oidc_exchange
@@ -249,6 +251,7 @@ __all__ = [
     "generate_upload_urls",
     "get_collection",
     "get_design_tokens",
+    "get_run_hold",
     "git_credential_info",
     "hold_run",
     "import_run",
@@ -273,6 +276,7 @@ __all__ = [
     "oauth_callback",
     "oauth_login",
     "oidc_exchange",
+    "protect_collection",
     "provider_info",
     "read_scenario",
     "release_run",
@@ -321,6 +325,7 @@ __all__ = [
     "sweep_stale_imports",
     "target_metrics_view",
     "trashed_runs_payload",
+    "unprotect_collection",
     "update_collection",
     "update_org_membership",
     "upload_scenarios",

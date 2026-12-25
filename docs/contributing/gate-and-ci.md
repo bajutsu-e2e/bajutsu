@@ -21,6 +21,7 @@ the step list. Each step also runs alone as `make <step>`.
 | `lint-imports` | The core, contract, and periphery import boundaries (`import-linter`, configured in [`pyproject.toml`](../../pyproject.toml)) |
 | `lint-sh` | `shellcheck` over the scripts listed in `SHELL_SCRIPTS` |
 | `lint-actions` | `actionlint` over the workflows; fails when the tool is absent |
+| `lint-zizmor` | `zizmor` over the workflows and composite actions for unsafe patterns (credential persistence, excessive permissions, dangerous triggers, secrets inheritance); each exception sits in [`.github/zizmor.yml`](../../.github/zizmor.yml) with its reason |
 | `lint-js` | `node --check` and `eslint` over `bajutsu/templates/serve.*.mjs`, with the `eslint` version pinned in `tools/eslint/`; skips when Node or npm is absent ([`eslint.config.mjs`](../../eslint.config.mjs)) |
 | `lint-roadmap` | Roadmap item cross-links resolve and each `Author` is a handle link ([`lint_roadmap.py`](../../scripts/lint_roadmap.py)) |
 | `lint-proposals` | Roadmap items match the bagu proposal format (`proposals.py check`); on a PR, also that no item was numbered by hand ([roadmap items](roadmap-items.md)) |
@@ -109,6 +110,7 @@ blocking.
 | [`serve-db.yml`](../../.github/workflows/serve-db.yml) (`serve db (postgres)`) | PR, merge queue, dispatch | Required gate |
 | [`ios-e2e-signals.yml`](../../.github/workflows/ios-e2e-signals.yml) | Nightly, dispatch, PR touching its own scenarios or label `e2e-signals` | Signal |
 | [`android-e2e-signals.yml`](../../.github/workflows/android-e2e-signals.yml) | Nightly, dispatch, PR touching its own scenarios or label `e2e-signals` | Signal |
+| [`windows-e2e-signals.yml`](../../.github/workflows/windows-e2e-signals.yml) (`E2E (windows)`) | PR on Python core or web demo paths, nightly, dispatch | Signal; the Android, WSL2, and setup script lanes run on a PR that changes Windows-specific code |
 | [`swift.yml`](../../.github/workflows/swift.yml) | PR and push on Swift paths, dispatch | Signal |
 | [`mcp-wire.yml`](../../.github/workflows/mcp-wire.yml) | PR on Model Context Protocol (MCP) paths, dispatch | Signal |
 | [`dependency-audit.yml`](../../.github/workflows/dependency-audit.yml) | PR and push on dependency paths, weekly | Signal |

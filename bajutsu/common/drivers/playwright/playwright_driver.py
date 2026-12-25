@@ -7,6 +7,7 @@ import json
 import shutil
 import time
 from collections.abc import Callable, Sequence
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urljoin
@@ -33,6 +34,7 @@ from ._bidi_headers import BidiHeaderInjector, free_port
 from ._frame_scope import _FrameScope
 from ._functions import (
     _add_cookies,
+    _attached_frames,
     _device_context_kwargs,
     _id_args,
     _iframe_elements,
@@ -699,17 +701,8 @@ class PlaywrightDriver:
         elements = [el for el, _ in scoped]
         return base.TaggedElements(elements) if tagged else elements
 
-    def _scoped_query(
-        self, on_skip: Callable[[], None] | None = None, tagged: bool | None = None
-    ) -> list[tuple[base.Element, _FrameScope | None]]:
-        """The main document's elements, then every iframe's, each with the frame it came from.
-
-        `None` is the main document. Iframe elements are already framed in main-page CSS pixels,
-        so a selector resolves over one flat snapshot whatever document an element lives in.
-        `tagged` (default: the driver's mode) adds each document's tagged layer (BE-0577), read in
-        the same page call as the page records so both describe one instant.
-        """
-        tagged = self._tagged_reads if tagged is None else tagged
+    def _main_elements(self, tagged: bool) -> list[tuple[base.Element, _FrameScope | None]]:
+        """The main document's elements (`None` scope), with the tagged layer when `tagged`."""
         if tagged:
             got = self._evaluate_across_navigation(tagged_query_script(self._id_attributes))
             if not isinstance(got, dict):
@@ -722,10 +715,57 @@ class PlaywrightDriver:
         else:
             read = self._evaluate_across_navigation(query_script(self._id_attributes))
             records = read if isinstance(read, list) else []
-        main: list[tuple[base.Element, _FrameScope | None]] = [
-            (el, None) for el in parse_dom(records)
-        ]
-        return main + list(_iframe_elements(self._page, self._id_attributes, on_skip, tagged))
+        return [(el, None) for el in parse_dom(records)]
+
+    def _read_documents(
+        self, on_skip: Callable[[], None], tagged: bool
+    ) -> list[tuple[base.Element, _FrameScope | None]]:
+        """One read of the main document, then of every iframe in it.
+
+        `on_skip` is called when an iframe went unread, or left the page during the read. The latter
+        matters even though a removed frame holds nothing: the main document was read while the frame
+        was still there, so an element that moved out of it as it closed would be in neither half.
+        """
+        present = _attached_frames(self._page)
+        main = self._main_elements(tagged)
+        frames = _iframe_elements(self._page, self._id_attributes, on_skip, tagged)
+        if any(frame.is_detached() for frame in present):
+            on_skip()
+        return [*main, *frames]
+
+    def _scoped_query(
+        self, on_skip: Callable[[], None] | None = None, tagged: bool | None = None
+    ) -> list[tuple[base.Element, _FrameScope | None]]:
+        """The main document's elements, then every iframe's, each with the frame it came from.
+
+        `None` is the main document. Iframe elements are already framed in main-page CSS pixels,
+        so a selector resolves over one flat snapshot whatever document an element lives in.
+        `tagged` (default: the driver's mode) adds each document's tagged layer (BE-0577), read in
+        the same page call as the page records so both describe one instant.
+        """
+        tagged = self._tagged_reads if tagged is None else tagged
+        # `on_skip` means the caller handles an unread frame itself (the full-page ladder refuses the
+        # capture and retakes it; a tap resolves against what was read), so it opts out of the
+        # re-read and the fault below.
+        if on_skip is not None:
+            return self._read_documents(on_skip, tagged)
+        # A frame left unread would let a negated `exists` or a wait-for-gone pass on a read that
+        # never happened, so the snapshot is re-read until every frame reads or the attempts run out.
+        # Each attempt re-reads the main document too, so both halves describe one document.
+        for attempt in range(_QUERY_ATTEMPTS):
+            skipped: list[None] = []
+            scoped = self._read_documents(partial(skipped.append, None), tagged)
+            if not skipped:
+                return scoped
+            if attempt < _QUERY_ATTEMPTS - 1:
+                self._await_document()
+                # The main frame's load state is already settled when only an iframe reloaded, so
+                # give the page one frame for a remount to land instead of retrying in the same tick.
+                with contextlib.suppress(*_playwright_error_types()):
+                    self._page.evaluate(_SETTLE_JS)
+        raise simctl.DeviceError(
+            "web browser fault: an iframe detached or navigated while the tree was read"
+        )
 
     @_wedge_guard
     def query_css(self, css: Sequence[str]) -> list[list[base.Element] | base.SelectorError]:
@@ -878,7 +918,9 @@ class PlaywrightDriver:
         """The resolved element's frame center, the element (for the actuation record), and its frame."""
         # A `tag` selector resolves against the tagged layer whatever the driver's mode (BE-0577).
         tagged = self._tagged_reads or base.selector_has_tag(sel)
-        scoped = self._scoped_query(tagged=tagged)
+        # A uniquely resolved element is a valid answer whatever frame went unread, so a tap is not
+        # failed by a third-party iframe that reloads; only a negated check needs every frame read.
+        scoped = self._scoped_query(on_skip=lambda: None, tagged=tagged)
         el = base.resolve_unique(self._snapshot(scoped, tagged), sel)
         # resolve_unique hands back one of the snapshot's own dicts, so identity finds its frame.
         scope = next(s for e, s in scoped if e is el)

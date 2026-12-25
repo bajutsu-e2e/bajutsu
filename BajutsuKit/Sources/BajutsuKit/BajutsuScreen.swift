@@ -72,7 +72,7 @@ public enum BajutsuScreen {
             ]
             // Through the resolution, so a transition made before a real device's collector is found
             // waits with the exchanges instead of being lost.
-            BajutsuNet.resolution.send(payload, path: "transitions")
+            BajutsuNet.resolution.send(payload, stream: .transition)
         }
     #endif
 }

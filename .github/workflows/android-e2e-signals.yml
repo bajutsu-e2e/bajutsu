@@ -68,6 +68,7 @@ jobs:
         with:
           # Full history so the script's merge-base (three-dot) diff can find the PR's fork point.
           fetch-depth: 0
+          persist-credentials: false
       - name: Detect relevant paths
         id: filter
         env:
@@ -90,6 +91,8 @@ jobs:
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       # Explicit 'false' opts out of this action's read-only default: this job is the one writer.
       - name: Set up the Android toolchain
@@ -110,6 +113,10 @@ jobs:
       - name: Build the resident UI Automator server APKs
         run: make -C BajutsuAndroidUIAutomatorServer build
 
+      # Resolves the JVM test dependencies into the cache, so `conformance (adb)` finds them warm.
+      - name: Test the BajutsuAndroid network interceptor
+        run: scripts/gradle_retry_429.sh demos/showcase/android/gradlew -p BajutsuAndroid/jvm-test test
+
   # The BE-0006 element-tree golden: pins the normalized adb accessibility tree for the Stable
   # catalog. Runs the golden over the resident channel (server APKs built below, so it is on by
   # default, BE-0245), then re-runs it with BAJUTSU_ADB_RESIDENT=0 (`e2e-fallback`) so the
@@ -127,6 +134,8 @@ jobs:
       UV_NO_DEV: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -239,6 +248,8 @@ jobs:
       UV_NO_DEV: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -338,6 +349,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -422,6 +435,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -523,6 +538,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -604,6 +621,8 @@ jobs:
       UV_NO_DEV: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -712,6 +731,8 @@ jobs:
       UV_NO_DEV: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -871,6 +892,8 @@ jobs:
       POOL_AVD: bajutsu-pool
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -998,6 +1021,8 @@ jobs:
         api-level: [33, 32]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
@@ -1117,6 +1142,8 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: File or update the signal-failure issue
         env:
           LANE: android

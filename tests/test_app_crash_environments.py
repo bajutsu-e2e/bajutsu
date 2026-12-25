@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import el as _el
 
-from bajutsu.common.backend_cli import simctl
+from bajutsu.common.backend_cli import adb, simctl
 from bajutsu.common.config import AndroidConfig, Effective, IosConfig, ResolvedPreconditions
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.platform_lifecycle import AndroidEnvironment
@@ -494,7 +494,7 @@ def test_a_cold_spawn_stamps_the_launch_marker_before_spawning_the_runner(
     # `_spawn_cold_with_retry` is even called, not merely that it ends up set by the time `start`
     # returns (which would also pass a stamp taken *after* the spawn).
     env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID)
-    env._prepare_simulator = lambda *a, **kw: None  # type: ignore[method-assign]
+    env._prepare_simulator = lambda *a, **kw: False  # type: ignore[method-assign]
     env._launch_params = lambda *a, **kw: ({}, [])  # type: ignore[method-assign]
     monkeypatch.setattr(
         xcuitest_environment, "_resolve_runner", lambda *a, **kw: Path("/tmp/Runner.xctestrun")
@@ -526,7 +526,7 @@ def test_a_cold_spawn_builds_the_runner_from_the_rebased_config_dir(
     # #2277: the runner's `build` must run where the config's paths were rebased, not the shell's
     # directory — dropping `build_cwd` at this call site would silently undo the fix.
     env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID)
-    env._prepare_simulator = lambda *a, **kw: None  # type: ignore[method-assign]
+    env._prepare_simulator = lambda *a, **kw: False  # type: ignore[method-assign]
     env._launch_params = lambda *a, **kw: ({}, [])  # type: ignore[method-assign]
     seen: list[object] = []
 
@@ -580,7 +580,7 @@ def test_resume_warm_stamps_the_launch_marker_before_launching_the_app(
     # same app on the same Simulator.
     env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID)
     env._app_launched_at = 1000.0
-    env._prepare_simulator = lambda *a, **kw: None  # type: ignore[method-assign]
+    env._prepare_simulator = lambda *a, **kw: False  # type: ignore[method-assign]
     env._launch_params = lambda *a, **kw: ({}, [])  # type: ignore[method-assign]
     monkeypatch.setattr("bajutsu.common.backend_cli.simctl.Env.terminate", lambda self, b: None)
 
@@ -599,6 +599,27 @@ def test_resume_warm_stamps_the_launch_marker_before_launching_the_app(
 
     assert seen == [env._app_launched_at]
     assert seen[0] is not None and seen[0] > 1000.0
+
+
+@pytest.mark.parametrize(("uninstalled", "terminated"), [(True, 0), (False, 1)])
+def test_resume_warm_terminates_only_when_the_prep_did_not_uninstall(
+    monkeypatch: pytest.MonkeyPatch, uninstalled: bool, terminated: int
+) -> None:
+    # An uninstall already killed the app, so a second terminate is wasted work on every warm
+    # boundary (#3092); a prep that did not uninstall (`overwrite`, or `clean` with no
+    # `subject.path`) leaves it running and still needs the terminate.
+    from bajutsu.common.backend_cli import simctl
+
+    env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID)
+    env._prepare_simulator = lambda *a, **kw: uninstalled  # type: ignore[method-assign]
+    env._launch_params = lambda *a, **kw: ({}, [])  # type: ignore[method-assign]
+    calls: list[str] = []
+    monkeypatch.setattr(simctl.Env, "terminate", lambda self, b: calls.append(b))
+    monkeypatch.setattr(simctl.Env, "launch", lambda self, *a, **k: None)
+
+    env._resume_warm(_ios_eff(None), ResolvedPreconditions(), None, None, FakeDriver([]))
+
+    assert len(calls) == terminated
 
 
 # --- Android: the launch marker and the two capture layers -----------------------------------------
@@ -879,6 +900,36 @@ def test_an_unroot_that_fails_to_run_is_logged_rather_than_raising(
     assert any("could not restore adbd" in r.message for r in caplog.records)
 
 
+@pytest.mark.parametrize("fault", [adb.DeviceTimeout, adb.DeviceError])
+@pytest.mark.parametrize("failing", ["unroot", "wait-for-device", "id -u"])
+def test_a_restore_that_hits_a_device_fault_keeps_the_pulled_tombstone(
+    failing: str, fault: type[adb.DeviceError], caplog: pytest.LogCaptureFixture
+) -> None:
+    unrooting = False
+
+    def run(cmd: list[str]) -> str:
+        nonlocal unrooting
+        unrooting = unrooting or cmd[-1] == "unroot"
+        if unrooting and " ".join(cmd).endswith(failing):
+            raise fault(f"device operation failed: {failing}")
+        if "stat" in " ".join(cmd):
+            return "1700000005 /data/tombstones/tombstone_00\n"
+        if cmd[-2:] == ["id", "-u"]:
+            return "2000\n"
+        if "cat" in cmd:
+            return "backtrace:\n  #00 pc 0000\n"
+        return ""
+
+    env = _android(run)
+    env._launch_marker = (1700000000.0, "2026-09-16 10:00:00")
+
+    with caplog.at_level("WARNING"):
+        found = env.app_crash_tombstone()
+
+    assert [name for name, _ in found] == ["tombstone_00"]
+    assert any("could not restore adbd" in r.message for r in caplog.records)
+
+
 def test_a_refused_unroot_is_logged_loudly_rather_than_swallowed(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -932,6 +983,44 @@ def test_restore_unroot_leaves_an_already_rooted_device_alone() -> None:
     assert [name for name, _ in found] == ["tombstone_00"]
     assert any("adb -s emulator-5554 root" in c for c in flat)
     assert not any("unroot" in c for c in flat)
+
+
+def test_a_failed_root_probe_does_not_unroot_the_device() -> None:
+    # The probe never answered, so the privilege level is unknown: an outer harness may have rooted
+    # the device for the whole session, and an `adb unroot` here would drop it mid-session.
+    calls: list[list[str]] = []
+
+    def run(cmd: list[str]) -> str:
+        calls.append(cmd)
+        if cmd[-2:] == ["id", "-u"]:
+            raise subprocess.CalledProcessError(1, cmd)
+        return ""
+
+    env = _android(run)
+    env._launch_marker = (1700000000.0, "2026-09-16 10:00:00")
+
+    assert env.app_crash_tombstone() == []
+    assert not any("unroot" in " ".join(c) for c in calls)
+
+
+def test_a_refused_adb_root_still_unroots_the_device() -> None:
+    # The probe answered "not root" and `adb root` then raised: the root may have half-completed, so
+    # the restore must still run. Pins that `_rooted_here` is set *before* `adb root`, not after it.
+    calls: list[list[str]] = []
+
+    def run(cmd: list[str]) -> str:
+        calls.append(cmd)
+        if cmd[-1] == "root":
+            raise subprocess.CalledProcessError(1, cmd)
+        if cmd[-2:] == ["id", "-u"]:
+            return "2000\n"
+        return ""
+
+    env = _android(run)
+    env._launch_marker = (1700000000.0, "2026-09-16 10:00:00")
+
+    assert env.app_crash_tombstone() == []
+    assert any("unroot" in " ".join(c) for c in calls)
 
 
 def test_the_tombstone_bound_compares_device_epochs_on_both_sides() -> None:

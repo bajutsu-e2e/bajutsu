@@ -7,6 +7,7 @@ import os
 import re
 import signal
 import subprocess
+import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -1520,8 +1521,8 @@ class _StopDevice:
             if self.stopped:
                 self.polls_after_stop += 1
             return "999 1234" if self._own_alive() else "999"
-        if tail.startswith("kill -INT"):
-            self.killed.extend(tail.split("2>")[0].split()[2:])
+        if tail.startswith("for p in "):
+            self.killed.extend(tail.removeprefix("for p in ").split(";")[0].split())
         return ""
 
 
@@ -1586,7 +1587,44 @@ def test_interrupt_pids_cmd_quotes_each_pid() -> None:
 
     # The pids come from device output, so a metacharacter must not run as extra shell.
     cmd = adb.interrupt_pids_cmd("SER", ["1234", "1;reboot"])
-    assert cmd[-1] == "kill -INT 1234 '1;reboot' 2>/dev/null || true"
+    assert cmd[-1].startswith("for p in 1234 '1;reboot'; do ")
+
+
+@pytest.mark.skipif(not Path("/proc/self/status").exists(), reason="reads /proc, as Android does")
+def test_a_second_interrupt_spares_a_recorder_that_is_already_finalizing(tmp_path: Path) -> None:
+    from bajutsu.common.backend_cli import adb
+
+    # `screenrecord` catches one stop signal and restores the default action, so a second one kills
+    # it before it writes the `moov` atom. This stand-in stops the same way, then finalizes on cue.
+    recorder = (
+        "import pathlib, signal, sys, time\n"
+        "root = pathlib.Path(sys.argv[1])\n"
+        "def stop(*_):\n"
+        "    signal.signal(signal.SIGINT, signal.SIG_DFL)\n"
+        "    (root / 'stopping').touch()\n"
+        "signal.signal(signal.SIGINT, stop)\n"
+        "(root / 'ready').touch()\n"
+        "while not (root / 'finish').exists():\n"
+        "    time.sleep(0.01)\n"
+    )
+    proc = subprocess.Popen([sys.executable, "-c", recorder, str(tmp_path)])
+
+    def appears(name: str) -> None:
+        deadline = time.monotonic() + 10
+        while not (tmp_path / name).exists():
+            assert time.monotonic() < deadline, name
+            time.sleep(0.01)
+
+    try:
+        script = adb.interrupt_pids_cmd("SER", [str(proc.pid)])[-1]
+        appears("ready")
+        subprocess.run(["sh", "-c", script], check=True)
+        appears("stopping")
+        subprocess.run(["sh", "-c", script], check=True)
+        (tmp_path / "finish").touch()
+        assert proc.wait(timeout=10) == 0
+    finally:
+        proc.kill()
 
 
 def test_screenrecord_stop_ignores_non_pid_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1603,7 +1641,7 @@ def test_screenrecord_stop_ignores_non_pid_tokens(monkeypatch: pytest.MonkeyPatc
         return ""
 
     intervals._await_screenrecord_stopped("SER", run, frozenset(), poll=0.001)
-    assert killed == ["kill -INT 1234 2>/dev/null || true"]
+    assert [cmd.split(";")[0] for cmd in killed] == ["for p in 1234"]
 
 
 def test_screenrecord_stop_retries_a_failed_interrupt(monkeypatch: pytest.MonkeyPatch) -> None:

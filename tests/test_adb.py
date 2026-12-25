@@ -1410,6 +1410,8 @@ def _root_touch_run(calls: list[list[str]]) -> Callable[[list[str]], str]:
             return FIXTURE
         if args[-2:] == ["id", "-u"]:
             return "0\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
         if "displays" in args:
             return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
@@ -1470,6 +1472,8 @@ def test_two_finger_gesture_fails_on_degenerate_frame() -> None:
             return zero_frame
         if args[-2:] == ["id", "-u"]:
             return "0\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
         if "displays" in args:
             return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
@@ -1505,6 +1509,8 @@ def _server_run(calls: list[list[str]], *, root: bool) -> Callable[[list[str]], 
             return FIXTURE
         if args[-2:] == ["id", "-u"]:
             return "0\n" if root else "2000\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
         if "displays" in args:
             return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
@@ -1650,6 +1656,8 @@ def test_pinch_fails_when_no_touch_node_even_if_root() -> None:
             return FIXTURE
         if args[-2:] == ["id", "-u"]:
             return "0\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
         if "displays" in args:
             return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
@@ -1833,6 +1841,8 @@ def test_double_tap_uses_sendevent_when_root() -> None:
             return FIXTURE
         if args[-2:] == ["id", "-u"]:
             return "0\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
         if "displays" in args:
             return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
@@ -1844,6 +1854,68 @@ def test_double_tap_uses_sendevent_when_root() -> None:
     # centre (100,150) on the 1080x2400 FIXTURE screen → raw (3034, 2048) in the 32767 range.
     assert len(calls) == 1
     assert calls[0][:4] == ["adb", "-s", "U", "shell"]
+    assert "sendevent /dev/input/event1 3 53 3034" in calls[0][4]
+    assert "sendevent /dev/input/event1 3 54 2048" in calls[0][4]
+
+
+@pytest.mark.parametrize("tree_h", [1200, 4800], ids=["shorter-tree", "taller-tree"])
+def test_sendevent_scales_against_the_display_not_the_tree_extent(tree_h: int) -> None:
+    # A window that stops above the nav bar (shorter) or a lazy list buffering rows off screen
+    # (taller) makes the a11y tree's extent differ from the 1080x2400 display; the raw range spans
+    # the display, so centre y=150 must map to raw 2048 either way, for the double tap and the pinch.
+    tree = FIXTURE.replace("[0,0][1080,2400]", f"[0,0][1080,{tree_h}]", 1)
+    assert tree != FIXTURE
+    calls: list[list[str]] = []
+
+    def run(args: list[str]) -> str:
+        if "dump" in args:
+            return tree
+        if args[-2:] == ["id", "-u"]:
+            return "0\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
+        if "displays" in args:
+            return UNTURNED_DUMP
+        if "getevent" in args:
+            return GETEVENT_LP
+        calls.append(args)
+        return ""
+
+    driver = AdbDriver("U", run=run)
+    driver.double_tap({"id": "stable_refresh"})
+    assert "sendevent /dev/input/event1 3 54 2048" in calls[0][4]
+    assert "sendevent /dev/input/event1 3 53 3034" in calls[0][4]
+    calls.clear()
+    driver.pinch({"id": "stable_refresh"}, 2.0)
+    assert "sendevent /dev/input/event1 3 53 2275" in calls[0][4]  # slot 0 start, pixel x=75
+    assert "sendevent /dev/input/event1 3 54 2048" in calls[0][4]  # y=150 on the 2400 display
+
+
+def test_sendevent_ignores_a_viewport_cached_while_rotated() -> None:
+    # An app that turns the display itself never drops the cached viewport, which has the rotation
+    # swap baked in; the raw touch axes stay natural, so a double tap back at rotation 0 must still
+    # scale against the unswapped 1080x2400, not the stale (2400, 1080).
+    rotation = ["mCurrentRotation=ROTATION_90\n"]
+    calls: list[list[str]] = []
+
+    def run(args: list[str]) -> str:
+        if "dump" in args:
+            return FIXTURE
+        if args[-2:] == ["id", "-u"]:
+            return "0\n"
+        if args[-2:] == ["wm", "size"]:
+            return "Physical size: 1080x2400\n"
+        if "displays" in args:
+            return UNTURNED_DUMP.replace("mCurrentRotation=ROTATION_0\n", rotation[0])
+        if "getevent" in args:
+            return GETEVENT_LP
+        calls.append(args)
+        return ""
+
+    driver = AdbDriver("U", run=run)
+    assert driver.viewport() == (2400.0, 1080.0)  # cached while rotated
+    rotation[0] = "mCurrentRotation=ROTATION_0\n"
+    driver.double_tap({"id": "stable_refresh"})
     assert "sendevent /dev/input/event1 3 53 3034" in calls[0][4]
     assert "sendevent /dev/input/event1 3 54 2048" in calls[0][4]
 
@@ -2950,6 +3022,20 @@ def test_device_act_uncertain_invalidates_settled_key() -> None:
     assert driver._settled_key is None
 
 
+def test_device_act_rejected_fails_the_step_without_a_coordinate_injection() -> None:
+    # A 500 from /act can leave part of a gesture landed (a double tap's first tap), so the driver
+    # must neither inject the whole gesture again by coordinate nor pass a touch the platform refused.
+    act, seen = _recording_act([AdbGestureRejected("resident actuation returned HTTP 500")])
+    run, calls = _capturing_run([FIXTURE])
+    driver = AdbDriver("U", run=run, act=act)
+    driver._settled_key = ()
+    with pytest.raises(base.UnsupportedAction, match="doubleTap failed on the resident server"):
+        driver.double_tap({"id": "stable.submit"})
+    assert len(seen) == 1
+    assert driver._settled_key is None
+    assert not any("input" in c for c in calls)
+
+
 def test_device_tap_raises_element_not_tappable_when_covered() -> None:
     # The resident device-actuation fast path enforces the same occlusion check as the coordinate
     # fallback below — a resident channel being available (the common case) must not silently
@@ -3017,8 +3103,8 @@ def test_the_record_never_carries_the_device_identity_tuple() -> None:
 
 
 def test_long_press_carries_its_duration_to_the_device() -> None:
-    # The device has no press-and-hold either, so it needs the hold length to pace its own zero-length
-    # swipe. Sent in milliseconds, the unit the resident server counts steps in.
+    # The device has no press-and-hold either, so it needs the hold length: the resident server
+    # presses, holds for it, then lifts. Sent in milliseconds, the unit that server reads it in.
     act, seen = _recording_act([True])
     run, calls = _capturing_run([FIXTURE])
     driver = AdbDriver("U", run=run, act=act)
