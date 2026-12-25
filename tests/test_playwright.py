@@ -2037,8 +2037,12 @@ class _FakeChildFrame:
         self._host = host
         self._cross_origin = cross_origin
         self.child_frames = children or []
+        self.detached = False
         self.evaluated: list[str] = []
         self.evaluate_returns: list[Any] = []
+
+    def is_detached(self) -> bool:
+        return self.detached
 
     def frame_element(self) -> _FakeIframeHost:
         return self._host
@@ -2203,6 +2207,38 @@ def test_query_fails_when_a_frame_never_reads(monkeypatch: pytest.MonkeyPatch) -
 
     with pytest.raises(simctl.DeviceError, match="iframe detached or navigated"):
         drv.query()
+
+
+def test_query_ignores_an_iframe_already_removed_from_the_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Playwright keeps a removed iframe in `child_frames` for the life of the page, so reading it
+    # would fail every later query.
+    frame, calls = _detaching_frame(monkeypatch, failures=99)
+    frame.detached = True
+    drv, _ = _framed_driver([_rec(identifier="outer", frame=[0, 0, 10, 10])], [frame])
+    assert [el["identifier"] for el in drv.query()] == ["outer"]
+    assert calls[0] == 0
+
+
+def test_query_rereads_when_an_iframe_leaves_between_the_two_reads() -> None:
+    # The error moves from the closing iframe to the main document. The first main read predates the
+    # move, so returning it would show the error nowhere and let `not exists` pass.
+    child = _FakeChildFrame(
+        [_rec(identifier="error", frame=[0, 0, 10, 10])], _FakeIframeHost([0, 0, 50, 50])
+    )
+    drv, page = _framed_driver([], [child])
+    original = page.evaluate
+    reads: list[list[dict[str, Any]]] = [[], [_rec(identifier="error", frame=[0, 0, 10, 10])]]
+
+    def evaluate(expression: str) -> Any:
+        if reads and "querySelectorAll" in expression:
+            child.detached = True
+            return reads.pop(0)
+        return original(expression)
+
+    page.evaluate = evaluate  # type: ignore[method-assign]
+    assert [el["identifier"] for el in drv.query()] == ["error"]
 
 
 def test_iframe_records_without_a_skip_callback_drops_a_detached_frame(
