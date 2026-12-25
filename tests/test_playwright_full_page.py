@@ -286,6 +286,21 @@ def test_a_frame_that_detaches_during_the_tree_read_refuses_the_capture(tmp_path
     assert page.shots == 0
 
 
+def test_an_iframe_removed_during_the_tree_read_costs_one_retake(tmp_path: Path) -> None:
+    class _Leaving(_Child):
+        def evaluate(self, expression: str) -> Any:
+            result = super().evaluate(expression)
+            if expression == _FRAME_QUERY_JS:
+                self.detached = True
+            return result
+
+    child = _Leaving([_rec("ad", [0, 0, 5, 5])], _Host([10, 300, 80, 60]), _state)
+    page = _Page([_rec("main", [0, 0, 5, 5])], children=[child])
+    capture = _capture(page, tmp_path)
+    assert [e.element["identifier"] for e in capture.elements] == ["main"]
+    assert page.shots == 1
+
+
 def test_a_frame_that_detaches_before_the_tree_read_refuses_the_capture(tmp_path: Path) -> None:
     gone = _Child([], _PwError("Frame was detached"), _state)
     page = _Page([], children=[gone])

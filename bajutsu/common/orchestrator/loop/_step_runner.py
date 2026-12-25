@@ -470,6 +470,11 @@ class _StepRunner:
                 # discard every scenario's result, so it fails the step that met it. Appended
                 # directly, not through `_finish_outcome`: its crash probe would ask the device that
                 # just failed to answer.
+                if (
+                    isinstance(exc, device_errors.DeviceTimeout)
+                    and self.cfg.on_device_timeout is not None
+                ):
+                    self.cfg.on_device_timeout()
                 outcome.ok, outcome.reason = False, f"device fault: {exc}"
                 outcome.duration_s = self.cfg.clock.now() - start
                 self.state.outcomes.append(outcome)
