@@ -40,16 +40,6 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
 
    The image build leaves `.env` out ([`.dockerignore`](../../../.dockerignore)).
 
-   An image that holds `/app/deploy/self-host/.env` carries these secrets, so do not share it. Rebuild it with `docker compose build`, which covers both `migrate` and `bajutsu`.
-
-   If you shared one, rotate every secret in the file. A new `BAJUTSU_SECRETS_KEY` cannot read the secrets stored under the old one, so enter them again.
-
-   An existing database keeps its old password, so change `POSTGRES_PASSWORD` in this order:
-
-   1. Run `docker compose exec postgres psql -U bajutsu -d bajutsu -c '\password bajutsu'`. It asks for the new password.
-   2. Set `POSTGRES_PASSWORD` in `.env` to the same value.
-   3. Run `docker compose up -d`.
-
 2. Fill in at least these variables:
 
    | Variable | Meaning |
