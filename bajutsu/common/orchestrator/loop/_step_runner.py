@@ -10,6 +10,7 @@ from typing import Any
 
 from bajutsu.common.assertions import AssertionResult, EvalContext, VarScope
 from bajutsu.common.cancellation import RunCancelled
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base, tracing
 from bajutsu.common.drivers.webview import WebContextDriver, WebViewTransportError
 from bajutsu.common.evidence import Artifact, NullSink, intervals, start_after_screenshot
@@ -462,19 +463,41 @@ class _StepRunner:
         # record made while this step runs to `f"{idx:02d}:{kind}"`, matching `trace_run.py`'s own
         # step key, and a no-op when no trace is open.
         with tracing.traced_step(f"{idx:02d}:{kind}"):
-            if kind == "if_":
-                return self._handle_if(step, active_driver, idx, kind, outcome, start)
-            if kind == "for_each":
-                return self._handle_for_each(step, active_driver, idx, kind, outcome, start)
-            if kind == "while_":
-                return self._handle_while(step, active_driver, idx, kind, outcome, start)
-            if kind == "web":
-                return self._handle_web(step, active_driver, idx, kind, outcome, start)
-            if kind == "app":
-                return self._handle_app(step, active_driver, idx, kind, outcome, start)
-            if kind in ("install_app", "set_primary_target"):
-                return self._handle_lifecycle(step, active_driver, idx, kind, outcome, start)
-            return self._handle_action(step, active_driver, idx, kind, outcome, start)
+            try:
+                return self._dispatch(step, active_driver, idx, kind, outcome, start)
+            except device_errors.DeviceError as exc:
+                # The device could not be driven or read. Letting this escape would end the run and
+                # discard every scenario's result, so it fails the step that met it. Appended
+                # directly, not through `_finish_outcome`: its crash probe would ask the device that
+                # just failed to answer.
+                outcome.ok, outcome.reason = False, f"device fault: {exc}"
+                outcome.duration_s = self.cfg.clock.now() - start
+                self.state.outcomes.append(outcome)
+                return f"step {idx} ({kind}): {outcome.reason}"
+
+    def _dispatch(
+        self,
+        step: Step,
+        active_driver: base.Driver,
+        idx: int,
+        kind: str,
+        outcome: StepOutcome,
+        start: float,
+    ) -> str | None:
+        """Run *step* through the handler for its kind."""
+        if kind == "if_":
+            return self._handle_if(step, active_driver, idx, kind, outcome, start)
+        if kind == "for_each":
+            return self._handle_for_each(step, active_driver, idx, kind, outcome, start)
+        if kind == "while_":
+            return self._handle_while(step, active_driver, idx, kind, outcome, start)
+        if kind == "web":
+            return self._handle_web(step, active_driver, idx, kind, outcome, start)
+        if kind == "app":
+            return self._handle_app(step, active_driver, idx, kind, outcome, start)
+        if kind in ("install_app", "set_primary_target"):
+            return self._handle_lifecycle(step, active_driver, idx, kind, outcome, start)
+        return self._handle_action(step, active_driver, idx, kind, outcome, start)
 
     def _finish_outcome(self, active_driver: base.Driver, outcome: StepOutcome) -> None:
         """Settle one step's outcome: classify an app crash behind it, then record it.

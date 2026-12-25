@@ -19,6 +19,7 @@ from bajutsu.common.cancellation import (
     grace_seconds,
     not_cancelled,
 )
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.actuation import Actuation
 from bajutsu.common.drivers.webview import DomSource
@@ -1488,6 +1489,10 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 # before a lease (BE-0466). Failing this scenario keeps one bypassed check from
                 # escaping `run_all` and discarding every other scenario's result.
                 failure = f"unsupported: {exc}"
+            except device_errors.DeviceError as exc:
+                # A device fault outside a step body (an `expect` read); a step's own is already its
+                # outcome. Failing this scenario keeps the results the run has earned.
+                failure = f"device fault: {exc}"
             except RunCancelled:
                 # A cancelled run is a failed run, not a silent gap: the scenario the cancel interrupted
                 # (or one whose first boundary was already past it) fails with the one spelling

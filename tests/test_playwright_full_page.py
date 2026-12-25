@@ -84,6 +84,10 @@ class _Child:
     ) -> None:
         self.records, self.host, self.state = records, host, state
         self.child_frames = children or []
+        self.detached = False
+
+    def is_detached(self) -> bool:
+        return self.detached
 
     def frame_element(self) -> _Host:
         if isinstance(self.host, Exception):
