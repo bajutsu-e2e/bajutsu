@@ -3022,6 +3022,20 @@ def test_device_act_uncertain_invalidates_settled_key() -> None:
     assert driver._settled_key is None
 
 
+def test_device_act_rejected_fails_the_step_without_a_coordinate_injection() -> None:
+    # A 500 from /act can leave part of a gesture landed (a double tap's first tap), so the driver
+    # must neither inject the whole gesture again by coordinate nor pass a touch the platform refused.
+    act, seen = _recording_act([AdbGestureRejected("resident actuation returned HTTP 500")])
+    run, calls = _capturing_run([FIXTURE])
+    driver = AdbDriver("U", run=run, act=act)
+    driver._settled_key = ()
+    with pytest.raises(base.UnsupportedAction, match="doubleTap failed on the resident server"):
+        driver.double_tap({"id": "stable.submit"})
+    assert len(seen) == 1
+    assert driver._settled_key is None
+    assert not any("input" in c for c in calls)
+
+
 def test_device_tap_raises_element_not_tappable_when_covered() -> None:
     # The resident device-actuation fast path enforces the same occlusion check as the coordinate
     # fallback below — a resident channel being available (the common case) must not silently
@@ -3089,8 +3103,8 @@ def test_the_record_never_carries_the_device_identity_tuple() -> None:
 
 
 def test_long_press_carries_its_duration_to_the_device() -> None:
-    # The device has no press-and-hold either, so it needs the hold length to pace its own zero-length
-    # swipe. Sent in milliseconds, the unit the resident server counts steps in.
+    # The device has no press-and-hold either, so it needs the hold length: the resident server
+    # presses, holds for it, then lifts. Sent in milliseconds, the unit that server reads it in.
     act, seen = _recording_act([True])
     run, calls = _capturing_run([FIXTURE])
     driver = AdbDriver("U", run=run, act=act)

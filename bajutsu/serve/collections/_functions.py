@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
+
+from bajutsu.common.run_meta.hold import RunHold
 
 # \Z, not $: $ also matches before a trailing newline, which would admit "abc\n".
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}\Z")
@@ -30,9 +34,45 @@ def new_document(slug: str, title: str, note: str) -> dict[str, Any]:
         "title": title,
         "note": note,
         "members": [],
+        "protection": None,
         "createdAt": stamp,
         "updatedAt": stamp,
     }
+
+
+def protection_of(doc: Mapping[str, Any]) -> RunHold | None:
+    """The protection on collection *doc*, or None.
+
+    Any stored value but null reads as protected: losing the guard on a hand-damaged record would
+    let a purge through (BE-0594).
+    """
+    raw = doc.get("protection")
+    return None if raw is None else RunHold.from_json(json.dumps(raw))
+
+
+def member_runs(doc: dict[str, Any]) -> set[str]:
+    # A hand-edited file may hold anything; only a well-formed member names a run.
+    members = doc.get("members")
+    return {
+        m["run"]
+        for m in (members if isinstance(members, list) else [])
+        if isinstance(m, dict) and isinstance(m.get("run"), str)
+    }
+
+
+def protections(docs: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """Each run a protected collection among *docs* holds, with those protections (BE-0594).
+
+    A purge removes a whole run, so a scenario or step member holds its whole run.
+    """
+    out: dict[str, list[dict[str, Any]]] = {}
+    for doc in docs:
+        if (protection := protection_of(doc)) is None:
+            continue
+        entry = {"slug": str(doc.get("slug")), **protection.as_dict()}
+        for run_id in member_runs(doc):
+            out.setdefault(run_id, []).append(entry)
+    return out
 
 
 def member_id(kind: str, run: str, scenario: str = "", step: str = "") -> str:

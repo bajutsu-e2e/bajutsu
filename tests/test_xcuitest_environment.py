@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import os
 import plistlib
 import signal
@@ -358,6 +359,28 @@ def test_a_real_device_runner_is_reached_through_a_usbmux_bridge(
     assert tokens == [patched_env["BAJUTSU_RUNNER_TOKEN"]]
     env._discard_runner(warn_on_crash=False, keep_log=True)
     assert bridge.closed
+
+
+def test_patch_xctestrun_env_sweeps_only_stale_prefixed_copies(tmp_path: Path) -> None:
+    from bajutsu.common.platform_lifecycle.environments.xcuitest import _functions as fns
+
+    runner = tmp_path / "Runner.xctestrun"
+    runner.write_bytes(plistlib.dumps({"T": {"TestingEnvironmentVariables": {}}}))
+    old = time.time() - fns._PATCHED_XCTESTRUN_MAX_AGE_S - 60
+    stale = tmp_path / f"{fns._PATCHED_XCTESTRUN_PREFIX}old.xctestrun"
+    fresh = tmp_path / f"{fns._PATCHED_XCTESTRUN_PREFIX}new.xctestrun"
+    real_old = tmp_path / "Other.xctestrun"
+    for f in (stale, fresh, real_old):
+        f.write_bytes(b"x")
+    for f in (stale, real_old):
+        os.utime(f, (old, old))
+
+    patched = fns._patch_xctestrun_env(runner, {"K": "V"})
+
+    assert not stale.exists()
+    assert fresh.exists() and real_old.exists() and runner.exists()
+    assert patched.name.startswith(fns._PATCHED_XCTESTRUN_PREFIX)
+    assert plistlib.loads(patched.read_bytes())["T"]["TestingEnvironmentVariables"] == {"K": "V"}
 
 
 def test_runner_process_env_strips_the_prefix_and_ignores_everything_else() -> None:
@@ -1842,8 +1865,42 @@ def test_warm_resume_reapplies_the_per_scenario_reset(
     # the per-scenario reset ran on the warm path, before the app relaunch:
     assert "install" in verbs  # app reinstalled (reinstall=clean → uninstall + install)
     assert "privacy" in verbs  # the camera permission was granted via `simctl privacy`
-    assert "terminate" in verbs and "launch" in verbs  # the app was restarted
+    assert "uninstall" in verbs and "launch" in verbs  # the app was restarted
+    assert "terminate" not in verbs  # the uninstall already killed it (#3092)
     assert "openurl" in verbs  # the deeplink was opened
+
+
+@pytest.mark.parametrize(
+    ("reinstall", "with_path", "uninstalled"),
+    [("clean", True, True), ("clean", False, False), ("overwrite", True, False)],
+)
+def test_prepare_simulator_reports_whether_it_uninstalled_the_app(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    reinstall: str,
+    with_path: bool,
+    uninstalled: bool,
+) -> None:
+    # The warm resume skips its terminate only on this answer (#3092): `clean` with no
+    # `subject.path` never uninstalls, so reading the policy alone would skip a needed terminate.
+    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    app = tmp_path / "App.app"
+    app.mkdir()
+    path = f", path: {app}" if with_path else ""
+    cfg = (
+        "targets:\n"
+        "  s:\n"
+        "    platform: ios\n"
+        f"    subject: {{id: com.x{path}}}\n"
+        "    driver:\n"
+        f"      runner: {{testRunner: {_write_runner(tmp_path)}}}\n"
+    )
+    eff = resolve(load_config(cfg), "s")
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+    pre = ResolvedPreconditions(reinstall=reinstall)  # type: ignore[arg-type]
+
+    assert env._prepare_simulator(eff, pre, None, cold=False) is uninstalled
+    assert ("uninstall" in _verbs(simctl_calls)) is uninstalled
 
 
 def test_clean_reinstall_resets_permissions_even_when_the_scenario_names_none(
@@ -3721,7 +3778,7 @@ def test_a_crash_with_no_report_still_yields_the_runner_log(
 
 
 def test_a_crash_report_that_cannot_be_read_is_skipped(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     # An entry the sweep matched but cannot read costs that one report, never the runner log beside it:
     # this whole capture exists to explain a failure, so it must not become one.
@@ -3729,9 +3786,15 @@ def test_a_crash_report_that_cannot_be_read_is_skipped(
     pid = env._runner_proc.pid if env._runner_proc is not None else 0
     spawned_at = env._runner_spawned_at
     env._discard_runner()
-    (reports / "xcodebuild-unreadable.ips").mkdir(parents=True)  # matches the glob, refuses a read
+    unreadable = reports / "xcodebuild-unreadable.ips"
+    unreadable.mkdir(parents=True)  # matches the glob, refuses a read
+    # Dated like a report: a filesystem timestamp can trail `time.time()`, and the sweep would then
+    # filter the entry out before ever reading it.
+    os.utime(unreadable, (spawned_at + 1, spawned_at + 1))
     _write_ips(reports, "xcodebuild-fine.ips", pid=pid, when=spawned_at + 1)
-    captured = dict(env.take_crash_snapshot()())
+    with caplog.at_level(logging.DEBUG, logger="bajutsu"):
+        captured = dict(env.take_crash_snapshot()())
+    assert f"cannot read the crash report {unreadable}" in caplog.text
     assert "xcodebuild-fine.ips" in captured
     assert "xcodebuild-unreadable.ips" not in captured
 

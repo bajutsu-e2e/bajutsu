@@ -158,9 +158,8 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
             guard let self else {
                 return
             }
-            self.client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            self.client?.urlProtocol(self, didLoad: rule.body)
-            self.client?.urlProtocolDidFinishLoading(self)
+            // Reported before the app hears of it: a request the app makes on this completion must
+            // reach the collector after this one.
             BajutsuNet.report(
                 CompletedExchange(
                     request: self.request,
@@ -172,6 +171,9 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
                     mocked: true
                 )
             )
+            self.client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            self.client?.urlProtocol(self, didLoad: rule.body)
+            self.client?.urlProtocolDidFinishLoading(self)
         }
         if rule.delaySeconds > 0 {
             DispatchQueue.global().asyncAfter(deadline: .now() + rule.delaySeconds, execute: deliver)
@@ -212,11 +214,7 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
             self.inner?.finishTasksAndInvalidate()
             return
         }
-        if let error {
-            self.client?.urlProtocol(self, didFailWithError: error)
-        } else {
-            self.client?.urlProtocolDidFinishLoading(self)
-        }
+        // Reported before the app hears of it, as in `serveStub`.
         BajutsuNet.report(
             CompletedExchange(
                 request: self.request,
@@ -228,6 +226,11 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
                 mocked: false
             )
         )
+        if let error {
+            self.client?.urlProtocol(self, didFailWithError: error)
+        } else {
+            self.client?.urlProtocolDidFinishLoading(self)
+        }
         self.inner?.finishTasksAndInvalidate()
     }
 

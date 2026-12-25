@@ -80,6 +80,9 @@ class _IosOrientation:
 
 def _follow_display(udid: str) -> None:
     # Evidence only: a recording that cannot move is a warning, never a failed step.
+    # A posture change is the one event that can move the lit display, so it re-asks simctl even
+    # with no recording running.
+    simctl.forget_displays(udid)
     try:
         intervals.follow_lit_display(udid)
     except (OSError, subprocess.SubprocessError, simctl.DeviceError) as exc:

@@ -1,4 +1,4 @@
-.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze typecheck typecheck-tests typecheck-ty \
+.PHONY: step-bench ios-reset-probe setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze typecheck typecheck-tests typecheck-ty \
         lock-check lint-tools lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors coverage-floors-new lint-maestro-compat maestro-compat \
@@ -100,7 +100,7 @@ preflight:
 
 # Shell scripts the gate lints. The git hooks have no .sh suffix, so they're listed explicitly, as
 # are the hook drop-ins under .bagu/hooks/.
-SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg .bagu/hooks/prepare-commit-msg.d/10-roadmap-refs.sh scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/install-lint-tools.sh scripts/lint_secrets.sh scripts/lint_swift.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh deploy/self-host/backup.sh deploy/self-host/restore.sh deploy/self-host/object-backup.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
+SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg .bagu/hooks/prepare-commit-msg.d/10-roadmap-refs.sh scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/install-lint-tools.sh scripts/lint_secrets.sh scripts/lint_swift.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh scripts/windows_e2e.sh deploy/self-host/backup.sh deploy/self-host/restore.sh deploy/self-host/object-backup.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
 
 # Modules whose public surface has migrated to the Google-style docstring standard (BE-0065),
 # enforced by `lint-docstrings`. This list GROWS module-by-module as more migrate; keep it the
@@ -412,6 +412,12 @@ roadmap-find:
 #   make step-bench ARGS="--config demos/showcase/showcase.config.yaml --scenario <file> --target <t>"
 step-bench:
 	uv run python scripts/step_bench.py $(ARGS)
+
+# BE-0592: seed an app's state on a booted Simulator, run `clean` and a prototype in-place wipe, and
+# report what survived each. Diagnostic only; it drives a real Simulator, so it stays out of `check`.
+#   make ios-reset-probe ARGS="--udid <udid> --bundle-id <id> --app-path <.app>"
+ios-reset-probe:
+	uv run python -m scripts.ios_reset_probe $(ARGS)
 
 # BE-0434: list candidate 敬体 register drift in `*-ja.md` roadmap items, by
 # file and line. A review aid, not a gate — it always exits 0 and stays out of `check`, because the

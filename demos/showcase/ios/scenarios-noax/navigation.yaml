@@ -2,6 +2,8 @@
 # favorite, then pop back via the cross-backend `back` step (the OS back button, which XCUITest taps
 # by its built-in handle regardless of app accessibility). The detail screen is identified by its
 # visible "ID: 3" mirror (unique; the horse name "Horse 3" also renders as the row and the nav title).
+# A SwiftUI row reports its name twice, as the row button and as the text inside it, so the step that
+# taps the row takes `index: 0`. `traits: [button]` would not do: the UIKit row is not a button.
 - name: push horse detail and pop back
   preconditions:
     subject:
@@ -9,7 +11,7 @@
         env: { SHOWCASE_UITEST: "1" }
   steps:
     - wait: { for: { label: "Horse 3" }, timeout: 10 }
-    - tap: { label: "Horse 3" }
+    - tap: { label: "Horse 3", index: 0 }
     - wait: { for: { label: "ID: 3" }, timeout: 5 }
     - assert:
         - exists: { label: "ID: 3" }

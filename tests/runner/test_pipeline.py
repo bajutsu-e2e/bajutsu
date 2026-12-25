@@ -3249,3 +3249,80 @@ def test_run_all_parallel_stops_starting_scenarios_after_a_raise() -> None:
     with pytest.raises(simctl.DeviceError):
         run_all(_eff(), scenarios, lease, workers=2)
     assert set(started) <= {"a", "b"}
+
+
+def test_a_device_fault_mid_scenario_is_reported_and_the_next_scenario_runs(tmp_path: Path) -> None:
+    class _Unreadable(FakeDriver):
+        def query(self) -> list[base.Element]:
+            raise simctl.DeviceError("web browser fault: the page is gone")
+
+    def lease(eff: Effective, s: Scenario) -> Lease:
+        return Lease(
+            driver=_Unreadable([]) if s.name == "a" else _fake_driver(),
+            sink=NullSink(),
+            relaunch=None,
+            control=None,
+            collector=None,
+            release=lambda: None,
+        )
+
+    scenarios = [
+        Scenario.model_validate({"name": n, "steps": [{"assert": [{"exists": {"id": "ok"}}]}]})
+        for n in ("a", "b")
+    ]
+    results, manifest = run_and_report(_eff(), scenarios, lease, tmp_path / "runs", "run1")
+    assert [r.ok for r in results] == [False, True]
+    assert "device fault: web browser fault" in manifest.read_text(encoding="utf-8")
+    assert (manifest.parent / "report.html").exists()
+
+
+@pytest.mark.parametrize("phase", ["steps", "expect"])
+def test_a_device_timeout_mid_scenario_fails_the_later_ones_without_a_lease(
+    phase: str, tmp_path: Path
+) -> None:
+    # The host stopped answering, so a later scenario would only spend its own deadline on it.
+    class _Wedged(FakeDriver):
+        def query(self) -> list[base.Element]:
+            raise simctl.DeviceTimeout("simctl io timed out")
+
+    leased: list[str] = []
+
+    def lease(eff: Effective, s: Scenario) -> Lease:
+        leased.append(s.name)
+        return Lease(
+            driver=_Wedged([]),
+            sink=NullSink(),
+            relaunch=None,
+            control=None,
+            collector=None,
+            release=lambda: None,
+        )
+
+    check = {"exists": {"id": "ok"}}
+    body = (
+        {"steps": [{"assert": [check]}]} if phase == "steps" else {"steps": [], "expect": [check]}
+    )
+    scenarios = [Scenario.model_validate({"name": n, **body}) for n in ("a", "b")]
+    results, manifest = run_and_report(_eff(), scenarios, lease, tmp_path / "runs", "run1")
+    assert leased == ["a"]
+    assert [r.ok for r in results] == [False, False]
+    assert "device fault: simctl io timed out" in (results[0].failure or "")
+    assert "timed out during an earlier scenario" in (results[1].failure or "")
+    assert (manifest.parent / "report.html").exists()
+
+
+def test_run_and_report_records_unbound_secrets(tmp_path: Path) -> None:
+    scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
+    records = [{"name": "WORKER_OWN", "source": "uploaded"}]
+    _, manifest = run_and_report(
+        _eff(), scenarios, _lease, tmp_path / "runs", "run1", unbound_secrets=records
+    )
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    assert data["provenance"]["unboundSecrets"] == records
+    assert "WORKER_OWN" in (manifest.parent / "report.html").read_text(encoding="utf-8")
+
+
+def test_run_and_report_omits_unbound_secrets_when_none(tmp_path: Path) -> None:
+    scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
+    _, manifest = run_and_report(_eff(), scenarios, _lease, tmp_path / "runs", "run1")
+    assert "unboundSecrets" not in json.loads(manifest.read_text(encoding="utf-8"))["provenance"]

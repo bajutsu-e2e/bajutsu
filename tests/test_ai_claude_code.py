@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -387,6 +388,13 @@ def test_default_runner_bounds_the_cli_with_the_given_timeout(monkeypatch: Any) 
     monkeypatch.setattr(subprocess, "run", fake_run)
     assert claude_code._default_runner(["claude"], ".", "prompt", timeout=60.0) == "out"
     assert seen["timeout"] == 60.0
+
+
+def test_default_runner_keeps_a_reply_with_a_stray_byte(tmp_path: Path) -> None:
+    # A strict decode would raise UnicodeDecodeError past the RuntimeError contract.
+    script = "import sys; sys.stdout.buffer.write(b'ok \\xff')"
+    out = claude_code._default_runner([sys.executable, "-c", script], str(tmp_path), "")
+    assert out == "ok \N{REPLACEMENT CHARACTER}"
 
 
 def test_default_runner_reports_a_hung_cli_as_a_bounded_error(monkeypatch: Any) -> None:

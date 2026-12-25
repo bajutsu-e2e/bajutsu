@@ -152,9 +152,9 @@ class AndroidEnvironment:
         # reads a bare integer as a line count, and its format carries no year where exit-info's does,
         # so neither of the two above substitutes for it.
         self._logcat_marker: str | None = None
-        # Whether `_pull_tombstone` found the device already root before it rooted it itself, so
+        # Whether `_pull_tombstone` is about to raise the device to root itself, so
         # `_restore_unroot` only drops a privilege level this call actually raised (BE-0424).
-        self._was_root: bool = False
+        self._rooted_here: bool = False
         # The per-app locale each package's start applied (None: the device's own), so an
         # `installApp` that uninstalls the package can pin the same one again (BE-0478).
         self._app_locales: dict[str, str | None] = {}
@@ -1098,7 +1098,12 @@ class AndroidEnvironment:
         # Only restore what this method changed: a device an outer harness already rooted (the
         # `e2e` / `e2e-conformance` targets both do, for a whole session) must keep its root, or
         # every later scenario's `AdbDriver._rooted()` caches the wrong answer (BE-0424).
-        self._was_root = self._run(adb.id_u_cmd(self._serial)).strip() == "0"
+        # Reset first and set only once the probe has answered "not root": a probe that raises
+        # leaves the privilege level unknown, and an unknown level must never be unrooted.
+        self._rooted_here = False
+        already_root = self._run(adb.id_u_cmd(self._serial)).strip() == "0"
+        # Set before `adb root` runs so a root that half-completes is still undone.
+        self._rooted_here = not already_root
         self._run(adb.root_cmd(self._serial))
         # Without this every command below races `adbd`'s restart — the same gate
         # `collect_android_diagnostics.sh` puts between its own `adb root` and its `adb pull`.
@@ -1123,20 +1128,21 @@ class AndroidEnvironment:
         whole session (`demos/showcase/android/Makefile`'s `e2e` / `e2e-conformance` targets both
         do, for scenarios like `gestures` that require it) must keep that root after this call — an
         unconditional `adb unroot` here would drop it mid-session, decided by whether an earlier,
-        unrelated scenario happened to crash. `self._was_root` is what `_pull_tombstone` found
-        before it rooted the device itself, so this only undoes what this call actually changed.
+        unrelated scenario happened to crash. `self._rooted_here` is set only when `_pull_tombstone`
+        saw a non-root device and went on to root it, so this only undoes what this call changed.
 
         Verified, not merely attempted: swallowing the failure the way the pull's own errors are
         swallowed is exactly what would let that happen invisibly, so a shell still answering `0`
         afterward is logged loudly.
         """
-        if self._was_root:
+        if not self._rooted_here:
             return
         try:
             self._run(adb.unroot_cmd(self._serial))
             self._run(adb.wait_for_device_cmd(self._serial))
             still_root = self._run(adb.id_u_cmd(self._serial)).strip() == "0"
-        except (subprocess.CalledProcessError, OSError) as exc:
+        except (subprocess.CalledProcessError, OSError, adb.DeviceError) as exc:
+            # This runs in a `finally`: a raise would discard the tombstone already pulled.
             logger.warning(
                 "android: could not restore adbd to unrooted on %s (%s); later scenarios on this "
                 "device may actuate differently than they would have",
