@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
 import tempfile
 import time
 from pathlib import Path
+
+from bajutsu.common.native_windows import is_native_windows
 
 # Cadence and read size for that stderr wait. Both are host-local reads on an unlinked temp file, so
 # the poll is effectively free and the cadence is set by how precisely `true_start` should be
@@ -83,7 +86,12 @@ class _SubprocessProc:
             time.sleep(_STDERR_POLL)
 
     def signal(self, sig: int) -> None:
-        self._proc.send_signal(sig)
+        if is_native_windows() and sig != signal.SIGTERM:
+            # Windows delivers no SIGINT to a child. Ending the local `adb shell` is enough here:
+            # the device-side `screenrecord` is interrupted over adb before its file is pulled.
+            self._proc.terminate()
+        else:
+            self._proc.send_signal(sig)
 
     def wait(self, timeout: float) -> None:
         try:

@@ -297,6 +297,11 @@ jobs:
       - name: full-page capture (Playwright)
         run: uv run --no-sync pytest tests/test_full_page_web.py -m web -n0
 
+      # Playwright keeps a removed iframe in `child_frames`, which only the real client shows; same
+      # `-m web -n0` reasoning as above.
+      - name: removed iframe (Playwright)
+        run: uv run --no-sync pytest tests/test_removed_iframe_web.py -m web -n0
+
       # Scoped request headers (BE-0565, BE-0568): the CDP `Fetch` handler on Chromium and the
       # WebDriver BiDi handler on Firefox only mean something against a browser that really pauses
       # requests; same `-m web -n0` reasoning as above.

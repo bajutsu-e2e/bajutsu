@@ -13,6 +13,7 @@ import io
 import json
 import os
 import signal
+import sys
 import threading
 import time
 import zipfile
@@ -716,6 +717,7 @@ def test_a_heartbeat_cancel_stops_the_run_and_posts_it_cancelled(
     assert repo.load_batch_run_arn("j1") == "arn:run/1"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_a_signal_under_worker_once_stops_the_scheduled_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

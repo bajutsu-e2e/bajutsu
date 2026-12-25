@@ -177,7 +177,7 @@ def test_the_local_store_round_trips_and_refuses_a_path_slug(tmp_path: Path) -> 
     with pytest.raises(ValueError, match="invalid collection slug"):
         store.save({"slug": "rel-1\n"})
     first, second = store.delete("rel-1"), store.delete("rel-1")
-    assert first and not second
+    assert first == (True, None) and second == (False, None)
     with pytest.raises(ValueError, match="invalid collection slug"):
         store.save({"slug": "../x"})
 
