@@ -2,6 +2,7 @@ package dev.bajutsu.android.server
 
 import android.os.SystemClock
 import android.util.Log
+import java.io.InputStream
 import java.io.OutputStream
 import java.net.Socket
 import java.net.SocketTimeoutException
@@ -30,32 +31,34 @@ internal class RequestLoop(
      */
     fun serve(client: Socket) {
         // A stalled client (slow or incomplete request) must not block the single-threaded accept
-        // loop: without a read timeout, readLine() would wait forever and wedge the whole server.
+        // loop: without a read timeout, a read would wait forever and wedge the whole server.
         // With the connection now reused, the same timeout doubles as the idle ceiling on it.
         client.soTimeout = SO_TIMEOUT_MS
         // A reply is small and the host blocks on it, so Nagle's delay buys nothing and can cost a
         // round trip's worth of latency on exactly the exchanges this unit is shortening.
         client.tcpNoDelay = true
-        val requests = RequestReader(client.getInputStream().bufferedReader(StandardCharsets.UTF_8))
+        // One buffered stream for the whole connection; see [RequestReader].
+        val input = client.getInputStream().buffered()
         val out = client.getOutputStream()
         do {
-            val request = nextRequest(requests)
+            val request = nextRequest(input)
             val open = request != null && serveOne(request, out)
         } while (open)
     }
 
     // The next request to serve, or null when the connection should end.
-    private fun nextRequest(requests: RequestReader): Request? {
+    private fun nextRequest(input: InputStream): Request? {
         // Two different silences, told apart because only one is ordinary. `soTimeout` governs
         // every read on the socket, so a timeout *after* the request line arrived is a fault the
         // host is blocking on — for `/act` it reaches the driver as "may or may not have
         // landed", when in fact nothing was injected — while one before it is a peer that simply
         // went quiet, the ordinary end of a reused connection.
+        val started = Started()
         val request =
             try {
-                requests.next()
+                RequestReader.next(input, started) { Log.w(TAG, it) }
             } catch (e: SocketTimeoutException) {
-                if (requests.started) {
+                if (started.value) {
                     Log.w(TAG, "connection went quiet mid-request; nothing was served", e)
                 } else {
                     Log.d(TAG, "connection idle past ${SO_TIMEOUT_MS}ms; closing it", e)

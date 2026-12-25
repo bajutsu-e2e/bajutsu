@@ -6,6 +6,7 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.Response
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.QueueDispatcher
 import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 import org.json.JSONObject
@@ -69,6 +70,39 @@ class BajutsuNetTest {
             .setHeader("Content-Type", contentType)
             .setChunkedBody("data: one\n\n".repeat(2), 11)
             .throttleBody(16, 4, TimeUnit.SECONDS)
+
+    private fun complete(path: String) {
+        server.enqueue(MockResponse())
+        client.newCall(Request.Builder().url(server.url(path)).build()).execute().use { it.body!!.string() }
+    }
+
+    // Answers the first report as `first` says and every later one at once.
+    private fun answerReports(first: MockResponse) {
+        collector.dispatcher = QueueDispatcher()
+        collector.enqueue(first)
+        collector.enqueue(MockResponse())
+    }
+
+    // The collector orders exchanges by arrival, so a report must not leave while an earlier one is
+    // still in flight.
+    @Test
+    fun reportArrivesAfterThePrevious() {
+        answerReports(MockResponse().setHeadersDelay(3, TimeUnit.SECONDS))
+        complete("/first")
+        complete("/second")
+        assertEquals("/first", assertNotNull(report()).getString("path"))
+        assertNull(report(waitSeconds = 1), "sent while the first report was unanswered")
+        assertEquals("/second", assertNotNull(report()).getString("path"))
+    }
+
+    @Test
+    fun unansweredReportIsNotWaitedOn() {
+        answerReports(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        complete("/first")
+        complete("/second")
+        assertEquals("/first", assertNotNull(report()).getString("path"))
+        assertEquals("/second", assertNotNull(report(waitSeconds = 20)).getString("path"))
+    }
 
     @Test
     fun eventStreamIsReportedAtOnce() {

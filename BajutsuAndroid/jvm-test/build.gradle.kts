@@ -6,7 +6,7 @@ plugins {
 sourceSets {
     main {
         kotlin.srcDir("../src/main/java")
-        kotlin.include("android/util/Log.kt", "dev/bajutsu/android/BajutsuNet.kt")
+        kotlin.include("android/util/Log.kt", "dev/bajutsu/android/BajutsuNet.kt", "dev/bajutsu/android/PushIdStore.kt")
     }
 }
 

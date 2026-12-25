@@ -192,7 +192,40 @@ function bulkDeleteRuns(ids){return postJSON('/api/runs/bulk-delete',{ids},{erro
 // (fail loudly via alert, rather than silently dropping the row) live in one place.
 // The collections that hold any of `ids` (BE-0574), through the section hook the evidence library
 // registers; none when no collection screen is wired.
-function heldBy(ids){const f=sectionHooks.collectionsHolding;return f?f(ids):''}
+function heldBy(ids){
+  const f=sectionHooks.collectionsHolding,h=sectionHooks.heldRunsNote;
+  return (h?h(ids):'')+(f?f(ids):'');
+}
+// ---- holds (BE-0594): a hold or a protected collection keeps every purge away from a run. The server
+// enforces the role on each call; these only ask and report. ----
+// The lock a held run or a protected collection carries in every list; '' for an unheld one.
+function lockBadge(title,testid){
+  return title?`<span class="bj-badge" data-testid="${esc(testid)}" title="${esc(title)}">&#128274; held</span>`:'';
+}
+// Ask for the reason a hold or a protection requires; null when the person cancels.
+function askReason(what,current){
+  const reason=window.prompt(`Why ${what}? (1 to 500 characters)`,current||'');
+  return reason===null?null:reason.trim();
+}
+// What a release re-enables, for its confirmation: a run already past the window goes at once.
+function releaseWarning(){
+  return retentionDays>0
+    ?`A run that has been in the Trash for more than ${retentionDays} day${retentionDays===1?'':'s'} is permanently removed at the next sweep.`
+    :'An admin can then permanently delete the run.';
+}
+async function placeHold(id,current){
+  const reason=askReason(`keep run ${id}`,current);
+  if(reason===null)return false;
+  const d=await postJSON('/api/runs/'+encodeURIComponent(id)+'/hold',{reason},{error:'request failed'});
+  if(d&&d.error)window.alert('Hold failed: '+d.error);
+  return true;
+}
+async function releaseHold(id){
+  if(!window.confirm(`Release the hold on run ${id}?\n\n${releaseWarning()}`))return false;
+  const d=await reqJSON('/api/runs/'+encodeURIComponent(id)+'/hold','DELETE');
+  if(d&&d.error)window.alert('Release failed: '+d.error);
+  return true;
+}
 async function confirmSoftDelete(id,{noun,reload}){
   if(!window.confirm(`Move ${noun} ${id} to Trash?\n\nIt is ${trashWindowNote()}.${heldBy([id])}`))return;
   const d=await softDeleteRun(id);
@@ -617,6 +650,8 @@ export let activeOrg=null;
 // Whether this caller may triage and approve (BE-0554), from the boot read. The server checks both
 // routes itself; this only decides whether the evidence library offers its review mode.
 export let canEdit=false;
+// Whether this caller may release a hold or a protection (BE-0594), from the same read.
+export let canRelease=false;
 export let orgChoices=[];
 // Put a run's, scenario's, or step's URL on the clipboard (BE-0544). The clipboard exists only in a
 // secure context, so a plain-HTTP deployment gets the URL in a field to copy by hand.
@@ -641,6 +676,7 @@ async function loadConfig({skipOpenFs=false}={}){
   setCfgName(c.hasConfig?c.config:'no config bound — open one →',c.hasConfig);
   configBound=!!c.hasConfig;
   canEdit=c.canEdit===true;
+  canRelease=c.canRelease===true;
   // The library opens before its first poll, so an editor's Review toggle appears from this read.
   hook('syncReviewAccess')();
   setOrgBadge(c.actor,c.org,c.orgs);
@@ -1104,6 +1140,7 @@ export {
   renderGradeBadge, wireDoctor,
   openModal, closeModal, openSheet, closeSheet, showView, loadConfig, loadVersion, setCfgName, closeFs,
   loadShared, loadScenarios, loadSims, refreshAiAvailability, storeGitCred, refreshLegGate,
+  lockBadge, askReason, releaseWarning, placeHold, releaseHold,
   restoreRun, purgeRun, wireHistoryList, labelParam, loadLabels, setLabelChoice,
   openScreen, screenSectionsChanged,
 };

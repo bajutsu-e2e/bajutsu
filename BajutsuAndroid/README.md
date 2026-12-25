@@ -209,6 +209,9 @@ report verbatim. The handler receives the payload after bajutsu substitutes any 
 Without a handler, the receiver posts the notification on a channel named `bajutsu`. The
 notification uses the app's launcher icon. Tapping it opens the app's launch intent, with each `data`
 entry as a string extra. A payload with no alert, such as a silent push, posts nothing and succeeds.
+Each push posts a separate notification with its own extras, even when the app's process has died and
+started again in between. A `relaunch` step force-stops the app, and Android then removes the
+notifications the app had posted.
 
 The default path needs the notification permission. The library manifest merges into release builds
 and declares nothing. Declare the permission in the app's debug or test manifest:

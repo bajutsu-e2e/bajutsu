@@ -1,4 +1,4 @@
-.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze lint-android lint-android-sdk typecheck typecheck-tests typecheck-ty \
+.PHONY: step-bench ios-reset-probe setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze lint-android lint-android-sdk typecheck typecheck-tests typecheck-ty \
         lock-check lint-tools lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors coverage-floors-new lint-maestro-compat maestro-compat \
@@ -427,6 +427,12 @@ roadmap-find:
 #   make step-bench ARGS="--config demos/showcase/showcase.config.yaml --scenario <file> --target <t>"
 step-bench:
 	uv run python scripts/step_bench.py $(ARGS)
+
+# BE-0592: seed an app's state on a booted Simulator, run `clean` and a prototype in-place wipe, and
+# report what survived each. Diagnostic only; it drives a real Simulator, so it stays out of `check`.
+#   make ios-reset-probe ARGS="--udid <udid> --bundle-id <id> --app-path <.app>"
+ios-reset-probe:
+	uv run python -m scripts.ios_reset_probe $(ARGS)
 
 # BE-0434: list candidate 敬体 register drift in `*-ja.md` roadmap items, by
 # file and line. A review aid, not a gate — it always exits 0 and stays out of `check`, because the

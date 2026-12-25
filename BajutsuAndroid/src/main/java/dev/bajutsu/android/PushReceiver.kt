@@ -10,7 +10,6 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONObject
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A push notification bajutsu delivered to the app (BE-0498), mapped on the host from the
@@ -97,7 +96,7 @@ class PushReceiver(
                 .setName(CHANNEL_ID)
                 .build(),
         )
-        val id = nextId.incrementAndGet()
+        val id = nextPushId(persistedIds(context))
         val builder =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
@@ -117,7 +116,8 @@ class PushReceiver(
 
     @SuppressLint("MissingPermission") // checked by areNotificationsEnabled(); a race is caught above
     private fun post(manager: NotificationManagerCompat, id: Int, builder: NotificationCompat.Builder) {
-        manager.notify(id, builder.build())
+        // Tagged, so these ids cannot replace a notification the app posts itself under the same number.
+        manager.notify(NOTIFICATION_TAG, id, builder.build())
     }
 
     private fun contentIntent(
@@ -127,13 +127,28 @@ class PushReceiver(
     ): PendingIntent? {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
         for ((key, value) in push.data) launch.putExtra(key, value)
-        // One request code per notification, so two posted pushes keep their own extras.
+        // One request code per notification, so two posted pushes keep their own extras. Request codes
+        // are package-wide, so the offset keeps clear of the low numbers an app picks for its own. The
+        // intent stays the plain launch intent: a different identity would make a tap stack a second
+        // launcher activity on a running task.
         return PendingIntent.getActivity(
             context,
-            id,
+            REQUEST_CODE_BASE + id,
             launch,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+    }
+
+    @SuppressLint("ApplySharedPref") // the app may be killed right after the push, losing an async write
+    private fun persistedIds(context: Context): PushIdStore {
+        val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        return object : PushIdStore {
+            override var lastId: Int
+                get() = preferences.getInt(LAST_ID, 0)
+                set(value) {
+                    preferences.edit().putInt(LAST_ID, value).commit()
+                }
+        }
     }
 
     private fun smallIcon(context: Context): Int =
@@ -156,6 +171,9 @@ class PushReceiver(
 
     private companion object {
         const val CHANNEL_ID = "bajutsu"
-        val nextId = AtomicInteger()
+        const val NOTIFICATION_TAG = "dev.bajutsu.push"
+        const val PREFERENCES = "dev.bajutsu.push"
+        const val LAST_ID = "lastId"
+        const val REQUEST_CODE_BASE = 0x42410000
     }
 }

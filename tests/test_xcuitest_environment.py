@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import os
 import plistlib
 import signal
@@ -3777,7 +3778,7 @@ def test_a_crash_with_no_report_still_yields_the_runner_log(
 
 
 def test_a_crash_report_that_cannot_be_read_is_skipped(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     # An entry the sweep matched but cannot read costs that one report, never the runner log beside it:
     # this whole capture exists to explain a failure, so it must not become one.
@@ -3785,9 +3786,15 @@ def test_a_crash_report_that_cannot_be_read_is_skipped(
     pid = env._runner_proc.pid if env._runner_proc is not None else 0
     spawned_at = env._runner_spawned_at
     env._discard_runner()
-    (reports / "xcodebuild-unreadable.ips").mkdir(parents=True)  # matches the glob, refuses a read
+    unreadable = reports / "xcodebuild-unreadable.ips"
+    unreadable.mkdir(parents=True)  # matches the glob, refuses a read
+    # Dated like a report: a filesystem timestamp can trail `time.time()`, and the sweep would then
+    # filter the entry out before ever reading it.
+    os.utime(unreadable, (spawned_at + 1, spawned_at + 1))
     _write_ips(reports, "xcodebuild-fine.ips", pid=pid, when=spawned_at + 1)
-    captured = dict(env.take_crash_snapshot()())
+    with caplog.at_level(logging.DEBUG, logger="bajutsu"):
+        captured = dict(env.take_crash_snapshot()())
+    assert f"cannot read the crash report {unreadable}" in caplog.text
     assert "xcodebuild-fine.ips" in captured
     assert "xcodebuild-unreadable.ips" not in captured
 
