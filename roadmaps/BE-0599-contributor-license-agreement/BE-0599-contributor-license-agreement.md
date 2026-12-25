@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0599](BE-0599-contributor-license-agreement.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0599%22) |
 | Topic | Contributor workflow |
 <!-- /BE-METADATA -->

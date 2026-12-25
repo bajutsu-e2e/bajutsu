@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0599](BE-0599-contributor-license-agreement-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0599%22) |
 | トピック | コントリビューターワークフロー |
 <!-- /BE-METADATA -->
