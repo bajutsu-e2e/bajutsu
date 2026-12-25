@@ -481,6 +481,30 @@ def _job_source(job: Job) -> ConfigSource:
     return source if source in CONFIG_SOURCES else "uploaded"
 
 
+@contextlib.contextmanager
+def _build_deadline(proc: Any, timeout: float, expired: threading.Event) -> Generator[None]:
+    """Kill *proc*'s whole group and set *expired* if the block outlasts *timeout* seconds."""
+    # Read before the leader can exit: a child it leaves behind still holds the output open, and
+    # an exited leader may no longer answer for its group.
+    pgid = _pgid_of(proc)
+
+    def _expire() -> None:
+        expired.set()
+        if pgid is None:
+            _kill(proc)
+            return
+        with contextlib.suppress(OSError):
+            os.killpg(pgid, signal.SIGKILL)
+
+    timer = threading.Timer(min(timeout, threading.TIMEOUT_MAX), _expire)
+    timer.daemon = True
+    timer.start()
+    try:
+        yield
+    finally:
+        timer.cancel()
+
+
 def _build_app(state: ServeState, job: Job) -> bool:
     """Build the app's binary when it is missing, or always when ``job.rebuild`` asks.  Returns
     True if the run may proceed: nothing to build (no ``build`` command, or — without
@@ -520,6 +544,7 @@ def _build_app(state: ServeState, job: Job) -> bool:
         _log(job, f"rebuilding the app: {job.build}")
     else:
         _log(job, f"app binary missing ({job.app_path}) — building: {job.build}")
+    expired = threading.Event()
     try:
         proc = state.popen(
             shlex.split(job.build),
@@ -539,17 +564,30 @@ def _build_app(state: ServeState, job: Job) -> bool:
                 job.exit_code, job.status, job.proc = proc.returncode or 1, "done", None
                 job.proc_graceful = False
             return False
-        try:
-            for raw in proc.stdout or []:
-                _log(job, raw.rstrip("\n"))
-        except (OSError, UnicodeDecodeError) as e:
-            _log(job, f"reading the build's output failed ({e}) — stopping the process")
-            _terminate(proc)
-        proc.wait()
+        with _build_deadline(proc, job.build_timeout, expired):
+            try:
+                for raw in proc.stdout or []:
+                    _log(job, raw.rstrip("\n"))
+            except (OSError, UnicodeDecodeError) as e:
+                _log(job, f"reading the build's output failed ({e}) — stopping the process")
+                _terminate(proc)
+            proc.wait()
         code = proc.returncode
     except OSError as e:
         _log(job, f"build failed: {e}")
         code = 1
+    # A build that had already exited 0 when the deadline passed still succeeded: only the
+    # processes it left holding the output were stopped.
+    if code != 0 and expired.is_set():
+        _log(
+            job,
+            f"build did not finish within {job.build_timeout:g}s and was stopped "
+            "(raise subject.buildTimeout if it needs longer) — skipping the run",
+        )
+        with job.lock:
+            job.exit_code = 2
+            job.status = "done"
+        return False
     if code != 0:
         _log(job, f"build failed (exit {code}) — skipping the run")
         with job.lock:

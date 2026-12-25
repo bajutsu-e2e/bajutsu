@@ -95,7 +95,7 @@ The thing under test ([`platform/`](../../bajutsu/common/config/schema/platform/
 |---|---|
 | `id` | iOS bundle id or Android package. Required on those platforms. |
 | `url` | The page under test. Required on web. |
-| `path`, `build`, `buildTimeout` | `path` is the built app to install. `build` is the command that makes it; it runs in the config's directory when `path` is missing, or on every run with `run --rebuild`. The worker's command policy decides whether it may run. On iOS and Android, `run` stops a build that outlasts `buildTimeout` seconds (3600 by default) and exits 2; builds that `serve` and `worker` run are not bounded. |
+| `path`, `build`, `buildTimeout` | `path` is the built app to install. `build` is the command that makes it; it runs in the config's directory when `path` is missing, or on every run with `run --rebuild`. The worker's command policy decides whether it may run. On iOS and Android, a build that outlasts `buildTimeout` seconds (3600 by default) is stopped: `run` exits 2, and a `serve` or `worker` job that builds the app fails with exit code 2. |
 | `reinstall` | State wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` wipes the device (the same as `clean` on Android). Unset, the scenario decides, then `clean`. |
 | `startWhen` | `exists` condition the run waits for before the first step. `negate` is not allowed. |
 | `idNamespaces` | The first segments of the ids the app declares. `doctor` and `coverage` read them. |

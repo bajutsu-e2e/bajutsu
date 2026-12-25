@@ -490,7 +490,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 | `id` | string | ✅ |  | Bundle identifier of the app under test. |
 | `path` | string |  |  | Path of the built app bundle. |
 | `build` | string |  |  | Command that builds the app. |
-| `buildTimeout` | number |  | `3600` | Seconds `bajutsu run` lets `build` take before killing it. |
+| `buildTimeout` | number |  | `3600` | Seconds `build` may take before it is killed. |
 | `sourceRoot` | string |  |  | The app's source repository, whose commit the run's provenance records. |
 | `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` wipes the whole device. |
 | `launch` | [IosLaunch](#ioslaunch) |  |  | How the app is launched. |
@@ -574,7 +574,7 @@ How `setPosture` poses the device of this target.
 | `id` | string | ✅ |  | Package name of the app under test. |
 | `path` | string |  |  | Path of the app's APK. |
 | `build` | string |  |  | Command that builds the app. |
-| `buildTimeout` | number |  | `3600` | Seconds `bajutsu run` lets `build` take before killing it. |
+| `buildTimeout` | number |  | `3600` | Seconds `build` may take before it is killed. |
 | `sourceRoot` | string |  |  | The app's source repository, whose commit the run's provenance records. |
 | `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` is the same as `clean` on Android. |
 | `launch` | [AndroidLaunch](#androidlaunch) |  |  | How the app is launched. |
