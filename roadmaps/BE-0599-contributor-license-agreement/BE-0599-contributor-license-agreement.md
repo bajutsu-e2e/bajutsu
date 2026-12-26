@@ -191,7 +191,8 @@ The choice depends on whether the licensor wants them.
 - [x] Unit 3: exemptions for bots and agents
 - [x] Unit 4: contributor documentation
 - [ ] Unit 5: transition for open pull requests and past contributors
-  - The audit found one external author. A person asks them to sign once the reviewed text has a version.
+  - The audit found one external author, and the committee exemption covers every `Claude` commit.
+    A person asks the author to sign once the reviewed text has a version.
 
 **Log**
 
@@ -199,8 +200,9 @@ The choice depends on whether the licensor wants them.
   action. The action reads the commit authors and skips the pull request author.
 - 2026-12-26: The Unit 5 audit of `main` found one external author. Their one commit merged
   through [#3194](https://github.com/bajutsu-e2e/bajutsu/pull/3194). Every open pull request has
-  an exempt author. The request for a retroactive signature waits for the legal review, so
-  nobody signs a draft.
+  an exempt author. All 139 pull requests that carry a `Claude`-authored commit came from a
+  committee member or the repository's own bot, so the committee exemption covers every run.
+  The request for a retroactive signature waits for the legal review, so nobody signs a draft.
 
 ## References
 
