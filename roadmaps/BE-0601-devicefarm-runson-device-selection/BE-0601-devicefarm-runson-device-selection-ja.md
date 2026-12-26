@@ -1,14 +1,14 @@
-[English](BE-XXXX-devicefarm-runson-device-selection.md) · **日本語**
+[English](BE-0601-devicefarm-runson-device-selection.md) · **日本語**
 
-# BE-XXXX — runsOn の条件で Device Farm のデバイスを選ぶ
+# BE-0601 — runsOn の条件で Device Farm のデバイスを選ぶ
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-devicefarm-runson-device-selection-ja.md) |
+| 提案 | [BE-0601](BE-0601-devicefarm-runson-device-selection-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0601%22) |
 | トピック | デバイスクラウド実行 |
 | 関連 | [BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out-ja.md), [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md), [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md), [BE-0469](../BE-0469-runson-destination-blocks/BE-0469-runson-destination-blocks-ja.md), [BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease-ja.md), [BE-0518](../BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md), [BE-0557](../BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator-ja.md) |
 <!-- /BE-METADATA -->
