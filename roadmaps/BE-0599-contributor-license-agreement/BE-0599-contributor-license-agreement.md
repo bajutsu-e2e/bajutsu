@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0599](BE-0599-contributor-license-agreement.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0599%22) |
+| Implementing PR | [#3300](https://github.com/bajutsu-e2e/bajutsu/pull/3300) |
 | Topic | Contributor workflow |
 <!-- /BE-METADATA -->
 
@@ -72,44 +73,59 @@ requests and authors that predate the check.
 
 ### Unit 2: signature check
 
-- **Mechanism.** One workflow runs on `pull_request_target` and on `issue_comment`. It uses the
-  `contributor-assistant/github-action` action. We verify that action's inputs at implementation
-  time.
+- **Mechanism.** One workflow runs on `pull_request_target` and on `issue_comment`. It calls
+  `scripts/cla_check.py`, a standard-library script with a table-driven test. We first planned the
+  `contributor-assistant/github-action` action. Its source shows that it reads each commit's
+  author and never the pull request author. A pull request whose commits all carry an allowlisted
+  author name then needs no signature. The script closes that gap.
 - **No checkout.** The workflow never checks out the pull request's code. The existing
   [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) follows the same rule under
   [BE-0593](../BE-0593-bot-approved-automerge-feat-fix/BE-0593-bot-approved-automerge-feat-fix.md).
 - **Signing.** An unsigned author sees a bot comment with a link to the agreement text. The author
-  replies with the phrase the comment names. The check re-runs and turns green.
+  replies with the phrase the comment names. The script records the commenter and re-runs the
+  pull request's last check. The check turns green.
 - **Storage.** Signatures live in a JSON file on a dedicated branch.
-  Each entry holds the GitHub handle, the account id, the signing time, and the agreement version.
+  Each entry holds the GitHub handle and the account id. It also holds the signing time, the
+  agreement version, and the comment link. The version is a `Version:` line in `CLA.md` that a
+  person changes when the terms change. The check counts only signatures of the current version,
+  so a new text asks everyone to sign again, and a typo fix does not. Whoever signs the draft
+  signs again once the reviewed text carries its own version.
   The author's GitHub profile already shows the first two.
-- **Enforcement.** The check name `CLA` joins the required checks of the default-branch
-  ruleset. `.bagu/config.toml` holds no required-check setting. A person therefore adds the check
-  to the ruleset through `bagu-setup`, outside this repository's files.
-- **Workflow safety.** The workflow pins actions by commit hash, as the existing workflows do. Its
-  token carries the narrowest scopes. The `make lint-zizmor` step passes with no new suppression.
+- **Enforcement.** The workflow does nothing, and still passes, until a person sets the
+  repository variable `CLA_ENABLED` to `true`. The person sets it once the agreement text is
+  reviewed. The check name `CLA` then joins the required checks of the default-branch ruleset.
+  The `cla-signatures` branch is excluded from that ruleset's required status checks, because the
+  workflow commits to it. `.bagu/config.toml` holds no such setting. A person makes these changes
+  in the repository settings, outside this repository's files. A merge queue entry passes at once.
+- **Workflow safety.** The workflow pins actions by commit hash, as the existing workflows do. Two
+  jobs split the token scopes: `CLA` reads contents, and `CLA signature` alone writes contents. The workflow trips the `dangerous-triggers` rule of
+  `make lint-zizmor` by design, as `auto-approve.yml` does. `.github/zizmor.yml` lists it there
+  with a reason.
 - **Ownership.** `CODEOWNERS` assigns `.github/` to `@bajutsu-e2e/steering-committee`. The
   committee reviews the workflow.
 
 ### Unit 3: exemptions for bots and agents
 
-- **Bot allowlist.** The action's allowlist exempts four bot accounts.
-  The job still reports a passing `CLA` status. A skipped job reports nothing. That leaves the
+- **Who must sign.** GitHub authenticates the pull request author and the commenter. A commit
+  author is a value the author supplies. So the check requires the pull request
+  author, unless that author is exempt. A commit author with a GitHub account adds one more
+  signer. A commit author with no account fails the check until the author links the email.
+- **Bot exemption.** A pull request from one of four bot accounts passes. The job still runs and
+  reports a passing `CLA` status. It never skips: a skipped job reports nothing, which leaves the
   required check pending and blocks the automatic merge lane of
   [BE-0593](../BE-0593-bot-approved-automerge-feat-fix/BE-0593-bot-approved-automerge-feat-fix.md).
   - `dependabot[bot]`
   - `bajutsu-approver-bot[bot]`
   - `bajutsu-automation-bot[bot]`
   - `github-actions[bot]`
-- **Agent runs.** GitHub authenticates the pull request author and the commenter. A commit author
-  is a value the author supplies, and resolving it to an account does not change that. The
-  allowlist therefore holds only authenticated logins, and no agent identity. An agent run reaches
-  the default branch through a maintainer's pull request. That maintainer signs for the run's work.
-- **Committee members.** The licensor needs no signature. Members of
-  `@bajutsu-e2e/steering-committee` also skip the check.
-  The workflow resolves the exemption from the team's current membership, not from a copy of it.
-  If the action takes only a static allowlist, removing a departing member's handle belongs to the
-  same change that removes them from the committee.
+- **Agent runs.** A commit authored as `Claude` adds no signer. It never removes the pull request
+  author, so a forged author name cannot skip a signature.
+  An agent run reaches the default branch through a maintainer's pull request.
+  That maintainer signs for the run's work.
+- **Committee members.** The licensor needs no signature. A pull request from a member of
+  `@bajutsu-e2e/steering-committee` passes. `GITHUB_TOKEN` cannot read team membership, so the
+  script holds the members' handles: `0x0c`, `paihu`, and `hirosassa`. Removing a departing
+  member's handle belongs to the same change that removes them from the committee.
   Every other maintainer signs like any author.
 - **Trade-off.** A skipped member grants the licensor no CLA rights over their work.
   The committee decides whether to cover that work another way.
@@ -126,8 +142,8 @@ requests and authors that predate the check.
 ### Unit 5: transition
 
 - **Open pull requests.** An outside pull request from before the check fails on its next
-  event. The author signs once, and no commit changes. A maintainer re-runs the check on an idle
-  pull request.
+  event. The author signs once, and no commit changes. The author posts the phrase again, and the
+  script re-runs the last check. A pull request with no run to re-run needs a push or a reopen.
 - **Past contributors.** We audit `git shortlog` for authors besides the licensor.
   The bots stay out of the audit. For the `Claude` author, the audit records the maintainer who
   pushed each run and asks that maintainer to sign, unless the committee exemption covers them.
@@ -152,7 +168,7 @@ No existing glossary entry changes meaning.
 |---|---|
 | Developer Certificate of Origin (DCO) alone | It certifies origin per commit but grants no wider license. Open pull requests also need amended commits. |
 | CLA and DCO together | The contributor pays both costs. The DCO adds nothing the CLA lacks. |
-| Hosted CLA Assistant | A third party stores the signatures and holds an OAuth grant on the organization. The in-repository action keeps both inside the repository. |
+| Hosted CLA Assistant | A third party stores the signatures and holds an OAuth grant on the organization. The in-repository script keeps both inside the repository. |
 | Linux Foundation EasyCLA | It requires a Linux Foundation project. Bajutsu is not one. |
 | No agreement | Apache-2.0 stays the sole grant, with no signed statement of authority. |
 
@@ -169,10 +185,17 @@ The choice depends on whether the licensor wants them.
 > (oldest first), linking the PRs.
 
 - [ ] Unit 1: the agreement text (`CLA.md`), reviewed by a person with legal standing
-- [ ] Unit 2: the signature check workflow and the required check
-- [ ] Unit 3: exemptions for bots and agents
-- [ ] Unit 4: contributor documentation
+  - A draft marked as not in force is in `CLA.md`. The legal review is still to do.
+- [x] Unit 2: the signature check workflow
+  - [ ] A person sets `CLA_ENABLED`, adds `CLA` to the required checks, and excludes `cla-signatures` from them
+- [x] Unit 3: exemptions for bots and agents
+- [x] Unit 4: contributor documentation
 - [ ] Unit 5: transition for open pull requests and past contributors
+
+**Log**
+
+- 2026-12-23: [#3300](https://github.com/bajutsu-e2e/bajutsu/pull/3300) landed units 2 to 4 with a draft of Unit 1. The check is a script, not the
+  action. The action reads the commit authors and skips the pull request author.
 
 ## References
 

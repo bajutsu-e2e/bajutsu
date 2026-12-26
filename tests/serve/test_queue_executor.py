@@ -60,6 +60,7 @@ def test_dispatch_enqueues_a_serializable_job_spec(tmp_path: Path) -> None:
         "udids": ["U1"],
         "app_path": "A.app",
         "build": "make build",
+        "build_timeout": 3600,
         "rebuild": False,
         "build_platform": None,
         "config_source": "operator",  # the operator's own config (BE-0492)

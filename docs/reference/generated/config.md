@@ -294,7 +294,9 @@ Configurable thresholds for ``bajutsu doctor``'s id-coverage grading.
 | `redact` | [Redact](#redact) |  |  | Values masked before evidence is written; unions with `defaults.evidence.redact`. |
 | `collectNetwork` | boolean |  | `true` | Whether the app's network exchanges are collected for `request` assertions; the `--network` / `--no-network` flag wins. |
 | `webcam` | [WebcamSettings](#webcamsettings) |  |  | The camera a `webcam` capture records; set it on the target the rig's machine runs. |
+| `prestart` | list of `"video"` or `"deviceLog"` |  |  | iOS Simulator only: the captures (`video`, `deviceLog`) started before the app launches. |
 | `visualCompare` | `"exact"` or `"pixelmatch"` |  |  | How `visual` assertions compare: `exact` or `pixelmatch`; `exact` when unset. |
+| `reuseBeforeScreenshot` | `"auto"` or `"never"` |  |  | Whether `before.png` may copy the previous `after.png`: `auto` (when unset) or `never`. |
 | `secrets` | list of string |  |  | Inputs injected as `${secrets.X}` that are masked in evidence; unions with the defaults. |
 
 ## Paths
@@ -490,6 +492,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 | `id` | string | ✅ |  | Bundle identifier of the app under test. |
 | `path` | string |  |  | Path of the built app bundle. |
 | `build` | string |  |  | Command that builds the app. |
+| `buildTimeout` | number |  | `3600` | Seconds `build` may take before it is killed. |
 | `sourceRoot` | string |  |  | The app's source repository, whose commit the run's provenance records. |
 | `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` wipes the whole device. |
 | `launch` | [IosLaunch](#ioslaunch) |  |  | How the app is launched. |
@@ -573,6 +576,7 @@ How `setPosture` poses the device of this target.
 | `id` | string | ✅ |  | Package name of the app under test. |
 | `path` | string |  |  | Path of the app's APK. |
 | `build` | string |  |  | Command that builds the app. |
+| `buildTimeout` | number |  | `3600` | Seconds `build` may take before it is killed. |
 | `sourceRoot` | string |  |  | The app's source repository, whose commit the run's provenance records. |
 | `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` is the same as `clean` on Android. |
 | `launch` | [AndroidLaunch](#androidlaunch) |  |  | How the app is launched. |

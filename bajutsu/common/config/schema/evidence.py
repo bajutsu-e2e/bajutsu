@@ -70,11 +70,24 @@ class Evidence(_Model):
         default=None,
         description="The camera a `webcam` capture records; set it on the target the rig's machine runs.",
     )
+    # Captures an iOS Simulator target starts before the app launches (BE-0586). Empty keeps the
+    # start at scenario start.
+    prestart: list[Literal["video", "deviceLog"]] = Field(
+        default_factory=list,
+        description="iOS Simulator only: the captures (`video`, `deviceLog`) started before the app launches.",
+    )
     # How `visual` assertions compare; None falls through to the built-in `exact`.
     visual_compare: Literal["exact", "pixelmatch"] | None = Field(
         default=None,
         alias="visualCompare",
         description="How `visual` assertions compare: `exact` or `pixelmatch`; `exact` when unset.",
+    )
+    # Whether a step's `before.png` may be copied from the previous step's `after.png` when the
+    # screen is proven unchanged; `never` keeps every one a fresh, pixel-exact capture (BE-0588).
+    reuse_before_screenshot: Literal["auto", "never"] | None = Field(
+        default=None,
+        alias="reuseBeforeScreenshot",
+        description="Whether `before.png` may copy the previous `after.png`: `auto` (when unset) or `never`.",
     )
     # An input injected as `${secrets.X}`, masked in evidence because of that role; the list unions
     # with `defaults.evidence.secrets`, so a target adding one never stops masking a team-wide one.

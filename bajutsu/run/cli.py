@@ -1388,7 +1388,9 @@ def _build_target(
             f"its {eff.platform} app needs a build, but this worker cannot build {eff.platform} "
             f"apps: its worker.yaml `build` lists {list(worker.buildable)}"
         )
-    build_app(command, app_path, cwd=cwd, force=force)
+    config = eff.platform_config
+    assert isinstance(config, IosConfig | AndroidConfig)  # `command` came from one
+    build_app(command, app_path, cwd=cwd, force=force, timeout=config.build_timeout)
     if force:
         built.add(name)
 

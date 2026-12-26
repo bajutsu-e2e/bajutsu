@@ -50,10 +50,8 @@ class StepLoopState:
     # The previous step's `after.png` artifact, reused as this step's `before.png` (BE-0407 Unit 1)
     # instead of a fresh `driver.screenshot()`: nothing actuates between the two, so they are the
     # identical pixels. Set only when the shutter actually wrote a screenshot (a `NullSink` writes
-    # nothing, so this stays `None` under it); `_handle_action` additionally forces it to `None` for
-    # a recovery step, a `handleSystemAlert` step, or any scenario declaring `interrupts` — the
-    # cases where an asynchronous interstitial could have arrived since, which the "nothing
-    # actuated" premise does not rule out. Unlike `prev_after`, a `web` block does *not* reset this:
+    # nothing, so this stays `None` under it). `_StepRunner._before_capture` decides whether the
+    # copy is sound (BE-0588). Unlike `prev_after`, a `web` block does *not* reset this:
     # the shutter always targets the native driver, so the screen it captures is the same one
     # throughout, web block or not.
     prev_after_screenshot: Artifact | None = None

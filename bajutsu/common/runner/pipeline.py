@@ -32,6 +32,7 @@ from bajutsu.common.backends import (
 from bajutsu.common.cancellation import (
     CANCELLED_FAILURE,
     CancelSource,
+    RunCancelled,
     cancelled_teardown_seconds,
     grace_seconds,
     not_cancelled,
@@ -205,8 +206,16 @@ STALLED_VIDEO_NOTE = (
 )
 
 
+# BE-0586: the log twin of the note above, for a stream that wrote nothing before its start gave up.
+_MISSED_LOG_NOTE = (
+    "the {kind} log stream wrote nothing when it started; its log may miss the opening lines"
+)
+
+
 def _stall_notes(lz: Lease) -> list[str]:
-    return [STALLED_VIDEO_NOTE] if lz.video_start_stalled() else []
+    notes = [STALLED_VIDEO_NOTE] if lz.video_start_stalled() else []
+    notes += [_MISSED_LOG_NOTE.format(kind=kind) for kind in lz.missed_log_starts()]
+    return notes
 
 
 def _with_stall_notes(result: RunResult, lz: Lease) -> RunResult:
@@ -301,6 +310,26 @@ def _write_stream_events(
     name = f"{sid}/events.json"
     writer.write_stream_events(name, {k: v.to_json() for k, v in saved.items()})
     return Artifact(name, "events", "step")
+
+
+def _record_stream_events(
+    result: RunResult,
+    saved: Mapping[str, SavedStream],
+    writer: RunArtifactWriter | None,
+    sid: str,
+    scenario_name: str,
+) -> None:
+    """Write stream events, warning and recording a skipped capture when the write fails."""
+    try:
+        events_art = _write_stream_events(saved, writer, sid)
+    except (OSError, TypeError) as exc:
+        _logger.warning("scenario %s: writing stream events failed (%s)", scenario_name, exc)
+        result.skipped_captures.append(
+            SkippedCapture(kind="events", reason=f"writing events.json failed: {exc}")
+        )
+        return
+    if events_art is not None:
+        result.artifacts.append(events_art)
 
 
 def _started_monotonic(entry: tuple[NetworkExchange, float]) -> float:
@@ -833,17 +862,27 @@ class _ScenarioRunner:
                 scenario=s.name, ok=False, steps=[], backend="", sid=sid, failure=worker_failure
             )
         if self.cancelled():
-            if self.progress is not None:
-                self.progress(f"✘ scenario {i + 1}/{self.total}: {s.name} (cancelled)")
-            return RunResult(
-                scenario=s.name,
-                ok=False,
-                steps=[],
-                backend=self.actuator or "",
-                sid=sid,
-                failure=CANCELLED_FAILURE,
-            )
+            return self._cancelled_result(i, s, sid)
         return None
+
+    def _cancelled_result(
+        self, i: int, s: Scenario, sid: str, actuator: str | None = None
+    ) -> RunResult:
+        """The result of a scenario a cancel stopped before any of its steps ran.
+
+        *actuator* is the scenario's own resolved actuator; `_never_runs` runs before that
+        resolution, so it falls back to the runner-level one.
+        """
+        if self.progress is not None:
+            self.progress(f"✘ scenario {i + 1}/{self.total}: {s.name} (cancelled)")
+        return RunResult(
+            scenario=s.name,
+            ok=False,
+            steps=[],
+            backend=actuator or self.actuator or "",
+            sid=sid,
+            failure=CANCELLED_FAILURE,
+        )
 
     def _teardown_deadline(self) -> float | None:
         """When a cancelled run's hook teardown must finish by, or None when nothing cancelled it.
@@ -1520,6 +1559,13 @@ class _ScenarioRunner:
                         ),
                         lz,
                     )
+                except RunCancelled:
+                    # A cancel stopped this attempt's bring-up (a runner build). Without a result
+                    # here it would end the run with no manifest (BE-0370).
+                    if last_crash is not None:
+                        cancelled_recovery = True
+                        break
+                    return self._cancelled_result(i, s, sid, actuator)
                 except BackendCrashError as crash:
                     # Nothing is released here: `_lease_set` already rolls back its own partial
                     # bring-up, and `_run_on_lease` owns the whole set's release in its `finally`
@@ -1665,9 +1711,9 @@ class _ScenarioRunner:
                 f"{budget.total_attempts} attempts: {last_crash}"
             )
         # Every branch above (the `if`/`elif` chain and this trailing `else`) is reached only after a
-        # crash: the `except BackendCrashError` above is the sole path that leaves the loop without
-        # returning (`break`) or that lets it run out of attempts, and it sets `last_crash` — which
-        # the type-checker cannot see from here.
+        # crash: every path that leaves the loop without returning (a `break`, or running out of
+        # attempts) has had `except BackendCrashError` set `last_crash` — which the type-checker
+        # cannot see from here.
         assert last_crash is not None
         if crashed_lz is not None:
             failure += self._write_crash_artifacts(crashed_lz, s, sid, derived.values)
@@ -2007,6 +2053,7 @@ class _ScenarioRunner:
             interrupts=list(pool.eff.run_defaults.interrupts),
             render_settle=pool.eff.render_settle,
             cycle_settle=pool.eff.cycle_settle,
+            reuse_before_screenshot=pool.eff.reuse_before_screenshot,
             locale=s.preconditions.resolved_locale(pool.eff.locale, pool.eff.platform),
             capture=list(pool.eff.capture),
             channel=collector,
@@ -2201,6 +2248,7 @@ class _ScenarioRunner:
                     locale=s.preconditions.resolved_locale(self.eff.locale, self.eff.platform),
                     render_settle=self.eff.render_settle,
                     cycle_settle=self.eff.cycle_settle,
+                    reuse_before_screenshot=self.eff.reuse_before_screenshot,
                     # The config's baseline capture guarantee (`defaults.capture`), applied on top of
                     # every step alongside capturePolicy rules and inline `capture:` tokens.
                     capture=self.eff.capture,
@@ -2283,9 +2331,7 @@ class _ScenarioRunner:
                 multi=multi,
                 step_exchanges=step_exchanges.snapshot_timed(),
             )
-            events_art = _write_stream_events(step_exchanges.streams.snapshot(), writer, sid)
-            if events_art is not None:
-                result.artifacts.append(events_art)
+            _record_stream_events(result, step_exchanges.streams.snapshot(), writer, sid, s.name)
             # Only a scenario that reached a lease went without them; one the preflight refused
             # ignored nothing.
             result.ignored_settings = self._ignored_settings(s, actuator)
@@ -2428,13 +2474,22 @@ def _record_target_evidence(
             continue
         provider = target_lz.collector_provider if timed else "step"
         timed, pending = sorted([*timed, *pending], key=_started_monotonic), []
-        art = _write_network(
-            timed,
-            writer,
-            f"{sid}/{name}" if multi else sid,
-            wall_offset_s=result.wall_offset_s,
-            provider=provider,
-        )
+        try:
+            art = _write_network(
+                timed,
+                writer,
+                f"{sid}/{name}" if multi else sid,
+                wall_offset_s=result.wall_offset_s,
+                provider=provider,
+            )
+        except (OSError, TypeError) as exc:
+            _logger.warning(
+                "scenario %s: writing network.json for target %s failed (%s)", sid, name, exc
+            )
+            result.skipped_captures.append(
+                SkippedCapture(kind="network", reason=f"writing network.json failed: {exc}")
+            )
+            continue
         # The guard above leaves at least one entry, and `_write_network` skips only an empty list.
         assert art is not None
         result.artifacts.append(art)

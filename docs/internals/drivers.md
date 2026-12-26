@@ -132,6 +132,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
     `unsupported` when the runtime lacks a symbol it needs.
 - **Rotation.** `setOrientation` goes through `XCUIDevice.orientation` ([`orientation_settle.py`](../../bajutsu/common/orchestrator/waits/orientation_settle.py)).
   - The runner and the driver drop their cached screen size on every `/orientation` reply.
+  - An app can turn itself with no `/orientation` request. The driver then drops its size on a changed tree read. It also drops it after any request that is not a `GET`. `scroll` reads the size again after each step.
   - A foldable's inner display is wider than tall in portrait. The step judges it by the window's change of shape. On the iOS 27.2 runtime a foldable reads back the new orientation but the app does not move. The step fails there.
   - `/screenshot` captures a landscape app from the screen, upright. A recording keeps the portrait frame.
   - The runner sets `portrait` before a cold launch. The CLI side sets it before a warm one, and skips that reset on a runner without the route.

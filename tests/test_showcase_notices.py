@@ -53,6 +53,14 @@ def test_the_scenarios_target_only_rows_the_apps_seed(scenario: str, pattern: st
     assert "scroll:" in body  # a bounded condition wait, not a per-device swipe chain
 
 
+def test_the_uikit_notices_list_renders_rows_lazily() -> None:
+    # A UITableView lists every row in the tree, so the off-screen assertions in both
+    # notices.yaml suites could never hold on the UIKit builds (#2978).
+    source = (_SHOWCASE / "ios/uikit/Sources/NoticesController.swift").read_text(encoding="utf-8")
+    assert "class NoticesController: UICollectionViewController" in source
+    assert "isPrefetchingEnabled = false" in source
+
+
 def _row(title: str, trait: str) -> base.Element:
     return {
         "identifier": None,

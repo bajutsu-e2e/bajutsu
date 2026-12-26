@@ -602,6 +602,21 @@ jobs:
         id: toolchain
         uses: ./.github/actions/setup-ios-toolchain
 
+      # `hashFiles()` walks the workspace under a hard 120 s limit that fails the whole job when a
+      # loaded macOS runner is slow (#2888, #3182). This step keys the cache off the git index's
+      # blob entries for the same inputs, reading no file contents and costing milliseconds.
+      - name: Compute DerivedData cache key
+        id: dd-key
+        run: |
+          set -euo pipefail
+          files=$(git ls-files -s -- 'Package.swift' 'BajutsuKit/Sources/*.swift' \
+            'demos/showcase/ios/swiftui/Sources/*.swift' 'demos/showcase/ios/swiftui/UITests/*.swift' \
+            'demos/showcase/ios/swiftui/project.yml')
+          # An empty match would hash to a constant, freezing the key on a stale cache forever.
+          test -n "$files"
+          hash=$(printf '%s\n' "$files" | shasum -a 256 | cut -c1-64)
+          echo "hash=${hash}" >> "$GITHUB_OUTPUT"
+
       # Cache xcodebuild DerivedData so the UITest build is incremental across runs. Keyed on the
       # Xcode version + Swift sources + project spec; the restore-keys fallback warms the cache
       # (compiled modules) when only sources change, scoped to the same Xcode, and a miss simply
@@ -612,7 +627,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: demos/showcase/ios/swiftui/build/dd
-          key: xcode-dd-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ hashFiles('Package.swift', 'BajutsuKit/Sources/**/*.swift', 'demos/showcase/ios/swiftui/Sources/**/*.swift', 'demos/showcase/ios/swiftui/UITests/**/*.swift', 'demos/showcase/ios/swiftui/project.yml') }}
+          key: xcode-dd-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ steps.dd-key.outputs.hash }}
           restore-keys: |
             xcode-dd-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-
 
@@ -800,6 +815,20 @@ jobs:
           BAJUTSU_BACKEND_RECOVERY_REPORT: conformance-recovery.json
         run: uv run pytest tests/test_driver_conformance_ondevice.py -m ondevice -n0 -v
 
+      # The settle pins (BE-0547, BE-0562) are deliberately outside the backend-neutral contract above,
+      # so they get their own step: a red check names the suite, and `steps.suite` stays the contract's.
+      # Same Simulator, same `-m ondevice -n0` reasoning.
+      - name: Run the settle suites (xcuitest)
+        id: settle
+        env:
+          BAJUTSU_CONFORMANCE_UDID: ${{ steps.toolchain.outputs.udid }}
+          # Count respawns and absorbed host stalls here too (BE-0334 / BE-0378), under a path of its
+          # own so this session does not overwrite the contract step's report.
+          BAJUTSU_BACKEND_RECOVERY_REPORT: settle-recovery.json
+        run: |
+          uv run pytest tests/test_cycle_settle_ondevice.py tests/test_render_settle_ondevice.py \
+            tests/test_scroll_settle_ondevice.py -m ondevice -n0 -v
+
       - name: Collect iOS diagnostics
         if: always()
         continue-on-error: true
@@ -807,7 +836,7 @@ jobs:
         with:
           phase: collect
           udid: ${{ steps.toolchain.outputs.udid }}
-          failed: ${{ steps.suite.outcome != 'success' }}
+          failed: ${{ steps.suite.outcome != 'success' || steps.settle.outcome != 'success' }}
 
       # Upload the recovery report even when the suite fails, so an exhausted recovery is inspectable.
       - name: Upload the conformance recovery report
@@ -815,7 +844,9 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
           name: conformance-recovery-report
-          path: conformance-recovery.json
+          path: |
+            conformance-recovery.json
+            settle-recovery.json
           if-no-files-found: ignore
 
       # The suite's own per-test video/deviceLog evidence (kept only on a failing test), the same

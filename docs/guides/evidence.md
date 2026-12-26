@@ -61,6 +61,26 @@ The config default is `capture: [screenshot.after, elements, actionLog]` ([`evid
 
 `evidence.collectNetwork` defaults to `true` ([`evidence.py`](../../bajutsu/common/config/schema/evidence.py)). The run flag `--no-network` turns collection off, and `--network` turns it on ([`cli.py`](../../bajutsu/run/cli.py)).
 
+## Record the app launch on iOS
+
+By default, an iOS Simulator records from scenario start, after the app launches. List a kind under `evidence.prestart` to start it before the launch. The video and the device log then hold the app's startup. The video confirms its start while the app launches. The device log waits for its first output before the launch, so it keeps its opening lines.
+
+```yaml
+targets:
+  shop-ios:
+    evidence:
+      prestart: [video, deviceLog]
+```
+
+1. The scenario or `defaults.evidence.capture` must request the kind. Any step's inline `capture` counts, the same as a `capturePolicy` rule.
+2. It applies when the run reuses a warm runner. A cold runner start records from scenario start.
+3. The video player opens on the launch. A step's seek offset still lands on that step.
+4. The first frames and log lines can show the home screen or the previous scenario's last screen.
+
+The loader refuses the key on Android and web, which record video before launch without it. A physical device or a live connection also refuses it. The target can ignore `prestart` there ([`settings_support.py`](../../bajutsu/common/capability/settings_support.py)).
+
+Every scenario's interval captures start together and stop together. A log stream that writes nothing at its start adds a note to a result that did not pass.
+
 ## Record a webcam
 
 A scenario that drives equipment through `http` steps can keep footage of that equipment. `webcam` records one camera plugged into the Mac for the whole scenario. It runs `ffmpeg` ([`_webcam.py`](../../bajutsu/common/evidence/intervals/_webcam.py)). The camera supplies evidence. Assertions decide pass or fail.
@@ -96,6 +116,32 @@ The step loop ([`_step_runner.py`](../../bajutsu/common/orchestrator/loop/_step_
 - An abnormal exit of the backend's own runner writes `crash-diagnostics/`.
 
 Files land in the run directory, one folder per scenario and step. [outputs](../reference/outputs.md) lists every name.
+
+### Where before.png comes from
+
+A step's `before.png` is fresh, or copies the previous `after.png`. The report names which ([`before_capture.py`](../../bajutsu/common/orchestrator/loop/before_capture.py)). A recovery step and a `handleSystemAlert` step always capture a fresh one.
+
+| Run | Under `reuseBeforeScreenshot: auto`, a step copies the previous image when |
+|---|---|
+| No alert guard, no screen `interrupts` entry | Always |
+| No alert guard, a screen `interrupts` entry | Never |
+| Alert guard | The step's own first read proves the screen is unchanged |
+
+Under an alert guard, that read must meet these conditions:
+
+- The backend answers alerts inside its reads, as XCUITest does.
+- The read ran its SpringBoard check, and reports no alert or banner since the previous step.
+- Its element tree matches the previous step's tree in every field a selector reads.
+
+The proving read depends on the step:
+
+- In a scenario with a screen `interrupts` entry, the interrupt check before an action.
+- For a `wait` with `for` or `gone`, its first poll.
+- For a `scroll`, its first read.
+
+Other steps, such as a `tap` in a scenario with no `interrupts`, capture a fresh image.
+
+The tree cannot show a change in pixels, such as a video frame or a canvas. A step captures `after.png` before it reads its tree. A copy can show a transition that was still running. For pixel-exact images, set `evidence.reuseBeforeScreenshot: never` in the [config](../reference/config.md).
 
 ## Redact secrets
 

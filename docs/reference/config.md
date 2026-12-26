@@ -95,7 +95,7 @@ The thing under test ([`platform/`](../../bajutsu/common/config/schema/platform/
 |---|---|
 | `id` | iOS bundle id or Android package. Required on those platforms. |
 | `url` | The page under test. Required on web. |
-| `path`, `build` | `path` is the built app to install. `build` is the command that makes it; it runs in the config's directory when `path` is missing, or on every run with `run --rebuild`. The worker's command policy decides whether it may run. It is one program and its arguments, not a shell line. Put a sequence of commands into a script. On [native Windows](../start/windows.md#the-build-command), backslashes are kept. |
+| `path`, `build`, `buildTimeout` | `path` is the built app to install. `build` is the command that makes it; it runs in the config's directory when `path` is missing, or on every run with `run --rebuild`. The worker's command policy decides whether it may run. It is one program and its arguments, not a shell line. Put a sequence of commands into a script. On [native Windows](../start/windows.md#the-build-command), backslashes are kept. On iOS and Android, a build that outlasts `buildTimeout` seconds (3600 by default) is stopped: `run` exits 2, and a `serve` or `worker` job that builds the app fails with exit code 2.
 | `reinstall` | State wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` wipes the device (the same as `clean` on Android). Unset, the scenario decides, then `clean`. |
 | `startWhen` | `exists` condition the run waits for before the first step. `negate` is not allowed. |
 | `idNamespaces` | The first segments of the ids the app declares. `doctor` and `coverage` read them. |
@@ -108,8 +108,7 @@ The thing under test ([`platform/`](../../bajutsu/common/config/schema/platform/
 ### runsOn
 
 Where the target runs. Each platform has one destination block: `ios`, `android`, or `browser` ([`_conditions.py`](../../bajutsu/common/config/schema/_conditions.py)).
-`runsOn.ignoredSettings` maps a launch setting to the reason this environment skips it.
-The names are the rows of the launch-settings table in [capabilities](generated/capabilities.md).
+`runsOn.ignoredSettings` maps a launch setting to the reason this environment skips it. The names are the rows of the launch-settings table in [capabilities](generated/capabilities.md).
 
 | Platform | Condition fields | State fields |
 |---|---|---|
@@ -165,6 +164,8 @@ The block holds the step lists `setup`, `cleanup`, and `interrupts`, and four co
 | `collectNetwork` | Default `true`. `run --network` or `--no-network` wins. |
 | `webcam` | The camera a `webcam` capture records: `device`, `size`, `fps`. Set it on the target one machine runs. See [evidence](../guides/evidence.md#record-a-webcam). |
 | `visualCompare` | `exact` (default) or `pixelmatch`, for `visual` assertions. |
+| `reuseBeforeScreenshot` | `auto` (default) or `never`. `never` captures every `before.png` fresh. See [evidence](../guides/evidence.md#where-beforepng-comes-from). |
+| `prestart` | iOS Simulator only: `video` and `deviceLog` started before the app launches. Default `[]`. See [evidence](../guides/evidence.md#record-the-app-launch-on-ios). |
 | `secrets` | Environment variable names bound as `${secrets.<NAME>}`. See [Secrets](#secrets). |
 | `redact` | Labels, headers, fields, and patterns scrubbed from evidence. See [evidence](../guides/evidence.md). |
 
@@ -172,8 +173,7 @@ The block holds the step lists `setup`, `cleanup`, and `interrupts`, and four co
 
 Each path resolves from the config file ([`paths.py`](../../bajutsu/common/config/schema/paths.py)).
 `scenarios` is the directory `run` reads and `record` writes.
-`baselines`, `schemas`, and `goldens` replace the directory beside each scenario file.
-They serve `visual`, `responseSchema`, and `golden` assertions.
+`baselines`, `schemas`, and `goldens` replace the directory beside each scenario file. They serve `visual`, `responseSchema`, and `golden` assertions.
 The `run` flags of the same names override them.
 
 ### ai

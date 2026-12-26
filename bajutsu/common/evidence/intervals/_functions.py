@@ -19,8 +19,10 @@ from pathlib import Path
 
 from bajutsu.common import stall_diagnostics
 from bajutsu.common.backend_cli import adb, simctl
+from bajutsu.common.drivers import tracing
 from bajutsu.common.evidence import media
 
+from ._start_watch import _StartWatch
 from ._subprocess_proc import _SubprocessProc
 from .interval import _STOP_TIMEOUT, Interval
 from .proc import Proc
@@ -310,6 +312,7 @@ class _FollowingRecorder:
         self._spawn = spawn
         self._env_run = env_run
         self._segments: list[_Segment] = []
+        self._signalled_at: float | None = None
         _following[udid] = self
 
     def await_stderr(self, needle: str, timeout: float) -> float | None:
@@ -340,11 +343,13 @@ class _FollowingRecorder:
             simctl.forget_displays(self._udid)
             _logger.warning("recordVideo on display %d did not confirm its start", display)
 
-    def _finish_segment(self, sig: int, timeout: float) -> None:
+    def _finish_segment(self, sig: int, timeout: float, ended_at: float | None = None) -> None:
         if self._proc is None:
             return
-        ended_at = time.monotonic()
-        self._proc.stop(sig, timeout)
+        if ended_at is None:
+            ended_at = time.monotonic()
+            self._proc.signal(sig)
+        self._proc.wait(timeout)
         self._proc = None
         if not self._current.is_file():
             _logger.warning("recordVideo wrote no file at %s", self._current)
@@ -353,10 +358,15 @@ class _FollowingRecorder:
         origin = self._spawned_at if duration is None else ended_at - duration
         self._segments.append(_Segment(self._current, origin, duration or ended_at - origin))
 
-    def stop(self, sig: int, timeout: float) -> None:
+    def signal(self, sig: int) -> None:
         if _following.get(self._udid) is self:
             del _following[self._udid]
-        self._finish_segment(sig, timeout)
+        self._signalled_at = time.monotonic()
+        if self._proc is not None:
+            self._proc.signal(sig)
+
+    def wait(self, timeout: float) -> None:
+        self._finish_segment(signal.SIGINT, timeout, self._signalled_at)
         if len(self._segments) < 2:
             # The only footage can be a later segment, when the first recording wrote no file.
             for segment in self._segments:
@@ -387,24 +397,31 @@ class _FollowingRecorder:
 def adopt(interval: Interval, target: Path) -> Interval:
     """Wrap an already-running interval so `stop()` finalizes it, then relocates its file to `target`.
 
-    Android starts its video *before* the app launches, so the cold-start frames are
-    captured; that recording writes to a temporary path. The sink adopts the running capture at
-    scenario start and, on stop, moves the finalized file to the scenario's artifact path — the real
-    finalize (the wrapped interval's stop signal and timeout) still runs, this only redirects the
-    result. The web lane finalizes in place instead; this is the device twin of that adopt-on-stop
-    shape. Carries `interval`'s `true_start` and `start_confirmed` forward unchanged: the wrapped
-    interval already settled when — and whether — it actually began, and neither answer moves just
-    because its file is later relocated — nor does `spawned_at`, the span bound `stop()` checks the
-    relocated file's duration against, or `measure_origin`, which the wrapped interval's own start
-    settled and which decides whether that check runs at all. `measured_start` is deliberately *not* carried: it is
-    settled by a `stop()`, and this wrapper's own stop is the one that sees the relocated file.
+    A capture started before the app launched writes to a temporary path. The sink adopts the running
+    capture at scenario start and, on stop, moves the finalized file to the scenario's artifact path —
+    the real finalize (the wrapped interval's stop signal and timeout) still runs, this only redirects
+    the result. The web lane finalizes in place instead; this is the device twin of that
+    adopt-on-stop shape. The wrapper takes `interval`'s `true_start` and `start_confirmed`, collecting
+    them through its own `confirm_start()` while they are still pending: the wrapped interval settles
+    when — and whether — it actually began, and neither answer moves just because its file is later
+    relocated — nor does `spawned_at`, the span bound `stop()` checks the relocated file's duration
+    against, or `measure_origin`, which the wrapped interval's own start settled and which decides
+    whether that check runs at all. `measured_start` is deliberately *not* carried: it is settled by a
+    stop, and this wrapper's own stop is the one that sees the relocated file.
     """
+    interval.claimed = True
 
     def relocate(_: Path) -> Path:
-        finalized = interval.stop()
+        finalized = interval.finalize()
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(finalized), str(target))
         return target
+
+    def inherit(wrapper: Interval) -> None:
+        interval.confirm_start()
+        wrapper.true_start = interval.true_start
+        wrapper.start_confirmed = interval.start_confirmed
+        wrapper.measure_origin = interval.measure_origin
 
     return Interval(
         kind=interval.kind,
@@ -414,8 +431,49 @@ def adopt(interval: Interval, target: Path) -> Interval:
         start_confirmed=interval.start_confirmed,
         spawned_at=interval.spawned_at,
         measure_origin=interval.measure_origin,
+        orphan_path=interval.orphan_path,
+        adopted=True,
+        _inner=interval,
+        _confirm=inherit,
         _transform=relocate,
     )
+
+
+def stop_together(started: list[Interval]) -> list[tuple[Interval, Path | Exception]]:
+    """Stop every capture at once, and pair each with its artifact path or the fault that lost it.
+
+    Every capture is signalled before any is waited for, so their finalizes overlap, and one `lsof`
+    then ends the orphaned `log` processes of all of them before any transform reads its file. A
+    capture whose stop fails on I/O drops out alone; the list keeps the order of `started`.
+    """
+    failed: dict[int, Exception] = {}
+    # A capture that still owes a wait before its signal goes last, so that wait holds back no
+    # other capture's signal and the recorder films nothing past the scenario.
+    signal_order = sorted(range(len(started)), key=lambda i: started[i].owes_stop_grace)
+    for phase, order in (
+        (Interval.signal_stop, signal_order),
+        (Interval.wait_stop, range(len(started))),
+    ):
+        for index in order:
+            if index in failed:
+                continue
+            try:
+                phase(started[index])
+            except (subprocess.CalledProcessError, OSError) as exc:
+                failed[index] = exc
+    _end_orphaned_log_streams(
+        [iv.orphan_path for i, iv in enumerate(started) if iv.orphan_path and i not in failed]
+    )
+    results: list[tuple[Interval, Path | Exception]] = []
+    for index, interval in enumerate(started):
+        if index in failed:
+            results.append((interval, failed[index]))
+            continue
+        try:
+            results.append((interval, interval.finalize()))
+        except (subprocess.CalledProcessError, OSError) as exc:
+            results.append((interval, exc))
+    return results
 
 
 def follow_lit_display(udid: str) -> None:
@@ -434,6 +492,7 @@ def start_video(
     spawn: Spawn = spawn,
     *,
     confirm_started: bool = False,
+    defer_confirmation: bool = False,
     env_run: simctl.RunFn = simctl.real_run,
 ) -> Interval:
     """Begin recording the screen to `path`; stop() (SIGINT) finalizes the mp4.
@@ -442,66 +501,96 @@ def start_video(
     premature kill would truncate the mp4 (no `moov` atom) and wedge the simulator's recording session.
     `confirm_started`, when set, waits for simctl's own `Recording started` line on stderr, so the
     returned `Interval.true_start` reflects when the first frame was processed rather than when the
-    process was spawned. A confirmation that gives up also triggers the BE-0361 stall capture, which
-    is a bounded, opt-in side effect: a dead video pipeline is evidence about the device, not just
-    about this clip.
+    process was spawned. With `defer_confirmation` the call returns at the spawn and the wait runs
+    off the caller's thread until `Interval.confirm_start()` collects it; its ceiling and the stamp
+    are the same either way (BE-0586). A confirmation that gives up also triggers the BE-0361 stall
+    capture, which is a bounded, opt-in side effect: a dead video pipeline is evidence about the
+    device, not just about this clip.
     """
-    display = simctl.lit_display(udid, env_run)
+    with tracing.timed("evidence.displayLookup"):
+        display = simctl.lit_display(udid, env_run)
     spawned_at = time.monotonic()
     proc: Proc = spawn(record_video_cmd(udid, str(path), display), None)
     if display is not None:
         proc = _FollowingRecorder(udid, path, display, proc, spawned_at, spawn, env_run)
     # Resolved per call, not bound as a parameter default: a default binds at import time and so
     # could never see `BAJUTSU_VIDEO_START_TIMEOUT` (BE-0348).
-    true_start = (
-        proc.await_stderr(_RECORDING_STARTED, _video_start_timeout()) if confirm_started else None
-    )
-    start_confirmed = (true_start is not None) if confirm_started else None
-    if start_confirmed is False:
+    timeout = _video_start_timeout()
+
+    def missed() -> None:
         simctl.forget_displays(udid)
         _logger.warning(
             "recordVideo did not report %r for %s within %ss; %s",
             _RECORDING_STARTED,
             path,
-            _video_start_timeout(),
+            timeout,
             _ANCHOR_UNCORRECTED_MSG,
         )
         # A recording that never reports its first frame says the Simulator's video pipeline is
         # degraded *now*, which is the same stall the runner channel dies of — so capture the state
-        # while it is still there (BE-0361 unit 2). Keyed on the tri-state the `Interval` already
-        # models rather than re-deriving it, and fired here rather than inside the wait because the
-        # udid the capture screenshots is a parameter of this function. Opt-in and bounded; unset,
-        # it does nothing.
+        # while it is still there (BE-0361 unit 2). Fired here rather than inside the wait because
+        # the udid the capture screenshots is a parameter of this function. Opt-in and bounded;
+        # unset, it does nothing.
         stall_diagnostics.capture("video-no-bytes", stall_diagnostics.simulator_probes(udid))
-    return Interval(
+
+    watch = _StartWatch(proc, _RECORDING_STARTED, timeout, missed) if confirm_started else None
+
+    def confirm(iv: Interval) -> None:
+        assert watch is not None
+        with tracing.timed("evidence.videoConfirm"):
+            iv.true_start = watch.result()
+        iv.start_confirmed = iv.true_start is not None
+
+    interval = Interval(
         kind="video",
         path=path,
-        true_start=true_start,
-        start_confirmed=start_confirmed,
         spawned_at=spawned_at,
         _proc=proc,
         _stop_signal=signal.SIGINT,
         _stop_timeout=_VIDEO_FINALIZE_TIMEOUT,
+        _watch=watch,
+        _confirm=None if watch is None else confirm,
     )
+    if not defer_confirmation:
+        interval.confirm_start()
+    return interval
 
 
 def start_device_log(
-    udid: str, path: Path, predicate: str | None = None, spawn: Spawn = spawn, level: str = "info"
+    udid: str,
+    path: Path,
+    predicate: str | None = None,
+    spawn: Spawn = spawn,
+    level: str = "info",
+    *,
+    defer_confirmation: bool = False,
 ) -> Interval:
     """Begin streaming the device log to `path`; stop() (SIGTERM) ends the stream.
 
     Blocks for up to `_LOG_STREAM_START_TIMEOUT` waiting for the stream's first output, so the
-    stop can signal a stream `simctl spawn` will actually forward the signal to.
+    stop can signal a stream `simctl spawn` will actually forward the signal to. With
+    `defer_confirmation` that wait moves to `Interval.confirm_start()`.
     """
     proc = spawn(device_log_cmd(udid, predicate, level), path)
-    return Interval(
+    interval = Interval(
         kind="deviceLog",
         path=path,
         _proc=proc,
         _stop_signal=signal.SIGTERM,
-        _output_wait_before_stop=_log_stream_stop_grace(proc, path),
-        _after_stop=_end_orphaned_log_stream,
+        orphan_path=path,
+        _confirm=_log_stream_confirmation(proc, path),
     )
+    if not defer_confirmation:
+        interval.confirm_start()
+    return interval
+
+
+def _log_stream_confirmation(proc: Proc, path: Path) -> Callable[[Interval], None]:
+    def confirm(interval: Interval) -> None:
+        with tracing.timed("evidence.logFirstOutput"):
+            interval.record_log_start(_log_stream_stop_grace(proc, path))
+
+    return confirm
 
 
 def _log_stream_stop_grace(proc: Proc, path: Path) -> float:
@@ -512,8 +601,9 @@ def _log_stream_stop_grace(proc: Proc, path: Path) -> float:
     try:
         started = proc.await_stdout(_LOG_STREAM_START_TIMEOUT)
     except BaseException:
-        proc.stop(signal.SIGTERM, _STOP_TIMEOUT)
-        _end_orphaned_log_stream(path)
+        proc.signal(signal.SIGTERM)
+        proc.wait(_STOP_TIMEOUT)
+        _end_orphaned_log_streams([path])
         raise
     if started is not None:
         return 0.0
@@ -525,26 +615,29 @@ def _log_stream_stop_grace(proc: Proc, path: Path) -> float:
     return _LOG_STREAM_STOP_GRACE
 
 
-def _end_orphaned_log_stream(path: Path) -> None:
-    """End any guest `log` process still writing `path` after its `simctl spawn` has stopped.
+def _end_orphaned_log_streams(paths: list[Path]) -> None:
+    """End any guest `log` process still writing one of `paths` after its `simctl spawn` stopped.
 
-    The guest holds the capture file itself, so `lsof` names exactly this capture's process, never
+    The guest holds the capture file itself, so `lsof` names exactly these captures' processes, never
     another capture's or another device's. Best-effort: a host without `lsof` only loses the check.
     """
-    if not path.exists():
+    existing = [str(path) for path in paths if path.exists()]
+    if not existing:
         return
-    # `-c /^log$/` keeps a reader of the file (a `tail`, an indexer) out of what gets signalled.
-    argv = ["lsof", "-t", "-a", "-c", "/^log$/", "--", str(path)]
+    # `-c /^log$/` keeps a reader of a file (a `tail`, an indexer) out of what gets signalled.
+    argv = ["lsof", "-t", "-a", "-c", "/^log$/", "--", *existing]
     try:
         found = subprocess.run(
             argv, capture_output=True, text=True, timeout=_LSOF_TIMEOUT, check=False
         ).stdout
     except (OSError, subprocess.TimeoutExpired) as exc:
-        _logger.warning("could not check %s for an orphaned log stream: %s", path, exc)
+        _logger.warning("could not check %s for an orphaned log stream: %s", existing, exc)
         return
     pids = [int(token) for token in found.split() if token.isdigit()]
     for pid in pids:
-        _logger.warning("ending an orphaned log stream (pid %s) still writing %s", pid, path)
+        _logger.warning(
+            "ending an orphaned log stream (pid %s) still writing one of %s", pid, existing
+        )
         _end_process(pid)
 
 
@@ -1045,11 +1138,17 @@ def start_logcat_app_trace(
 
 
 def start_app_trace(
-    udid: str, raw_path: Path, json_path: Path, subsystem: str, spawn: Spawn = spawn
+    udid: str,
+    raw_path: Path,
+    json_path: Path,
+    subsystem: str,
+    spawn: Spawn = spawn,
+    *,
+    defer_confirmation: bool = False,
 ) -> Interval:
     """Stream the app's logs to raw_path; on stop, write the parsed trace to json_path.
 
-    Blocks at the start for the stream's first output, as `start_device_log` does.
+    Waits at the start for the stream's first output, as `start_device_log` does.
     """
     proc = spawn(app_trace_cmd(udid, subsystem), raw_path)
 
@@ -1058,13 +1157,15 @@ def start_app_trace(
         json_path.write_text(json.dumps(parse_app_trace(text), indent=2), encoding="utf-8")
         return json_path
 
-    grace = _log_stream_stop_grace(proc, raw_path)
-    return Interval(
+    interval = Interval(
         kind="appTrace",
         path=raw_path,
         _proc=proc,
         _stop_signal=signal.SIGTERM,
         _transform=transform,
-        _output_wait_before_stop=grace,
-        _after_stop=_end_orphaned_log_stream,
+        orphan_path=raw_path,
+        _confirm=_log_stream_confirmation(proc, raw_path),
     )
+    if not defer_confirmation:
+        interval.confirm_start()
+    return interval

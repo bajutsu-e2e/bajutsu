@@ -424,6 +424,7 @@ def capture(
         elif kind == "screenshot":
             filename = f"{modifier or 'after'}.png"
             name: str | None = None
+            copied_from: str | None = None
             if (
                 modifier == "before"
                 and reuse_before_screenshot is not None
@@ -431,6 +432,7 @@ def capture(
             ):
                 try:
                     name = reuse_screenshot(writer, reuse_before_screenshot.name, prefix, filename)
+                    copied_from = reuse_before_screenshot.name
                 except OSError as exc:
                     # `reuse_before_screenshot` names a file this same writer wrote moments ago
                     # (BE-0407 Unit 1), not a historical manifest entry — unlike `step_view`'s own
@@ -445,7 +447,15 @@ def capture(
                     )
             if name is None:
                 name = write_screenshot(driver, writer, prefix, filename)
-            out.append(Artifact(name, "screenshot", "driver", _depicts(driver.name, modifier)))
+            out.append(
+                Artifact(
+                    name,
+                    "screenshot",
+                    "driver",
+                    _depicts(driver.name, modifier),
+                    copied_from=copied_from,
+                )
+            )
         # actionLog lives in the manifest; video / deviceLog / appTrace are intervals.
     return out
 

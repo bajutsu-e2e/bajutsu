@@ -24,9 +24,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+from bajutsu.common.bounded_process import run_bounded
 from bajutsu.common.capability import command_gate
 from bajutsu.common.capability.command_gate import CommandRefused
 from bajutsu.common.capability.command_policy import SUBJECT_BUILD_FIELD
+from bajutsu.common.config.schema import DEFAULT_BUILD_TIMEOUT_SECONDS
 from bajutsu.common.native_windows import is_native_windows
 
 # The suffixes `cmd` tries for a bare name, in its default order. Windows itself appends only `.exe`.
@@ -74,7 +76,28 @@ def _windows_program(program: str, cwd: Path, search_path: str) -> str:
     return program
 
 
-def build_app(build: str | None, app_path: str | None, *, cwd: Path, force: bool = False) -> None:
+def _argv(build: str, cwd: Path, search_path: str) -> list[str]:
+    windows = is_native_windows()
+    try:
+        # A mis-quoted build string is a clean failure, not a traceback.
+        argv = _split_windows(build) if windows else shlex.split(build)
+    except ValueError as e:
+        raise BuildError(f"build command is not valid shell syntax: {build!r} ({e})") from e
+    if not argv:
+        raise BuildError(f"build command is empty: {build!r}")
+    if windows:
+        argv[0] = _windows_program(argv[0], cwd, search_path)
+    return argv
+
+
+def build_app(
+    build: str | None,
+    app_path: str | None,
+    *,
+    cwd: Path,
+    force: bool = False,
+    timeout: float = DEFAULT_BUILD_TIMEOUT_SECONDS,
+) -> None:
     """Run *build* from *cwd* when *app_path* is set but missing, or whenever *force* is set.
 
     A no-op when there is nothing to build: no `build` command, or — without *force* — no
@@ -91,10 +114,12 @@ def build_app(build: str | None, app_path: str | None, *, cwd: Path, force: bool
         cwd: The working directory the build runs in — a Git checkout root, or the local config
             file's own directory.
         force: Build even when the binary already exists (`run --rebuild`).
+        timeout: The config's `subject.buildTimeout`: seconds after which the build and every
+            process it started are killed.
 
     Raises:
         BuildError: The worker's command policy does not run the build, or the command is
-            unparseable, exited non-zero, or could not be spawned.
+            unparseable, exited non-zero, outran *timeout*, or could not be spawned.
     """
     if not build:
         return
@@ -110,19 +135,19 @@ def build_app(build: str | None, app_path: str | None, *, cwd: Path, force: bool
         sys.stderr.write(f"rebuilding the app: {build}\n")
     else:
         sys.stderr.write(f"app binary missing ({app_path}) — building: {build}\n")
-    windows = is_native_windows()
-    try:
-        # A mis-quoted build string is a clean failure, not a traceback.
-        argv = _split_windows(build) if windows else shlex.split(build)
-    except ValueError as e:
-        raise BuildError(f"build command is not valid shell syntax: {build!r} ({e})") from e
-    if not argv:
-        raise BuildError(f"build command is empty: {build!r}")
     env = _build_env()
-    if windows:
-        argv[0] = _windows_program(argv[0], cwd, env["PATH"])
+    argv = _argv(build, cwd, env["PATH"])
+    code = 0
     try:
-        code = subprocess.run(argv, cwd=cwd, check=False, env=env).returncode
+        run_bounded(argv, cwd=cwd, timeout=timeout, env=env)
+    except subprocess.TimeoutExpired as e:
+        gate.record(SUBJECT_BUILD_FIELD, build, cwd=cwd)
+        raise BuildError(
+            f"build timed out after {timeout:g}s: {build} "
+            f"(raise subject.buildTimeout if it needs longer)"
+        ) from e
+    except subprocess.CalledProcessError as e:
+        code = e.returncode
     except OSError as e:
         raise BuildError(f"build failed: {e}") from e
     gate.record(SUBJECT_BUILD_FIELD, build, exit_code=code, cwd=cwd)

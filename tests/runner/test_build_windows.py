@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -18,14 +17,14 @@ def spawned(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     """Fake native Windows and record the argv the build would spawn."""
     argvs: list[list[str]] = []
 
-    def run(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+    def run(argv: list[str], **_: object) -> str:
         argvs.append(argv)
-        return subprocess.CompletedProcess(argv, 0)
+        return ""
 
     monkeypatch.setattr(build, "is_native_windows", lambda: True)
     # A real Windows host would resolve `cmd` from its own PATH.
     monkeypatch.setenv("PATH", "")
-    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(build, "run_bounded", run)
     return argvs
 
 
