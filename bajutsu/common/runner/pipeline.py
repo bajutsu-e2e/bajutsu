@@ -40,6 +40,7 @@ from bajutsu.common.capability import capability_preflight
 from bajutsu.common.capability.capability_preflight import steps_for_target
 from bajutsu.common.capability.command_policy import COMMAND_EXECUTIONS_KEY
 from bajutsu.common.capability.route_tokens import HOOKS_KEY
+from bajutsu.common.capability.secret_scope import UNBOUND_SECRETS_KEY
 from bajutsu.common.capability.settings_support import check_settings
 from bajutsu.common.capability.version_floors import (
     Axis,
@@ -204,8 +205,16 @@ STALLED_VIDEO_NOTE = (
 )
 
 
+# BE-0586: the log twin of the note above, for a stream that wrote nothing before its start gave up.
+_MISSED_LOG_NOTE = (
+    "the {kind} log stream wrote nothing when it started; its log may miss the opening lines"
+)
+
+
 def _stall_notes(lz: Lease) -> list[str]:
-    return [STALLED_VIDEO_NOTE] if lz.video_start_stalled() else []
+    notes = [STALLED_VIDEO_NOTE] if lz.video_start_stalled() else []
+    notes += [_MISSED_LOG_NOTE.format(kind=kind) for kind in lz.missed_log_starts()]
+    return notes
 
 
 def _with_stall_notes(result: RunResult, lz: Lease) -> RunResult:
@@ -300,6 +309,26 @@ def _write_stream_events(
     name = f"{sid}/events.json"
     writer.write_stream_events(name, {k: v.to_json() for k, v in saved.items()})
     return Artifact(name, "events", "step")
+
+
+def _record_stream_events(
+    result: RunResult,
+    saved: Mapping[str, SavedStream],
+    writer: RunArtifactWriter | None,
+    sid: str,
+    scenario_name: str,
+) -> None:
+    """Write stream events, warning and recording a skipped capture when the write fails."""
+    try:
+        events_art = _write_stream_events(saved, writer, sid)
+    except (OSError, TypeError) as exc:
+        _logger.warning("scenario %s: writing stream events failed (%s)", scenario_name, exc)
+        result.skipped_captures.append(
+            SkippedCapture(kind="events", reason=f"writing events.json failed: {exc}")
+        )
+        return
+    if events_art is not None:
+        result.artifacts.append(events_art)
 
 
 def _started_monotonic(entry: tuple[NetworkExchange, float]) -> float:
@@ -2231,6 +2260,11 @@ class _ScenarioRunner:
                         s, lz, others, handler, writer, sid, primary_ctx, primary_target
                     ),
                     derived_secrets=derived,
+                    # The host stopped answering, which is not this scenario's doing: later ones fail
+                    # at once instead of each spending a deadline on it (BE-0374).
+                    on_device_timeout=lambda: self.run_crash_budget.mark_given_up(
+                        "a device command timed out during an earlier scenario"
+                    ),
                     chain=self._chain_emitter(sid),
                 )
             result.sid = sid  # the evidence-dir slug, so the matrix links to the real dir (BE-0076)
@@ -2277,9 +2311,7 @@ class _ScenarioRunner:
                 multi=multi,
                 step_exchanges=step_exchanges.snapshot_timed(),
             )
-            events_art = _write_stream_events(step_exchanges.streams.snapshot(), writer, sid)
-            if events_art is not None:
-                result.artifacts.append(events_art)
+            _record_stream_events(result, step_exchanges.streams.snapshot(), writer, sid, s.name)
             # Only a scenario that reached a lease went without them; one the preflight refused
             # ignored nothing.
             result.ignored_settings = self._ignored_settings(s, actuator)
@@ -2422,13 +2454,22 @@ def _record_target_evidence(
             continue
         provider = target_lz.collector_provider if timed else "step"
         timed, pending = sorted([*timed, *pending], key=_started_monotonic), []
-        art = _write_network(
-            timed,
-            writer,
-            f"{sid}/{name}" if multi else sid,
-            wall_offset_s=result.wall_offset_s,
-            provider=provider,
-        )
+        try:
+            art = _write_network(
+                timed,
+                writer,
+                f"{sid}/{name}" if multi else sid,
+                wall_offset_s=result.wall_offset_s,
+                provider=provider,
+            )
+        except (OSError, TypeError) as exc:
+            _logger.warning(
+                "scenario %s: writing network.json for target %s failed (%s)", sid, name, exc
+            )
+            result.skipped_captures.append(
+                SkippedCapture(kind="network", reason=f"writing network.json failed: {exc}")
+            )
+            continue
         # The guard above leaves at least one entry, and `_write_network` skips only an empty list.
         assert art is not None
         result.artifacts.append(art)
@@ -3067,6 +3108,7 @@ def run_and_report(
     config_source: dict[str, str] | None = None,
     identity: RunIdentity | None = None,
     command_executions: list[dict[str, Any]] | None = None,
+    unbound_secrets: list[dict[str, str]] | None = None,
     label: str | None = None,
     golden_context: GoldenContext | None = None,
     lease_udid_spec: str = "booted",
@@ -3166,6 +3208,7 @@ def run_and_report(
         config_source=config_source,
         identity=identity,
         command_executions=command_executions,
+        unbound_secrets=unbound_secrets,
         target=eff.target,
         label=label,
         request_headers=request_header_records(_effs_of(targets).values() or [eff], scenarios),
@@ -3196,6 +3239,7 @@ def run_matrix_and_report(
     config_source: dict[str, str] | None = None,
     identity: RunIdentity | None = None,
     command_executions: list[dict[str, Any]] | None = None,
+    unbound_secrets: list[dict[str, str]] | None = None,
     label: str | None = None,
     cancelled: CancelSource = not_cancelled,
     worker_failures: Mapping[int, str] | None = None,
@@ -3290,6 +3334,7 @@ def run_matrix_and_report(
         config_source=config_source,
         identity=identity,
         command_executions=command_executions,
+        unbound_secrets=unbound_secrets,
         target=eff.target,
         label=label,
         request_headers=request_header_records([eff], scenarios),
@@ -3319,6 +3364,7 @@ def report_run_matrix(
     config_source: dict[str, str] | None = None,
     identity: RunIdentity | None = None,
     command_executions: list[dict[str, Any]] | None = None,
+    unbound_secrets: list[dict[str, str]] | None = None,
     label: str | None = None,
     worker_failures: Mapping[int, str] | None = None,
     hooks: HookSession | None = None,
@@ -3369,6 +3415,7 @@ def report_run_matrix(
         config_source=config_source,
         identity=identity,
         command_executions=command_executions,
+        unbound_secrets=unbound_secrets,
         target=eff.target,
         label=label,
         request_headers=request_header_records([eff, *(target_effs or {}).values()], scenarios),
@@ -3468,6 +3515,7 @@ def _assemble_report(
     config_source: dict[str, str] | None = None,
     identity: RunIdentity | None = None,
     command_executions: list[dict[str, Any]] | None = None,
+    unbound_secrets: list[dict[str, str]] | None = None,
     target: str | None = None,
     label: str | None = None,
     plan_order: Sequence[int] | None = None,
@@ -3539,6 +3587,10 @@ def _assemble_report(
     # stays answerable. Copied, since the gate keeps the list it may still append to.
     if command_executions:
         provenance[COMMAND_EXECUTIONS_KEY] = [dict(entry) for entry in command_executions]
+    # The declared secret names the worker's policy left unbound, with the config source (names only,
+    # never values), so a reader of the stored run can tell "refused" from "never declared".
+    if unbound_secrets:
+        provenance[UNBOUND_SECRETS_KEY] = [dict(entry) for entry in unbound_secrets]
     # What each hook phase did, with the run-dir-relative path of its masked log (BE-0491), so the
     # report renders the phases as their own blocks and an offline re-render can too.
     if hook_records:

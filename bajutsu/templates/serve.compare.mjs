@@ -120,4 +120,20 @@ function heldNote(slugs){
   return slugs.length?`\n\nAlso in ${slugs.length===1?'collection':'collections'} ${slugs.join(', ')}, where the evidence will show as missing.`:'';
 }
 
-export {compareRuns, filterRuns, filterCollections, heldNote, runTime, scenarioDir, sharedScenarios};
+// Whether a purge of this listing entry is refused (BE-0594): its own hold, or a protected collection.
+const isHeld=e=>!!(e&&(e.hold||(e.protectedBy||[]).length));
+// One line per hold on an entry, naming who keeps it and why; none for an unheld one.
+function holdLines(e){
+  if(!isHeld(e))return [];
+  const by=h=>h.by?` (by ${h.by})`:'';
+  return [...(e.hold?[`Held: ${e.hold.reason||'no reason recorded'}${by(e.hold)}`]:[]),
+    ...(e.protectedBy||[]).map(p=>`Protected by collection ${p.slug}: ${p.reason||'no reason recorded'}${by(p)}`)];
+}
+// The delete confirmation's extra line when some of the runs being moved are held, or ''.
+function holdNote(held,total){
+  if(!held)return '';
+  const which=total===1?'This run is held':`${held} of them ${held===1?'is':'are'} held`;
+  return `\n\n${which}, so ${held===1?'it stays':'they stay'} in the Trash until released.`;
+}
+
+export {isHeld, holdLines, holdNote, compareRuns, filterRuns, filterCollections, heldNote, runTime, scenarioDir, sharedScenarios};

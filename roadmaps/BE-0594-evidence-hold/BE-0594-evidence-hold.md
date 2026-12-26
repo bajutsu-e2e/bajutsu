@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0594](BE-0594-evidence-hold.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0594%22) |
-| Implementing PR | [#3146](https://github.com/bajutsu-e2e/bajutsu/pull/3146) |
+| Implementing PR | [#3146](https://github.com/bajutsu-e2e/bajutsu/pull/3146), [#3273](https://github.com/bajutsu-e2e/bajutsu/pull/3273) |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 
@@ -234,8 +234,8 @@ Two paths could otherwise place or bypass a hold:
 
 - [x] Unit 1: the hold storage, its routes, audit, and `oplog`
 - [x] Unit 2: `run_holds` and the sweep, purge, and bulk paths that honour it
-- [ ] Unit 3: collection protection, its routes, and the refused edits
-- [ ] Unit 4: Web UI for holds, Trash, and protected collections
+- [x] Unit 3: collection protection, its routes, and the refused edits
+- [x] Unit 4: Web UI for holds, Trash, and protected collections
 - [x] Unit 5: `.hold` left out of the archives and refused in run bundle uploads
 
 Log:
@@ -247,6 +247,12 @@ Log:
   `/runs/<id>/`, as the local store refuses `.trash/`. And a run held before it had a row, such as
   one `bajutsu run` wrote outside the server, has its `.hold` moved onto the row that indexing or
   job completion writes later, so the hold keeps one home and the DB-backed history lists it.
+- 2026-12-21 — Units 3 and 4 landed in [#3273](https://github.com/bajutsu-e2e/bajutsu/pull/3273): collection protection, its routes and refused edits, and the
+  Web UI. Additions beyond the design. Listings name protections in a `protectedBy` field beside
+  `hold`, so **Release** on a run only ever offers the run's own hold. `GET /api/runs/{id}/hold`
+  reads one run older than the listing's window, and each collection member carries its `hold`.
+  Collection edits now read and save under one lock or transaction, so a concurrent edit cannot drop
+  a protection. A purge also refuses to proceed past a collection file the system fails to read.
 
 ## References
 

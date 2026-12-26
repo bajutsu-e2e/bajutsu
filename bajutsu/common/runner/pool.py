@@ -43,6 +43,7 @@ from bajutsu.common.platform_lifecycle import (
     device_relauncher,
     environment_for,
 )
+from bajutsu.common.platform_lifecycle.prestart import Prestart
 from bajutsu.common.report import git_revision, run_provenance
 from bajutsu.common.run_identity.stamp import RunIdentity
 from bajutsu.common.runner.launch import await_ready, launch_driver
@@ -362,6 +363,8 @@ def device_pool(  # noqa: C901, PLR0915
         # read back by the crash retry on the `Lease`. Local to the lease like every other per-lease
         # resource here, so a `workers > 1` run never reads one scenario's stall on another's retry.
         video_start_stalled = False
+        # The log streams that wrote nothing when they started (BE-0586), for the result to disclose.
+        missed_log_starts: set[str] = set()
 
         def note_video_start_stall() -> None:
             nonlocal video_start_stalled
@@ -463,11 +466,27 @@ def device_pool(  # noqa: C901, PLR0915
             if zorder is not None:
                 extra_env["BAJUTSU_ZORDER_PORT"] = str(zorder[0])
                 extra_env["BAJUTSU_ZORDER_TOKEN"] = zorder[1]
+            # Resolved before any prestart is requested, so a scenario it rejects leaves no request
+            # behind on a warm environment.
+            preconditions = resolve_preconditions(eff, scenario.preconditions)
+            prestart_kinds = tuple(
+                kind
+                for kind in requested_intervals(scenario, eff.capture)
+                if kind in eff.prestart and kind not in skipped
+            )
+            if prestart_kinds:
+                staging = RunArtifactWriter(
+                    run_dir, Redactor(eff.redact.extended_by(scenario.redact), values=secret_values)
+                ).reserve("_prestart_tmp")
+                staging.mkdir(parents=True, exist_ok=True)
+                lease_env.request_prestart(
+                    Prestart(staging, prestart_kinds, log_predicate, log_level)
+                )
             driver, readiness = launch_driver(
                 udid,
                 eff,
                 actuator,
-                resolve_preconditions(eff, scenario.preconditions),
+                preconditions,
                 env_run,
                 extra_env,
                 record_video_dir,
@@ -534,6 +553,7 @@ def device_pool(  # noqa: C901, PLR0915
                     fixtures=fixture_digests([scenario]),
                 ),
                 on_video_start_stall=note_video_start_stall,
+                on_log_start_miss=missed_log_starts.add,
             )
             # A driver-observed platform hooks its collector to the live page now (and fulfils this
             # scenario's mocks); a fresh context per lease scopes its traffic, mirroring the device's
@@ -689,6 +709,7 @@ def device_pool(  # noqa: C901, PLR0915
                         ),
                         # The device's one stall flag, which the member lease also forwards.
                         on_video_start_stall=note_video_start_stall,
+                        on_log_start_miss=missed_log_starts.add,
                     )
                     member_gaps = set(requested_intervals(member, member_eff.capture)) - disclosed
                     disclosed.update(member_gaps)
@@ -722,6 +743,7 @@ def device_pool(  # noqa: C901, PLR0915
                         # recorded gap of BE-0447.
                         request_device_replacement=lease_env.request_device_replacement,
                         video_start_stalled=lambda: video_start_stalled,
+                        missed_log_starts=lambda: sorted(missed_log_starts),
                         crash_artifacts=lambda: crash_evidence(),  # noqa: PLW0108
                         install=install,
                     )
@@ -750,6 +772,7 @@ def device_pool(  # noqa: C901, PLR0915
                 # this pool holds onto the device it created (BE-0354).
                 request_device_replacement=lease_env.request_device_replacement,
                 video_start_stalled=lambda: video_start_stalled,
+                missed_log_starts=lambda: sorted(missed_log_starts),
                 # Read after release, like the two above, but out of this lease's own copy rather than
                 # off the shared environment — `release()` moved it there (BE-0421).
                 # The lambda is load-bearing: `crash_evidence` is rebound by `release()`, so binding

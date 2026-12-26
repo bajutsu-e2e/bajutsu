@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
 import tempfile
 import time
 from pathlib import Path
+
+from bajutsu.common.native_windows import is_native_windows
 
 # Cadence and read size for that stderr wait. Both are host-local reads on an unlinked temp file, so
 # the poll is effectively free and the cadence is set by how precisely `true_start` should be
@@ -35,7 +38,9 @@ class _SubprocessProc:
             raise
 
     def await_stderr(self, needle: str, timeout: float) -> float | None:
-        """Wait for `needle` on the child's stderr; the instant it appeared, or None on timeout.
+        """Wait for `needle` on the child's stderr; the instant it appeared, or None.
+
+        None on timeout, and as soon as the child has exited without writing it.
 
         Reads with `os.pread` so the child's own write offset is never disturbed, and carries one
         needle-width tail between reads so a match straddling two reads is still seen. A condition
@@ -47,6 +52,8 @@ class _SubprocessProc:
         offset = 0
         tail = b""
         while True:
+            # Sampled before the read, so a line written just before an exit is still seen.
+            exited = self._proc.poll() is not None
             chunk = os.pread(self._err.fileno(), _STDERR_READ_SIZE, offset)
             if chunk:
                 offset += len(chunk)
@@ -54,6 +61,8 @@ class _SubprocessProc:
                 if target in window:
                     return time.monotonic()
                 tail = window[1 - len(target) :] if len(target) > 1 else b""
+            elif exited:
+                return None
             if time.monotonic() >= deadline:
                 return None
             time.sleep(_STDERR_POLL)
@@ -76,8 +85,15 @@ class _SubprocessProc:
                 return None
             time.sleep(_STDERR_POLL)
 
-    def stop(self, sig: int, timeout: float) -> None:
-        self._proc.send_signal(sig)
+    def signal(self, sig: int) -> None:
+        if is_native_windows() and sig != signal.SIGTERM:
+            # Windows delivers no SIGINT to a child. Ending the local `adb shell` is enough here:
+            # the device-side `screenrecord` is interrupted over adb before its file is pulled.
+            self._proc.terminate()
+        else:
+            self._proc.send_signal(sig)
+
+    def wait(self, timeout: float) -> None:
         try:
             self._proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:

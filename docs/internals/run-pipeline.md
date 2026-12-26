@@ -49,6 +49,7 @@ flowchart TD
 - Every refusal here exits 2 before the run touches a device.
 - Expansion replaces `use` and data rows ([`expand.py`](../../bajutsu/common/scenario/expand.py)). After it, the loop sees no component references.
 - The runner builds a missing app binary from `subject.build`. The worker's command policy ([`command_policy.py`](../../bajutsu/common/capability/command_policy.py)) decides whether the command may run.
+- Host-side XCUITest runner builds stop after one hour. These are `driver.runner.build`, the signed device runner build, and the bundled runner rebuild. Signing-identity reads stop after one minute. A hung `xcodebuild` or an unanswerable Keychain prompt fails the run. The error names the command and the limit. The `subject.build` command is not bounded.
 - Device providers ([`device_provider/`](../../bajutsu/common/runner/device_provider/)) resolve where devices come from.
   The kinds are `local`, `appium`, `leased`, and `devicefarm-host`.
 - A provider decides where and never a step.
@@ -114,6 +115,12 @@ The rules:
 - **The `expect` phase retries once.** Suppose `expect` does not pass and the alert guard is on.
   Then one recovery pass clears a blocking prompt.
   The runner then re-evaluates `expect` once.
+- **Device fault.** A `DeviceError` ([`device_error.py`](../../bajutsu/common/devices/errors/device_error.py)) during a step or `expect` fails that scenario.
+  The reason carries `device fault:`. Earlier steps keep their results, `cleanup` runs, and the next scenario starts.
+  After a `DeviceTimeout`, the device service has stopped answering. Later scenarios fail at once without a lease.
+  A `DeviceError` while leasing a device ends the run with exit 2 and no report.
+  A forced-erase retry differs. A refused lease falls back to a plain respawn.
+  A lease that times out fails that scenario and every later one.
 - **Cancel.** A cancel request raises `RunCancelled` ([`cancellation.py`](../../bajutsu/common/cancellation.py)) at a step boundary or inside a poll.
   The scenario ends with `failure: "cancelled"`.
 - **`--step` gate.** A scenario driven by hand under `--step`
@@ -160,7 +167,7 @@ A selector error, a refused action, or an assertion that did not pass is never r
 | Field | Meaning |
 |---|---|
 | `scenario`, `ok` | Name and verdict. `ok` is true when `failure` is `None`. |
-| `failure` | First error reason, or `None`. Prefixes: `setup:`, `expect:`, `unsupported:`, `control channel:`. `cancelled` for a cancel. |
+| `failure` | First error reason, or `None`. Prefixes: `setup:`, `expect:`, `unsupported:`, `control channel:`. `cancelled` for a cancel. A device fault carries `device fault:`, which leads outside a step and follows `step N (kind):` inside one. |
 | `steps`, `before_outcomes`, `after_outcomes` | `StepOutcome` lists for the scenario steps, `setup`, and `cleanup`. |
 | `expect_results` | `AssertionResult` list from the scenario-level `expect`. |
 | `after_verdict` | `success` or `failure`, the verdict `cleanup` dispatched on. Empty with no `cleanup`. |
