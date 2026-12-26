@@ -290,12 +290,25 @@ jobs:
       - name: QUERY_JS id attributes (Playwright)
         run: uv run --no-sync pytest tests/test_dom_id_attributes_web.py -m web -n0
 
+      # Selector ambiguity (two visible matches fail at once) and the serve UI's key pages are only
+      # observable in a real browser; same `-m web -n0` reasoning as the steps above.
+      - name: Selectors, report webcam and API-key pages (Playwright)
+        run: |
+          uv run --no-sync pytest tests/test_css_selector_web.py tests/test_tag_selector_web.py \
+            tests/report/test_report_webcam.py tests/serve/test_account_keys_web.py \
+            tests/serve/test_orgs_api_keys_web.py -m web -n0
+
       # The full-page capture (BE-0536): the relayout / lazy-load / placement fixture that decides
       # which browser kinds keep `fullPageScreenshot`, and the page reads the verdict is built from.
       # Only a real engine can answer either; same `-m web -n0` reasoning as above. Chromium and WebKit
       # are the measured engines the kind table lists; Firefox joins once it has been measured.
       - name: full-page capture (Playwright)
         run: uv run --no-sync pytest tests/test_full_page_web.py -m web -n0
+
+      # Playwright keeps a removed iframe in `child_frames`, which only the real client shows; same
+      # `-m web -n0` reasoning as above.
+      - name: removed iframe (Playwright)
+        run: uv run --no-sync pytest tests/test_removed_iframe_web.py -m web -n0
 
       # Scoped request headers (BE-0565, BE-0568): the CDP `Fetch` handler on Chromium and the
       # WebDriver BiDi handler on Firefox only mean something against a browser that really pauses

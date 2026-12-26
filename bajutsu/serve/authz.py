@@ -634,6 +634,9 @@ def required_role(method: str, path: str) -> str | None:
     # Evidence collections (BE-0574): anyone reads, an editor writes. Ahead of the POST-only guard
     # below, which would let a PATCH or DELETE through ungated.
     if path == "/api/collections" or path.startswith("/api/collections/"):
+        # Releasing a protection re-enables an irreversible removal, so it is an admin's (BE-0594).
+        if method == "DELETE" and _is_protection_path(path):
+            return "admin"
         return None if method == "GET" else "editor"
     # Run lifecycle (BE-0239): soft-delete (DELETE /api/runs/{id} or /api/crawl/runs/{id}), restore
     # (POST .../restore), and bulk-delete (POST /api/runs/bulk-delete) are editor actions, like
@@ -676,6 +679,12 @@ def _is_hold_path(path: str) -> bool:
     """Whether *path* is ``/api/runs/{id}/hold`` or ``/api/crawl/runs/{id}/hold``."""
     segs = path.split("/")
     return segs[-1] == "hold" and segs[:-2] in (["", "api", "runs"], ["", "api", "crawl", "runs"])
+
+
+def _is_protection_path(path: str) -> bool:
+    """Whether *path* is ``/api/collections/{slug}/protection``."""
+    segs = path.split("/")
+    return len(segs) == 5 and segs[-1] == "protection"
 
 
 def role_allows(role: str, required: str) -> bool:

@@ -48,6 +48,10 @@ Steps outside `make check`:
 | `make roadmap-find`, `make roadmap-status` | Find roadmap items ([`proposals.py`](../../.bagu/lib/proposals.py) `find`) |
 | `make repo-map` | Index of docs pages and code modules ([`repo_map.py`](../../scripts/repo_map.py)) |
 
+## Marker-gated tests need a lane
+
+The default gate deselects some markers (see [Tests](../internals/architecture.md#tests)). A file carrying one runs where a workflow or Makefile names it, and nowhere else. [`tests/test_marker_lanes.py`](../../tests/test_marker_lanes.py) fails when no lane names such a file. Add the file to the matching lane. Or add it to that test's `MANUAL_ONLY` list with the reason it stays manual.
+
 ## Never push red
 
 - The tracked [`.githooks/pre-push`](../../.githooks/pre-push) script runs `make check` and refuses the push on an error.

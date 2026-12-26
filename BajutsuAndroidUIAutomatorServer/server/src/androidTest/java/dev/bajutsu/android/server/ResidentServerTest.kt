@@ -20,7 +20,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
-import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -136,13 +135,14 @@ class ResidentServerTest {
      */
     private fun handle(client: Socket, device: UiDevice, readMark: ReadMark) {
         // A stalled client (slow or incomplete request) must not block the single-threaded accept
-        // loop: without a read timeout, readLine() would wait forever and wedge the whole server.
+        // loop: without a read timeout, a read would wait forever and wedge the whole server.
         // With the connection now reused, the same timeout doubles as the idle ceiling on it.
         client.soTimeout = SO_TIMEOUT_MS
         // A reply is small and the host blocks on it, so Nagle's delay buys nothing and can cost a
         // round trip's worth of latency on exactly the exchanges this unit is shortening.
         client.tcpNoDelay = true
-        val reader = client.getInputStream().bufferedReader(StandardCharsets.UTF_8)
+        // One buffered stream for the whole connection; see `RequestReader`.
+        val input = client.getInputStream().buffered()
         val out = client.getOutputStream()
         while (true) {
             // Two different silences, told apart because only one is ordinary. `soTimeout` governs
@@ -152,7 +152,7 @@ class ResidentServerTest {
             // went quiet, the ordinary end of a reused connection.
             val started = Started()
             val request = try {
-                readRequest(reader, started) ?: return
+                RequestReader.next(input, started) { Log.w(TAG, it) } ?: return
             } catch (e: SocketTimeoutException) {
                 if (started.value) {
                     Log.w(TAG, "connection went quiet mid-request; nothing was served", e)
@@ -213,70 +213,6 @@ class ResidentServerTest {
             }
             out.flush()
         }
-    }
-
-    /** Whether a request line has been read yet, so the caller can tell an idle peer from a fault. */
-    private class Started {
-        var value = false
-    }
-
-    /**
-     * One parsed request: its method, the target (path plus any query), the `Authorization` value if
-     * it sent one, and the body, empty when there is none.
-     */
-    private class Request(
-        val method: String,
-        val target: String,
-        val authorization: String?,
-        val body: String,
-    )
-
-    /**
-     * The next request; null at end of input, an empty target if the request line does not parse.
-     *
-     * Always consumes the whole body, which became load-bearing once the connection is reused: bytes
-     * left unread would be parsed as the *next* request on it, so a desynchronized connection would
-     * answer wrong rather than fail. Only `/type` and `/keys` read what it holds. Nothing here logs the body or
-     * its length, because a typed value may be a secret.
-     */
-    private fun readRequest(reader: BufferedReader, started: Started): Request? {
-        val requestLine = reader.readLine() ?: return null
-        started.value = true
-        val words = requestLine.split(' ')
-        val target = words.getOrNull(1) ?: return Request("", "", null, "")
-        // Drain the remaining request headers so the client sees a clean, complete exchange.
-        var contentLength = 0
-        var authorization: String? = null
-        while (true) {
-            val line = reader.readLine() ?: break
-            if (line.isEmpty()) break
-            if (line.startsWith(CONTENT_LENGTH_HEADER, ignoreCase = true)) {
-                contentLength = line.substringAfter(':').trim().toIntOrNull() ?: 0
-            } else if (line.startsWith(AUTHORIZATION_HEADER, ignoreCase = true)) {
-                authorization = line.substringAfter(':').trim()
-            }
-        }
-        // The body is read before the request can be authenticated, since the signature covers it,
-        // so its size is bounded here: an unbounded one would let any client exhaust the heap.
-        if (contentLength > MAX_BODY_BYTES) {
-            Log.w(TAG, "request body over $MAX_BODY_BYTES bytes; ending the connection")
-            return Request("", "", null, "")
-        }
-        val body = StringBuilder()
-        var left = contentLength
-        val buffer = CharArray(DRAIN_CHUNK)
-        while (left > 0) {
-            val read = reader.read(buffer, 0, minOf(left, buffer.size))
-            // A peer gone mid-body: nothing was served, and a partial text must not reach `/type`.
-            if (read < 0) {
-                Log.w(TAG, "connection ended mid-body; nothing was served")
-                return null
-            }
-            val chunk = String(buffer, 0, read)
-            body.append(chunk)
-            left -= chunk.toByteArray(StandardCharsets.UTF_8).size
-        }
-        return Request(words[0], target, authorization, body.toString())
     }
 
     /** One query parameter's decoded value, or null when the target does not carry it. */
@@ -440,8 +376,8 @@ class ResidentServerTest {
         val x = bounds.centerX()
         val y = bounds.centerY()
         // Each injector's boolean return is the only signal that the touch actually reached the
-        // screen — `UiDevice.click` / `.swipe` and `UiAutomation.injectInputEvent` (via
-        // [injectDoubleTap]) all report `false` when the platform rejects the event. Answering
+        // screen — `UiDevice.click` and `UiAutomation.injectInputEvent` (via [injectLongPress] and
+        // [injectDoubleTap]) both report `false` when the platform rejects the event. Answering
         // `200 OK` regardless would hand the host a *confirmed* landing: the publish header and the
         // tree below would be trusted for a gesture that may have stopped partway. A non-200 (see
         // [INJECT_FAILED_STATUS]) instead tells the host the gesture was refused, so it fails the
@@ -450,11 +386,8 @@ class ResidentServerTest {
         val landed = when (kind) {
             "tap" -> device.click(x, y)
             "longPress" -> {
-                // `UiDevice` has no press-and-hold, so a zero-length swipe over the requested duration
-                // is the press: the same shape the host's `input swipe x y x y <ms>` takes, minus the
-                // process startup. Steps pace the drag, so one step per ~10ms holds the contact down.
                 val ms = paramOf(target, "durationMs")?.toIntOrNull() ?: DEFAULT_LONG_PRESS_MS
-                device.swipe(x, y, x, y, (ms / SWIPE_STEP_MS).coerceAtLeast(1))
+                injectLongPress(x, y, ms.toLong())
             }
             "doubleTap" -> injectDoubleTap(x, y)
             else -> return respond(out, BAD_REQUEST, TEXT, "unknown kind $kind\n".bytes())
@@ -1145,33 +1078,45 @@ class ResidentServerTest {
     }
 
     /**
-     * The freshly read node holding input focus, once it is editable; at the deadline, whatever holds
-     * focus by then, for the caller to refuse by name.
+     * The freshly read node holding input focus, once [InputFocus.holdsTextEntry] accepts it; at the
+     * deadline, a non-editable holder for the caller to refuse by name, or null.
      *
-     * Waiting for an editable node rather than any node: a tap's focus arrives after the tap, so until
-     * then the node holding focus can be the one from before it, which is not the field being typed in.
+     * Waiting for such a node rather than any node: a tap's focus arrives after the tap, so until then
+     * the cache can still name the node from before it, which is often the previous text field. That
+     * field is editable too, so only its focus state tells the two apart, and it is never returned:
+     * `/type` would overwrite it, since `ACTION_SET_TEXT` needs no focus.
      */
     private fun awaitInputFocus(): AccessibilityNodeInfo? {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val deadline = SystemClock.uptimeMillis() + FOCUS_BUDGET_MS
         while (true) {
             val node = automation.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            node?.refresh()
-            if (node?.isEditable == true) return node
+            if (node != null && node.refresh() &&
+                InputFocus.holdsTextEntry(node.isEditable, node.isFocused)
+            ) {
+                return node
+            }
             focusInTopApplicationWindow(automation)?.let { return it }
             if (SystemClock.uptimeMillis() >= deadline) {
                 val windows = automation.windows.joinToString {
                     "${it.root?.packageName}(type=${it.type} active=${it.isActive} focused=${it.isFocused})"
                 }
-                Log.w(TAG, "no editable node held input focus; windows, front to back: $windows")
-                return node
+                val named = node?.let {
+                    "${it.className} in ${it.packageName} (editable=${it.isEditable} focused=${it.isFocused})"
+                } ?: "nothing"
+                Log.w(
+                    TAG,
+                    "no focused editable node held input focus; the cache named $named; " +
+                        "windows, front to back: $windows",
+                )
+                return node?.takeUnless { it.isEditable }
             }
             SystemClock.sleep(FOCUS_POLL_MS)
         }
     }
 
     /**
-     * The editable node holding input focus in the frontmost application window.
+     * The editable, focused node in the frontmost application window.
      *
      * `UiAutomation.findFocus` searches the *active* window, and while the soft keyboard comes up that
      * can be the keyboard's own: CI saw a `FrameLayout` in `com.google.android.inputmethod.latin`
@@ -1185,8 +1130,7 @@ class ResidentServerTest {
         } ?: return null
         val root = window.root ?: return null
         root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { node ->
-            node.refresh()
-            if (node.isEditable) return node
+            if (node.refresh() && InputFocus.holdsTextEntry(node.isEditable, node.isFocused)) return node
         }
         return focusedEditableIn(root)
     }
@@ -1207,7 +1151,7 @@ class ResidentServerTest {
             val node = pending.removeFirst()
             visited++
             if (!node.refresh()) continue
-            if (node.isEditable && node.isFocused) return node
+            if (InputFocus.holdsTextEntry(node.isEditable, node.isFocused)) return node
             for (i in 0 until node.childCount) node.getChild(i)?.let(pending::addLast)
         }
         return null
@@ -1319,6 +1263,19 @@ class ResidentServerTest {
         SystemClock.sleep(TAP_HOLD_MS + INTER_TAP_MS)
         val secondOk = injectTap(automation, first + TAP_HOLD_MS + INTER_TAP_MS, x, y)
         return firstOk && secondOk
+    }
+
+    /** A contact held at `x`,`y` for `durationMs`, as long as the host's `input swipe x y x y <ms>`. */
+    private fun injectLongPress(x: Int, y: Int, durationMs: Long): Boolean {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        return PressAndHold.inject(durationMs, SystemClock::uptimeMillis, SystemClock::sleep) { phase, down, at ->
+            val action = when (phase) {
+                PressAndHold.Phase.DOWN -> MotionEvent.ACTION_DOWN
+                PressAndHold.Phase.UP -> MotionEvent.ACTION_UP
+                PressAndHold.Phase.CANCEL -> MotionEvent.ACTION_CANCEL
+            }
+            inject(automation, action, down, at, x, y)
+        }
     }
 
     /** One down/up contact at `x`,`y`, stamped from `downTime` and held for [TAP_HOLD_MS]. */
@@ -2171,14 +2128,6 @@ class ResidentServerTest {
             AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST or
                 AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE
 
-        // Read so a body can be taken off a reused connection; see `readRequest`.
-        const val CONTENT_LENGTH_HEADER = "content-length:"
-        const val AUTHORIZATION_HEADER = "authorization:"
-
-        // Far above any text a scenario types, which is the only body a request carries.
-        const val MAX_BODY_BYTES = 1 shl 20
-        const val DRAIN_CHUNK = 4096
-
         const val TEXT = "text/plain; charset=utf-8"
         const val BAD_REQUEST = "400 Bad Request"
 
@@ -2188,10 +2137,10 @@ class ResidentServerTest {
         // XCUITest channel does for its own stale handles (BE-0289).
         const val STALE_STATUS = "409 Conflict"
 
-        // The platform rejected the injection (`UiDevice.click` / `.swipe` /
+        // The platform rejected the injection (`UiDevice.click` /
         // `UiAutomation.injectInputEvent` returned false). That is not proof nothing landed: a double
-        // tap's second tap can be refused after the first landed, a tap can lose its UP, a swipe can
-        // fail partway, and an injection timeout can still dispatch afterwards. The host's
+        // tap's second tap can be refused after the first landed, a tap or long press can lose its
+        // UP, and an injection timeout can still dispatch afterwards. The host's
         // `adb_resident.act` raises `AdbGestureRejected` for it and does not re-inject by coordinate.
         const val INJECT_FAILED_STATUS = "500 Internal Server Error"
 
@@ -2281,9 +2230,6 @@ class ResidentServerTest {
         // 300ms one-row animation, so a step still in flight shows before the reply goes out.
         const val PICKER_LANDING_HOLD_MS = 400L
 
-        // `UiDevice.swipe` paces a drag in steps of about this long, so a press-and-hold's duration is
-        // requested as a step count.
-        const val SWIPE_STEP_MS = 10
         const val DEFAULT_LONG_PRESS_MS = 700
 
         // The double tap's two intervals, both comfortably inside the platform's 300ms window and

@@ -44,7 +44,7 @@ class RunCrashRecoveryBudget:
     `given_up_cause()`/`mark_given_up()` track the stronger signal a caller needs before refusing
     every later scenario a first attempt: recovery has actually been abandoned for this run, either
     because a scenario's own crash-retry loop ended in failure *because* this budget, specifically,
-    was the binding constraint, or because a device preparation timed out (BE-0374). Only that — not
+    was the binding constraint, or because a device command timed out (BE-0374). Only that — not
     mere exhaustion — is real evidence the device itself is not going to recover.
 
     The latch outgrew this class's name once a timeout could set it, and it keeps living here anyway
@@ -93,9 +93,9 @@ class RunCrashRecoveryBudget:
 
         `cause` is the phrase `given_up_cause`'s consumers read back into a failure message, so it
         reads as the middle of one ("... skipped: <cause>, so this scenario was never leased") and
-        must be a non-empty phrase rather than a full sentence of its own. Called from the two places
-        `run_one` determines it: the `run_budget_spent` failure branch, and a device preparation that
-        timed out. Never on a recovery that succeeded.
+        must be a non-empty phrase rather than a full sentence of its own. Called from the three
+        places a run determines it: the `run_budget_spent` failure branch, a device preparation that
+        timed out, and a device command that timed out during a scenario. Never on a recovery that succeeded.
 
         The first call wins; a later one is a no-op. `run_all`'s `workers > 1` path can run several
         scenarios' crash-retry loops concurrently, so two could abandon recovery for different

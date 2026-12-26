@@ -115,6 +115,12 @@ The rules:
 - **The `expect` phase retries once.** Suppose `expect` does not pass and the alert guard is on.
   Then one recovery pass clears a blocking prompt.
   The runner then re-evaluates `expect` once.
+- **Device fault.** A `DeviceError` ([`device_error.py`](../../bajutsu/common/devices/errors/device_error.py)) during a step or `expect` fails that scenario.
+  The reason carries `device fault:`. Earlier steps keep their results, `cleanup` runs, and the next scenario starts.
+  After a `DeviceTimeout`, the device service has stopped answering. Later scenarios fail at once without a lease.
+  A `DeviceError` while leasing a device ends the run with exit 2 and no report.
+  A forced-erase retry differs. A refused lease falls back to a plain respawn.
+  A lease that times out fails that scenario and every later one.
 - **Cancel.** A cancel request raises `RunCancelled` ([`cancellation.py`](../../bajutsu/common/cancellation.py)) at a step boundary or inside a poll.
   The scenario ends with `failure: "cancelled"`.
 - **`--step` gate.** A scenario driven by hand under `--step`
@@ -161,7 +167,7 @@ A selector error, a refused action, or an assertion that did not pass is never r
 | Field | Meaning |
 |---|---|
 | `scenario`, `ok` | Name and verdict. `ok` is true when `failure` is `None`. |
-| `failure` | First error reason, or `None`. Prefixes: `setup:`, `expect:`, `unsupported:`, `control channel:`. `cancelled` for a cancel. |
+| `failure` | First error reason, or `None`. Prefixes: `setup:`, `expect:`, `unsupported:`, `control channel:`. `cancelled` for a cancel. A device fault carries `device fault:`, which leads outside a step and follows `step N (kind):` inside one. |
 | `steps`, `before_outcomes`, `after_outcomes` | `StepOutcome` lists for the scenario steps, `setup`, and `cleanup`. |
 | `expect_results` | `AssertionResult` list from the scenario-level `expect`. |
 | `after_verdict` | `success` or `failure`, the verdict `cleanup` dispatched on. Empty with no `cleanup`. |

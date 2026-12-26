@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ._null_proc import _NullProc
+from ._start_watch import _StartWatch
 from .proc import Proc
 
 PROVIDER = "simctl"
@@ -84,25 +85,91 @@ class Interval:
     _transform: Callable[[Path], Path] | None = field(default=None, repr=False)
     # How long `stop()` still waits for the child's first output before signalling it, for a
     # `log stream` that had written nothing when its start wait gave up; zero otherwise. Separate
-    # from `start_confirmed`, which the sink reads as a video stall.
+    # from `start_confirmed`, which says whether the start was seen at all.
     _output_wait_before_stop: float = 0.0
-    # Runs on the capture file once the child has stopped and before anything reads it: a
-    # `log stream` ends any guest process still writing there.
-    _after_stop: Callable[[Path], None] | None = field(default=None, repr=False)
+    # The capture file a guest `log` process writes. Whatever still holds it open once `simctl
+    # spawn` has stopped is ended before anything reads it.
+    orphan_path: Path | None = None
+    # Whether this recording began before the app launched and was taken over at scenario start, so
+    # `spawned_at` and not the scenario's own start is the closest proxy for its origin (BE-0586).
+    adopted: bool = False
+    # Whether something has taken this interval over (`adopt`), and so owns stopping it.
+    claimed: bool = False
+    # A start confirmation not yet collected; `confirm_start()` runs it once.
+    _confirm: Callable[[Interval], None] | None = field(default=None, repr=False)
+    _watch: _StartWatch | None = field(default=None, repr=False)
+    # The already-running interval this one adopted; stopping is forwarded to it.
+    _inner: Interval | None = field(default=None, repr=False)
+    _signalled_at: float | None = field(default=None, repr=False)
+    _ended_at: float | None = field(default=None, repr=False)
 
-    def stop(self) -> Path:
-        if self._output_wait_before_stop:
-            self._proc.await_stdout(self._output_wait_before_stop)
-        before = time.monotonic()
-        self._proc.stop(self._stop_signal, self._stop_timeout)
-        ended_at = time.monotonic() if self.stops_when_stop_returns else before
-        if self._after_stop is not None:
-            self._after_stop(self.path)
+    def confirm_start(self) -> None:
+        """Wait for the capture to report that it began; a no-op when nothing is pending."""
+        confirm, self._confirm = self._confirm, None
+        if confirm is not None:
+            confirm(self)
+
+    def record_log_start(self, stop_grace: float) -> None:
+        """Record a log stream's start wait: *stop_grace* is the extra wait its stop still owes it.
+
+        A stream that wrote nothing is owed that wait, and the result discloses its gap.
+        """
+        self._output_wait_before_stop = stop_grace
+        self.start_confirmed = not stop_grace
+
+    @property
+    def owes_stop_grace(self) -> bool:
+        """Whether `signal_stop()` would first have to wait."""
+        if self._inner is not None:
+            return self._inner.owes_stop_grace
+        return bool(self._output_wait_before_stop)
+
+    def prepare_stop(self) -> None:
+        """Wait out whatever must happen before the stop signal may be sent."""
+        if self._inner is not None:
+            self._inner.prepare_stop()
+        elif self._output_wait_before_stop:
+            grace, self._output_wait_before_stop = self._output_wait_before_stop, 0.0
+            self._proc.await_stdout(grace)
+
+    def signal_stop(self) -> None:
+        """Send the stop signal without waiting, so several captures can end together."""
+        self.prepare_stop()
+        if self._watch is not None:
+            self._watch.cancel()
+        self._signalled_at = time.monotonic()
+        if self._inner is not None:
+            self._inner.signal_stop()
+        else:
+            self._proc.signal(self._stop_signal)
+
+    def wait_stop(self) -> None:
+        """Wait for the signalled recorder to exit."""
+        if self._watch is not None:
+            # Before the wait closes the file the watch reads.
+            self._watch.join()
+        if self._inner is not None:
+            self._inner.wait_stop()
+        else:
+            self._proc.wait(self._stop_timeout)
+        self._ended_at = time.monotonic() if self.stops_when_stop_returns else self._signalled_at
+
+    def finalize(self) -> Path:
+        """Turn the stopped recording into its artifact file."""
         path = self._transform(self.path) if self._transform is not None else self.path
-        if self.kind in ("video", "webcam") and self.measure_origin:
+        if self.kind in ("video", "webcam") and self.measure_origin and self._ended_at is not None:
             # Imported in the method, not at module load: `_functions` builds intervals from this
             # class, and rule 5 breaks the cycle the split creates on this side.
             from ._functions import _measured_start
 
-            self.measured_start = _measured_start(path, ended_at, self.spawned_at)
+            self.measured_start = _measured_start(path, self._ended_at, self.spawned_at)
         return path
+
+    def stop(self) -> Path:
+        self.signal_stop()
+        self.wait_stop()
+        if self.orphan_path is not None:
+            from ._functions import _end_orphaned_log_streams
+
+            _end_orphaned_log_streams([self.orphan_path])
+        return self.finalize()

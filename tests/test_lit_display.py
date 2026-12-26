@@ -85,9 +85,12 @@ class _Recorder:
         self.path = path
         self.stopped = False
 
-    def stop(self, sig: int, timeout: float) -> None:
+    def signal(self, sig: int) -> None:
         self.path.write_bytes(b"segment")
         self.stopped = True
+
+    def wait(self, timeout: float) -> None:
+        pass
 
     def await_stderr(self, needle: str, timeout: float) -> float | None:
         return 1.0
@@ -329,9 +332,12 @@ def test_a_segment_that_cannot_be_recorded_keeps_the_footage_it_has(
     tmp_path: Path, failure: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class _Second(_Recorder):
-        def stop(self, sig: int, timeout: float) -> None:
+        def signal(self, sig: int) -> None:
             if failure != "no file":
-                super().stop(sig, timeout)
+                super().signal(sig)
+
+        def wait(self, timeout: float) -> None:
+            pass
 
         def await_stderr(self, needle: str, timeout: float) -> float | None:
             return None
@@ -368,7 +374,7 @@ def test_the_only_footage_takes_the_recording_path(tmp_path: Path) -> None:
         def __call__(self, args: list[str], stdout_path: Path | None) -> _Recorder:
             recorder = super().__call__(args, stdout_path)
             if len(self.commands) == 1:
-                recorder.stop = lambda sig, timeout: None  # type: ignore[method-assign]
+                recorder.signal = lambda sig: None  # type: ignore[method-assign]
             return recorder
 
     device = _Device(lit=1)

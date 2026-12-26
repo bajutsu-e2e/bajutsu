@@ -123,6 +123,8 @@ targets:
       # evidence.
       redact:
         fields: [password]
+      # Record the app's launch: start the video and device log before it (evidence.prestart).
+      prestart: [video, deviceLog]
     paths:
       scenarios: scenarios
 
@@ -212,6 +214,8 @@ targets:
       idNamespaces: [stable, horse, search, log, notice, perm, sys, net]
       path: ios/uikit/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseUIKit.app
       build: make uikit-build
+    evidence:
+      prestart: [video, deviceLog]
     paths:
       scenarios: scenarios
 
