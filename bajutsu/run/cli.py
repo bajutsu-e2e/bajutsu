@@ -3898,7 +3898,10 @@ def run_body(
         "`systemAlert` entry wins; this wins over the target's)",
     ),
     log_predicate: str = typer.Option(
-        "", "--log-predicate", help="NSPredicate narrowing the deviceLog stream (e.g. subsystem)"
+        "",
+        "--log-predicate",
+        help="NSPredicate replacing the default iOS deviceLog filter, which leaves out XCTest's "
+        "accessibility-query trace; TRUEPREDICATE applies no filter, and --log-level still applies",
     ),
     log_subsystem: str = typer.Option(
         "", "--log-subsystem", help="os_log subsystem for appTrace (defaults to the app's bundleId)"
