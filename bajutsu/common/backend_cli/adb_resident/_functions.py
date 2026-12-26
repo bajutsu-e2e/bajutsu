@@ -433,7 +433,7 @@ def act(
         is what leaves the driver's read-lag barrier armed exactly as it was. A confirmed gesture also
         carries the tree the device dumped after that publish (`read`), which is the host's next read
         already answered (BE-0407 unit 19) — unless `want_tree` is False, which tells the device not
-        to take that dump at all.
+        to take that dump at all, or the dump it took failed.
 
     Raises:
         AdbActUncertain: the request went out but its reply was lost or unsigned, so the gesture may
@@ -777,11 +777,12 @@ def gesture(
 def _act_read(resp: http.client.HTTPResponse, raw: bytes) -> HierarchyRead | None:
     """The caught-up tree a confirmed gesture's reply carries, or None when it carries none.
 
-    The read mark is what distinguishes the two bodies this endpoint can answer: a bare `ok` from an
-    unconfirmed gesture, and the post-publish dump from a confirmed one (BE-0407 unit 19). Keyed off
-    the header rather than the content type because that is the same signal the driver already trusts
-    to decide the tree is not stale — a body with no mark is one the driver could not have used
-    anyway. An older server sends neither, so it needs no version negotiation.
+    The read mark is what distinguishes the two bodies this endpoint can answer: the post-publish
+    dump from a confirmed gesture, and a bare `ok` from an unconfirmed one or from one whose dump
+    failed (BE-0407 unit 19). Keyed off the header rather than the content type because that is
+    the same signal the driver already trusts to decide the tree is not stale — a body with no mark
+    is one the driver could not have used anyway. An older server sends neither, so it needs no
+    version negotiation.
 
     A body that will not decode or will not narrow yields None rather than raising: the gesture itself
     landed, and losing this optimisation only costs the read it would have saved. It is still said out
