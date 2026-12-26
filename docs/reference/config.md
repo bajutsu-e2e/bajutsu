@@ -108,8 +108,7 @@ The thing under test ([`platform/`](../../bajutsu/common/config/schema/platform/
 ### runsOn
 
 Where the target runs. Each platform has one destination block: `ios`, `android`, or `browser` ([`_conditions.py`](../../bajutsu/common/config/schema/_conditions.py)).
-`runsOn.ignoredSettings` maps a launch setting to the reason this environment skips it.
-The names are the rows of the launch-settings table in [capabilities](generated/capabilities.md).
+`runsOn.ignoredSettings` maps a launch setting to the reason this environment skips it. The names are the rows of the launch-settings table in [capabilities](generated/capabilities.md).
 
 | Platform | Condition fields | State fields |
 |---|---|---|
@@ -165,6 +164,7 @@ The block holds the step lists `setup`, `cleanup`, and `interrupts`, and four co
 | `collectNetwork` | Default `true`. `run --network` or `--no-network` wins. |
 | `webcam` | The camera a `webcam` capture records: `device`, `size`, `fps`. Set it on the target one machine runs. See [evidence](../guides/evidence.md#record-a-webcam). |
 | `visualCompare` | `exact` (default) or `pixelmatch`, for `visual` assertions. |
+| `prestart` | iOS Simulator only: `video` and `deviceLog` started before the app launches. Default `[]`. See [evidence](../guides/evidence.md#record-the-app-launch-on-ios). |
 | `secrets` | Environment variable names bound as `${secrets.<NAME>}`. See [Secrets](#secrets). |
 | `redact` | Labels, headers, fields, and patterns scrubbed from evidence. See [evidence](../guides/evidence.md). |
 

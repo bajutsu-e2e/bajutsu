@@ -206,8 +206,16 @@ STALLED_VIDEO_NOTE = (
 )
 
 
+# BE-0586: the log twin of the note above, for a stream that wrote nothing before its start gave up.
+_MISSED_LOG_NOTE = (
+    "the {kind} log stream wrote nothing when it started; its log may miss the opening lines"
+)
+
+
 def _stall_notes(lz: Lease) -> list[str]:
-    return [STALLED_VIDEO_NOTE] if lz.video_start_stalled() else []
+    notes = [STALLED_VIDEO_NOTE] if lz.video_start_stalled() else []
+    notes += [_MISSED_LOG_NOTE.format(kind=kind) for kind in lz.missed_log_starts()]
+    return notes
 
 
 def _with_stall_notes(result: RunResult, lz: Lease) -> RunResult:
@@ -302,6 +310,26 @@ def _write_stream_events(
     name = f"{sid}/events.json"
     writer.write_stream_events(name, {k: v.to_json() for k, v in saved.items()})
     return Artifact(name, "events", "step")
+
+
+def _record_stream_events(
+    result: RunResult,
+    saved: Mapping[str, SavedStream],
+    writer: RunArtifactWriter | None,
+    sid: str,
+    scenario_name: str,
+) -> None:
+    """Write stream events, warning and recording a skipped capture when the write fails."""
+    try:
+        events_art = _write_stream_events(saved, writer, sid)
+    except (OSError, TypeError) as exc:
+        _logger.warning("scenario %s: writing stream events failed (%s)", scenario_name, exc)
+        result.skipped_captures.append(
+            SkippedCapture(kind="events", reason=f"writing events.json failed: {exc}")
+        )
+        return
+    if events_art is not None:
+        result.artifacts.append(events_art)
 
 
 def _started_monotonic(entry: tuple[NetworkExchange, float]) -> float:
@@ -2301,9 +2329,7 @@ class _ScenarioRunner:
                 multi=multi,
                 step_exchanges=step_exchanges.snapshot_timed(),
             )
-            events_art = _write_stream_events(step_exchanges.streams.snapshot(), writer, sid)
-            if events_art is not None:
-                result.artifacts.append(events_art)
+            _record_stream_events(result, step_exchanges.streams.snapshot(), writer, sid, s.name)
             # Only a scenario that reached a lease went without them; one the preflight refused
             # ignored nothing.
             result.ignored_settings = self._ignored_settings(s, actuator)
@@ -2446,13 +2472,22 @@ def _record_target_evidence(
             continue
         provider = target_lz.collector_provider if timed else "step"
         timed, pending = sorted([*timed, *pending], key=_started_monotonic), []
-        art = _write_network(
-            timed,
-            writer,
-            f"{sid}/{name}" if multi else sid,
-            wall_offset_s=result.wall_offset_s,
-            provider=provider,
-        )
+        try:
+            art = _write_network(
+                timed,
+                writer,
+                f"{sid}/{name}" if multi else sid,
+                wall_offset_s=result.wall_offset_s,
+                provider=provider,
+            )
+        except (OSError, TypeError) as exc:
+            _logger.warning(
+                "scenario %s: writing network.json for target %s failed (%s)", sid, name, exc
+            )
+            result.skipped_captures.append(
+                SkippedCapture(kind="network", reason=f"writing network.json failed: {exc}")
+            )
+            continue
         # The guard above leaves at least one entry, and `_write_network` skips only an empty list.
         assert art is not None
         result.artifacts.append(art)

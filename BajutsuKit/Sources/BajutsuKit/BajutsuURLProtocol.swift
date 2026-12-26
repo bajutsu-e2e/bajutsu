@@ -9,6 +9,7 @@ import Foundation
 internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
     private static let handledKey: String = "BajutsuHandled"
     private static let drainChunkSize: Int = 4_096
+    internal private(set) static var installed: Bool = false
 
     private var inner: URLSession?
     private var innerTask: URLSessionDataTask?
@@ -108,6 +109,10 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
     /// Apps that build their own `URLSessionConfiguration` need our protocol prepended to
     /// `protocolClasses`; swizzle the getter to do that automatically.
     internal static func installIntoDefaultConfigurations() {
+        // A second exchange would swap the original getter back.
+        guard !installed else {
+            return
+        }
         let cls: AnyClass = URLSessionConfiguration.self
         guard
             let original = class_getInstanceMethod(cls, #selector(getter: URLSessionConfiguration.protocolClasses)),
@@ -115,6 +120,7 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
         else {
             return
         }
+        installed = true
         method_exchangeImplementations(original, replacement)
     }
 
