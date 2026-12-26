@@ -28,10 +28,11 @@ The control plane is then on `:8765`. Front it in one of two ways:
 - Caddy for a public hostname: `docker compose --profile caddy up -d` (set `BAJUTSU_PUBLIC_HOST`)
 
 The first start builds MinIO and `mc` from pinned upstream source
-([`object-store.Dockerfile`](object-store.Dockerfile)). The guide's
-[Prerequisites](../../docs/guides/self-hosting/server.md#prerequisites) list the network access that
-the image builds need. The upstream project publishes no further security fixes for MinIO or `mc`.
-Keep `BIND_ADDR` on loopback or a tailnet address. To update a running stack, follow
+([`object-store.Dockerfile`](object-store.Dockerfile)), so it takes longer than later starts. The
+guide's [Prerequisites](../../docs/guides/self-hosting/server.md#prerequisites) section lists the
+network access those builds need, and
+[Bring it up](../../docs/guides/self-hosting/server.md#bring-it-up) covers what the source build means
+for the stack. To update a running stack, follow
 [Upgrade](../../docs/guides/self-hosting/operations.md#upgrade).
 
 ### Metrics (optional)

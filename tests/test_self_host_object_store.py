@@ -28,6 +28,8 @@ def test_object_store_services_build_their_stage_and_pull_nothing(
     assert spec["build"]["dockerfile"] == "deploy/self-host/object-store.Dockerfile"
     assert spec["build"]["target"] == target
     assert f"AS {target}\n" in _DOCKERFILE
+    runtime_stage = _DOCKERFILE.split(f"AS {target}\n")[1].split("\nFROM ")[0]
+    assert f"COPY --from=build-{target} /go/bin/{target} " in runtime_stage
     # An `image:` beside `build:` makes compose try a registry pull before it builds.
     assert "image" not in spec
 

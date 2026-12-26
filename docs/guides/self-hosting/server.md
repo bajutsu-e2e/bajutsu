@@ -5,10 +5,12 @@ Run the control plane for a team. It has an API server. The server brings GitHub
 ## Prerequisites
 
 - A Linux machine with Docker and Docker Compose.
-- Outbound HTTPS from that machine for the image builds, to these services:
-  - Docker Hub.
-  - PyPI: `pypi.org` and `files.pythonhosted.org`.
-  - Go modules: `proxy.golang.org`, `sum.golang.org`, and `storage.googleapis.com`.
+- Outbound access from that machine for the image builds, to these services:
+  - Docker Hub, over HTTPS.
+  - PyPI over HTTPS: `pypi.org` and `files.pythonhosted.org`.
+  - Go modules over HTTPS: `proxy.golang.org`, `sum.golang.org`, and `storage.googleapis.com`.
+  - Debian packages from `deb.debian.org` over HTTP, for the `web-worker` profile alone.
+  - The Playwright browser download at `cdn.playwright.dev` over HTTPS, for the same profile.
 - A GitHub OAuth app for sign-in.
 - A GitHub organization whose Teams map to roles.
 - A config file for the apps under test, mounted into the server.
