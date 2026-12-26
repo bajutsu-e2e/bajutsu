@@ -26,7 +26,20 @@ platform documents neither:
 
 ## Integrate
 
-To use the library as a Gradle module, include it by path. The showcase does this in
+Add the library from Maven Central, which a new Android Studio project already resolves from.
+Replace `<version>` with a published version:
+
+```kotlin
+debugImplementation("io.github.bajutsu-e2e:bajutsu-identifier-tool:<version>")
+```
+
+Use `debugImplementation`, because this is a test and debug tool.
+
+The library declares `androidx.compose.ui` as `compileOnly`, so its POM does not list Compose. An app
+that calls the Compose helpers brings Compose itself.
+
+While you work on the library itself, or when Maven Central lists no version, include it by path
+instead. The showcase does this in
 [`demos/showcase/android/settings.gradle.kts`](../demos/showcase/android/settings.gradle.kts):
 
 ```kotlin
@@ -34,8 +47,9 @@ include(":identifier-tool")
 project(":identifier-tool").projectDir = file("../../../IdentifierTool")
 ```
 
-Then depend on the module: `implementation(project(":identifier-tool"))`. [`sample/`](sample/README.md)
-is a minimal, standalone app built this way, with no other bajutsu library alongside it.
+Then depend on the module: `debugImplementation(project(":identifier-tool"))`. The showcase and the sample
+declare `implementation`, because they assemble debug variants alone. [`sample/`](sample/README.md)
+is a minimal, standalone app built from the path include, with no other bajutsu library alongside it.
 
 Call the helpers that match your UI toolkit. The Views half lives in `dev.bajutsu.identifier`, and the
 Compose half lives in `dev.bajutsu.identifier.compose`. With this split, a Views-only consumer never
@@ -64,9 +78,12 @@ Modifier
 
 Every function tags unconditionally, and none of them checks a flag. A library artifact cannot read a
 field like `BuildConfig.ACCESSIBLE`, which Gradle generates per application module on an arbitrary
-consumer's own classpath. The on/off decision is therefore yours. Wrap the calls in your own check:
-a `BuildConfig` field, a Gradle build type, or no check at all when identifiers should always be
-present in your instrumented build.
+consumer's own classpath. The on/off decision is therefore yours.
+
+With `debugImplementation`, a release build has no copy of the library, so a runtime `BuildConfig`
+check in `src/main` does not compile there. Put the calls in your own wrapper functions, with the real
+ones in the `debug` source set and no-op ones in the `release` source set. A runtime check works
+within a build that has the dependency.
 
 ## The `android:id` caveat (Views only)
 

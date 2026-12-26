@@ -56,7 +56,8 @@ Add the library, then call these functions once each from `Application.onCreate`
 - `startPush(context)`
 
 Call them in a **test/debug build only**. These calls are the Android peer
-of BajutsuKit's `App.init()`.
+of BajutsuKit's `App.init()`. Put the calling code in the `debug` source set, such as
+`src/debug/java/.../MyApp.kt`, so a release build never sees it.
 
 Register the receiver before any Activity, so it is ready whichever screen bajutsu drives first. A
 launcher `Activity.onCreate` can be skipped when a multi-Activity app resumes into another entry.
@@ -68,22 +69,37 @@ import dev.bajutsu.android.Bajutsu
 class MyApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        if (BuildConfig.DEBUG) {
-            Bajutsu.startClipboard(this)
-            Bajutsu.startLocation(this)
-            Bajutsu.startPush(this)
-        }
+        Bajutsu.startClipboard(this)
+        Bajutsu.startLocation(this)
+        Bajutsu.startPush(this)
     }
 }
 ```
 
-Point the manifest's `<application android:name>` at this class. The manifest declares neither
-receiver. Each `start` function registers its receiver at runtime. A receiver exists once you call its
+Point the `<application android:name>` of the debug manifest (`src/debug/AndroidManifest.xml`) at
+this class. An app that already declares an `android:name` in `src/main` needs
+`tools:replace="android:name"` on the debug `<application>`, and `MyApp` then extends that class
+(declared `open`) rather than `Application`. Neither manifest declares a receiver. Each `start` function registers its receiver at runtime. A receiver exists once you call its
 function, and not before. Each call is idempotent, so it never double-registers. An app that does not need the
 location on a real device can skip `startLocation`. An app whose scenarios use no `push` step can
 skip `startPush`.
 
-To use the library as a Gradle module, include it by path. The showcase does this in
+Add the library from Maven Central, which a new Android Studio project already resolves from.
+Replace `<version>` with a published version:
+
+```kotlin
+debugImplementation("io.github.bajutsu-e2e:bajutsu-android:<version>")
+```
+
+Use `debugImplementation`, because this is a test and debug tool. A release build then has no copy
+of the library, so code in `src/main` cannot call it. Keep the calls in the `debug` source set, or
+give the release build a no-op stand-in.
+
+The library declares OkHttp as `compileOnly`, so its POM does not list OkHttp. An app that calls
+`BajutsuNet.interceptor()` brings OkHttp itself.
+
+While you work on the library itself, or when Maven Central lists no version, include it by path
+instead. The showcase does this in
 [`demos/showcase/android/settings.gradle.kts`](../demos/showcase/android/settings.gradle.kts):
 
 ```kotlin
@@ -91,7 +107,8 @@ include(":bajutsu-android")
 project(":bajutsu-android").projectDir = file("../../../BajutsuAndroid")
 ```
 
-Then depend on the module: `implementation(project(":bajutsu-android"))`.
+Then depend on the module: `debugImplementation(project(":bajutsu-android"))`. The showcase itself
+declares `implementation`, because it assembles debug variants alone.
 
 ## Safety
 

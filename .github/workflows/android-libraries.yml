@@ -1,0 +1,142 @@
+# Publishes BajutsuAndroid and IdentifierTool to Maven Central (BE-0486). A pull request runs the
+# unsigned `verify` job; a release tag runs `release`, whose secrets live in the `maven-central`
+# environment alone. docs/contributing/releasing-android-libraries.md has the manual setup. No LLM.
+name: Android libraries
+
+on:
+  pull_request:
+    paths:
+      - BajutsuAndroid/**
+      - IdentifierTool/**
+      - android-libraries/**
+      - scripts/android_release_tag.py
+      - scripts/gradle_retry_429.sh
+      - .github/workflows/android-libraries.yml
+  push:
+    tags:
+      - 'bajutsu-android-v*'
+      - 'bajutsu-identifier-tool-v*'
+
+permissions:
+  contents: read
+
+# A release is never cancelled half-way: an upload to Maven Central cannot be taken back.
+concurrency:
+  group: android-libraries-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Verify publications
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    # Cold builds: the 429 wrapper may wait about 10 minutes on top of the build itself.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95  # v5.6.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # No cache: this workflow also publishes, so no job in it writes or restores one.
+      - uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92  # v6.2.0
+        with:
+          cache-disabled: true
+
+      - name: Publish both libraries to the local Maven repository
+        working-directory: android-libraries
+        run: ../scripts/gradle_retry_429.sh ./gradlew publishToMavenLocal
+
+      - name: Check every expected file exists
+        run: |
+          status=0
+          for artifact in bajutsu-android bajutsu-identifier-tool; do
+            base="$HOME/.m2/repository/io/github/bajutsu-e2e/$artifact/0.0.0-SNAPSHOT/$artifact-0.0.0-SNAPSHOT"
+            for suffix in .aar .pom -sources.jar -javadoc.jar; do
+              if [ ! -s "$base$suffix" ]; then
+                echo "::error::missing $base$suffix"
+                status=1
+              fi
+            done
+            # Two leading spaces: a direct child of <project>, not the <name> or <url> of a license.
+            for element in name description url licenses developers scm; do
+              if ! grep -q "^  <$element>" "$base.pom"; then
+                echo "::error::$artifact POM has no <$element>"
+                status=1
+              fi
+            done
+          done
+          exit "$status"
+
+  release:
+    name: Publish to Maven Central
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: maven-central
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # The tag check needs the history and origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate the tag
+        id: tag
+        run: python3 scripts/android_release_tag.py "$GITHUB_REF_NAME" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95  # v5.6.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # No cache: a signed release builds from the tagged sources alone.
+      - uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92  # v6.2.0
+        with:
+          cache-disabled: true
+
+      - name: Sign, upload, and release
+        working-directory: android-libraries
+        env:
+          LIBRARY: ${{ steps.tag.outputs.library }}
+          VERSION: ${{ steps.tag.outputs.version }}
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+        # The build skips signing without a key, so an absent secret stops here instead.
+        run: |
+          for name in mavenCentralUsername mavenCentralPassword signingInMemoryKey signingInMemoryKeyPassword; do
+            variable="ORG_GRADLE_PROJECT_$name"
+            if [ -z "${!variable}" ]; then
+              echo "::error::the maven-central environment has no secret for $name"
+              exit 1
+            fi
+          done
+          # Resolve, build, and sign under the 429 retry: resolution is the throttled phase.
+          ../scripts/gradle_retry_429.sh ./gradlew ":$LIBRARY:publishToMavenLocal" "-PVERSION_NAME=$VERSION"
+          # The upload runs once, never retried: the portal refuses a version twice.
+          ./gradlew ":$LIBRARY:publishAndReleaseToMavenCentral" "-PVERSION_NAME=$VERSION"
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIBRARY: ${{ steps.tag.outputs.library }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        # --latest=false: a library release must not displace the repository's "Latest" release.
+        run: |
+          case "$LIBRARY" in
+            bajutsu-android) directory=BajutsuAndroid ;;
+            bajutsu-identifier-tool) directory=IdentifierTool ;;
+          esac
+          aar="$RUNNER_TEMP/$LIBRARY-$VERSION.aar"
+          cp "$directory/build/outputs/aar/$LIBRARY-release.aar" "$aar"
+          gh release create "$GITHUB_REF_NAME" "$aar" --verify-tag --latest=false \
+            --title "$LIBRARY $VERSION" \
+            --notes "\`io.github.bajutsu-e2e:$LIBRARY:$VERSION\` on Maven Central."
