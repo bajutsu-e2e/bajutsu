@@ -36,7 +36,10 @@ from bajutsu.common.platform_lifecycle import readiness
 from bajutsu.common.platform_lifecycle.device_control import device_control
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import _products_digest
 from bajutsu.common.platform_lifecycle.environments.ios import _DeviceEnvironment
-from bajutsu.common.platform_lifecycle.posture_strategy import select_posture_strategy
+from bajutsu.common.platform_lifecycle.posture_strategy import (
+    PostureStrategy,
+    select_posture_strategy,
+)
 from bajutsu.common.platform_lifecycle.prestart import Prestart, abandon_captures, start_captures
 from bajutsu.common.platform_lifecycle.protocols import CollectorHost, ProvisionProfile
 from bajutsu.common.scenario import Relaunch, Scenario
@@ -251,6 +254,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # incremented on each warm resume, and capped by `_max_warm_reuses()` so the runner is
         # respawned cold before it accumulates enough app.launch() cycles to crash mid-scenario.
         self._warm_reuses = 0
+        # Whether a step since the runner's last reset could have turned the device (a `setOrientation`
+        # or a `setPosture`), so a warm resume resets only after a scenario that may have rotated it.
+        self._orientation_dirty = False
         # The app the runner launches, remembered on the Simulator path so a discard can terminate it
         # (`_terminate_app_under_test`). None until the first spawn, and on a real device, where
         # simctl does not apply.
@@ -696,6 +702,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # Only the Simulator runner is kept warm; a real-device runner is torn down per lease.
         self._reusable = device_type != "device"
         self._warm_reuses = 0  # a fresh XCTest session: the app.launch()-cycle count starts over
+        self._orientation_dirty = False  # the runner reset the device itself before launching
         self._spawned_tap_synthesis = _tap_synthesis_of(ios.xcuitest)
         self._spawned_scroll_velocity = _scroll_velocity_of(ios.xcuitest)
         return spawned.driver
@@ -1261,8 +1268,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
             # (#3092). A `clean` target with no `subject.path` never uninstalls, so it still needs it.
             if not uninstalled:
                 e.terminate(ios.bundle_id)
-            if _can_rotate(eff):
+            if _can_rotate(eff) and self._orientation_dirty:
                 self._reset_orientation(driver)
+                self._orientation_dirty = False
             if prestart is not None:
                 self._prestarted = start_captures(self._udid, prestart, self._run)
             # The cross-lease warm-reuse launch (BE-0291), and the fourth site this marker is stamped
@@ -1913,7 +1921,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             self._run,
             foreground=lambda: self._foreground(eff),
             set_location=self._set_location,
-            set_posture=posture.set,
+            set_posture=lambda angle: self._set_posture(posture, angle),
             get_posture=posture.get,
             posture_strategy=posture.name,
             posture_settle_timeout_s=eff.posture.settle_timeout_s,
@@ -1921,8 +1929,15 @@ class XcuitestEnvironment(_DeviceEnvironment):
             get_orientation=self._get_orientation,
         )
 
+    def _set_posture(self, posture: PostureStrategy, angle: float) -> None:
+        """Pose the hinge, and remember that a foldable's posture can turn the device."""
+        # Marked first: a pose that fails midway may still have moved the device.
+        self._orientation_dirty = True
+        posture.set(angle)
+
     def _set_orientation(self, orientation: str) -> None:
         """`setOrientation` through the lease's runner (BE-0585)."""
+        self._orientation_dirty = True
         _orientation_driver(self._lease_driver).set_orientation(orientation)
         # The device turned for every group member, and each member's driver caches its own size.
         self._forget_member_viewports()

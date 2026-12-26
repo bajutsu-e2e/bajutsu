@@ -4756,6 +4756,7 @@ def test_set_posture_reaches_the_lease_drivers_runner() -> None:
     control = env.controller(_sim_eff(test_runner="Runner.xctestrun"))
     assert control is not None
     control.set_posture(128)
+    assert env._orientation_dirty  # a scenario-driven pose marks the device for the next warm reset
     assert runner.angles == [128]
     assert control.get_posture() == 128
 
@@ -4835,6 +4836,7 @@ def test_a_warm_resume_returns_the_device_to_portrait_where_the_runner_can(
     eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())  # cold: the runner itself resets before launching
     state["device"] = "landscapeLeft"
+    env._orientation_dirty = True  # the scenario ran a `setOrientation` step
 
     env.start(eff, ResolvedPreconditions())  # warm
 
@@ -4844,9 +4846,45 @@ def test_a_warm_resume_returns_the_device_to_portrait_where_the_runner_can(
 
     # A route that cannot rotate resumes without asking the runner at all.
     monkeypatch.setattr(xcuitest_env_impl, "_can_rotate", lambda _eff: False)
+    env._orientation_dirty = True
     state["device"] = "landscapeLeft"
     env.start(eff, ResolvedPreconditions())
     assert state["device"] == "landscapeLeft"
+
+
+@pytest.mark.parametrize("rotate", ["setOrientation", "setPosture", None])
+def test_a_warm_resume_resets_the_orientation_only_after_a_lease_that_could_have_rotated(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, rotate: str | None
+) -> None:
+    state: dict[str, Any] = {"device": "portrait", "route": True}
+    popen_argvs, run, log = _rotating_toolchain(monkeypatch, state)
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    env.start(eff, ResolvedPreconditions())  # cold: the runner resets itself
+
+    if rotate == "setOrientation":
+        env._set_orientation("landscapeLeft")
+    elif rotate == "setPosture":
+        env._set_posture(_FakePosture(), 90.0)
+    env.start(eff, ResolvedPreconditions())  # warm
+    expected = ["rotate portrait"] if rotate else []
+    if rotate == "setOrientation":
+        expected = ["rotate landscapeLeft", "rotate portrait"]
+    assert log == expected
+
+    env.start(eff, ResolvedPreconditions())  # a second warm resume, nothing rotated since the reset
+    assert log == expected
+    assert len(popen_argvs) == 1  # both resumes were warm; a cold respawn resets inside the runner
+
+
+class _FakePosture:
+    name = "fake"
+
+    def set(self, angle: float) -> None:
+        pass
+
+    def get(self) -> float:
+        return 0.0
 
 
 def test_the_cold_spawn_asks_the_runner_to_reset_the_orientation(
