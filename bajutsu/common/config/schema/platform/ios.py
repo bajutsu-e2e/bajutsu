@@ -50,7 +50,7 @@ class IosApp(AppCommon):
     build_timeout: BuildTimeout = Field(
         default=DEFAULT_BUILD_TIMEOUT_SECONDS,
         alias="buildTimeout",
-        description="Seconds `bajutsu run` lets `build` take before killing it.",
+        description="Seconds `build` may take before it is killed.",
     )
     # The app's source repository, whose commit the run's provenance records (BE-0506).
     source_root: str | None = Field(

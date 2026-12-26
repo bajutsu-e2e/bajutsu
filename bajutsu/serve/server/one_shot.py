@@ -34,6 +34,7 @@ from bajutsu.serve.server.worker_job import (
     _run_argv_head,
     execute_job_spec,
     intent_problem,
+    is_build_timeout,
 )
 from bajutsu.serve.state import Job
 
@@ -237,6 +238,7 @@ def _shape_problem(spec: dict[str, Any]) -> str | None:
     checks: tuple[tuple[str, Callable[[Any], bool], str], ...] = (
         # `Job.build` is the shell command that builds the app, serialized as is by `job_spec`.
         ("build", lambda v: v is None or isinstance(v, str), "a string or null"),
+        ("build_timeout", lambda v: v is None or is_build_timeout(v), "a positive number or null"),
         (
             "env_overlay",
             lambda v: (

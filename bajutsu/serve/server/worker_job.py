@@ -14,6 +14,7 @@ loop supplies the real (presigned-URL-backed) implementation; the gate injects a
 from __future__ import annotations
 
 import logging
+import math
 import subprocess
 import sys
 import threading
@@ -31,6 +32,7 @@ from bajutsu.common.capability.command_policy import (
 )
 from bajutsu.common.capability.route_tokens import WORKER_ENVIRONMENT_KEY
 from bajutsu.common.capability.worker_capability import BATCH_PROVIDERS, LEASED
+from bajutsu.common.config.schema import DEFAULT_BUILD_TIMEOUT_SECONDS
 from bajutsu.common.run_identity.executor import Executor
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 from bajutsu.run import INTERNAL_MODULE as _INTERNAL_RUN_MODULE
@@ -166,6 +168,7 @@ def job_spec(job: Job) -> dict[str, Any]:
         # A pre-BE-0492 worker builds a run-set job's argv from its intent with no label, and withholds
         # the runner build only on this flag, so it keeps travelling for an untrusted source.
         "withhold_runner_build": job.config_source != OPERATOR,
+        "build_timeout": job.build_timeout,
         "rebuild": job.rebuild,
         "build_platform": job.build_platform,
         # Where the config came from (BE-0492), so the worker applies its own command policy.
@@ -623,6 +626,7 @@ def execute_job_spec(
         udids=[] if leased else list(spec.get("udids") or []),
         app_path=spec.get("app_path"),
         build=_spec_build(spec),
+        build_timeout=_spec_build_timeout(spec),
         rebuild=bool(spec.get("rebuild")),
         build_platform=spec.get("build_platform"),
         can_build=_can_build(spec, worker_config),
@@ -706,6 +710,20 @@ def _spec_build(spec: dict[str, Any]) -> str | None:
     """The job's `subject.build`, wherever the spec carries it (see `job_spec`)."""
     build = spec.get("build") or spec.get("governed_build")
     return str(build) if build else None
+
+
+def is_build_timeout(value: object) -> bool:
+    """Whether a spec's `build_timeout` is a positive finite number, as the config requires."""
+    return isinstance(value, int | float) and not isinstance(value, bool) and 0 < value < math.inf
+
+
+def _spec_build_timeout(spec: dict[str, Any]) -> float:
+    """The job's `subject.buildTimeout`; the default for a server that sends none or a bad one.
+
+    Never unbounded: a value this worker cannot read must not leave a hung build holding it.
+    """
+    value: Any = spec.get("build_timeout")
+    return value if is_build_timeout(value) else DEFAULT_BUILD_TIMEOUT_SECONDS
 
 
 def _spec_source(spec: dict[str, Any]) -> ConfigSource:
