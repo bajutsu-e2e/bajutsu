@@ -9,6 +9,7 @@ from bajutsu.common.drivers.actuation import Actuation
 from bajutsu.common.evidence import Artifact
 
 from .alert_event import AlertEvent
+from .before_screenshot import BeforeScreenshot
 from .parallel_exchange import ParallelExchange
 from .system_alert_tap import SystemAlertTap
 
@@ -74,3 +75,6 @@ class StepOutcome:
     # marker the sweep matches against. Deliberately excluded from `manifest.py`'s `_scenario_dict`:
     # raw `bytes` has no JSON encoding, and the durable copy is the redacted one under `app-crash/`.
     app_crash_artifacts: tuple[tuple[str, bytes], ...] = ()
+    # Where this step's `before.png` came from (BE-0588). Evidence only. None for a step that wrote
+    # none, and for every run recorded before the field existed.
+    before_screenshot: BeforeScreenshot | None = None

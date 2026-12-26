@@ -33,6 +33,7 @@ from bajutsu.common.drivers.base import Frame, Point
 from bajutsu.common.evidence import Artifact
 from bajutsu.common.orchestrator import (
     AlertEvent,
+    BeforeScreenshot,
     IgnoredSetting,
     InjectedContext,
     ParallelExchange,
@@ -208,6 +209,20 @@ def _system_alert(stored: object) -> SystemAlertTap | None:
     return SystemAlertTap(label=label, rule=rule)
 
 
+def _before_screenshot(stored: object) -> BeforeScreenshot | None:
+    # Absent on every run before schemaVersion 34; a value of the wrong shape reads the same way, but
+    # says so, as a malformed `system_alert` does.
+    if stored is None:
+        return None
+    source, declined = (
+        stored.get(k) if isinstance(stored, dict) else None for k in ("source", "declined")
+    )
+    if source not in ("fresh", "reused") or not isinstance(declined, str):
+        _logger.warning("dropped a malformed before_screenshot record while loading a run")
+        return None
+    return BeforeScreenshot(source=source, declined=declined)
+
+
 def _parallel_exchange(entry: object) -> ParallelExchange | None:
     """One stored record, or None when any field's type would break the report that formats it."""
     if not isinstance(entry, dict):
@@ -252,6 +267,7 @@ def _step(d: dict[str, Any]) -> StepOutcome:
             "artifacts": [Artifact(**_kw(Artifact, a)) for a in d.get("artifacts") or []],
             "alerts": [AlertEvent(**_kw(AlertEvent, a)) for a in d.get("alerts") or []],
             "system_alert": _system_alert(d.get("system_alert")),
+            "before_screenshot": _before_screenshot(d.get("before_screenshot")),
             "parallel_exchanges": _parallel_exchanges(d.get("parallel_exchanges")),
             # JSON has no tuple, and a run before schemaVersion 16 has no field at all (BE-0474).
             "warnings": tuple(w for w in d.get("warnings") or () if isinstance(w, str)),

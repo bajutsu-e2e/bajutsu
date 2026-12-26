@@ -164,6 +164,7 @@ The block holds the step lists `setup`, `cleanup`, and `interrupts`, and four co
 | `collectNetwork` | Default `true`. `run --network` or `--no-network` wins. |
 | `webcam` | The camera a `webcam` capture records: `device`, `size`, `fps`. Set it on the target one machine runs. See [evidence](../guides/evidence.md#record-a-webcam). |
 | `visualCompare` | `exact` (default) or `pixelmatch`, for `visual` assertions. |
+| `reuseBeforeScreenshot` | `auto` (default) or `never`. `never` captures every `before.png` fresh. See [evidence](../guides/evidence.md#where-beforepng-comes-from). |
 | `prestart` | iOS Simulator only: `video` and `deviceLog` started before the app launches. Default `[]`. See [evidence](../guides/evidence.md#record-the-app-launch-on-ios). |
 | `secrets` | Environment variable names bound as `${secrets.<NAME>}`. See [Secrets](#secrets). |
 | `redact` | Labels, headers, fields, and patterns scrubbed from evidence. See [evidence](../guides/evidence.md). |
@@ -172,8 +173,7 @@ The block holds the step lists `setup`, `cleanup`, and `interrupts`, and four co
 
 Each path resolves from the config file ([`paths.py`](../../bajutsu/common/config/schema/paths.py)).
 `scenarios` is the directory `run` reads and `record` writes.
-`baselines`, `schemas`, and `goldens` replace the directory beside each scenario file.
-They serve `visual`, `responseSchema`, and `golden` assertions.
+`baselines`, `schemas`, and `goldens` replace the directory beside each scenario file. They serve `visual`, `responseSchema`, and `golden` assertions.
 The `run` flags of the same names override them.
 
 ### ai

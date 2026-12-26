@@ -354,6 +354,7 @@ def resolve(config: Config, target: str) -> Effective:
         ),
         notify=list(config.notify),
         visual_compare=a.evidence.visual_compare or "exact",
+        reuse_before_screenshot=a.evidence.reuse_before_screenshot != "never",
         webcam=a.evidence.webcam,
         prestart=list(a.evidence.prestart),
         render_settle=a.render_settle,

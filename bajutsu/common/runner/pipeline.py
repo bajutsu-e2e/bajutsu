@@ -2035,6 +2035,7 @@ class _ScenarioRunner:
             interrupts=list(pool.eff.run_defaults.interrupts),
             render_settle=pool.eff.render_settle,
             cycle_settle=pool.eff.cycle_settle,
+            reuse_before_screenshot=pool.eff.reuse_before_screenshot,
             locale=s.preconditions.resolved_locale(pool.eff.locale, pool.eff.platform),
             capture=list(pool.eff.capture),
             channel=collector,
@@ -2229,6 +2230,7 @@ class _ScenarioRunner:
                     locale=s.preconditions.resolved_locale(self.eff.locale, self.eff.platform),
                     render_settle=self.eff.render_settle,
                     cycle_settle=self.eff.cycle_settle,
+                    reuse_before_screenshot=self.eff.reuse_before_screenshot,
                     # The config's baseline capture guarantee (`defaults.capture`), applied on top of
                     # every step alongside capturePolicy rules and inline `capture:` tokens.
                     capture=self.eff.capture,
