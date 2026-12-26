@@ -180,7 +180,7 @@ def test_a_child_outside_the_group_cannot_hold_the_job(
     (tmp_path / "escape.py").write_text(_ESCAPE, encoding="utf-8")
     try:
         started = time.monotonic()
-        built, job = _build(tmp_path, f"{sys.executable} escape.py\n{then}", timeout=2)
+        built, job = _build(tmp_path, f"{sys.executable} escape.py\n{then}", timeout=30)
         assert time.monotonic() - started < 15
         assert (built, job.exit_code) == (ok, code)
         assert any("stopped reading" in line for line in job.lines)
