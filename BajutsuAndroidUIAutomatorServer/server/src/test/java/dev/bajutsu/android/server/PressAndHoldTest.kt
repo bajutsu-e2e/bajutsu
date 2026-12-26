@@ -9,7 +9,10 @@ import org.junit.Test
 class PressAndHoldTest {
     private val log = mutableListOf<String>()
 
-    private fun press(durationMs: Long, rejected: Phase? = null): Boolean =
+    private fun press(
+        durationMs: Long,
+        rejected: Phase? = null,
+    ): Boolean =
         PressAndHold.inject(
             durationMs,
             now = { 1_000L },
@@ -21,7 +24,7 @@ class PressAndHoldTest {
         )
 
     @Test
-    fun theContactStaysDownForTheRequestedDuration() {
+    fun contactStaysDownForDuration() {
         assertTrue(press(500))
         assertEquals(listOf("DOWN 1000 1000", "sleep 500", "UP 1000 1500"), log)
     }

@@ -6,17 +6,17 @@ import org.junit.Test
 
 class InputFocusTest {
     @Test
-    fun aFocusedEditableNodeTakesText() {
+    fun focusedEditableNodeTakesText() {
         assertTrue(InputFocus.holdsTextEntry(editable = true, focused = true))
     }
 
     @Test
-    fun aPreviousFieldTheCacheStillNamesDoesNot() {
+    fun unfocusedPreviousFieldDoesNot() {
         assertFalse(InputFocus.holdsTextEntry(editable = true, focused = false))
     }
 
     @Test
-    fun aFocusedNodeThatIsNotEditableDoesNot() {
+    fun focusedNonEditableDoesNot() {
         assertFalse(InputFocus.holdsTextEntry(editable = false, focused = true))
     }
 }

@@ -1,30 +1,38 @@
 package dev.bajutsu.android.server
 
-import java.io.ByteArrayInputStream
-import java.io.IOException
-import java.io.InputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
+
+private const val CRLF = "\r\n"
 
 class RequestReaderTest {
     private val warnings = mutableListOf<String>()
 
-    private fun request(target: String, body: String = "", extra: String = ""): String =
-        "POST $target HTTP/1.1\r\n${extra}Content-Length: ${body.toByteArray().size}\r\n\r\n$body"
+    private fun request(
+        target: String,
+        body: String = "",
+        extra: String = "",
+    ): String = "POST $target HTTP/1.1${CRLF}${extra}Content-Length: ${body.toByteArray().size}${CRLF}${CRLF}$body"
 
-    private fun next(input: InputStream, started: Started = Started()) =
-        RequestReader.next(input, started) { warnings.add(it) }
+    private fun next(
+        input: InputStream,
+        started: Started = Started(),
+    ) = RequestReader.next(input, started) { warnings.add(it) }
 
     @Test
-    fun aMultiByteBodyLeavesThePipelinedRequestIntact() {
+    fun multiByteBodyKeepsNextRequest() {
         val body = "日本語のテキスト 👍"
-        val input = ByteArrayInputStream(
-            (request("/type", body) + request("/keys", "next")).toByteArray()
-        ).buffered()
+        val input =
+            ByteArrayInputStream(
+                (request("/type", body) + request("/keys", "next")).toByteArray(),
+            ).buffered()
 
         assertEquals(body, next(input)?.body)
 
@@ -36,12 +44,17 @@ class RequestReaderTest {
     }
 
     @Test
-    fun aBodyArrivingByteByByteIsDecodedWhole() {
+    fun trickledBodyIsDecodedWhole() {
         val body = "é€𝄞"
         val bytes = request("/type", body).toByteArray()
-        val trickle = object : ByteArrayInputStream(bytes) {
-            override fun read(b: ByteArray, off: Int, len: Int) = super.read(b, off, minOf(len, 1))
-        }
+        val trickle =
+            object : ByteArrayInputStream(bytes) {
+                override fun read(
+                    b: ByteArray,
+                    off: Int,
+                    len: Int,
+                ) = super.read(b, off, minOf(len, 1))
+            }
 
         assertEquals(body, next(trickle)?.body)
     }
@@ -55,7 +68,7 @@ class RequestReaderTest {
 
     @Test
     fun aPeerGoneMidBodyServesNothing() {
-        val bytes = "POST /type HTTP/1.1\r\nContent-Length: 10\r\n\r\nabc".toByteArray()
+        val bytes = "POST /type HTTP/1.1${CRLF}Content-Length: 10${CRLF}${CRLF}abc".toByteArray()
 
         assertNull(next(ByteArrayInputStream(bytes)))
         assertEquals(1, warnings.size)
@@ -64,16 +77,16 @@ class RequestReaderTest {
     @Test
     fun anOversizedBodyIsRefusedUnread() {
         val length = RequestReader.MAX_BODY_BYTES + 1
-        val bytes = "POST /type HTTP/1.1\r\nContent-Length: $length\r\n\r\n".toByteArray()
+        val bytes = "POST /type HTTP/1.1${CRLF}Content-Length: $length${CRLF}$CRLF".toByteArray()
 
         assertEquals("", next(ByteArrayInputStream(bytes))?.target)
         assertEquals(1, warnings.size)
     }
 
     @Test
-    fun aBodyOfUnreadableLengthIsRefused() {
+    fun unreadableLengthIsRefused() {
         for (length in listOf("9999999999", "abc", "-5")) {
-            val bytes = "POST /type HTTP/1.1\r\nContent-Length: $length\r\n\r\nbody".toByteArray()
+            val bytes = "POST /type HTTP/1.1${CRLF}Content-Length: $length${CRLF}${CRLF}body".toByteArray()
 
             assertEquals(length, "", next(ByteArrayInputStream(bytes))?.target)
         }
@@ -88,7 +101,7 @@ class RequestReaderTest {
     }
 
     @Test
-    fun startedTellsAnIdlePeerFromAMalformedRequestLine() {
+    fun startedMarksOnlyARealRequest() {
         val idle = Started()
         assertNull(next(ByteArrayInputStream(ByteArray(0)), idle))
         assertFalse(idle.value)

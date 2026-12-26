@@ -85,7 +85,7 @@ _STATIC = "conformance.ready"
 # (the conformance lane's `_wire` explains it).
 _CONFORMANCE_ENV = {"SHOWCASE_UITEST": "1", "SHOWCASE_CONFORMANCE": ",conformance.withheld"}
 
-# Kept in step with ResidentServerTest.kt's `EVICT_MARK_HEADER` / `EVENT_LOG_HEADER` and with the
+# Kept in step with SourceEndpoint.kt's `EVICT_MARK_HEADER` / `EVENT_LOG_HEADER` and with the
 # `READ_MARK_HEADER` the host driver already reads.
 _EVICT_MARK_HEADER = "X-Bajutsu-Evict-Mark"
 _EVENT_LOG_HEADER = "X-Bajutsu-Event-Log"

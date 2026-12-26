@@ -2,8 +2,7 @@
 
 A downloaded runner can come from a different commit than this Bajutsu, so each side states a number
 and the two must match exactly. Raise a platform's number when the two sides stop being compatible,
-here and in that runner's own source: `RunnerProtocol.swift` for iOS, `ResidentServerTest.kt` for
-Android.
+here and in that runner's own source: `RunnerProtocol.swift` for iOS, `RunnerProtocol.kt` for Android.
 """
 
 from __future__ import annotations

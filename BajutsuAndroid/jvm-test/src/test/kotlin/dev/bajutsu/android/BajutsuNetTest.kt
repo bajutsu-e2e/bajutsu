@@ -26,7 +26,8 @@ class BajutsuNetTest {
     private val server = MockWebServer()
     private val collector = MockWebServer()
     private val client =
-        OkHttpClient.Builder()
+        OkHttpClient
+            .Builder()
             .addInterceptor(BajutsuNet.interceptor())
             .readTimeout(2, TimeUnit.SECONDS)
             .build()
@@ -45,9 +46,18 @@ class BajutsuNetTest {
         collector.shutdown()
     }
 
-    private fun call(response: MockResponse, method: String = "GET"): Response {
+    private fun call(
+        response: MockResponse,
+        method: String = "GET",
+    ): Response {
         server.enqueue(response)
-        return client.newCall(Request.Builder().url(server.url("/path")).method(method, null).build()).execute()
+        val request =
+            Request
+                .Builder()
+                .url(server.url("/path"))
+                .method(method, null)
+                .build()
+        return client.newCall(request).execute()
     }
 
     private fun report(waitSeconds: Long = 5): JSONObject? =
@@ -76,7 +86,7 @@ class BajutsuNetTest {
     // The collector orders exchanges by arrival, so a report must not leave while an earlier one is
     // still in flight.
     @Test
-    fun reportWaitsForTheOneBeforeItAndArrivesAfterIt() {
+    fun reportArrivesAfterThePrevious() {
         answerReports(MockResponse().setHeadersDelay(3, TimeUnit.SECONDS))
         complete("/first")
         complete("/second")
@@ -86,7 +96,7 @@ class BajutsuNetTest {
     }
 
     @Test
-    fun unansweredReportDoesNotHoldBackTheNextForever() {
+    fun unansweredReportIsNotWaitedOn() {
         answerReports(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
         complete("/first")
         complete("/second")
@@ -95,7 +105,7 @@ class BajutsuNetTest {
     }
 
     @Test
-    fun eventStreamReachesTheAppAndIsReportedAtOnce() {
+    fun eventStreamIsReportedAtOnce() {
         call(stalling("text/event-stream")).use { response ->
             assertEquals("data: one", response.body!!.source().readUtf8LineStrict())
             val report = assertNotNull(report())
@@ -105,7 +115,7 @@ class BajutsuNetTest {
     }
 
     @Test
-    fun chunkedStreamReachesTheAppBeforeItEnds() {
+    fun chunkedStreamIsNotHeldBack() {
         call(stalling("application/x-ndjson")).use { response ->
             assertEquals("data: one", response.body!!.source().readUtf8LineStrict())
             assertNull(report(waitSeconds = 1), "reported before the body ended")
@@ -123,14 +133,14 @@ class BajutsuNetTest {
     }
 
     @Test
-    fun largeBodyReachesTheAppWholeAndIsReportedTruncated() {
+    fun largeBodyIsReportedTruncated() {
         val body = "a".repeat(200_000)
         call(MockResponse().setBody(body)).use { response -> assertEquals(body, response.body!!.string()) }
         assertEquals(64 * 1024, assertNotNull(report()).getString("responseBody").length)
     }
 
     @Test
-    fun bodyClosedUnreadIsStillReported() {
+    fun bodyClosedUnreadIsReported() {
         call(MockResponse().setBody("ignored")).close()
         val report = assertNotNull(report())
         assertEquals(200, report.getInt("status"))
@@ -138,7 +148,7 @@ class BajutsuNetTest {
     }
 
     @Test
-    fun bodilessResponseIsReportedWithoutBeingClosed() {
+    fun bodilessIsReportedUnclosed() {
         val response = call(MockResponse().setResponseCode(204))
         assertEquals(204, assertNotNull(report()).getInt("status"))
         response.close()
@@ -146,7 +156,7 @@ class BajutsuNetTest {
 
     // A HEAD response states the resource's length but carries no body for the app to read.
     @Test
-    fun headResponseIsReportedWithoutBeingClosed() {
+    fun headIsReportedUnclosed() {
         val response = call(MockResponse().setHeader("Content-Length", "10"), method = "HEAD")
         assertFalse(assertNotNull(report()).has("responseBody"))
         response.close()
@@ -154,10 +164,15 @@ class BajutsuNetTest {
 
     // An app may delete an upload's temp file once `execute()` returns, before it reads the response.
     @Test
-    fun requestBodyIsCopiedBeforeTheAppGetsTheResponse() {
+    fun requestBodyIsCopiedEarly() {
         val upload = File.createTempFile("upload", ".txt").apply { writeText("payload") }
         server.enqueue(MockResponse().setBody("ok"))
-        val request = Request.Builder().url(server.url("/path")).post(upload.asRequestBody()).build()
+        val request =
+            Request
+                .Builder()
+                .url(server.url("/path"))
+                .post(upload.asRequestBody())
+                .build()
         client.newCall(request).execute().use { response ->
             upload.delete()
             response.body!!.string()
@@ -166,7 +181,7 @@ class BajutsuNetTest {
     }
 
     @Test
-    fun failedReadStillThrowsToTheAppAndReportsTheStatus() {
+    fun failedReadThrowsAndIsReported() {
         val truncated =
             MockResponse()
                 .setBody(Buffer().writeUtf8("a".repeat(1000)))

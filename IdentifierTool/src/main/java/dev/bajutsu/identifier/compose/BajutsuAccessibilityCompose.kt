@@ -26,8 +26,7 @@ fun Modifier.accessibilityId(id: String): Modifier = this.testTag(id)
  * over `stateDescription` because a `uiautomator dump` exposes the former as `content-desc` but has
  * no attribute for the latter.
  */
-fun Modifier.accessibilityStateValue(value: String): Modifier =
-    this.semantics { contentDescription = value }
+fun Modifier.accessibilityStateValue(value: String): Modifier = this.semantics { contentDescription = value }
 
 /**
  * Enable `testTagsAsResourceId` so every [accessibilityId] testTag in this subtree surfaces as a UI

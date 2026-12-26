@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">IdentifierTool Sample</string>
+    <string name="refresh">Refresh</string>
+    <string name="status_idle">idle</string>
+    <string name="status_refreshed">refreshed</string>
 </resources>

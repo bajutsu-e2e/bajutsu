@@ -19,7 +19,11 @@ import org.json.JSONObject
  * silent push. [data] holds every top-level payload key other than `aps`, as a string-to-string map
  * like an FCM message's data map: a string value as-is, any other value as its JSON text.
  */
-data class BajutsuPush(val title: String?, val body: String?, val data: Map<String, String>)
+data class BajutsuPush(
+    val title: String?,
+    val body: String?,
+    val data: Map<String, String>,
+)
 
 /**
  * The app's own handling of a pushed notification, registered with [Bajutsu.startPush].
@@ -31,6 +35,7 @@ data class BajutsuPush(val title: String?, val body: String?, val data: Map<Stri
  * verbatim, so the message must not include the payload: it may carry substituted secrets.
  */
 fun interface BajutsuPushHandler {
+    /** Handle [push] the way the app handles a real one; a throw fails the `push` step. */
     fun onPush(push: BajutsuPush)
 }
 
@@ -43,29 +48,42 @@ fun interface BajutsuPushHandler {
  * app's launch intent with each `data` entry as a string extra. The result code tells bajutsu what
  * happened; an untouched code (`0`) reads as "no receiver".
  */
-class PushReceiver(private val handler: BajutsuPushHandler?) : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+class PushReceiver(
+    private val handler: BajutsuPushHandler?,
+) : BroadcastReceiver() {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         // The receiver is exported, so any local app can send garbage; a decode failure must not
         // crash the app under test. bajutsu always sends valid extras, so leaving the result unset
         // here only affects malformed third-party input.
         val push = runCatching { decode(intent) }.getOrNull() ?: return
         if (handler != null) {
-            try {
-                handler.onPush(push)
-            } catch (e: Throwable) {
-                // Throwable, not Exception: a test handler's `TODO()` or `assert` throws an Error,
-                // which must come back as the handler's failure, not crash the app as "no receiver".
+            val failure = failureOf(handler, push)
+            if (failure == null) {
+                resultCode = Bajutsu.RESULT_OK
+            } else {
                 resultCode = Bajutsu.RESULT_PUSH_FAILED
-                resultData = encode(e.message ?: e.javaClass.name)
-                return
+                resultData = encode(failure.message ?: failure.javaClass.name)
             }
-            resultCode = Bajutsu.RESULT_OK
-            return
+        } else {
+            resultCode = notify(context, push)
         }
-        resultCode = notify(context, push)
     }
 
-    private fun notify(context: Context, push: BajutsuPush): Int {
+    // What `handler` threw, if anything. `runCatching` for its Throwable: a test handler's `TODO()` or
+    // `assert` throws an Error, which must come back as the handler's failure, not crash the app as
+    // "no receiver".
+    private fun failureOf(
+        handler: BajutsuPushHandler,
+        push: BajutsuPush,
+    ): Throwable? = runCatching { handler.onPush(push) }.exceptionOrNull()
+
+    private fun notify(
+        context: Context,
+        push: BajutsuPush,
+    ): Int {
         // Nothing to show: a silent push succeeds without a notification, so it needs no permission.
         if (push.title == null && push.body == null) return Bajutsu.RESULT_OK
         val manager = NotificationManagerCompat.from(context)
@@ -73,14 +91,17 @@ class PushReceiver(private val handler: BajutsuPushHandler?) : BroadcastReceiver
         // notifications off on an older level.
         if (!manager.areNotificationsEnabled()) return Bajutsu.RESULT_NO_NOTIFICATION_PERMISSION
         manager.createNotificationChannel(
-            NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+            NotificationChannelCompat
+                .Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
                 .setName(CHANNEL_ID)
                 .build(),
         )
         val id = nextPushId(persistedIds(context))
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(smallIcon(context))
-            .setAutoCancel(true)
+        val builder =
+            NotificationCompat
+                .Builder(context, CHANNEL_ID)
+                .setSmallIcon(smallIcon(context))
+                .setAutoCancel(true)
         push.title?.let(builder::setContentTitle)
         push.body?.let(builder::setContentText)
         contentIntent(context, push, id)?.let(builder::setContentIntent)
@@ -99,7 +120,11 @@ class PushReceiver(private val handler: BajutsuPushHandler?) : BroadcastReceiver
         manager.notify(NOTIFICATION_TAG, id, builder.build())
     }
 
-    private fun contentIntent(context: Context, push: BajutsuPush, id: Int): PendingIntent? {
+    private fun contentIntent(
+        context: Context,
+        push: BajutsuPush,
+        id: Int,
+    ): PendingIntent? {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
         for ((key, value) in push.data) launch.putExtra(key, value)
         // One request code per notification, so two posted pushes keep their own extras. Request codes
@@ -140,11 +165,9 @@ class PushReceiver(private val handler: BajutsuPushHandler?) : BroadcastReceiver
         return BajutsuPush(title, body, data)
     }
 
-    private fun encode(text: String): String =
-        Base64.encodeToString(text.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+    private fun encode(text: String): String = Base64.encodeToString(text.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
 
-    private fun decodeText(b64: String): String =
-        String(Base64.decode(b64, Base64.NO_WRAP), Charsets.UTF_8)
+    private fun decodeText(b64: String): String = String(Base64.decode(b64, Base64.NO_WRAP), Charsets.UTF_8)
 
     private companion object {
         const val CHANNEL_ID = "bajutsu"

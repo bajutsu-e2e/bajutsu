@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Android Lint runs with every check on and warnings as errors (the `lint {}` block of each
+     library's build file, BE-0595). Each check switched off here states why. -->
+<lint>
+    <!-- These four report that a newer release exists. A release on someone else's schedule would
+         then turn an unrelated pull request red, which pinned versions exist to prevent. -->
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="OldTargetApi" severity="ignore" />
+</lint>

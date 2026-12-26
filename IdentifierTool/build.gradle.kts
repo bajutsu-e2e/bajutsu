@@ -21,6 +21,14 @@ android {
         consumerProguardFiles("consumer-rules.pro")
     }
 
+    lint {
+        // Every check on and warnings fatal (BE-0595). Switched-off checks and their reasons: lint.xml.
+        checkAllWarnings = true
+        warningsAsErrors = true
+        checkTestSources = true
+        lintConfig = file("../lint.xml")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

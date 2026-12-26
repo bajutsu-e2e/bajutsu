@@ -22,13 +22,17 @@ object ChannelAuth {
     /** The instrumentation argument carrying the secret (the host's `RESIDENT_TOKEN_ARGUMENT`). */
     const val TOKEN_ARGUMENT = "bajutsuChannelToken"
 
+    /** The `Authorization` scheme a signed request names. */
     const val SCHEME = "Bajutsu-HMAC-SHA256"
+
+    /** The response header carrying an answer's signature. */
     const val ANSWER_HEADER = "X-Bajutsu-Signature"
 
     private const val REQUEST_VERSION = "bajutsu-request-v1"
     private const val ANSWER_VERSION = "bajutsu-answer-v1"
     private const val ALGORITHM = "HmacSHA256"
 
+    /** The signature of a request: its method, whole target, nonce and body. */
     fun requestSignature(
         token: String,
         method: String,
@@ -37,8 +41,13 @@ object ChannelAuth {
         body: ByteArray,
     ): String = mac(token, listOf(REQUEST_VERSION, method, target, nonce, sha256Hex(body)))
 
-    fun answerSignature(token: String, nonce: String, status: Int, body: ByteArray): String =
-        mac(token, listOf(ANSWER_VERSION, nonce, status.toString(), sha256Hex(body)))
+    /** The signature of an answer: the request's nonce, the status and the body. */
+    fun answerSignature(
+        token: String,
+        nonce: String,
+        status: Int,
+        body: ByteArray,
+    ): String = mac(token, listOf(ANSWER_VERSION, nonce, status.toString(), sha256Hex(body)))
 
     /**
      * The nonce of a request the holder of [token] signed, or null for any other request.
@@ -57,10 +66,11 @@ object ChannelAuth {
         val expected = requestSignature(token, method, target, nonce, body)
         // `MessageDigest.isEqual` takes the same time wherever the two differ, so the reply time
         // cannot be used to find a signature one byte at a time.
-        val same = MessageDigest.isEqual(
-            expected.toByteArray(StandardCharsets.UTF_8),
-            presented.toByteArray(StandardCharsets.UTF_8),
-        )
+        val same =
+            MessageDigest.isEqual(
+                expected.toByteArray(StandardCharsets.UTF_8),
+                presented.toByteArray(StandardCharsets.UTF_8),
+            )
         return if (same) nonce else null
     }
 
@@ -72,18 +82,27 @@ object ChannelAuth {
     fun parse(authorization: String?): Pair<String, String>? {
         val value = authorization?.trim() ?: return null
         if (value.substringBefore(' ') != SCHEME) return null
+        return parameters(value.substringAfter(' ', ""))
+            ?.takeIf { it.keys == setOf("nonce", "signature") }
+            ?.let { Pair(it.getValue("nonce"), it.getValue("signature")) }
+    }
+
+    // The comma-separated `key=value` parameters, or null when one is empty or repeated.
+    private fun parameters(list: String): Map<String, String>? {
         val params = HashMap<String, String>()
-        for (part in value.substringAfter(' ', "").split(',')) {
+        for (part in list.split(',')) {
             val trimmed = part.trim()
             val key = trimmed.substringBefore('=')
             val parameter = trimmed.substringAfter('=', "")
             if (parameter.isEmpty() || params.put(key, parameter) != null) return null
         }
-        if (params.keys != setOf("nonce", "signature")) return null
-        return Pair(params.getValue("nonce"), params.getValue("signature"))
+        return params
     }
 
-    private fun mac(token: String, lines: List<String>): String {
+    private fun mac(
+        token: String,
+        lines: List<String>,
+    ): String {
         val mac = Mac.getInstance(ALGORITHM)
         mac.init(SecretKeySpec(token.toByteArray(StandardCharsets.UTF_8), ALGORITHM))
         val digest = mac.doFinal(lines.joinToString("\n").toByteArray(StandardCharsets.UTF_8))

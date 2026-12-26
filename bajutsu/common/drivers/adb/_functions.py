@@ -270,7 +270,7 @@ def _native_z_key(node: ET.Element, occurrence: int) -> str:
     other's occurrence count and could match onto the wrong one — narrower than the false-authority
     failure mode `nativeZ` exists to avoid overall (BE-0355), since it needs bounds- and
     class-identical nodes across the same app's own windows, but not yet closed. Kept in sync with
-    `ResidentServerTest.kt`'s `nativeZHeader`.
+    `NativeZ.kt`'s `nativeZHeader`.
     """
     # The verbatim `[l,t][r,b]` corners, not `_bounds`' (x, y, width, height) `Frame`: the device
     # keys by the screen rect it read, so deriving anything here would only be a second chance to
