@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0591](BE-0591-ios-device-log-noise-scope-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **承認済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0591%22) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics-ja.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md) |
