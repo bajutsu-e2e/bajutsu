@@ -5,6 +5,10 @@ Run the control plane for a team. It has an API server. The server brings GitHub
 ## Prerequisites
 
 - A Linux machine with Docker and Docker Compose.
+- Outbound HTTPS from that machine for the image builds, to these services:
+  - Docker Hub.
+  - PyPI: `pypi.org` and `files.pythonhosted.org`.
+  - Go modules: `proxy.golang.org`, `sum.golang.org`, and `storage.googleapis.com`.
 - A GitHub OAuth app for sign-in.
 - A GitHub organization whose Teams map to roles.
 - A config file for the apps under test, mounted into the server.
@@ -67,6 +71,10 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
    ```
 
    Expected result: `postgres`, `minio`, `minio-init`, and `migrate` run to completion or health. Then `bajutsu` listens on `${BIND_ADDR}:8765`.
+
+   The first start builds the images, so it takes longer than later starts. [`object-store.Dockerfile`](../../../deploy/self-host/object-store.Dockerfile) compiles MinIO and its `mc` client from pinned upstream source. The upstream project publishes no further security fixes for them.
+
+   To update a running stack, follow [Upgrade](operations.md#upgrade).
 
 5. Front the server. For a tailnet, run `tailscale serve --bg 8765`. For a public hostname, set `BAJUTSU_PUBLIC_HOST` and run `docker compose --profile caddy up -d`.
 

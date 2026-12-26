@@ -27,6 +27,13 @@ The control plane is then on `:8765`. Front it in one of two ways:
 - `tailscale serve --bg 8765` (tailnet-only, recommended)
 - Caddy for a public hostname: `docker compose --profile caddy up -d` (set `BAJUTSU_PUBLIC_HOST`)
 
+The first start builds MinIO and `mc` from pinned upstream source
+([`object-store.Dockerfile`](object-store.Dockerfile)). The guide's
+[Prerequisites](../../docs/guides/self-hosting/server.md#prerequisites) list the network access that
+the image builds need. The upstream project publishes no further security fixes for MinIO or `mc`.
+Keep `BIND_ADDR` on loopback or a tailnet address. To update a running stack, follow
+[Upgrade](../../docs/guides/self-hosting/operations.md#upgrade).
+
 ### Metrics (optional)
 
 The control plane exposes Prometheus-format metrics at `/metrics`, behind the same auth as the rest of
