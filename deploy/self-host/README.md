@@ -90,6 +90,24 @@ targets one scenario may hold. Pass it with `bajutsu worker --worker-config <wor
 The worker's `--capabilities` logs a deprecation notice and goes away in the next release. See
 [capability-routed queues](../../docs/guides/self-hosting/workers.md).
 
+## What has no spare
+
+The stack runs one copy of each service on one machine. The loss of any of these three stops the service:
+
+| Component | What its loss stops | How to recover |
+|---|---|---|
+| Postgres | Sign-in, the job queue, quotas, run history, the audit log. | Restart it, or restore the database if `pgdata` is lost. |
+| MinIO | Reports and evidence, stored scenarios and baselines, result uploads from workers. | Restart it, or copy the bucket back if `miniodata` is lost. |
+| Caddy (`caddy` profile) | The public HTTPS hostname. | Restart it. It requests new certificates if `caddydata` is lost. |
+
+The compose file sets no restart policy, so recover a stopped container with `docker compose up -d`. A single node suits a team that accepts these risks and has rehearsed the restore.
+
+## Backup and restore
+
+Set the `BACKUP_*` variables in `.env`, then schedule `./backup.sh` from cron. It dumps Postgres and mirrors the bucket to a store on another machine. `./restore.sh` loads both into a fresh stack. Keep your own copy of `.env` and `config/`, which the backup leaves out.
+
+The runbook is [docs/guides/self-hosting/backup.md](../../docs/guides/self-hosting/backup.md).
+
 ## Verification
 
 > The compose stack and images are **not exercised by CI** (no Docker on the gate). Verify a
