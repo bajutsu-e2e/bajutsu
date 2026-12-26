@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-devicefarm-runson-device-selection-ja.md)
+**English** · [日本語](BE-0601-devicefarm-runson-device-selection-ja.md)
 
-# BE-XXXX — Select Device Farm devices by runsOn conditions
+# BE-0601 — Select Device Farm devices by runsOn conditions
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-devicefarm-runson-device-selection.md) |
+| Proposal | [BE-0601](BE-0601-devicefarm-runson-device-selection.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0601%22) |
 | Topic | Device-cloud execution |
 | Related | [BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out.md), [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md), [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md), [BE-0469](../BE-0469-runson-destination-blocks/BE-0469-runson-destination-blocks.md), [BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease.md), [BE-0518](../BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md), [BE-0557](../BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md) |
 <!-- /BE-METADATA -->
