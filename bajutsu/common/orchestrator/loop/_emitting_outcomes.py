@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import asdict
 
+from bajutsu.common.drivers import tracing
 from bajutsu.common.orchestrator.types import StepOutcome
 from bajutsu.common.run_identity.step_chain import ScenarioChainEmitter
 
@@ -34,4 +35,5 @@ class _EmittingOutcomes(list[StepOutcome]):
             item = asdict(outcome)
             # Dropped from the manifest too (`_scenario_dict`): raw bytes have no JSON form.
             item.pop("app_crash_artifacts", None)
-            self._emitter.record(self._phase, item)
+            with tracing.traced_call("evidence", "step chain"):
+                self._emitter.record(self._phase, item)

@@ -112,7 +112,7 @@ class TraceRecord:
     """One timed Python<->driver call, attributed to the step and crash-recovery attempt it
     happened during."""
 
-    category: str  # "driver" | "transport" | "subprocess" | "boundary"
+    category: str  # "driver" | "transport" | "subprocess" | "evidence" | "boundary"
     step: str | None
     name: str
     started_at: float
@@ -175,6 +175,21 @@ def current_trace() -> TraceContext | None:
 
 
 @contextmanager
+def traced_call(category: str, name: str) -> Generator[None]:
+    """Record the block as one `category` call named `name`; a no-op when no trace is open."""
+    ctx = _TRACE.get()
+    if ctx is None:
+        yield
+        return
+    started_at = time.time()
+    t0 = time.perf_counter()
+    try:
+        yield
+    finally:
+        ctx.record(category, name, started_at, time.perf_counter() - t0)
+
+
+@contextmanager
 def traced_step(key: str) -> Generator[None]:
     """Attribute every record made inside the block to step `key`, and log the step's own wall time.
 
@@ -214,16 +229,8 @@ def timed(name: str) -> Generator[None]:
 
     A `boundary` record sits outside any step, so it never counts into a step's own figures.
     """
-    ctx = _TRACE.get()
-    if ctx is None:
+    with traced_call("boundary", name):
         yield
-        return
-    started_at = time.time()
-    t0 = time.perf_counter()
-    try:
-        yield
-    finally:
-        ctx.record("boundary", name, started_at, time.perf_counter() - t0)
 
 
 def trace_document(scenario_name: str, ctx: TraceContext) -> dict[str, Any]:

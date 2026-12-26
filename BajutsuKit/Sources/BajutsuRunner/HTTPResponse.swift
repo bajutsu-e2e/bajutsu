@@ -4,6 +4,7 @@ internal struct HTTPResponse {
     internal let statusCode: Int
     internal let contentType: String
     internal let body: Data
+    internal var headers: [String: String] = [:]
 
     internal static func json(_ statusCode: Int, _ object: [String: Any]) -> Self {
         let data: Data = (try? JSONSerialization.data(withJSONObject: object)) ?? Data()

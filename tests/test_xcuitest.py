@@ -893,6 +893,9 @@ def test_raw_transport_presents_the_runner_token_on_every_request(
         def read(self) -> bytes:
             return b'{"status":"ok"}'
 
+        def getheader(self, name: str) -> str | None:
+            return None
+
     class _FakeConn:
         def __init__(self, host: str, port: int, timeout: float | None = None) -> None:
             self.sock: _FakeSocket | None = None
@@ -1080,6 +1083,9 @@ def test_raw_transport_applies_the_per_method_socket_timeout(
         def read(self) -> bytes:
             return b'{"status":"ok"}'
 
+        def getheader(self, name: str) -> str | None:
+            return None
+
     class _FakeConn:
         def __init__(self, host: str, port: int, timeout: float | None = None) -> None:
             constructed.append(timeout)
@@ -1131,6 +1137,9 @@ def test_raw_transport_resets_the_timeout_on_a_reused_connection(
 
                 def read(self) -> bytes:
                     return b'{"status":"ok"}'
+
+                def getheader(self, name: str) -> str | None:
+                    return None
 
             return _R()
 
@@ -1211,6 +1220,9 @@ def test_raw_transport_reuses_one_connection_across_calls(monkeypatch: pytest.Mo
                 def read(self) -> bytes:
                     return b'{"status":"ok"}'
 
+                def getheader(self, name: str) -> str | None:
+                    return None
+
             return _R()
 
         def close(self) -> None:
@@ -1252,6 +1264,9 @@ def test_raw_transport_reconnects_when_the_reused_connection_is_already_closed(
 
                 def read(self) -> bytes:
                     return b'{"status":"ok"}'
+
+                def getheader(self, name: str) -> str | None:
+                    return None
 
             return _R()
 
@@ -1306,6 +1321,9 @@ def test_raw_transport_forces_a_reconnect_after_a_long_idle_gap(
                 def read(self) -> bytes:
                     return b'{"status":"ok"}'
 
+                def getheader(self, name: str) -> str | None:
+                    return None
+
             return _R()
 
         def close(self) -> None:
@@ -1354,6 +1372,9 @@ def test_raw_transport_reuses_a_connection_within_the_idle_threshold(
 
                 def read(self) -> bytes:
                     return b'{"status":"ok"}'
+
+                def getheader(self, name: str) -> str | None:
+                    return None
 
             return _R()
 
@@ -1424,6 +1445,9 @@ def test_raw_transport_discards_a_connection_a_non_os_error_failure_touched(
                 def read(self) -> bytes:
                     return b'{"status":"ok"}' if self._ok else b"not json"
 
+                def getheader(self, name: str) -> str | None:
+                    return None
+
             # Only the very first response is malformed — a fake that always failed could not tell
             # "discarded and reconnected" apart from "still failing regardless of the connection".
             return _R(constructed > 1)
@@ -1470,6 +1494,9 @@ def test_raw_transport_treats_a_reused_connections_timeout_as_delivered(
 
                 def read(self) -> bytes:
                     return b'{"status":"ok"}'
+
+                def getheader(self, name: str) -> str | None:
+                    return None
 
             return _R()
 
