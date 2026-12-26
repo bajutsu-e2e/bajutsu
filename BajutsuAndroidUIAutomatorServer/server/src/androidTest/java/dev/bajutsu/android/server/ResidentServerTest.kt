@@ -638,7 +638,7 @@ class ResidentServerTest {
                 val node = pending.removeFirst()
                 val raw = Rect().also(node::getBoundsInScreen)
                 val clipped = Rect(raw).also { it.intersect(windowBounds) }
-                if ((raw == bounds || clipped == bounds) && identityOf(node) == want) found.add(node)
+                if ((raw == bounds || clipped == bounds) && XmlText.sameText(identityOf(node), want)) found.add(node)
                 for (i in 0 until node.childCount) node.getChild(i)?.let(pending::addLast)
             }
         }
@@ -1183,6 +1183,9 @@ class ResidentServerTest {
      * `nativeZ` target's case: the reply cannot carry that reading, so a tree it seeded would report
      * every position as absent, and building one anyway would spend a settled dump per gesture on a
      * body the host discards.
+     *
+     * A dump that fails also gets the bare `ok`, with the publish header: the gesture has landed, and
+     * the host only loses the read it would have saved.
      */
     private fun respondLanded(
         out: OutputStream,
@@ -1199,8 +1202,11 @@ class ResidentServerTest {
         // never outrun the body it is stamped on, or a stale tree would certify as caught up.
         val mark = readMark.current()
         val budget = WaitBudget("act tree", device, ACT_TREE_BUDGET_MS, idleCapMs)
-        val dump = settledDump(device, budget, traverse)
+        val dump = BestEffort.orNull({ Log.w(TAG, "the post-gesture dump failed; answering ok", it) }) {
+            settledDump(device, budget, traverse)
+        }
         budget.report()
+        if (dump == null) return respond(out, "200 OK", TEXT, "ok\n".bytes(), published)
         respond(
             out,
             "200 OK",
@@ -1321,7 +1327,7 @@ class ResidentServerTest {
         forEachNode(xml) { parser, _, decor ->
             if (decor) return@forEachNode
             val have = IDENTITY_FIELDS.map { parser.getAttributeValue(null, it.second) ?: "" }
-            if (have == want) parseBounds(parser.getAttributeValue(null, "bounds"))?.let(found::add)
+            if (XmlText.sameText(have, want)) parseBounds(parser.getAttributeValue(null, "bounds"))?.let(found::add)
         }
         return found
     }
@@ -1567,11 +1573,12 @@ class ResidentServerTest {
      */
     private fun settledDump(device: UiDevice, budget: WaitBudget, traverse: Boolean): HierarchySettle {
         var seen: Dump? = null
+        val read = TreeRead(traverse)
         val settled = settled(
             budget,
             "hierarchy",
             {
-                val xml = dumpHierarchy(device, traverse)
+                val xml = dumpHierarchy(device, read)
                 // A byte-identical dump can only describe the same nodes, so a quiet screen is parsed once.
                 seen?.takeIf { it.xml.contentEquals(xml) } ?: Dump(xml, describe(xml)).also { seen = it }
             },
@@ -1658,8 +1665,9 @@ class ResidentServerTest {
     ): List<Rect> {
         var seenXml: ByteArray? = null
         var seenBounds = emptyList<Rect>()
+        val read = TreeRead(traverse)
         return settled(budget, "act bounds", {
-            val xml = dumpHierarchy(device, traverse)
+            val xml = dumpHierarchy(device, read)
             if (seenXml?.contentEquals(xml) != true) {
                 seenBounds = matchingBounds(xml, want)
                 seenXml = xml
@@ -1689,10 +1697,27 @@ class ResidentServerTest {
         }
     }
 
-    private fun dumpHierarchy(device: UiDevice, traverse: Boolean): ByteArray =
-        ByteArrayOutputStream().also {
-            if (traverse) writeTraversedHierarchy(device, it) else device.dumpWindowHierarchy(it)
-        }.toByteArray()
+    /** Which way one settle reads the tree. */
+    private class TreeRead(var traverse: Boolean)
+
+    /**
+     * The platform dumper's filter keeps some characters XML forbids (a lone surrogate from a
+     * truncated emoji, say), which its serializer may reject. The traversal writes the same format
+     * through [XmlText], so it answers that screen instead of the exception dropping the
+     * connection. `read` remembers the fallback, so the rest of one settle does not spend its
+     * budget on a dump already known to fail.
+     */
+    private fun dumpHierarchy(device: UiDevice, read: TreeRead): ByteArray {
+        if (!read.traverse) {
+            try {
+                return ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }.toByteArray()
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "the platform dumper could not serialize this screen; traversing instead", e)
+                read.traverse = true
+            }
+        }
+        return ByteArrayOutputStream().also { writeTraversedHierarchy(device, it) }.toByteArray()
+    }
 
     /**
      * Whether this request asked for the direct tree read (BE-0537): `read=traverse`. Anything else,
@@ -1707,8 +1732,9 @@ class ResidentServerTest {
      * The format is the platform dumper's, reproduced from `uiautomator` 2.3.0's
      * `AccessibilityNodeInfoDumper`: the same serializer settings, the same attribute names in the
      * same order, the same set of roots in the same order, the same skipping of invisible children
-     * and the same XML-illegal-character replacement. `parse_hierarchy` therefore reads this body
-     * unchanged, and the equivalence test compares the elements the host builds from both reads.
+     * and the same XML-illegal-character replacement, widened by [XmlText]. `parse_hierarchy`
+     * therefore reads this body unchanged, and the equivalence test compares the elements the host
+     * builds from both reads.
      *
      * The walk fetches every child through [childOf] and every window root through [rootOf], the
      * two places the prefetch flags are passed on API 33 and later (BE-0537). [windowRoots] also
@@ -1775,11 +1801,11 @@ class ResidentServerTest {
         serializer.startTag("", "node")
         if (!nafExcludedClass(node) && !nafCheck(node)) serializer.attribute("", "NAF", true.toString())
         serializer.attribute("", "index", index.toString())
-        serializer.attribute("", "text", xmlSafe(node.text))
-        serializer.attribute("", "resource-id", xmlSafe(node.viewIdResourceName))
-        serializer.attribute("", "class", xmlSafe(node.className))
-        serializer.attribute("", "package", xmlSafe(node.packageName))
-        serializer.attribute("", "content-desc", xmlSafe(node.contentDescription))
+        serializer.attribute("", "text", XmlText.safe(node.text))
+        serializer.attribute("", "resource-id", XmlText.safe(node.viewIdResourceName))
+        serializer.attribute("", "class", XmlText.safe(node.className))
+        serializer.attribute("", "package", XmlText.safe(node.packageName))
+        serializer.attribute("", "content-desc", XmlText.safe(node.contentDescription))
         serializer.attribute("", "checkable", node.isCheckable.toString())
         serializer.attribute("", "checked", node.isChecked.toString())
         serializer.attribute("", "clickable", node.isClickable.toString())
@@ -1794,7 +1820,7 @@ class ResidentServerTest {
         serializer.attribute("", "bounds", visibleBounds(node, width, height).toShortString())
         serializer.attribute("", "drawing-order", node.drawingOrder.toString())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            serializer.attribute("", "hint", xmlSafe(node.hintText))
+            serializer.attribute("", "hint", XmlText.safe(node.hintText))
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             serializer.attribute("", "display-id", (node.window?.displayId ?: 0).toString())
@@ -1826,25 +1852,9 @@ class ResidentServerTest {
         return bounds
     }
 
-    /** The dumper's text rule: null is empty, and characters XML 1.0 forbids become a dot. */
-    private fun xmlSafe(value: CharSequence?): String {
-        if (value == null) return ""
-        val clean = StringBuilder(value.length)
-        for (c in value) {
-            clean.append(if (isXmlIllegal(c)) '.' else c)
-        }
-        return clean.toString()
-    }
-
-    // The ranges are inclusive, as the 2.3.0 bytecode compares them (`c <= 8` replaces, `c < 1` keeps),
-    // not strict as its source comment's W3C ranges would suggest.
-    private fun isXmlIllegal(c: Char): Boolean = c.code.let {
-        it in 1..8 || it in 11..12 || it in 14..31 || it in 127..132 || it in 134..159 || it in 64976..64991
-    }
-
     /** The dumper's classes whose children routinely carry no text, so a missing label is no defect. */
     private fun nafExcludedClass(node: AccessibilityNodeInfo): Boolean {
-        val name = xmlSafe(node.className)
+        val name = XmlText.safe(node.className)
         return NAF_EXCLUDED_CLASSES.any { name.endsWith(it) }
     }
 
@@ -1854,14 +1864,14 @@ class ResidentServerTest {
      */
     private fun nafCheck(node: AccessibilityNodeInfo): Boolean {
         val unlabelled = node.isClickable && node.isEnabled &&
-            xmlSafe(node.contentDescription).isEmpty() && xmlSafe(node.text).isEmpty()
+            XmlText.safe(node.contentDescription).isEmpty() && XmlText.safe(node.text).isEmpty()
         return !unlabelled || childNafCheck(node)
     }
 
     private fun childNafCheck(node: AccessibilityNodeInfo): Boolean {
         for (i in 0 until node.childCount) {
             val child = childOf(node, i) ?: continue
-            if (xmlSafe(child.contentDescription).isNotEmpty() || xmlSafe(child.text).isNotEmpty()) return true
+            if (XmlText.safe(child.contentDescription).isNotEmpty() || XmlText.safe(child.text).isNotEmpty()) return true
             if (childNafCheck(child)) return true
         }
         return false
