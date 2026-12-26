@@ -152,7 +152,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
   - A recording keeps each panel's native orientation, so the inner display appears on its side.
 - **Tree.** `/elements` returns the accessibility tree. Selector resolution runs in Python and hands the runner opaque handles. Under `stepExecution: device`, the runner resolves a single tap itself ([tap resolution config](../reference/config-step-execution.md)).
 - **Dropped touches.** The Simulator can discard a synthesized touch. The driver sends a dropped single tap or system-alert tap again, at most twice. After that, the step fails with `TouchNotDelivered`. A long press, a double tap, and a continuous gesture fail with it at once. The app may already have acted on the delivered part.
-- **Limits.** A `stale` reply triggers one re-query and re-issue ([`xcuitest_driver.py`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py)). The selector must still resolve to one element. Needs macOS and `xcodebuild`.
+- **Limits.** On a `stale` reply the driver re-queries and re-issues, at most twice, three attempts in all. The selector must still resolve to one element ([`xcuitest_driver.py`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py)). Needs macOS and `xcodebuild`.
 
 ### xcuitest_live (reserved device over WebDriver)
 
