@@ -50,6 +50,10 @@ from bajutsu.common.drivers.xcuitest import (
     _with_retry,
 )
 from bajutsu.common.drivers.xcuitest import xcuitest_driver as xcuitest_driver_module
+from bajutsu.common.orchestrator.actions.handlers.scroll import (
+    _MIN_STEP_FRACTION,
+    scroll_to_target,
+)
 
 
 def _el_wire(
@@ -3862,3 +3866,152 @@ def test_raw_transport_classifies_a_truncated_reply_as_a_delivered_failure(
     assert info.value.delivered is True
     assert info.value.hung is False
     assert type(exc).__name__ in str(info.value)
+
+
+# The app rotating itself: no `/orientation` call, only a new tree and a swapped `GET /screen`.
+_LANDSCAPE = (_SCREEN[1], _SCREEN[0])
+
+
+class _SelfRotating:
+    """A runner whose app can turn landscape on its own, with *after*'s tree once it has."""
+
+    def __init__(self, before: list[dict[str, Any]], after: list[dict[str, Any]]) -> None:
+        self.before, self.after = before, after
+        self.rotated = False
+        self.sent: list[tuple[str, Mapping[str, Any] | None]] = []
+
+    def __call__(self, method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
+        self.sent.append((path, body))
+        if path == "/elements":
+            els = self.after if self.rotated else self.before
+            return _Reply(status="ok", elements=els, raw=json.dumps(els).encode())
+        if path == "/screen":
+            return _Reply(status="ok", size=_LANDSCAPE if self.rotated else _SCREEN)
+        if path == "/tap":
+            return _Reply(status="not-hittable" if body == {"handle": "h-row"} else "ok")
+        return _Reply(status="ok")
+
+    def count(self, path: str) -> int:
+        return sum(sent == path for sent, _ in self.sent)
+
+
+def test_an_unchanged_tree_keeps_the_cached_screen_size() -> None:
+    runner = _SelfRotating([_el_wire("h", "a", "A")], [])
+    driver = _driver(runner)
+    for _ in range(3):
+        driver.query()
+        assert driver.viewport() == _SCREEN
+    assert runner.count("/screen") == 1
+
+
+def test_scroll_judges_a_target_against_the_size_after_a_self_rotation() -> None:
+    # Centred at x=620: past the portrait width, on screen in landscape.
+    target = _el_wire("h", "target", "Target", frame=(600.0, 100.0, 40.0, 40.0))
+    runner = _SelfRotating([_el_wire("h-0", "portrait", "P")], [target])
+    driver = _driver(runner)
+    driver.query()
+    assert driver.viewport() == _SCREEN
+    runner.rotated = True
+
+    scroll_to_target(driver, {"id": "target"}, "down", None, max_scrolls=1)
+
+    assert runner.count("/scroll") == 0
+
+
+def test_scroll_notices_an_app_that_rotates_during_the_step() -> None:
+    def target(x: float, y: float) -> list[dict[str, Any]]:
+        return [_el_wire("h", "target", "Target", frame=(x, y, 40.0, 40.0))]
+
+    runner = _SelfRotating(target(20.0, 1200.0), target(600.0, 100.0))
+
+    def turning(method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
+        reply = runner(method, path, body)
+        runner.rotated = runner.rotated or path == "/scroll"
+        return reply
+
+    scroll_to_target(_driver(turning), {"id": "target"}, "down", None, max_scrolls=1)
+
+    assert runner.count("/scroll") == 1
+
+
+def test_scroll_judges_no_step_across_a_self_rotation() -> None:
+    # The rows below y=402 leave the landscape screen, which must not read as a step that flung past.
+    def rows(*ys: float) -> list[dict[str, Any]]:
+        return [_el_wire(f"h-{y}", f"row.{y}", "Row", frame=(20.0, y, 300.0, 40.0)) for y in ys]
+
+    target = _el_wire("h", "target", "Target", frame=(20.0, 100.0, 40.0, 40.0))
+    trees = [rows(500.0, 600.0), [*rows(500.0, 600.0), *rows(100.0)], [target]]
+    runner = _SelfRotating(trees[0], trees[0])
+
+    def turning(method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
+        reply = runner(method, path, body)
+        if path == "/scroll":
+            runner.rotated = True
+            runner.after = trees[min(runner.count("/scroll"), 2)]
+        return reply
+
+    scroll_to_target(
+        _driver(turning), {"id": "target"}, "down", None, max_scrolls=3, amount=_MIN_STEP_FRACTION
+    )
+
+    assert runner.count("/scroll") == 2
+
+
+def test_scroll_reports_no_earlier_steps_blindness_after_a_self_rotation() -> None:
+    # A screen-filling element reports no position, so the first step's motion goes unobserved. The
+    # second turns the app, and the bound's message must not repeat that verdict for it.
+    full = [_el_wire("h", "full", "Full", frame=(0.0, 0.0, *_SCREEN))]
+    runner = _SelfRotating(full, full)
+
+    def turning(method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
+        reply = runner(method, path, body)
+        runner.rotated = runner.count("/scroll") >= 2
+        return reply
+
+    with pytest.raises(base.ElementNotFound, match="not on-screen") as caught:
+        scroll_to_target(_driver(turning), {"id": "absent"}, "down", None, max_scrolls=2)
+
+    assert "could not be observed" not in str(caught.value)
+
+
+@pytest.mark.parametrize("gesture", ["swipe", "scroll", "tap"])
+def test_a_gesture_drops_the_screen_size_it_may_have_changed(gesture: str) -> None:
+    runner = _SelfRotating([_el_wire("h", "a", "A")], [_el_wire("h", "a", "A")])
+    driver = _driver(runner)
+    assert driver.viewport() == _SCREEN
+    runner.rotated = True
+
+    if gesture == "tap":
+        driver.tap({"id": "a"})
+    else:
+        getattr(driver, gesture)((10.0, 10.0), (20.0, 20.0))
+
+    assert driver.viewport() == _LANDSCAPE
+
+
+def test_a_refused_tap_after_a_self_rotation_is_judged_on_the_new_size() -> None:
+    # Centred at x=620, so the portrait size would read the row as past the edge and skip the redirect.
+    tree = [
+        _el_wire("h-row", "row", "Row", traits=["other"], frame=(520.0, 100.0, 200.0, 60.0)),
+        _el_wire("h-plus", "row.plus", "Plus", traits=["button"], frame=(660.0, 110.0, 40.0, 40.0)),
+    ]
+    runner = _SelfRotating([_el_wire("h-0", "portrait", "P")], tree)
+    driver = _driver(runner)
+    driver.query()
+    assert driver.viewport() == _SCREEN
+    runner.rotated = True
+
+    driver.tap({"id": "row"})
+
+    assert runner.sent[-1] == ("/tap", {"handle": "h-plus"})
+
+
+def test_a_coordinate_tap_drops_the_screen_size_it_may_have_changed() -> None:
+    runner = _SelfRotating([], [])
+    driver = _driver(runner)
+    assert driver.viewport() == _SCREEN
+    runner.rotated = True
+
+    driver.tap_point((10.0, 10.0))
+
+    assert driver.viewport() == _LANDSCAPE

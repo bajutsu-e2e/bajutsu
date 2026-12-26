@@ -70,6 +70,12 @@ class Evidence(_Model):
         default=None,
         description="The camera a `webcam` capture records; set it on the target the rig's machine runs.",
     )
+    # Captures an iOS Simulator target starts before the app launches (BE-0586). Empty keeps the
+    # start at scenario start.
+    prestart: list[Literal["video", "deviceLog"]] = Field(
+        default_factory=list,
+        description="iOS Simulator only: the captures (`video`, `deviceLog`) started before the app launches.",
+    )
     # How `visual` assertions compare; None falls through to the built-in `exact`.
     visual_compare: Literal["exact", "pixelmatch"] | None = Field(
         default=None,

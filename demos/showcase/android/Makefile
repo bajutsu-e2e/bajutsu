@@ -525,15 +525,16 @@ e2e-visual: compose-build
 		--baselines demos/showcase/scenarios/visual/baselines_android \
 		--target showcase-compose --udid $(SERIAL) --backend android --config $(CONFIG)
 
-# On-device driver conformance (BE-0114 / BE-0270) for the adb backend: run the *same* backend-
-# agnostic contract (tests/driver_conformance.py) the XCUITest / Playwright / FakeDriver suites
-# run, against the Compose a11y twin. Unlike the other e2e targets this drives pytest, not the run
+# On-device driver conformance (BE-0114 / BE-0270) plus the settle pins (BE-0547, BE-0562) for the adb
+# backend: the backend-agnostic contract (tests/driver_conformance.py) the XCUITest / Playwright /
+# FakeDriver suites run, and the render/cycle settle modules that need a real compositor, all against
+# the Compose a11y twin. Unlike the other e2e targets this drives pytest, not the run
 # CLI, so it needs the dev group (the CI job's `uv sync` keeps it); `launch_driver` installs the APK
 # (built here) and boots the app straight into ConformanceScreen. `adb root` matches the `e2e` target:
 # the MULTI_TOUCH capability test drives a pinch/rotate, which the driver actuates through the resident
 # server and, where that is unavailable, via a rooted `sendevent` sweep (BE-0232). `-n0` runs
 # serially (the suite reseeds one shared emulator), and BAJUTSU_CONFORMANCE_SERIAL both routes the
-# backend and un-skips the module. Not part of `make check`: it needs a booted AVD, so CI drives it
+# backend and un-skips these modules. Not part of `make check`: it needs a booted AVD, so CI drives it
 # in its own jobs: android-e2e.yml's `conformance` on API 34, and android-e2e-signals.yml's
 # `conformance-older-api` on 33 and 32 (BE-0561).
 e2e-conformance: compose-build
@@ -541,7 +542,9 @@ e2e-conformance: compose-build
 	$(ANR_QUIET)
 	$(TOUCH_DEBUG_ON)
 	cd $(ROOT) && BAJUTSU_CONFORMANCE_SERIAL=$(SERIAL) \
-		uv run pytest tests/test_driver_conformance_ondevice_android.py -m ondevice -n0 -v
+		uv run pytest tests/test_driver_conformance_ondevice_android.py \
+		tests/test_cycle_settle_ondevice_android.py tests/test_render_settle_ondevice_android.py \
+		-m ondevice -n0 -v
 	cd $(ROOT) && BAJUTSU_CONFORMANCE_SERIAL=$(SERIAL) BAJUTSU_ADB_TREE_READ=traverse \
 		uv run pytest tests/test_driver_conformance_ondevice_android.py -m ondevice -n0 -v
 

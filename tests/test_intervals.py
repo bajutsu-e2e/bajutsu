@@ -32,8 +32,10 @@ class FakeProc:
         self.awaited_stdout: list[float] = []
         self._confirms = confirms
 
-    def stop(self, sig: int, timeout: float) -> None:
+    def signal(self, sig: int) -> None:
         self.stopped_with = sig
+
+    def wait(self, timeout: float) -> None:
         self.stopped_timeout = timeout
 
     def await_stderr(self, needle: str, timeout: float) -> float | None:
@@ -330,7 +332,8 @@ def test_await_stderr_returns_the_instant_the_line_appears(tmp_path: Path) -> No
         started = proc.await_stderr(intervals._RECORDING_STARTED, 5.0)
         assert isinstance(started, float)
     finally:
-        proc.stop(signal.SIGKILL, 5.0)
+        proc.signal(signal.SIGKILL)
+        proc.wait(5.0)
 
 
 def test_await_stderr_gives_up_at_the_deadline_on_a_silent_child(tmp_path: Path) -> None:
@@ -338,7 +341,8 @@ def test_await_stderr_gives_up_at_the_deadline_on_a_silent_child(tmp_path: Path)
     try:
         assert proc.await_stderr(intervals._RECORDING_STARTED, 0.15) is None
     finally:
-        proc.stop(signal.SIGKILL, 5.0)
+        proc.signal(signal.SIGKILL)
+        proc.wait(5.0)
 
 
 def test_await_stderr_sees_a_line_split_across_two_reads(tmp_path: Path) -> None:
@@ -350,7 +354,8 @@ def test_await_stderr_sees_a_line_split_across_two_reads(tmp_path: Path) -> None
     try:
         assert isinstance(proc.await_stderr(intervals._RECORDING_STARTED, 5.0), float)
     finally:
-        proc.stop(signal.SIGKILL, 5.0)
+        proc.signal(signal.SIGKILL)
+        proc.wait(5.0)
 
 
 def test_await_stderr_reads_once_even_at_a_zero_length_deadline() -> None:
@@ -363,7 +368,8 @@ def test_await_stderr_reads_once_even_at_a_zero_length_deadline() -> None:
         assert proc.await_stderr(intervals._RECORDING_STARTED, 5.0) is not None
         assert isinstance(proc.await_stderr(intervals._RECORDING_STARTED, 0.0), float)
     finally:
-        proc.stop(signal.SIGKILL, 5.0)
+        proc.signal(signal.SIGKILL)
+        proc.wait(5.0)
 
 
 def test_adopt_finalizes_then_relocates_to_target(tmp_path: Path) -> None:
@@ -422,7 +428,7 @@ def test_a_log_stream_is_not_signalled_before_it_runs(
             "UDID", tmp_path / "a.raw", tmp_path / "a.json", "com.x", spawn=lambda argv, out: proc
         )
     assert proc.awaited_stdout == [intervals._LOG_STREAM_START_TIMEOUT]
-    assert interval.start_confirmed is None  # the sink reads False as a video stall
+    assert interval.start_confirmed is confirms  # the result discloses a stream that wrote nothing
     interval.stop()
     assert proc.stopped_with == signal.SIGTERM
     waited_again = [] if confirms else [intervals._LOG_STREAM_STOP_GRACE]
@@ -527,7 +533,8 @@ def test_await_stdout_reports_whether_the_child_wrote(
         timeout = 0.15 if script == "exec sleep 30" else 30.0
         assert (proc.await_stdout(timeout) is not None) is wrote
     finally:
-        proc.stop(signal.SIGKILL, 5.0)
+        proc.signal(signal.SIGKILL)
+        proc.wait(5.0)
 
 
 def test_await_stdout_is_none_without_a_stdout_file() -> None:
@@ -535,7 +542,8 @@ def test_await_stdout_is_none_without_a_stdout_file() -> None:
     try:
         assert proc.await_stdout(30.0) is None
     finally:
-        proc.stop(signal.SIGKILL, 5.0)
+        proc.signal(signal.SIGKILL)
+        proc.wait(5.0)
 
 
 # --- adb (Android) interval providers ---
@@ -1255,7 +1263,8 @@ def test_subprocess_proc_kills_after_timeout_when_signal_ignored() -> None:
         None,
     )
     start = time.monotonic()
-    proc.stop(signal.SIGINT, timeout=0.5)
+    proc.signal(signal.SIGINT)
+    proc.wait(0.5)
     assert time.monotonic() - start < 10, (
         "stop() should kill after the timeout, not wait out sleep(30)"
     )
@@ -1398,9 +1407,12 @@ def test_the_end_instant_follows_where_the_recording_actually_stops(
     monkeypatch.setattr(time, "monotonic", lambda: now)
 
     class SlowStop:
-        def stop(self, sig: int, timeout: float) -> None:
+        def signal(self, sig: int) -> None:
             nonlocal now
             now += close_seconds
+
+        def wait(self, timeout: float) -> None:
+            pass
 
         def await_stderr(self, needle: str, timeout: float) -> float | None:
             return None
@@ -1501,9 +1513,12 @@ class _StopDevice:
         device = self
 
         class _Proc(FakeProc):
-            def stop(self, sig: int, timeout: float) -> None:
-                super().stop(sig, timeout)
+            def signal(self, sig: int) -> None:
+                super().signal(sig)
                 device.stopped = True
+
+            def wait(self, timeout: float) -> None:
+                pass
 
         return _Proc()
 
