@@ -70,5 +70,8 @@ decides when any other PR merges.
 - Reply to each comment with its grounds, then resolve the thread. Resolve only a thread you
   addressed, never one that awaits a human decision. Ask the human when unsure.
 
+An agent never signs the CLA for a person and never posts the signing phrase. The person who owns
+the pull request signs with their own account.
+
 The full procedure, with the reasons behind these rules, is in
 [`docs/contributing/pull-requests.md`](../docs/contributing/pull-requests.md).
