@@ -32,6 +32,7 @@ from bajutsu.common.config import (
     resolve,
     unknown_target,
 )
+from bajutsu.common.config.schema import DEFAULT_BUILD_TIMEOUT_SECONDS
 from bajutsu.common.devices.id import is_valid_device_id
 from bajutsu.common.report.library import library_summary
 from bajutsu.common.report.manifest import history_summary
@@ -333,6 +334,17 @@ def target_build_info(config_path: Path, target: str) -> tuple[str | None, str |
     if isinstance(native, IosConfig | AndroidConfig):
         return (native.app_path, native.build)
     return (None, None)
+
+
+def target_build_timeout(config_path: Path, target: str) -> float:
+    """*target*'s `subject.buildTimeout`, or the default wherever `target_build_info` finds no build."""
+    try:
+        native = resolve(_load_config_cached(config_path), target).platform_config
+    except (OSError, ValueError, KeyError):
+        return DEFAULT_BUILD_TIMEOUT_SECONDS
+    if isinstance(native, IosConfig | AndroidConfig):
+        return native.build_timeout
+    return DEFAULT_BUILD_TIMEOUT_SECONDS
 
 
 def target_batch_info(config_path: Path, target: str) -> tuple[str | None, str | None]:

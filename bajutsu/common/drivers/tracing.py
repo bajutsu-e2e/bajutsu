@@ -134,6 +134,8 @@ class TraceContext:
     steps: list[dict[str, Any]] = field(default_factory=list)
     current_step: str | None = None
     attempt: int = 1
+    # Fields the running step adds to its own `steps` entry (`note_step`).
+    step_notes: dict[str, Any] = field(default_factory=dict)
 
     def record(
         self,
@@ -182,16 +184,28 @@ def traced_step(key: str) -> Generator[None]:
     if ctx is None:
         yield
         return
-    prev = ctx.current_step
-    ctx.current_step = key
+    prev, prev_notes = ctx.current_step, ctx.step_notes
+    ctx.current_step, ctx.step_notes = key, {}
     start = time.perf_counter()
     try:
         yield
     finally:
         ctx.steps.append(
-            {"step": key, "wall_s": time.perf_counter() - start, "attempt": ctx.attempt}
+            {
+                "step": key,
+                "wall_s": time.perf_counter() - start,
+                "attempt": ctx.attempt,
+                **ctx.step_notes,
+            }
         )
-        ctx.current_step = prev
+        ctx.current_step, ctx.step_notes = prev, prev_notes
+
+
+def note_step(**fields: Any) -> None:
+    """Add `fields` to the running step's trace entry; a no-op when no trace is open."""
+    ctx = _TRACE.get()
+    if ctx is not None and ctx.current_step is not None:
+        ctx.step_notes.update(fields)
 
 
 @contextmanager

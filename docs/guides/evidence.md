@@ -135,6 +135,32 @@ The step loop ([`_step_runner.py`](../../bajutsu/common/orchestrator/loop/_step_
 
 Files land in the run directory, one folder per scenario and step. [outputs](../reference/outputs.md) lists every name.
 
+### Where before.png comes from
+
+A step's `before.png` is fresh, or copies the previous `after.png`. The report names which ([`before_capture.py`](../../bajutsu/common/orchestrator/loop/before_capture.py)). A recovery step and a `handleSystemAlert` step always capture a fresh one.
+
+| Run | Under `reuseBeforeScreenshot: auto`, a step copies the previous image when |
+|---|---|
+| No alert guard, no screen `interrupts` entry | Always |
+| No alert guard, a screen `interrupts` entry | Never |
+| Alert guard | The step's own first read proves the screen is unchanged |
+
+Under an alert guard, that read must meet these conditions:
+
+- The backend answers alerts inside its reads, as XCUITest does.
+- The read ran its SpringBoard check, and reports no alert or banner since the previous step.
+- Its element tree matches the previous step's tree in every field a selector reads.
+
+The proving read depends on the step:
+
+- In a scenario with a screen `interrupts` entry, the interrupt check before an action.
+- For a `wait` with `for` or `gone`, its first poll.
+- For a `scroll`, its first read.
+
+Other steps, such as a `tap` in a scenario with no `interrupts`, capture a fresh image.
+
+The tree cannot show a change in pixels, such as a video frame or a canvas. A step captures `after.png` before it reads its tree. A copy can show a transition that was still running. For pixel-exact images, set `evidence.reuseBeforeScreenshot: never` in the [config](../reference/config.md).
+
 ## Redact secrets
 
 Masking happens before the writer saves text ([`redaction.py`](../../bajutsu/common/evidence/redaction.py), [`sink.py`](../../bajutsu/common/evidence/sink.py)). Set it under `evidence.redact` in the config. A target's lists join those from `defaults`, so a target never removes a team rule.

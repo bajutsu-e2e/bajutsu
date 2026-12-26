@@ -602,6 +602,21 @@ jobs:
         id: toolchain
         uses: ./.github/actions/setup-ios-toolchain
 
+      # `hashFiles()` walks the workspace under a hard 120 s limit that fails the whole job when a
+      # loaded macOS runner is slow (#2888, #3182). This step keys the cache off the git index's
+      # blob entries for the same inputs, reading no file contents and costing milliseconds.
+      - name: Compute DerivedData cache key
+        id: dd-key
+        run: |
+          set -euo pipefail
+          files=$(git ls-files -s -- 'Package.swift' 'BajutsuKit/Sources/*.swift' \
+            'demos/showcase/ios/swiftui/Sources/*.swift' 'demos/showcase/ios/swiftui/UITests/*.swift' \
+            'demos/showcase/ios/swiftui/project.yml')
+          # An empty match would hash to a constant, freezing the key on a stale cache forever.
+          test -n "$files"
+          hash=$(printf '%s\n' "$files" | shasum -a 256 | cut -c1-64)
+          echo "hash=${hash}" >> "$GITHUB_OUTPUT"
+
       # Cache xcodebuild DerivedData so the UITest build is incremental across runs. Keyed on the
       # Xcode version + Swift sources + project spec; the restore-keys fallback warms the cache
       # (compiled modules) when only sources change, scoped to the same Xcode, and a miss simply
@@ -612,7 +627,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: demos/showcase/ios/swiftui/build/dd
-          key: xcode-dd-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ hashFiles('Package.swift', 'BajutsuKit/Sources/**/*.swift', 'demos/showcase/ios/swiftui/Sources/**/*.swift', 'demos/showcase/ios/swiftui/UITests/**/*.swift', 'demos/showcase/ios/swiftui/project.yml') }}
+          key: xcode-dd-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ steps.dd-key.outputs.hash }}
           restore-keys: |
             xcode-dd-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-
 

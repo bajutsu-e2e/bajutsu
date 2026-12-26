@@ -346,6 +346,7 @@ def test_allowed_fields_spells_aliases() -> None:
         "id",
         "path",
         "build",
+        "buildTimeout",
         "sourceRoot",
         "reinstall",
         "launch",

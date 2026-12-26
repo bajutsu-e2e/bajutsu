@@ -37,7 +37,7 @@ Which of these exist depends on the `capture` tokens in force ([`evidence_rules.
 
 | Kind | File | Scope |
 |---|---|---|
-| `screenshot` | `step<N>/before.png`, `step<N>/after.png` | Step |
+| `screenshot` | `step<N>/before.png`, `step<N>/after.png`. See [where `before.png` comes from](../guides/evidence.md#where-beforepng-comes-from) | Step |
 | `elements` | `step<N>/elements.json`: the element tree, masked | Step |
 | `rawTree` | `step<N>/hierarchy.raw.<ext>`, `hierarchy.parsed-input.<ext>` | Step |
 | `actionLog` | No file: the `actuations` of each step in `manifest.json` | Step |
@@ -66,7 +66,7 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 ## manifest.json
 
-`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 33. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 34. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|
@@ -160,9 +160,10 @@ The keys are the fields of [`StepOutcome`](../../bajutsu/common/orchestrator/typ
 | `ok`, `reason` | Verdict and reason it did not pass |
 | `duration_s`, `started_at` | Seconds taken; absolute epoch start |
 | `assertion_results` | Results of an inline `assert` |
-| `artifacts` | Entries of `name`, `kind`, `provider`, `depicts`, and `target`. `depicts` is `<driver>:<moment>`; equal values mean the same screen. |
+| `artifacts` | Entries of `name`, `kind`, `provider`, `depicts`, `target`, and `copied_from`. `depicts` is `<driver>:<moment>`; equal values mean the same screen. `copied_from` names the artifact whose bytes this file copies, or is null. |
 | `alerts`, `system_alert` | Prompts the guard cleared, and the button a `handleSystemAlert` step tapped |
 | `actuations`, `dropped_actuations` | What the driver did: gesture, channel, coordinates, and their unit |
+| `before_screenshot` | Where `before.png` came from: `source` (`fresh` or `reused`), and `declined`, why a previous image was not copied |
 | `generated` | Value a `generate` step produced |
 | `warnings` | Non-fatal notes such as a wall-clock jump during `totp` |
 | `parallel_exchanges` | One record per request of a `parallel` step |
