@@ -30,7 +30,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from bajutsu.common.drivers import base
+from bajutsu.common.drivers import base, tracing
 from bajutsu.common.evidence.patterns import (
     APP_TRACE,
     ELEMENTS,
@@ -125,8 +125,9 @@ class RunArtifactWriter:
 
     def write_elements(self, name: str, elements: list[base.Element]) -> Path:
         """Write an element tree, masking each element's value structurally first."""
-        masked = self._redactor.redact_elements(elements)
-        return self._write_json(name, self._redactor.mask_tree(masked, ELEMENTS))
+        with tracing.traced_call("evidence", "write elements"):
+            masked = self._redactor.redact_elements(elements)
+            return self._write_json(name, self._redactor.mask_tree(masked, ELEMENTS))
 
     def write_exchanges(self, name: str, exchanges: list[dict[str, Any]]) -> Path:
         """Write captured network exchanges, masking sensitive headers, urls and bodies.

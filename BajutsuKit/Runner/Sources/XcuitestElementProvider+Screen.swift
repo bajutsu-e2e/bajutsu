@@ -30,13 +30,16 @@ extension XcuitestElementProvider {
         // An app that rotates itself moves the window with no `/orientation` call, and a capture can
         // land mid-turn, so this read is neither served from the cache nor left in it. Read once, so
         // the width and height cannot come from either side of a turn.
+        let log: PhaseLog = .shared
         self.frameCache.invalidate()
-        let frame: CGRect = self.app.state == .runningForeground ? self.appFrame : .zero
+        let inFront: Bool = log.measure("app_state") { self.app.state == .runningForeground }
+        let frame: CGRect = inFront ? log.measure("frame") { self.appFrame } : .zero
         self.frameCache.invalidate()
-        guard frame != .zero, frame.width <= frame.height else {
-            return Self.uprightPNG(XCUIScreen.main.screenshot())
+        let fromApp: Bool = frame != .zero && frame.width <= frame.height
+        let shot: XCUIScreenshot = log.measure("grab") {
+            fromApp ? self.app.screenshot() : XCUIScreen.main.screenshot()
         }
-        return Self.uprightPNG(self.app.screenshot())
+        return log.measure("encode") { Self.uprightPNG(shot) }
     }
 
     internal func renderGrid(cellPoints: Int) -> RenderGridCapture? {

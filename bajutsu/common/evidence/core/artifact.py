@@ -24,3 +24,6 @@ class Artifact:
     # capture already named by its own per-target path prefix), matching every other "which target"
     # field's "empty means not applicable" convention (`RunResult.backend` and friends).
     target: str = ""
+    # The artifact whose bytes this one copies instead of capturing its own, such as a `before.png`
+    # taken from the previous step's `after.png` (BE-0588). `None` for every captured file.
+    copied_from: str | None = None

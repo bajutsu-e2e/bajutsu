@@ -1388,7 +1388,9 @@ def _build_target(
             f"its {eff.platform} app needs a build, but this worker cannot build {eff.platform} "
             f"apps: its worker.yaml `build` lists {list(worker.buildable)}"
         )
-    build_app(command, app_path, cwd=cwd, force=force)
+    config = eff.platform_config
+    assert isinstance(config, IosConfig | AndroidConfig)  # `command` came from one
+    build_app(command, app_path, cwd=cwd, force=force, timeout=config.build_timeout)
     if force:
         built.add(name)
 
@@ -3930,7 +3932,8 @@ def run_body(
         "--trace-driver",
         help="write <sid>/driver_trace.json per scenario, recording every Python<->driver call — "
         "the driver method invoked, its host-device round trips, and (on Android) which fell back "
-        "to a subprocess — attributed to the step it happened during. Diagnostic only; never "
+        "to a subprocess — plus the evidence writes and the iOS runner's own phase timings, "
+        "attributed to the step it happened during. Diagnostic only; never "
         "affects pass/fail",
     ),
     step: bool = typer.Option(

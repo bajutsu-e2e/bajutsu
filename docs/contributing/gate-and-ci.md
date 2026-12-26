@@ -29,7 +29,7 @@ the step list. Each step also runs alone as `make <step>`.
 | `lint-skills` | [`scripts/audit_skills.py`](../../scripts/audit_skills.py), Agent Package Manager (APM)'s `apm audit --ci` over the repository's own files: each deployed skill file matches its source |
 | `lint-bagu` | Each file the bagu kit generates matches its template and settings, and each skill source is free of invisible Unicode with a well-formed frontmatter ([agent kit](agent-kit.md)) |
 | `lint-docs` | The rules in [`docs/AGENTS.md`](../AGENTS.md) and no drift in `docs/reference/generated/` ([`lint_docs.py`](../../scripts/lint_docs.py), [`build_reference_docs.py`](../../scripts/build_reference_docs.py)) |
-| `lint-prose` | `textlint` over the hand-written pages, with the runtime pinned in `tools/textlint/`; skips when Node is absent |
+| `lint-prose` | `textlint` over the hand-written pages, excluding `docs/reference/generated/`, `docs/api/`, and `AGENTS.md`, with the runtime pinned in `tools/textlint/`; skips when Node is absent |
 | `lint-maestro-compat` | The Maestro translation corpus meets `maestro-compat-floors.json` ([`maestro_compat.py`](../../scripts/maestro_compat.py)) |
 | `lint-secrets` | `gitleaks` over the branch's commits; fails when the tool is absent ([`lint_secrets.sh`](../../scripts/lint_secrets.sh)) |
 | `lock-check` | `uv lock --check`: `uv.lock` satisfies [`pyproject.toml`](../../pyproject.toml) |

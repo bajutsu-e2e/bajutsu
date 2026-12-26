@@ -6,7 +6,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
-from typing import Any
+from typing import Any, Literal
 
 from bajutsu.common.assertions import AssertionResult, EvalContext, VarScope
 from bajutsu.common.cancellation import RunCancelled
@@ -58,6 +58,7 @@ from bajutsu.common.orchestrator.waits import (
     settle_after_alert_dismiss,
 )
 from bajutsu.common.scenario import (
+    Gone,
     HandleSystemAlert,
     Interrupt,
     Selector,
@@ -68,7 +69,7 @@ from bajutsu.common.scenario import (
     system_alert_shapes,
 )
 
-from . import app_crash_latches
+from . import app_crash_latches, before_capture
 from ._functions import (
     _config_for,
     _dismiss_blocking_tip,
@@ -84,6 +85,7 @@ from ._interrupt_guard import _InterruptGuard
 from ._loop_config import _LoopConfig
 from ._screen_read import _ScreenRead
 from ._shared import _logger
+from .before_capture import BeforeCapture
 from .step_loop_state import StepLoopState
 from .target_roster import MemberStatus
 
@@ -661,6 +663,92 @@ class _StepRunner:
         push_interruption_policy(driver, replace(guard, rules=[*guard.rules, reservation]))
         return True, drained.alerts, drained.undeclared
 
+    def _before_capture(
+        self, step_id: str, kind: str, resolving: ResolvingReads | None, outcome: StepOutcome
+    ) -> BeforeCapture:
+        """This step's `before.png` holder, already taken unless a read has to decide (BE-0588)."""
+        shot = BeforeCapture(
+            self.cfg.sink,
+            self.cfg.driver,
+            step_id,
+            outcome,
+            self.state.prev_after_screenshot,
+            self.state.prev_after,
+        )
+        # A recovery step and a `handleSystemAlert` step exist to face a surprise screen, so a copy
+        # that could predate it would hide the very thing they act on.
+        if shot.previous_shot is None:
+            shot.take()
+        elif self.state.running_recovery or kind == "handle_system_alert":
+            shot.take(declined=before_capture.DECLINED_EXCLUDED_STEP)
+        elif not self.cfg.reuse_before_screenshot:
+            shot.take(declined=before_capture.DECLINED_DISABLED)
+        elif self.cfg.alert_guard is None:
+            # No guard answers a native alert, so no read can report one; a screen interrupt
+            # keeps its fresh shot, and a step with none keeps the unconditional copy (BE-0407).
+            if self._interrupts():
+                shot.take(declined=before_capture.DECLINED_UNGUARDED_INTERRUPTS)
+            else:
+                shot.take(reuse=True)
+        elif resolving is None:
+            shot.take(declined=before_capture.DECLINED_NO_REPORT)
+        elif shot.previous_tree is None:
+            shot.take(declined=before_capture.DECLINED_NO_PREVIOUS_TREE)
+        return shot
+
+    def _proof_read(
+        self,
+        step: Step,
+        kind: str,
+        shot: BeforeCapture,
+        resolving: ResolvingReads | None,
+        interrupts: list[Interrupt],
+    ) -> Literal["guard", "body"] | None:
+        """Which of this step's own reads can prove its `before.png`, when one still has to.
+
+        `guard` is the interrupt guard's pre-action query; `body` is the step's first resolving
+        read, for the kinds that read through `Driver.query` before they act. A handle-based action
+        such as `tap` resolves inside the driver's plain read (BE-0461), so it offers neither.
+        """
+        if shot.taken or resolving is None:
+            return None
+        if interrupts and not self.state.running_recovery and kind in _ACTUATING:
+            return "guard"
+        wait = step.wait
+        if kind == "scroll" or (
+            kind == "wait"
+            and wait is not None
+            and (wait.for_ is not None or isinstance(wait.until, Gone))
+        ):
+            return "body"
+        return None
+
+    def _pre_act_read(
+        self,
+        driver: base.Driver,
+        shot: BeforeCapture,
+        resolving: ResolvingReads | None,
+        *,
+        prove: bool,
+    ) -> list[base.Element]:
+        """The interrupt guard's pre-action read, which also proves `before.png` when it can."""
+        if resolving is None:
+            shot.ensure()
+            return driver.query()
+        try:
+            read = resolving.read("true", keep=False)
+        except Exception:
+            shot.ensure()
+            raise
+        resolving.pre_act = read
+        tapped = bool(read.drained.tapped)
+        if tapped:
+            # A press is still animating, so both the shot and the guard's tree wait for it.
+            self._settle(driver)
+        if prove:
+            shot.prove(read)
+        return driver.query() if tapped else read.elements
+
     def _resolving_reads(self, driver: base.Driver) -> ResolvingReads | None:
         """This step's resolving reads, when a governing guard runs on a backend that answers alerts
         inside its own reads (BE-0461 Unit 4); otherwise None, and every read stays plain."""
@@ -1043,35 +1131,16 @@ class _StepRunner:
         # `elements` token re-reads the tree on every step, so a dump taken here would describe the
         # pre-action read while the `elements.json` beside it describes the post-action one. Post-step
         # the two land together, where `capture()`'s own stable sort pairs them on the same read.
-        # Reuse the previous step's `after.png` bytes instead of a fresh screenshot (BE-0407 Unit
-        # 1): nothing *bajutsu* has actuated since, so ordinarily the two are the same pixels. That
-        # premise is not proof against an interstitial that appeared asynchronously between the two
-        # steps — the exact risk `interrupts` (scenario-level) and `alert_guard` (target-config
-        # level) both exist to catch (`before_is_fresh`'s own comment below) — so a recovery step
-        # (its whole purpose is to face such a screen), a `handleSystemAlert` step (watching for
-        # exactly this kind of surprise arrival), and any scenario declaring `interrupts` or running
-        # under an `alert_guard` at all (already paying extra per-step cost for the same risk)
-        # always get a fresh shot instead of one that could predate the very screen they exist to
-        # show. `capture()` falls back to a real `driver.screenshot()` when this is `None` — also
-        # true on the scenario's first step, or the first after a `NullSink` skipped a write.
-        reuse_before_screenshot = (
-            None
-            if (
-                self.state.running_recovery
-                or kind == "handle_system_alert"
-                or self._interrupts()
-                or self.cfg.alert_guard is not None
-            )
-            else self.state.prev_after_screenshot
-        )
-        outcome.artifacts.extend(
-            self.cfg.sink.capture(
-                self.cfg.driver,
-                step_id,
-                ["screenshot.before"],
-                reuse_before_screenshot=reuse_before_screenshot,
-            )
-        )
+        # A copy of the previous step's `after.png` stands in for a fresh shot only where it is
+        # sound (BE-0407 Unit 1, BE-0588). Where the proof needs this step's own first read, the
+        # shot is deferred until that read, still ahead of any actuation.
+        resolving = self._resolving_reads(active_driver)
+        interrupts = self._interrupts()
+        before_shot = self._before_capture(step_id, kind, resolving, outcome)
+        proof = self._proof_read(step, kind, before_shot, resolving, interrupts)
+        # Before anything else can act, such as an interrupt's recovery.
+        if proof is None:
+            before_shot.ensure()
         # Interpolate ${...} tokens, then turn a `handleSystemAlert` naming a prompt and a
         # choice into the concrete button label this run's locale renders (BE-0320). Resolving
         # here rather than per action kind means nested steps — `if` / `forEach` branches and an
@@ -1084,6 +1153,7 @@ class _StepRunner:
                 _interp_step(step, self.state.bindings), self.cfg.locale
             )
         except UncoveredSystemAlertLocale as exc:
+            before_shot.ensure()
             outcome.ok, outcome.reason = False, str(exc)
             outcome.duration_s = self.cfg.clock.now() - start
             # Drained here too: nothing can have actuated this early today (only the pre-step
@@ -1209,7 +1279,6 @@ class _StepRunner:
         # into its own polling (`on_interrupt_poll` below), riding the poll tree at zero extra cost.
         # Only the step guard queries here; the recovery `steps` it runs go through `exec_steps`,
         # sharing the counter/outcomes/bindings like `if`'s branches.
-        interrupts = self._interrupts()
         guard = (
             _InterruptGuard(
                 interrupts,
@@ -1232,6 +1301,9 @@ class _StepRunner:
         # A `sleep` acts on nothing, so it has no screen to clear an interstitial from first.
         # A step already failed on its own app not being in front has nothing for the guard to clear.
         if guard is not None and kind not in ("wait", "sleep") and front_failure is None:
+            # A tree already read for another reason is a plain read: it reports no alert.
+            if (before is not None and before_is_fresh) or front_tree is not None:
+                before_shot.ensure()
             # Re-baseline `before` from the settled post-recovery tree either way, so a cleared
             # interstitial's own screen change is not later misattributed to this step's action by
             # the `screenChanged` capture decision.
@@ -1241,7 +1313,18 @@ class _StepRunner:
                 guard.clear_before_act(front_tree)
             else:
                 try:
-                    before_read = guard.clear_before_act(active_driver.query())
+                    # Resolving for every action, never only when `before.png` needs proving:
+                    # whether an alert is answered before the action must not follow an evidence
+                    # setting. An `assert` keeps the plain read, so a check changes nothing.
+                    acts = kind in _ACTUATING and kind != "handle_system_alert"
+                    before_read = guard.clear_before_act(
+                        self._pre_act_read(
+                            active_driver,
+                            before_shot,
+                            resolving if acts else None,
+                            prove=proof == "guard",
+                        )
+                    )
                 except base.AppNotInFront:
                     # Another device-group member holds the screen (BE-0447) — or, on Android, a
                     # system dialog the front check cannot attribute to this app — so there is
@@ -1296,7 +1379,12 @@ class _StepRunner:
         # The title its prompt must show, so the step never taps a look-alike prompt (Local Network
         # shares notifications' buttons) and the guard stays free to answer that one.
         system_alert_title = self._system_alert_title(step)
+        if proof == "body" and resolving is not None:
+            resolving.on_next_read = before_shot.prove
+        else:
+            before_shot.ensure()
         if front_failure is not None or (guard is not None and guard.failure is not None):
+            before_shot.ensure()
             # The pre-act clear already decided the outcome (a recovery step failed, or the app is
             # behind another member's): skip the step's own action rather than poke a screen that
             # is broken or not this app's — symmetric with how a wait's `on_interrupt_poll` aborts
@@ -1307,7 +1395,6 @@ class _StepRunner:
             reason = front_failure or (guard.failure if guard is not None else None) or ""
             results: list[AssertionResult] = []
         else:
-            resolving = self._resolving_reads(active_driver)
 
             def rerun_body(
                 trace: WaitTrace | None,
@@ -1411,6 +1498,8 @@ class _StepRunner:
                     websocket_log=websocket_log,
                     secret_bearing=secret_bearing,
                 )
+                # Ahead of any retry below, which may act again.
+                before_shot.ensure()
                 if guard is not None and guard.failure is not None:
                     # A mid-wait recovery failure is a decided outcome — fail on it now rather than
                     # firing the end-of-step alert-guard dismiss/retry against the screen the failed

@@ -33,4 +33,6 @@ class _Reply:
     protocol: int | None = None
     # The id the runner marked this request's touch with (BE-0462); None when it synthesized none.
     synthesis_id: str | None = None
+    # The runner's own phase timings in milliseconds, for `--trace-driver` (BE-0590).
+    phases_ms: dict[str, float] | None = None
     raw: bytes | None = field(default=None, repr=False)
