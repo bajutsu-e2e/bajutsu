@@ -26,7 +26,7 @@ from bajutsu.common.orchestrator import ParallelExchange, RunResult, run_scenari
 from bajutsu.common.orchestrator.actions.handlers import http as http_handler
 from bajutsu.common.orchestrator.actions.handlers import parallel as parallel_handler
 from bajutsu.common.orchestrator.actions.handlers.parallel import _do_parallel
-from bajutsu.common.orchestrator.evidence_rules import _all_steps, requested_intervals
+from bajutsu.common.orchestrator.evidence_rules import requested_intervals
 from bajutsu.common.orchestrator.loop import _step_runner as step_runner
 from bajutsu.common.orchestrator.loop._functions import _do_clocked_step
 from bajutsu.common.report.html import html_report
@@ -531,7 +531,7 @@ def test_each_walker_reaches_the_children() -> None:
     step = Step.model_validate(_parallel(_http(), _http()))
     assert len(list(_walk_steps([step]))) == 3
     assert len(list(_iter_steps([step]))) == 3
-    assert len(list(_all_steps([step]))) == 3
+    assert len(list(nested_steps([step]))) == 3
     assert len(_children(step)[0][0]) == 2
 
 

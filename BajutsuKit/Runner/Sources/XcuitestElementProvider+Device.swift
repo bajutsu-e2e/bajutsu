@@ -39,7 +39,7 @@ extension XcuitestElementProvider {
     internal func readOrientation() -> OrientationResult {
         // Dropped on every read, not only after the assignment: a read taken mid-rotation would
         // otherwise pin the old size for the rest of the lease (BE-0585).
-        self.cachedAppFrame = nil
+        self.frameCache.invalidate()
         let name: String
         switch XCUIDevice.shared.orientation {
         case .portrait:
@@ -62,7 +62,7 @@ extension XcuitestElementProvider {
         // the request. The size is then unknown and answered as zero; only the orientation is read.
         let running: Bool = self.app.state == .runningForeground || self.app.state == .runningBackground
         let frame: CGRect = running ? self.appFrame : .zero
-        self.cachedAppFrame = nil
+        self.frameCache.invalidate()
         return .ok(
             orientation: name,
             width: Double(frame.width),

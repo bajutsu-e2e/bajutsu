@@ -209,6 +209,9 @@ report verbatim. The handler receives the payload after bajutsu substitutes any 
 Without a handler, the receiver posts the notification on a channel named `bajutsu`. The
 notification uses the app's launcher icon. Tapping it opens the app's launch intent, with each `data`
 entry as a string extra. A payload with no alert, such as a silent push, posts nothing and succeeds.
+Each push posts a separate notification with its own extras, even when the app's process has died and
+started again in between. A `relaunch` step force-stops the app, and Android then removes the
+notifications the app had posted.
 
 The default path needs the notification permission. The library manifest merges into release builds
 and declares nothing. Declare the permission in the app's debug or test manifest:
@@ -264,6 +267,17 @@ The interceptor is inert until `configure` finds `BAJUTSU_COLLECTOR`. Once enabl
 completed exchange to the collector as JSON matching bajutsu's `NetworkExchange`. The POST goes over a
 separate client, so the report is never itself intercepted. OkHttp is a `compileOnly` dependency here,
 and the app brings its own version.
+
+The interceptor never reads a response body ahead of the app, so a streaming or long-poll response
+reaches the app as it would without bajutsu. The
+[Android app contract](../docs/reference/scenario/network.md#the-android-app-contract) states when an
+exchange is reported and what its `responseBody` holds.
+
+The [`jvm-test`](jvm-test) project checks this on a plain JVM, without an Android SDK:
+
+```bash
+demos/showcase/android/gradlew -p BajutsuAndroid/jvm-test test
+```
 
 **Test/debug only.** The interceptor records headers and bodies. Gate the `configure` call behind a
 debug flag, as shown above. Also configure bajutsu's `redact` to mask secrets in the written evidence

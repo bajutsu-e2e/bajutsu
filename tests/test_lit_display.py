@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 import struct
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -28,6 +28,13 @@ _ENUMERATION = """
         Screen ID: 3
         Screen Type: Integrated
 """
+
+
+@pytest.fixture(autouse=True)
+def _fresh_display_cache() -> Iterator[None]:
+    simctl.forget_displays()
+    yield
+    simctl.forget_displays()
 
 
 @pytest.fixture(autouse=True)
@@ -78,9 +85,12 @@ class _Recorder:
         self.path = path
         self.stopped = False
 
-    def stop(self, sig: int, timeout: float) -> None:
+    def signal(self, sig: int) -> None:
         self.path.write_bytes(b"segment")
         self.stopped = True
+
+    def wait(self, timeout: float) -> None:
+        pass
 
     def await_stderr(self, needle: str, timeout: float) -> float | None:
         return 1.0
@@ -133,6 +143,53 @@ def test_an_unreadable_device_leaves_simctl_to_report_it() -> None:
         raise subprocess.CalledProcessError(1, args)
 
     assert simctl.lit_display(UDID, run) is None
+
+
+def _enumerations(device: _Device) -> int:
+    return sum("enumerate" in cmd for cmd in device.commands)
+
+
+def test_the_display_list_is_asked_once_per_device() -> None:
+    device = _Device(lit=3)
+    simctl.lit_display(UDID, device.run)
+    simctl.lit_display(UDID, device.run)
+    assert _enumerations(device) == 1
+
+
+def test_a_single_display_device_is_never_asked_again() -> None:
+    device = _Device(lit=None, enumeration=_ENUMERATION.split("(3)")[0])
+    for _ in range(3):
+        assert simctl.lit_display(UDID, device.run) is None
+    assert _enumerations(device) == 1
+
+
+def test_an_unreadable_enumeration_is_asked_again() -> None:
+    device = _Device(lit=None, enumeration="")
+    simctl.lit_display(UDID, device.run)
+    simctl.lit_display(UDID, device.run)
+    assert _enumerations(device) == 2
+
+
+def test_refresh_asks_simctl_again() -> None:
+    device = _Device(lit=3)
+    simctl.lit_display(UDID, device.run)
+    simctl.lit_display(UDID, device.run, refresh=True)
+    assert _enumerations(device) == 2
+
+
+def test_a_failed_screenshot_drops_the_cached_list(tmp_path: Path) -> None:
+    device = _Device(lit=3)
+    simctl.lit_display(UDID, device.run)
+
+    def failing(args: list[str], env: Mapping[str, str] | None = None) -> str:
+        if "screenshot" in args and not any("probe" in a for a in args):
+            raise subprocess.CalledProcessError(1, args)
+        return device.run(args, env)
+
+    with pytest.raises(subprocess.CalledProcessError):
+        simctl.Env(UDID, run=failing).screenshot(str(tmp_path / "shot.png"))
+    simctl.lit_display(UDID, device.run)
+    assert _enumerations(device) == 2
 
 
 def test_env_screenshot_names_the_lit_display(tmp_path: Path) -> None:
@@ -208,6 +265,57 @@ def test_setting_a_pose_moves_the_recording(
     assert len(spawn.commands) == 2
 
 
+def test_a_posture_step_re_asks_simctl_even_with_no_recording() -> None:
+    device = _Device(lit=3)
+    simctl.lit_display(UDID, device.run)
+    device_control(UDID, "com.example.app", env_run=device.run).follow_display()
+    simctl.lit_display(UDID, device.run)
+    assert _enumerations(device) == 2
+
+
+def test_a_recording_that_cannot_start_drops_the_cached_list(tmp_path: Path) -> None:
+    device = _Device(lit=1)
+    video = intervals.start_video(UDID, tmp_path / "v.mp4", _Spawn(), env_run=device.run)
+    device.lit = 3
+
+    def broken(args: list[str], stdout_path: Path | None) -> _Recorder:
+        raise OSError("no recordVideo")
+
+    recorder = intervals._functions._following[UDID]
+    recorder._spawn = broken
+    recorder.follow()
+    simctl.lit_display(UDID, device.run)
+    video.stop()
+    assert _enumerations(device) == 2
+
+
+def test_an_unconfirmed_segment_start_drops_the_cached_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    device = _Device(lit=1)
+    _stub_join(monkeypatch, device)
+    video = intervals.start_video(UDID, tmp_path / "v.mp4", _Spawn(), env_run=device.run)
+    monkeypatch.setattr(_Recorder, "await_stderr", lambda self, needle, timeout: None)
+    device.lit = 3
+    intervals.follow_lit_display(UDID)
+    simctl.lit_display(UDID, device.run)
+    video.stop()
+    assert _enumerations(device) == 2
+
+
+def test_an_unconfirmed_first_start_drops_the_cached_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    device = _Device(lit=1)
+    monkeypatch.setattr(_Recorder, "await_stderr", lambda self, needle, timeout: None)
+    video = intervals.start_video(
+        UDID, tmp_path / "v.mp4", _Spawn(), confirm_started=True, env_run=device.run
+    )
+    simctl.lit_display(UDID, device.run)
+    video.stop()
+    assert _enumerations(device) == 2
+
+
 def test_a_recording_that_cannot_move_does_not_fail_the_step(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -224,9 +332,12 @@ def test_a_segment_that_cannot_be_recorded_keeps_the_footage_it_has(
     tmp_path: Path, failure: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class _Second(_Recorder):
-        def stop(self, sig: int, timeout: float) -> None:
+        def signal(self, sig: int) -> None:
             if failure != "no file":
-                super().stop(sig, timeout)
+                super().signal(sig)
+
+        def wait(self, timeout: float) -> None:
+            pass
 
         def await_stderr(self, needle: str, timeout: float) -> float | None:
             return None
@@ -263,7 +374,7 @@ def test_the_only_footage_takes_the_recording_path(tmp_path: Path) -> None:
         def __call__(self, args: list[str], stdout_path: Path | None) -> _Recorder:
             recorder = super().__call__(args, stdout_path)
             if len(self.commands) == 1:
-                recorder.stop = lambda sig, timeout: None  # type: ignore[method-assign]
+                recorder.signal = lambda sig: None  # type: ignore[method-assign]
             return recorder
 
     device = _Device(lit=1)

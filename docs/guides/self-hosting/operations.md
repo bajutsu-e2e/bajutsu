@@ -44,6 +44,7 @@ Alert on the `event` field, not on message text. The names come from [`EVENTS`](
 | `run.held`, `run.released` | A run's hold placed or released. |
 | `collection.created`, `collection.updated`, `collection.deleted` | An evidence collection created, edited, or deleted. |
 | `collection.member_added`, `collection.member_removed` | A collection's members changed. |
+| `collection.protected`, `collection.unprotected` | A collection's protection placed or released. |
 | `quota.held` | A job held at a concurrency cap until a slot frees. |
 | `quota.rejected` | A job turned away because its org's held queue is full. |
 | `worker.job.started`, `worker.job.finished` | A leased job began or ended on a worker. |
@@ -97,17 +98,27 @@ The registry keeps 1000 finished jobs in memory, the last ones registered. It ev
 
 ## Trash and holds
 
-Soft-deleted runs stay in Trash for 30 days. A lazy sweep then purges them on a history read, unless a hold covers the run. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/__init__.py)). A value of 0 or less keeps the trash until an admin purges a run.
+Soft-deleted runs stay in Trash for 30 days. A lazy sweep then purges them on a history read. It skips a held run and a protected collection's run. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/__init__.py)). A value of 0 or less keeps the trash until an admin purges a run.
 
 A hold keeps every purge away from one run's evidence ([`holds.py`](../../../bajutsu/serve/operations/holds.py)). Use it for a release sign-off or an audit:
 
 | Route | Effect | Role |
 |---|---|---|
+| `GET /api/runs/{id}/hold` | Read the run's `hold` and `protectedBy`. | viewer |
 | `POST /api/runs/{id}/hold` | Hold the run with a `reason` of 1 to 500 characters. A second hold replaces it. | editor |
 | `DELETE /api/runs/{id}/hold` | Release the hold. | admin |
 | `/api/crawl/runs/{id}/hold` | The same two methods for a crawl run. | editor, admin |
 
-A held run still opens, exports, and moves to the Trash. A purge of it answers 409 with the error `held`, and a bulk purge keeps it and lists it under `held`. Every run listing and the Trash carry a `hold` field. A run released past the window goes at the next sweep.
+To keep a whole group, protect its evidence collection. A protected collection holds the run of every member, including one added later. A scenario member or a step member holds its whole run.
+
+| Route | Effect | Role |
+|---|---|---|
+| `POST /api/collections/{slug}/protection` | Protect the collection with a `reason` of 1 to 500 characters. A second call replaces it. | editor |
+| `DELETE /api/collections/{slug}/protection` | Release the protection. | admin |
+
+A protected collection still accepts new members, a new title, a new note, and a new order. Removing a member or deleting the collection answers 409 with the error `protected`. Either edit would drop a hold.
+
+A held run still opens, exports, and moves to the Trash. A purge of it answers 409 with the error `held`, and a bulk purge keeps it and lists it under `held`. Every run listing and the Trash carry a `hold` field for the run's own hold. They also carry a `protectedBy` list that names its protected collections. A run released past the window goes at the next sweep. An unreadable collection file makes a purge or a collection delete answer 503.
 
 A hold lives in serve alone. An S3 or Google Cloud Storage lifecycle rule or object lock still deletes the objects behind it.
 

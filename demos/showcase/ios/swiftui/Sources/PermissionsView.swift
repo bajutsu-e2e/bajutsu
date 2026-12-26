@@ -166,10 +166,12 @@ final class LocationAuth: NSObject, ObservableObject, CLLocationManagerDelegate 
 
     override init() {
         super.init()
+        // Read up front so the screen never shows the placeholder over a standing grant: the reset
+        // check (ios/scenarios-reset) asserts `notDetermined`, which the placeholder would satisfy.
+        status = Self.string(manager.authorizationStatus)
         // Assigning the delegate itself triggers an immediate `locationManagerDidChangeAuthorization`
         // callback reporting the current status (CoreLocation's documented behavior since iOS 14),
-        // so `status` already reflects reality — including a pre-grant (BE-0276) — before `request()`
-        // is ever called; no separate read is needed here.
+        // which keeps `status` current after the read above, a pre-grant (BE-0276) included.
         manager.delegate = self
     }
 

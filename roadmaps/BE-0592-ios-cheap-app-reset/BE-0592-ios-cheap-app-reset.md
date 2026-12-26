@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0592](BE-0592-ios-cheap-app-reset.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0592%22) |
+| Implementing PR | [#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259) |
 | Topic | Platform support |
 | Related | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md), [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md), [BE-0447](../BE-0447-install-app-step/BE-0447-install-app-step.md), [BE-0475](../BE-0475-ios-runner-set-location/BE-0475-ios-runner-set-location.md), [BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics.md), [BE-0473](../BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts.md), [BE-0557](../BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md) |
 <!-- /BE-METADATA -->
@@ -202,6 +203,11 @@ Update the `reinstall` rows in `docs/reference/config.md` and
 Log:
 
 - 2026-12-15: Proposed, with the measurements above.
+- 2026-12-21: Unit 1, part one ([#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259)): the host-side probe (`make ios-reset-probe`) and the seed-then-check
+  scenario family (`demos/showcase/ios/scenarios-reset/`). The spike has not run on a Simulator, so
+  unit 1 stays open and no product code has changed. The showcase app declares no app group or
+  extension, and the probe cannot seed keychain or notification state, so those rows need a fixture
+  app or a manual check.
 
 ## References
 

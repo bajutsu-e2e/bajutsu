@@ -93,6 +93,8 @@ extension XcuitestElementProvider {
         // an on-screen element's frame center falls within it (BE-0326). The window fills the screen
         // and its frame is stable regardless of a scroll view's buffered off-screen children, unlike
         // the element tree's extent. (`XCUIScreen` has no frame/bounds; `appFrame` is the window.)
-        (Double(self.appFrame.width), Double(self.appFrame.height))
+        // Read once, so a turn cannot pair one orientation's width with the other's height.
+        let frame: CGRect = self.appFrame
+        return (Double(frame.width), Double(frame.height))
     }
 }

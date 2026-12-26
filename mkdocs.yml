@@ -97,6 +97,7 @@ nav:
       - First scenario: start/first-scenario.md
       - iOS Simulator: start/ios.md
       - Android emulator: start/android.md
+      - Getting started on Windows: start/windows.md
       - Onboard your app: start/onboard-your-app.md
   - Guides:
       - Overview: guides/README.md
@@ -188,7 +189,9 @@ nav:
   - Contributing:
       - Overview: contributing/README.md
       - Agent kit: contributing/agent-kit.md
+      - Contributor license agreement: contributing/cla.md
       - Automatic approval setup: contributing/auto-approve-setup.md
+      - 自動承認の導入（日本語版）: contributing/auto-approve-setup-ja.md
       - Automatic approval problems: contributing/auto-approve-problems.md
       - Gate and CI: contributing/gate-and-ci.md
       - Git workflow: contributing/git-workflow.md

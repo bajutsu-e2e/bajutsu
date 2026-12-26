@@ -36,15 +36,15 @@ def _writer(run_dir: Path, redactor: Redactor | None = None) -> RunArtifactWrite
 
 class _StubInterval(Interval):
     """A finished recording, standing in for the subprocess-backed `Interval` (an external
-    boundary): `finish_scenario_intervals` only needs `stop()` / `kind` / `provider`. It subclasses
-    the real `Interval` so it fits the seam's own type, and overrides `stop()` to skip the
-    subprocess."""
+    boundary): `finish_scenario_intervals` only needs `finalize()` / `kind` / `provider`. It
+    subclasses the real `Interval` so it fits the seam's own type, and overrides `finalize()` to
+    name the finished file; the default stop phases signal no process."""
 
     def __init__(self, path: Path, kind: str = "deviceLog", provider: str = "xcuitest") -> None:
         super().__init__(kind=kind, path=path, provider=provider)
         self._path = path
 
-    def stop(self) -> Path:
+    def finalize(self) -> Path:
         return self._path
 
 
@@ -566,8 +566,11 @@ def test_filesink_dispatches_adb_driver_intervals_end_to_end(
     from bajutsu.common.evidence import intervals
 
     class _FakeProc:
-        def stop(self, sig: int, timeout: float) -> None:
-            return None
+        def signal(self, sig: int) -> None:
+            pass
+
+        def wait(self, timeout: float) -> None:
+            pass
 
     monkeypatch.setattr(
         intervals._functions, "_SubprocessProc", lambda argv, stdout_path: _FakeProc()
@@ -615,8 +618,11 @@ def test_filesink_confirms_ios_on_demand_video_start(
         def __init__(self, argv: list[str], stdout_path: Path | None) -> None:
             return None
 
-        def stop(self, sig: int, timeout: float) -> None:
-            return None
+        def signal(self, sig: int) -> None:
+            pass
+
+        def wait(self, timeout: float) -> None:
+            pass
 
         def await_stderr(self, needle: str, timeout: float) -> float | None:
             return time.monotonic()  # simctl announced its first processed frame
@@ -644,8 +650,11 @@ def test_filesink_reports_a_video_that_never_confirmed_it_started(
         def __init__(self, argv: list[str], stdout_path: Path | None) -> None:
             return None
 
-        def stop(self, sig: int, timeout: float) -> None:
-            return None
+        def signal(self, sig: int) -> None:
+            pass
+
+        def wait(self, timeout: float) -> None:
+            pass
 
         def await_stderr(self, needle: str, timeout: float) -> float | None:
             return time.monotonic() if announces["v"] else None
@@ -677,7 +686,10 @@ def test_filesink_adopts_a_prestarted_video_instead_of_starting_one(tmp_path: Pa
     temp.write_bytes(b"clip")
 
     class _Proc:
-        def stop(self, sig: int, timeout: float) -> None:
+        def signal(self, sig: int) -> None:
+            pass
+
+        def wait(self, timeout: float) -> None:
             pass
 
         def await_stderr(self, needle: str, timeout: float) -> float | None:
@@ -718,7 +730,7 @@ def test_finish_scenario_intervals_drops_a_failed_stop_but_finishes_the_rest(
             super().__init__(path, kind=kind, provider="adb")
             self._fail = fail
 
-        def stop(self) -> Path:
+        def finalize(self) -> Path:
             stopped.append(self.kind)
             if self._fail:
                 raise OSError("pull failed")

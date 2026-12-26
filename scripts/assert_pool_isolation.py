@@ -43,12 +43,13 @@ import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-# Where a platform that starts recording before the app launches stages that video — reserved at the
-# run directory's top level by `bajutsu/common/runner/pool.py`, and left behind once the finished recording
-# has been moved into the scenario's own evidence dir. It belongs to no worker (Android and web
-# reserve it per lease under the one shared name), so the orphan-directory check below must not read
-# it as evidence written outside every worker's dir.
-_VIDEO_STAGING = "_video_tmp"
+# Where a capture started before the app launches is staged (Android and web video, an opted-in iOS
+# Simulator's video and device log) — reserved at the run directory's top level by
+# `bajutsu/common/runner/pool.py`, and left behind once the finished file has been moved into the
+# scenario's own evidence dir. They belong to no worker (every lease reserves them under the same
+# names), so the orphan-directory check below must not read one as evidence written outside every
+# worker's dir.
+_STAGING_DIRS = frozenset({"_video_tmp", "_prestart_tmp"})
 
 # The manifest's step-outcome lists: the lifecycle `setup` and `cleanup` phases (BE-0392) run through
 # the same step path on the same leased device as the numbered steps, so their evidence and their
@@ -238,12 +239,12 @@ def isolation_violations(
 
 
 def _subdirectory_names(run_dir: Path) -> list[str]:
-    """The run directory's own subdirectories, sorted, minus the one that is not a worker's.
+    """The run directory's own subdirectories, sorted, minus the ones that are no worker's.
 
     Only directories are collected, so the run-level report files (`manifest.json`, `report.html`,
-    `junit.xml`, `ctrf.json`, `scenario.yaml`) need no exemption. `_VIDEO_STAGING` is the single
-    top-level directory that is not a scenario's evidence dir, and it is exempted by that exact
-    name rather than by a broad "skip anything underscored" rule, which would let a genuinely
+    `junit.xml`, `ctrf.json`, `scenario.yaml`) need no exemption. `_STAGING_DIRS` are the
+    top-level directories that are no scenario's evidence dir, and they are exempted by those exact
+    names rather than by a broad "skip anything underscored" rule, which would let a genuinely
     cross-written directory through on a name nobody chose deliberately. Symlinks are excluded the
     same way `RunArtifactReader.names` excludes them: `is_dir()` follows one, so a link planted in a
     run directory would otherwise be read as a scenario's evidence dir.
@@ -251,7 +252,7 @@ def _subdirectory_names(run_dir: Path) -> list[str]:
     return sorted(
         entry.name
         for entry in run_dir.iterdir()
-        if entry.is_dir() and not entry.is_symlink() and entry.name != _VIDEO_STAGING
+        if entry.is_dir() and not entry.is_symlink() and entry.name not in _STAGING_DIRS
     )
 
 

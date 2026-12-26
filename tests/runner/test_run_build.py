@@ -311,3 +311,25 @@ def test_a_secondary_targets_failed_build_exits_2(
         )
     assert exc.value.exit_code == 2
     assert "target 'tablet': its android app needs a build" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("platform", ["android", "ios"])
+def test_the_configured_build_timeout_bounds_the_build(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], platform: str
+) -> None:
+    cfg = _config(
+        tmp_path,
+        "{ id: com.example.app, path: build/app.bin, build: 'sleep 30', buildTimeout: 0.2 }",
+        platform,
+    )
+    with pytest.raises(typer.Exit) as exit_:
+        _resolve(cfg)
+    assert exit_.value.exit_code == 2
+    assert "timed out after 0.2s" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("value", ["0", "-1", ".inf", ".nan"])
+def test_a_build_timeout_that_bounds_nothing_is_refused(tmp_path: Path, value: str) -> None:
+    cfg = _config(tmp_path, f"{{ id: com.example.app, buildTimeout: {value} }}")
+    with pytest.raises(ValueError, match="buildTimeout"):
+        load_config(cfg.read_text(encoding="utf-8"))

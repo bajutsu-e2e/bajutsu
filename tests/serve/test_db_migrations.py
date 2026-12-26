@@ -707,3 +707,30 @@ def test_0039_dates_existing_chain_hashes_through_the_table_rebuild(migration_db
         }
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0041_indexes_session_expiry_and_keeps_existing_sessions(migration_db_url: str) -> None:
+    """0041 adds an index only; a session issued before it survives and the downgrade drops it."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0040")
+    engine = create_engine(migration_db_url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO sessions (id, expires_at) VALUES ('s', '2030-01-01 00:00:00')")
+            )
+        command.upgrade(cfg, "0041")
+        assert "ix_sessions_expires_at" in {
+            i["name"] for i in inspect(engine).get_indexes("sessions")
+        }
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT id FROM sessions")).scalar_one() == "s"
+        command.downgrade(cfg, "0040")
+        assert "ix_sessions_expires_at" not in {
+            i["name"] for i in inspect(engine).get_indexes("sessions")
+        }
+    finally:
+        engine.dispose()

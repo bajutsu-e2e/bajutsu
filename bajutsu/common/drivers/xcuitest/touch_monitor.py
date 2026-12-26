@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextlib
 import os
-import pty
 import select
 import subprocess
 import threading
@@ -82,6 +81,9 @@ class TouchMonitor:
         Raises:
             TouchMonitorError: The process could not be spawned, or never attached.
         """
+        # Imported here: the CLI loads this module on every host, and Windows has no `pty`.
+        import pty
+
         # A pty, because `log stream` block-buffers into a pipe and a verdict waits on each line.
         master, slave = pty.openpty()
         try:

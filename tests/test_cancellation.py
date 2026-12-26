@@ -35,6 +35,7 @@ def _arm(
     return real(which, 0.0)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_sigterm_requests_cancellation_instead_of_ending_the_process() -> None:
     # The whole premise: the default disposition would have killed this process here, before any
     # manifest was written. Reaching the assertion at all is the behavior under test.
@@ -44,6 +45,7 @@ def test_sigterm_requests_cancellation_instead_of_ending_the_process() -> None:
         assert cancelled()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_a_second_sigterm_is_absorbed_rather_than_killing_the_run() -> None:
     # An operator who clicks Cancel twice must not lose the manifest: `cancel_job` re-signals on every
     # request, so the handler has to stay installed and idempotent.
@@ -53,6 +55,7 @@ def test_a_second_sigterm_is_absorbed_rather_than_killing_the_run() -> None:
         assert cancelled()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_the_handler_and_its_timer_are_torn_down_on_exit() -> None:
     before = signal.getsignal(signal.SIGTERM)
     with graceful_sigterm():
@@ -104,6 +107,7 @@ def test_off_the_main_thread_the_handler_degrades_loudly(caplog: pytest.LogCaptu
     assert "cooperative cancellation is unavailable" in caplog.text
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_a_second_sigterm_does_not_re_arm_the_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     # The bound has to be one grace window, not one per Cancel click: re-arming on every signal would
     # let an operator tapping Cancel extend the shutdown indefinitely.
@@ -118,6 +122,7 @@ def test_a_second_sigterm_does_not_re_arm_the_deadline(monkeypatch: pytest.Monke
     assert armed == [handler_deadline(grace_seconds()), 0.0]  # armed once, then disarmed on exit
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_a_shutdown_that_never_finishes_dies_at_the_internal_deadline(tmp_path: Path) -> None:
     # The bound `serve` is not watching: a `docker stop`, a systemd unit stop, or a CI job
     # cancellation has no external escalator, so the handler enforces its own deadline. Driven in a

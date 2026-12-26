@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0588](BE-0588-before-screenshot-reuse-under-interrupts.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0588%22) |
+| Implementing PR | [#3284](https://github.com/bajutsu-e2e/bajutsu/pull/3284) (units 1, 3, 4) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture.md), [BE-0403](../BE-0403-screenshot-tree-pairing/BE-0403-screenshot-tree-pairing.md), [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), [BE-0461](../BE-0461-request-boundary-alert-resolution/BE-0461-request-boundary-alert-resolution.md), [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md) |
 <!-- /BE-METADATA -->
@@ -187,15 +188,23 @@ evidence reference page.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — read-then-capture ordering and tree-equality predicate
-- [ ] Unit 2 — interruption report folded into the resolving read
-- [ ] Unit 3 — the reuse itself, for both proof sources, under an `alert_guard`
-- [ ] Unit 4 — config switch, per-step source field, docs
+- [x] Unit 1 — read-then-capture ordering and tree-equality predicate
+- [x] ~~Unit 2 — interruption report folded into the resolving read~~
+  - No code: [BE-0461](../BE-0461-request-boundary-alert-resolution/BE-0461-request-boundary-alert-resolution.md)
+    already folds the records and `springboardChecked` into every resolving reply.
+- [x] Unit 3 — the reuse itself, for both proof sources, under an `alert_guard`
+  - A selector step offers a proof only when its first read is a resolving one (`wait` with `for` or
+    `gone`, and `scroll`). A handle-based action such as `tap` resolves inside a plain read
+    ([BE-0461](../BE-0461-request-boundary-alert-resolution/BE-0461-request-boundary-alert-resolution.md)),
+    so without an `interrupts` entry it keeps a fresh shot.
+- [x] Unit 4 — config switch, per-step source field, docs
 - [ ] Unit 5 — showcase measurement
 
 Log:
 
 - 2026-12-15 — Proposed. Issues #3091 to #3096 come from the same investigation and cover other costs.
+- 2026-12-21 — [#3284](https://github.com/bajutsu-e2e/bajutsu/pull/3284): Units 1, 3, and 4 shipped, and Unit 2 closed without code. Unit 5 needs a Mac with a
+  Simulator and stays open.
 
 ## References
 

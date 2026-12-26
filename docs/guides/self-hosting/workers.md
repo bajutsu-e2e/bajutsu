@@ -4,6 +4,7 @@ A worker is a process that leases queued jobs from the control plane. It runs th
 
 ## Prerequisites
 
+- Linux or macOS. On Windows, run the worker inside WSL2 ([Windows](../../start/windows.md)).
 - A running server. See [the server deployment](server.md) or [single-machine hosting](single-machine.md).
 - The server's operator token (`BAJUTSU_SERVE_TOKEN`).
 - A worker reaches the server's URL alone. It needs no database or object-store credentials.

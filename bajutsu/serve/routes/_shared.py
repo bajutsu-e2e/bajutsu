@@ -470,6 +470,21 @@ ROUTES: tuple[Route, ...] = (
             state, ctx.path_param("slug"), ctx.body(), actor=ctx.actor()
         ),
     ),
+    # Protecting a collection (BE-0594): an editor places it, an admin releases it (by path).
+    Route(
+        "POST",
+        "/api/collections/{slug}/protection",
+        lambda state, ctx: ops.protect_collection(
+            state, ctx.path_param("slug"), ctx.body(), actor=ctx.actor()
+        ),
+    ),
+    Route(
+        "DELETE",
+        "/api/collections/{slug}/protection",
+        lambda state, ctx: ops.unprotect_collection(
+            state, ctx.path_param("slug"), actor=ctx.actor()
+        ),
+    ),
     Route(
         "DELETE",
         "/api/collections/{slug}/members/{member}",
@@ -767,6 +782,11 @@ ROUTES: tuple[Route, ...] = (
         "POST",
         "/api/runs/{run_id}/restore",
         lambda state, ctx: ops.restore_run(state, ctx.path_param("run_id"), actor=ctx.actor()),
+    ),
+    Route(
+        "GET",
+        "/api/runs/{run_id}/hold",
+        lambda state, ctx: ops.get_run_hold(state, ctx.path_param("run_id"), actor=ctx.actor()),
     ),
     # Holds (BE-0594): an editor places one, an admin releases it (by path in `required_role`).
     *(

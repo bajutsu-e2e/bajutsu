@@ -12,6 +12,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.evidence import intervals
 from bajutsu.common.evidence.network import Collector
 from bajutsu.common.orchestrator import DeviceControl, RelaunchFn
+from bajutsu.common.platform_lifecycle.prestart import Prestart
 from bajutsu.common.platform_lifecycle.webview_source import WebViewSource
 from bajutsu.common.scenario import Scenario
 
@@ -130,8 +131,18 @@ class RunEnvironment(Protocol):
         and the fake and live-WebDriver routes capture no video at all. Gates `start`'s
         `record_video_dir` handling, and thus whether `prestarted_intervals` can be non-empty."""
 
+    def request_prestart(self, request: Prestart) -> None:
+        """Start *request*'s captures before the next `start` launches the app (BE-0586).
+
+        Only the XCUITest Simulator's warm path does; every other environment ignores it, and the
+        sink then starts those captures on demand. Android and web wire their own up-front video
+        through `records_video_up_front`.
+        """
+
     def prestarted_intervals(self) -> list[intervals.Interval]:
         """Interval captures `start` began before the app launched, for the sink to adopt and finalize.
+
+        An opted-in XCUITest Simulator hands over its video and device log here (BE-0586).
 
         Android starts the scenario video before launch so the cold start is recorded, then hands
         the running capture over here for the sink to adopt (`intervals.adopt`) rather than start a

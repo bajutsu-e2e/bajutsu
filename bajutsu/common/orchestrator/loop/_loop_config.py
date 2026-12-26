@@ -79,6 +79,9 @@ class _LoopConfig:
     # from the primary's launch env once and never replaced per target.
     channel: Collector | None = None
     hide_markers: bool = False
+    # `evidence.reuseBeforeScreenshot` (BE-0588), replaced per target in `_config_for`: False under
+    # `never`, so every step shoots its own `before.png`.
+    reuse_before_screenshot: bool = True
     # The `run --step` pause hook. Consulted at each boundary of the scenario's own steps — never a
     # `setup` / `cleanup` hook phase — right beside the `cancelled` check above, for the same reason:
     # nothing has acted yet, so an operator looking at the app sees a settled screen.
@@ -87,3 +90,6 @@ class _LoopConfig:
     render_settle: RenderSettle = field(default_factory=RenderSettle)
     # The target's `cycleSettle` (BE-0562), replaced per target the same way.
     cycle_settle: CycleSettle = field(default_factory=CycleSettle)
+    # Told when a device command ran out its deadline, so the run can spare later scenarios the same
+    # wait on a host that stopped answering (BE-0374). None on a caller with no run behind it.
+    on_device_timeout: Callable[[], None] | None = None

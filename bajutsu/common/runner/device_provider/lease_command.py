@@ -23,6 +23,7 @@ from typing import IO, cast
 
 from bajutsu.common.capability.worker_capability import DEVICE_PLACEHOLDER, PLATFORM_PLACEHOLDER
 from bajutsu.common.config import Effective
+from bajutsu.common.native_windows import is_native_windows
 
 # The most of the answer line, and of the broker's standard error, that is ever held.
 _MAX_ANSWER_BYTES = 65536
@@ -232,7 +233,7 @@ def _releaser(
     released: threading.Event,
     granted: threading.Event,
 ) -> Callable[[], None]:
-    """End the lease once: a termination signal, a bounded wait, then a forced end."""
+    """End the lease once: ask the command to end, wait a bounded time, then force it."""
     lock = threading.Lock()
     done = False
 
@@ -255,7 +256,13 @@ def _releaser(
                 )
         else:
             released.set()
-            proc.send_signal(signal.SIGTERM)
+            if is_native_windows() and proc.stdin is not None:
+                # A termination there ends the command before it can return the device, so use the
+                # contract's other ending: the end of its standard input.
+                with contextlib.suppress(OSError):
+                    proc.stdin.close()
+            else:
+                proc.send_signal(signal.SIGTERM)
             try:
                 proc.wait(timeout=release_timeout)
             except subprocess.TimeoutExpired:

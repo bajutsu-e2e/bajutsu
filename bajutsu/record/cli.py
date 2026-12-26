@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Annotated
 
@@ -83,6 +84,9 @@ def _secret_tokens(eff: Effective) -> list[tuple[str, str]]:
     return sorted(pairs, key=lambda pair: len(pair[0]), reverse=True)
 
 
+_SECRET_TOKEN = re.compile(r"\$\{secrets\.([^}]+)\}")
+
+
 def _record_out_path(
     eff: Effective,
     out: str,
@@ -119,7 +123,10 @@ def _record_out_path(
                 f"(set targets.{target_name}.scenarios, or pass --out)"
             )
             raise typer.Exit(2)
-        target = unique_scenario_path(scenario_out_path(base, name or goal))
+        # The masked `${secrets.NAME}` token would put `$ { }` in the path, which needs shell
+        # quoting everywhere; the stem keeps just the secret's name (issue #3191).
+        stem = _SECRET_TOKEN.sub(r"\1", name or goal)
+        target = unique_scenario_path(scenario_out_path(base, stem))
     # Guard whatever we resolved — including the auto-named cwd path, in case `record` runs from
     # inside the checkout itself — so a generated scenario never lands in the read-only cache.
     _refuse_out_in_checkout(target, checkout_root)

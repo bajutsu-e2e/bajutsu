@@ -113,6 +113,10 @@ jobs:
       - name: Build the resident UI Automator server APKs
         run: make -C BajutsuAndroidUIAutomatorServer build
 
+      # Resolves the JVM test dependencies into the cache, so `conformance (adb)` finds them warm.
+      - name: Test the BajutsuAndroid network interceptor
+        run: scripts/gradle_retry_429.sh demos/showcase/android/gradlew -p BajutsuAndroid/jvm-test test
+
   # The BE-0006 element-tree golden: pins the normalized adb accessibility tree for the Stable
   # catalog. Runs the golden over the resident channel (server APKs built below, so it is on by
   # default, BE-0245), then re-runs it with BAJUTSU_ADB_RESIDENT=0 (`e2e-fallback`) so the

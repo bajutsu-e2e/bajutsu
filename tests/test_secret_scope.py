@@ -130,3 +130,19 @@ def test_key_env_reads_the_environment_for_the_operator_and_for_the_default_name
     assert anthropic_client.api_key(AiConfig(key_env="WORKER_OWN")) == "w"  # no gate: operator
     _install("uploaded")
     assert anthropic_client.api_key(None) == "default-key"
+
+
+def test_unbound_records_and_notices_name_each_source_once() -> None:
+    from bajutsu.common.capability.secret_scope import unbound_notices, unbound_records
+
+    records = unbound_records(["A", "B"], "uploaded")
+    assert records == [
+        {"name": "A", "source": "uploaded"},
+        {"name": "B", "source": "uploaded"},
+    ]
+    [notice] = unbound_notices(records)
+    assert notice.startswith("secrets left unbound: A, B: ") and "uploaded source" in notice
+    assert unbound_notices("garbage") == [] and unbound_notices(["garbage"]) == []
+    assert unbound_notices([{"name": "A"}, {"source": "uploaded"}]) == []
+    # One notice per source: a second source adds a second notice.
+    assert len(unbound_notices([*records, {"name": "C", "source": "remote"}])) == 2

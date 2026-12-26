@@ -68,6 +68,7 @@ from bajutsu.common.devices.browsers import BROWSER_KINDS
 from bajutsu.common.devices.runs import condition_path
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.github import GitHubAccessError
+from bajutsu.common.native_windows import unsupported_on_windows
 from bajutsu.common.report.manifest import is_rerun
 from bajutsu.common.run_meta.files import is_soft_deleted
 from bajutsu.common.scenario import tip_kit_entry
@@ -1233,6 +1234,11 @@ def _start_hooks_or_exit(
     # and `repl` invocation with an empty `runs/<id>/` it never wrote to.
     if not phases_of({eff.target: eff}, scenario_targets):
         return None
+    if (why := unsupported_on_windows("a hook command")) is not None:
+        typer.echo(why)
+        if on_error is not None:
+            on_error()
+        raise typer.Exit(2)
     # A writer even for a command that keeps no report: without one each command's log would be
     # written to the raw area and deleted unread by the teardown, so a failed hook's own error
     # message would never reach anyone. It also makes `mask: true` mean something here.

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, get_args
 
 from bajutsu.common.capability.command_policy import CommandExecution
+from bajutsu.common.config.schema import DEFAULT_BUILD_TIMEOUT_SECONDS
 from bajutsu.run import INTERNAL_MODULE as INTERNAL_RUN_MODULE
 from bajutsu.serve.logbus import LogBus
 
@@ -68,6 +69,8 @@ class Job:
     udids: list[str] = field(default_factory=list)  # devices to boot before the run
     app_path: str | None = None  # built .app the run needs; built on demand if missing
     build: str | None = None  # shell command that builds app_path (None = no on-demand build)
+    # Seconds `build` may take before it is killed (`subject.buildTimeout`).
+    build_timeout: float = DEFAULT_BUILD_TIMEOUT_SECONDS
     # Build even when app_path exists (`rebuild` on POST /api/run), so a source change is never run
     # against a stale binary. serve builds, never the spawned run, so the build happens once.
     rebuild: bool = False

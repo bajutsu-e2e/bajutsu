@@ -5,6 +5,12 @@ Run the control plane for a team. It has an API server. The server brings GitHub
 ## Prerequisites
 
 - A Linux machine with Docker and Docker Compose.
+- Outbound access from that machine for the image builds, to these services:
+  - Docker Hub, over HTTPS.
+  - PyPI over HTTPS: `pypi.org` and `files.pythonhosted.org`.
+  - Go modules over HTTPS: `proxy.golang.org`, `sum.golang.org`, and `storage.googleapis.com`.
+  - Debian packages from `deb.debian.org` over HTTP, for the `web-worker` profile alone.
+  - The Playwright browser download at `cdn.playwright.dev` over HTTPS, for the same profile.
 - A GitHub OAuth app for sign-in.
 - A GitHub organization whose Teams map to roles.
 - A config file for the apps under test, mounted into the server.
@@ -38,6 +44,8 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
    cp .env.example .env
    ```
 
+   The image build leaves `.env` out ([`.dockerignore`](../../../.dockerignore)).
+
 2. Fill in at least these variables:
 
    | Variable | Meaning |
@@ -65,6 +73,10 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
    ```
 
    Expected result: `postgres`, `minio`, `minio-init`, and `migrate` run to completion or health. Then `bajutsu` listens on `${BIND_ADDR}:8765`.
+
+   The first start builds the images, so it takes longer than later starts. [`object-store.Dockerfile`](../../../deploy/self-host/object-store.Dockerfile) compiles MinIO and its `mc` client from pinned upstream source. The upstream project publishes no further security fixes for them.
+
+   To update a running stack, follow [Upgrade](operations.md#upgrade).
 
 5. Front the server. For a tailnet, run `tailscale serve --bg 8765`. For a public hostname, set `BAJUTSU_PUBLIC_HOST` and run `docker compose --profile caddy up -d`.
 
@@ -193,7 +205,7 @@ Set one mode per source under `commandExecution` in `worker.yaml`:
 
 Defaults: `uploaded: sandbox`, `remote: sandbox`, `operator: allow` ([`CommandExecution`](../../../bajutsu/common/capability/command_policy.py)). A `named` command is a script the worker's operator installed under `namedCommands` in `worker.yaml`. It runs on the worker's machine in every mode except `deny`. A config reaches it by name and may set the variables the entry lists, and no others. The worker refuses a script inside the config's own directory.
 
-The same mode limits the environment variables a config names. See [`secret_scope.py`](../../../bajutsu/common/capability/secret_scope.py). Under `allow`, `evidence.secrets` and `ai.keyEnv` read the worker's environment. Under any other mode they read the organization's stored secrets alone. The run prints the names it left unbound. One exception holds in every mode. An `ai.keyEnv` left at its default `ANTHROPIC_API_KEY` reads the worker's environment.
+The same mode limits the environment variables a config names. See [`secret_scope.py`](../../../bajutsu/common/capability/secret_scope.py). Under `allow`, `evidence.secrets` and `ai.keyEnv` read the worker's environment. Under any other mode they read the organization's stored secrets alone. The run prints the `evidence.secrets` names it left unbound. `manifest.json` records them under [`provenance.unboundSecrets`](../../reference/outputs.md#manifestjson). The report lists them. A withheld `ai.keyEnv` name is not recorded there. One exception holds in every mode. An `ai.keyEnv` left at its default `ANTHROPIC_API_KEY` reads the worker's environment.
 
 A posture command runs under `allow` alone. A container has no Mac to pose a Simulator on. Under any other mode the `setPosture` step fails and names the source and the mode ([posture config](../../reference/config-posture.md#external-command)).
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import subprocess
@@ -23,6 +24,7 @@ from bajutsu.common.evidence import FileSink
 from bajutsu.common.evidence.network import NetworkCollector, NetworkExchange, ScreenTransition
 from bajutsu.common.platform_lifecycle import CollectorHost, ProvisionProfile
 from bajutsu.common.platform_lifecycle.environments.ios import _DeviceEnvironment
+from bajutsu.common.platform_lifecycle.prestart import Prestart
 from bajutsu.common.platform_lifecycle.webview_source import WebViewSource, http_bridge_source
 from bajutsu.common.run_identity.stamp import RunIdentity
 from bajutsu.common.runner import ReadinessResult, device_pool, device_relauncher, pool
@@ -2715,3 +2717,57 @@ def test_device_pool_leaves_every_key_alone_when_no_device_was_replaced(
         assert len(created) == 2
     finally:
         shutdown()
+
+
+@pytest.mark.parametrize(
+    ("prestart", "capture", "expected"),
+    [
+        (["video", "deviceLog"], ["video"], ("video",)),
+        (["video"], ["deviceLog"], None),
+        ([], ["video", "deviceLog"], None),
+    ],
+)
+def test_device_pool_asks_for_the_prestarted_kinds_the_scenario_requests(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    prestart: list[str],
+    capture: list[str],
+    expected: tuple[str, ...] | None,
+) -> None:
+    requests: list[Prestart] = []
+    monkeypatch.setattr(
+        _RecordingEnv,
+        "request_prestart",
+        lambda self, request: requests.append(request),
+        raising=False,
+    )
+
+    def fake_env_for(
+        actuator: str,
+        udid: str,
+        env_run: object = None,
+        *,
+        provision: object = None,
+        respawn: bool = False,
+    ) -> _RecordingEnv:
+        return _RecordingEnv(actuator, udid, provision)
+
+    monkeypatch.setattr("bajutsu.common.runner.pool.environment_for", fake_env_for)
+    monkeypatch.setattr(_RecordingEnv, "mirrors_collector_port_on_device", lambda self: False)
+    eff = dataclasses.replace(_eff(), prestart=prestart, capture=capture)
+    lease, shutdown = device_pool(
+        ["UDID-A"],
+        ["ios"],
+        eff,
+        tmp_path,
+        network=False,
+        available=lambda b: True,
+        env_run=lambda *a, **k: "",
+    )
+    try:
+        lease(eff, _scn("tap")).release()
+    finally:
+        shutdown()
+    assert [r.kinds for r in requests] == ([expected] if expected else [])
+    if expected:
+        assert requests[0].staging_dir.is_dir()

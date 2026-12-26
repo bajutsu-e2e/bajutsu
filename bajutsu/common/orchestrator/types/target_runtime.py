@@ -56,6 +56,7 @@ class TargetRuntime:
     # The in-app control channel (BE-0365). Typed loosely because the collector it names lives in
     # the evidence layer, which imports back from here; the step loop only ever hands it on.
     channel: object | None = None
+    reuse_before_screenshot: bool = True
     render_settle: RenderSettle = field(default_factory=RenderSettle)
     cycle_settle: CycleSettle = field(default_factory=CycleSettle)
     caps: frozenset[str] | None = None

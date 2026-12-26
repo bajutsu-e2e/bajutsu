@@ -81,6 +81,9 @@ class Lease:
     # symptom of the wedged capture pipeline, and advisory only: it selects the crash retry's recovery
     # rung and never fails an attempt on its own. Always False where no video was recorded.
     video_start_stalled: Callable[[], bool] = _never_stalled
+    # The log stream kinds that wrote nothing when they started (BE-0586), so their logs may miss
+    # the opening lines. Disclosure only: unlike the video flag, no recovery rung reads it.
+    missed_log_starts: Callable[[], list[str]] = list
     # The files this lease's environment captured for a backend crash it could not recover from
     # (BE-0421), as `(artifact name, bytes)` pairs. Read once, after the crash retry loop has given up,
     # and written into the failed scenario's own evidence directory — so a scenario that recovered

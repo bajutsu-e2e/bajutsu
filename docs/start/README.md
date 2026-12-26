@@ -9,3 +9,4 @@ Tutorials that take you from install to a first passing scenario on your platfor
 | [Onboard your app](onboard-your-app.md) | Adds your own app as a target in `bajutsu.config.yaml`. |
 | [iOS Simulator](ios.md) | Lists the extra prerequisites and commands to run the showcase app on the iOS Simulator. |
 | [Android emulator](android.md) | Lists the extra prerequisites and commands to run the showcase app on an Android emulator. |
+| [Getting started on Windows](windows.md) | Takes you from a fresh Windows machine to a first `PASS`, natively or through WSL2. |

@@ -1,0 +1,161 @@
+# Bajutsu on a Windows host: natively, and inside WSL2, on hosted runners.
+#
+# `native-web` fires on every change to the Python core, because one top-level import of a POSIX-only
+# module stops every command there. The slower lanes run nightly, on demand, and on a PR that
+# changes this workflow or the Windows-specific code. None is a required check, so a path filter on
+# the trigger cannot leave a merge waiting.
+name: E2E (windows)
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/windows-e2e-signals.yml"
+      - "scripts/windows_e2e.sh"
+      - "scripts/setup_windows.ps1"
+      - "tests/runner/test_build_windows.py"
+      - "bajutsu/**"
+      - "demos/web/**"
+      - "pyproject.toml"
+      - "uv.lock"
+  schedule:
+    - cron: "23 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.decide.outputs.full }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Decide whether the slow lanes run
+        id: decide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          full=true
+          if [ -n "$BASE_SHA" ] && git diff --quiet "$BASE_SHA...HEAD" -- \
+            .github/workflows/windows-e2e-signals.yml scripts/windows_e2e.sh scripts/setup_windows.ps1 \
+            bajutsu/common/native_windows.py bajutsu/common/evidence/intervals/_subprocess_proc.py; then
+            full=false
+          fi
+          echo "full=$full" >>"$GITHUB_OUTPUT"
+
+  native-web:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+      - name: Drive the web demo
+        shell: bash
+        run: scripts/windows_e2e.sh web
+      # The gate runs on Linux, so only here does `subject.build` start through Windows itself.
+      - name: Check how the build command starts
+        run: uv run --group dev pytest -n0 tests/runner/test_build_windows.py
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        if: always()
+        with:
+          name: windows-native-web-run
+          path: runs/
+          if-no-files-found: ignore
+
+  native-android:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+      - name: Drive the Android demo
+        shell: bash
+        run: scripts/windows_e2e.sh android
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        if: always()
+        with:
+          name: windows-native-android-run
+          path: |
+            runs/
+            emulator.log
+          if-no-files-found: ignore
+
+  # The setup script as a person runs it: Windows PowerShell 5.1, and no uv beforehand.
+  setup-script:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [native, wsl]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      ROUTE: ${{ matrix.route }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # Twice, because a second run must find everything in place. Root, because a new Ubuntu asks a
+      # person to create its user.
+      - name: Run the setup script twice
+        shell: powershell
+        run: |
+          foreach ($pass in 1..2) {
+            ./scripts/setup_windows.ps1 -Route $env:ROUTE -NoOpen -WslUser root -Ref $env:GITHUB_SHA
+          }
+      # What a person does next: the server listens inside WSL2, and the browser is on Windows.
+      - name: Open the web UI from Windows
+        if: matrix.route == 'wsl'
+        run: |
+          $serve = "cd /root/bajutsu && /root/.local/bin/uv run --no-sync bajutsu serve --config demos/web/demo.config.yaml"
+          Start-Process wsl -NoNewWindow -ArgumentList "-d Ubuntu-24.04 -u root -- bash -c `"$serve`""
+          curl.exe -sSf --retry 30 --retry-delay 1 --retry-all-errors -o NUL http://localhost:8765/
+          exit $LASTEXITCODE
+
+  wsl:
+    name: wsl-${{ matrix.lane }}
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [web, android]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      LANE: ${{ matrix.lane }}
+      REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+      WSL_UTF8: "1"
+    steps:
+      - name: Install Ubuntu in WSL2
+        run: wsl --install Ubuntu-24.04 --no-launch
+      # Cloned inside the distribution, as the guide says to: the Windows drive under /mnt keeps
+      # neither the file permissions nor the speed a checkout needs.
+      - name: Clone inside the distribution
+        run: |
+          wsl -d Ubuntu-24.04 -u root --cd /root -- git clone -q $env:REPOSITORY bajutsu
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          wsl -d Ubuntu-24.04 -u root --cd /root/bajutsu -- git fetch -q origin $env:GITHUB_SHA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          wsl -d Ubuntu-24.04 -u root --cd /root/bajutsu -- git checkout -q $env:GITHUB_SHA
+          exit $LASTEXITCODE
+      - name: Drive the demo
+        run: |
+          wsl -d Ubuntu-24.04 -u root --cd /root/bajutsu -- bash scripts/windows_e2e.sh $env:LANE
+          exit $LASTEXITCODE

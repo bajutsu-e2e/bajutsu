@@ -148,7 +148,8 @@ class PreconditionsApp(_Model):
         if (
             v is not None
             and v.storage_state is not None
-            and PurePath(v.storage_state).is_absolute()
+            # Not `is_absolute`, which on Windows is False for a path from the drive's root.
+            and PurePath(v.storage_state).anchor
         ):
             raise ValueError("preconditions.subject.context.storageState must be a relative path")
         return v

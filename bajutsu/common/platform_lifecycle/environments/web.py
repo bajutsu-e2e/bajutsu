@@ -16,6 +16,7 @@ from bajutsu.common.evidence import intervals
 from bajutsu.common.evidence.network import Collector
 from bajutsu.common.orchestrator import DeviceControl, RelaunchFn
 from bajutsu.common.platform_lifecycle import readiness
+from bajutsu.common.platform_lifecycle.prestart import Prestart
 from bajutsu.common.platform_lifecycle.protocols import CollectorHost
 from bajutsu.common.platform_lifecycle.relaunchers import _web_relauncher
 from bajutsu.common.platform_lifecycle.webview_source import NO_WEBVIEW_SOURCE, WebViewSource
@@ -99,6 +100,9 @@ class WebEnvironment:
 
     def records_video_up_front(self) -> bool:
         return True  # Playwright records at context-creation, before the scenario runs
+
+    def request_prestart(self, request: Prestart) -> None:
+        """Ignored: only the XCUITest Simulator's warm path prestarts on request (BE-0586)."""
 
     def prestarted_intervals(self) -> list[intervals.Interval]:
         # Web's up-front recording is bound to the browser context and adopted through the driver's

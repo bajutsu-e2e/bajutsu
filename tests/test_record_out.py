@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 import typer
+import yaml
 from typer.testing import CliRunner
 
 from bajutsu.cli import app
@@ -151,8 +152,8 @@ class _TypingAgent:
 @pytest.mark.parametrize(
     ("name_args", "written_name", "leased"),
     [
-        ([], "log in with password ${secrets.PASSWORD}.yaml", False),
-        (["--name", "pw hunter2"], "pw ${secrets.PASSWORD}.yaml", False),
+        ([], "log in with password PASSWORD.yaml", False),
+        (["--name", "pw hunter2"], "pw PASSWORD.yaml", False),
         # A device lease supplies the secret only after the file was named, so the name keeps
         # what the user typed while the scenario is still masked.
         (["--name", "login"], "login.yaml", True),
@@ -211,5 +212,9 @@ def test_record_masks_a_secret_in_the_auto_named_file_and_the_console(
     assert "hunter2" not in result.output
     written = list(scenarios.glob("*.yaml"))
     assert [p.name for p in written] == [written_name]
-    assert "hunter2" not in written[0].read_text(encoding="utf-8")
+    text = written[0].read_text(encoding="utf-8")
+    assert "hunter2" not in text
+    # The scenario's own `name:` keeps the token the stem drops. It comes from the goal, not from
+    # `--name`, so every case carries the masked goal.
+    assert yaml.safe_load(text)[0]["name"] == "log in with password ${secrets.PASSWORD}"
     assert ("type", "hunter2") in driver.actions

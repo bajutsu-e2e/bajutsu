@@ -141,7 +141,7 @@ def test_publishes_every_scenario_with_failures_first(
     ]
     assert body.startswith("# Bajutsu run failed: 1 passed, 1 failed\n")
     assert "Failed at step 0 `tap`: ` no id `" in body
-    assert body.index("## ❌ ` 01-login `") < body.index("## ✅ ` 00-home `")
+    assert body.index("❌ <code>01-login</code>") < body.index("✅ <code>00-home</code>")
     # The extension makes a player only of a video embed alone in its paragraph.
     assert "\n\n![Video](./001-video.webm)\n\n" in body
     assert "[whole run (zip)](https://example.test/zip)" in body
@@ -267,7 +267,7 @@ def test_a_passing_scenario_without_media_stays_in_the_table_only(
     gh = _Gh(0)
     assert _run(monkeypatch, gh) == 0
     assert "| ` bare ` | ✅ passed | 1 |" in gh.bodies[0]
-    assert "## " not in gh.bodies[0]
+    assert "<details" not in gh.bodies[0]
 
 
 def test_a_passing_scenario_beyond_the_budget_names_its_files(
@@ -277,7 +277,7 @@ def test_a_passing_scenario_beyond_the_budget_names_its_files(
     monkeypatch.setenv("PE_MAX_FILES", "2")
     gh = _Gh(0)
     assert _run(monkeypatch, gh) == 0
-    assert "## ✅ ` 00-home `" in gh.bodies[0]
+    assert "<summary>✅ <code>00-home</code></summary>" in gh.bodies[0]
     assert f"{run.name}/00-home/scenario.webm" in gh.bodies[0]
 
 
@@ -319,3 +319,49 @@ def test_only_the_publishing_job_can_write_contents() -> None:
     assert writers == {"web-evidence"}
     steps = workflow["jobs"]["web-evidence"]["steps"]
     assert all("run" not in step for step in steps)
+
+
+def test_each_scenario_folds_and_a_failed_one_starts_open(
+    action_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _make_run(
+        action_env,
+        [_scenario("00-home", ok=True), _scenario("01-login", ok=False, name="a </summary> b")],
+    )
+    gh = _Gh(0)
+    assert _run(monkeypatch, gh) == 0
+    body = gh.bodies[0]
+    assert "<details open>\n<summary>❌ <code>a &lt;/summary&gt; b</code></summary>\n\n" in body
+    assert "<details>\n<summary>✅ <code>00-home</code></summary>\n\n" in body
+    assert body.count("\n\n</details>") == 2
+
+
+def test_a_truncated_page_keeps_its_notice_outside_every_fold(
+    action_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _make_run(action_env, [_scenario("00-login", ok=False), _scenario("01-home", ok=False)])
+    gh = _Gh(0, 0)
+    assert _run(monkeypatch, gh) == 0
+    whole = gh.bodies[0]
+    # Cut in the middle of the second section, then in the middle of the first.
+    for limit in (whole.rindex("</details>") - 5, whole.index("</details>") - 5):
+        monkeypatch.setattr(pa, "MAX_BODY_CHARS", limit)
+        gh = _Gh(0)
+        assert _run(monkeypatch, gh) == 0
+        body = gh.bodies[0]
+        assert body.count("<details") == body.count("</details>")
+        assert body.endswith("…document truncated.\n")
+
+
+def test_app_text_with_tags_cannot_mislead_the_truncation(
+    action_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reason = "a\n<details>\n</details>\n</details>\nb"
+    _make_run(action_env, [_scenario("00-login", ok=False, reason=reason)])
+    gh = _Gh(0)
+    assert _run(monkeypatch, gh) == 0
+    monkeypatch.setattr(pa, "MAX_BODY_CHARS", len(gh.bodies[0]) - 5)
+    gh = _Gh(0)
+    assert _run(monkeypatch, gh) == 0
+    assert "<details" not in gh.bodies[0]
+    assert gh.bodies[0].endswith("…document truncated.\n")

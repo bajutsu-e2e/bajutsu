@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0587%22) |
-| 実装 PR | [#3147](https://github.com/bajutsu-e2e/bajutsu/pull/3147)（単位 1〜3、5、6） |
+| 実装 PR | [#3147](https://github.com/bajutsu-e2e/bajutsu/pull/3147)（単位 1〜3、5、6）, [#3274](https://github.com/bajutsu-e2e/bajutsu/pull/3274)（単位 4 の CI 安定性） |
 | トピック | ドライバとバックエンドのアーキテクチャ |
 | 関連 | [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md), [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions-ja.md), [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md) |
 <!-- /BE-METADATA -->
@@ -178,7 +178,9 @@ targets:
 
 短縮時間の規則は当初、0.6 ステップで 2.0 秒以下、シナリオで 4 秒以上の短縮を求めていました。速度 300 はどちらも満たせません。保守者は、この規則を 2.2 秒以下と 3 秒以上に緩めました。境界の余裕を保ったまま、ドラッグ時間の 3 分の 1 を削れるためです。
 
-実機の iPhone、CI のシミュレータイメージ、20 回連続の適合性ジョブは、まだ計測していません。
+CI のシミュレータは、安定性の規則を満たしました。`conformance (xcuitest)` ジョブは 46 回完了し、直近の 37 回は連続で通っています。暴走したドラッグはありません。それより前の 1 回では、0.6 のステップが 280 ポイント手前で止まりました。このステップは、暴走なしの規則が求める実移動量の許容を外れています。そのため、CI のシミュレータでは、この規則が未達のままです。この事象は [#3272](https://github.com/bajutsu-e2e/bajutsu/issues/3272) で追跡します。実行の一覧は [`misc/ci-conformance-runs.md`](misc/ci-conformance-runs.md) にあります。
+
+残る計測は、実機の iPhone と、CI のイメージでの速度の掃引です。適合性ジョブが測るのは出荷した帯だけなので、掃引の代わりにはなりません。
 
 ### 本項目に含めないもの
 
@@ -277,6 +279,7 @@ targets:
 
 - ログ：iPhone 17 Pro のシミュレータ（iOS 27.3、ビューポート 402×874 ポイント）で、スクロール速度とドラッグ長の関係を計測した。掃引は 6 つの速度と 13 通りの長さで、行数は 200 である。速度 400 は 87 ポイント以上で安定していた。400 を超える速度は、散発的な長さで暴走した。行データとハーネスは `misc/` にある。
 - 2026-12-17：[#3147](https://github.com/bajutsu-e2e/bajutsu/pull/3147)：単位 1、2、3、5、6 を出荷した。単位 4 は 4 台のシミュレータで計測した。速度 400 が 420 ポイントまでのドラッグで暴走したため、速い帯を 150 ポイント以上で毎秒 300 ポイントに変えた。短縮時間の規則は、2.2 秒以下と 3 秒以上に改めた。設定が変わると、起動済みのランナーは起動し直す。デバイスグループ内のターゲットで値が食い違う場合は、実行を拒否する。単位 4 には、実機の iPhone、CI のイメージ、20 回連続の実行が残る。
+- 2026-12-21：[#3274](https://github.com/bajutsu-e2e/bajutsu/pull/3274)：#3147 以降の `conformance (xcuitest)` の CI 履歴を確認した。直近の 37 回が連続で通り、安定性の規則を満たした。単位 4 には、実機の iPhone と、CI のイメージでの掃引が残る。
 
 ## 参考
 

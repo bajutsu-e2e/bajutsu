@@ -25,13 +25,15 @@ from __future__ import annotations
 from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
+import pytest
+
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence import Artifact, FileSink, intervals
 from bajutsu.common.orchestrator import run_scenario
-from bajutsu.common.orchestrator.evidence_rules import requested_intervals
+from bajutsu.common.orchestrator.evidence_rules import _rule_fires, requested_intervals
 from bajutsu.common.orchestrator.waits import WaitTrace
-from bajutsu.common.scenario import Scenario
+from bajutsu.common.scenario import CaptureRule, Scenario
 
 BASELINE_BEFORE = ["screenshot.before"]
 BASELINE_AFTER = ["screenshot.after"]
@@ -169,6 +171,48 @@ def test_requested_intervals_recurses_into_nested_steps() -> None:
         }
     )
     assert requested_intervals(scn) == ["appTrace"]
+
+
+@pytest.mark.parametrize("block", ["app", "web"])
+def test_requested_intervals_recurses_into_context_blocks(block: str) -> None:
+    body: dict[str, object] = (
+        {"bundleId": "com.example.app"} if block == "app" else {"within": {"id": "pane"}}
+    )
+    body["steps"] = [{"tap": {"id": "a"}, "capture": ["video"]}]
+    scn = _scn({"name": "x", "steps": [{block: body}]})
+    assert requested_intervals(scn) == ["video"]
+
+
+def test_requested_intervals_recurses_into_interrupt_steps() -> None:
+    scn = _scn(
+        {
+            "name": "x",
+            "interrupts": [
+                {
+                    "condition": {"exists": {"id": "popup"}},
+                    "steps": [{"tap": {"id": "close"}, "capture": ["deviceLog"]}],
+                }
+            ],
+            "steps": [{"tap": {"id": "a"}}],
+        }
+    )
+    assert requested_intervals(scn) == ["deviceLog"]
+
+
+def test_rule_fires_matches_action_id_and_failure_triggers() -> None:
+    def rule(on: dict[str, object]) -> CaptureRule:
+        return CaptureRule.model_validate({"on": on, "capture": ["screenshot"]})
+
+    tap = rule({"action": "tap", "idMatches": "row.*"})
+    assert _rule_fires(tap, "tap", "row.1", False, True)
+    assert not _rule_fires(tap, "tap", "other", False, True)
+    assert not _rule_fires(tap, "tap", None, False, True)
+    assert not _rule_fires(tap, "swipe", "row.1", False, True)
+    assert _rule_fires(rule({"action": "tap"}), "tap", None, False, True)
+    failure = rule({"result": "failure"})
+    assert _rule_fires(failure, "tap", None, False, False)
+    assert not _rule_fires(failure, "tap", None, False, True)
+    assert _rule_fires(rule({"event": "screenChanged"}), "tap", None, True, True)
 
 
 def test_requested_intervals_ignores_instant_kinds() -> None:

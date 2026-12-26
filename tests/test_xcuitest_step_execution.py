@@ -386,3 +386,25 @@ def test_a_malformed_field_value_stays_on_the_host(sel: dict[str, Any]) -> None:
 def test_a_reply_this_reader_cannot_use_yields_no_step_or_no_element(raw: bytes) -> None:
     step = read_tap_step(raw)
     assert step is None or step.element is None
+
+
+def test_a_refused_device_tap_reads_the_screen_size_afresh() -> None:
+    # The runner resolved the tap, so the host read no tree that would show the app had rotated.
+    row = {**_GO, "identifier": "row", "frame": [520.0, 100.0, 200.0, 60.0]}
+    child = {**_GO, "identifier": "row.plus", "frame": [660.0, 110.0, 40.0, 40.0]}
+    runner = _Runner(_result("not-hittable", element=row))
+    runner.elements = [{**row, "handle": "h-row"}, {**child, "handle": "h-plus"}]
+    rotated = False
+
+    def transport(method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
+        if rotated and path == "/screen":
+            return _Reply(status="ok", size=(800.0, 400.0))
+        return runner(method, path, body)
+
+    driver = XcuitestDriver(transport=transport, step_execution="device", sleep=lambda _s: None)
+    assert driver.viewport() == (400.0, 800.0)
+    rotated = True
+
+    driver.tap({"id": "row"})
+
+    assert runner.bodies[-1] == {"handle": "h-plus"}

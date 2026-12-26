@@ -532,7 +532,10 @@ def test_android_environment_starts_screenrecord_before_launching_the_app(
         return ""
 
     class _Proc:
-        def stop(self, sig: int, timeout: float) -> None:
+        def signal(self, sig: int) -> None:
+            pass
+
+        def wait(self, timeout: float) -> None:
             pass
 
         def await_stderr(self, needle: str, timeout: float) -> float | None:
@@ -584,8 +587,11 @@ def test_android_environment_stops_the_prestarted_video_when_launch_fails(
         return ""
 
     class _Proc:
-        def stop(self, sig: int, timeout: float) -> None:
+        def signal(self, sig: int) -> None:
             stopped.append(sig)
+
+        def wait(self, timeout: float) -> None:
+            pass
 
         def await_stderr(self, needle: str, timeout: float) -> float | None:
             return None
@@ -631,8 +637,11 @@ def test_android_environment_stops_the_prestarted_video_when_the_runner_is_refus
         return ""
 
     class _Proc:
-        def stop(self, sig: int, timeout: float) -> None:
+        def signal(self, sig: int) -> None:
             stopped.append(sig)
+
+        def wait(self, timeout: float) -> None:
+            pass
 
         def await_stderr(self, needle: str, timeout: float) -> float | None:
             return None

@@ -259,6 +259,11 @@ def _step_run_row(
             if out.system_alert is not None
             else None
         ),
+        "before_screenshot": (
+            {"source": out.before_screenshot.source, "declined": out.before_screenshot.declined}
+            if out.before_screenshot is not None
+            else None
+        ),
         "warnings": list(out.warnings),
         "parallel_exchanges": [
             {

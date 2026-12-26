@@ -91,3 +91,4 @@ The capability tokens each backend declares and the launch settings each route a
 | `launchEnv` | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
 | `launchArgs` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | `deeplink` | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| `prestart` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
