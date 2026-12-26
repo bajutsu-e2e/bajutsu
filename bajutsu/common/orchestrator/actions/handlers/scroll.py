@@ -697,6 +697,13 @@ def scroll_to_target(
         reversed_step, reverse_next = reverse_next, False
         previous = view
         elements = _region_after_step(driver, previous, within_loc, viewport, axis)
+        # The app may have turned during the step. The reads either side of a turn project onto
+        # different region bounds, so no step judgment spans them.
+        turned = (refreshed := _viewport(driver, elements)) != viewport
+        viewport = refreshed
+        if turned:
+            previous = digest = None
+            unobserved = False
 
 
 def scroll_until_tappable(

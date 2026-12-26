@@ -40,6 +40,7 @@ from bajutsu.common.devices.os import DeviceOS
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.drivers.xcuitest import XcuitestChannelError, XcuitestRouteMissingError
+from bajutsu.common.evidence import intervals
 from bajutsu.common.platform_lifecycle.environments.xcuitest import (
     _MAX_WARM_REUSES,
     _MAX_WARM_REUSES_ENV,
@@ -76,6 +77,7 @@ from bajutsu.common.platform_lifecycle.environments.xcuitest import (
     xcuitest_environment as xcuitest_env_impl,
 )
 from bajutsu.common.platform_lifecycle.factories import environment_for
+from bajutsu.common.platform_lifecycle.prestart import Prestart
 from bajutsu.common.platform_lifecycle.protocols import CollectorHost, ProvisionProfile
 
 _DEVICE_UDID = "00008030-000A1B2C3D4E"  # a physical-device id shape (not a simctl UUID)
@@ -5144,3 +5146,168 @@ def test_a_crawl_reset_and_a_relaunch_relaunch_the_app_with_its_in_app_channel(
         assert seen[site]["BAJUTSU_IN_APP_TAP_PORT"] == expected["BAJUTSU_IN_APP_TAP_PORT"]
         assert seen[site]["BAJUTSU_IN_APP_TAP_TOKEN"] == expected["BAJUTSU_IN_APP_TAP_TOKEN"]
     assert seen["relaunch"]["X"] == "1"
+
+
+class _Capture:
+    """A recorder stand-in that logs into the same list the fake simctl does."""
+
+    def __init__(self, kind: str, log: list[list[str]]) -> None:
+        self.kind = kind
+        self.log = log
+
+    def signal(self, sig: int) -> None:
+        self.log.append(["stop", self.kind])
+
+    def wait(self, timeout: float) -> None:
+        pass
+
+    def await_stderr(self, needle: str, timeout: float) -> float | None:
+        return None
+
+    def await_stdout(self, timeout: float) -> float | None:
+        return None
+
+
+def _prestart_captures(monkeypatch: pytest.MonkeyPatch, log: list[list[str]]) -> None:
+    def start(kind: str) -> Callable[..., intervals.Interval]:
+        def starter(udid: str, path: Path, *_a: object, **_k: object) -> intervals.Interval:
+            log.append(["spawn", kind])
+            return intervals.Interval(
+                kind=kind,
+                path=path,
+                _proc=_Capture(kind, log),
+                _confirm=lambda iv: log.append(["confirm", iv.kind]),
+                measure_origin=False,
+            )
+
+        return starter
+
+    monkeypatch.setattr(intervals, "start_video", start("video"))
+    monkeypatch.setattr(intervals, "start_device_log", start("deviceLog"))
+
+
+def _marks(log: list[list[str]]) -> list[str]:
+    out = []
+    for call in log:
+        if call[0] in ("spawn", "confirm", "stop"):
+            out.append(f"{call[0]} {call[1]}")
+        elif call[:2] == ["xcrun", "simctl"] and call[2] in ("terminate", "launch"):
+            out.append(call[2])
+    return out
+
+
+def test_a_warm_resume_prestarts_between_the_terminate_and_the_launch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _prestart_captures(monkeypatch, simctl_calls)
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    request = Prestart(tmp_path, ("video", "deviceLog"))
+
+    env.request_prestart(request)
+    env.start(eff, ResolvedPreconditions())  # cold: nothing to prestart
+    assert env.prestarted_intervals() == []
+
+    simctl_calls.clear()
+    env.request_prestart(request)
+    driver = env.start(eff, ResolvedPreconditions())  # warm
+    assert _marks(simctl_calls) == [
+        "terminate",
+        "spawn video",
+        "spawn deviceLog",
+        "confirm deviceLog",
+        "launch",
+    ]
+    assert [iv.kind for iv in env.prestarted_intervals()] == ["video", "deviceLog"]
+
+    # A lease that ends before its scenario started adopted nothing, so nothing may be left running.
+    simctl_calls.clear()
+    env.end_lease(driver, eff)
+    assert _marks(simctl_calls)[:2] == ["stop video", "stop deviceLog"]
+    assert env.prestarted_intervals() == []
+
+
+def test_a_request_does_not_outlive_the_start_it_was_made_for(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _prestart_captures(monkeypatch, simctl_calls)
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    env.request_prestart(Prestart(tmp_path, ("video",)))
+    env.start(eff, ResolvedPreconditions())
+    env.start(eff, ResolvedPreconditions())
+    assert env.prestarted_intervals() == []
+
+
+def test_a_warm_resume_that_fails_to_launch_stops_the_prestarted_captures(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _prestart_captures(monkeypatch, simctl_calls)
+    broken = {"v": False}
+
+    def failing(argv: list[str], extra_env: Mapping[str, str] | None = None) -> str:
+        if broken["v"] and argv[2:3] == ["launch"]:
+            raise subprocess.CalledProcessError(1, argv, stderr="no launch")
+        return run(argv, extra_env)
+
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=failing)
+    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    env.start(eff, ResolvedPreconditions())
+    broken["v"] = True
+    simctl_calls.clear()
+    env.request_prestart(Prestart(tmp_path, ("video",)))
+    with pytest.raises(simctl.DeviceError):
+        env.start(eff, ResolvedPreconditions())
+    assert "stop video" in _marks(simctl_calls)
+    assert env.prestarted_intervals() == []
+
+
+def test_an_interrupt_during_the_warm_launch_stops_the_prestarted_captures(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _prestart_captures(monkeypatch, simctl_calls)
+    interrupted = {"v": False}
+
+    def interrupting(argv: list[str], extra_env: Mapping[str, str] | None = None) -> str:
+        if interrupted["v"] and argv[2:3] == ["launch"]:
+            raise KeyboardInterrupt
+        return run(argv, extra_env)
+
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=interrupting)
+    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    env.start(eff, ResolvedPreconditions())
+    interrupted["v"] = True
+    simctl_calls.clear()
+    env.request_prestart(Prestart(tmp_path, ("video",)))
+    with pytest.raises(KeyboardInterrupt):
+        env.start(eff, ResolvedPreconditions())
+    assert "stop video" in _marks(simctl_calls)
+
+
+def test_a_start_refused_by_its_settings_drops_the_prestart_request(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _prestart_captures(monkeypatch, simctl_calls)
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    env.start(eff, ResolvedPreconditions())
+
+    def refuse(*_a: object, **_k: object) -> None:
+        raise base.UnsupportedAction("refused")
+
+    env.request_prestart(Prestart(tmp_path, ("video",)))
+    with monkeypatch.context() as patched:
+        patched.setattr(
+            "bajutsu.common.platform_lifecycle.environments.xcuitest.xcuitest_environment."
+            "enforce_settings",
+            refuse,
+        )
+        with pytest.raises(base.UnsupportedAction):
+            env.start(eff, ResolvedPreconditions())
+    env.start(eff, ResolvedPreconditions())  # warm, and it asked for nothing
+    assert env.prestarted_intervals() == []
