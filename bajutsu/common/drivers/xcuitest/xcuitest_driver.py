@@ -6,6 +6,7 @@ import base64
 import json
 import logging
 import time
+import weakref
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
@@ -245,9 +246,15 @@ class XcuitestDriver:
         carry = (
             self._drain_carry
         )  # captured below instead of `self` — see `_DrainCarry`'s docstring
+        driver_ref = weakref.ref(self)  # weak for the same reason
 
         def _tracking_transport(method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
             reply = _channel_transport(method, path, body)
+            # Anything but a read may turn the app, and `viewport()` can follow with no tree read
+            # between (a `tapPoint` after a `tap`), so the cached screen size goes here. Dropping it
+            # costs a round trip only to a caller that next asks for it.
+            if method != "GET" and (driver := driver_ref()) is not None:
+                driver.forget_viewport()
             if _is_resolving_read(method, path) or path == "/systemAlert/resolve":
                 # A resolving read, and `/systemAlert/resolve` (Unit 3), drain the runner's whole
                 # store into the reply, as `/tap` does, so they leave the carry just as current
@@ -314,7 +321,8 @@ class XcuitestDriver:
             self._transport = _traced_transport
         # Injectable so the stale re-resolution backoff (BE-0289) adds no wall time under test.
         self._sleep = sleep
-        # The device screen size (BE-0326), fetched once from the runner; fixed for a run.
+        # The device screen size (BE-0326), fetched from the runner on demand and dropped whenever it
+        # may have changed: see `forget_viewport`'s callers.
         self._screen: base.Point | None = None
         # What this driver actually actuated, drained per step by the run loop.
         self._actuations = ActuationLog()
@@ -405,6 +413,10 @@ class XcuitestDriver:
                 "foreground step addressed to its target"
             )
         reply = self._transport("GET", path, None)
+        # An app that rotates itself sends no `/orientation`, so a changed tree is the host's only
+        # sign of a turn it made unprompted (BE-0326). An unchanged one costs no round trip.
+        if reply.raw != self._raw_bytes:
+            self.forget_viewport()
         self._raw_bytes = reply.raw
         self._last_tree_reply = reply
         elements, handles = self._parse_elements(reply)
@@ -984,7 +996,7 @@ class XcuitestDriver:
         # The device screen size from the resident runner (BE-0326). The flattened element tree
         # excludes the app window and can hold buffered off-screen ScrollView children, so
         # `screen_size_from_elements` overshoots the screen — a `scroll` stop condition off that would
-        # judge an off-screen center as on-screen and drive the gesture off-screen. Cached for the run.
+        # judge an off-screen center as on-screen and drive the gesture off-screen.
         if self._screen is None:
             reply = self._transport("GET", "/screen", None)
             if reply.status != _OK or reply.size is None:
@@ -1511,7 +1523,7 @@ class XcuitestDriver:
         return self._orientation("GET", None)
 
     def forget_viewport(self) -> None:
-        """Drop the cached screen size, which a rotation swaps (BE-0585)."""
+        """Drop the cached screen size, which a rotation swaps, the app's own included (BE-0585)."""
         self._screen = None
 
     def _orientation(self, method: str, body: Mapping[str, Any] | None) -> base.OrientationReading:

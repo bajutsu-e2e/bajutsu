@@ -60,6 +60,7 @@ Which of these exist depends on the `capture` tokens in force ([`evidence_rules.
 | `transport` | A round trip to the device, or to the app's `nativeZ` responder (`GET /zorder`). |
 | `subprocess` | A command run on the computer (Android). |
 | `evidence` | Evidence work on the computer. |
+| `boundary` | A phase of the scenario switch, outside any step. |
 
 An `evidence` call is one of these:
 

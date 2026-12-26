@@ -1,0 +1,88 @@
+# Require every contributor to sign the CLA once, and record the signature.
+#
+# `scripts/cla_check.py` decides. On a pull request the `CLA` job fails and keeps one comment
+# current when someone who must sign has not. On a comment that holds the signing phrase, the
+# `CLA signature` job records the commenter on the `cla-signatures` branch and re-runs the pull
+# request's last `CLA` run, so the status turns green without a new commit. Who must sign comes
+# from the PR author's authenticated account, never from commit author names (see the script).
+#
+# `pull_request_target` and `issue_comment` run with write access in the default branch's context,
+# so each job checks out the default branch and never the pull request's head: nothing from a pull
+# request runs here. Only ids and the repository name reach the script through the environment, and
+# the script reads the comment text from the API.
+#
+# The jobs do nothing, and still pass, until the repository variable `CLA_ENABLED` is `true`. A
+# person sets it once the agreement text is reviewed, then adds `CLA` to the default branch
+# ruleset's required checks and excludes `cla-signatures` from its required status checks. Both
+# are manual steps (`.bagu/config.toml` has no such key). A merge queue entry passes at once, like
+# the other required checks that handle `merge_group`.
+name: CLA
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [created]
+  merge_group:
+    types: [checks_requested]
+
+permissions: {}
+
+jobs:
+  cla:
+    name: CLA
+    if: github.event_name != 'issue_comment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One run per pull request at a time; the next push or reopen supersedes the previous check.
+    concurrency:
+      group: cla-check-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: github.event_name == 'pull_request_target' && vars.CLA_ENABLED == 'true'
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Check signatures
+        if: github.event_name == 'pull_request_target' && vars.CLA_ENABLED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/cla_check.py check --repo "$REPO" --pr "$PR_NUMBER"
+
+  signature:
+    name: CLA signature
+    if: >-
+      github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      contains(github.event.comment.body, 'agree to its terms')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One run per comment, so another comment never cancels or replaces a pending signature.
+    concurrency:
+      group: cla-sign-${{ github.event.comment.id }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: vars.CLA_ENABLED == 'true'
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Record a signature
+        if: vars.CLA_ENABLED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: python3 scripts/cla_check.py sign --repo "$REPO" --pr "$PR_NUMBER" --comment-id "$COMMENT_ID"

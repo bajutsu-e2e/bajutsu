@@ -112,7 +112,7 @@ class TraceRecord:
     """One timed Python<->driver call, attributed to the step and crash-recovery attempt it
     happened during."""
 
-    category: str  # "driver" | "transport" | "subprocess" | "evidence"
+    category: str  # "driver" | "transport" | "subprocess" | "evidence" | "boundary"
     step: str | None
     name: str
     started_at: float
@@ -123,8 +123,8 @@ class TraceRecord:
 
 @dataclass(slots=True)
 class TraceContext:
-    """One scenario's accumulated trace: driver/transport/subprocess records plus each step's own
-    wall time. `current_step` is set by `traced_step` for the duration of one step. `attempt` is
+    """One scenario's accumulated trace: driver/transport/subprocess/boundary records plus each
+    step's own wall time. `current_step` is set by `traced_step` for the duration of one step. `attempt` is
     set by `_ScenarioRunner._run_one_impl`'s retry loop, once per crash-recovery attempt — a fresh
     lease (and driver) starts each attempt, but this one `TraceContext` spans every attempt, so
     without it a retry's records would be indistinguishable from the attempt it recovered from
@@ -207,6 +207,16 @@ def traced_step(key: str) -> Generator[None]:
             {"step": key, "wall_s": time.perf_counter() - start, "attempt": ctx.attempt}
         )
         ctx.current_step = prev
+
+
+@contextmanager
+def timed(name: str) -> Generator[None]:
+    """Record the block as one phase of the scenario switch (BE-0586); a no-op without a trace.
+
+    A `boundary` record sits outside any step, so it never counts into a step's own figures.
+    """
+    with traced_call("boundary", name):
+        yield
 
 
 def trace_document(scenario_name: str, ctx: TraceContext) -> dict[str, Any]:

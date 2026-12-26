@@ -38,6 +38,8 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
    cp .env.example .env
    ```
 
+   The image build leaves `.env` out ([`.dockerignore`](../../../.dockerignore)).
+
 2. Fill in at least these variables:
 
    | Variable | Meaning |

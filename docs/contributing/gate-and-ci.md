@@ -48,6 +48,10 @@ Steps outside `make check`:
 | `make roadmap-find`, `make roadmap-status` | Find roadmap items ([`proposals.py`](../../.bagu/lib/proposals.py) `find`) |
 | `make repo-map` | Index of docs pages and code modules ([`repo_map.py`](../../scripts/repo_map.py)) |
 
+## Marker-gated tests need a lane
+
+The default gate deselects some markers (see [Tests](../internals/architecture.md#tests)). A file carrying one runs where a workflow or Makefile names it, and nowhere else. [`tests/test_marker_lanes.py`](../../tests/test_marker_lanes.py) fails when no lane names such a file. Add the file to the matching lane. Or add it to that test's `MANUAL_ONLY` list with the reason it stays manual.
+
 ## Never push red
 
 - The tracked [`.githooks/pre-push`](../../.githooks/pre-push) script runs `make check` and refuses the push on an error.
@@ -119,6 +123,7 @@ blocking.
 | [`ci-capacity-rerun.yml`](../../.github/workflows/ci-capacity-rerun.yml) | `iOS E2E (Simulator)` ends in `failure` | Re-runs a macOS job that never started for runner capacity |
 | [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Dispatch | Manual device-cloud submit |
 | [`claude-review.yml`](../../.github/workflows/claude-review.yml) | PR open, reopen, push; `@claude review` comment | AI review (job `ai review`); red while a finding thread is unresolved |
+| [`cla.yml`](../../.github/workflows/cla.yml) (`CLA`) | PR open, reopen, push; merge queue; signing comment | Signature check ([guide](cla.md)); inert until `CLA_ENABLED` is `true` |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | PR open, edit, reopen, push | Title lint ([`pr_lint.py`](../../.bagu/lib/pr_lint.py) `--title-only`) |
 | [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) | PR open, edit, push, label, or draft change | Approves an eligible PR whose title type is not `ci` or `docs` ([the lane](pull-requests.md#the-automatic-approval-lane)) |
 | [`roadmap-topic-labels.yml`](../../.github/workflows/roadmap-topic-labels.yml) | PR | Syncs topic labels |

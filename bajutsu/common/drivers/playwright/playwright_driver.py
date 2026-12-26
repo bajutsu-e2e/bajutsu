@@ -510,7 +510,10 @@ class PlaywrightDriver:
         driver = self
 
         class _VideoCapture:
-            def stop(self, sig: int, timeout: float) -> None:  # noqa: ARG002  # Driver shape
+            def signal(self, sig: int) -> None:  # noqa: ARG002  # Driver shape
+                return None
+
+            def wait(self, timeout: float) -> None:  # noqa: ARG002  # Driver shape
                 # timeout is unused: Playwright finalizes the context's video synchronously here,
                 # with no child process to wait on; the signature matches the intervals.Proc protocol.
                 driver._finalize_video(path)
@@ -579,7 +582,10 @@ class PlaywrightDriver:
             on("pageerror", on_pageerror)
 
         class _ConsoleCapture:
-            def stop(self, sig: int, timeout: float) -> None:  # noqa: ARG002  # Driver shape
+            def signal(self, sig: int) -> None:  # noqa: ARG002  # Driver shape
+                return None
+
+            def wait(self, timeout: float) -> None:  # noqa: ARG002  # Driver shape
                 # timeout is unused: detaching listeners is instant (no child process to wait on),
                 # but the signature matches the intervals.Proc protocol.
                 remove = getattr(page, "remove_listener", None)
