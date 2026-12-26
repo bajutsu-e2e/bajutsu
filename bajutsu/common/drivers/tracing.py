@@ -112,7 +112,7 @@ class TraceRecord:
     """One timed Python<->driver call, attributed to the step and crash-recovery attempt it
     happened during."""
 
-    category: str  # "driver" | "transport" | "subprocess"
+    category: str  # "driver" | "transport" | "subprocess" | "boundary"
     step: str | None
     name: str
     started_at: float
@@ -123,8 +123,8 @@ class TraceRecord:
 
 @dataclass(slots=True)
 class TraceContext:
-    """One scenario's accumulated trace: driver/transport/subprocess records plus each step's own
-    wall time. `current_step` is set by `traced_step` for the duration of one step. `attempt` is
+    """One scenario's accumulated trace: driver/transport/subprocess/boundary records plus each
+    step's own wall time. `current_step` is set by `traced_step` for the duration of one step. `attempt` is
     set by `_ScenarioRunner._run_one_impl`'s retry loop, once per crash-recovery attempt — a fresh
     lease (and driver) starts each attempt, but this one `TraceContext` spans every attempt, so
     without it a retry's records would be indistinguishable from the attempt it recovered from
@@ -206,6 +206,24 @@ def note_step(**fields: Any) -> None:
     ctx = _TRACE.get()
     if ctx is not None and ctx.current_step is not None:
         ctx.step_notes.update(fields)
+
+
+@contextmanager
+def timed(name: str) -> Generator[None]:
+    """Record the block as one phase of the scenario switch (BE-0586); a no-op without a trace.
+
+    A `boundary` record sits outside any step, so it never counts into a step's own figures.
+    """
+    ctx = _TRACE.get()
+    if ctx is None:
+        yield
+        return
+    started_at = time.time()
+    t0 = time.perf_counter()
+    try:
+        yield
+    finally:
+        ctx.record("boundary", name, started_at, time.perf_counter() - t0)
 
 
 def trace_document(scenario_name: str, ctx: TraceContext) -> dict[str, Any]:

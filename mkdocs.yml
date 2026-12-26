@@ -189,6 +189,7 @@ nav:
   - Contributing:
       - Overview: contributing/README.md
       - Agent kit: contributing/agent-kit.md
+      - Contributor license agreement: contributing/cla.md
       - Automatic approval setup: contributing/auto-approve-setup.md
       - Automatic approval problems: contributing/auto-approve-problems.md
       - Gate and CI: contributing/gate-and-ci.md

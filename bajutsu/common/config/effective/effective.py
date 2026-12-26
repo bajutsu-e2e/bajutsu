@@ -94,6 +94,8 @@ class Effective:
     reuse_before_screenshot: bool = True
     # `targets.<name>.evidence.webcam`: the camera a `webcam` capture records. None when unset.
     webcam: WebcamSettings | None = None
+    # `targets.<name>.evidence.prestart`: captures started before the app launches (BE-0586).
+    prestart: list[str] = field(default_factory=list)
     # `targets.<name>.renderSettle` (BE-0547): the `renderSettled` wait, the `scroll` handler on the
     # render grid, and the audit all read these.
     render_settle: RenderSettle = field(default_factory=RenderSettle)

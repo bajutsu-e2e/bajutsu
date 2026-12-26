@@ -60,6 +60,7 @@ Rules for editing a skill are in [`.apm/AGENTS.md`](../../.apm/AGENTS.md). After
 | [Agent kit](agent-kit.md) | The skills, hooks, and review contract the bagu kit generates, and how to change them. |
 | [Git workflow](git-workflow.md) | A worktree per agent, a topic per branch, rebasing, and secret handling. |
 | [Roadmap items](roadmap-items.md) | The file layout, placeholders, and lifecycle of a roadmap item. |
+| [Contributor license agreement](cla.md) | The `CLA` check: who signs, how, and how to fix a failing check. |
 | [Writing](writing.md) | The rules for inline comments, docstrings, and commit text. |
 | [Gate and CI](gate-and-ci.md) | The local gate `make check`, the coverage ratchet, and the GitHub Actions checks. |
 | [Pull requests](pull-requests.md) | Opening, following, and answering a pull request. |

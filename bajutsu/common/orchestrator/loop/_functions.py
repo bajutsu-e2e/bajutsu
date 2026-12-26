@@ -20,7 +20,7 @@ from bajutsu.common.cancellation import (
     not_cancelled,
 )
 from bajutsu.common.devices import errors as device_errors
-from bajutsu.common.drivers import base
+from bajutsu.common.drivers import base, tracing
 from bajutsu.common.drivers.actuation import Actuation
 from bajutsu.common.drivers.webview import DomSource
 from bajutsu.common.evidence import Artifact, EvidenceSink, NullSink, intervals
@@ -888,8 +888,9 @@ def _resolve_video_start_offset(
     bytes confirmed the start). It may precede or follow `scenario_start` — a prestarted device
     recording begins before it, an on-demand iOS recording's confirmation wait completes just
     before it — so this offset places the anchor near the video's origin instead of at the moment
-    `scenario_start` happened to be stamped. `0.0` (no correction) both when no confirmed
-    `true_start` exists and when the resolved offset is positive: a video starting *after*
+    `scenario_start` happened to be stamped. An adopted recording with neither answer anchors at
+    `spawned_at` (BE-0586). `0.0` (no correction) both when no confirmed
+    `true_start` exists on a recording started at scenario start and when the resolved offset is positive: a video starting *after*
     `scenario_start` is not a case that branch expects in production (see BE-0346's Motivation), so
     it is surfaced with a warning rather than trusted. The guard is one-sided by construction: a
     *negative* offset is trusted unconditionally, so a stale `true_start` — necessarily an older
@@ -905,6 +906,10 @@ def _resolve_video_start_offset(
     if video_interval.measured_start is not None:
         return video_interval.measured_start - scenario_start
     if video_interval.true_start is None:
+        # An adopted recording opened before the app launched, possibly seconds ahead of
+        # `scenario_start`, so zero would miss by the whole launch. Its spawn needs no confirmation.
+        if video_interval.adopted and video_interval.spawned_at is not None:
+            return video_interval.spawned_at - scenario_start
         return 0.0
     offset = video_interval.true_start - scenario_start
     if offset > 0:
@@ -1241,13 +1246,16 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     # has no runtime until its `foreground`, and every other evidence path already nests (BE-0447).
     nests = bool(extra_runtimes) or (roster is not None and bool(roster.status))
     primary_sid = f"{sid}/{primary_target}" if primary_target and nests else sid
-    recordings = sink.start_scenario_intervals(primary_sid, requested_intervals(scenario, capture))
-    extra_recordings = {
-        name: rt.sink.start_scenario_intervals(
-            f"{sid}/{name}", _without_webcam(requested_intervals(scenario, rt.capture))
+    with tracing.timed("evidence.start"):
+        recordings = sink.start_scenario_intervals(
+            primary_sid, requested_intervals(scenario, capture)
         )
-        for name, rt in extra_runtimes.items()
-    }
+        extra_recordings = {
+            name: rt.sink.start_scenario_intervals(
+                f"{sid}/{name}", _without_webcam(requested_intervals(scenario, rt.capture))
+            )
+            for name, rt in extra_runtimes.items()
+        }
     wants_screen_changed = any(r.on.event == "screenChanged" for r in scenario.capture_policy)
     outcomes: list[StepOutcome] = _EmittingOutcomes(emitter=chain, phase="steps")
     before_outcomes: list[StepOutcome] = _EmittingOutcomes(emitter=chain, phase="setup")
@@ -1528,7 +1536,8 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                     cancelled,
                 )
         finally:
-            artifacts = sink.finish_scenario_intervals(primary_sid, recordings)
+            with tracing.timed("evidence.stop"):
+                artifacts = sink.finish_scenario_intervals(primary_sid, recordings)
             # After the finalize, not before it: stopping the recording is what lets its own duration
             # place its origin, which is a measurement rather than the start-confirmation proxy a
             # scenario-start resolution would have to settle for (the correction BE-0346 introduced).

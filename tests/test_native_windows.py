@@ -156,7 +156,8 @@ def test_a_recording_is_stopped_without_sigint(
     proc = _subprocess_proc._SubprocessProc(
         [sys.executable, "-c", "import time; time.sleep(60)"], None
     )
-    proc.stop(signal.SIGINT, 10.0)
+    proc.signal(signal.SIGINT)
+    proc.wait(10.0)
     assert proc._proc.returncode is not None
 
 
