@@ -21,6 +21,8 @@ from typing import TYPE_CHECKING, Literal
 from xml.parsers.expat import ExpatError
 
 from bajutsu.common.backend_cli import simctl
+from bajutsu.common.bounded_process import run_bounded
+from bajutsu.common.cancellation import RunCancelled, active_cancel_source
 from bajutsu.common.capability import command_gate
 from bajutsu.common.capability.command_gate import CommandRefused
 from bajutsu.common.capability.command_policy import RUNNER_BUILD_FIELD
@@ -32,7 +34,6 @@ from bajutsu.common.config.schema.xcuitest_config import (
 )
 from bajutsu.common.devices.version import Version
 from bajutsu.common.drivers.zorder import ZOrderResponder
-from bajutsu.common.platform_lifecycle.environments._bounded import run_bounded
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import (
     bundled_products_dir,
     bundled_runner_build_info,
@@ -766,6 +767,8 @@ def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
     Raises:
         simctl.DeviceError: The policy does not run the build — named, rather than reported as a bare
             missing testRunner — or the command is unparseable or failed.
+        RunCancelled: The run was cancelled before or during the build; a started build is still
+            recorded as run.
     """
     gate = command_gate.current()
     if gate.check("build", RUNNER_BUILD_FIELD, build) != "host":
@@ -779,8 +782,13 @@ def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
         raise simctl.DeviceError(
             f"xcuitest build command is not valid shell syntax: {build!r} ({exc})"
         ) from exc
+    if active_cancel_source()():
+        raise RunCancelled  # before the `try`: a build that never started is not recorded as run
     try:
         run_bounded(argv, cwd=build_cwd, timeout=_RUNNER_BUILD_TIMEOUT_SECONDS)
+    except RunCancelled:
+        gate.record(RUNNER_BUILD_FIELD, build, exit_code=None, cwd=build_cwd)
+        raise
     except subprocess.TimeoutExpired as exc:
         gate.record(RUNNER_BUILD_FIELD, build, exit_code=None, cwd=build_cwd)
         raise simctl.DeviceError(
