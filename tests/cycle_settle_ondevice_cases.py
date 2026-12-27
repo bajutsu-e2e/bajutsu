@@ -96,11 +96,14 @@ class CycleScreen:
     def bar_value(self) -> str | None:
         """The bar's value now, past the stale tree the first read after a wait can return (#3334).
 
-        A second read follows within a fraction of a second, far too soon for a bar that was still
-        filling to reach the end, so an early return still fails.
+        The second read counts only while both landed too soon for the bar to have filled much
+        further. That is not a given: `query` re-reads a tree the device reports unsettled, which a
+        filling bar is, so a slow pair could read the end after a genuine early return.
         """
-        self.element("cycle.progress")
-        return self.element("cycle.progress")["value"]
+        begun = time.monotonic()
+        first = self.element("cycle.progress")["value"]
+        second = self.element("cycle.progress")["value"]
+        return second if time.monotonic() - begun < 1 else first
 
     def start_bar(self) -> ActuationMark:
         self.element("cycle.start")
