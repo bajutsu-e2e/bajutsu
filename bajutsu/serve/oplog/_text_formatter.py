@@ -35,6 +35,6 @@ class _TextFormatter(logging.Formatter):
         # formatter, and rule 5 breaks the cycle the split creates on this side.
         from ._functions import _mask_values, escape_line_breaks
 
-        # Mask first: a multi-line secret no longer matches once its breaks are escaped. The whole
+        # Mask first: escaping the breaks can stop a multi-line secret from matching. The whole
         # line is escaped, message included, so no caller's value can start a second record.
         return escape_line_breaks(_mask_values(self._static, line))

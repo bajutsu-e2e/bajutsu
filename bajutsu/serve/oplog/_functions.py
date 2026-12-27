@@ -129,7 +129,7 @@ def escape_line_breaks(text: str) -> str:
 
     Both formatters already keep a record to one line; the call sites are what CodeQL's
     log-injection query can see. Apply it to the value, never to a whole message: a multi-line
-    secret escaped before the redactor runs no longer matches it.
+    secret escaped before the redactor runs can stop matching it.
     """
     return text.replace("\r", "\\r").replace("\n", "\\n")
 

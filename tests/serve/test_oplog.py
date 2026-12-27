@@ -288,11 +288,15 @@ def test_a_line_break_in_a_message_cannot_forge_a_second_record(fmt: str) -> Non
     assert len(stream.getvalue().splitlines()) == 1
 
 
-def test_text_format_masks_a_multiline_secret() -> None:
+@pytest.mark.parametrize("fmt", ["json", "text"])
+def test_a_multiline_secret_is_masked(fmt: str) -> None:
+    # Non-ASCII and a quote, so no single escaped form of the value matches by accident.
+    secret = 'pässword\n"second"'
     stream = io.StringIO()
-    logger = _emit(stream, secrets=("first\nsecond",), fmt="text")
-    logger.info("key is first\nsecond")
-    oplog.log_event(logger, "run.dispatched", "key is first\nsecond")
+    logger = _emit(stream, secrets=(secret,), fmt=fmt)
+    logger.info("key is %s", secret)
+    oplog.log_event(logger, "run.dispatched", f"key is {secret}")
+    logger.info("extra", extra={"value": {"nested": [secret]}})
     assert "second" not in stream.getvalue()
 
 
