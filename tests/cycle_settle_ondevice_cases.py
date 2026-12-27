@@ -97,7 +97,11 @@ class CycleScreen:
         """Where the bar got to after an early return: a paused frame clock or a stopped one (#3334)."""
         begun = time.monotonic()
         while True:
-            value = self.element("cycle.progress")["value"]
+            try:
+                value = self.element("cycle.progress")["value"]
+            except Exception as exc:
+                # This runs inside an assertion message, which a raise here would replace.
+                return f"unread ({exc!r}) {time.monotonic() - begun:.1f}s later"
             waited = time.monotonic() - begun
             if value == "1000" or waited > 10:
                 return f"{value} {waited:.1f}s later"
