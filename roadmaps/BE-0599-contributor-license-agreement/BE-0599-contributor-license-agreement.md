@@ -121,7 +121,8 @@ requests and authors that predate the check.
 - **Agent runs.** A commit authored as `Claude` adds no signer. It never removes the pull request
   author, so a forged author name cannot skip a signature.
   An agent run reaches the default branch through a maintainer's pull request, or through one the
-  automation bot opens. That maintainer signs for the run's work. Unit 5 covers the bot's runs.
+  automation bot opens. In the first case that maintainer signs for the run's work. Unit 5 covers
+  the bot's runs.
 - **Committee members.** The licensor needs no signature. A pull request from a member of
   `@bajutsu-e2e/steering-committee` passes. `GITHUB_TOKEN` cannot read team membership, so the
   script holds the members' handles: `0x0c`, `paihu`, and `hirosassa`. Removing a departing
