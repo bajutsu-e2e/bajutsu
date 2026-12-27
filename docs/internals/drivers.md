@@ -135,7 +135,9 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
   - An app can turn itself with no `/orientation` request. The driver then drops its size on a changed tree read. It also drops it after any request that is not a `GET`. `scroll` reads the size again after each step.
   - A foldable's inner display is wider than tall in portrait. The step judges it by the window's change of shape. On the iOS 27.2 runtime a foldable reads back the new orientation but the app does not move. The step fails there.
   - `/screenshot` captures a landscape app from the screen, upright. A recording keeps the portrait frame.
-  - The runner sets `portrait` before a cold launch. The CLI side sets it before a warm one, and skips that reset on a runner without the route.
+  - The runner sets `portrait` before a cold launch.
+  - The CLI side sets it before a warm launch when a scenario rotated the device or posed a hinge.
+  - A runner without the route skips the reset.
 - **Rotation on Android.** The step pins `user_rotation` with auto-rotation off ([`_rotation.py`](../../bajutsu/common/backend_cli/adb/_rotation.py)).
   - The rotation number counts quarter turns from the natural orientation.
     `dumpsys window displays` gives that size as `init=`. A landscape-natural tablet uses other numbers than a phone.
@@ -152,6 +154,8 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
   - A recording keeps each panel's native orientation, so the inner display appears on its side.
 - **Tree.** `/elements` returns the accessibility tree. Selector resolution runs in Python and hands the runner opaque handles. Under `stepExecution: device`, the runner resolves a single tap itself ([tap resolution config](../reference/config-step-execution.md)).
 - **Dropped touches.** The Simulator can discard a synthesized touch. The driver sends a dropped single tap or system-alert tap again, at most twice. After that, the step fails with `TouchNotDelivered`. A long press, a double tap, and a continuous gesture fail with it at once. The app may already have acted on the delivered part.
+- **Touch diagnostics.** The runner marks the start and the end (or abort) of each touch synthesis. The markers go to the unified log, subsystem `bajutsu.runner`, category `synthesis`. With them, the driver can tie a `backboardd` drop line to its touch ([`SynthesisLedger.swift`](../../BajutsuKit/Sources/BajutsuRunner/SynthesisLedger.swift)).
+- **Phase timings.** A reply can carry a `Bajutsu-Phases` header of `name=milliseconds` pairs. Each pair times one phase of the request's work on the device ([`PhaseReport.swift`](../../BajutsuKit/Sources/BajutsuRunner/PhaseReport.swift), [`PhaseLog.swift`](../../BajutsuKit/Sources/BajutsuRunner/PhaseLog.swift)). The driver records them as each `transport` call's `response.phases_ms` in `driver_trace.json`. See [outputs](../reference/outputs.md).
 - **Limits.** On a `stale` reply the driver re-queries and re-issues, at most twice, three attempts in all. The selector must still resolve to one element ([`xcuitest_driver.py`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py)). Needs macOS and `xcodebuild`.
 
 ### xcuitest_live (reserved device over WebDriver)
