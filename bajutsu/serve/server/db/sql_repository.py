@@ -178,6 +178,9 @@ _RETIRED_ROUTE_ERROR = (
 )
 
 
+_JOB_ID_ROW = 1  # the counter is a single row
+
+
 class SqlRepository:
     """A SQLAlchemy-backed `Repository`. Works against any engine SQLAlchemy supports — SQLite on
     the gate, Postgres in production — since the models pick JSONB only on Postgres."""
@@ -1252,6 +1255,52 @@ class SqlRepository:
         with Session(self._engine) as session:
             return [dict(zip(keys, row, strict=True)) for row in session.execute(query)]
 
+    def reserve_job_ids(self, count: int) -> int:
+        from sqlalchemy import update
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobIdCounter
+
+        draw = (
+            update(JobIdCounter)
+            .where(JobIdCounter.id == _JOB_ID_ROW)
+            .values(last=JobIdCounter.last + count)
+            .returning(JobIdCounter.last)
+        )
+        with Session(self._engine) as session:
+            last = session.execute(draw).scalar_one_or_none()
+            if last is None:
+                # No replica has seeded the row yet, or the database was emptied under us.
+                session.rollback()
+                self.seed_job_ids()
+                last = session.execute(draw).scalar_one()
+            session.commit()
+            return last - count + 1
+
+    def seed_job_ids(self) -> None:
+        from sqlalchemy import inspect, update
+        from sqlalchemy.exc import IntegrityError
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobIdCounter
+
+        if not inspect(self._engine).has_table(JobIdCounter.__tablename__):
+            return
+        floor = self.max_job_id()
+        with Session(self._engine) as session:
+            if session.get(JobIdCounter, _JOB_ID_ROW) is None:
+                session.add(JobIdCounter(id=_JOB_ID_ROW, last=floor))
+                try:
+                    session.commit()
+                except IntegrityError:
+                    session.rollback()  # another replica seeded it first
+            session.execute(
+                update(JobIdCounter)
+                .where(JobIdCounter.id == _JOB_ID_ROW, JobIdCounter.last < floor)
+                .values(last=floor)
+            )
+            session.commit()
+
     def max_job_id(self) -> int:
         # Pulls every job id into Python to find the max — fine for a once-per-boot startup query,
         # but would need SQL-side MAX(CAST(id AS INTEGER)) if `jobs` ever grows large enough for
@@ -1261,7 +1310,7 @@ class SqlRepository:
 
         from bajutsu.serve.server.models import JobRecord
 
-        # Called once from server-backend startup, before this process is guaranteed the migration
+        # Called from server-backend startup, before this process is guaranteed the migration
         # that creates `jobs` has run against this database yet — the id counter then simply starts
         # at 0, same as before this seeding existed. Checking existence directly (rather than
         # catching the query's error) means a database that's merely unreachable at boot still
@@ -2238,6 +2287,7 @@ class SqlRepository:
                 "leased_by": row.leased_by,
                 "spec": dict(row.spec),
                 "awaiting_human": bool(row.handoff_pending),
+                "cancel_requested": bool(row.cancel_requested),
             }
 
     def finished_job_ids(self, job_ids: Iterable[str]) -> set[str]:

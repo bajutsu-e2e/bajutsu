@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0521](BE-0521-control-plane-replica-topology.md) |
 | Author | [@akira-matsuda](https://github.com/akira-matsuda) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0521") |
 | Topic | Hosting the web UI |
 | Related | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out.md) |
@@ -26,8 +26,9 @@ This proposal runs **N app replicas behind a load balancer**. The control plane 
 loss of one replica. It also serves more concurrent users. The pull-based job distribution stays
 unchanged. This item replaces [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out.md), which proposed the same goal on an older premise.
 
-Other items have already delivered most of the application-side work. The remaining work is
-the deployment topology and a hands-on check of that topology. *Detailed design* keeps the two apart.
+Other items have delivered part of the application-side work. Some state still lives in one server
+process. The remaining work removes that state, then adds the deployment topology and checks it by
+hand. *Detailed design* keeps the parts apart.
 
 ## Motivation
 
@@ -47,13 +48,13 @@ keeps getting its log lines. The worker may post those lines to either replica.
 
 ### What the application already provides
 
-Implemented items have already removed the per-process state that tied a request to one replica.
+Implemented items have removed some of the per-process state that tied a request to one replica.
 The following table lists each concern, how the code handles it today, and the item behind it.
 
 | Concern | Current behavior | Item |
 |---|---|---|
 | Sign-in state | A signed Cookie names a row in the database | [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md) |
-| Job queue | Every job waits in the jobs table for a worker | [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md) |
+| Job queue | Every admitted job waits in the jobs table for a worker | [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md) |
 | Worker lease and result | Any replica handles either call by the job's row | [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md) |
 | Uploaded bundles | A replica fetches a missing bundle from the object store | [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md) |
 | Live log lines | A Redis bus carries lines between replicas | [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md) |
@@ -73,40 +74,62 @@ Some state stays per replica by design, and none of it needs affinity:
 - The cap on live lines counts per process, so it bounds each replica's memory.
 - The cache of extracted bundles is local, and a replica without a bundle fetches it.
 
+### What still ties a request to one replica
+
+Running two replicas over one database showed that some state still ties a request to one replica.
+The second replica's first run failed on a duplicate job id. A job created on one replica was unknown to the
+other, for both its status and its live log. Reading the code found further state:
+
+| State | Effect with two replicas | Unit |
+|---|---|---|
+| Job id counter | Both replicas hand out the same id | 1 |
+| In-memory job registry | A job's status and live log answer 404 elsewhere | 1 |
+| Config bound by a session or a token | A replica keeps running the earlier config | 2 |
+| AI provider settings cache | A save is not seen elsewhere, and a later save can erase it | 2 |
+| Held jobs and concurrency caps | Each replica admits up to the whole cap | 3 |
+
 ### Work breakdown
 
-1. **Stateless replicas, checked by hand.** The code already lets any replica serve any request.
-   The remaining work is a check on a real topology. Sign in through one replica. Then read run
-   history through the other.
-2. **Load-balancer policy.** Front the replicas with Caddy or HAProxy using
+1. **Job ids and job reads.** Replicas draw job ids from one counter row in the database. A replica
+   that does not hold a job answers its status and live log from the `jobs` table. A held job has no
+   row yet, so unit 3 covers it.
+2. **Config bindings and provider settings.** Keep each binding in the database, per session and org,
+   together with the deployment fallback. Record the resolved commit and the scenario file name, so
+   every replica restores the same tree. Read provider settings, output language included, from the
+   database.
+3. **Caps at lease time.** Keep a held job in the database and apply the caps when a worker leases
+   it, as `run-set` jobs already do. A cap then holds for the deployment, whatever the replica count.
+   Each org keeps its weighted share.
+4. **Stateless replicas, checked by hand.** Once units 1 to 3 land, check a real topology. Sign in
+   through one replica. Then read run history through the other.
+5. **Load-balancer policy.** Front the replicas with Caddy or HAProxy using
    **least-connections** rather than round-robin. Event streams stay open for a long time.
    Round-robin would pile load onto the replica holding the most open streams. Today the stack's
    `Caddyfile` proxies to the one `bajutsu:8765` upstream. Under replicas, that `Caddyfile` lists
    the replica set in place of that upstream. Caddy then acts as the load balancer and ends
    Transport Layer Security (TLS).
-3. **Live logs across replicas.** Add a Redis service to the compose stack. Install the `redis`
+6. **Live logs across replicas.** Add a Redis service to the compose stack. Install the `redis`
    package in the control-plane image as well. None of the four extras the image installs today
-   ships that package. A replica without the package raises an error on the first live log line. Set `BAJUTSU_REDIS_URL` on every app replica. Confirm that a
-   viewer on one replica sees the lines a worker posts to the other.
-4. **Compose wiring for N replicas.** Give `deploy/self-host/` a scale factor and a
+   ships that package. A replica without the package raises an error on the first live log line. Set
+   `BAJUTSU_REDIS_URL` on every app replica. Confirm that a viewer on one replica sees the lines a
+   worker posts to the other.
+7. **Compose wiring for N replicas.** Give `deploy/self-host/` a scale factor and a
    load-balancer config. Today the app service publishes its port on the machine. Under replicas,
    the load balancer publishes that port instead. Each replica serves the load balancer
    alone. The recommended tailnet front needs no new command. Its `tailscale serve` call now
-   reaches the load balancer. Postgres and MinIO stay shared and unchanged.
+   reaches the load balancer. Postgres and MinIO stay shared and unchanged. Prometheus scrapes each
+   replica, since its job gauges are per replica.
    Document the operator steps in `deploy/self-host/README.md` and the self-hosting guide.
 
-**Verification.** This tier is deployment and operations work. The `make check` gate runs no Docker
-and no multi-container topology, so it cannot exercise this tier. We check it by hand on a
-deployment:
+**Verification.** Units 1 to 3 change `bajutsu/serve/`, and tests in the gate cover them with two
+server states over one database. Units 4 to 7 are deployment and operations work. The `make check`
+gate runs no Docker and no multi-container topology, so we check them by hand on a deployment:
 
 - Bring up two app replicas behind the load balancer.
 - Sign in through one replica, and confirm the other accepts the next request.
 - Lease a run from one replica, and read its result through the other.
 - Watch a run on one replica while the worker posts to the other, and confirm the lines arrive.
 - Stop one replica, and confirm the UI stays reachable.
-
-This tier adds no code under `bajutsu/serve/`, so it brings no new unit tests. The topology itself
-has no gate contract.
 
 ## Alternatives considered
 
@@ -129,10 +152,18 @@ has no gate contract.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
+- [x] Job ids and job reads shared across replicas.
+- [ ] Config bindings and provider settings read from the database.
+- [ ] Held jobs and concurrency caps applied at lease time.
 - [ ] Stateless replicas checked by hand, with any replica serving any request.
 - [ ] Load-balancer policy, with least-connections and TLS at the load balancer.
 - [ ] Live logs across replicas, with Redis in the stack and `BAJUTSU_REDIS_URL` set.
 - [ ] Compose wiring for N app replicas behind the load balancer, documented.
+
+Log:
+
+- 2026-12-27: added units 1 to 3 after two replicas over one database failed on job ids and job
+  reads. Unit 1 landed.
 
 ## References
 

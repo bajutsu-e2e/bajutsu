@@ -386,14 +386,21 @@ class Repository(Protocol):
         """Each job of the group, oldest first, as its ``id``, ``status``, ``result``, and
         ``cancel_reason`` (BE-0499), plus its ``spec`` when *include_spec* (BE-0500)."""
 
-    def max_job_id(self) -> int:
-        """The highest numeric job id persisted so far, or 0 if the table is empty.
+    def reserve_job_ids(self, count: int) -> int:
+        """Draw *count* consecutive job ids and return the first (BE-0521).
 
-        `JobRegistry` assigns ids from an in-process counter that restarts at 0 on every process
-        restart, while the ``jobs`` table survives it — so a fresh process reissues ids already
-        taken and its first insert hits a duplicate-key error. The control plane seeds its counter
-        from this at startup so a restart resumes past every id already on disk.
+        Every replica over this database draws from the same counter, so no two get one id.
         """
+
+    def seed_job_ids(self) -> None:
+        """Raise the job-id counter to the highest id already in ``jobs``, never lowering it.
+
+        Run at startup, so ids written before the counter existed are not handed out again. Does
+        nothing before the migration that creates the counter has run.
+        """
+
+    def max_job_id(self) -> int:
+        """The highest numeric job id persisted so far, or 0 if the table is empty."""
 
     def register_worker(self, worker_id: str, capabilities: Iterable[str]) -> None:
         """Record what *worker_id* can serve and that it is live now (BE-0166 routing).

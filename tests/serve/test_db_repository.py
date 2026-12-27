@@ -385,6 +385,44 @@ def test_max_job_id_returns_zero_when_the_jobs_table_does_not_exist_yet(
     assert SqlRepository(engine).max_job_id() == 0
 
 
+def test_reserve_job_ids_draws_consecutive_blocks_across_repositories(
+    serve_engine: Callable[..., Engine],
+) -> None:
+    engine = serve_engine()
+    Base.metadata.create_all(engine)
+    first, second = SqlRepository(engine), SqlRepository(engine)
+    assert first.reserve_job_ids(3) == 1
+    assert second.reserve_job_ids(1) == 4
+    assert first.reserve_job_ids(1) == 5
+
+
+def test_seed_job_ids_starts_past_the_stored_jobs_and_never_lowers(
+    serve_engine: Callable[..., Engine],
+) -> None:
+    repo = _repo(serve_engine)
+    repo.enqueue_job("10", org_id="o1", spec={})
+    repo.seed_job_ids()
+    assert repo.reserve_job_ids(1) == 11
+    repo.seed_job_ids()  # a replica starting later must not move the counter back
+    assert repo.reserve_job_ids(1) == 12
+
+
+def test_seed_job_ids_raises_a_counter_that_fell_behind(
+    serve_engine: Callable[..., Engine],
+) -> None:
+    repo = _repo(serve_engine)
+    repo.seed_job_ids()
+    repo.enqueue_job("7", org_id="o1", spec={})  # written without a draw, as an older server does
+    repo.seed_job_ids()
+    assert repo.reserve_job_ids(1) == 8
+
+
+def test_seed_job_ids_does_nothing_before_the_migration(
+    serve_engine: Callable[..., Engine],
+) -> None:
+    SqlRepository(serve_engine()).seed_job_ids()  # must not crash startup
+
+
 def test_lease_takes_oldest_first(serve_engine: Callable[..., Engine]) -> None:
     repo = _repo(serve_engine)
     repo.enqueue_job("j1", org_id="o1", spec={"n": 1})
