@@ -7,11 +7,12 @@ defaults: the four outcomes the item's Motivation lists.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from typing import Any
 
 from render_settle_ondevice_cases import _CONFIG, RealClock
 
-from bajutsu.common.config import load_config_file, resolve, resolve_preconditions
+from bajutsu.common.config import Effective, load_config_file, resolve, resolve_preconditions
 from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator.waits import ActuationMark, WaitTrace, _wait, wait_render_settled
 from bajutsu.common.platform_lifecycle import environment_for
@@ -26,9 +27,19 @@ _PACE_S = 0.6
 class CycleScreen:
     """The showcase app launched on one repeating screen."""
 
-    def __init__(self, actuator: str, udid: str, target: str, screen: str) -> None:
-        self.eff = resolve(load_config_file(_CONFIG), target).rebased(
-            _CONFIG.parent.resolve(), confine=False
+    def __init__(
+        self,
+        actuator: str,
+        udid: str,
+        target: str,
+        screen: str,
+        *,
+        adjust: Callable[[Effective], Effective] = lambda eff: eff,
+    ) -> None:
+        self.eff = adjust(
+            resolve(load_config_file(_CONFIG), target).rebased(
+                _CONFIG.parent.resolve(), confine=False
+            )
         )
         self.env = environment_for(actuator, udid)
         self.driver: Any = self.env.start(
@@ -115,8 +126,8 @@ def check_settled_returns_about_one_window_into_a_blink(app: CycleScreen) -> Non
 
     seconds, trace = app.settled(CycleSettle(), driver=reads)
 
-    assert trace.closed_by == "cycle"
-    assert seconds < 6, seconds
+    assert trace.closed_by == "cycle", f"after {seconds:.1f}s: {trace}"
+    assert seconds < 6, f"after {seconds:.1f}s: {trace}"
 
 
 def check_render_settled_passes_on_a_stepped_pulse(app: CycleScreen) -> None:
@@ -129,11 +140,13 @@ def check_render_settled_passes_on_a_stepped_pulse(app: CycleScreen) -> None:
 
 def check_neither_wait_returns_before_a_bar_stops_filling(app: CycleScreen) -> None:
     mark = app.start_bar()
-    ok, reason, _ = app.render_settled(CycleSettle(), mark=mark)
+    ok, reason, trace = app.render_settled(CycleSettle(), mark=mark)
     assert ok, reason
-    assert app.element("cycle.progress")["value"] == "1000"
+    value = app.element("cycle.progress")["value"]
+    assert value == "1000", f"renderSettled returned at {value}: {trace}"
 
     app.start_bar()
-    app.settled(CycleSettle())
+    seconds, trace = app.settled(CycleSettle())
 
-    assert app.element("cycle.progress")["value"] == "1000"
+    value = app.element("cycle.progress")["value"]
+    assert value == "1000", f"settled returned at {value} after {seconds:.1f}s: {trace}"
