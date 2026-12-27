@@ -281,7 +281,7 @@ def test_a_composed_binding_keeps_the_scenario_file_name_on_the_other_replica(
         source = tmp_path / f"{kind}.blob"
         source.write_text(text, encoding="utf-8")
         shas[kind] = hashlib.sha256(source.read_bytes()).hexdigest()
-        ops.bind_artifact(a, kind, source, sha256=shas[kind])
+        ops.bind_artifact(a, kind, source, sha256=shas[kind])  # type: ignore[arg-type]
 
     body = {**shas, "scenariosName": "login.yaml"}
     assert ops.bind_composition(a, body, session="s1")[1] == 200
