@@ -30,7 +30,7 @@ jobs:
     name: Verify publications
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    # The default covers a cold build plus the 429 wrapper's wait of about 10 minutes.
+    # A good run takes about 100s. The 429 wrapper's worst case adds 4 attempts and 600s of backoff.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
