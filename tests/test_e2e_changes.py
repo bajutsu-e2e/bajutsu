@@ -10,6 +10,7 @@ whose base branch has moved on isn't charged for files it never touched.
 from __future__ import annotations
 
 import ast
+import inspect
 import json
 import os
 import re
@@ -539,7 +540,10 @@ def test_every_serve_module_a_run_executes_is_relevant_on_the_device_lanes(
     def record(frame: FrameType, event: str, _arg: object) -> None:
         code = frame.f_code
         # Constructors run for every store `ServeState` holds, whether or not a run uses it.
-        if event == "call" and code.co_name not in ("__init__", "__post_init__", "<lambda>"):
+        # A module or class body is an import, not work; neither one has `CO_NEWLOCALS`.
+        is_function = bool(code.co_flags & inspect.CO_NEWLOCALS)
+        skipped = ("__init__", "__post_init__", "<lambda>")
+        if event == "call" and is_function and code.co_name not in skipped:
             path = Path(code.co_filename)
             if path.is_relative_to(_REPO_ROOT / "bajutsu" / "serve"):
                 called.add(path.relative_to(_REPO_ROOT).as_posix())
@@ -568,7 +572,7 @@ def test_every_module_an_ios_harness_imports_fires_the_ios_lane() -> None:
         for line in (_REPO_ROOT / ".github/workflows" / name).read_text().splitlines(keepends=True)
         if not line.lstrip().startswith("#")
     )
-    todo = [_REPO_ROOT / name for name in re.findall(r"tests/test_\w+_ondevice\.py", workflows)]
+    todo = [_REPO_ROOT / name for name in re.findall(r"tests/[\w/]+\.py", workflows)]
     assert todo, "no on-device harness found in the iOS workflows"
     seen: set[Path] = set()
     while todo:
