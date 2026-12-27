@@ -15,6 +15,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from types import FrameType
 
@@ -543,12 +544,15 @@ def test_every_serve_module_a_run_executes_is_relevant_on_the_device_lanes(
             if path.is_relative_to(_REPO_ROOT / "bajutsu" / "serve"):
                 called.add(path.relative_to(_REPO_ROOT).as_posix())
 
-    previous = sys.getprofile()
+    previous, previous_threads = sys.getprofile(), threading.getprofile()
     sys.setprofile(record)
+    # A run also calls into `serve/` from threads it starts, which `sys.setprofile` does not reach.
+    threading.setprofile(record)
     try:
         run_spec_once(spec, worker_config=None, apply_worker_config=False, keep_caller_path=True)
     finally:
         sys.setprofile(previous)
+        threading.setprofile(previous_threads)
 
     assert "bajutsu/serve/jobs.py" in called
     for lane in ("ios", "android"):
