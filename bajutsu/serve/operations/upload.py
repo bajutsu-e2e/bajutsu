@@ -741,8 +741,9 @@ def _compose_and_bind(
             shas, filename=filename, scenarios_filename=scenarios_filename
         ),
         # The name the composition was actually built with, so a worker rebuilding this tree lands
-        # its single-YAML `scenarios` leg at the same path (`Upload.scenarios_name`).
-        scenarios_name=scenarios_filename,
+        # its single-YAML `scenarios` leg at the same path (`Upload.scenarios_name`). None for a
+        # zip leg, which ignores the name, so no record carries one its composition id does not.
+        scenarios_name=salt or None,
     )
     state.bind_upload(upload, session)
     return upload, 200

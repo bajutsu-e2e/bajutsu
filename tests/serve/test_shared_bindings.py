@@ -303,6 +303,30 @@ def test_a_composed_binding_keeps_the_scenario_file_name_on_the_other_replica(
     assert fresh.binding_for("s1", "default").config == a.binding_for("s1", "default").config
 
 
+def test_a_zip_composition_named_like_a_yaml_restores_from_its_tree_alone(
+    engine: Engine, tmp_path: Path
+) -> None:
+    a = _replica(engine, tmp_path)
+    shas = {}
+    config = tmp_path / "config.blob"
+    config.write_text(
+        _CONFIG.format(target="composed") + "    paths: {scenarios: scenarios}\n", encoding="utf-8"
+    )
+    scenarios = tmp_path / "scenarios.blob"
+    with zipfile.ZipFile(scenarios, "w") as zf:
+        zf.writestr("scenarios/a.yaml", "- name: s\n  steps: []\n")
+    for kind, source in {"config": config, "scenarios": scenarios}.items():
+        shas[kind] = hashlib.sha256(source.read_bytes()).hexdigest()
+        ops.bind_artifact(a, kind, source, sha256=shas[kind])  # type: ignore[arg-type]
+
+    body = {**shas, "scenariosName": "login.yaml"}
+    assert ops.bind_composition(a, body, session="s1")[1] == 200
+    shutil.rmtree(tmp_path / "uploads" / "artifacts")
+
+    fresh = _replica(engine, tmp_path)
+    assert fresh.binding_for("s1", "default").config == a.binding_for("s1", "default").config
+
+
 def test_a_slot_written_only_if_absent_keeps_the_row_it_found(
     engine: Engine, tmp_path: Path
 ) -> None:
