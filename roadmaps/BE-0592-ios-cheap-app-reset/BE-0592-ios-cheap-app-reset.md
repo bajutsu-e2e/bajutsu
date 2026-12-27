@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0592%22) |
-| Implementing PR | [#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259), [#3351](https://github.com/bajutsu-e2e/bajutsu/pull/3351) |
+| Implementing PR | [#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259), [#3351](https://github.com/bajutsu-e2e/bajutsu/pull/3351), [#3357](https://github.com/bajutsu-e2e/bajutsu/pull/3357) |
 | Topic | Platform support |
 | Related | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md), [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md), [BE-0447](../BE-0447-install-app-step/BE-0447-install-app-step.md), [BE-0475](../BE-0475-ios-runner-set-location/BE-0475-ios-runner-set-location.md), [BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics.md), [BE-0473](../BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts.md), [BE-0557](../BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md) |
 <!-- /BE-METADATA -->
@@ -223,7 +223,7 @@ Log:
   exception. Extension containers and the simulated location stay unmeasured, so the `data`
   level will fall back to `clean` for an app with extensions. The scenario family passed under
   `clean`, which sets the baseline.
-- 2026-12-28: Units 2, 3, 5, and 6: `reinstall: data` ships as an opt-in level, and the default
+- 2026-12-28: Units 2, 3, 5, and 6 ([#3357](https://github.com/bajutsu-e2e/bajutsu/pull/3357)): `reinstall: data` ships as an opt-in level, and the default
   stays `clean` because notification state survives the wipe. A member of a device group treats
   `data` as `clean`, so its wipe cannot empty an app group an earlier member shares. The wipe also
   restores `Library/Caches`, `Library/Preferences`, and `SystemData`, which a fresh container has.
