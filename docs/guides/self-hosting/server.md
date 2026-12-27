@@ -174,13 +174,7 @@ The spec parser is [`config_source/`](../../../bajutsu/common/config_source/). T
 
 Binding needs the admin role. A run reads the config of its own login, or of the org's last bind.
 
-A hosted server keeps each binding in the database. Every replica reads the same one ([`shared_bindings.py`](../../../bajutsu/serve/state/shared_bindings.py)).
-
-- A Git binding stays at the commit it resolved. Bind again to follow the branch.
-- A bind without a login, such as a CI token's, survives a restart. Deploying a changed launch config discards it.
-- A replica that cannot fetch a bound config answers 503. It does not run another config in its place.
-
-The server also reads the saved AI provider settings from the database on each use.
+A hosted server keeps each binding in the database. Every replica reads the same one ([`shared_bindings.py`](../../../bajutsu/serve/state/shared_bindings.py)). A Git binding stays at the commit it resolved, so bind again to follow the branch. A bind without a login, such as a CI token's, survives a restart. Deploying a changed launch config discards it. A replica that cannot fetch a bound config answers 503 rather than run another one. Saved AI provider settings are read from the database too.
 
 ### Private repositories
 
