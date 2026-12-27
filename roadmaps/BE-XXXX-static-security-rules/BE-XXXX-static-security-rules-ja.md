@@ -25,7 +25,7 @@
 2. **繰り返し見つかった欠陥は、プロジェクト固有の形をしていました。** いくつかの強化項目は、汎用ルールでは名指しできないパターンを直しています。[BE-0116](../BE-0116-udid-argument-validation/BE-0116-udid-argument-validation-ja.md)は、`-` で始まる値が subprocess の argv に届く問題を塞ぎました。[BE-0121](../BE-0121-serve-csrf-host-allowlist/BE-0121-serve-csrf-host-allowlist-ja.md)は、リクエスト面に Origin と Host の検査を加えました。[BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)は、シナリオの参照をスイートのルート内に閉じ込めました。[BE-0131](../BE-0131-run-artifact-permissions/BE-0131-run-artifact-permissions-ja.md)は、成果物ファイルのモードを制限しました。いずれも人がコードを読んで見つけ、1度だけ直したもので、argv、パス、ファイルモードの形については、同じ形が新しいモジュールに現れるのを止める仕組みがありません。
 3. **構造的に安全なコードは、汎用ツールからは見えません。** `bajutsu/common/_yaml.py` は `SafeLoader` のサブクラスで `yaml.load` を呼びます。ruff は呼び出しを名前で検出するため、リポジトリはファイル全体で `S506` を無視しています。この無視は、後でそのファイルが安全でないローダーに切り替わっても隠してしまいます。
 
-出荷後に確認できる違いは次のとおりです。承認された経路の外での `urlopen`、安全でないローダーでの `yaml.load`、`shell=True`、包含検査のない `serve` でのリクエスト由来のパス結合、あるいは `# noqa: S...` マーカーをもう1つ加えるプルリクエストは、ルールとファイルを示すメッセージとともに `make check` で失敗します。台帳の合計はレビュアーが差分で読める数であり、人が付けるラベルのもとでしか増えません。
+出荷後に確認できる違いは次のとおりです。承認された経路の外での `urlopen`、安全でないローダーでの `yaml.load`、`shell=True`、包含検査のない `serve` でのリクエスト由来のパス結合、あるいは `# noqa: S<数字>` マーカーをもう1つ加えるプルリクエストは、ルールとファイルを示すメッセージとともに `make check` で失敗します。台帳の合計はレビュアーが差分で読める数であり、人が付けるラベルのもとでしか増えません。
 
 対象外は、動作中の `serve` HTTP 面に対する動的な異常系テスト、自動化 GitHub App のトークンスコープ、OpenSSF Scorecard です。以下のルールが守るランタイム防御とスコープ境界は、すでに[BE-0121](../BE-0121-serve-csrf-host-allowlist/BE-0121-serve-csrf-host-allowlist-ja.md)と[BE-0129](../BE-0129-serve-scope-boundary/BE-0129-serve-scope-boundary-ja.md)が定めています。
 
