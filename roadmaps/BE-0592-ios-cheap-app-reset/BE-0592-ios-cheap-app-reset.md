@@ -96,7 +96,7 @@ back.
 | Keychain items of the app | Survive an uninstall on iOS | Survive | Measured |
 | App-group files | Gone with the last member | Gone when wiped by path | Measured |
 | App-group defaults | Gone with the last member | Gone with the cache flush, otherwise survive | Measured |
-| Extension containers | Gone with the app | Must be wiped by path | Not measured |
+| Extension containers | Gone with the app | Gone with the `clean` fallback | Not measured |
 | Notification authorization and pending notifications | Gone | **Survives** | Measured |
 | The preference daemon's cache of the app's defaults | Gone | Gone with the cache flush, otherwise survives on most rounds | Measured |
 
@@ -117,10 +117,10 @@ but launchd throttles it for seconds.
 
 Write a scenario family and a small probe once. The probe seeds every row of the table and runs the reset under test. It then asserts each row is pristine. Run it under `clean` first to
 set the baseline. The leaking rows count as known, and the cleared rows are the bar for
-`data`. The spike answers the four rows not measured and finds the route to flush the
-preference cache. No product code changes before it finishes.
-Extension containers stay unmeasured: an app with extensions takes the `clean` fallback of
-unit 3, so no decision rests on that row.
+`data`. The spike answers three of the four rows not measured and finds the route to flush
+the preference cache. Extension containers stay unmeasured, because an app with extensions
+takes the `clean` fallback of unit 3, so no decision rests on that row. No product code
+changes before it finishes.
 
 ### Unit 2: the data level
 

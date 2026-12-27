@@ -11,6 +11,7 @@ import plistlib
 import shutil
 import sqlite3
 import subprocess
+import time
 from collections.abc import Mapping
 from contextlib import closing
 from pathlib import Path
@@ -152,8 +153,12 @@ def _make(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **kwargs: bool) -> Fa
     return sim
 
 
-def _device(sim: FakeSimulator, run: simctl.RunFn | None = None) -> probe.Device:
-    return probe.Device(UDID, BUNDLE, "/build/App.app", run or sim, sim.root, report_timeout=0.0)
+def _device(
+    sim: FakeSimulator, run: simctl.RunFn | None = None, *, report_timeout: float = 0.0
+) -> probe.Device:
+    return probe.Device(
+        UDID, BUNDLE, "/build/App.app", run or sim, sim.root, report_timeout=report_timeout
+    )
 
 
 def _verdicts(results: Mapping[str, probe.Result]) -> dict[str, str]:
@@ -289,6 +294,24 @@ def test_an_app_that_never_reports_fails_the_probe(fake: FakeSimulator) -> None:
     fake.reports = False
     with pytest.raises(probe.ProbeError, match="wrote no"):
         probe.probe(_device(fake), "clean")
+
+
+def test_a_report_that_arrives_on_a_later_poll_is_waited_for(
+    fake: FakeSimulator, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pending: list[str] = []
+
+    def slow_launch(args: list[str], env: Mapping[str, str] | None = None) -> str:
+        if args[2] != "launch":
+            return fake(args, env)
+        pending.append(args[-1])
+        return ""
+
+    # The app reports only once the probe has slept, as a real launch does.
+    monkeypatch.setattr(time, "sleep", lambda _: fake._launch(pending.pop()))
+    report = _device(fake, slow_launch, report_timeout=60.0).app_report("seed")
+
+    assert report["preference"] is True
 
 
 def test_a_silent_app_after_the_reset_is_an_error(fake: FakeSimulator) -> None:

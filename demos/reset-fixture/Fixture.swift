@@ -16,6 +16,9 @@ private let keychainItem: [String: Any] = [
 private func seed() async {
     UserDefaults.standard.set(true, forKey: key)
     UserDefaults(suiteName: group)?.set(true, forKey: key)
+    // The preference daemon persists lazily, and the wipe should meet the plists on disk.
+    UserDefaults.standard.synchronize()
+    UserDefaults(suiteName: group)?.synchronize()
     SecItemDelete(keychainItem as CFDictionary)
     var add = keychainItem
     add[kSecValueData as String] = Data(key.utf8)
