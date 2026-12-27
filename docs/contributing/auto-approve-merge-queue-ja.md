@@ -1,8 +1,8 @@
 # 自動承認の仕組みにマージキューを加える
 
-このガイドは、[導入ガイド](auto-approve-setup-ja.md)を済ませたリポジトリに、マージキューを加える手順を示します。キューは任意です。コマンドは導入ガイドの変数を使い、手順の番号も導入ガイドのものです。英語版は [Add a merge queue to the automatic approval setup](auto-approve-merge-queue.md) です。
+このガイドは、[導入ガイド](auto-approve-setup-ja.md)を済ませたリポジトリに、マージキューを加える手順を示します。キューは任意です。コマンドは導入ガイドの変数を使います。英語版は [Add a merge queue to the automatic approval setup](auto-approve-merge-queue.md) です。
 
-[マージキュー](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)は、待機中のプルリクエストをまとめてテストしてからマージします。手順6で述べた隙間を、手作業のブランチ更新なしで塞げます。公開リポジトリか、GitHub Enterprise Cloud の非公開リポジトリが必要です。
+[マージキュー](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)は、待機中のプルリクエストをまとめてテストしてからマージします。導入ガイドの手順6で述べた隙間を、手作業のブランチ更新なしで塞げます。公開リポジトリか、GitHub Enterprise Cloud の非公開リポジトリが必要です。
 
 キューは、すべての必須チェックをもう一度実行し、1つでも赤いとプルリクエストを外します。次の2種類のジョブは、そのリスクを高めます。
 
@@ -16,7 +16,7 @@
 1. 必須チェックを報告するすべてのワークフローで、`on:` の下に `merge_group:` の行を加え、変更をマージする。
 2. すべてのブランチ（`~ALL`）を対象にする、必須チェックの ruleset を探す。その `exclude` の一覧に `refs/heads/gh-readonly-queue/**/*` を加える。加えないと、GitHub はキューの一時ブランチの作成を拒む。
 3. 下の ruleset を作る。タイムアウトはもっとも遅いチェックより長くし、ランナーの待ち時間も数える。
-4. 手順4の各ボットを、この ruleset の `bypass_actors` の一覧にも入れる。
+4. [導入ガイドの手順4](auto-approve-setup-ja.md)の各ボットを、この ruleset の `bypass_actors` の一覧にも入れる。承認 App は加えてはいけない。
 
 ```bash
 gh api -X POST "repos/$R/rulesets" --input - <<'JSON'

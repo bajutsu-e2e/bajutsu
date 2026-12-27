@@ -1,8 +1,8 @@
 # Add a merge queue to the automatic approval setup
 
-This guide adds a merge queue to a repository that already follows [the setup guide](auto-approve-setup.md). The queue is optional. The commands use the variables that the setup guide defines, and step numbers come from that guide.
+This guide adds a merge queue to a repository that already follows [the setup guide](auto-approve-setup.md). The queue is optional. The commands use the variables that the setup guide defines.
 
-A [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) tests waiting pull requests combined before they merge. It closes the gap that step 6 describes, without branch updates by hand. It needs a public repository, or a private one on GitHub Enterprise Cloud.
+A [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) tests waiting pull requests combined before they merge. It closes the gap that step 6 of the setup guide describes, without branch updates by hand. It needs a public repository, or a private one on GitHub Enterprise Cloud.
 
 The queue runs every required check a second time, and one red check drops the pull request. Two kinds of job raise that risk:
 
@@ -16,7 +16,7 @@ A later rerun of the job does not put the pull request back. Leave the queue off
 1. Add a `merge_group:` line under `on:` in every workflow that reports a required check. Merge the change.
 2. Look for a required-checks ruleset that targets every branch (`~ALL`). Add `refs/heads/gh-readonly-queue/**/*` to its `exclude` list. Otherwise GitHub refuses to create the queue's temporary branches.
 3. Create the ruleset below. Set the timeout above your slowest check, and count its wait for a runner.
-4. Put each bot from step 4 in the `bypass_actors` list of this ruleset too.
+4. Put each bot from [step 4 of the setup guide](auto-approve-setup.md) in the `bypass_actors` list of this ruleset too. Never add the approver App.
 
 ```bash
 gh api -X POST "repos/$R/rulesets" --input - <<'JSON'

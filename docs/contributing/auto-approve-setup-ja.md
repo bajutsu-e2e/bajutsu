@@ -122,7 +122,7 @@ gh api "repos/$R/codeowners/errors" --jq '.errors | length'   # expect 0
 {"actor_id": BOT_APP_ID, "actor_type": "Integration", "bypass_mode": "always"}
 ```
 
-この項目を、下の2つの ruleset の `bypass_actors` の一覧に入れます。承認 App は、この一覧に加えてはいけません。
+この項目を、下の2つの ruleset の `bypass_actors` の一覧に入れます。承認 App は、どの ruleset のバイパスリストにも加えてはいけません。
 
 ### 5. `main` にレビューを必須にする
 

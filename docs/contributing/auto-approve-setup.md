@@ -122,7 +122,7 @@ Steps 5 and 6 refuse a direct push to `main`. Skip this step when no bot pushes 
 {"actor_id": BOT_APP_ID, "actor_type": "Integration", "bypass_mode": "always"}
 ```
 
-Put these entries in the `bypass_actors` list of both rulesets below. Never add the approver App to that list.
+Put these entries in the `bypass_actors` list of both rulesets below. Never add the approver App to any ruleset's bypass list.
 
 ### 5. Require a review on `main`
 
