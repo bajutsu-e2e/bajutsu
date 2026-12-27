@@ -7,6 +7,7 @@ Two `ServeState`s over one database, as two processes behind a load balancer. Gi
 from __future__ import annotations
 
 import hashlib
+import urllib.error
 import zipfile
 from collections.abc import Callable
 from functools import partial
@@ -14,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _shared import _get, _serve
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
 
@@ -147,12 +149,22 @@ def test_a_binding_this_replica_cannot_materialize_fails_until_it_is_replaced(
     ops.bind_git_config(a, _SPEC)
     git.broken = True
 
-    with pytest.raises(ConfigUnavailable, match="network unreachable"):
+    with pytest.raises(ConfigUnavailable, match="try again or bind it again"):
         _targets(b, None)
     response = TestClient(make_app(b), base_url="http://127.0.0.1").get("/api/config")
     assert response.status_code == 503
+    assert "network" not in response.json()["error"]  # the detail stays in the log
     # Worker leases name the AI key's variable from it, and they carry on.
     assert config_ops.active_key_env(b) == "ANTHROPIC_API_KEY"
+
+    server, port = _serve(b)  # the stdlib transport answers the same way
+    try:
+        with pytest.raises(urllib.error.HTTPError) as refused:
+            _get(port, "/api/config")
+        assert refused.value.code == 503
+    finally:
+        server.shutdown()
+        server.server_close()
 
     git.broken = False
     git.head = "2" * 40
@@ -301,3 +313,44 @@ def test_the_file_store_round_trips_the_output_language(tmp_path: Path) -> None:
     assert store.load() == data
     with pytest.raises(ProviderSettingsError, match="language"):
         decode({"provider": "api-key", "language": 1}, "here")
+
+
+def test_a_bind_discarded_by_a_new_launch_config_stays_discarded(
+    engine: Engine, tmp_path: Path, git: _Git
+) -> None:
+    ops.bind_git_config(_replica(engine, tmp_path), _SPEC)
+    _replica(engine, tmp_path, "redeployed")
+
+    assert _targets(_replica(engine, tmp_path), None) == ["launch"]  # rolled back
+
+
+def test_a_read_during_a_save_cannot_undo_it(engine: Engine, tmp_path: Path) -> None:
+    a, b = (_with_provider_store(_replica(engine, tmp_path), engine) for _ in range(2))
+    assert a.repository is not None
+    a.repository.ensure_org("default", slug="default", name="default")
+    ops.set_provider(a, {"provider": "api-key", "aiModel": "m-a"}, None)
+
+    ops.set_provider(b, {"provider": "bedrock", "model": "m-b"}, None)
+    ops.provider_info(a, None)
+
+    stored = DbProviderSettingsStore(engine, "default").load()
+    assert stored is not None and stored.provider == "bedrock"
+    assert sorted(stored.settings) == ["api-key", "bedrock"]
+    assert a.providers.org_provider_settings("default") is None  # nothing cached to put back
+
+
+def test_a_save_the_database_refuses_answers_503_and_changes_nothing(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a = _with_provider_store(_replica(engine, tmp_path), engine)
+    assert a.repository is not None
+    a.repository.ensure_org("default", slug="default", name="default")
+
+    def _refuse(*_args: Any, **_kw: Any) -> None:
+        raise OSError("database is down")
+
+    monkeypatch.setattr(DbProviderSettingsStore, "merge", _refuse)
+
+    for body in ({"provider": "api-key"}, {"provider": "bedrock", "model": "m"}):
+        payload, status = ops.set_provider(a, body, None)
+        assert status == 503 and "earlier one is still active" in payload["error"]

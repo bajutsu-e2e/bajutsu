@@ -32,7 +32,7 @@ from bajutsu.serve.helpers import (
 )
 from bajutsu.serve.routes import ROUTES, json_body_cap, match_route
 from bajutsu.serve.sessions import MACHINE
-from bajutsu.serve.state import ServeState
+from bajutsu.serve.state import ConfigUnavailable, ServeState
 from bajutsu.serve.upload_artifacts import StoredKind
 from bajutsu.serve.uploads import (
     MAX_SCENARIO_ZIP_TOTAL_BYTES,
@@ -224,7 +224,9 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 "unhandled error dispatching %s %s", self.command, self.path
             )
             try:
-                self._json({"error": str(exc) or exc.__class__.__name__}, 500)
+                # A bound configuration this server cannot materialize is worth retrying (BE-0521).
+                status = 503 if isinstance(exc, ConfigUnavailable) else 500
+                self._json({"error": str(exc) or exc.__class__.__name__}, status)
             except Exception:  # noqa: BLE001  # the client may be gone; a failed 500 write must not re-raise
                 self.close_connection = True
 

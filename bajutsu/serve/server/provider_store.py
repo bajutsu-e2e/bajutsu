@@ -23,6 +23,8 @@ from bajutsu.serve.provider_store import (
 if TYPE_CHECKING:
     from sqlalchemy.engine import Engine
 
+    from bajutsu.serve.state import ProviderSettings
+
 
 class DbProviderSettingsStore:
     """A `ProviderSettingsStore` backed by the ``provider_settings`` table, scoping every row to
@@ -53,6 +55,39 @@ class DbProviderSettingsStore:
                 },
                 f"provider_settings[{self._org_id}]",
             )
+
+    def merge(self, *, provider: str, slot: ProviderSettings, language: str) -> None:
+        """Make *provider* active with *slot* and *language*, keeping every other saved slot.
+
+        One transaction over the locked row (BE-0521): replicas saving different providers at once
+        each keep the other's slot, where writing a whole map read earlier would drop it.
+        """
+        from sqlalchemy.exc import IntegrityError
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import ProviderSettingsRow
+
+        added = encode_settings({provider: slot})
+        with Session(self._engine) as session:
+            row = session.get(ProviderSettingsRow, self._org_id, with_for_update=True)
+            if row is not None:
+                row.provider = provider
+                row.settings = {**(row.settings or {}), **added}
+                row.language = language
+                session.commit()
+                return
+            session.add(
+                ProviderSettingsRow(
+                    org_id=self._org_id, provider=provider, settings=added, language=language
+                )
+            )
+            try:
+                session.commit()
+            except IntegrityError:
+                session.rollback()  # another replica saved the org's first selection just now
+            else:
+                return
+        self.merge(provider=provider, slot=slot, language=language)
 
     def save(self, data: PersistedProviderSettings) -> None:
         from sqlalchemy.orm import Session

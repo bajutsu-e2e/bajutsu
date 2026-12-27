@@ -9,7 +9,7 @@ import shutil
 import subprocess
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import yaml
 
@@ -70,6 +70,14 @@ from bajutsu.serve.state import (
     OrgProviderSettings,
     ProviderSettings,
     ServeState,
+)
+
+if TYPE_CHECKING:
+    from bajutsu.serve.server.provider_store import DbProviderSettingsStore
+
+# Said when a hosted save fails: the selection every replica reads is still the earlier one.
+PROVIDER_NOT_SAVED_ERROR = (
+    "could not save the AI provider selection; the earlier one is still active"
 )
 
 # The logical name of the Claude API key in the secret store (BE-0136). The store holds each named
@@ -547,15 +555,17 @@ def _load_org_settings(state: ServeState, org: str) -> OrgProviderSettings:
 
 
 def _org_settings(state: ServeState, org: str) -> OrgProviderSettings:
-    """*org*'s in-memory AI provider selection, loaded from its store on first access (BE-0229).
+    """*org*'s AI provider selection (BE-0229).
 
-    The per-org read path every AI-resolving surface goes through. Once loaded (even to an empty
-    selection) the org's entry stays in memory, so a malformed store is logged once, not on every
-    request. Local serve's single `default` org makes this exactly one entry."""
+    The per-org read path every AI-resolving surface goes through. A local serve loads it once and
+    keeps it (even an empty selection), so a malformed store is logged once. A hosted server with a
+    store reads the store on every call."""
+    # Another replica may have saved since, so a hosted server reads its store every time, and
+    # keeps nothing a concurrent request could put back over a newer one (BE-0521).
+    if state.hosted and state.for_org(org).provider_settings is not None:
+        return _load_org_settings(state, org)
     existing = state.providers.org_provider_settings(org)
-    # Another replica may have saved since, so a hosted server reads its store every time (BE-0521).
-    stored = state.hosted and state.for_org(org).provider_settings is not None
-    if existing is not None and not stored:
+    if existing is not None:
         return existing
     loaded = _load_org_settings(state, org)
     state.providers.put_org_provider_settings(org, loaded)
@@ -1086,13 +1096,9 @@ def set_provider(state: ServeState, body: dict[str, Any], actor: str | None) -> 
             return {"error": "model must not contain whitespace"}, 400
         settings = ProviderSettings(model=ai_model, effort=effort)
         org = state.org_of(actor)
-        # Load the org's persisted slots first, so writing this one provider's slot doesn't drop the
-        # others (set_org_provider_choice merges into the loaded entry).
-        _org_settings(state, org)
-        state.providers.set_org_provider_choice(
-            org, provider=prov, slot=settings, language=lang_value
-        )
-        persisted = _persist_provider_settings(state, org, prov)
+        persisted = _save_provider_choice(state, org, prov, settings, lang_value)
+        if persisted is False and state.hosted:
+            return {"error": PROVIDER_NOT_SAVED_ERROR}, 503
         return {
             "ok": True,
             "provider": prov,
@@ -1113,11 +1119,9 @@ def set_provider(state: ServeState, body: dict[str, Any], actor: str | None) -> 
         return {"error": "region and model must not contain whitespace"}, 400
     settings = ProviderSettings(model=model, effort=effort, region=region)
     org = state.org_of(actor)
-    _org_settings(state, org)
-    state.providers.set_org_provider_choice(
-        org, provider="bedrock", slot=settings, language=lang_value
-    )
-    persisted = _persist_provider_settings(state, org, "bedrock")
+    persisted = _save_provider_choice(state, org, "bedrock", settings, lang_value)
+    if persisted is False and state.hosted:
+        return {"error": PROVIDER_NOT_SAVED_ERROR}, 503
     return {
         "ok": True,
         "provider": "bedrock",
@@ -1129,6 +1133,38 @@ def set_provider(state: ServeState, body: dict[str, Any], actor: str | None) -> 
     }, 200
 
 
+def _save_provider_choice(
+    state: ServeState, org: str, provider: str, slot: ProviderSettings, language: str
+) -> bool | None:
+    """Apply one save of *org*'s AI provider selection and report whether it is durable.
+
+    A hosted server merges it into the stored row, which every replica reads (BE-0521); a failure
+    there leaves the earlier selection in force. A local serve applies it in memory first, so it
+    holds for the session even when the write fails.
+
+    Returns:
+        As `_persist_provider_settings`.
+    """
+    store = state.for_org(org).provider_settings
+    if state.hosted and store is not None:
+        try:
+            # A hosted deployment's store is the database one, which alone can merge.
+            cast("DbProviderSettingsStore", store).merge(
+                provider=provider, slot=slot, language=language
+            )
+        except Exception:  # noqa: BLE001  # the store's backend error type is not importable here (BE-0112)
+            logging.getLogger(__name__).warning(
+                "could not save the AI provider selection", exc_info=True
+            )
+            return False
+        return True
+    # Load the org's persisted slots first, so writing this one provider's slot doesn't drop the
+    # others (set_org_provider_choice merges into the loaded entry).
+    _org_settings(state, org)
+    state.providers.set_org_provider_choice(org, provider=provider, slot=slot, language=language)
+    return _persist_provider_settings(state, org, provider)
+
+
 def _persist_provider_settings(state: ServeState, org: str, provider: str) -> bool | None:
     """Write *provider* + *org*'s current in-memory slot map to that org's durable store (BE-0229).
 
@@ -1137,9 +1173,7 @@ def _persist_provider_settings(state: ServeState, org: str, provider: str) -> bo
     different providers leave whichever finished last, which is fine since BE-0184 only promises
     surviving a restart, not atomicity. The selection already took effect in memory, so a write
     failure is logged loudly rather than failing the request; `except Exception` (not a narrower type)
-    is deliberate since this seam backs both the local store (`OSError`) and the hosted
-    `DbProviderSettingsStore` (a SQLAlchemy error) without importing SQLAlchemy here (BE-0112). The
-    language (BE-0188) is never persisted, only kept in memory.
+    is deliberate since a store's error type need not be importable here (BE-0112).
 
     Returns:
         ``True`` when durably saved, ``False`` when a wired store's write failed (active for the
@@ -1297,8 +1331,16 @@ def materialize_binding(state: ServeState, org: str, record: dict[str, Any]) -> 
             payload, status = bind_git_config(state, spec or "", org=org, remember=False)
             failure = None if status == 200 else payload
     if not captured:
+        # The detail goes to the log alone: the deployment's fallback may be one org's, and every
+        # org's sessions read it.
+        logging.getLogger(__name__).warning(
+            "cannot materialize org %s's %s binding: %s",
+            org,
+            record.get("kind"),
+            failure or "it is gone",
+        )
         raise ConfigUnavailable(
-            f"the bound configuration is not available on this server: {failure or 'it is gone'}"
+            "the bound configuration is not available on this server; try again or bind it again"
         )
     binding = captured[0]
     if binding.provenance is not None:

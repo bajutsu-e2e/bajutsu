@@ -83,6 +83,11 @@ class SharedBindings:
         self._capacity = capacity
         self._cache: OrderedDict[tuple[str, str], tuple[str, ConfigBinding]] = OrderedDict()
         self._lock = threading.Lock()
+        # A fallback written over another launch configuration is discarded, not just ignored, or
+        # redeploying that configuration would bring it back.
+        row = repository.get_config_binding(*_FALLBACK)
+        if row is not None and row["launch"] != launch:
+            repository.delete_config_binding(*_FALLBACK)
 
     def read(self, session: str | None, org: str) -> tuple[bool, ConfigBinding | None]:
         """Whether the slot has a row, and its binding — None when it reads the fallback.
