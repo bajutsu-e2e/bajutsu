@@ -355,6 +355,7 @@
     "bajutsu/common/platform_lifecycle/environments/ios.py": 96.66,
     "bajutsu/common/platform_lifecycle/environments/web.py": 97.76,
     "bajutsu/common/platform_lifecycle/environments/xcuitest/__init__.py": 100.0,
+    "bajutsu/common/platform_lifecycle/environments/xcuitest/_data_wipe.py": 100.0,
     "bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py": 98.93,
     "bajutsu/common/platform_lifecycle/environments/xcuitest/_host_address.py": 91.02,
     "bajutsu/common/platform_lifecycle/environments/xcuitest/_spawned.py": 100.0,

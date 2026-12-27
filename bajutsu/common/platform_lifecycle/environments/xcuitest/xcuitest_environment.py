@@ -20,7 +20,7 @@ from typing import IO, TYPE_CHECKING, Literal, cast
 from bajutsu.common import backends, stall_diagnostics
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.capability.settings_support import enforce_settings, route_for
-from bajutsu.common.config import Effective, require_ios
+from bajutsu.common.config import Effective, IosConfig, require_ios
 from bajutsu.common.config.preconditions import ResolvedPreconditions
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.os import DeviceOS
@@ -45,6 +45,7 @@ from bajutsu.common.platform_lifecycle.protocols import CollectorHost, Provision
 from bajutsu.common.scenario import Relaunch, Scenario
 from bajutsu.crawl import Reset
 
+from . import _data_wipe
 from ._attempt_failure import _AttemptFailure
 
 if TYPE_CHECKING:
@@ -250,6 +251,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # a no-op reinstall of an unchanged binary; `reinstall: clean` never reads it; it always
         # uninstalls first, which already requires a fresh install regardless of digest.
         self._installed_app_digest: str | None = None
+        # `reinstall: data`'s container paths by bundle id (BE-0592), so a steady run of wipes pays
+        # no `get_app_container` calls. Dropped by every install, uninstall, and erase.
+        self._containers: dict[str, _data_wipe.Containers] = {}
         # How many times the current runner has been reused warm (BE-0287): reset on a cold spawn,
         # incremented on each warm resume, and capped by `_max_warm_reuses()` so the runner is
         # respawned cold before it accumulates enough app.launch() cycles to crash mid-scenario.
@@ -1022,6 +1026,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         self._replaced_from = old
         self._pinned_locale = None  # a fresh device: nothing has pinned its SpringBoard yet
         self._installed_app_digest = None  # a fresh device: nothing is installed on it yet
+        self._containers.clear()
         # Cleared, not set: `_finish_repair`'s prep re-reads both from the replacement itself, so the
         # recorded facts come from the device rather than from what was asked for.
         self._device_type_id = self._device_runtime_id = None
@@ -1259,14 +1264,14 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # group's runner target with the wrong app (BE-0447).
         self._bundle_id = ios.bundle_id
         self._app_path = ios.app_path
-        uninstalled = self._prepare_simulator(eff, pre, permissions, cold=False)
+        stopped = self._prepare_simulator(eff, pre, permissions, cold=False)
         launch_env, launch_args = self._launch_params(eff, pre, extra_env)
         e = simctl.Env(self._udid, run=self._run)
         try:
-            # An uninstall already killed the app, so a terminate here has nothing to stop;
+            # An uninstall or a wipe already stopped the app, so a terminate has nothing to do;
             # `launch` passes --terminate-running-process for anything that relaunched it since
             # (#3092). A `clean` target with no `subject.path` never uninstalls, so it still needs it.
-            if not uninstalled:
+            if not stopped:
                 e.terminate(ios.bundle_id)
             if _can_rotate(eff) and self._orientation_dirty:
                 self._reset_orientation(driver)
@@ -1303,7 +1308,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
     ) -> bool:
         """The simctl device prep shared by the cold spawn and the warm resume.
 
-        Returns whether it uninstalled the app, which also stops it.
+        Returns whether it stopped the app, by uninstalling it or ahead of a wipe.
 
         `cold` runs the full device reset (erase → boot); a warm resume skips it — the Simulator is
         already booted under the live runner, and `erase` would shut it down (so a warm resume never
@@ -1312,43 +1317,42 @@ class XcuitestEnvironment(_DeviceEnvironment):
         """
         ios = require_ios(eff)
         e = simctl.Env(self._udid, run=self._run)
-        uninstalled = False
+        stopped = False
+        level = pre.reinstall
+        fell_back = False
         try:
             if cold:
                 self._reset_simulator(e, eff, pre)
-            clean_reinstall = pre.reinstall == "clean"
-            if ios.app_path and not self._provision.app_preinstalled:
-                app_path = Path(ios.app_path)
-                if not app_path.exists():
-                    raise simctl.DeviceError(
-                        f"subject.path not found: {ios.app_path} (build the app first)"
-                    )
-                if clean_reinstall:
-                    e.uninstall(ios.bundle_id)
-                    uninstalled = True
-                    # The uninstall above always requires a fresh install right after it, whatever
-                    # was tracked before — nothing survives to compare against.
-                    self._installed_app_digest = None
-                # `reinstall: overwrite` keeps the app's data container (BE-0407 Unit 14): if the
-                # bundle put there is byte-identical to what this environment already installed,
-                # `install` would rewrite the same binary over itself for nothing. `reinstall: clean`
-                # never reads this — it always installs fresh right after the uninstall above, so
-                # computing a digest for it would only pay a tree hash that buys nothing.
-                digest = _products_digest(app_path) if pre.reinstall == "overwrite" else None
-                if digest is None or digest != self._installed_app_digest:
-                    e.install(ios.app_path)
-                    self._installed_app_digest = digest
-            if clean_reinstall and self._provision.app_preinstalled:
-                self._reinstall_provisioned(e, ios.bundle_id)
-                uninstalled = True
-            if clean_reinstall:
-                # Neither `uninstall` nor `install` touches TCC.db — verified on-device, only
-                # `erase` above does — so `clean` must reset permissions itself, the same way
-                # `adb.Env.clear` resets grants on the equivalent Android path (also run at this
-                # level, independent of whether an install happened this lease). A target with no
-                # `appPath` here (an already-installed build a provider handed over) still needs
-                # this: the bundle it names was installed by some earlier lease, and `clean` still
-                # promises a known permission state for it.
+            if level == "data":
+                # Before the wipe, so the app cannot write back what is being deleted.
+                e.terminate(ios.bundle_id)
+                stopped = True
+                self._install_build(e, ios, level)
+                if (why := self._wipe_data(e, ios.bundle_id)) is not None:
+                    if not ios.app_path and not self._provision.app_preinstalled:
+                        raise simctl.DeviceError(
+                            f"reinstall: data could not wipe {ios.bundle_id}, and there is no"
+                            f" subject.path to reinstall it from: {why}"
+                        )
+                    level = "clean"
+                    fell_back = True
+            if level != "data":
+                installed = self._installed_app_digest
+                stopped = self._install_build(e, ios, level) or stopped
+                if fell_back:
+                    # The same build went back on, so the next `data` start need not install it
+                    # again: an app that always falls back would otherwise install twice.
+                    self._installed_app_digest = installed
+                if level == "clean" and self._provision.app_preinstalled:
+                    self._containers.clear()
+                    self._reinstall_provisioned(e, ios.bundle_id)
+                    stopped = True
+            if level in ("clean", "data"):
+                # Neither `uninstall`, `install`, nor the wipe touches TCC.db — verified on-device,
+                # only `erase` above does — so these levels must reset permissions themselves, the
+                # same way `adb.Env.clear` resets grants on the equivalent Android path. A target
+                # with no `appPath` here (an already-installed build a provider handed over) still
+                # needs this: `clean` and `data` promise a known permission state for it.
                 e.reset_permissions(ios.bundle_id)
             # Set permission state after install (the grant targets an installed bundle) but before
             # the app launches, so a prompt never blocks it (BE-0276). `clean` resets TCC itself just
@@ -1364,7 +1368,56 @@ class XcuitestEnvironment(_DeviceEnvironment):
             e.clear_location()
         except subprocess.CalledProcessError as exc:
             raise simctl.device_error(exc) from exc
+        return stopped
+
+    def _install_build(self, e: simctl.Env, ios: IosConfig, level: str) -> bool:
+        """Put `subject.path` on the device as *level* asks; True when it uninstalled first."""
+        if not ios.app_path or self._provision.app_preinstalled:
+            return False
+        app_path = Path(ios.app_path)
+        if not app_path.exists():
+            raise simctl.DeviceError(
+                f"subject.path not found: {ios.app_path} (build the app first)"
+            )
+        uninstalled = False
+        if level == "clean":
+            self._containers.clear()
+            e.uninstall(ios.bundle_id)
+            uninstalled = True
+            # The uninstall above always requires a fresh install right after it, whatever was
+            # tracked before — nothing survives to compare against.
+            self._installed_app_digest = None
+        # `overwrite` and `data` keep the install (BE-0407 Unit 14, BE-0592): if the bundle put
+        # there is byte-identical to what this environment already installed, `install` would
+        # rewrite the same binary over itself for nothing. `clean` never reads this — it always
+        # installs fresh right after the uninstall above, so computing a digest for it would only
+        # pay a tree hash that buys nothing.
+        digest = _products_digest(app_path) if level in ("overwrite", "data") else None
+        if digest is None or digest != self._installed_app_digest:
+            self._containers.clear()
+            e.install(ios.app_path)
+            self._installed_app_digest = digest
         return uninstalled
+
+    def _wipe_data(self, e: simctl.Env, bundle_id: str) -> str | None:
+        """Wipe *bundle_id*'s containers in place; the reason when the caller has to reinstall."""
+        try:
+            containers = self._containers.get(bundle_id)
+            if containers is None or not containers.exist():
+                containers = _data_wipe.resolve_containers(e, bundle_id)
+                self._containers[bundle_id] = containers
+            _data_wipe.wipe(containers)
+            e.flush_preferences()
+        except (
+            _data_wipe.WipeUnavailable,
+            OSError,
+            subprocess.CalledProcessError,
+            simctl.DeviceError,
+        ) as exc:
+            _logger.warning("reinstall: data falls back to clean for %s: %s", bundle_id, exc)
+            self._containers.pop(bundle_id, None)
+            return str(exc)
+        return None
 
     def _reset_simulator(self, e: simctl.Env, eff: Effective, pre: ResolvedPreconditions) -> None:
         """The cold half of `_prepare_simulator`: erase, boot, and pin the locale.
@@ -1380,6 +1433,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             return
         if pre.erase:
             e.shutdown()
+            self._containers.clear()
             e.erase()
             # The device just lost every app it had; nothing tracked survives to compare
             # against (BE-0407 Unit 14).
@@ -1874,6 +1928,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         fresh = pre.reinstall != "overwrite"
         if fresh:
             e.uninstall(bundle_id)
+        self._containers.clear()
         e.install(app_path)
         if fresh:
             e.reset_permissions(bundle_id)
@@ -1893,6 +1948,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         e = simctl.Env(self._udid, run=self._run)
         try:
             e.terminate(ios.bundle_id)
+            self._containers.clear()
             if not keep_data:
                 e.uninstall(ios.bundle_id)
             e.install(ios.app_path)
@@ -2163,7 +2219,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
     def _reinstall_provisioned(self, e: simctl.Env, bundle_id: str) -> None:
         """Clear a provisioned app's data by reinstalling the provider's own bundle (BE-0557).
 
-        simctl has no data-only reset, and the package carries no build of its own to install.
+        `clean` promises a real reinstall, and the package carries no build of its own to install.
 
         Raises:
             DeviceError: if the installed bundle cannot be read, or cannot be copied or reinstalled.

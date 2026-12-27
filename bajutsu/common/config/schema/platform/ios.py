@@ -60,7 +60,7 @@ class IosApp(AppCommon):
     )
     reinstall: Reinstall | None = Field(
         default=None,
-        description="How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` wipes the whole device.",
+        description="How much state is wiped before launch: `overwrite` keeps data, `data` wipes it and keeps the app installed, `clean` uninstalls first, `erase` wipes the whole device.",
     )
     launch: IosLaunch = Field(default_factory=IosLaunch, description="How the app is launched.")
 

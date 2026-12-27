@@ -202,11 +202,11 @@ Update the `reinstall` rows in `docs/reference/config.md` and
 > (oldest first), linking the PRs.
 
 - [x] Unit 1: the isolation conformance fixture and the spike on the rows not measured.
-- [ ] Unit 2: the `data` level in the config model, schema, and reference.
-- [ ] Unit 3: the in-place wipe in the iOS environment.
+- [x] Unit 2: the `data` level in the config model, schema, and reference.
+- [x] Unit 3: the in-place wipe in the iOS environment.
 - [ ] Unit 4: tracking for permissions and location.
-- [ ] Unit 5: the default decision.
-- [ ] Unit 6: documentation and glossary.
+- [x] Unit 5: the default decision.
+- [x] Unit 6: documentation and glossary.
 
 Log:
 
@@ -223,6 +223,15 @@ Log:
   exception. Extension containers and the simulated location stay unmeasured, so the `data`
   level will fall back to `clean` for an app with extensions. The scenario family passed under
   `clean`, which sets the baseline.
+- 2026-12-28: Units 2, 3, 5, and 6: `reinstall: data` ships as an opt-in level, and the default
+  stays `clean` because notification state survives the wipe. A member of a device group treats
+  `data` as `clean`, so its wipe cannot empty an app group an earlier member shares. The wipe also
+  restores `Library/Caches`, `Library/Preferences`, and `SystemData`, which a fresh container has.
+  The level saves nothing measurable on the showcase app. With the app padded to 330 MB, its
+  install took about 1.2 seconds longer, and that is the part `data` skips. On
+  the showcase `modals` scenarios, the runner sometimes lost the relaunched app's accessibility server
+  under `data` (`kAXErrorAPIDisabled`), and a screenshot failed the run. About 30 earlier runs
+  failed four times, and 20 later runs on an idle host failed none. The cause is not established.
 
 ## References
 
