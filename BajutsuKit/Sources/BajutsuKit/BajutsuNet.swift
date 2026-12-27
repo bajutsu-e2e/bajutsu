@@ -77,12 +77,18 @@ public enum BajutsuNet {
         return raw
     }
 
+    /// Serializes `startIfEnabled()`. It and the features it starts check-then-set unsynchronized
+    /// flags, so two overlapping calls could exchange a swizzled method twice and restore it.
+    internal static let startLock: NSLock = .init()
+
     /// Activate capture if `BAJUTSU_COLLECTOR` is set.
     ///
     /// Call once, early (e.g. in the app's `init` / `application(_:didFinishLaunchingWithOptions:)`).
     public static func startIfEnabled(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) {
+        startLock.lock()
+        defer { startLock.unlock() }
         BajutsuMocks.shared.load(environment)
         // Ahead of the guard below on purpose: touch visualization needs neither a collector nor a
         // mock rule, and a plain recorded run with no network features at all is the case it is for.
