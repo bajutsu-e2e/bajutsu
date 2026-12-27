@@ -431,7 +431,6 @@ _IOS_SPECIFIC_SHARED = (
     r"|bajutsu/common/backend_cli/simctl/"
     r"|bajutsu/common/platform_lifecycle/environments/ios\.py$"
     r"|bajutsu/common/platform_lifecycle/environments/_bundled_runner\.py$"
-    r"|bajutsu/common/platform_lifecycle/environments/_bounded\.py$"
     r"|bajutsu/common/platform_lifecycle/environments/device_runner/"
     # The leaves above are named so a rename fails the path-existence test. This branch carries the
     # default, so a new module here lands `full` rather than `core`: over-tiering only over-spends,

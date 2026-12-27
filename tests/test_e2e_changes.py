@@ -2156,7 +2156,6 @@ def test_main_raises_on_a_misconfigured_e2e_tier(monkeypatch: pytest.MonkeyPatch
         "bajutsu/common/drivers/xcuitest_live/xcuitest_live_driver.py",
         "bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py",
         "bajutsu/common/platform_lifecycle/environments/_bundled_runner.py",
-        "bajutsu/common/platform_lifecycle/environments/_bounded.py",
         "bajutsu/common/platform_lifecycle/environments/device_runner/__init__.py",
         "bajutsu/common/backend_cli/simctl/env.py",
         "bajutsu/codegen/xcuitest.py",
