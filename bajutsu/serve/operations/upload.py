@@ -678,13 +678,20 @@ def _compose_and_bind(
     paths: dict[str, Path] = {}
     salt = ""
     scenarios_sha = shas.get("scenarios")
-    if scenarios_filename and scenarios_sha is not None:
+    compositions_dir = _org_compositions_dir(state, org)
+    if (
+        scenarios_filename
+        and (compositions_dir / _composition_id(shas, extra=scenarios_filename)).exists()
+    ):
+        # Already composed under the salted id, which settles the verdict with no leg to resolve.
+        salt = scenarios_filename
+    elif scenarios_filename and scenarios_sha is not None:
         # The cache key must reflect whether this scenarios artifact is a single YAML (name salts the
         # key) or a zip (name ignored ⇒ no salt), and that verdict is by *content*, so the scenarios
         # leg is resolved up front — before the composition-cache lookup, which the salt feeds. It's
         # one small artifact, and the resolved path is reused below (config/binary still skip their
-        # fetch on a cache hit). Only reached when a name was supplied — the reactivation path (no
-        # name) keeps its "resolve nothing on a cache hit" shortcut untouched.
+        # fetch on a cache hit). Only reached when a name was supplied: by the compose picker, or by
+        # a reactivation whose record carries one and whose salted tree is not here.
         fetched, status = _fetch_artifact(state, org, "scenarios", scenarios_sha)
         if status != 200:
             assert isinstance(fetched, dict)  # a non-200 is always the error payload
@@ -694,7 +701,6 @@ def _compose_and_bind(
         if not zipfile.is_zipfile(fetched):
             salt = scenarios_filename
     composition_id = _composition_id(shas, extra=salt)
-    compositions_dir = _org_compositions_dir(state, org)
     if not (compositions_dir / composition_id).exists():
         # Only resolve each remaining leg (local cache hit or object-store fetch) when this exact
         # triple hasn't been composed on this replica before — `materialize_composition` itself

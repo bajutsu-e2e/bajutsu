@@ -7,6 +7,7 @@ Two `ServeState`s over one database, as two processes behind a load balancer. Gi
 from __future__ import annotations
 
 import hashlib
+import shutil
 import urllib.error
 import zipfile
 from collections.abc import Callable
@@ -34,7 +35,13 @@ from bajutsu.serve.server.db import SqlRepository
 from bajutsu.serve.server.models import Base, ConfigBindingRow
 from bajutsu.serve.server.provider_store import DbProviderSettingsStore
 from bajutsu.serve.server.sessions import SqlSessionStore
-from bajutsu.serve.state import ConfigUnavailable, SharedBindings, StoreBundle, launch_digest
+from bajutsu.serve.state import (
+    ConfigUnavailable,
+    ProviderSettings,
+    SharedBindings,
+    StoreBundle,
+    launch_digest,
+)
 
 _CONFIG = "targets:\n  {target}:\n    platform: ios\n    subject: {{id: com.example.demo}}\n"
 _SPEC = "github:acme/shop@main"
@@ -289,6 +296,12 @@ def test_a_composed_binding_keeps_the_scenario_file_name_on_the_other_replica(
 
     assert b.binding_for("s1", "default").config == a.binding_for("s1", "default").config
 
+    # The composed tree alone is enough: no leg is resolved for one already on disk.
+    shutil.rmtree(tmp_path / "uploads" / "artifacts")
+    assert b.shared_bindings is not None
+    fresh = _replica(engine, tmp_path)
+    assert fresh.binding_for("s1", "default").config == a.binding_for("s1", "default").config
+
 
 def test_a_slot_written_only_if_absent_keeps_the_row_it_found(
     engine: Engine, tmp_path: Path
@@ -384,3 +397,17 @@ def test_a_slot_another_replica_inserts_first_is_taken_or_left(
     assert (version, row["version"] == "theirs") == (
         (None, True) if if_absent else (row["version"], False)
     )
+
+
+def test_an_unknown_saved_language_is_dropped_out_loud(
+    engine: Engine, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    a = _with_provider_store(_replica(engine, tmp_path), engine)
+    assert a.repository is not None
+    a.repository.ensure_org("default", slug="default", name="default")
+    DbProviderSettingsStore(engine, "default").merge(
+        provider="api-key", slot=ProviderSettings(), language="tlh"
+    )
+
+    assert ops.provider_info(a, None)[0]["language"] != "tlh"
+    assert "persisted AI output language" in caplog.text

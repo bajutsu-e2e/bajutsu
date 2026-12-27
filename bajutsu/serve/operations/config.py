@@ -550,7 +550,16 @@ def _load_org_settings(state: ServeState, org: str) -> OrgProviderSettings:
             )
             continue
         slots[name] = settings
-    language = data.language if data.language in LANGUAGES else ""
+    language = data.language
+    if language and language not in LANGUAGES:
+        # Loud, like the slot guards above: a stale or hand-edited language is dropped, not
+        # resolved from.
+        logging.getLogger(__name__).warning(
+            "ignoring the persisted AI output language %r: use one of %s",
+            language,
+            ", ".join(LANGUAGES),
+        )
+        language = ""
     return OrgProviderSettings(provider=data.provider, slots=slots, language=language)
 
 
