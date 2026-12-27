@@ -50,6 +50,12 @@ public enum BajutsuNet {
     /// The reporting session is kept separate so the report POST is never itself intercepted.
     internal static let reportSession: URLSession = .init(configuration: .ephemeral)
 
+    /// Serializes `startIfEnabled()`.
+    ///
+    /// It and the features it starts check-then-set unsynchronized flags, so two overlapping calls
+    /// could exchange a swizzled method twice and restore it.
+    internal static let startLock: NSLock = .init()
+
     /// The loopback as `URL.host` spells it, lowercased.
     internal static let loopbackHosts: [String] = ["127.0.0.1", "localhost", "::1"]
 
@@ -76,10 +82,6 @@ public enum BajutsuNet {
         }
         return raw
     }
-
-    /// Serializes `startIfEnabled()`. It and the features it starts check-then-set unsynchronized
-    /// flags, so two overlapping calls could exchange a swizzled method twice and restore it.
-    internal static let startLock: NSLock = .init()
 
     /// Activate capture if `BAJUTSU_COLLECTOR` is set.
     ///
