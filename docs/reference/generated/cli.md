@@ -314,7 +314,7 @@ Run a scenario deterministically.
 | `--ios-tipkit-handling`, `--no-ios-tipkit-handling` | flag |  | dismiss a blocking iOS TipKit tip, or keep it; sets every scenario's `tipKit` interrupts entry, over the scenario's own and the target's (default: off) |
 | `--system-alert-handling`, `--no-system-alert-handling` | flag |  | turn the system-alert guard on or off for every scenario; on, it answers the `systemAlert` interrupts entries of the scenario and the target (default: on; the guard is fully deterministic and makes no model call) |
 | `--alert-poll-interval` | float |  | seconds between the native system-alert presence queries (a scenario's own `systemAlert` entry wins; this wins over the target's) |
-| `--log-predicate` | text | `""` | NSPredicate narrowing the deviceLog stream (e.g. |
+| `--log-predicate` | text | `""` | NSPredicate replacing the default iOS deviceLog filter, which leaves out XCTest's accessibility-query trace; TRUEPREDICATE applies no filter, and --log-level still applies |
 | `--log-subsystem` | text | `""` | os_log subsystem for appTrace (defaults to the app's bundleId) |
 | `--log-level` | `default` or `info` or `debug` |  | `log stream --level` for the iOS deviceLog |
 | `--network`, `--no-network` | flag |  | collect the app's network exchanges (for `request` assertions); iOS needs BajutsuKit in the app, web (Playwright) observes natively. |
