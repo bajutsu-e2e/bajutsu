@@ -149,6 +149,10 @@ requests and authors that predate the check.
   pushed each run and asks that maintainer to sign, unless the committee exemption covers them.
   We ask each remaining author to sign retroactively. When an author declines, we consider
   replacing their contributions.
+- **Runs the automation bot pushed.** No maintainer signs for a run that the bot pushes, because
+  no maintainer opened that pull request. We ask for no signature here. The bot's runs update
+  status fields and prose to match the current state, and a maintainer reviews and merges each
+  one. If the licensor later needs a broader grant over that work, we revert and rewrite it.
 
 ### Glossary
 
@@ -192,8 +196,8 @@ The choice depends on whether the licensor wants them.
 - [x] Unit 4: contributor documentation
 - [ ] Unit 5: transition for open pull requests and past contributors
   - The audit found one external author. The committee exemption covers 136 of the 139 pull
-    requests with a `Claude` commit, and the bot exemption covers the other three. The committee
-    decides whether those three need a signature. A person asks the author to sign once the
+    requests with a `Claude` commit, and the bot exemption covers the other three. Those three need no
+    signature, as Unit 5 states. A person asks the author to sign once the
     reviewed text has a version.
 
 **Log**
@@ -205,8 +209,7 @@ The choice depends on whether the licensor wants them.
   an exempt author. Of the 139 pull requests that carry a `Claude`-authored commit, 136 came from
   a committee member, so the committee exemption covers them. The other three came from the
   automation bot (#3144, #3200, and #3328), which the bot exemption covers, and `0x0c` merged
-  each one. No maintainer signs for those runs, so the committee decides whether they need a
-  signature.
+  each one. No maintainer signs for those runs, and we ask for no signature, as Unit 5 states.
   The request for a retroactive signature waits for the legal review, so nobody signs a draft.
 
 ## References
