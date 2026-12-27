@@ -231,7 +231,9 @@ Log:
   install took about 1.2 seconds longer, and that is the part `data` skips. On
   the showcase `modals` scenarios, the runner sometimes lost the relaunched app's accessibility server
   under `data` (`kAXErrorAPIDisabled`), and a screenshot failed the run. About 30 earlier runs
-  failed four times, and 20 later runs on an idle host failed none. The cause is not established.
+  failed four times, and 20 later runs on an idle host failed none. The cause is not established. Suspecting the preference flush, 20 runs
+  skipped it and none failed. The 20 runs with the flush, interleaved with them, did not fail either,
+  so the flush is neither confirmed nor ruled out. Respawning the runner after the flush was not tried.
 
 ## References
 

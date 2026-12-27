@@ -20,7 +20,7 @@ Eight category pages follow this one in the navigation. They cover concepts, the
 - **Crawl**: `bajutsu crawl`, an AI-guided breadth-first exploration that writes a screen map ([`crawl`](../../bajutsu/crawl/cli.py)). See [AI authoring](../guides/ai-authoring.md).
 - **Doctor**: `bajutsu doctor`, which checks the environment and grades the screen ([`doctor.py`](../../bajutsu/cli/commands/doctor.py)). See [CLI](cli.md).
 - **Driver**: The implementation of the one `Driver` interface for a backend. The `driver:` block of a target holds its settings, such as the iOS runner. See [drivers](../internals/drivers.md).
-- **`Reinstall` levels**: The four `subject.reinstall` levels, weakest first. `overwrite` installs over the app. `data` empties the app's data containers. `clean` uninstalls first, and `erase` wipes the device. See [concepts](../concepts.md#determinism-rules).
+- **Erase and the other reinstall levels**: The four `subject.reinstall` levels, weakest first. `overwrite` installs over the app. `data` empties the app's data and app-group containers. `clean` uninstalls first. `erase` wipes the device. See [concepts](../concepts.md#determinism-rules).
 - **Evidence**: The artifacts a run captures: screenshots, element trees, video, and network logs. See [evidence](../guides/evidence.md) and [outputs](outputs.md#evidence-files).
 - **Expect**: The scenario-level list of assertions checked after the steps. See [assertions](scenario/assertions.md).
 - **Fake backend**: The in-memory backend for tests, selected with `--backend fake` ([`fake_driver.py`](../../bajutsu/common/drivers/fake/fake_driver.py)). See [platform support](platform-support.md#backends).

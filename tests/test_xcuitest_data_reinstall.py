@@ -33,7 +33,7 @@ class Device:
         self.run = run
         containers = root / "set" / "UDID" / "data" / "Containers"
         self.data = containers / "Data" / "Application" / "D1"
-        self.group = containers / "Shared" / "AppGroup" / "G1"
+        self.group = containers / "Shared" / "App Group" / "G1"
         self.bundle = containers / "Bundle" / "Application" / "B1" / "App.app"
         self.calls: list[list[str]] = []
         self.flush_exit = 0

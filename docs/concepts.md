@@ -18,7 +18,7 @@ Tier 1 output is a proposal ([`record/`](../bajutsu/record/), [`crawl/`](../baju
 - **Machine-checkable assertions only.** Pass or fail comes from [assertions](../bajutsu/common/assertions/) and each step's own outcome. No model judges a run.
 - **Condition waits only.** A wait watches the element tree or the network log ([`waits/`](../bajutsu/common/orchestrator/waits/)). The one fixed pause is the [`sleep`](../bajutsu/common/scenario/models/actions/sleep.py) step. It takes at most 30 `seconds` and a non-empty `reason`. The determinism audit lists it.
 - **An [ambiguous selector](../bajutsu/common/drivers/base/ambiguous_selector.py) fails at once.** A selector matching two or more elements never taps the first. Add `within` or `index`.
-- **A fresh environment per scenario.** [`subject.reinstall`](../bajutsu/common/config/preconditions.py) defaults to `clean`: uninstall, then install. `overwrite` keeps app data. `data` empties the app's data containers and keeps the app installed. Notification permission and pending notifications survive it. `erase` wipes the device where the platform can. A web scenario gets a new browser context.
+- **A fresh environment per scenario.** [`subject.reinstall`](../bajutsu/common/config/preconditions.py) defaults to `clean`: uninstall, then install. `overwrite` keeps app data. `data` empties the app's containers and keeps the app installed ([what survives](reference/platform-support.md#what-reinstall-data-leaves-on-ios)). `erase` wipes the device where the platform can. A web scenario gets a new browser context.
 - **Unsupported work fails first.** [Preflight](reference/platform-support.md#capability-preflight) refuses a scenario its backend cannot run.
 
 ## Platform, backend, target, subject
