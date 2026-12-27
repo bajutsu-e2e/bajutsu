@@ -1,13 +1,13 @@
 # 別のリポジトリに自動承認と自動マージを導入する
 
-このガイドは、ボットが条件を満たすプルリクエストを承認し、GitHub の auto-merge が取り込む仕組みを、別の GitHub リポジトリに導入する手順を示します。どちらの部分もない状態から出発し、最後にテスト用のプルリクエストで確かめます。英語版は [Set up automatic approval and merge in another repository](auto-approve-setup.md) です。
+このガイドは、ボットが条件を満たすプルリクエストを承認し、GitHub の auto-merge が取り込む仕組みを、別の GitHub リポジトリに導入する手順を示します。どちらの部分もない状態から出発し、手順を順に進めます。最後に、人の承認なしでマージされるプルリクエストで確かめます。英語版は [Set up automatic approval and merge in another repository](auto-approve-setup.md) です。
 
 ## 導入で得られる仕組み
 
 プルリクエストは、次の3つの部分を通ります。
 
 1. ワークフローが、固定の規則をプルリクエストに当てはめる。モデルは動かさず、コードもチェックアウトしない。
-2. GitHub App（以下、承認 App）が、ブランチ規則の求める承認を投稿する。
+2. GitHub App（以下、承認 App）が、ブランチ規則の求める承認を投稿する。そのプルリクエストの auto-merge も有効にする。
 3. auto-merge が、承認と必須チェックと解決済みのスレッドを待ち、条件がそろうとマージする。
 
 変更の良し悪しを決めるのは必須チェックです。弱いチェックのままでは、この仕組みは安全に使えません。次の場合は、引き続き人が扱います。
@@ -17,7 +17,7 @@
 - オプトアウトのラベルが付いたプルリクエスト
 - 未解決のレビュースレッドや、通っていないチェックがあるもの
 
-承認 App は auto-merge を有効にしません。有効にするのは、プルリクエストごとに、作成者か作成者に代わるエージェントです。
+承認 App は、承認するプルリクエストごとに、承認の直前に auto-merge を有効にします。有効にできないときは、実行が警告を出し、承認はそのまま残ります。オプトアウトのラベルを理由に承認を取り下げるときは、auto-merge も無効にします。ほかの理由のときは、auto-merge は有効のまま、人の承認を待ちます。それ以外のプルリクエストでは、作成者か作成者のエージェントが auto-merge を有効にします。
 
 承認 App は、プルリクエストに1件のコメントを保ちます。そのコメントは、プルリクエストが対象であること、または人の承認がなお必要な理由を述べます。理由が `CODEOWNERS` のパスであれば、そのファイルの対象になる変更ファイルを一覧にします。GitHub がそのレビューを求めている間、承認 App は承認を見送ります。答えやファイルが変わると、承認 App はコメントを新しいものに置き換え、新しいコメントが最新として表示されます。下書き、別のベース、自動承認のスイッチを切った状態のいずれかに当たるときは、コメントを削除します。承認する場合は、プッシュのたびに本文のない承認を新しく投稿し、以前の承認は outdated として折りたたみます。Bajutsu での結果は、[プルリクエストのページ](pull-requests.md#the-automatic-approval-lane)に書いてあります。
 
@@ -27,6 +27,7 @@
 - 自分が Organization のオーナーで、リポジトリの管理者権限を持つ。
 - すべてのプルリクエストに対し、GitHub Actions 上でチェックが動く。
 - 人が承認すべきパスの担当チームがある。作成者は自分のプルリクエストを承認できないので、通常の作成者ではない人が1人は所属していること。
+- プルリクエストのタイトルが、`fix(parser): …` のように種別とスコープで始まる。規則はタイトルを読む。
 - その権限でサインイン済みの `gh` コマンドがある。
 
 コマンドは次の変数を使います。先に値を置き換えてください。
@@ -38,11 +39,9 @@ TEAM=maintainers
 SLUG=my-approver-bot
 ```
 
-未確認の点が3つあります。このガイドの ruleset のコマンドを、そのままの形で実行した人はいません。コマンドは、Bajutsu が作成した ruleset に合わせてあり、手順は個別にはそこで動きました。手作業なしで全体が通った記録は、どのプルリクエストにもありません。コメントは実際のプルリクエストに現れました。コメントの編集、削除、折りたたみは、テストでしか通っていません。
-
 ## 導入手順
 
-この順に進めてください。ガードがそろう前に何かが承認されないよう、手順10のスイッチは最後に置きます。
+この順に進めてください。確認方法のある手順では、確認してから次へ進みます。ガードがそろう前に何かが承認されないよう、手順11のスイッチは最後に置きます。
 
 ### 1. 承認 App を作成する
 
@@ -54,8 +53,8 @@ SLUG=my-approver-bot
 
 | 権限 | レベル | 理由 |
 |---|---|---|
-| Pull requests | Read and write | 承認を投稿し、取り下げる |
-| Contents | Read and write | 付けないと承認が数えられない。[ゲートのページ](gate-and-ci.md#approval-settings)に記録がある |
+| Pull requests | Read and write | 承認を投稿し、取り下げる。auto-merge も有効にする |
+| Contents | Read and write | 付けないと承認が数えられない。[ゲートのページ](gate-and-ci.md#approval-settings)に記録がある。auto-merge にも必要 |
 | Metadata | Read | GitHub がすべての App に付ける |
 
 結果を確かめます。`SLUG` は App の URL にある名前で、予想した名前と違うことがあります。
@@ -115,11 +114,22 @@ gh api -X PUT "orgs/$ORG/teams/$TEAM/repos/$R" -f permission=push
 gh api "repos/$R/codeowners/errors" --jq '.errors | length'   # expect 0
 ```
 
-### 4. `main` にレビューを必須にする
+### 4. `main` へプッシュするボットを洗い出す
+
+手順5と6により、`main` への直接プッシュは拒まれます。そこへプッシュするボットがなければ、この手順は飛ばします。あれば、各ボットの App ID を `gh api "apps/BOT_SLUG" --jq .id` で調べ、ボットごとに次の項目を1つ書きます。
+
+```json
+{"actor_id": BOT_APP_ID, "actor_type": "Integration", "bypass_mode": "always"}
+```
+
+この項目を、下の2つの ruleset の `bypass_actors` の一覧に入れます。承認 App は、この一覧に加えてはいけません。
+
+### 5. `main` にレビューを必須にする
 
 ```bash
 gh api -X POST "repos/$R/rulesets" --input - <<'JSON'
 {"name": "Require review", "target": "branch", "enforcement": "active",
+ "bypass_actors": [],
  "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
  "rules": [{"type": "pull_request", "parameters": {
    "required_approving_review_count": 1,
@@ -132,15 +142,15 @@ JSON
 
 - `require_last_push_approval` は、最後のプッシュより前の承認でマージされるのを防ぐ。ワークフローは、プッシュのたびに承認をやり直す。ただし、GitHub がコードオーナーのレビューを求めている間は除く。
 - `require_code_owner_review` は、`CODEOWNERS` によるマージの阻止を有効にする。App はコードオーナーになれないので、App の承認がこの規則を満たすことはない。
-- 承認 App を、どの ruleset のバイパスリストにも加えない。
 
-### 5. チェックを必須にする
+### 6. チェックを必須にする
 
 必須のチェックは、すべてのプルリクエストで結果を報告する必要があります。パスのフィルターでワークフローが飛ばされうるなら、フィルターはジョブの内側に置いてください。最後のジョブは、必ず結果を報告させます。下の名前は、自分のジョブ名に置き換えます。GitHub Actions の `integration_id` は `15368` です。
 
 ```bash
 gh api -X POST "repos/$R/rulesets" --input - <<'JSON'
 {"name": "Require checks", "target": "branch", "enforcement": "active",
+ "bypass_actors": [],
  "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
  "rules": [{"type": "required_status_checks", "parameters": {
    "strict_required_status_checks_policy": false,
@@ -153,20 +163,11 @@ JSON
 - **`false`**：最新の `main` に対するテストなしで、プルリクエストをマージできる。別々に通った2つのプルリクエストが、合わさって `main` を壊すことがある。`main` へのプッシュでもチェックを動かせば、壊れたことにすぐ気付ける。Bajutsu はこの値を使う。
 - **`true`**：この隙間を塞ぐ。ただし、マージのたびに、開いている各ブランチを[最新に更新](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)する作業が人に生じ、更新後にチェックが再び走る。
 
-### 6. auto-merge を許可する
+[マージキュー](auto-approve-merge-queue-ja.md)なら、その更新なしで隙間を塞げます。このガイドの仕組みが動いてから加えてください。
 
-`gh api -X PATCH "repos/$R" -F allow_auto_merge=true --jq .allow_auto_merge` を実行します。期待する出力は `true` です。
+### 7. auto-merge を許可する
 
-### 7. 既存のボットを動かし続ける
-
-手順4と5により、`main` への直接プッシュは拒まれます。ボットがそこへプッシュするなら、その App を両方の ruleset のバイパスリストに加えます。更新はリスト全体を置き換えるので、現在の項目も含めてください。
-
-```bash
-gh api "repos/$R/rulesets/RULESET_ID" --jq .bypass_actors
-gh api -X PUT "repos/$R/rulesets/RULESET_ID" --input - <<'JSON'
-{"bypass_actors": [{"actor_id": BOT_APP_ID, "actor_type": "Integration", "bypass_mode": "always"}]}
-JSON
-```
+リポジトリが auto-merge を許可していないと、承認 App は auto-merge を有効にできません。承認 App はマージコミットを指定するので、その方式も許可します。`gh api -X PATCH "repos/$R" -F allow_auto_merge=true -F allow_merge_commit=true` を実行します。応答の `allow_auto_merge` と `allow_merge_commit` が、どちらも `true` になります。
 
 ### 8. ワークフローのイベントを許可する
 
@@ -180,7 +181,14 @@ gh api -X POST "repos/$R/actions/policies" -H 'X-GitHub-Api-Version: 2026-03-10'
 JSON
 ```
 
-### 9. ワークフローとオプトアウトのラベルを追加する
+### 9. オプトアウトのラベルを作る
+
+```bash
+gh api -X POST "repos/$R/labels" -f name=no-automerge -f color=B60205 \
+  -f description='Keep this pull request for a human: no automatic approval'
+```
+
+### 10. ワークフローを追加する
 
 [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) を、自分のリポジトリの同じパスにコピーし、次の値を変更します。
 
@@ -192,19 +200,14 @@ JSON
 | `.base.ref == "main"`（2か所）と `?ref=main` | デフォルトブランチの名前が違う場合は、その名前 |
 | `NOTE_MARKER` | 自分のプロジェクト名を入れたマーカー。App は、これで自分のコメントを見つける |
 | `who="a steering-committee"` と、`contents` 読み取りの `.github/CODEOWNERS` | `CODEOWNERS` のパスを所有するチーム。ファイルの置き場所は `.github/`、ルート、`docs/` のいずれか |
-| `no-automerge` | 別の名前を選ぶ場合は、自分のオプトアウトのラベル |
+| `no-automerge` | 手順9で別の名前を選んだ場合は、そのラベル |
 | Bajutsu のプロポーザルを引くコメント | 削除する |
 
 このファイルに、チェックアウトのステップを加えてはいけません。ファイルは鍵に触れる権限で動きます。規則をテストする [`test_auto_approve_workflow.py`](../../tests/test_auto_approve_workflow.py) も、あわせて自分用に直す価値があります。
 
-```bash
-gh api -X POST "repos/$R/labels" -f name=no-automerge -f color=B60205 \
-  -f description='Keep this pull request for a human: no automatic approval'
-```
+このワークフローは、チームの承認を得て `main` にマージしてください。ほかのブランチに置いたコピーは効きません。マージ後、ワークフローは各プルリクエストで動きますが、スイッチが切れているので何も承認しません。
 
-このワークフローは、チームの承認を得て `main` にマージしてください。ほかのブランチに置いたコピーは効きません。
-
-### 10. スイッチを入れる
+### 11. スイッチを入れる
 
 `gh variable set AUTO_APPROVE_ENABLED --body true --repo "$R"` を実行します。
 
@@ -215,35 +218,7 @@ gh api -X POST "repos/$R/labels" -f name=no-automerge -f color=B60205 \
 1. `fix(parser): reject an empty name` のように、対象になるタイトルでプルリクエストを開き、レビュー可能にする。
 2. auto-approve ワークフローの実行を待つ。最新のコミットに、承認 App の承認が付く。
 3. GitHub が承認を数えていることを確かめる。`gh pr view NUMBER --json reviewDecision` が `APPROVED` を出力する。
-4. auto-merge を有効にする。`gh pr merge NUMBER --auto --merge` を実行する。
+4. auto-merge を確かめる。`gh pr view NUMBER --json autoMergeRequest` が、`null` ではなくリクエストを出力する。
 5. チェックを待ち、プルリクエストがマージされることを確かめる。
 
-続いて、拒否の2つの場合を試します。まず、承認済みのプルリクエストに `no-automerge` ラベルを付けます。承認 App は承認を取り下げます。次に、対象になるプルリクエストで `CODEOWNERS` のパスを変更します。承認 App は承認を見送り、`reviewDecision` は `REVIEW_REQUIRED` のままです。想定外の結果になったときは、[問題への対処ガイド](auto-approve-problems.md)を見てください。
-
-## 任意の追加：マージキュー
-
-[マージキュー](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)は、待機中のプルリクエストをまとめてテストしてからマージします。手順5で述べた隙間を、手作業のブランチ更新なしで塞げます。公開リポジトリか、GitHub Enterprise Cloud の非公開リポジトリが必要です。
-
-キューは、すべての必須チェックをもう一度実行し、1つでも赤いとプルリクエストを外します。次の2種類のジョブは、そのリスクを高めます。
-
-- **不安定なジョブ**：依存関係をダウンロードするビルドなど。サーバーから HTTP 429 の拒否を受けることがある。キューは1分以内にプルリクエストを外し、記録される理由は `failed_checks` になる。
-- **希少なランナーのジョブ**：macOS など。約15分たってもランナーを得られないジョブは、取り消されることがある。注釈には `not acquired by Runner of type hosted` と出る。
-
-ジョブを後で再実行しても、プルリクエストはキューに戻りません。必須チェックがこうしたジョブに依存する間は、キューを無効のままにしてください。`merge_group` でこれらのジョブを飛ばしてはいけません。必須チェックが、テストなしで通ってしまうからです。キューを加える手順は次のとおりです。
-
-1. 必須チェックを報告するすべてのワークフローで、`on:` の下に `merge_group:` の行を加え、変更をマージする。
-2. すべてのブランチ（`~ALL`）を対象にする、必須チェックの ruleset を探す。その `exclude` の一覧に `refs/heads/gh-readonly-queue/**/*` を加える。加えないと、GitHub はキューの一時ブランチの作成を拒む。
-3. 下の ruleset を作る。タイムアウトはもっとも遅いチェックより長くし、ランナーの待ち時間も数える。
-4. 手順7の各ボットを、この ruleset のバイパスリストにも加える。
-
-```bash
-gh api -X POST "repos/$R/rulesets" --input - <<'JSON'
-{"name": "Use merge queue", "target": "branch", "enforcement": "active",
- "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
- "rules": [{"type": "merge_queue", "parameters": {
-   "merge_method": "MERGE", "grouping_strategy": "ALLGREEN",
-   "min_entries_to_merge": 1, "min_entries_to_merge_wait_minutes": 5,
-   "max_entries_to_build": 5, "max_entries_to_merge": 5,
-   "check_response_timeout_minutes": 60}}]}
-JSON
-```
+続いて、拒否の2つの場合を試します。まず、承認済みのプルリクエストに `no-automerge` ラベルを付けます。承認 App は承認を取り下げ、auto-merge を無効にします。次に、対象になるプルリクエストで `CODEOWNERS` のパスを変更します。承認 App は承認を見送り、`reviewDecision` は `REVIEW_REQUIRED` のままです。想定外の結果になったときは、[問題への対処ガイド](auto-approve-problems.md)を見てください。
