@@ -111,10 +111,10 @@ A web target reads ids from `data-testid` by default. `driver.idAttributes` list
 
 ### What `reinstall: data` leaves on iOS
 
-`data` terminates the app, installs the build only when it changed, and deletes what is inside the
-app's data and app-group containers. It then restarts the Simulator's preference daemon, which would
-otherwise keep answering with the deleted defaults. Permissions and the simulated location reset as
-under `clean`.
+`data` terminates the app and installs the build when it changed. It deletes what is inside the app's
+data and app-group containers. It then restarts the Simulator's preference daemon. The daemon
+cannot then answer with the deleted defaults. Permissions and the simulated location reset as under
+`clean`.
 
 This state survives it:
 
@@ -122,12 +122,12 @@ This state survives it:
   on either needs `clean`.
 - **Keychain items and the pasteboard.** `clean` leaves them too.
 
-In a device group, only the primary is wiped in place. Every other member that `data` applies to is
-reinstalled, as under `clean`.
+In a device group, `data` empties the primary's containers. It reinstalls every other member it
+applies to, as `clean` does.
 
-The level falls back to `clean`, and logs why, when the app embeds an extension or when a container
-cannot be read or emptied. It saves the uninstall and the install, so the gain grows with the size
-of the app. For a small app it is close to nothing.
+The level falls back to `clean` and logs why. That happens when the app embeds an extension, or when
+the tool fails to read or empty a container. The level saves the uninstall and the install. The gain
+grows with the size of the app, and a small app gains close to nothing.
 
 ## References
 
