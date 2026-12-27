@@ -540,9 +540,10 @@ def test_every_serve_module_a_run_executes_is_relevant_on_the_device_lanes(
     def record(frame: FrameType, event: str, _arg: object) -> None:
         code = frame.f_code
         # Constructors run for every store `ServeState` holds, whether or not a run uses it.
-        # A module or class body is an import, not work; neither one has `CO_NEWLOCALS`.
+        # A module or class body is an import, not work; neither one has `CO_NEWLOCALS`. A genexpr
+        # has it even at module level, and one inside a function has a recorded caller.
         is_function = bool(code.co_flags & inspect.CO_NEWLOCALS)
-        skipped = ("__init__", "__post_init__", "<lambda>")
+        skipped = ("__init__", "__post_init__", "<lambda>", "<genexpr>")
         if event == "call" and is_function and code.co_name not in skipped:
             path = Path(code.co_filename)
             if path.is_relative_to(_REPO_ROOT / "bajutsu" / "serve"):
