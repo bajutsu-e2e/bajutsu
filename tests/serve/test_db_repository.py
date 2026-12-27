@@ -17,6 +17,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from bajutsu import serve as srv
+from bajutsu.serve.helpers import ServeStartupError
 from bajutsu.serve.server.db import (
     QueuedJob,
     RunOrgConflictError,
@@ -421,6 +422,15 @@ def test_seed_job_ids_does_nothing_before_the_migration(
     serve_engine: Callable[..., Engine],
 ) -> None:
     SqlRepository(serve_engine()).seed_job_ids()  # must not crash startup
+
+
+def test_seed_job_ids_refuses_a_database_behind_the_counter_migration(
+    serve_engine: Callable[..., Engine],
+) -> None:
+    engine = serve_engine()
+    Base.metadata.tables["jobs"].create(engine)  # `jobs` from an older revision, no counter
+    with pytest.raises(ServeStartupError, match="0042"):
+        SqlRepository(engine).seed_job_ids()
 
 
 def test_lease_takes_oldest_first(serve_engine: Callable[..., Engine]) -> None:

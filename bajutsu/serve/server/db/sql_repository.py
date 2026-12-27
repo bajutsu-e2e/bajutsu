@@ -1282,9 +1282,18 @@ class SqlRepository:
         from sqlalchemy.exc import IntegrityError
         from sqlalchemy.orm import Session
 
-        from bajutsu.serve.server.models import JobIdCounter
+        from bajutsu.serve.helpers import ServeStartupError
+        from bajutsu.serve.server.models import JobIdCounter, JobRecord
 
-        if not inspect(self._engine).has_table(JobIdCounter.__tablename__):
+        inspector = inspect(self._engine)
+        if not inspector.has_table(JobIdCounter.__tablename__):
+            # `jobs` without the counter is a database behind 0042, where every dispatch would
+            # fail: say so at startup rather than on the first run.
+            if inspector.has_table(JobRecord.__tablename__):
+                raise ServeStartupError(
+                    "the database is behind revision 0042 (no job_id_counter table): run "
+                    "`alembic upgrade head` before starting the server"
+                )
             return
         floor = self.max_job_id()
         with Session(self._engine) as session:
@@ -1302,8 +1311,9 @@ class SqlRepository:
             session.commit()
 
     def max_job_id(self) -> int:
-        # Pulls every job id into Python to find the max — fine for a once-per-boot startup query,
-        # but would need SQL-side MAX(CAST(id AS INTEGER)) if `jobs` ever grows large enough for
+        # Pulls every job id into Python to find the max — fine for the startup seed and for the
+        # re-seed a draw falls back to when the counter row is missing, but would need SQL-side
+        # MAX(CAST(id AS INTEGER)) if `jobs` ever grows large enough for
         # that to matter (it has no retention sweep of its own today).
         from sqlalchemy import inspect, select
         from sqlalchemy.orm import Session

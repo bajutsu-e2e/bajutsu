@@ -396,7 +396,11 @@ class Repository(Protocol):
         """Raise the job-id counter to the highest id already in ``jobs``, never lowering it.
 
         Run at startup, so ids written before the counter existed are not handed out again. Does
-        nothing before the migration that creates the counter has run.
+        nothing on a database with no schema yet.
+
+        Raises:
+            ServeStartupError: ``jobs`` exists without the counter, so the database needs
+                migrating.
         """
 
     def max_job_id(self) -> int:
@@ -646,8 +650,9 @@ class Repository(Protocol):
 
     def get_job(self, job_id: str) -> dict[str, Any] | None:
         """Return the job's status, result, org_id, current lease holder (``leased_by``), ``spec``,
-        and ``awaiting_human`` (whether a leased `record` waits on a person), or None if it does not
-        exist.
+        ``awaiting_human`` (whether a leased `record` waits on a person), and ``cancel_requested``
+        (whether a cancel reached the row, which every replica reads, BE-0521), or None if it does
+        not exist.
 
         The spec rides along because a worker's result carries no `actor` / `label` of its own:
         `worker_result` records the finished run under the identity and run-history partition the

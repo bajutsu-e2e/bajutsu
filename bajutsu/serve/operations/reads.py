@@ -1048,10 +1048,10 @@ def job_view(
         # A queued job with no live worker says so, rather than looking merely slow (BE-0449).
         if (notice := no_worker_notice(state, job)) is not None:
             view["notice"] = notice
-        # A paused `record` on a worker is waiting by its row, which every replica reads (BE-0449).
-        view["awaitingHuman"] = awaiting_human(state, job)
-        # So is a cancel another replica took (BE-0521).
+        # A paused `record` on a worker is waiting by its row, and so is a cancel another replica
+        # took; every replica reads both off that one row (BE-0449, BE-0521).
         row = state.repository.get_job(job_id) if state.repository is not None else None
+        view["awaitingHuman"] = awaiting_human(state, job, row=row)
         view["cancelled"] = view["cancelled"] or bool(row and row.get("cancel_requested"))
     return view, 200
 
@@ -1196,7 +1196,8 @@ def cancel_job(
             # and puts the "cancelled" line on its log stream, as a cancel always has.
             jobs.cancel_job(job)
         else:
-            # Another replica holds the `Job` (BE-0521); a viewer still gets the line.
+            # Another replica holds the `Job` (BE-0521). A viewer on this replica gets the line;
+            # one watching through another replica needs the Redis bus to carry it.
             # `publish_many` enters the channel into the bus's eviction order; its close may
             # never reach this replica.
             state.logbus.publish_many(job_id, ["cancelled"])

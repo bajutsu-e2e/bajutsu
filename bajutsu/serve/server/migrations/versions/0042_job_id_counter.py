@@ -20,7 +20,8 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # Left empty: the server seeds the row from the ids `jobs` already holds, at its next start.
+    # The table starts with no row: the server seeds it from the ids `jobs` already holds, at its
+    # next start.
     op.create_table(
         "job_id_counter",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=False),
