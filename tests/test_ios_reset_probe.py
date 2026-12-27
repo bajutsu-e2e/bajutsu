@@ -22,8 +22,8 @@ from bajutsu.common.scenario import load_scenario_file
 from scripts import ios_reset_probe as probe
 
 UDID = "0000-PROBE"
-BUNDLE = "com.example.app"
-EXTENSION = "com.example.app.widget"
+BUNDLE = probe.FIXTURE_BUNDLE_ID
+EXTENSION = f"{BUNDLE}.widget"
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -37,7 +37,11 @@ class FakeSimulator:
         self.extension = extension
         self.caching = caching  # the preference daemon keeps answering for a deleted file
         self.clipboard = ""
-        self.prefs: dict[str, str] = {}
+        self.cache: set[str] = set()
+        self.keychain = False
+        self.notifications = False
+        self.unseeded: set[str] = set()  # report rows a `seed` launch fails to store
+        self.reports = True  # False once the app stops writing its report
         self.grants = True
         self.calls: list[list[str]] = []
         self.fail: set[str] = set()
@@ -51,6 +55,33 @@ class FakeSimulator:
     def _sql(self, query: str, *args: str) -> None:
         with closing(sqlite3.connect(self.tcc)) as conn, conn:
             conn.execute(query, args)
+
+    def _preferences(self) -> dict[str, Path]:
+        return {
+            "preference": self.data / "Library" / "Preferences" / "app.plist",
+            "group_preference": self.group / "Library" / "Preferences" / "group.plist",
+        }
+
+    def _launch(self, mode: str) -> None:
+        if mode == "seed":
+            for name, plist in self._preferences().items():
+                plist.parent.mkdir(parents=True, exist_ok=True)
+                plist.write_text("seeded")
+                self.cache.add(name)
+            self.keychain = self.notifications = True
+        if not self.reports:
+            return
+        seen = {
+            name: plist.exists() or (self.caching and name in self.cache)
+            for name, plist in self._preferences().items()
+        }
+        seen |= {
+            "keychain": self.keychain,
+            "notification_authorization": self.notifications,
+            "pending_notifications": self.notifications,
+        }
+        seen |= dict.fromkeys(self.unseeded, False)
+        (self.data / "tmp" / probe.REPORT_FILE).write_text(json.dumps(seen))
 
     def _install(self) -> None:
         self.installs += 1
@@ -80,8 +111,12 @@ class FakeSimulator:
         if verb == "uninstall":
             for path in (self.data, self.group, self.ext_data, self.app):
                 shutil.rmtree(path)
+            self.cache.clear()
+            self.notifications = False  # the keychain outlives an uninstall
         elif verb == "install":
             self._install()
+        elif verb == "launch":
+            self._launch(args[-1])
         elif verb == "privacy":
             _, action, _service, bundle = rest
             if action == "grant" and self.grants:
@@ -89,7 +124,7 @@ class FakeSimulator:
             elif action == "reset":
                 self._sql("DELETE FROM access WHERE client = ?", bundle)
         elif verb == "spawn":
-            return self._spawn(args, rest[1:])
+            self.cache.clear()  # the only spawned command is the preference daemon's kill
         elif verb == "pbpaste":
             return self.clipboard
         return ""
@@ -100,23 +135,6 @@ class FakeSimulator:
         if kind == "app":
             return f"{self.app}\n"
         return f"{self.ext_data if bundle == EXTENSION else self.data}\n"
-
-    def _spawn(self, args: list[str], command: list[str]) -> str:
-        if command[0] != "defaults":
-            self.prefs.clear()  # any other spawned command stands in for a working flush
-            return ""
-        _, action, domain, key, *value = command
-        plist = Path(f"{domain}.plist")
-        if action == "write":
-            plist.parent.mkdir(parents=True, exist_ok=True)
-            plist.write_text(value[0])
-            self.prefs[domain] = value[0]
-            return ""
-        if domain in self.prefs and (self.caching or plist.exists()):
-            return f"{self.prefs[domain]}\n"
-        raise subprocess.CalledProcessError(
-            1, args, stderr=f"The domain/default pair of ({domain}, {key}) does not exist"
-        )
 
 
 @pytest.fixture
@@ -134,27 +152,29 @@ def _make(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **kwargs: bool) -> Fa
     return sim
 
 
-def _device(sim: FakeSimulator) -> probe.Device:
-    return probe.Device(UDID, BUNDLE, "/build/App.app", sim, sim.root)
+def _device(sim: FakeSimulator, run: simctl.RunFn | None = None) -> probe.Device:
+    return probe.Device(UDID, BUNDLE, "/build/App.app", run or sim, sim.root, report_timeout=0.0)
 
 
 def _verdicts(results: Mapping[str, probe.Result]) -> dict[str, str]:
     return {name: str(r.verdict) for name, r in results.items()}
 
 
-@pytest.mark.parametrize("reset", ["clean", "wipe"])
-def test_reset_clears_everything_but_the_pasteboard(fake: FakeSimulator, reset: str) -> None:
+@pytest.mark.parametrize(("reset", "notifications"), [("clean", "pristine"), ("wipe", "leaked")])
+def test_each_reset_reports_every_row(fake: FakeSimulator, reset: str, notifications: str) -> None:
     assert _verdicts(probe.probe(_device(fake), reset)) == {
         "files": "pristine",
         "permission_grant": "pristine",
         "pasteboard": "leaked",
         "app_group": "pristine",
         "extension_data": "pristine",
-        "preference_cache": "pristine",
+        "preference": "pristine",
+        "group_preference": "pristine",
+        "keychain": "leaked",
+        "notification_authorization": notifications,
+        "pending_notifications": notifications,
         "launch_after_reset": "pristine",
         "location": "unprobed",
-        "keychain": "unprobed",
-        "notifications": "unprobed",
     }
 
 
@@ -173,18 +193,47 @@ def test_wipe_keeps_the_install_the_metadata_and_the_sandbox_layout(fake: FakeSi
     assert not any(call[2] in ("uninstall", "install") for call in fake.calls)
 
 
-def test_a_cached_preference_is_a_regression_until_a_flush_clears_it(
+def test_a_cached_preference_is_a_regression_until_the_flush_clears_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sim = _make(tmp_path, monkeypatch, caching=True)
     clean = probe.probe(_device(sim), "clean")
 
-    wipe = probe.probe(_device(sim), "wipe")
-    assert probe.regressions(clean, wipe) == ["preference_cache"]
-    assert "falls short of clean: preference_cache" in probe.render(clean, wipe)
+    wipe = probe.probe(_device(sim), "wipe", flush=False)
+    assert probe.regressions(clean, wipe) == [
+        "preference",
+        "group_preference",
+        "notification_authorization",
+        "pending_notifications",
+    ]
+    assert "falls short of clean: preference" in probe.render(clean, wipe)
 
-    flushed = probe.probe(_device(sim), "wipe", ["flush-prefs"])
-    assert probe.regressions(clean, flushed) == []
+    flushed = probe.probe(_device(sim), "wipe")
+    assert probe.regressions(clean, flushed) == [
+        "notification_authorization",
+        "pending_notifications",
+    ]
+
+
+def test_the_flush_tolerates_a_daemon_that_is_not_running_and_nothing_else(
+    fake: FakeSimulator,
+) -> None:
+    def exits(code: int) -> simctl.RunFn:
+        def run(args: list[str], env: Mapping[str, str] | None = None) -> str:
+            raise subprocess.CalledProcessError(code, args)
+
+        return run
+
+    _device(fake, exits(3)).flush_preferences()
+    with pytest.raises(subprocess.CalledProcessError):
+        _device(fake, exits(1)).flush_preferences()
+
+
+def test_one_leaking_round_decides_a_repeated_row() -> None:
+    clear, leak = probe.Result(probe.Verdict.PRISTINE), probe.Result(probe.Verdict.LEAKED)
+    combined = probe.combine([{"a": clear, "b": clear}, {"a": leak, "b": clear}])
+
+    assert combined == {"a": probe.Result(probe.Verdict.LEAKED, "1/2 rounds"), "b": clear}
 
 
 def test_an_app_without_groups_or_extensions_leaves_those_rows_open(
@@ -197,8 +246,6 @@ def test_an_app_without_groups_or_extensions_leaves_those_rows_open(
         "app_group",
         "extension_data",
         "location",
-        "keychain",
-        "notifications",
     ]
 
 
@@ -217,6 +264,14 @@ def test_a_seed_that_never_lands_is_not_pristine(
     assert "falls short" not in report
 
 
+def test_a_value_the_app_never_stored_is_not_pristine(fake: FakeSimulator) -> None:
+    fake.unseeded.add("keychain")
+    results = probe.probe(_device(fake), "clean")
+
+    assert results["keychain"].verdict == "seed_failed"
+    assert "keychain" in probe.regressions(results, results)
+
+
 def test_a_hung_pasteboard_loses_only_its_own_row(
     fake: FakeSimulator, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -230,25 +285,21 @@ def test_a_hung_pasteboard_loses_only_its_own_row(
     assert results["files"].verdict == "pristine"
 
 
-def test_an_unanswerable_preference_read_is_not_pristine(fake: FakeSimulator) -> None:
-    device = _device(fake)
-    fake.fail.add("spawn")
-    results = probe.probe(device, "clean")
-
-    assert results["preference_cache"].verdict == "seed_failed"
-    assert "boom" in results["preference_cache"].detail
+def test_an_app_that_never_reports_fails_the_probe(fake: FakeSimulator) -> None:
+    fake.reports = False
+    with pytest.raises(probe.ProbeError, match="wrote no"):
+        probe.probe(_device(fake), "clean")
 
 
-def test_a_failed_read_or_launch_after_the_reset_is_an_error(fake: FakeSimulator) -> None:
-    def break_reads_after_reset(args: list[str], env: Mapping[str, str] | None = None) -> str:
+def test_a_silent_app_after_the_reset_is_an_error(fake: FakeSimulator) -> None:
+    def silence_after_reset(args: list[str], env: Mapping[str, str] | None = None) -> str:
         if args[2] == "location":
-            fake.fail.update({"spawn", "launch"})
+            fake.reports = False
         return fake(args, env)
 
-    device = probe.Device(UDID, BUNDLE, "/build/App.app", break_reads_after_reset, fake.root)
-    results = probe.probe(device, "wipe")
+    results = probe.probe(_device(fake, silence_after_reset), "wipe")
 
-    assert results["preference_cache"].verdict == "error"
+    assert results["preference"].verdict == "error"
     assert results["launch_after_reset"].verdict == "error"
 
 
@@ -269,21 +320,16 @@ def test_main_reports_and_writes_json(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    device_type = probe.Device
-
-    def at_tmp(udid: str, bundle_id: str, app_path: str, run: simctl.RunFn) -> probe.Device:
-        return device_type(udid, bundle_id, app_path, run, fake.root)
-
-    monkeypatch.setattr(probe, "Device", at_tmp)
     out = tmp_path / "result.json"
-    argv = ["--udid", UDID, "--bundle-id", BUNDLE, "--app-path", "/build/App.app"]
+    argv = ["--udid", UDID, "--app-path", "/build/App.app", "--devices-root", str(fake.root)]
 
-    assert probe.main([*argv, "--json", str(out)], run=fake) == 0
-    assert "wipe matches clean" in capsys.readouterr().out
+    # Notifications survive the wipe, so the probe reports the shortfall.
+    assert probe.main([*argv, "--repeat", "2", "--json", str(out)], run=fake) == 1
+    assert (
+        "falls short of clean: notification_authorization, pending_notifications"
+        in capsys.readouterr().out
+    )
     assert json.loads(out.read_text())["pasteboard"] == {"clean": "leaked", "wipe": "leaked"}
-
-    fake.caching = True
-    assert probe.main(argv, run=fake) == 1
 
     fake.fail.add("privacy")
     assert probe.main(argv, run=fake) == 2

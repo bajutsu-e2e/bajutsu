@@ -415,7 +415,8 @@ step-bench:
 
 # BE-0592: seed an app's state on a booted Simulator, run `clean` and a prototype in-place wipe, and
 # report what survived each. Diagnostic only; it drives a real Simulator, so it stays out of `check`.
-#   make ios-reset-probe ARGS="--udid <udid> --bundle-id <id> --app-path <.app>"
+#   make -C demos/reset-fixture build
+#   make ios-reset-probe ARGS="--udid <udid> --app-path demos/reset-fixture/build/ResetFixture.app"
 ios-reset-probe:
 	uv run python -m scripts.ios_reset_probe $(ARGS)
 
