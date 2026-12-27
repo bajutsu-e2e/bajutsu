@@ -12,7 +12,12 @@ from typing import Any, NamedTuple
 
 from bajutsu.common.drivers import base
 
-from ._functions import _IFRAME_CONTENT_BOX_JS, _intersect, _playwright_error_types
+from ._functions import (
+    _IFRAME_CONTENT_BOX_JS,
+    _attached_children,
+    _intersect,
+    _playwright_error_types,
+)
 
 # One document's scroll state, identity, and its qualifying scrollers. `scrollers` excludes the
 # document's own scrolling element and a body whose overflow propagates to the viewport; it leaves
@@ -107,10 +112,10 @@ def read_frames(page: Any, *, strict: bool = True) -> list[FrameRead]:
     """Every on-screen iframe's state, nested ones included.
 
     A frame with a zero-area box, or clipped wholly outside its enclosing iframe, is not on screen and
-    is left out. With `strict`, one that detaches or navigates mid-read raises `Refused`: its content is
-    unread, so the verdict would depend on timing. Without it, the frame is simply absent from the
-    result, which `changed_frames` counts as moved, so a reloading iframe is marked rather than
-    retaken around.
+    is left out, as is one already removed from the page. With `strict`, one that detaches or
+    navigates mid-read raises `Refused`: its content is unread, so the verdict would depend on timing.
+    Without it, the frame is simply absent from the result, which `changed_frames` counts as moved, so
+    a reloading iframe is marked rather than retaken around.
     """
     main = getattr(page, "main_frame", None)
     if main is None:
@@ -118,7 +123,7 @@ def read_frames(page: Any, *, strict: bool = True) -> list[FrameRead]:
     out: list[FrameRead] = []
 
     def walk(frame: Any, origin: base.Point, clip: base.Frame | None) -> None:
-        for child in frame.child_frames:
+        for child in _attached_children(frame):
             try:
                 host = child.frame_element()
                 try:

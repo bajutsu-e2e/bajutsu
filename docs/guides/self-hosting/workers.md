@@ -4,6 +4,7 @@ A worker is a process that leases queued jobs from the control plane. It runs th
 
 ## Prerequisites
 
+- Linux or macOS. On Windows, run the worker inside WSL2 ([Windows](../../start/windows.md)).
 - A running server. See [the server deployment](server.md) or [single-machine hosting](single-machine.md).
 - The server's operator token (`BAJUTSU_SERVE_TOKEN`).
 - A worker reaches the server's URL alone. It needs no database or object-store credentials.
@@ -67,7 +68,7 @@ The option defaults come from [`worker.py`](../../../bajutsu/serve/cli/worker.py
 | `realDevices` | boolean | on when unset | Whether a local `xcuitest` worker also takes attached iPhones. `false` keeps it Simulator-only. |
 | `androidKinds` | list | both | `emulator`, `device`. The Android route is advertised only while a device of an allowed kind answers over adb. |
 | `build` | list | `[ios, android]` | Platforms whose app this worker may build from `subject.build`. `[]` builds none. |
-| `commandExecution` | map | see below | Whether a config's commands run. See [the command-execution policy](server.md#command-execution-policy). |
+| `commandExecution` | map | see below | Whether a config's commands run. See [the command policy](server.md#command-policy). |
 | `namedCommands` | map | empty | Operator-installed scripts a config may call by name. |
 | `appium` | map | none | `endpoint` (an http(s) URL) and `platform: ios`. Required with `environment: appium`. |
 | `lease` | map | none | `command` (argv), `acquireTimeout`, `releaseTimeout`. Required with `environment: leased`. |

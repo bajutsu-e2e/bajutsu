@@ -65,6 +65,7 @@ SETTING_FIELDS: dict[str, str] = {
     "launchEnv": "subject.launch.env",
     "launchArgs": "subject.launch.args",
     "deeplink": "subject.launch.deeplink",
+    "prestart": "evidence.prestart",
 }
 SETTING_KEYS: tuple[str, ...] = tuple(SETTING_FIELDS)
 
@@ -86,6 +87,7 @@ _ANDROID_ROW: dict[str, SettingSupport] = {
     "launchEnv": _S,
     "launchArgs": _U,
     "deeplink": _S,
+    "prestart": _U,
 }
 _ROWS: dict[Route, dict[str, SettingSupport]] = {
     "ios-simulator": {
@@ -96,6 +98,7 @@ _ROWS: dict[Route, dict[str, SettingSupport]] = {
         "launchEnv": _S,
         "launchArgs": _S,
         "deeplink": _S,
+        "prestart": _S,
     },
     # A Simulator its device provider booted with the app installed (BE-0557): that provider owns the
     # device and the build, so nothing here erases the device or installs `subject.path` over it.
@@ -111,6 +114,7 @@ _ROWS: dict[Route, dict[str, SettingSupport]] = {
         "launchEnv": _S,
         "launchArgs": _S,
         "deeplink": _S,
+        "prestart": _S,
     },
     # simctl cannot reach a physical device, and its build is installed out of band (BE-0238). The
     # locale travels to the app as a launch argument, which a device receives like any other.
@@ -122,6 +126,7 @@ _ROWS: dict[Route, dict[str, SettingSupport]] = {
         "launchEnv": _S,
         "launchArgs": _S,
         "deeplink": _S,
+        "prestart": _U,
     },
     # What `xcuitest_live.py` wires today; each one BE-0238 wires flips its row to `supported`.
     "ios-live": {
@@ -132,6 +137,7 @@ _ROWS: dict[Route, dict[str, SettingSupport]] = {
         "launchEnv": _U,
         "launchArgs": _U,
         "deeplink": _U,
+        "prestart": _U,
     },
     # The locale is the app's own per-app language (`cmd locale`, BE-0478).
     "android-emulator": _ANDROID_ROW,
@@ -145,6 +151,7 @@ _ROWS: dict[Route, dict[str, SettingSupport]] = {
         "launchEnv": _U,
         "launchArgs": _U,
         "deeplink": _U,
+        "prestart": _U,
     },
 }
 
@@ -259,6 +266,7 @@ def settings_in_effect(
         "launchArgs": (native and bool(eff.launch_args))
         or (launch("args") and bool(pre.launch_args)),
         "deeplink": launch("deeplink") and pre.deeplink is not None,
+        "prestart": bool(eff.prestart),
     }
     return [key for key in SETTING_KEYS if asked.get(key)]
 

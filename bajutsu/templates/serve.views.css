@@ -1600,6 +1600,9 @@ main.is-entering,.insightpanel.is-entering,.tile-root.is-entering,.tile-root.is-
 .evcenter{min-width:0}
 
 .evbody{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+/* The report and a collection's page share the middle pane; the display above outranks the UA's
+   [hidden]{display:none}, so without this the hidden one keeps half the height. */
+.evbody[hidden]{display:none}
 
 .evbody>.empty{margin:auto}
 
@@ -1613,6 +1616,8 @@ main.is-entering,.insightpanel.is-entering,.tile-root.is-entering,.tile-root.is-
 .evact-head{font-weight:700;font-size:var(--fs-xs);color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 
 .evact-btns{display:flex;flex-direction:column;gap:var(--sp-2)}
+/* The tiler wraps a box of buttons, which turns this column into clipped side-by-side columns. */
+.tile-leaf .evact-btns{flex-wrap:nowrap}
 
 .evact-btns>a{text-align:center;text-decoration:none}
 
@@ -1682,6 +1687,11 @@ div:is([class*=head],.planhd),header:is([class*=head],.planhd),.evlib .hhead{ali
 .colmismatch{border:1px solid var(--ng);border-radius:var(--radius-md);padding:var(--sp-3);display:flex;flex-direction:column;gap:var(--sp-2)}
 .colhash{font-size:var(--fs-xs);color:var(--mut)}
 .colnote{display:flex;flex-direction:column;gap:var(--sp-2)}
+/* The tiler gives a field `flex-basis:9rem` to claim the width of a row, and in this column that basis
+   is a height. Doubled ancestors outrank the tiler's rule. */
+.tile-root .tile-leaf .colnote :is(input,select,textarea,button){flex:none}
+/* `.bj-input` fixes a one-line height, which would override the note's `rows`. */
+.colnote textarea{height:auto}
 .colmembers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sp-1)}
 .colmembers li{display:flex;align-items:center;gap:var(--sp-2)}
 .colmove{margin-left:auto;display:flex;gap:var(--sp-1)}

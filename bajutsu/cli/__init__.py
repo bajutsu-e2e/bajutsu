@@ -29,6 +29,7 @@ from bajutsu.cli import commands
 from bajutsu.cli.dotenv import load_dotenv
 from bajutsu.common import diagnostics
 from bajutsu.common.capability import capabilities
+from bajutsu.common.native_windows import use_utf8_output
 
 # Every feature's CLI module name, each exposing a `register(app)` — `serve.cli` and `analysis.cli`
 # are themselves thin aggregators over several sibling files (BE-0257 follow-on: feature
@@ -113,6 +114,8 @@ def _group_by_claude_use(app: typer.Typer) -> None:
 @cache
 def _build_app() -> typer.Typer:
     """Assemble the Typer app once, memoized. See the module docstring for why this is lazy."""
+    # Here rather than in `bootstrap`: `--help` prints and exits before any callback runs.
+    use_utf8_output()
     app = typer.Typer(add_completion=False, help="自然言語駆動の E2E テストツール")
     app.callback()(_bootstrap)
     _register_commands(app)

@@ -44,6 +44,7 @@ from ._functions import (
     start_logcat_app_trace,
     start_screenrecord,
     start_video,
+    stop_together,
 )
 from ._functions import _await_screenrecord_first_bytes as _await_screenrecord_first_bytes
 from ._functions import _await_screenrecord_growing as _await_screenrecord_growing
@@ -111,5 +112,6 @@ __all__ = [
     "start_screenrecord",
     "start_video",
     "start_webcam",
+    "stop_together",
     "webcam_cmd",
 ]

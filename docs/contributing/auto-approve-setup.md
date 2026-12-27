@@ -12,7 +12,7 @@ A pull request moves through three parts:
 
 The required checks decide whether a change is good. Weak checks make this setup unsafe. A person still handles these cases:
 
-- a pull request that the rule does not cover, such as a `docs` change
+- a pull request that the rule does not cover, such as a `ci` or `docs` change
 - a change to a path that `CODEOWNERS` assigns to a team
 - a pull request that carries the opt-out label
 - an open review thread or a check that did not pass
@@ -67,9 +67,7 @@ gh api "orgs/$ORG/installations" \
 
 Expected output: `{"contents":"write","metadata":"read","pull_requests":"write"}`.
 
-A permission you change later needs one more step. An owner accepts it on the organization's installation page.
-
-With the Contents permission, a leaked key can push to a branch that no rule protects. Step 2 guards the key.
+A permission you change later needs one more step. An owner accepts it on the organization's installation page. With the Contents permission, a leaked key can push to a branch that no rule protects. Step 2 guards the key.
 
 ### 2. Store the key in an environment for `main` alone
 
@@ -189,7 +187,8 @@ Copy [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) to the same 
 | Value | Change it to |
 |---|---|
 | `APPROVER_SLUG` | Your App's slug, without `[bot]` |
-| The title pattern in `test("^…")` | Your own rule. Drop the optional `BE` number prefix, which is specific to Bajutsu |
+| The title pattern in `test("^…")` | Your own rule. Bajutsu approves the types `feat`, `fix`, `chore`, `refactor`, `test`, and `perf`, and leaves `ci` and `docs` to a person. Drop the optional `BE` number prefix, which is specific to Bajutsu |
+| The `accept-coverage-drop` condition in the `unmet` list | Remove it, unless your gate has a coverage ratchet with the same label. Bajutsu's gate passes a lowered floor only under that label, so a person must approve it |
 | `.base.ref == "main"`, in two places, and `?ref=main` | Your default branch, if it has another name |
 | `NOTE_MARKER` | A marker with your project's name. The App finds its own comment by it |
 | `who="a steering-committee"`, and `.github/CODEOWNERS` in the `contents` read | The team that owns your `CODEOWNERS` paths, and where that file lives: `.github/`, the root, or `docs/` |

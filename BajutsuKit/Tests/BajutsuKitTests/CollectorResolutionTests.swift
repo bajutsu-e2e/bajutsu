@@ -60,7 +60,7 @@ internal final class CollectorResolutionTests: XCTestCase {
         // The first rounds find nothing (the Local Network prompt still holds every connection);
         // a later round finds the second candidate, and the held reports follow it there.
         let posts: CollectorResolutionTests.Posts = .init()
-        let resolution: CollectorResolution = .init { payload, url in posts.add(payload, url) }
+        let resolution: CollectorResolution = .init { payload, url, _ in posts.add(payload, url) }
         let rounds: CollectorResolutionTests.Rounds = .init()
         let settled: XCTestExpectation = self.expectation(description: "settled")
         let probe: BajutsuNet.CollectorProbe = { url, _, done in
@@ -77,18 +77,54 @@ internal final class CollectorResolutionTests: XCTestCase {
             onSettled: onSettled
         )
         XCTAssertTrue(resolution.isExpected)
-        resolution.send(["n": "a"], path: nil)
-        resolution.send(["n": "b"], path: "transitions")
+        resolution.send(["n": "a"], stream: .exchange)
+        resolution.send(["n": "b"], stream: .transition)
         self.wait(for: [settled], timeout: 5)
         XCTAssertEqual(posts.all.map(\.0), ["a", "b"])
         XCTAssertEqual(posts.all.map(\.1), [self.second, self.second.appendingPathComponent("transitions")])
-        resolution.send(["n": "c"], path: nil)  // once known, a report goes straight out
+        resolution.send(["n": "c"], stream: .exchange)  // once known, a report goes straight out
         XCTAssertEqual(posts.all.last?.0, "c")
+    }
+
+    internal func testAReportSentWhileTheBufferFlushesStaysBehindIt() {
+        let posts: CollectorResolutionTests.Posts = .init()
+        let late: XCTestExpectation = self.expectation(description: "late report sent")
+        let settled: XCTestExpectation = self.expectation(description: "settled")
+        var resolution: CollectorResolution?
+        resolution = CollectorResolution { payload, url, _ in
+            if payload["n"] as? String == "a" {
+                DispatchQueue.global().async {
+                    resolution?.send(["n": "c"], stream: .exchange)
+                    late.fulfill()
+                }
+                // Gives the late `send` the chance to overtake, were the flush to let it.
+                Thread.sleep(forTimeInterval: 0.1)
+            }
+            posts.add(payload, url)
+        }
+        // Holds the search until both reports are buffered, so neither can go out directly.
+        let buffered: DispatchSemaphore = .init(value: 0)
+        let probe: BajutsuNet.CollectorProbe = { url, _, done in
+            if url == self.second {
+                buffered.wait()
+            }
+            done(url == self.second)
+        }
+        resolution?.search(
+            [self.first, self.second],
+            credential: nil,
+            policy: .init(deadline: 5, retry: 0.01, probe: probe)
+        ) { _ in settled.fulfill() }
+        resolution?.send(["n": "a"], stream: .exchange)
+        resolution?.send(["n": "b"], stream: .exchange)
+        buffered.signal()
+        self.wait(for: [settled, late], timeout: 5)
+        XCTAssertEqual(posts.all.map(\.0), ["a", "b", "c"])
     }
 
     internal func testASearchThatNeverAnswersDropsWhatItHeld() {
         let posts: CollectorResolutionTests.Posts = .init()
-        let resolution: CollectorResolution = .init { payload, url in posts.add(payload, url) }
+        let resolution: CollectorResolution = .init { payload, url, _ in posts.add(payload, url) }
         let settled: XCTestExpectation = self.expectation(description: "gave up")
         let probe: BajutsuNet.CollectorProbe = { _, _, done in done(false) }
         let onSettled: (URL?) -> Void = { url in
@@ -101,15 +137,91 @@ internal final class CollectorResolutionTests: XCTestCase {
             policy: .init(deadline: 0.05, retry: 0.01, probe: probe),
             onSettled: onSettled
         )
-        resolution.send(["n": "a"], path: nil)
+        resolution.send(["n": "a"], stream: .exchange)
         self.wait(for: [settled], timeout: 5)
         XCTAssertFalse(resolution.isExpected)
-        resolution.send(["n": "b"], path: nil)
+        resolution.send(["n": "b"], stream: .exchange)
         XCTAssertTrue(posts.all.isEmpty)
     }
 
+    internal func testALaterFailedSearchKeepsTheCollectorAlreadyFound() {
+        let posts: CollectorResolutionTests.Posts = .init()
+        let resolution: CollectorResolution = .init { payload, url, _ in posts.add(payload, url) }
+        let settled: XCTestExpectation = self.expectation(description: "settled")
+        resolution.search(
+            [self.first],
+            credential: nil,
+            policy: .init(deadline: 5, retry: 0.01) { _, _, done in done(true) }
+        ) { _ in settled.fulfill() }
+        self.wait(for: [settled], timeout: 5)
+        let repeated: XCTestExpectation = self.expectation(description: "second search")
+        repeated.isInverted = true
+        resolution.search(
+            [self.first],
+            credential: nil,
+            policy: .init(deadline: 0.05, retry: 0.01) { _, _, done in done(false) }
+        ) { _ in repeated.fulfill() }
+        self.wait(for: [repeated], timeout: 0.5)
+        XCTAssertEqual(resolution.url, self.first)
+        resolution.send(["n": "a"], stream: .exchange)
+        XCTAssertEqual(posts.all.map(\.1), [self.first])
+    }
+
+    internal func testASecondSearchDuringTheFirstDoesNotDiscardWhatItHolds() {
+        let posts: CollectorResolutionTests.Posts = .init()
+        let resolution: CollectorResolution = .init { payload, url, _ in posts.add(payload, url) }
+        let answer: DispatchSemaphore = .init(value: 0)
+        let settled: XCTestExpectation = self.expectation(description: "settled")
+        let probe: BajutsuNet.CollectorProbe = { _, _, done in
+            answer.wait()
+            done(true)
+        }
+        resolution.search(
+            [self.first],
+            credential: nil,
+            policy: .init(deadline: 5, retry: 0.01, probe: probe)
+        ) { _ in settled.fulfill() }
+        resolution.send(["n": "a"], stream: .exchange)
+        let repeated: XCTestExpectation = self.expectation(description: "second search")
+        repeated.isInverted = true
+        resolution.search(
+            [self.first],
+            credential: nil,
+            policy: .init(deadline: 0.05, retry: 0.01) { _, _, done in done(false) }
+        ) { _ in repeated.fulfill() }
+        self.wait(for: [repeated], timeout: 0.5)
+        answer.signal()
+        self.wait(for: [settled], timeout: 5)
+        XCTAssertEqual(posts.all.map(\.0), ["a"])
+    }
+
+    internal func testASearchAfterAnEarlierOneGaveUpRunsAgain() {
+        let posts: CollectorResolutionTests.Posts = .init()
+        let resolution: CollectorResolution = .init { payload, url, _ in posts.add(payload, url) }
+        let gaveUp: XCTestExpectation = self.expectation(description: "gave up")
+        resolution.search(
+            [self.first],
+            credential: nil,
+            policy: .init(deadline: 0.05, retry: 0.01) { _, _, done in done(false) }
+        ) { url in
+            XCTAssertNil(url)
+            gaveUp.fulfill()
+        }
+        self.wait(for: [gaveUp], timeout: 5)
+        let settled: XCTestExpectation = self.expectation(description: "settled")
+        resolution.search(
+            [self.first],
+            credential: nil,
+            policy: .init(deadline: 5, retry: 0.01) { _, _, done in done(true) }
+        ) { _ in settled.fulfill() }
+        self.wait(for: [settled], timeout: 5)
+        XCTAssertEqual(resolution.url, self.first)
+        resolution.send(["n": "a"], stream: .exchange)
+        XCTAssertEqual(posts.all.map(\.1), [self.first])
+    }
+
     internal func testAFullBufferCountsWhatItCouldNotHold() {
-        let resolution: CollectorResolution = .init(capacity: 1) { _, _ in
+        let resolution: CollectorResolution = .init(capacity: 1) { _, _, _ in
             // Nothing is ever posted: the search does not settle within this test.
         }
         let probe: BajutsuNet.CollectorProbe = { _, _, _ in
@@ -124,16 +236,16 @@ internal final class CollectorResolutionTests: XCTestCase {
             policy: .init(deadline: 5, retry: 0.5, probe: probe),
             onSettled: onSettled
         )
-        resolution.send(["n": "a"], path: nil)
-        resolution.send(["n": "b"], path: nil)
+        resolution.send(["n": "a"], stream: .exchange)
+        resolution.send(["n": "b"], stream: .exchange)
         XCTAssertEqual(resolution.dropped, 1)
     }
 
     internal func testTheSimulatorsOneURLIsSettledWithoutASearch() {
         let posts: CollectorResolutionTests.Posts = .init()
-        let resolution: CollectorResolution = .init { payload, url in posts.add(payload, url) }
+        let resolution: CollectorResolution = .init { payload, url, _ in posts.add(payload, url) }
         resolution.settle(self.first)
-        resolution.send(["n": "a"], path: nil)
+        resolution.send(["n": "a"], stream: .exchange)
         XCTAssertEqual(posts.all.map(\.1), [self.first])
     }
 

@@ -22,6 +22,8 @@
       it.
   - tap:
       label: Two
+      traits:
+      - button
     from: 'The Controls section is visible with One/Two/Three buttons and ''Segment:
       one''; tapping Two selects it.'
   - wait:

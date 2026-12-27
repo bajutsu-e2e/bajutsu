@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 import pytest
 
-from bajutsu.cli.handoff import PromptHandoff, StreamHandoff, make_handoff
+from bajutsu.cli.handoff import PromptHandoff, StreamHandoff, _read_line_bounded, make_handoff
 from bajutsu.common.handoff import (
     REQUEST_LINE_PREFIX,
     HandoffRequest,
@@ -186,5 +186,43 @@ def test_prompt_handoff_times_out_to_a_cancel(monkeypatch: pytest.MonkeyPatch) -
             .request(HandoffRequest(reason="x"))
             .cancelled
         )
+    finally:
+        os.close(write_fd)  # type: ignore[arg-type]
+
+
+@pytest.fixture
+def select_takes_no_stdin(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Native Windows: `select` takes only sockets, so any call on stdin raises."""
+
+    def refuse(*_args: object) -> None:
+        raise OSError("not a socket")
+
+    monkeypatch.setattr("bajutsu.cli.handoff._functions.is_native_windows", lambda: True)
+    monkeypatch.setattr("bajutsu.cli.handoff._functions.select.select", refuse)
+
+
+@pytest.mark.parametrize(("typed", "line"), [(b"999111\n", "999111\n"), (b"", None)])
+def test_a_line_or_an_eof_is_read_on_native_windows(
+    select_takes_no_stdin: None, monkeypatch: pytest.MonkeyPatch, typed: bytes, line: str | None
+) -> None:
+    _pipe_stdin(monkeypatch, typed)
+    assert _read_line_bounded(2.0) == line
+
+
+def test_a_closed_stdin_is_no_responder_on_native_windows(
+    select_takes_no_stdin: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stdin = io.StringIO()
+    stdin.close()
+    monkeypatch.setattr(sys, "stdin", stdin)
+    assert _read_line_bounded(2.0) is None
+
+
+def test_a_silent_responder_times_out_on_native_windows(
+    select_takes_no_stdin: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_fd = _pipe_stdin(monkeypatch, b"", close_write=False)
+    try:
+        assert _read_line_bounded(0.1) is None
     finally:
         os.close(write_fd)  # type: ignore[arg-type]

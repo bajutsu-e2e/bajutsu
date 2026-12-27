@@ -314,6 +314,16 @@ class TargetConfig(_Model):
         return self
 
     @model_validator(mode="after")
+    def _prestart_needs_ios(self) -> TargetConfig:
+        # Android and web already start their video before launch, so the key would promise nothing.
+        if self.platform != "ios" and self.evidence.prestart:
+            raise ValueError(
+                f"evidence.prestart needs an iOS target; platform {self.platform!r} decides for "
+                "itself when its captures start (BE-0586)"
+            )
+        return self
+
+    @model_validator(mode="after")
     def _any_kind_names_no_runner(self) -> TargetConfig:
         # Under `any` the free devices pick the kind, so one prebuilt runner would pass or break by
         # chance (BE-0518). A list names every kind it runs, so it keeps accepting the key.

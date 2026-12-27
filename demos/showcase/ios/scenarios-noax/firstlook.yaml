@@ -4,6 +4,8 @@
 # `labelMatches: Favorite` + `traits: [button]`: the button's title differs across toolkits (SwiftUI's
 # SF-symbol Label "Favorite" vs UIKit's " Favorite"/" Favorited"), and the trait filter keeps the tap
 # off the static "Favorited" mirror text. Run over XCUITest (`--backend ios`).
+# A SwiftUI row reports its name twice, as the row button and as the text inside it, so the step that
+# taps the row takes `index: 0`. `traits: [button]` would not do: the UIKit row is not a button.
 - name: open a horse and favorite it
   preconditions:
     subject:
@@ -11,7 +13,7 @@
         env: { SHOWCASE_UITEST: "1" }
   steps:
     - wait: { for: { label: "Horse 1" }, timeout: 10 }
-    - tap: { label: "Horse 1" }
+    - tap: { label: "Horse 1", index: 0 }
     - wait: { for: { labelMatches: "Favorite", traits: [button] }, timeout: 5 }
     - assert:
         - exists: { label: "Not favorited" }

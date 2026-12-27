@@ -121,7 +121,8 @@ Each step names its target. Evidence lands in one folder per target. See
 ## Try it
 
 Install [git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/) first. This runs the
-web demo through Playwright on any OS.
+web demo through Playwright on macOS and Linux. On Windows, follow
+[Getting started on Windows](docs/start/windows.md).
 
 ```bash
 git clone https://github.com/bajutsu-e2e/bajutsu && cd bajutsu
@@ -149,6 +150,7 @@ The second command replays the recorded file with no model involved.
 | I want to... | Start here |
 |---|---|
 | Use the tool | [docs/start/quickstart.md](docs/start/quickstart.md) |
+| Use the tool on Windows | [docs/start/windows.md](docs/start/windows.md) |
 | Author scenarios with AI | [docs/guides/ai-authoring.md](docs/guides/ai-authoring.md) |
 | Understand the rules behind a verdict | [docs/concepts.md](docs/concepts.md) |
 | Understand the internals | [docs/internals/architecture.md](docs/internals/architecture.md) |

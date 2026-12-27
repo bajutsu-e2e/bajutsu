@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any, cast, get_protocol_members
 
@@ -33,6 +34,12 @@ class ResolvingReads:
     # selector-resolution read could not find — the failures an alert covering the screen explains,
     # and so the ones the narrowed retry may follow (Unit 5).
     refused: bool = False
+    # The read made ahead of the body, which `start_body` keeps: a give-up is recorded once per
+    # showing, so dropping it would lose the blocked-screen note (BE-0588).
+    pre_act: base.ResolvingRead | None = None
+    # Called once with the next read's result, before the caller can act on it: the step's
+    # `before.png` is proven by that read (BE-0588).
+    on_next_read: Callable[[base.ResolvingRead], None] | None = None
 
     def read(
         self, mode: base.ResolveMode, *, force_check: bool = False, keep: bool = True
@@ -43,6 +50,9 @@ class ResolvingReads:
             self._unseen.append(result)
         if result.drained.tapped:
             self.answered = True
+        if self.on_next_read is not None:
+            notify, self.on_next_read = self.on_next_read, None
+            notify(result)
         return result
 
     def take(self) -> list[base.ResolvingRead]:
@@ -65,6 +75,8 @@ class ResolvingReads:
         named, as the gate does: that alert is gone, and naming it would mislead.
         """
         body = self.take()
+        if self.pre_act is not None:
+            body = [self.pre_act, *body]
         if recovery.springboard_checked:
             body = [
                 replace(

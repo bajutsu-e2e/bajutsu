@@ -164,6 +164,7 @@ class _Child:
         self.killed.set()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_a_signal_becomes_one_cancel_and_the_handlers_come_back() -> None:
     before = signal.getsignal(signal.SIGTERM)
     child = _Child()
@@ -177,6 +178,7 @@ def test_a_signal_becomes_one_cancel_and_the_handlers_come_back() -> None:
     assert signal.getsignal(signal.SIGTERM) == before
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_a_second_ctrl_c_kills_the_child_at_once() -> None:
     child = _Child()
     with one_shot.cancel_on_signals(child) as signalled:
@@ -188,6 +190,7 @@ def test_a_second_ctrl_c_kills_the_child_at_once() -> None:
     assert child.calls == ["cancel", "kill"]
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_a_continue_reaches_the_childs_group() -> None:
     sent: list[tuple[int, int]] = []
 
@@ -403,6 +406,7 @@ def _cancel_one_shot_on(tmp_path: Path, send: Any) -> tuple[int, _CancellablePro
     return code, proc
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_a_signal_cancels_a_one_shot_run_gracefully(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -651,6 +655,7 @@ def piped_stdin(monkeypatch: pytest.MonkeyPatch) -> Any:
         writer.close()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals: Windows ends the process")
 def test_the_step_prompt_ends_on_a_cancel(piped_stdin: Any) -> None:
     with pytest.raises(EOFError):
         run_cli._read_step_line("step> ", lambda: True)
@@ -995,17 +1000,6 @@ def test_on_windows_the_public_run_calls_the_body_in_process(
     run_cli.run(None, target_name="demo")  # type: ignore[arg-type]
     monkeypatch.undo()
     assert seen == [{"target_name": "demo"}]
-
-
-def test_on_windows_worker_once_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from bajutsu.serve.cli import worker as worker_cli
-
-    spec = _spec_file(tmp_path, {"cmd": ["never-run"]})
-    monkeypatch.setattr(os, "name", "nt")
-    with pytest.raises(typer.BadParameter) as caught:
-        worker_cli._run_once(spec, None)
-    monkeypatch.undo()
-    assert "POSIX" in str(caught.value)
 
 
 def test_on_windows_the_step_prompt_reads_without_select(monkeypatch: pytest.MonkeyPatch) -> None:

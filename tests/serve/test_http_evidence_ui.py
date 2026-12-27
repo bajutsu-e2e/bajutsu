@@ -258,3 +258,27 @@ def test_a_viewer_sees_no_collection_write_control(tmp_path: Path) -> None:
     assert 'class="bj-btn bj-btn-ghost editor-only" id="ev-col-new"' in index
     assert "if(canEdit){" in evidence  # the pane's Add buttons are drawn for an editor alone
     assert "if(!canEdit)return" in collections  # the Add menu refuses to open for a viewer
+
+
+def test_holds_and_protections_are_wired_into_every_run_list(tmp_path: Path) -> None:
+    """BE-0594: the lock badges and the role-gated controls; the server enforces the roles itself."""
+    core, evidence, panels, collections = _fetch_many(
+        tmp_path,
+        "/serve.core.mjs",
+        "/serve.evidence.mjs",
+        "/serve.panels.mjs",
+        "/serve.collections.mjs",
+    )
+    assert "canRelease=c.canRelease===true;" in core
+    for badge, module in (
+        ("evidence.held", evidence),
+        ("trash.held", panels),
+        ("collections.protected", collections),
+        ("collections.held", collections),
+    ):
+        assert f"'{badge}'" in module
+    assert "canRelease&&r.hold?btn(" in evidence  # Release is the admin's alone
+    assert "canRelease&&r.hold" in panels
+    assert "disabled:isHeld(r)" in panels  # no "Delete forever" on a held run
+    assert "canRelease&&v.protection" in collections
+    assert "Release the protection first" in collections  # Remove member and Delete turn off

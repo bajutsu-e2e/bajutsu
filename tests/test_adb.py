@@ -3103,8 +3103,8 @@ def test_the_record_never_carries_the_device_identity_tuple() -> None:
 
 
 def test_long_press_carries_its_duration_to_the_device() -> None:
-    # The device has no press-and-hold either, so it needs the hold length to pace its own zero-length
-    # swipe. Sent in milliseconds, the unit the resident server counts steps in.
+    # The device has no press-and-hold either, so it needs the hold length: the resident server
+    # presses, holds for it, then lifts. Sent in milliseconds, the unit that server reads it in.
     act, seen = _recording_act([True])
     run, calls = _capturing_run([FIXTURE])
     driver = AdbDriver("U", run=run, act=act)

@@ -15,60 +15,8 @@ regressed rather than the rendered result.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
-import bajutsu
-
-_TEMPLATES = Path(bajutsu.__file__).parent / "templates"
-# BE-0560 unit 5 split serve.css into layers; read the concatenated layer set in served order
-# so the checks below keep covering every rule the shell serves.
-_SERVE_CSS = "".join(
-    (_TEMPLATES / name).read_text(encoding="utf-8")
-    for name in ("serve.base.css", "serve.components.css", "serve.views.css")
-)
-# Comments quote declarations verbatim (including this fix's own rationale), so strip them before
-# matching or a quoted `flex:0 0 auto` would read as a live rule.
-_NO_COMMENTS = re.sub(r"/\*.*?\*/", "", _SERVE_CSS, flags=re.DOTALL)
-
-
-def _without_media_blocks(css: str) -> str:
-    """`css` with every `@media` block removed, so only the unconditional rules remain.
-
-    The narrow tier overrides some of these selectors for its single-column stack, where the tiler
-    is skipped and the page itself scrolls. Only the desktop rules describe the clipped-tile-leaf
-    layout this module is about, so a narrow-tier override must not be mistaken for one of them.
-    """
-    out: list[str] = []
-    i = 0
-    while True:
-        opening = re.search(r"@media[^{]*\{", css[i:])
-        if not opening:
-            out.append(css[i:])
-            return "".join(out)
-        out.append(css[i : i + opening.start()])
-        depth = 0
-        j = i + opening.end() - 1
-        while j < len(css):
-            if css[j] == "{":
-                depth += 1
-            elif css[j] == "}":
-                depth -= 1
-                if depth == 0:
-                    break
-            j += 1
-        i = j + 1
-
-
-_DESKTOP_RULES = _without_media_blocks(_NO_COMMENTS)
-
-
-def _declarations(selector: str) -> str:
-    """The declaration body of the one unconditional rule with this exact selector."""
-    pattern = re.escape(selector).replace(r">", r"\s*>\s*")
-    matches: list[str] = re.findall(rf"(?:^|[}}\n]){pattern}\s*{{([^}}]*)}}", _DESKTOP_RULES)
-    assert matches, f"serve.css has no unconditional rule for `{selector}`"
-    assert len(matches) == 1, f"serve.css declares `{selector}` {len(matches)} times; expected one"
-    return matches[0]
+from _shared import stylesheet_declarations as _declarations
 
 
 def test_author_controls_card_may_shrink() -> None:

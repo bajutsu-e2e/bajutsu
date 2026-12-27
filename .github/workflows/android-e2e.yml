@@ -515,6 +515,11 @@ jobs:
       - name: Run the resident server's unit tests
         run: make -C BajutsuAndroidUIAutomatorServer unit-test
 
+      # BajutsuNet's tests, a plain JVM run too. In this job because it exists once and has no shard
+      # condition to fall out of step with.
+      - name: Test the BajutsuAndroid network interceptor
+        run: scripts/gradle_retry_429.sh demos/showcase/android/gradlew -p BajutsuAndroid/jvm-test test
+
       - name: Cache AVD
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         id: avd-cache

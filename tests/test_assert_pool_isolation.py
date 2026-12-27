@@ -331,15 +331,16 @@ def test_main_fails_when_the_manifest_holds_no_scenarios(
     assert "holds no scenario results" in capsys.readouterr().out
 
 
-def test_main_exempts_the_video_staging_directory(tmp_path: Path) -> None:
-    # `bajutsu/common/runner/pool.py` reserves `_video_tmp` at the run dir's top level on a platform that
-    # starts recording before the app launches (Android, web), and leaves the directory behind once
-    # the recording has moved into the scenario's own dir. It belongs to no worker, so reading it as
+@pytest.mark.parametrize("staging", ["_video_tmp", "_prestart_tmp"])
+def test_main_exempts_the_capture_staging_directory(tmp_path: Path, staging: str) -> None:
+    # `bajutsu/common/runner/pool.py` reserves a staging dir at the run dir's top level for a capture
+    # that starts before the app launches, and leaves it behind once the file has moved into the
+    # scenario's own dir. It belongs to no worker, so reading it as
     # an orphan would fail an isolation check the run actually passed.
     scenarios = _isolated_run()
     for sid in _dirs(scenarios):
         (tmp_path / sid).mkdir()
-    (tmp_path / "_video_tmp").mkdir()
+    (tmp_path / staging).mkdir()
     (tmp_path / "manifest.json").write_text(
         json.dumps({"schemaVersion": 8, "scenarios": scenarios})
     )

@@ -302,6 +302,8 @@ def _default_runner(
             input=prompt,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             cwd=cwd,
             env=_child_env(),
             timeout=timeout,

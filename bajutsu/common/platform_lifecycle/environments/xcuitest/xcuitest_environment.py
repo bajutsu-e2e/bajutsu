@@ -29,13 +29,18 @@ from bajutsu.common.drivers.xcuitest.touch_monitor import TouchMonitor, stream_c
 from bajutsu.common.drivers.xcuitest.touch_monitor_error import TouchMonitorError
 from bajutsu.common.drivers.xcuitest.xcuitest_route_missing_error import XcuitestRouteMissingError
 from bajutsu.common.drivers.zorder import ZOrderResponder, ZOrderSource
+from bajutsu.common.evidence import intervals
 from bajutsu.common.orchestrator import DeviceControl, RelaunchFn
 from bajutsu.common.orchestrator.waits.orientation_settle import ORIENTATION_SETTLE_TIMEOUT_S
 from bajutsu.common.platform_lifecycle import readiness
 from bajutsu.common.platform_lifecycle.device_control import device_control
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import _products_digest
 from bajutsu.common.platform_lifecycle.environments.ios import _DeviceEnvironment
-from bajutsu.common.platform_lifecycle.posture_strategy import select_posture_strategy
+from bajutsu.common.platform_lifecycle.posture_strategy import (
+    PostureStrategy,
+    select_posture_strategy,
+)
+from bajutsu.common.platform_lifecycle.prestart import Prestart, abandon_captures, start_captures
 from bajutsu.common.platform_lifecycle.protocols import CollectorHost, ProvisionProfile
 from bajutsu.common.scenario import Relaunch, Scenario
 from bajutsu.crawl import Reset
@@ -249,6 +254,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # incremented on each warm resume, and capped by `_max_warm_reuses()` so the runner is
         # respawned cold before it accumulates enough app.launch() cycles to crash mid-scenario.
         self._warm_reuses = 0
+        # Whether a step since the runner's last reset could have turned the device (a `setOrientation`
+        # or a `setPosture`), so a warm resume resets only after a scenario that may have rotated it.
+        self._orientation_dirty = False
         # The app the runner launches, remembered on the Simulator path so a discard can terminate it
         # (`_terminate_app_under_test`). None until the first spawn, and on a real device, where
         # simctl does not apply.
@@ -327,6 +335,25 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # never this environment's to terminate in either case, so every discard keeps it.
         self._attach = False
         self._attach_outcome: Literal["attached", "launched"] | None = None
+        # Captures to start ahead of the next warm launch (BE-0586), and the ones running for the
+        # sink to adopt.
+        self._prestart_request: Prestart | None = None
+        self._prestarted: list[intervals.Interval] = []
+
+    def request_prestart(self, request: Prestart) -> None:
+        """Start *request*'s captures before the app launches, on the next warm `start` (BE-0586).
+
+        A cold spawn launches the app inside the `xcodebuild` test runner, whose boot shows nothing
+        worth recording, so it keeps the on-demand start.
+        """
+        self._prestart_request = request
+
+    def prestarted_intervals(self) -> list[intervals.Interval]:
+        return list(self._prestarted)
+
+    def _abandon_prestart(self) -> None:
+        captures, self._prestarted = self._prestarted, []
+        abandon_captures(captures)
 
     def request_attach(self) -> None:
         """Make the next `start` attach to the target app's running process (BE-0455).
@@ -355,7 +382,13 @@ class XcuitestEnvironment(_DeviceEnvironment):
     ) -> base.Driver:
         # The route's settings table decides what this launch may apply (BE-0467): an unsupported
         # setting the target does not ignore raises, and an ignored one is dropped before any branch.
-        pre, permissions = enforce_settings(self._actuator, eff, pre, permissions, self._udid)
+        try:
+            pre, permissions = enforce_settings(self._actuator, eff, pre, permissions, self._udid)
+        except BaseException:
+            # The request belongs to the start it was made for; `_start` is what normally clears it.
+            self._prestart_request = None
+            raise
+        self._abandon_prestart()
         stale = self._group
         try:
             driver = self._start(
@@ -368,6 +401,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             if self._is_real_device and not self._attach:
                 self._reset_device_location(driver)
         except BaseException:
+            self._abandon_prestart()
             # No driver comes back, so no teardown will close the lease's `nativeZ` bridge, which
             # `_start` opens before any precondition can refuse the lease.
             self._close_zorder_forwarder()
@@ -412,6 +446,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # before the rung and has no simctl to mint a device through anyway.
         replace_device = self._replacement_requested
         self._replacement_requested = False
+        # Cleared here too, so no cold or attach start leaves it for a later lease.
+        prestart, self._prestart_request = self._prestart_request, None
         self._lead_erases = pre.erase
 
         if self._attach:
@@ -485,7 +521,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             and self._warm_reuses < _max_warm_reuses()
             and (driver := self._healthy_resident_driver()) is not None
         ):
-            return self._resume_warm(eff, pre, extra_env, permissions, driver)
+            return self._resume_warm(eff, pre, extra_env, permissions, driver, prestart)
         self._discard_runner()  # drop any dead / lingering / reuse-spent runner before a fresh spawn
         return self._spawn_cold(eff, pre, device_type, extra_env, permissions)
 
@@ -666,6 +702,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # Only the Simulator runner is kept warm; a real-device runner is torn down per lease.
         self._reusable = device_type != "device"
         self._warm_reuses = 0  # a fresh XCTest session: the app.launch()-cycle count starts over
+        self._orientation_dirty = False  # the runner reset the device itself before launching
         self._spawned_tap_synthesis = _tap_synthesis_of(ios.xcuitest)
         self._spawned_scroll_velocity = _scroll_velocity_of(ios.xcuitest)
         return spawned.driver
@@ -1201,6 +1238,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         extra_env: Mapping[str, str] | None,
         permissions: Mapping[str, str] | None,
         driver: base.Driver,
+        prestart: Prestart | None = None,
     ) -> base.Driver:
         """Reuse the live runner: re-prep the device and relaunch the app, skipping the spawn (BE-0291).
 
@@ -1211,7 +1249,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
         scenario does not erase, so the per-scenario device reset (`reinstall` / permissions) still runs
         before the app launches and a reused runner never weakens the isolation a cold lease gives
         (Unit 2). `driver` is the channel the health probe already built on the runner's port, returned
-        as-is; the app-readiness wait is launch_driver's, the same as the cold path.
+        as-is; the app-readiness wait is launch_driver's, the same as the cold path. *prestart*'s
+        captures spawn once the old app has ended, so they hold this scenario's own launch and
+        neither the reinstall nor the previous app's teardown (BE-0586).
         """
         ios = require_ios(eff)
         # The lease's own app, as `_spawn_cold` records it: a device group's next lease can own a
@@ -1219,13 +1259,20 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # group's runner target with the wrong app (BE-0447).
         self._bundle_id = ios.bundle_id
         self._app_path = ios.app_path
-        self._prepare_simulator(eff, pre, permissions, cold=False)
+        uninstalled = self._prepare_simulator(eff, pre, permissions, cold=False)
         launch_env, launch_args = self._launch_params(eff, pre, extra_env)
         e = simctl.Env(self._udid, run=self._run)
         try:
-            e.terminate(ios.bundle_id)
-            if _can_rotate(eff):
+            # An uninstall already killed the app, so a terminate here has nothing to stop;
+            # `launch` passes --terminate-running-process for anything that relaunched it since
+            # (#3092). A `clean` target with no `subject.path` never uninstalls, so it still needs it.
+            if not uninstalled:
+                e.terminate(ios.bundle_id)
+            if _can_rotate(eff) and self._orientation_dirty:
                 self._reset_orientation(driver)
+                self._orientation_dirty = False
+            if prestart is not None:
+                self._prestarted = start_captures(self._udid, prestart, self._run)
             # The cross-lease warm-reuse launch (BE-0291), and the fourth site this marker is stamped
             # at. Without it the marker would stay frozen at the original cold launch, so a scenario
             # resuming warm on this device would sweep back far enough to match an *earlier*
@@ -1236,7 +1283,11 @@ class XcuitestEnvironment(_DeviceEnvironment):
             if pre.deeplink is not None:
                 e.openurl(pre.deeplink)
         except subprocess.CalledProcessError as exc:
+            self._abandon_prestart()
             raise simctl.device_error(exc) from exc
+        except BaseException:
+            self._abandon_prestart()
+            raise
         self._warm_reuses += (
             1  # one more app.launch() cycle on this runner (toward the reuse budget)
         )
@@ -1249,8 +1300,10 @@ class XcuitestEnvironment(_DeviceEnvironment):
         permissions: Mapping[str, str] | None,
         *,
         cold: bool,
-    ) -> None:
+    ) -> bool:
         """The simctl device prep shared by the cold spawn and the warm resume.
+
+        Returns whether it uninstalled the app, which also stops it.
 
         `cold` runs the full device reset (erase → boot); a warm resume skips it — the Simulator is
         already booted under the live runner, and `erase` would shut it down (so a warm resume never
@@ -1259,6 +1312,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         """
         ios = require_ios(eff)
         e = simctl.Env(self._udid, run=self._run)
+        uninstalled = False
         try:
             if cold:
                 self._reset_simulator(e, eff, pre)
@@ -1271,6 +1325,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
                     )
                 if clean_reinstall:
                     e.uninstall(ios.bundle_id)
+                    uninstalled = True
                     # The uninstall above always requires a fresh install right after it, whatever
                     # was tracked before — nothing survives to compare against.
                     self._installed_app_digest = None
@@ -1285,6 +1340,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
                     self._installed_app_digest = digest
             if clean_reinstall and self._provision.app_preinstalled:
                 self._reinstall_provisioned(e, ios.bundle_id)
+                uninstalled = True
             if clean_reinstall:
                 # Neither `uninstall` nor `install` touches TCC.db — verified on-device, only
                 # `erase` above does — so `clean` must reset permissions itself, the same way
@@ -1308,6 +1364,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             e.clear_location()
         except subprocess.CalledProcessError as exc:
             raise simctl.device_error(exc) from exc
+        return uninstalled
 
     def _reset_simulator(self, e: simctl.Env, eff: Effective, pre: ResolvedPreconditions) -> None:
         """The cold half of `_prepare_simulator`: erase, boot, and pin the locale.
@@ -1864,7 +1921,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             self._run,
             foreground=lambda: self._foreground(eff),
             set_location=self._set_location,
-            set_posture=posture.set,
+            set_posture=lambda angle: self._set_posture(posture, angle),
             get_posture=posture.get,
             posture_strategy=posture.name,
             posture_settle_timeout_s=eff.posture.settle_timeout_s,
@@ -1872,8 +1929,15 @@ class XcuitestEnvironment(_DeviceEnvironment):
             get_orientation=self._get_orientation,
         )
 
+    def _set_posture(self, posture: PostureStrategy, angle: float) -> None:
+        """Pose the hinge, and remember that a foldable's posture can turn the device."""
+        # Marked first: a pose that fails midway may still have moved the device.
+        self._orientation_dirty = True
+        posture.set(angle)
+
     def _set_orientation(self, orientation: str) -> None:
         """`setOrientation` through the lease's runner (BE-0585)."""
+        self._orientation_dirty = True
         _orientation_driver(self._lease_driver).set_orientation(orientation)
         # The device turned for every group member, and each member's driver caches its own size.
         self._forget_member_viewports()
@@ -2393,6 +2457,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # retry loop has even given up and asked for it (BE-0421). The discard that would otherwise
         # notice runs at that next bring-up, which is already too late.
         self._capture_crash_if_observed()
+        # A lease that ended before its scenario started never adopted them.
+        self._abandon_prestart()
         # Nothing to clear on the healthy path: the pool takes the snapshot off this environment right
         # after this returns (`take_crash_snapshot`), so a lease never inherits a previous one's.
         # Keep the warm runner alive for the next lease on this device; terminate only the app, the
@@ -2401,6 +2467,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         super().teardown(driver, eff)
 
     def teardown(self, driver: base.Driver, eff: Effective) -> None:
+        self._abandon_prestart()
         if self._attach:
             # The base teardown terminates the app, which an attach session must never do (BE-0455).
             self.release_runner()

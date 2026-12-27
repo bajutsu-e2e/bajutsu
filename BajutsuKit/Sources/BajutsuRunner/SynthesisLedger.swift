@@ -89,10 +89,10 @@ public final class SynthesisLedger: @unchecked Sendable {
         self.lock.lock()
         self.openWindows.append(id)
         self.lock.unlock()
-        self.sink("bajutsu.synthesis begin \(id)")
+        self.timed("ledger_log", actuation) { self.sink("bajutsu.synthesis begin \(id)") }
         let value: T
         do {
-            value = try touch()
+            value = try self.timed("synthesis", actuation, touch)
         } catch {
             // A Swift throw unwinds past the end marker too, and no `caught` boundary sees it.
             self.lock.lock()
@@ -101,13 +101,26 @@ public final class SynthesisLedger: @unchecked Sendable {
             self.sink("bajutsu.synthesis abort \(id)")
             throw error
         }
-        self.sink("bajutsu.synthesis end \(id)")
-        self.sink("bajutsu.synthesis fence \(id)")
+        self.timed("ledger_log", actuation) {
+            self.sink("bajutsu.synthesis end \(id)")
+            self.sink("bajutsu.synthesis fence \(id)")
+        }
         self.lock.lock()
         self.openWindows.removeAll { $0 == id }
         if actuation { self.lastActuation = id }
         self.lock.unlock()
         return (value, id)
+    }
+
+    /// Runs *work* as the phase *name* of the request's own tap (BE-0590).
+    ///
+    /// The interruption monitor's press fires inside a touch already being timed, so it is not
+    /// counted twice.
+    private func timed<T>(_ name: String, _ actuation: Bool, _ work: () throws -> T) rethrows -> T {
+        guard actuation else {
+            return try work()
+        }
+        return try PhaseLog.shared.measure(name, work)
     }
 
     /// Runs *work* and returns the id of the last actuation it synthesized, nil when it synthesized

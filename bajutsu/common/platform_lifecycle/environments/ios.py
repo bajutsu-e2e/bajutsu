@@ -18,6 +18,7 @@ from bajutsu.common.evidence.network import Collector
 from bajutsu.common.orchestrator import DeviceControl, RelaunchFn
 from bajutsu.common.platform_lifecycle import readiness
 from bajutsu.common.platform_lifecycle.device_control import device_control
+from bajutsu.common.platform_lifecycle.prestart import Prestart
 from bajutsu.common.platform_lifecycle.protocols import CollectorHost
 from bajutsu.common.platform_lifecycle.relaunchers import device_relauncher
 from bajutsu.common.platform_lifecycle.webview_source import WebViewSource, http_bridge_source
@@ -47,6 +48,9 @@ class _DeviceEnvironment:
 
     def resolve_device(self, udid: str) -> str:
         return simctl.resolve_udid(udid, self._run)
+
+    def request_prestart(self, request: Prestart) -> None:
+        """Ignored: only the XCUITest Simulator's warm path prestarts on request (BE-0586)."""
 
     def prestarted_intervals(self) -> list[intervals.Interval]:
         """Interval captures begun during `start()`, before the app launched, for the sink to adopt.

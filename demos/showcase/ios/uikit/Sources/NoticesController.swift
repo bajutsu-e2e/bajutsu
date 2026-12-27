@@ -3,13 +3,26 @@ import UIKit
 /// Tab: Notices (SPEC §5.5). A plain vertical list of 50 static notices — intentionally longer
 /// than one screen, so the bottom rows start off-screen and reaching `notice.row.50` is the
 /// canonical scroll-to-element target. Tapping a row pushes Notice Detail.
-final class NoticesController: UITableViewController {
+///
+/// A collection view, not a table view: a table lists every row in the accessibility tree,
+/// off-screen ones included, so the scenarios' off-screen assertions could never hold (SPEC §5.5).
+final class NoticesController: UICollectionViewController {
     private let model: AppModel
     private var notices: [Notice] { model.notices }
 
+    private let rowRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, Notice> {
+        cell, _, notice in
+        var content = cell.defaultContentConfiguration()
+        content.text = notice.title
+        cell.contentConfiguration = content
+        cell.accessories = [.disclosureIndicator()]
+        cell.accessibilityID("notice.row.\(notice.id)")  // data-derived, unique per row
+    }
+
     init(model: AppModel) {
         self.model = model
-        super.init(style: .insetGrouped)
+        let list = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
+        super.init(collectionViewLayout: UICollectionViewCompositionalLayout.list(using: list))
     }
 
     @available(*, unavailable)
@@ -18,24 +31,25 @@ final class NoticesController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Notices"
+        // Only on-screen rows belong in the tree (SPEC §5.5); prefetching would build cells past
+        // the viewport, leaving what the tree holds to UIKit's heuristic.
+        collectionView.isPrefetchingEnabled = false
     }
 
-    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+    override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
         notices.count
     }
 
-    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
-        let notice = notices[indexPath.row]
-        cell.textLabel?.text = notice.title
-        cell.accessoryType = .disclosureIndicator
-        cell.accessibilityID("notice.row.\(notice.id)")  // data-derived, unique per row
-        return cell
+    override func collectionView(
+        _ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath
+    ) -> UICollectionViewCell {
+        collectionView.dequeueConfiguredReusableCell(
+            using: rowRegistration, for: indexPath, item: notices[indexPath.item])
     }
 
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        tableView.deselectRow(at: indexPath, animated: !model.animationsDisabled)
-        let notice = notices[indexPath.row]
+    override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: !model.animationsDisabled)
+        let notice = notices[indexPath.item]
         navigationController?.pushViewController(
             NoticeDetailController(notice: notice), animated: !model.animationsDisabled)
     }

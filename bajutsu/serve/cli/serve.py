@@ -11,6 +11,7 @@ import typer
 import yaml
 
 from bajutsu.common import _yaml
+from bajutsu.common.native_windows import unsupported_on_windows
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 
 # The notice a passed `--backend` prints (BE-0449). It names what replaced the flag, so an operator
@@ -185,6 +186,10 @@ def serve(
     (`make serve` starts one beside the server). The FastAPI transport is used whenever the
     artifacts stay on this machine.
     """
+    if (why := unsupported_on_windows("`bajutsu serve`")) is not None:
+        typer.echo(why, err=True)
+        raise typer.Exit(2)
+
     from bajutsu.serve import (
         SERVE_BACKENDS,
         MissingServerExtra,

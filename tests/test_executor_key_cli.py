@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import stat
 from pathlib import Path
 
@@ -97,16 +98,46 @@ def test_force_over_a_loose_file_makes_it_owner_only(tmp_path: Path) -> None:
     assert stat.S_IMODE(seed_file.stat().st_mode) == 0o600
 
 
-def test_force_does_not_write_the_seed_through_a_symlink(tmp_path: Path) -> None:
+@pytest.mark.skipif(not hasattr(os, "O_NOFOLLOW"), reason="the host has no O_NOFOLLOW")
+def test_force_refuses_a_symlink_planted_after_the_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     target = tmp_path / "target.txt"
     target.write_text("keep")
     link = tmp_path / "seed.key"
     link.symlink_to(target)
+    # A link planted after the check is one the check never saw, so only the open can refuse it.
+    monkeypatch.setattr(Path, "is_symlink", lambda self: False)
 
     result = CliRunner().invoke(app, ["executor-key", "new", "-o", str(link), "--force"])
 
     assert result.exit_code == 2
+    assert "cannot write" in result.output
     assert target.read_text() == "keep"
+
+
+@pytest.mark.parametrize("flags", [[], ["--force"]])
+@pytest.mark.parametrize("target_exists", [False, True])
+def test_new_refuses_a_symlink_on_a_host_without_o_nofollow(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flags: list[str], target_exists: bool
+) -> None:
+    # Native Windows has no O_NOFOLLOW, so the refusal cannot depend on the open call.
+    monkeypatch.delattr("os.O_NOFOLLOW", raising=False)
+    target = tmp_path / "target.txt"
+    if target_exists:
+        target.write_text("keep")
+    link = tmp_path / "seed.key"
+    link.symlink_to(target)
+
+    result = CliRunner().invoke(app, ["executor-key", "new", "-o", str(link), *flags])
+
+    assert result.exit_code == 2
+    assert "symlink" in result.output
+    assert link.is_symlink()
+    if target_exists:
+        assert target.read_text() == "keep"
+    else:
+        assert not target.exists()
 
 
 def test_token_refuses_a_file_that_is_not_text(tmp_path: Path) -> None:

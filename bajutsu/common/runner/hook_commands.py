@@ -58,6 +58,7 @@ from bajutsu.common.config.effective.hook_phases import HookPhases
 from bajutsu.common.config.schema.hook_command import HookCommand, invalid_hook_name
 from bajutsu.common.config.schema.hooks import COMMAND_LISTS
 from bajutsu.common.evidence.sink import RunArtifactWriter
+from bajutsu.common.native_windows import unsupported_on_windows
 from bajutsu.common.run_meta.artifact_perms import make_run_dir
 from bajutsu.common.runner.hook_scratch import SCRATCH_ENV, SCRATCH_PREFIX, remove_scratch
 from bajutsu.common.runner.sandbox import (
@@ -1431,6 +1432,8 @@ def hook_refusal(
     """
     for target, phase in phases.items():
         for list_name, index, entry in phase.entries():
+            if (why := unsupported_on_windows("a hook command")) is not None:
+                return f"{prefix}{HOOK_FIELD}.{list_name}[{entry.qualified_name or index}]: {why}"
             kind: CommandKind = "named" if entry.use is not None else "command"
             judge = gate.for_entry(component_of(entry))
             action = judge.policy.action(kind)

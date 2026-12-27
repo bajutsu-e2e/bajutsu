@@ -36,6 +36,9 @@ extension HTTPServer {
         var header: String = "HTTP/1.1 \(response.statusCode) \(statusText)\r\n"
         header += "Content-Type: \(response.contentType)\r\n"
         header += "Content-Length: \(response.body.count)\r\n"
+        for (name, value) in response.headers.sorted(by: { $0.key < $1.key }) {
+            header += "\(name): \(value)\r\n"
+        }
         header += "Connection: \(keepAlive ? "keep-alive" : "close")\r\n"
         header += "\r\n"
 

@@ -19,9 +19,9 @@ if TYPE_CHECKING:
 
 _LOG = logging.getLogger(__name__)
 
-# Seconds between two sweeps of expired rows by one store. A sweep scans the table, so it is paced
-# rather than paid on every sign-in; a row outliving its expiry by this long costs nothing, since
-# the reads already refuse it.
+# Seconds between two sweeps of expired rows by one store. A sweep still costs a query and a
+# delete, so it is paced rather than paid on every sign-in; a row outliving its expiry by this
+# long costs nothing, since the reads already refuse it.
 _SWEEP_INTERVAL = 60
 
 # Rows one sweep deletes at most. A table grown before the sweep existed, or under a burst, is

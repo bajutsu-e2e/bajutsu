@@ -27,11 +27,19 @@ extension XcuitestElementProvider {
         // portrait bitmap, keeping a corner of the UI on a black canvas (BE-0585). The window's
         // shape decides, since a half turn can leave the app in landscape. A foldable's open display
         // held in portrait is wide too, and the screen capture saves it upright as well.
-        self.cachedAppFrame = nil  // an app that rotates itself moves the window with no `/orientation` call
-        guard self.app.state == .runningForeground, self.appFrame.width <= self.appFrame.height else {
-            return Self.uprightPNG(XCUIScreen.main.screenshot())
+        // An app that rotates itself moves the window with no `/orientation` call, and a capture can
+        // land mid-turn, so this read is neither served from the cache nor left in it. Read once, so
+        // the width and height cannot come from either side of a turn.
+        let log: PhaseLog = .shared
+        self.frameCache.invalidate()
+        let inFront: Bool = log.measure("app_state") { self.app.state == .runningForeground }
+        let frame: CGRect = inFront ? log.measure("frame") { self.appFrame } : .zero
+        self.frameCache.invalidate()
+        let fromApp: Bool = frame != .zero && frame.width <= frame.height
+        let shot: XCUIScreenshot = log.measure("grab") {
+            fromApp ? self.app.screenshot() : XCUIScreen.main.screenshot()
         }
-        return Self.uprightPNG(self.app.screenshot())
+        return log.measure("encode") { Self.uprightPNG(shot) }
     }
 
     internal func renderGrid(cellPoints: Int) -> RenderGridCapture? {

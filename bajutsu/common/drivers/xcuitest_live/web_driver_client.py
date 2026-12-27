@@ -33,7 +33,12 @@ class WebDriverClient:
         if not isinstance(data, Mapping) or "value" not in data:
             raise WebDriverError(f"{method} {path}: malformed reply (status={status}): {data!r}")
         if status >= 400:
-            raise WebDriverError(f"{method} {path} failed (status={status}): {data['value']!r}")
+            value = data["value"]
+            code = value.get("error") if isinstance(value, Mapping) else None
+            raise WebDriverError(
+                f"{method} {path} failed (status={status}): {value!r}",
+                w3c_error=code if isinstance(code, str) else None,
+            )
         return data["value"]
 
     def _session_path(self, suffix: str) -> str:

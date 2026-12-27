@@ -9,6 +9,7 @@ import Foundation
 internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
     private static let handledKey: String = "BajutsuHandled"
     private static let drainChunkSize: Int = 4_096
+    internal private(set) static var installed: Bool = false
 
     private var inner: URLSession?
     private var innerTask: URLSessionDataTask?
@@ -32,14 +33,8 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
         guard let url = request.url else {
             return false
         }
-        // Never intercept the loopback (the collector + any local stub server). Matched on the whole
-        // URL, not on `host` alone: a URL whose authority did not survive being forwarded parses with
-        // a nil host, and a guard that reads only `host` waves it through — which is exactly how the
-        // collector's own POSTs came to be intercepted and re-reported in an amplifying loop. The
-        // string test costs nothing and holds whether or not the URL parsed the way it should have.
-        let text: String = url.absoluteString
-        for loopback in ["127.0.0.1", "localhost", "[::1]"]
-        where url.host == loopback || text.contains("/\(loopback):") || text.contains("/\(loopback)/") {
+        // Never intercept the loopback (the collector + any local stub server).
+        if isLoopback(url) {
             return false
         }
         // A real device reports to the collector on a host address, not the loopback, so the
@@ -52,6 +47,27 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
             return false
         }
         return (url.scheme == "http" || url.scheme == "https")
+    }
+
+    // Reads the authority alone: a loopback name in a remote URL's path or query says nothing about
+    // where the request goes. `host` is not enough by itself, since a URL whose authority did not
+    // survive being forwarded (`http:/127.0.0.1:1`) parses with a nil host, and waving that through
+    // is how the collector's own POSTs came to be intercepted and re-reported in an amplifying loop.
+    private static func isLoopback(_ url: URL) -> Bool {
+        // `URL.host` drops the brackets of an IPv6 literal; in a URL with no authority they sit in the
+        // path, where newer Foundation versions percent-encode them. Compared lowercased, since host
+        // names are case-insensitive.
+        let loopbacks: [String] = BajutsuNet.loopbackHosts + ["[::1]", "%5b::1%5d"]
+        if let host: String = url.host {
+            return loopbacks.contains(host.lowercased())
+        }
+        let authority: String = url.absoluteString
+            .drop { $0 != ":" }
+            .dropFirst()
+            .drop { $0 == "/" }
+            .prefix { !"/?#".contains($0) }
+            .lowercased()
+        return loopbacks.contains { authority == $0 || authority.hasPrefix("\($0):") }
     }
 
     override internal static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -108,6 +124,10 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
     /// Apps that build their own `URLSessionConfiguration` need our protocol prepended to
     /// `protocolClasses`; swizzle the getter to do that automatically.
     internal static func installIntoDefaultConfigurations() {
+        // A second exchange would swap the original getter back.
+        guard !installed else {
+            return
+        }
         let cls: AnyClass = URLSessionConfiguration.self
         guard
             let original = class_getInstanceMethod(cls, #selector(getter: URLSessionConfiguration.protocolClasses)),
@@ -115,6 +135,7 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
         else {
             return
         }
+        installed = true
         method_exchangeImplementations(original, replacement)
     }
 
@@ -158,9 +179,8 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
             guard let self else {
                 return
             }
-            self.client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            self.client?.urlProtocol(self, didLoad: rule.body)
-            self.client?.urlProtocolDidFinishLoading(self)
+            // Reported before the app hears of it: a request the app makes on this completion must
+            // reach the collector after this one.
             BajutsuNet.report(
                 CompletedExchange(
                     request: self.request,
@@ -172,6 +192,9 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
                     mocked: true
                 )
             )
+            self.client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            self.client?.urlProtocol(self, didLoad: rule.body)
+            self.client?.urlProtocolDidFinishLoading(self)
         }
         if rule.delaySeconds > 0 {
             DispatchQueue.global().asyncAfter(deadline: .now() + rule.delaySeconds, execute: deliver)
@@ -212,11 +235,7 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
             self.inner?.finishTasksAndInvalidate()
             return
         }
-        if let error {
-            self.client?.urlProtocol(self, didFailWithError: error)
-        } else {
-            self.client?.urlProtocolDidFinishLoading(self)
-        }
+        // Reported before the app hears of it, as in `serveStub`.
         BajutsuNet.report(
             CompletedExchange(
                 request: self.request,
@@ -228,6 +247,11 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
                 mocked: false
             )
         )
+        if let error {
+            self.client?.urlProtocol(self, didFailWithError: error)
+        } else {
+            self.client?.urlProtocolDidFinishLoading(self)
+        }
         self.inner?.finishTasksAndInvalidate()
     }
 

@@ -19,6 +19,9 @@ rules:
       - ci-capacity-rerun.yml
       # Checks out the default branch, not the PR head, and gates on the commenter's permission.
       - claude-review.yml
+      # Checks out the default branch only; the script reads comment text from the API, and
+      # nothing from the pull request runs (see its header).
+      - cla.yml
 
   excessive-permissions:
     ignore:

@@ -666,9 +666,8 @@ def type_text(
     """Ask the resident server to enter `text` into the field that holds input focus.
 
     The text crosses in the request body, base64-encoded, because a query string is what a proxy or a
-    log would keep and a typed value may be a secret. Encoding also leaves the server's character
-    reader counting bytes one-for-one against `Content-Length`. `since` is the device-clock mark the
-    server's read of the field must postdate, because it builds the new value from that read.
+    log would keep and a typed value may be a secret. `since` is the device-clock mark the server's
+    read of the field must postdate, because it builds the new value from that read.
 
     Raises:
         AdbActUnsupported: the server predates `/type`, so a rebuilt server is the only remedy.

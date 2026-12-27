@@ -209,7 +209,9 @@ internal final class FakeElementProvider: ElementProviding {
         self.notificationBanner
     }
 
-    internal func screenshot() -> Data? { self.screenshotData }
+    internal func screenshot() -> Data? {
+        PhaseLog.shared.measure("grab") { self.screenshotData }
+    }
 
     internal func renderGrid(cellPoints: Int) -> RenderGridCapture? {
         self.renderGridCalls.append(cellPoints)

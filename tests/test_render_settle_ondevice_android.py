@@ -8,6 +8,8 @@ from collections.abc import Iterator
 import pytest
 import render_settle_ondevice_cases as cases
 
+from bajutsu.common.backend_cli import adb
+
 pytestmark = [pytest.mark.ondevice]
 
 _serial = os.environ.get("BAJUTSU_CONFORMANCE_SERIAL")
@@ -16,7 +18,9 @@ if not _serial:
         "needs BAJUTSU_CONFORMANCE_SERIAL (a booted emulator, showcase and resident server built)",
         allow_module_level=True,
     )
-SERIAL: str = _serial
+# `booted` (the Makefile's default) names whichever emulator is ready, so resolve it to a concrete
+# serial the way the conformance module does; the environment layer takes a literal serial.
+SERIAL: str = adb.resolve_serial(_serial)
 
 
 @pytest.fixture

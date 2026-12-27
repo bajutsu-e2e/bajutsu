@@ -20,12 +20,14 @@ from .mailbox import Mailbox
 from .notify_endpoint import _NOTIFY_EVENTS as _NOTIFY_EVENTS
 from .notify_endpoint import NotifyEndpoint
 from .paths import Paths
+from .platform._shared import DEFAULT_BUILD_TIMEOUT_SECONDS
 from .pricing_entry import PricingEntry
 from .services import Services
 from .target_config import TargetConfig
 from .xcuitest_config import XcuitestConfig
 
 __all__ = [
+    "DEFAULT_BUILD_TIMEOUT_SECONDS",
     "AiSettings",
     "Config",
     "Defaults",

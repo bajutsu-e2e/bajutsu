@@ -93,6 +93,7 @@ bajutsu run --target showcase-swiftui --scenario demos/showcase/scenarios/modals
 | [`WEBUI.md`](WEBUI.md) | the Web UI tour — drive a Simulator from the browser, collect every evidence type |
 | [`ios/swiftui/`](ios/swiftui), [`ios/uikit/`](ios/uikit) | the two iOS codebases (xcodegen `project.yml`, two targets each) |
 | [`ios/scenarios-noax/`](ios/scenarios-noax) | the `-noax` twin of `scenarios/` — the same flows by visible label + on-screen mirror text, run over XCUITest (`--backend ios`), which reaches them by label (a coordinate backend could not) |
+| [`ios/scenarios-reset/`](ios/scenarios-reset) | seed-then-check pairs for the iOS app reset between scenarios ([BE-0592](../../roadmaps/BE-0592-ios-cheap-app-reset/BE-0592-ios-cheap-app-reset.md)), run in file order on one Simulator; `make ios-reset-probe` checks the state the app cannot show |
 | [`android/`](android/) | the four Android twins (Compose × Views, [BE-0007](../../roadmaps/BE-0007-android-backend/BE-0007-android-backend.md) preparation) |
 | [`showcase.config.yaml`](showcase.config.yaml) | the eight iOS + Android `targets.<name>` entries |
 | [`scenarios/`](scenarios) | shared id-based `run` scenarios (drive every a11y app, iOS and Android alike) |

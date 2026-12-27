@@ -75,6 +75,8 @@ def build_archive(
             for name, data in _run_files(blob)
             if _wanted(run, name, run in whole, dirs.get(run, set()))
         )
-    files.append((f"{slug}/collection.json", json.dumps(view, indent=2).encode("utf-8")))
+    # A protection is serve's lifecycle state, not evidence, so no export carries it (BE-0594).
+    exported = {k: v for k, v in view.items() if k != "protection"}
+    files.append((f"{slug}/collection.json", json.dumps(exported, indent=2).encode("utf-8")))
     files.append((f"{slug}/index.html", _index(view, held).encode("utf-8")))
     return zip_tree(files)

@@ -15,7 +15,9 @@ from ..xcuitest_config import (
 )
 from ._shared import (
     ANY_KIND,
+    DEFAULT_BUILD_TIMEOUT_SECONDS,
     AppCommon,
+    BuildTimeout,
     RangeField,
     Reinstall,
     RunsOnGroup,
@@ -45,6 +47,11 @@ class IosApp(AppCommon):
     id: str = Field(min_length=1, description="Bundle identifier of the app under test.")
     path: str | None = Field(default=None, description="Path of the built app bundle.")
     build: str | None = Field(default=None, description="Command that builds the app.")
+    build_timeout: BuildTimeout = Field(
+        default=DEFAULT_BUILD_TIMEOUT_SECONDS,
+        alias="buildTimeout",
+        description="Seconds `build` may take before it is killed.",
+    )
     # The app's source repository, whose commit the run's provenance records (BE-0506).
     source_root: str | None = Field(
         default=None,
