@@ -125,7 +125,12 @@ _SCHEMA_KEYS: frozenset[str] = _RESERVED | {key for key, _ in _CONTEXT_KEYS}
 
 
 def escape_line_breaks(text: str) -> str:
-    """*text* on one line, so a request-derived value cannot forge a log record of its own."""
+    """*text* on one line, for a request-derived value a call site puts in a log message.
+
+    Both formatters already keep a record to one line; the call sites are what CodeQL's
+    log-injection query can see. Apply it to the value, never to a whole message: a multi-line
+    secret escaped before the redactor runs no longer matches it.
+    """
     return text.replace("\r", "\\r").replace("\n", "\\n")
 
 
@@ -223,7 +228,7 @@ def log_event(
     """
     if event not in EVENTS:
         raise ValueError(f"unknown operational event {event!r}; add it to oplog.EVENTS first")
-    logger.log(level, escape_line_breaks(msg), extra={"event": event, **fields})
+    logger.log(level, msg, extra={"event": event, **fields})
 
 
 def bind_request(request_id: str) -> None:
