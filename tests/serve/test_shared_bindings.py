@@ -18,6 +18,7 @@ import pytest
 from _shared import _get, _serve
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
+from sqlalchemy.orm import Session
 
 from bajutsu import serve as srv
 from bajutsu.serve import operations as ops
@@ -30,7 +31,7 @@ from bajutsu.serve.provider_store import (
 )
 from bajutsu.serve.server.app import make_app
 from bajutsu.serve.server.db import SqlRepository
-from bajutsu.serve.server.models import Base
+from bajutsu.serve.server.models import Base, ConfigBindingRow
 from bajutsu.serve.server.provider_store import DbProviderSettingsStore
 from bajutsu.serve.server.sessions import SqlSessionStore
 from bajutsu.serve.state import ConfigUnavailable, SharedBindings, StoreBundle, launch_digest
@@ -354,3 +355,32 @@ def test_a_save_the_database_refuses_answers_503_and_changes_nothing(
     for body in ({"provider": "api-key"}, {"provider": "bedrock", "model": "m"}):
         payload, status = ops.set_provider(a, body, None)
         assert status == 503 and "earlier one is still active" in payload["error"]
+
+
+@pytest.mark.parametrize("if_absent", [False, True])
+def test_a_slot_another_replica_inserts_first_is_taken_or_left(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch, if_absent: bool
+) -> None:
+    repo = SqlRepository(engine)
+    commit = Session.commit
+    raced: list[bool] = []
+
+    def _insert_first(session: Session) -> None:
+        if not raced:
+            raced.append(True)
+            with Session(engine) as other:
+                other.add(
+                    ConfigBindingRow(session_id="s", org_id="o", version="theirs", origin="session")
+                )
+                commit(other)
+        commit(session)
+
+    monkeypatch.setattr(Session, "commit", _insert_first)
+
+    version = repo.put_config_binding("s", "o", source=None, origin="session", if_absent=if_absent)
+
+    row = repo.get_config_binding("s", "o")
+    assert row is not None
+    assert (version, row["version"] == "theirs") == (
+        (None, True) if if_absent else (row["version"], False)
+    )
