@@ -25,8 +25,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from xml.parsers.expat import ExpatError
 
+from bajutsu.common.bounded_process import run_bounded
 from bajutsu.common.platform_lifecycle.environments import _bundled_runner
-from bajutsu.common.platform_lifecycle.environments._bounded import run_bounded
 
 from .errors import DeviceRunnerError
 from .signing import SigningConfig, describe_lookup, find_signing_file, load_signing

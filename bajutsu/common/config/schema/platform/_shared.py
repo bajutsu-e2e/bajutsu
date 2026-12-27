@@ -21,6 +21,11 @@ from bajutsu.common.scenario import Exists
 
 from .._model import _Model
 
+# Generous: a cold app build runs for many minutes. It detects a hang, such as a prompt nobody on a
+# headless host can answer, rather than budgeting performance.
+DEFAULT_BUILD_TIMEOUT_SECONDS: Final = 60 * 60
+BuildTimeout = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+
 
 class StartWhen(_Model):
     """`subject.startWhen`: the condition a run waits for before the first step (BE-0452).

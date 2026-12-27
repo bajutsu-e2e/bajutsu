@@ -35,8 +35,9 @@ private const val PREFETCH_FLAGS =
  * The format is the platform dumper's, reproduced from `uiautomator` 2.3.0's
  * `AccessibilityNodeInfoDumper`: the same serializer settings, the same attribute names in the
  * same order, the same set of roots in the same order, the same skipping of invisible children
- * and the same XML-illegal-character replacement. `parse_hierarchy` therefore reads this body
- * unchanged, and the equivalence test compares the elements the host builds from both reads.
+ * and the same XML-illegal-character replacement, widened by [XmlText]. `parse_hierarchy`
+ * therefore reads this body unchanged, and the equivalence test compares the elements the host
+ * builds from both reads.
  *
  * The walk fetches every child through [childOf] and every window root through [rootOf], the
  * two places the prefetch flags are passed on API 33 and later (BE-0537). [windowRoots] also
@@ -115,11 +116,11 @@ private fun writeNode(
     serializer.startTag("", "node")
     if (!nafExcludedClass(node) && !nafCheck(node)) serializer.attribute("", "NAF", true.toString())
     serializer.attribute("", "index", index.toString())
-    serializer.attribute("", "text", xmlSafe(node.text))
-    serializer.attribute("", "resource-id", xmlSafe(node.viewIdResourceName))
-    serializer.attribute("", "class", xmlSafe(node.className))
-    serializer.attribute("", "package", xmlSafe(node.packageName))
-    serializer.attribute("", "content-desc", xmlSafe(node.contentDescription))
+    serializer.attribute("", "text", XmlText.safe(node.text))
+    serializer.attribute("", "resource-id", XmlText.safe(node.viewIdResourceName))
+    serializer.attribute("", "class", XmlText.safe(node.className))
+    serializer.attribute("", "package", XmlText.safe(node.packageName))
+    serializer.attribute("", "content-desc", XmlText.safe(node.contentDescription))
     serializer.attribute("", "checkable", node.isCheckable.toString())
     serializer.attribute("", "checked", node.isChecked.toString())
     serializer.attribute("", "clickable", node.isClickable.toString())
@@ -133,7 +134,7 @@ private fun writeNode(
     serializer.attribute("", "visible-to-user", node.isVisibleToUser.toString())
     serializer.attribute("", "bounds", visibleBounds(node, width, height).toShortString())
     serializer.attribute("", "drawing-order", node.drawingOrder.toString())
-    serializer.attribute("", "hint", xmlSafe(node.hintText))
+    serializer.attribute("", "hint", XmlText.safe(node.hintText))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         serializer.attribute("", "display-id", (node.window?.displayId ?: 0).toString())
     }
@@ -162,26 +163,9 @@ private fun visibleBounds(
     return node.window?.let { onDisplay.clippedTo(boundsOf(it)) } ?: onDisplay
 }
 
-// The dumper's text rule: null is empty, and characters XML 1.0 forbids become a dot.
-private fun xmlSafe(value: CharSequence?): String {
-    if (value == null) return ""
-    val clean = StringBuilder(value.length)
-    for (c in value) {
-        clean.append(if (isXmlIllegal(c)) '.' else c)
-    }
-    return clean.toString()
-}
-
-// The ranges are inclusive, as the 2.3.0 bytecode compares them (`c <= 8` replaces, `c < 1` keeps),
-// not strict as its source comment's W3C ranges would suggest.
-private fun isXmlIllegal(c: Char): Boolean =
-    c.code.let {
-        it in 1..8 || it in 11..12 || it in 14..31 || it in 127..132 || it in 134..159 || it in 64_976..64_991
-    }
-
 // The dumper's classes whose children routinely carry no text, so a missing label is no defect.
 private fun nafExcludedClass(node: AccessibilityNodeInfo): Boolean {
-    val name = xmlSafe(node.className)
+    val name = XmlText.safe(node.className)
     return NAF_EXCLUDED_CLASSES.any { name.endsWith(it) }
 }
 
@@ -191,8 +175,8 @@ private fun nafCheck(node: AccessibilityNodeInfo): Boolean {
     val unlabelled =
         node.isClickable &&
             node.isEnabled &&
-            xmlSafe(node.contentDescription).isEmpty() &&
-            xmlSafe(node.text).isEmpty()
+            XmlText.safe(node.contentDescription).isEmpty() &&
+            XmlText.safe(node.text).isEmpty()
     return !unlabelled || childNafCheck(node)
 }
 
@@ -203,4 +187,4 @@ private fun childNafCheck(node: AccessibilityNodeInfo): Boolean =
     }
 
 private fun isLabelled(node: AccessibilityNodeInfo): Boolean =
-    xmlSafe(node.contentDescription).isNotEmpty() || xmlSafe(node.text).isNotEmpty()
+    XmlText.safe(node.contentDescription).isNotEmpty() || XmlText.safe(node.text).isNotEmpty()

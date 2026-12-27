@@ -1,5 +1,7 @@
 package dev.bajutsu.android.server
 
+import android.util.Log
+
 // The response header POST /act stamps when an accessibility event postdated the injection it
 // just made (BE-0339 Unit 5): the device-clock time of that event. Its *absence* is the answer
 // when none came, which is also what an older server returns — see `publishHeader`. Kept in
@@ -44,6 +46,9 @@ private const val ACT_TREE_BUDGET_MS = 1_500L
  * `nativeZ` target's case: the reply cannot carry that reading, so a tree it seeded would report
  * every position as absent, and building one anyway would spend a settled dump per gesture on a
  * body the host discards.
+ *
+ * A dump that fails also gets the bare `ok`, with the publish header: the gesture has landed, and
+ * the host only loses the read it would have saved.
  */
 internal fun landedAnswer(
     session: Session,
@@ -59,10 +64,17 @@ internal fun landedAnswer(
     // never outrun the body it is stamped on, or a stale tree would certify as caught up.
     val mark = session.readMark.current()
     val budget = WaitBudget("act tree", session.device, ACT_TREE_BUDGET_MS, idleCapMs)
-    val dump = settledDump(session.device, budget, traverse)
+    val dump =
+        BestEffort.orNull({ Log.w(TAG, "the post-gesture dump failed; answering ok", it) }) {
+            settledDump(session.device, budget, traverse)
+        }
     budget.report()
-    val headers = published + (READ_MARK_HEADER to mark.toString()) + dump.headers()
-    return Answer(OK_STATUS, HIERARCHY_CONTENT_TYPE, dump.xml, headers)
+    return if (dump == null) {
+        textAnswer(OK_STATUS, "ok\n", published)
+    } else {
+        val headers = published + (READ_MARK_HEADER to mark.toString()) + dump.headers()
+        Answer(OK_STATUS, HIERARCHY_CONTENT_TYPE, dump.xml, headers)
+    }
 }
 
 // [ACT_PUBLISH_HEADER] naming the event that postdates `injectedAt`, or no header when none came.

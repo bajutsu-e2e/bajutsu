@@ -314,13 +314,13 @@ Run a scenario deterministically.
 | `--ios-tipkit-handling`, `--no-ios-tipkit-handling` | flag |  | dismiss a blocking iOS TipKit tip, or keep it; sets every scenario's `tipKit` interrupts entry, over the scenario's own and the target's (default: off) |
 | `--system-alert-handling`, `--no-system-alert-handling` | flag |  | turn the system-alert guard on or off for every scenario; on, it answers the `systemAlert` interrupts entries of the scenario and the target (default: on; the guard is fully deterministic and makes no model call) |
 | `--alert-poll-interval` | float |  | seconds between the native system-alert presence queries (a scenario's own `systemAlert` entry wins; this wins over the target's) |
-| `--log-predicate` | text | `""` | NSPredicate narrowing the deviceLog stream (e.g. |
+| `--log-predicate` | text | `""` | NSPredicate replacing the default iOS deviceLog filter, which leaves out XCTest's accessibility-query trace; TRUEPREDICATE applies no filter, and --log-level still applies |
 | `--log-subsystem` | text | `""` | os_log subsystem for appTrace (defaults to the app's bundleId) |
 | `--log-level` | `default` or `info` or `debug` |  | `log stream --level` for the iOS deviceLog |
 | `--network`, `--no-network` | flag |  | collect the app's network exchanges (for `request` assertions); iOS needs BajutsuKit in the app, web (Playwright) observes natively. |
 | `--progress`, `--no-progress` | flag | `false` | stream per-scenario/step progress to stderr as the run advances (used by the web UI) |
 | `--score`, `--no-score` | flag | `false` | print the app's entry-screen convention score (doctor's Ready/Partial/Blocked grade) to stderr, computed from this run's own first launch — so CI reads the tell without a separate `doctor` that cold-spawns a second runner. |
-| `--trace-driver` | flag | `false` | write <sid>/driver_trace.json per scenario, recording every Python<->driver call — the driver method invoked, its host-device round trips, and (on Android) which fell back to a subprocess — attributed to the step it happened during. |
+| `--trace-driver` | flag | `false` | write <sid>/driver_trace.json per scenario, recording every Python<->driver call — the driver method invoked, its host-device round trips, and (on Android) which fell back to a subprocess — plus the evidence writes and the iOS runner's own phase timings, attributed to the step it happened during. |
 | `--step` | flag | `false` | debug one scenario: stop before each step at a prompt (next / continue / quit, plus `repl` commands such as tree and tap). |
 | `--break` | text, repeatable |  | stop at this step — its `name`, or its index as a failure reason shows it (`step 3 (tap): …`) — and run freely until then. |
 | `--break-on-fail` | flag | `false` | stop at the prompt when a step fails, while its screen is still up; implies the prompt |

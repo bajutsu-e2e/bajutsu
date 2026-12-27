@@ -44,7 +44,8 @@ internal fun matchingBounds(
     val found = mutableListOf<Rect>()
     forEachNode(xml) { parser, _, decor ->
         val matches =
-            !decor && IDENTITY_FIELDS.map { parser.getAttributeValue(null, it.second) ?: "" } == want
+            !decor &&
+                XmlText.sameText(IDENTITY_FIELDS.map { parser.getAttributeValue(null, it.second) ?: "" }, want)
         if (matches) parseBounds(parser.getAttributeValue(null, "bounds"))?.let(found::add)
     }
     return found

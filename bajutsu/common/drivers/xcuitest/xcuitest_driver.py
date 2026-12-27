@@ -302,8 +302,12 @@ class XcuitestDriver:
                 response: dict[str, Any] | None = None
                 try:
                     reply = _traceable_transport(method, path, body)
+                    detail: dict[str, Any] = {}
                     if method == "POST":
-                        response = {"status": reply.status}
+                        detail["status"] = reply.status
+                    if reply.phases_ms:
+                        detail["phases_ms"] = reply.phases_ms
+                    response = detail or None
                     return reply
                 finally:
                     ctx.record(
@@ -431,7 +435,8 @@ class XcuitestDriver:
         """
         if self._zorder is None or self._entered_apps:
             return
-        positions = self._zorder.positions()
+        with tracing.traced_call("transport", "GET /zorder"):
+            positions = self._zorder.positions()
         if not positions:
             return
         seen: dict[str, int] = {}
@@ -1877,7 +1882,8 @@ class XcuitestDriver:
         if reply.status != _OK or reply.png is None:
             # Fail loudly rather than writing an empty / non-PNG artifact on a runner error.
             raise XcuitestChannelError(f"screenshot failed (status={reply.status})")
-        Path(path).write_bytes(reply.png)
+        with tracing.traced_call("evidence", "write png"):
+            Path(path).write_bytes(reply.png)
 
     def capabilities(self) -> set[str]:
         # Narrowed as `capabilities_for_route("ios-device")` narrows it, so a `scroll` on a real

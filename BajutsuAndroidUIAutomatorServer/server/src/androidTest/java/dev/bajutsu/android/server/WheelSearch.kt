@@ -76,7 +76,7 @@ private class WheelNodeWalk(
         windowBounds: Rect,
     ): Boolean {
         val raw = boundsOf(node)
-        return (raw == bounds || raw.clippedTo(windowBounds) == bounds) && identityOf(node) == want
+        return (raw == bounds || raw.clippedTo(windowBounds) == bounds) && XmlText.sameText(identityOf(node), want)
     }
 
     // A node's four identity fields, in [IDENTITY_FIELDS] order, as the dump would report them.

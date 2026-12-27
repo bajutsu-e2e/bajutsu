@@ -18,6 +18,8 @@ extension XcuitestElementProvider {
     /// agree on value and frame — XCUITest registers an alert's button twice at one place, and that
     /// pair is one control rather than an ambiguity. Matches that disagree on either, and anonymous
     /// elements, have no identity to recover by, so a position-path miss on them is a genuine stale.
+    /// A backing the snapshot itself saw beside a distinct twin never reaches that query: identity
+    /// alone cannot tell the survivor of such a pair from its twin, so that miss is a stale too.
     /// Frame is deliberately excluded from the recorded-against-live identity check (BE-0287), and
     /// value with it, for its own reason — a slider or text field legitimately changes value between
     /// the snapshot and the tap; both decide only between candidates read from one live query.
@@ -36,7 +38,7 @@ extension XcuitestElementProvider {
         {
             return candidate
         }
-        return self.uniquelyIdentifiedElement(matching: backing.recorded, in: root)
+        return self.uniquelyIdentifiedElement(for: backing, in: root)
     }
 
     /// `liveElement(for:)`, keeping the snapshot it verified against so a fast tap reads the frame
@@ -54,7 +56,7 @@ extension XcuitestElementProvider {
         {
             return (candidate, snapshot)
         }
-        guard let found = self.uniquelyIdentifiedElement(matching: backing.recorded, in: root),
+        guard let found = self.uniquelyIdentifiedElement(for: backing, in: root),
             let snapshot = try? found.snapshot()
         else { return nil }
         return (found, snapshot)
@@ -95,10 +97,18 @@ extension XcuitestElementProvider {
     }
 
     /// Resolve one semantic identity without depending on snapshot hierarchy shape.
+    ///
+    /// Refuses an element the snapshot saw with a distinct twin: once either twin is gone the survivor
+    /// still matches by identity, yet nothing here can tell which of the two it is, so the honest
+    /// answer is stale — including for the twin that is in fact the one still on screen.
     private func uniquelyIdentifiedElement(
-        matching recorded: RecordedAttributes,
+        for backing: PositionPathBacking,
         in root: XCUIApplication
     ) -> XCUIElement? {
+        let recorded: RecordedAttributes = backing.recorded
+        guard !backing.hasDistinctTwin else {
+            return nil
+        }
         guard recorded.identifier != nil || recorded.label != nil else {
             return nil
         }

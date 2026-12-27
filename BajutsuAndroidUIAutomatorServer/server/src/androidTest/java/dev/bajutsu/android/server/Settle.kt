@@ -124,12 +124,13 @@ internal fun settledDump(
     traverse: Boolean,
 ): HierarchySettle {
     var seen: Dump? = null
+    val read = TreeRead(traverse)
     val settled =
         settled(
             budget,
             "hierarchy",
             {
-                val xml = dumpHierarchy(device, traverse)
+                val xml = dumpHierarchy(device, read)
                 // A byte-identical dump can only describe the same nodes, so a quiet screen is parsed once.
                 seen?.takeIf { it.xml.contentEquals(xml) } ?: Dump(xml, describe(xml)).also { seen = it }
             },
@@ -234,8 +235,9 @@ internal fun settledActBounds(
 ): List<Rect> {
     var seenXml: ByteArray? = null
     var seenBounds = emptyList<Rect>()
+    val read = TreeRead(traverse)
     return settled(budget, "act bounds", {
-        val xml = dumpHierarchy(device, traverse)
+        val xml = dumpHierarchy(device, read)
         if (seenXml?.contentEquals(xml) != true) {
             seenBounds = matchingBounds(xml, want)
             seenXml = xml
@@ -265,11 +267,37 @@ internal fun clearAccessibilityCache(): Boolean {
     }
 }
 
+/**
+ * Which way one settle reads the tree.
+ *
+ * The platform dumper's filter keeps some characters XML forbids (a lone surrogate from a
+ * truncated emoji, say), which its serializer may reject. The traversal writes the same format
+ * through [XmlText], so it answers that screen instead of the exception dropping the connection.
+ * The fallback is remembered here, so the rest of one settle does not spend its budget on a dump
+ * already known to fail.
+ */
+private class TreeRead(
+    traverse: Boolean,
+) {
+    var traverse = traverse
+        private set
+
+    fun fallBack() {
+        traverse = true
+    }
+}
+
 private fun dumpHierarchy(
     device: UiDevice,
-    traverse: Boolean,
+    read: TreeRead,
 ): ByteArray {
-    val xml = ByteArrayOutputStream()
-    if (traverse) writeTraversedHierarchy(device, xml) else device.dumpWindowHierarchy(xml)
-    return xml.toByteArray()
+    if (!read.traverse) {
+        try {
+            return ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }.toByteArray()
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "the platform dumper could not serialize this screen; traversing instead", e)
+            read.fallBack()
+        }
+    }
+    return ByteArrayOutputStream().also { writeTraversedHierarchy(device, it) }.toByteArray()
 }
