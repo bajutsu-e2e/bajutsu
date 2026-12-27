@@ -211,6 +211,8 @@ and writes `relevant=true|false`.
 
 - The shared run, codegen, and record surface under `bajutsu/` triggers every lane.
   Periphery paths no lane exercises trigger none. A path in neither list triggers all lanes.
+- `bajutsu run` goes through part of `bajutsu/serve/`: the job wrapper, job state, and logging.
+  That part triggers every lane too. The rest of the package triggers the web lane alone.
 - Each lane also triggers on changes to its own files:
   - driver and environment
   - app and scenarios
