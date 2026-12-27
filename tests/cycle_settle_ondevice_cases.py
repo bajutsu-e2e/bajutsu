@@ -1,7 +1,7 @@
 """The on-device cases of BE-0562, shared by the iOS and Android modules.
 
 Each case drives one of the showcase app's repeating screens (SPEC §5.4) with the product's own
-defaults, bar the progress case's quiet window: the four outcomes the item's Motivation lists.
+defaults: the four outcomes the item's Motivation lists.
 """
 
 from __future__ import annotations
@@ -26,11 +26,6 @@ _FLIP_S = 5.0
 # The step by which the pause between two tries at that read grows. Any one pause, added to the
 # read's own duration, can equal the blink period and keep landing in the same phase.
 _RETRY_STEP_S = 0.13
-
-# The progress case's quiet window. A loaded CI emulator can stop drawing for longer than the
-# default half second while the bar is still filling (#3334), which no still-screen rule can tell
-# from a finished one.
-_BAR_QUIET_S = 2.0
 
 
 class CycleScreen:
@@ -71,17 +66,12 @@ class CycleScreen:
                     raise
 
     def render_settled(
-        self,
-        cycle: CycleSettle,
-        *,
-        params: RenderSettle | None = None,
-        timeout: float = 15,
-        mark: ActuationMark | None = None,
+        self, cycle: CycleSettle, *, timeout: float = 15, mark: ActuationMark | None = None
     ) -> tuple[bool, str, WaitTrace]:
         trace = WaitTrace()
         ok, reason = wait_render_settled(
             self.driver,
-            params or RenderSettle(),
+            RenderSettle(),
             timeout,
             RealClock(),
             mark=mark,
@@ -102,6 +92,15 @@ class CycleScreen:
             cycle_settle=cycle,
         )
         return time.monotonic() - begun, trace
+
+    def bar_afterwards(self) -> str:
+        """Where the bar got to after an early return: a paused frame clock or a stopped one (#3334)."""
+        begun = time.monotonic()
+        while True:
+            value = self.element("cycle.progress")["value"]
+            waited = time.monotonic() - begun
+            if value == "1000" or waited > 10:
+                return f"{value} {waited:.1f}s later"
 
     def start_bar(self) -> ActuationMark:
         self.element("cycle.start")
@@ -165,15 +164,17 @@ def check_render_settled_passes_on_a_stepped_pulse(app: CycleScreen) -> None:
 
 def check_neither_wait_returns_before_a_bar_stops_filling(app: CycleScreen) -> None:
     mark = app.start_bar()
-    ok, reason, trace = app.render_settled(
-        CycleSettle(), params=RenderSettle(quietWindow=_BAR_QUIET_S), mark=mark
-    )
+    ok, reason, trace = app.render_settled(CycleSettle(), mark=mark)
     assert ok, reason
     value = app.element("cycle.progress")["value"]
-    assert value == "1000", f"renderSettled returned at {value}: {trace}"
+    assert value == "1000", (
+        f"renderSettled returned at {value}, then {app.bar_afterwards()}: {trace}"
+    )
 
     app.start_bar()
     seconds, trace = app.settled(CycleSettle())
 
     value = app.element("cycle.progress")["value"]
-    assert value == "1000", f"settled returned at {value} after {seconds:.1f}s: {trace}"
+    assert value == "1000", (
+        f"settled returned at {value} after {seconds:.1f}s, then {app.bar_afterwards()}: {trace}"
+    )
