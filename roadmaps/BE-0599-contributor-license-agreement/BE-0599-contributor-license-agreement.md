@@ -120,8 +120,9 @@ requests and authors that predate the check.
   - `github-actions[bot]`
 - **Agent runs.** A commit authored as `Claude` adds no signer. It never removes the pull request
   author, so a forged author name cannot skip a signature.
-  An agent run reaches the default branch through a maintainer's pull request.
-  That maintainer signs for the run's work.
+  An agent run reaches the default branch through a maintainer's pull request, or through one the
+  automation bot opens. In the first case that maintainer signs for the run's work. Unit 5 covers
+  the bot's runs.
 - **Committee members.** The licensor needs no signature. A pull request from a member of
   `@bajutsu-e2e/steering-committee` passes. `GITHUB_TOKEN` cannot read team membership, so the
   script holds the members' handles: `0x0c`, `paihu`, and `hirosassa`. Removing a departing
@@ -149,6 +150,10 @@ requests and authors that predate the check.
   pushed each run and asks that maintainer to sign, unless the committee exemption covers them.
   We ask each remaining author to sign retroactively. When an author declines, we consider
   replacing their contributions.
+- **Runs the automation bot pushed.** No maintainer signs for a run that the bot pushes, because
+  no maintainer opened that pull request. We ask for no signature here. The bot's runs update
+  status fields and prose to match the current state, and a maintainer reviews and merges each
+  one. If the licensor later needs a broader grant over that work, we revert and rewrite it.
 
 ### Glossary
 
@@ -191,11 +196,22 @@ The choice depends on whether the licensor wants them.
 - [x] Unit 3: exemptions for bots and agents
 - [x] Unit 4: contributor documentation
 - [ ] Unit 5: transition for open pull requests and past contributors
+  - The audit found one external author. The committee exemption covers 136 of the 139 pull
+    requests with a `Claude` commit, and the bot exemption covers the other three. Those three need no
+    signature, as Unit 5 states. A person asks the author to sign once the
+    reviewed text has a version.
 
 **Log**
 
 - 2026-12-23: [#3300](https://github.com/bajutsu-e2e/bajutsu/pull/3300) landed units 2 to 4 with a draft of Unit 1. The check is a script, not the
   action. The action reads the commit authors and skips the pull request author.
+- 2026-12-26: The Unit 5 audit of `main` found one external author. Their one commit merged
+  through [#3194](https://github.com/bajutsu-e2e/bajutsu/pull/3194). Every open pull request has
+  an exempt author. Of the 139 pull requests that carry a `Claude`-authored commit, 136 came from
+  a committee member, so the committee exemption covers them. The other three came from the
+  automation bot (#3144, #3200, and #3328), which the bot exemption covers, and `0x0c` merged
+  each one. No maintainer signs for those runs, and we ask for no signature, as Unit 5 states.
+  The request for a retroactive signature waits for the legal review, so nobody signs a draft.
 
 ## References
 
