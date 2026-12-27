@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from bajutsu.common.backends import backend_override
@@ -144,14 +144,16 @@ def no_worker_notice(state: ServeState, job: Job) -> str | None:
     return NO_WORKER_NOTICE if state.repository.lacks_live_worker(job.id) else None
 
 
-def awaiting_human(state: ServeState, job: Job) -> bool:
+def awaiting_human(state: ServeState, job: Job, *, row: Mapping[str, Any] | None = None) -> bool:
     """Whether *job* is paused for a person's handoff answer (BE-0179).
 
     A job in the jobs table runs on a worker, and its row's flag is the one every replica reads
     (BE-0449): the replica that took the worker's request need not be the one a page asks. A job
-    with no row reads the flag on its own `Job`: on a worker, `run_job` sets it there.
+    with no row reads the flag on its own `Job`: on a worker, `run_job` sets it there. A caller
+    that already read the job's row passes it as *row*.
     """
-    row = state.repository.get_job(job.id) if state.repository is not None else None
+    if row is None and state.repository is not None:
+        row = state.repository.get_job(job.id)
     if row is not None:
         return bool(row.get("awaiting_human"))
     with job.lock:
