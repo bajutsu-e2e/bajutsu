@@ -94,7 +94,7 @@ A job over a cap waits as `queued` and logs `quota.held`. The job carries a noti
 
 A run-set skips this queue. The server takes it whole and holds its jobs back at lease time until a slot opens ([`dispatch.py`](../../../bajutsu/serve/operations/dispatch.py)). A non-number or negative value stops the server at startup.
 
-The registry keeps 1000 finished jobs in memory, the last ones registered. It evicts the rest, earliest-registered first, and releases their output and environment. The live endpoints then answer 404 for an evicted job. On the hosted path, the jobs table row stays the durable record.
+The registry keeps 1000 finished jobs in memory, the last ones registered. It evicts the rest, earliest-registered first, and releases their output and environment. The jobs table row stays the durable record. The live endpoints answer an evicted job from that row. They answer the same way on any replica for a job another replica created. A job held at a cap has no row yet, so every other replica answers 404 for it.
 
 ## Trash and holds
 
