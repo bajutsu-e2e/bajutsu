@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0592%22) |
-| 実装 PR | [#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259) |
+| 実装 PR | [#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259), [#3351](https://github.com/bajutsu-e2e/bajutsu/pull/3351) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md), [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md), [BE-0447](../BE-0447-install-app-step/BE-0447-install-app-step.md), [BE-0475](../BE-0475-ios-runner-set-location/BE-0475-ios-runner-set-location.md), [BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics.md), [BE-0473](../BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts.md), [BE-0557](../BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md) |
 <!-- /BE-METADATA -->
@@ -162,7 +162,7 @@ showcase の 1 回の実行は、94 秒のうち 56 秒をシナリオ間で使�
 
 2026-12-21：[#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259) で、単位 1 の前半として、ホスト側のプローブ（`make ios-reset-probe`）を追加しました。状態を仕込んでから確認するシナリオ群（`demos/showcase/ios/scenarios-reset/`）も追加しています。Simulator での調査はまだ実行していないため、単位 1 は未完了で、製品コードは変えていません。showcase アプリは App Group と拡張機能のどちらも宣言していません。プローブは keychain と通知の状態を仕込めません。これらの行には、フィクスチャアプリか手作業の確認が必要です。
 
-2026-12-28：単位 1 の後半を終えました。アプリだけが扱える状態を仕込んで読み戻す `demos/reset-fixture/` を追加し、プローブが使うようにしました。iOS 27.3 の iPhone 17 Pro の Simulator で 6 回測定した結果が、上の表です。キャッシュを流さない場合、アプリのデフォルト値は 5 回、App Group のデフォルト値は 6 回、ワイプの後も残りました。`data` は、通知の例外を明記したオプトインの水準として出荷します。拡張機能のコンテナと模擬位置情報は未測定です。そのため、拡張機能を持つアプリでは `data` を `clean` に切り替えます。シナリオ群は `clean` で合格し、これが比較の基準になります。
+2026-12-28：[#3351](https://github.com/bajutsu-e2e/bajutsu/pull/3351) で単位 1 の後半を終えました。アプリだけが扱える状態を仕込んで読み戻す `demos/reset-fixture/` を追加し、プローブが使うようにしました。iOS 27.3 の iPhone 17 Pro の Simulator で 6 回測定した結果が、上の表です。キャッシュを流さない場合、アプリのデフォルト値は 5 回、App Group のデフォルト値は 6 回、ワイプの後も残りました。`data` は、通知の例外を明記したオプトインの水準として出荷します。拡張機能のコンテナと模擬位置情報は未測定です。そのため、拡張機能を持つアプリでは `data` を `clean` に切り替えます。シナリオ群は `clean` で合格し、これが比較の基準になります。
 
 ## 参考
 

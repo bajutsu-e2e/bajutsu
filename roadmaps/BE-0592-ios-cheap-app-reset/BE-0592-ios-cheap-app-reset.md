@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0592%22) |
-| Implementing PR | [#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259) |
+| Implementing PR | [#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259), [#3351](https://github.com/bajutsu-e2e/bajutsu/pull/3351) |
 | Topic | Platform support |
 | Related | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md), [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md), [BE-0447](../BE-0447-install-app-step/BE-0447-install-app-step.md), [BE-0475](../BE-0475-ios-runner-set-location/BE-0475-ios-runner-set-location.md), [BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics.md), [BE-0473](../BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts.md), [BE-0557](../BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md) |
 <!-- /BE-METADATA -->
@@ -216,7 +216,7 @@ Log:
   unit 1 stays open and no product code has changed. The showcase app declares no app group or
   extension, and the probe cannot seed keychain or notification state, so those rows need a fixture
   app or a manual check.
-- 2026-12-28: Unit 1, part two: `demos/reset-fixture/` seeds and reads the state only an app
+- 2026-12-28: Unit 1, part two ([#3351](https://github.com/bajutsu-e2e/bajutsu/pull/3351)): `demos/reset-fixture/` seeds and reads the state only an app
   can reach, and the probe now uses it. Six rounds on an iPhone 17 Pro Simulator on iOS 27.3
   gave the table above. Without the cache flush, the app's defaults survived the wipe on 5
   rounds and its group defaults on 6. `data` will ship as an opt-in level with the notification
