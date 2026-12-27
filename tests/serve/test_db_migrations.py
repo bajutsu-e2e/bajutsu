@@ -751,3 +751,23 @@ def test_0042_adds_the_job_id_counter(migration_db_url: str) -> None:
         assert "job_id_counter" not in inspect(engine).get_table_names()
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0043_adds_shared_bindings_and_the_provider_language(migration_db_url: str) -> None:
+    """0043 adds `config_bindings` and a language on provider settings; the downgrade drops both."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0043")
+    engine = create_engine(migration_db_url)
+    try:
+        assert "config_bindings" in inspect(engine).get_table_names()
+        assert "language" in {c["name"] for c in inspect(engine).get_columns("provider_settings")}
+        command.downgrade(cfg, "0042")
+        assert "config_bindings" not in inspect(engine).get_table_names()
+        assert "language" not in {
+            c["name"] for c in inspect(engine).get_columns("provider_settings")
+        }
+    finally:
+        engine.dispose()

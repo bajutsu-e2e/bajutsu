@@ -46,7 +46,11 @@ class DbProviderSettingsStore:
             # can carry a non-string leaf, and the boot/load path expects the same failure the file
             # store raises. `decode` re-checks the JSON-column shape it wrote.
             return decode(
-                {"provider": row.provider, "settings": row.settings or {}},
+                {
+                    "provider": row.provider,
+                    "settings": row.settings or {},
+                    "language": row.language,
+                },
                 f"provider_settings[{self._org_id}]",
             )
 
@@ -61,10 +65,14 @@ class DbProviderSettingsStore:
             if row is None:
                 session.add(
                     ProviderSettingsRow(
-                        org_id=self._org_id, provider=data.provider, settings=payload
+                        org_id=self._org_id,
+                        provider=data.provider,
+                        settings=payload,
+                        language=data.language,
                     )
                 )
             else:  # overwrite in place — the selection is replaced wholesale on each save
                 row.provider = data.provider
                 row.settings = payload
+                row.language = data.language
             session.commit()

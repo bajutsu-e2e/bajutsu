@@ -738,6 +738,12 @@ def _compose_and_bind(
     return upload, 200
 
 
+def _recorded_scenarios_name(source: dict[str, Any]) -> str | None:
+    """The `scenariosName` a record carries, or None when it carries none it can use."""
+    name = source.get("scenariosName")
+    return name if isinstance(name, str) else None
+
+
 def _restore_composed_config(
     state: ServeState,
     source: dict[str, Any],
@@ -781,6 +787,7 @@ def _restore_composed_config(
         org=org,
         actor=actor,
         session=session,
+        scenarios_filename=_recorded_scenarios_name(source),
     )
     if status != 200:
         return result, status
@@ -836,7 +843,9 @@ def bind_composition(
     assert isinstance(result, Upload)  # `status == 200` only ever pairs with a bound Upload
     _record_audit(state, actor, org, "compose", result.filename, {"artifacts": shas})
     source = {"kind": "upload", "artifacts": shas, "filename": result.filename}
-    remember_org_config_source(state, org, source)
+    # The name a single-YAML `scenarios` artifact landed under, so a restore rebuilds the same tree.
+    named = {"scenariosName": result.scenarios_name} if result.scenarios_name else {}
+    remember_org_config_source(state, org, {**source, **named})
     return {
         "ok": True,
         "config": str(result.config),

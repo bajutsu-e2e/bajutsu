@@ -7,6 +7,7 @@ import logging
 import os
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -63,7 +64,13 @@ from bajutsu.serve.orgs import (
     seed_orgs_from_config,
 )
 from bajutsu.serve.provider_store import ProviderSettingsError
-from bajutsu.serve.state import ConfigBinding, OrgProviderSettings, ProviderSettings, ServeState
+from bajutsu.serve.state import (
+    ConfigBinding,
+    ConfigUnavailable,
+    OrgProviderSettings,
+    ProviderSettings,
+    ServeState,
+)
 
 # The logical name of the Claude API key in the secret store (BE-0136). The store holds each named
 # credential under its own name; the second one below is the `claude-code` provider's OAuth token.
@@ -108,7 +115,13 @@ def active_key_env(state: ServeState) -> str:
     """
     # The deployment's own binding, not a session's: this names the environment variable the serve
     # *process* holds the key in, which is one variable for the whole process (BE-0393 unit 2).
-    launch = state.binding
+    try:
+        launch = state.fallback_binding()
+    except ConfigUnavailable:
+        # Every worker lease names this variable, so a shared fallback this replica cannot fetch
+        # must not stop them all; the launch config's name stands in (BE-0521).
+        logging.getLogger(__name__).warning("reading ai.keyEnv from the launch config instead")
+        launch = state.binding
     if launch.config is not None:
         try:
             cfg = load_config_file(launch.config)
@@ -475,8 +488,7 @@ def _load_org_settings(state: ServeState, org: str) -> OrgProviderSettings:
     the launch env / defaults, keeping the zero-config path (BE-0101) unchanged. A file that exists
     but is malformed or names an unknown/invalid active provider is logged loudly and dropped rather
     than materializing an invalid choice that only fails at the first AI call (determinism-first:
-    loud, not silent). The language (BE-0188) is not persisted, so a freshly loaded selection has
-    none until a save sets it."""
+    loud, not silent). The language (BE-0188) is restored with it, or dropped when unknown."""
     store = state.for_org(org).provider_settings
     if store is None:
         return OrgProviderSettings()
@@ -530,7 +542,8 @@ def _load_org_settings(state: ServeState, org: str) -> OrgProviderSettings:
             )
             continue
         slots[name] = settings
-    return OrgProviderSettings(provider=data.provider, slots=slots)
+    language = data.language if data.language in LANGUAGES else ""
+    return OrgProviderSettings(provider=data.provider, slots=slots, language=language)
 
 
 def _org_settings(state: ServeState, org: str) -> OrgProviderSettings:
@@ -540,7 +553,9 @@ def _org_settings(state: ServeState, org: str) -> OrgProviderSettings:
     selection) the org's entry stays in memory, so a malformed store is logged once, not on every
     request. Local serve's single `default` org makes this exactly one entry."""
     existing = state.providers.org_provider_settings(org)
-    if existing is not None:
+    # Another replica may have saved since, so a hosted server reads its store every time (BE-0521).
+    stored = state.hosted and state.for_org(org).provider_settings is not None
+    if existing is not None and not stored:
         return existing
     loaded = _load_org_settings(state, org)
     state.providers.put_org_provider_settings(org, loaded)
@@ -1260,6 +1275,36 @@ def restore_org_binding(state: ServeState, session: str, org: str) -> None:
         _restore_failed(org, payload)
         return
     _audit_restore(state, session, org, spec, source)
+
+
+def materialize_binding(state: ServeState, org: str, record: dict[str, Any]) -> ConfigBinding:
+    """The binding a shared *record* names, built by the binder that first screened it (BE-0521).
+
+    A Git record is bound at its commit and then labelled with the ref the member asked for.
+
+    Raises:
+        ConfigUnavailable: this replica cannot materialize what the record names.
+    """
+    from bajutsu.serve.operations.upload import restore_uploaded_config
+
+    with state.capturing_rebind() as captured:
+        if record.get("kind") == "upload":
+            restored = restore_uploaded_config(state, record, org=org)
+            failure: object = None if restored is not None and restored[1] == 200 else restored
+        else:
+            pinned = {**record["locator"], "ref": record["sha"]}
+            spec = config_spec_from_record({"kind": "git", "locator": pinned})
+            payload, status = bind_git_config(state, spec or "", org=org, remember=False)
+            failure = None if status == 200 else payload
+    if not captured:
+        raise ConfigUnavailable(
+            f"the bound configuration is not available on this server: {failure or 'it is gone'}"
+        )
+    binding = captured[0]
+    if binding.provenance is not None:
+        ref = record["locator"]["ref"]
+        binding = replace(binding, provenance={**binding.provenance, "ref": ref})
+    return binding
 
 
 def _valid_slot(name: str, settings: ProviderSettings) -> bool:

@@ -1255,6 +1255,77 @@ class SqlRepository:
         with Session(self._engine) as session:
             return [dict(zip(keys, row, strict=True)) for row in session.execute(query)]
 
+    def get_config_binding(self, session_id: str, org_id: str) -> dict[str, Any] | None:
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import ConfigBindingRow
+
+        with Session(self._engine) as session:
+            row = session.get(ConfigBindingRow, (session_id, org_id))
+            if row is None:
+                return None
+            return {
+                "version": row.version,
+                "source": None if row.source is None else dict(row.source),
+                "origin": row.origin,
+                "launch": row.launch,
+            }
+
+    def put_config_binding(
+        self,
+        session_id: str,
+        org_id: str,
+        *,
+        source: dict[str, Any] | None,
+        origin: str,
+        launch: str = "",
+        if_absent: bool = False,
+    ) -> str | None:
+        from sqlalchemy.exc import IntegrityError
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import ConfigBindingRow
+
+        values = {"source": source, "origin": origin, "launch": launch}
+        version = uuid.uuid4().hex
+        with Session(self._engine) as session:
+            row = session.get(ConfigBindingRow, (session_id, org_id))
+            if row is not None:
+                if if_absent:
+                    return None
+                for name, value in {**values, "version": version}.items():
+                    setattr(row, name, value)
+                session.commit()
+                return version
+            session.add(
+                ConfigBindingRow(session_id=session_id, org_id=org_id, version=version, **values)
+            )
+            try:
+                session.commit()
+            except IntegrityError:
+                session.rollback()  # another replica inserted the slot first
+            else:
+                return version
+        if if_absent:
+            return None
+        return self.put_config_binding(
+            session_id, org_id, source=source, origin=origin, launch=launch
+        )
+
+    def delete_config_binding(self, session_id: str, org_id: str) -> None:
+        from sqlalchemy import delete
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import ConfigBindingRow
+
+        with Session(self._engine) as session:
+            session.execute(
+                delete(ConfigBindingRow).where(
+                    ConfigBindingRow.session_id == session_id, ConfigBindingRow.org_id == org_id
+                )
+            )
+            session.commit()
+
     def reserve_job_ids(self, count: int) -> int:
         from sqlalchemy import update
         from sqlalchemy.orm import Session
