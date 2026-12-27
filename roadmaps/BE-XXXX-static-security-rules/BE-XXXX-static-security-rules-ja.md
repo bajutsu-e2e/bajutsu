@@ -21,7 +21,7 @@
 
 `make check` と CI は合わせて、依存関係の監査（pip-audit）、シークレット検出（gitleaks）、ワークフローの lint（zizmor）、`security-extended` レベルの CodeQL をすでに実行しています。ruff の `S` ルール（[BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening-ja.md)）は、Bandit の汎用パターンを受け持ちます。これらはどれも、コード一般についての問いに答えるツールです。Bajutsu で何が危険かは、どれも知りません。コストは次の3点に表れています。
 
-1. **例外が散らばり、数えられていません。** 執筆時点で `bajutsu/` には `# noqa: S...` の付いた行が49あります。うち27が `S310`（`urlopen` だけでなく `Request(...)` も対象）で、14ファイルにまたがります。加えて `pyproject.toml` に `S506`、`S607`、`S310` のファイル単位の無視があります。`S310` の無視が指す `bajutsu/common/runner/launch_server.py` はすでに存在せず、数えられない例外がコードより長く残る例になっています。`S603` は全 subprocess 呼び出し（`bajutsu/` の直接呼び出しは38箇所）で無視されています。マーカーが1つ増えても、レビュアーが差分の1行を見るだけで、合計が増えたことは誰にも伝わりません。
+1. **例外が散らばり、数えられていません。** 執筆時点で `bajutsu/` には、Bandit 系の `# noqa: S<数字>` の付いた行が49あります（`SLF` と `SIM` は接頭辞 `S` を共有しますがセキュリティルールではなく、単純な `# noqa: S` の検索は64行に一致します）。うち27が `S310`（`urlopen` だけでなく `Request(...)` も対象）で、14ファイルにまたがります。加えて `pyproject.toml` に `S506`、`S607`、`S310` のファイル単位の無視があります。`S310` の無視が指す `bajutsu/common/runner/launch_server.py` はすでに存在せず、数えられない例外がコードより長く残る例になっています。`S603` は全 subprocess 呼び出し（`bajutsu/` の直接呼び出しは38箇所）で無視されています。マーカーが1つ増えても、レビュアーが差分の1行を見るだけで、合計が増えたことは誰にも伝わりません。
 2. **繰り返し見つかった欠陥は、プロジェクト固有の形をしていました。** いくつかの強化項目は、汎用ルールでは名指しできないパターンを直しています。[BE-0116](../BE-0116-udid-argument-validation/BE-0116-udid-argument-validation-ja.md)は、`-` で始まる値が subprocess の argv に届く問題を塞ぎました。[BE-0121](../BE-0121-serve-csrf-host-allowlist/BE-0121-serve-csrf-host-allowlist-ja.md)は、リクエスト面に Origin と Host の検査を加えました。[BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)は、シナリオの参照をスイートのルート内に閉じ込めました。[BE-0131](../BE-0131-run-artifact-permissions/BE-0131-run-artifact-permissions-ja.md)は、成果物ファイルのモードを制限しました。いずれも人がコードを読んで見つけ、1度だけ直したもので、argv、パス、ファイルモードの形については、同じ形が新しいモジュールに現れるのを止める仕組みがありません。
 3. **構造的に安全なコードは、汎用ツールからは見えません。** `bajutsu/common/_yaml.py` は `SafeLoader` のサブクラスで `yaml.load` を呼びます。ruff は呼び出しを名前で検出するため、リポジトリはファイル全体で `S506` を無視しています。この無視は、後でそのファイルが安全でないローダーに切り替わっても隠してしまいます。
 
@@ -48,7 +48,7 @@ Semgrep を選ばない理由は4つあります。
 
 ### 2. 例外台帳とそのラチェット
 
-リポジトリルートの `security-exemptions.json` は、受け入れた例外を `{rule, path, scope, count, reason}` の形で記録します。`scope` は行番号ではなく、囲む関数またはクラスの修飾名なので、無関係な編集で台帳が揺れません。ルール群に `SEC000` を含め、`bajutsu/` にある `# noqa: S...` マーカーをファイルごとに数えます。（この項目に `scope` は付きません。）現在の49個は初日から台帳に入り、ラベルなしには増えません。
+リポジトリルートの `security-exemptions.json` は、受け入れた例外を `{rule, path, scope, count, reason}` の形で記録します。`scope` は行番号ではなく、囲む関数またはクラスの修飾名なので、無関係な編集で台帳が揺れません。ルール群に `SEC000` を含め、`bajutsu/` にある Bandit 系のマーカー（`# noqa: S<数字>`。接頭辞を共有する `SLF` と `SIM` は含めません）をファイルごとに数えます。（この項目に `scope` は付きません。）現在の49個は初日から台帳に入り、ラベルなしには増えません。
 
 ラチェットは、[`docs/contributing/gate-and-ci.md`](../../docs/contributing/gate-and-ci.md) のカバレッジのラチェットに倣います。
 
@@ -91,7 +91,7 @@ ruff がすでに失敗とするもの（`shell=True`、`os.system`、`pickle`�
 - **import-linter の契約。** レイヤー分離には適しますが（[BE-0129](../BE-0129-serve-scope-boundary/BE-0129-serve-scope-boundary-ja.md)を参照）、契約が縛るのは import であって、呼び出しの引数ではありません。
 - **CodeQL のカスタムクエリパック。** テイントをうまく表現できますが、CodeQL は GitHub 上でしか動かず、ローカルの `make check` には入りません。違反に気づくのは push のあとになります。
 - **`serve` の動的な異常系テスト。** 提案者の判断で対象外にしました。これらは挙動を試すもので、本項目はその挙動を生むソースを調べます。
-- **台帳なしで、`noqa: S` をすべて失敗にする。** すっきりしますが、49個の修正や書き換えを1つのプルリクエストに詰め込むことになり、1トピック1ブランチの原則に反します。台帳は同じ最終状態へ段階的に到達します。
+- **台帳なしで、`noqa: S<数字>` をすべて失敗にする。** すっきりしますが、49個の修正や書き換えを1つのプルリクエストに詰め込むことになり、1トピック1ブランチの原則に反します。台帳は同じ最終状態へ段階的に到達します。
 
 ## 進捗
 
