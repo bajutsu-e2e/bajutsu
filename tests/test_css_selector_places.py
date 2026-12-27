@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 import pytest
@@ -262,3 +263,95 @@ def test_audit_reports_each_css_occurrence_once_inside_steps() -> None:
         "steps.clear.into",
         "steps.tap",
     ]
+
+
+def test_extract_binds_the_settled_css_read_not_a_later_one() -> None:
+    from bajutsu.common.orchestrator.evidence_rules import _run_extract
+    from bajutsu.common.scenario import Extract
+
+    ext = {"n": Extract.model_validate({"sel": {"css": "#total"}, "prop": "label"})}
+    d = _driver(("#total", [el(None, "later", frame=(0, 0, 5, 5))]))
+    settled = el(None, "settled", frame=(0, 0, 5, 5))
+    bindings: dict[str, str] = {}
+    ok, _ = _run_extract([], ext, bindings, d, {"#total": [settled]})
+    assert ok and bindings == {"vars.n": "settled"}
+    ok, msg = _run_extract([], ext, {}, d, {"#total": base.SelectorError("invalid css selector")})
+    assert not ok and "invalid css" in msg
+
+
+class _TickClock:
+    def __init__(self) -> None:
+        self.t = 0.0
+
+    def now(self) -> float:
+        return self.t
+
+    def sleep(self, seconds: float) -> None:
+        self.t += max(seconds, 0.05)
+
+
+class _CountingCss(FakeDriver):
+    """A fake whose css read changes on every call until `settle_after` calls have passed."""
+
+    settle_after = 10**9
+    calls = 0
+
+    def query_css(self, css: Sequence[str]) -> list[list[base.Element] | base.SelectorError]:
+        self.calls += 1
+        label = f"v{min(self.calls, self.settle_after)}"
+        return [[el(None, label, frame=(0, 0, 5, 5))] for _ in css]
+
+
+@pytest.mark.parametrize(("settle_after", "want"), [(3, "v3"), (10**9, None)])
+def test_the_extract_settle_hands_back_the_css_read_it_settled_on(
+    monkeypatch: pytest.MonkeyPatch, settle_after: int, want: str | None
+) -> None:
+    from bajutsu.common.orchestrator.loop import _functions
+    from bajutsu.common.scenario import Extract
+
+    monkeypatch.setattr(_functions, "_timeout_floor", lambda: 1.0)
+    d = _CountingCss([el("anchor", "A", frame=(0.0, 0.0, 300.0, 800.0))])
+    d.settle_after = settle_after
+    ext = {"n": Extract.model_validate({"sel": {"css": "#t"}, "prop": "label"})}
+    reads: dict[str, Any] = {}
+    _functions._settle_extract_read(d, ext, _TickClock(), css_into=reads)
+    (got,) = reads["#t"]
+    # settled: the agreeing read; never settled: the latest read at the deadline
+    assert got["label"] == (want or f"v{d.calls}")
+
+
+@pytest.mark.parametrize("settle_after", [3, 10**9])
+def test_the_extract_settle_reads_without_an_out_parameter(
+    monkeypatch: pytest.MonkeyPatch, settle_after: int
+) -> None:
+    from bajutsu.common.orchestrator.loop import _functions
+    from bajutsu.common.scenario import Extract
+
+    monkeypatch.setattr(_functions, "_timeout_floor", lambda: 1.0)
+    d = _CountingCss([el("anchor", "A", frame=(0.0, 0.0, 300.0, 800.0))])
+    d.settle_after = settle_after
+    ext = {"n": Extract.model_validate({"sel": {"css": "#t"}, "prop": "label"})}
+    assert _functions._settle_extract_read(d, ext, _TickClock())
+
+
+class _MovingCss(FakeDriver):
+    """A page whose value moves on after the settle poll has read it."""
+
+    reads = 0
+
+    def query_css(self, css: Sequence[str]) -> list[list[base.Element] | base.SelectorError]:
+        self.reads += 1
+        label = "settled" if self.reads == 1 else "later"
+        return [[el(None, label, frame=(0, 0, 5, 5))] for _ in css]
+
+
+def test_a_run_binds_the_css_value_the_settle_read() -> None:
+    d = _MovingCss([el("anchor", "A", frame=(0.0, 0.0, 300.0, 800.0))])
+    extract = {"n": {"sel": {"css": "#total"}, "prop": "label"}}
+    steps: list[dict[str, Any]] = [
+        {"tap": {"id": "anchor"}, "extract": extract},
+        {"type": {"text": "${vars.n}"}},
+    ]
+    assert _run(d, steps).ok
+    assert ("type", "settled") in d.actions
+    assert d.reads == 1

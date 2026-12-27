@@ -102,6 +102,8 @@ The determinism audit grades each selector by its strongest field ([`audit`](../
 | moderate | `label`, `labelMatches`, `traits`, `value`, `tag`, or `within` alone |
 | fragile | `index` in any selector, or any `css` |
 
+The audit counts every `css` selector and lists each as a `css-selector` finding. A `css` selector lowers the grade in steps and `expect`. Steps here include `setup`, `cleanup`, and `interrupts` recovery steps. An `interrupts` condition and a `web` or `app` block leave the grade unchanged.
+
 Prefer `id`. Use `label` to disambiguate and `within` to scope. Use `tag` to narrow an element or to reach one that has no id. Use `index` or `css` when nothing else works. The report lists each `tag` selector as a `tag-selector` finding, so a team can count them.
 
 ## Platform mapping

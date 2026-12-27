@@ -7,7 +7,7 @@ import fnmatch
 from collections.abc import Mapping
 
 from bajutsu.common.drivers import base
-from bajutsu.common.orchestrator.css_target import css_matches, resolve_element
+from bajutsu.common.orchestrator.css_target import resolve_element
 from bajutsu.common.scenario import CaptureRule, Extract, Scenario, Selector, Step
 from bajutsu.common.scenario.step_walk import nested_steps
 
@@ -76,28 +76,36 @@ def _kind_of(token: str) -> str:
     return token.partition(".")[0]
 
 
+CssReads = dict[str, "list[base.Element] | base.SelectorError"]
+
+
 def _extract_matches(
-    driver: base.Driver | None, elements: list[base.Element], sel: base.Selector
+    driver: base.Driver | None,
+    elements: list[base.Element],
+    sel: base.Selector,
+    reads: CssReads | None = None,
 ) -> list[base.Element]:
     """The elements an extract selector matches in this read: the page's for `css` (BE-0542).
 
     A string the browser rejects reads as no match here: the settle poll only needs a stable key,
-    and `_run_extract` reports the syntax error once the read has settled.
+    and `_run_extract` reports the syntax error once the read has settled. `reads` keeps what the
+    page said for each string, so the settled read's own value is what gets bound.
     """
     if "css" not in sel:
         return base.find_all(elements, sel)
     if driver is None:
         raise RuntimeError(f"css extract {sel['css']!r} reached the settle poll without a driver")
-    try:
-        return css_matches(driver, sel["css"])
-    except base.SelectorError:
-        return []
+    (got,) = driver.query_css([sel["css"]])
+    if reads is not None:
+        reads[sel["css"]] = got
+    return [] if isinstance(got, base.SelectorError) else got
 
 
 def _extract_stable_key(
     elements: list[base.Element],
     extracts: Mapping[str, Extract],
     driver: base.Driver | None = None,
+    css_reads: CssReads | None = None,
 ) -> tuple[object, ...]:
     """A settle projection for `extract`: whole-screen layout plus each target's read property.
 
@@ -120,7 +128,7 @@ def _extract_stable_key(
     layout = tuple(sorted((e["identifier"] or "", e["frame"]) for e in base.page_layer(elements)))
     targets: list[tuple[str, tuple[str, ...]]] = []
     for name, ext in sorted(extracts.items()):
-        matched = _extract_matches(driver, elements, ext.sel.as_selector())
+        matched = _extract_matches(driver, elements, ext.sel.as_selector(), css_reads)
         projected: tuple[str, ...]
         if len(matched) == 1:
             projected = (matched[0].get(ext.prop) or "",)
@@ -135,17 +143,28 @@ def _run_extract(
     extracts: Mapping[str, Extract],
     live_bindings: dict[str, str],
     driver: base.Driver | None = None,
+    css_reads: CssReads | None = None,
 ) -> tuple[bool, str]:
-    """Resolve each extract selector and store the property value in live_bindings."""
+    """Resolve each extract selector and store the property value in live_bindings.
+
+    A `css` selector binds from `css_reads`, the page read the settle poll agreed on, so the value
+    is the settled one and not a later read; with no read for it, the driver is asked afresh.
+    """
     for name, ext in extracts.items():
         try:
             sel = ext.sel.as_selector()
             if "css" in sel:
-                if driver is None:
-                    raise RuntimeError(
-                        f"css extract {sel['css']!r} reached the runner without a driver"
-                    )
-                el = resolve_element(driver, sel, elements)
+                got = (css_reads or {}).get(sel["css"])
+                if got is None:
+                    if driver is None:
+                        raise RuntimeError(
+                            f"css extract {sel['css']!r} reached the runner without a driver"
+                        )
+                    el = resolve_element(driver, sel, elements)
+                elif isinstance(got, base.SelectorError):
+                    raise got
+                else:
+                    el = base.only_css_match(got, sel["css"])
             else:
                 el = base.resolve_unique(elements, sel)
         except base.SelectorError as e:

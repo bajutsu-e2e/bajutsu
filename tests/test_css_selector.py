@@ -735,3 +735,18 @@ def test_native_codegen_ignores_a_css_key_inside_a_request_matcher_body() -> Non
         )
         is None
     )
+
+
+def test_preflight_sees_a_css_selector_inside_a_step_extract() -> None:
+    sc = Scenario.model_validate(
+        {
+            "name": "n",
+            "steps": [
+                {
+                    "tap": {"id": "a"},
+                    "extract": {"n": {"sel": {"css": "#total"}, "prop": "label"}},
+                }
+            ],
+        }
+    )
+    assert capability_preflight._css_selector_locations(sc) != []
