@@ -82,7 +82,8 @@ Two floors ratchet up, and neither moves on its own.
 - After coverage rises, run `make coverage-floors` and commit the result. The same command records
   a deliberate drop and prints rises and drops separately.
 - The check also compares the snapshot with the one at the branch point. Locally that is
-  `git merge-base HEAD origin/main`. On a pull request, CI uses the base commit.
+  `git merge-base HEAD origin/main`. On a pull request, CI uses the first parent of the merge
+  commit it checks out, which is the `main` commit that the branch merges into.
 - That comparison fails an entry set lower than at the branch point. It also fails a new entry
   below `fail_under`. A removed entry that was no higher excuses one such new entry, as a rename.
 - That comparison matches floors by path. A renamed file gets a new floor at its measured value.
