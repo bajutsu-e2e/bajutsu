@@ -9,7 +9,7 @@
 | 提案者 | [@akira-matsuda](https://github.com/akira-matsuda) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0521") |
-| 実装 PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347) |
+| 実装 PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356) |
 | トピック | Web UI のホスティング |
 | 関連 | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out-ja.md) |
 | 由来 | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out-ja.md) |
@@ -165,7 +165,7 @@ Redis がなくても、アップロードされた `console.log` は最後に�
 
 - 2026-12-27：1つのデータベースを共有する2レプリカでジョブ ID とジョブの参照が失敗したため、単位 1 から 3 を
   追加しました。単位 1 が入りました（[#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347)）。
-- 2026-12-27：単位 2 が入りました。セッションを持たない結び付けは、起動時の設定が変わるまで再起動後も残ります。
+- 2026-12-27：単位 2 が入りました（[#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356)）。セッションを持たない結び付けは、起動時の設定が変わるまで再起動後も残ります。
   結び付けを復元できないレプリカは 503 を返します。
 
 ## 参考
