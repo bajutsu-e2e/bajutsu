@@ -146,7 +146,7 @@ def test_show_view_toggles_every_declared_view(tmp_path: Path) -> None:
     leaves = re.search(r"const LEAF_VIEWS=\[([^\]]*)\]", core)
     assert leaves, "showView lost its LEAF_VIEWS list"
     declared = set(re.findall(r"'([a-z]+)'", leaves.group(1)))
-    groups = set(re.findall(r"(\w+):'", core.split("const groupLeaf=")[1].split("}")[0]))
+    groups = set(re.findall(r"\['(\w+)',", core.split("const groupLeaf=")[1].split(";")[0]))
     missing = [v for v in sorted(views) if v not in declared and v not in groups]
     assert not missing, f"showView never unhides these declared views: {missing}"
     # A leaf with no `#view-<name>` pane leaves `$('#view-'+v)` null, so every showView call throws and

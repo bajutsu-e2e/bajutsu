@@ -124,6 +124,11 @@ _run_redactor: ContextVar[Redactor | None] = ContextVar("bajutsu_run_redactor", 
 _SCHEMA_KEYS: frozenset[str] = _RESERVED | {key for key, _ in _CONTEXT_KEYS}
 
 
+def escape_line_breaks(text: str) -> str:
+    """*text* on one line, so a request-derived value cannot forge a log record of its own."""
+    return text.replace("\r", "\\r").replace("\n", "\\n")
+
+
 def new_request_id() -> str:
     """A short, unique id to mint at a request boundary."""
     return uuid.uuid4().hex
@@ -218,7 +223,7 @@ def log_event(
     """
     if event not in EVENTS:
         raise ValueError(f"unknown operational event {event!r}; add it to oplog.EVENTS first")
-    logger.log(level, msg, extra={"event": event, **fields})
+    logger.log(level, escape_line_breaks(msg), extra={"event": event, **fields})
 
 
 def bind_request(request_id: str) -> None:

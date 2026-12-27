@@ -280,6 +280,29 @@ def test_text_format_is_human_readable_not_json() -> None:
         json.loads(out)
 
 
+@pytest.mark.parametrize("fmt", ["json", "text"])
+def test_a_line_break_in_a_message_cannot_forge_a_second_record(fmt: str) -> None:
+    stream = io.StringIO()
+    logger = _emit(stream, fmt=fmt)
+    logger.info("GET %s", "/a\r\nERROR forged")
+    assert len(stream.getvalue().splitlines()) == 1
+
+
+def test_log_event_escapes_line_breaks_in_the_message() -> None:
+    stream = io.StringIO()
+    logger = _emit(stream)
+    oplog.log_event(logger, "run.dispatched", "a\r\nb")
+    (record,) = _lines(stream)
+    assert record["msg"] == "a\\r\\nb"
+
+
+def test_text_format_masks_a_multiline_secret() -> None:
+    stream = io.StringIO()
+    logger = _emit(stream, secrets=("first\nsecond",), fmt="text")
+    logger.info("key is first\nsecond")
+    assert "second" not in stream.getvalue()
+
+
 # 5. Event taxonomy — the control-plane dispatch seam emits run.dispatched / quota.held.
 def test_dispatch_seam_emits_run_dispatched_then_quota_held() -> None:
     from pathlib import Path

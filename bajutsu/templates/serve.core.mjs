@@ -453,20 +453,22 @@ const SCREENS={settings:'Settings',account:'Account',admin:'Admin'};
 // The full screen on view (settings / admin), or null on a daily view.
 let activeScreen=null;
 // The leaf a group's tab opens on, remembered so leaving and returning lands where the user was.
-const groupLeaf={run:'replay',insights:'stats'};
+// A Map, because the view name can come from the address: it must never write an object property.
+const groupLeaf=new Map([['run','replay'],['insights','stats']]);
 // The leaf view on screen: the active top tab, resolved through its group's remembered leaf.
-function currentView(){const v=document.querySelector('.toptab.active')?.dataset.view;return groupLeaf[v]||v;}
+function currentView(){const v=document.querySelector('.toptab.active')?.dataset.view;return groupLeaf.get(v)||v;}
 function showView(name){
-  if(groupLeaf[name]){
+  if(groupLeaf.has(name)){
     // A remembered leaf whose entry is hidden (Comparison after the config drops to one target)
     // falls back to the group's first visible entry, read off its switch so a new group needs no edit.
     const bar=document.querySelector('[data-group="'+name+'"]');
-    const sub=bar&&bar.querySelector('[data-view="'+groupLeaf[name]+'"]');
-    name=sub&&!sub.hidden?groupLeaf[name]:(bar&&bar.querySelector('[data-view]:not([hidden])')?.dataset.view)||groupLeaf[name];
+    const leaf=groupLeaf.get(name);
+    const sub=bar&&bar.querySelector('[data-view="'+leaf+'"]');
+    name=sub&&!sub.hidden?leaf:(bar&&bar.querySelector('[data-view]:not([hidden])')?.dataset.view)||leaf;
   }
   const group=VIEW_GROUP[name]||name;
   const prevGroup=document.querySelector('.toptab.active')?.dataset.view;
-  if(VIEW_GROUP[name])groupLeaf[group]=name;
+  if(VIEW_GROUP[name])groupLeaf.set(group,name);
   // A daily view replaces a screen the user was on, even when code (not Back) moved them there.
   closeSheet(true);
   const leavingScreen=activeScreen&&!SCREENS[name];
