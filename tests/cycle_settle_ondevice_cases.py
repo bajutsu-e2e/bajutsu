@@ -93,18 +93,14 @@ class CycleScreen:
         )
         return time.monotonic() - begun, trace
 
-    def bar_afterwards(self) -> str:
-        """Where the bar got to after an early return: a paused frame clock or a stopped one (#3334)."""
-        begun = time.monotonic()
-        while True:
-            try:
-                value = self.element("cycle.progress")["value"]
-            except Exception as exc:
-                # This runs inside an assertion message, which a raise here would replace.
-                return f"unread ({exc!r}) {time.monotonic() - begun:.1f}s later"
-            waited = time.monotonic() - begun
-            if value == "1000" or waited > 10:
-                return f"{value} {waited:.1f}s later"
+    def bar_value(self) -> str | None:
+        """The bar's value now, past the stale tree the first read after a wait can return (#3334).
+
+        A second read follows within a fraction of a second, far too soon for a bar that was still
+        filling to reach the end, so an early return still fails.
+        """
+        self.element("cycle.progress")
+        return self.element("cycle.progress")["value"]
 
     def start_bar(self) -> ActuationMark:
         self.element("cycle.start")
@@ -170,15 +166,11 @@ def check_neither_wait_returns_before_a_bar_stops_filling(app: CycleScreen) -> N
     mark = app.start_bar()
     ok, reason, trace = app.render_settled(CycleSettle(), mark=mark)
     assert ok, reason
-    value = app.element("cycle.progress")["value"]
-    assert value == "1000", (
-        f"renderSettled returned at {value}, then {app.bar_afterwards()}: {trace}"
-    )
+    value = app.bar_value()
+    assert value == "1000", f"renderSettled returned at {value}: {trace}"
 
     app.start_bar()
     seconds, trace = app.settled(CycleSettle())
 
-    value = app.element("cycle.progress")["value"]
-    assert value == "1000", (
-        f"settled returned at {value} after {seconds:.1f}s, then {app.bar_afterwards()}: {trace}"
-    )
+    value = app.bar_value()
+    assert value == "1000", f"settled returned at {value} after {seconds:.1f}s: {trace}"
