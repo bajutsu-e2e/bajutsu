@@ -7,8 +7,15 @@ package dev.bajutsu.android.server
  * Lives in the main source set so the JVM unit tests can reach it without a device.
  */
 object BestEffort {
-    /** `read`'s result, or null after `onFailure` has been told why it threw. */
-    fun <T> orNull(onFailure: (Exception) -> Unit, read: () -> T): T? =
+    /**
+     * `read`'s result, or null after `onFailure` has been told why it threw. Whatever it threw, the
+     * reply goes out without the read, so catching anything narrower would not do.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    fun <T> orNull(
+        onFailure: (Exception) -> Unit,
+        read: () -> T,
+    ): T? =
         try {
             read()
         } catch (e: Exception) {

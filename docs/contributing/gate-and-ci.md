@@ -14,9 +14,10 @@ the step list. Each step also runs alone as `make <step>`.
 |---|---|
 | `hooks` | Wires `core.hooksPath` and the merge drivers; refuses a shared `core.worktree` or `core.bare = true` ([`check_worktree_config.sh`](../../scripts/check_worktree_config.sh)) |
 | `lint-tools` | Installs `gitleaks` and `actionlint` when missing, plus SwiftLint on macOS ([`install-lint-tools.sh`](../../scripts/install-lint-tools.sh)) |
-| `format-check` | `ruff format --check .` (`make format` fixes it, and on macOS the Swift sources too) |
+| `format-check` | `ruff format --check .` (`make format` fixes it, plus the Kotlin sources, and on macOS the Swift sources) |
 | `lint` | `ruff check .` |
 | `lint-swift` | SwiftLint and `swift-format` over `BajutsuKit/` and `Package.swift`, zero findings; skips off macOS, where the Swift workflow runs it ([`lint_swift.sh`](../../scripts/lint_swift.sh)) |
+| `lint-android` | `ktlint` and `detekt` over the Android Kotlin sources, every rule on, zero findings (`detekt` runs without a classpath, so it skips its type-resolution rules); skips without Java outside CI ([`lint_android.sh`](../../scripts/lint_android.sh)) |
 | `lint-docstrings` | Google-style docstrings on the `DOCSTRING_PATHS` surface (see [writing](writing.md)) |
 | `lint-imports` | The core, contract, and periphery import boundaries (`import-linter`, configured in [`pyproject.toml`](../../pyproject.toml)) |
 | `lint-sh` | `shellcheck` over the scripts listed in `SHELL_SCRIPTS` |
@@ -44,6 +45,7 @@ Steps outside `make check`:
 | `make lint-pr` | Advisory: scoped commit subjects, PR-title prefix, behavior change without a test, coverage drift ([`lint_pr.py`](../../scripts/lint_pr.py), [`coverage_drift.py`](../../scripts/coverage_drift.py)) |
 | `make preflight` | Fetch, rebase on `origin/main`, then the gate and a done checklist ([`preflight.sh`](../../scripts/preflight.sh)) |
 | `make lint-swift-analyze` | SwiftLint's analyzer rules over clean macOS and iOS builds; macOS only ([`lint_swift.sh`](../../scripts/lint_swift.sh)) |
+| `make lint-android-sdk` | Android Lint with every check on; needs the Android SDK ([`lint.xml`](../../lint.xml)) |
 | `make docs-reference` | Regenerate `docs/reference/generated/` after a model, capability, or CLI change ([`build_reference_docs.py`](../../scripts/build_reference_docs.py)) |
 | `make roadmap-find`, `make roadmap-status` | Find roadmap items ([`proposals.py`](../../.bagu/lib/proposals.py) `find`) |
 | `make repo-map` | Index of docs pages and code modules ([`repo_map.py`](../../scripts/repo_map.py)) |
@@ -108,7 +110,7 @@ blocking.
 |---|---|---|
 | [`ci.yml`](../../.github/workflows/ci.yml) (`check`) | PR (including a label change), merge queue, push to `main` | Required gate; same steps as `make check` |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) (`CodeQL`) | PR, merge queue, push to `main`, weekly | Required gate |
-| [`ios-e2e.yml`](../../.github/workflows/ios-e2e.yml) (`E2E (iOS)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
+| [`ios-e2e.yml`](../../.github/workflows/ios-e2e.yml) (`E2E (iOS)`) | PR, merge queue, push to `main`, dispatch | Required gate; heavy jobs path-gated and [tiered](#e2e-lane-selection) |
 | [`android-e2e.yml`](../../.github/workflows/android-e2e.yml) (`E2E (android)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
 | [`web-e2e.yml`](../../.github/workflows/web-e2e.yml) (`E2E (web)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
 | [`serve-db.yml`](../../.github/workflows/serve-db.yml) (`serve db (postgres)`) | PR, merge queue, dispatch | Required gate |
@@ -116,6 +118,7 @@ blocking.
 | [`android-e2e-signals.yml`](../../.github/workflows/android-e2e-signals.yml) | Nightly, dispatch, PR touching its own scenarios or label `e2e-signals` | Signal |
 | [`windows-e2e-signals.yml`](../../.github/workflows/windows-e2e-signals.yml) (`E2E (windows)`) | PR on Python core or web demo paths, nightly, dispatch | Signal; the Android, WSL2, and setup script lanes run on a PR that changes Windows-specific code |
 | [`swift.yml`](../../.github/workflows/swift.yml) | PR and push on Swift paths, dispatch | Signal |
+| [`android-lint.yml`](../../.github/workflows/android-lint.yml) | PR and push on Android paths, dispatch | Signal |
 | [`mcp-wire.yml`](../../.github/workflows/mcp-wire.yml) | PR on Model Context Protocol (MCP) paths, dispatch | Signal |
 | [`dependency-audit.yml`](../../.github/workflows/dependency-audit.yml) | PR and push on dependency paths, weekly | Signal |
 | [`codeql-swift.yml`](../../.github/workflows/codeql-swift.yml) | Push on Swift paths, weekly | Signal |
@@ -210,19 +213,34 @@ Each lane's `changes` job runs [`scripts/e2e_changes.py`](../../scripts/e2e_chan
 `web`, and `E2E_TIER` selects `gate` or `signals`. The script diffs the PR against its merge base
 and writes `relevant=true|false`.
 
-- The shared run, codegen, and record surface under `bajutsu/` triggers every lane.
+- The shared run and codegen surface under `bajutsu/` triggers every lane.
   Periphery paths no lane exercises trigger none. A path in neither list triggers all lanes.
 - `bajutsu run` goes through part of `bajutsu/serve/`: the job wrapper, job state, and logging.
   That part triggers every lane too. The rest of the package triggers the web lane alone.
-- Each lane also triggers on changes to its own files:
-  - driver and environment
-  - app and scenarios
-  - workflow
+- The Playwright generator triggers the web lane, the UI Automator generator the Android lane, and
+  `record` both of them.
+- Each lane also triggers on its own driver, environment and app, scenarios and workflow.
 - A Markdown file outside `bajutsu/` triggers no lane, even in a folder a lane claims.
   Markdown under `bajutsu/` is package data, so the rules above still apply to it.
 - A manual dispatch has no base commit and always counts as relevant.
 - The signal tier runs every signal job on a schedule or a dispatch, or with the `e2e-signals` label.
   Without those, it runs the signal jobs whose own scenarios the PR touched.
+- The iOS gate runs in tiers, to spare hosted macOS runners:
+
+| Tier | When | Jobs |
+|---|---|---|
+| `full` | A PR that reaches the iOS-specific surface, or any merge queue entry | All six |
+| `core` | A PR whose iOS-relevant changes are all shared code | `build`, `run` |
+| `post-merge` | A push to `main` that is relevant to iOS | All but `run` |
+
+- On a PR or queue entry, a scenario edit still skips the jobs that do not run that scenario.
+- The iOS-specific surface is the lane's own files plus the iOS modules and harnesses that
+  `_IOS_SPECIFIC_SHARED` lists in the script.
+- A post-merge run diffs from the last green one.
+- A post-merge run with an error opens its own Issue, labelled `e2e-signal-failure`. The response
+  bullets below cover it. Dispatch `ios-e2e.yml`, not the signal workflow, to check a fix.
+- The Issue closes when every job of a later post-merge run passes. A revert with no other iOS change
+  leaves it open until such a run.
 - Add the `e2e-signals` label to run all signal jobs before merge. Use it when a change reaches
   network capture, secret masking, or abnormal-exit detection.
 - A nightly signal run with an error opens one Issue per platform labelled `e2e-signal-failure`.
