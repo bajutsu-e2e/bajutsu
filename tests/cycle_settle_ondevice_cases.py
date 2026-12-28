@@ -175,6 +175,10 @@ class _AlternatingCaptures:
         clock_ms: int | None = self.driver.render_clock_ms()
         return clock_ms
 
+    def __getattr__(self, name: str) -> Any:
+        # `display_scale`, so a timeout reason still states its box in the backend's own units.
+        return getattr(self.driver, name)
+
 
 def check_render_settled_passes_on_a_blink_it_used_to_fail(app: CycleScreen) -> None:
     captures = _AlternatingCaptures(app.driver)
