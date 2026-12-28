@@ -38,6 +38,7 @@ from bajutsu.serve.helpers import (
     valid_scenario_ref,
 )
 from bajutsu.serve.operations._common import (
+    HELD_NOTICE,
     _resolve_org_or_forbid,
     awaiting_human,
     may_read_org,
@@ -1048,6 +1049,8 @@ def job_view(
         # A queued job with no live worker says so, rather than looking merely slow (BE-0449).
         if (notice := no_worker_notice(state, job)) is not None:
             view["notice"] = notice
+            if notice == HELD_NOTICE:
+                view["status"] = "queued"
         # A paused `record` on a worker is waiting by its row, and so is a cancel another replica
         # took; every replica reads both off that one row (BE-0449, BE-0521).
         row = state.repository.get_job(job_id) if state.repository is not None else None

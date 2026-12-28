@@ -86,8 +86,9 @@ EVENTS: frozenset[str] = frozenset(
         "org.switch",
         "server.startup_warning",
         # A job over a concurrency cap waits in its org's queue (BE-0170). It replaced
-        # `quota.rejected` when over-cap jobs stopped being refused; `run.dispatched` marks the
-        # held job's admission later.
+        # `quota.rejected` when over-cap jobs stopped being refused; on a local start
+        # `run.dispatched` marks the held job's admission later, while a hosted server logs it at
+        # submission and a lease admits the job (BE-0521).
         "quota.held",
         # An org's queue of held jobs was full, so a job was refused with 429 (BE-0170).
         "quota.rejected",
@@ -122,6 +123,16 @@ _run_redactor: ContextVar[Redactor | None] = ContextVar("bajutsu_run_redactor", 
 
 
 _SCHEMA_KEYS: frozenset[str] = _RESERVED | {key for key, _ in _CONTEXT_KEYS}
+
+
+def escape_line_breaks(text: str) -> str:
+    """*text* on one line, for a request-derived value a call site puts in a log message.
+
+    Both formatters already keep a record to one line; the call sites are what CodeQL's
+    log-injection query can see. Apply it to the value, never to a whole message: a multi-line
+    secret escaped before the redactor runs can stop matching it.
+    """
+    return text.replace("\r", "\\r").replace("\n", "\\n")
 
 
 def new_request_id() -> str:

@@ -22,7 +22,7 @@
     {
       "type": "timeseries",
       "title": "Queue depth by org",
-      "description": "Jobs waiting in the queue (bajutsu_queue_depth). A steady rise means the pool is saturated.",
+      "description": "Jobs waiting in the queue (bajutsu_queue_depth). A steady rise means the pool is saturated or a concurrency cap is full (see bajutsu_held_jobs).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -111,7 +111,7 @@
     {
       "type": "timeseries",
       "title": "Oldest in-flight job age",
-      "description": "Seconds since the oldest in-flight job was enqueued (bajutsu_oldest_in_flight_seconds); includes time spent queued. A slow / stuck-run signal.",
+      "description": "Seconds since the oldest in-flight job was enqueued (bajutsu_oldest_in_flight_seconds); includes time spent queued. A slow run, a stuck one, or one held at a concurrency cap.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

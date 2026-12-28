@@ -124,7 +124,7 @@ def oidc_exchange(state: ServeState, token: str, org: str) -> tuple[Any, int, st
     oplog.log_event(
         _logger,
         "oidc.exchange",
-        f"minted a machine session for {identity} as {org}",
+        f"minted a machine session for {identity} as {oplog.escape_line_breaks(org)}",
         repository=workload.repository,
         org=org,
         ci_job=ci_job,
@@ -145,7 +145,8 @@ def oidc_exchange(state: ServeState, token: str, org: str) -> tuple[Any, int, st
         oplog.log_event(
             _logger,
             "oidc.audit_failed",
-            f"could not audit the exchange for {identity} as {org}; the session was still minted",
+            f"could not audit the exchange for {identity} as {oplog.escape_line_breaks(org)}; "
+            "the session was still minted",
             level=logging.ERROR,
             error=f"{type(e).__name__}: {e}",
             repository=workload.repository,

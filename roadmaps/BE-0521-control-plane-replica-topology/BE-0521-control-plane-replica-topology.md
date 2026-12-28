@@ -9,7 +9,7 @@
 | Author | [@akira-matsuda](https://github.com/akira-matsuda) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0521") |
-| Implementing PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356) |
+| Implementing PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356), [#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366) |
 | Topic | Hosting the web UI |
 | Related | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out.md) |
 | Origin | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out.md) |
@@ -100,7 +100,8 @@ other, for both its status and its live log. Reading the code found further stat
    database.
 3. **Caps at lease time.** Keep a held job in the database and apply the caps when a worker leases
    it, as `run-set` jobs already do. A cap then holds for the deployment, whatever the replica count.
-   Each org keeps its weighted share.
+   Each org keeps its weighted share of the deployment cap: the next job leased is one of the org
+   running the fewest jobs per unit of weight. A local start keeps its in-memory queue.
 4. **Stateless replicas, checked by hand.** Once units 1 to 3 land, check a real topology. Sign in
    through one replica. Then read run history through the other.
 5. **Load-balancer policy.** Front the replicas with Caddy or HAProxy using
@@ -155,7 +156,7 @@ gate runs no Docker and no multi-container topology, so we check them by hand on
 
 - [x] Job ids and job reads shared across replicas.
 - [x] Config bindings and provider settings read from the database.
-- [ ] Held jobs and concurrency caps applied at lease time.
+- [x] Held jobs and concurrency caps applied at lease time.
 - [ ] Stateless replicas checked by hand, with any replica serving any request.
 - [ ] Load-balancer policy, with least-connections and TLS at the load balancer.
 - [ ] Live logs across replicas, with Redis in the stack and `BAJUTSU_REDIS_URL` set.
@@ -167,6 +168,7 @@ Log:
   reads. Unit 1 landed ([#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347)).
 - 2026-12-27: unit 2 landed ([#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356)). A bind without a session survives a restart until the launch config
   changes, and a replica that cannot materialize a binding answers 503.
+- 2026-12-28: unit 3 landed ([#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366)).
 
 ## References
 
