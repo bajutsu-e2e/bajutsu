@@ -693,6 +693,15 @@ class ServeState:
         return self.job_registry.admit(self._freeze_binding(job))
 
     @property
+    def caps_at_lease(self) -> bool:
+        """Whether held jobs wait in the jobs table and the caps apply when a worker leases.
+
+        A hosted deployment may run several replicas, and a queue in one process's memory would
+        give each the whole cap (BE-0521).
+        """
+        return self.hosted and self.repository is not None
+
+    @property
     def concurrency_caps(self) -> ConcurrencyCaps:
         """This state's concurrency caps, as the lease applies them to a group's jobs (BE-0484)."""
         # Local: the server's db package stays off the local `serve` import path.

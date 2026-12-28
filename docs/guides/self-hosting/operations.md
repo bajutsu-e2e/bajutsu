@@ -84,17 +84,22 @@ The queue series need a database. Start Prometheus and Grafana with `docker comp
 | Concurrent jobs per user | [`BAJUTSU_MAX_CONCURRENT_PER_USER`](../../../bajutsu/serve/__init__.py) | 0, unlimited |
 | Concurrent jobs per org | [`BAJUTSU_MAX_CONCURRENT_PER_ORG`](../../../bajutsu/serve/__init__.py) | 0, unlimited |
 
-A job over a cap waits as `queued` and logs `quota.held`. The job carries a notice that says why it waits. The registry starts held jobs as slots free ([`job_registry.py`](../../../bajutsu/serve/state/job_registry.py)):
+A job over a cap waits as `queued` and logs `quota.held`. The job carries a notice that says why it waits. On a local start, the registry starts held jobs as slots free ([`job_registry.py`](../../../bajutsu/serve/state/job_registry.py)):
 
 - Each org has its own queue. Each freed slot goes to the next org in weighted round-robin order. One org's burst thus cannot keep the others waiting. An org at its own cap sits the turn out.
 - The `weight` key of an org's `orgs:` entry sets its share. An org of weight 3 gets three turns to each turn of an org at weight 1, the default. The server reads weights from the launch config alone. An uploaded bundle thus cannot raise its org's share.
 - Within an org, jobs start in arrival order. A user at their own cap does not block a colleague. A later job of someone under their cap starts first.
 - `BAJUTSU_MAX_PENDING_PER_ORG` bounds the jobs one org may hold. The default is 100, and `0` lifts the bound. A job still held beyond the bound answers 429 and logs `quota.rejected`. A job that can start at once is never refused.
-- Held jobs live in the memory of the replica that took the request, and a restart drops them. That replica starts them when a worker polls it, so point workers at every replica.
+- Held jobs live in the server's memory, and a restart drops them.
+
+A hosted server keeps a held job in the jobs table. It applies the caps when a worker leases one ([`sql_repository.py`](../../../bajutsu/serve/server/db/sql_repository.py)). A cap then covers every replica, and any replica shows and cancels a held job. Two rules differ from the list above:
+
+- A full server-wide cap goes to the org running the fewest jobs per unit of `weight`. A weight thus sets a share of the slots rather than a turn order.
+- The server checks the bound on held jobs before each insert. Submissions that arrive together can pass it.
 
 A run-set skips this queue. The server takes it whole and holds its jobs back at lease time until a slot opens ([`dispatch.py`](../../../bajutsu/serve/operations/dispatch.py)). A non-number or negative value stops the server at startup.
 
-The registry keeps 1000 finished jobs in memory, the last ones registered. It evicts the rest, earliest-registered first, and releases their output and environment. The jobs table row stays the durable record. The live endpoints answer an evicted job from that row. They answer the same way on any replica for a job another replica created. A job held at a cap has no row yet, so every other replica answers 404 for it.
+The registry keeps 1000 finished jobs in memory, the last ones registered. It evicts the rest, earliest-registered first, and releases their output and environment. The jobs table row stays the durable record. The live endpoints answer an evicted job from that row. They answer the same way on any replica for a job another replica created. On a local start, a held job has no row yet.
 
 ## Trash and holds
 

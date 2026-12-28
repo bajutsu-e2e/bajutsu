@@ -305,6 +305,8 @@ def _register_and_dispatch(
     absolute path on the server's disk (`triage`, BE-0449), so a worker does not download the whole
     bundle, application binary included, for a job that reads none of it."""
     _prepare_job(state, job, binding=binding, ship_bundle=ship_bundle)
+    if state.caps_at_lease:
+        return _queue_for_lease(state, job)
     try:
         admitted = state.submit(job)
     except HoldQueueFull as full:
@@ -325,6 +327,36 @@ def _register_and_dispatch(
     # "the server could not queue this" from "the test failed".
     if job in _dispatch_each(state, admitted):
         raise RuntimeError(f"could not dispatch job {job.id}")
+    return job
+
+
+def _queue_for_lease(state: ServeState, job: Job) -> Job:
+    """Queue *job* at once, leaving the caps to the lease (BE-0521).
+
+    A held job thus has a row, which every replica reads and no restart drops. The bound on held
+    jobs is read before the insert, so submissions arriving together can pass it by a few.
+
+    Raises:
+        HoldQueueFull: the job would wait, and its org already has the bound's worth waiting.
+    """
+    assert state.repository is not None  # `caps_at_lease` says so
+    caps = state.concurrency_caps
+    snapshot = state.repository.quota_snapshot(caps)
+    held = snapshot.blocks(caps, job.org, job.actor)
+    if held and 0 < state.max_pending_per_org <= snapshot.held_in(job.org):
+        raise HoldQueueFull(job.org, state.max_pending_per_org)
+    state.register(job)
+    if job in _dispatch_each(state, [job]):
+        raise RuntimeError(f"could not dispatch job {job.id}")
+    if held:
+        oplog.log_event(
+            _logger,
+            "quota.held",
+            "concurrency cap hit; job held until a slot frees",
+            job_id=job.id,
+            org=job.org,
+            actor=job.actor,
+        )
     return job
 
 

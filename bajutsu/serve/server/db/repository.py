@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any, Protocol, runtime_checkable
 
@@ -17,6 +17,7 @@ from .leased_job import LeasedJob
 from .live_worker import LiveWorker
 from .org_record import OrgRecord
 from .queued_job import QueuedJob
+from .quota_snapshot import QuotaSnapshot
 from .run_executor_record import RunExecutorRecord
 from .run_record import RunRecord
 
@@ -447,6 +448,8 @@ class Repository(Protocol):
         caps: ConcurrencyCaps | None = None,
         on_stopped: Callable[[list[str]], None] | None = None,
         environment: str | None = None,
+        cap_plain: bool = False,
+        weights: Mapping[str, int] | None = None,
     ) -> list[LeasedJob]:
         """Atomically lease the oldest queued job *worker_id* can serve, with its group's followers.
 
@@ -459,16 +462,24 @@ class Repository(Protocol):
         Args:
             max_jobs: The worker's free slots, which bound the bundle.
             caps: The server's concurrency caps, applied to a group's jobs here rather than at
-                registration; a plain job was capped when it registered. None is unlimited.
+                registration; without *cap_plain*, a plain job was capped when it registered. None
+                is unlimited.
             on_stopped: Called with the queued jobs the lease's sweep cancelled (see
                 `reclaim_expired_leases`).
             environment: The worker's `worker.yaml` environment; a job that environment declined
                 stays out of the scan until its `not_before` (BE-0511).
+            cap_plain: Apply *caps* to plain jobs here too, so a queued one holds no slot until
+                leased (BE-0521).
+            weights: Each org's share of a full deployment cap: the org running the fewest jobs per
+                unit of weight goes first. None keeps arrival order.
 
         Returns:
             The leased jobs, oldest first. A group a cap holds back stays queued, and the lease
             moves on to the next servable job; empty when no servable job fits within the caps.
         """
+
+    def quota_snapshot(self, caps: ConcurrencyCaps) -> QuotaSnapshot:
+        """Which queued plain jobs *caps* hold, and who holds the slots (BE-0521)."""
 
     def leased_group_counts(self) -> dict[tuple[str, str | None], int]:
         """How many `run-set` group jobs are leased, by org and actor (BE-0484).

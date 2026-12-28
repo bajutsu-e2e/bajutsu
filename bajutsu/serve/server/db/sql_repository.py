@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 import uuid
 import zlib
-from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
+from collections import Counter
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -39,6 +40,7 @@ from .leased_job import LeasedJob
 from .live_worker import LiveWorker
 from .org_record import OrgRecord
 from .queued_job import QueuedJob
+from .quota_snapshot import QuotaSnapshot, caps_block
 from .run_executor_record import RunExecutorRecord
 from .run_record import RunRecord
 
@@ -1448,6 +1450,8 @@ class SqlRepository:
         caps: ConcurrencyCaps | None = None,
         on_stopped: Callable[[list[str]], None] | None = None,
         environment: str | None = None,
+        cap_plain: bool = False,
+        weights: Mapping[str, int] | None = None,
     ) -> list[LeasedJob]:
         from bajutsu.serve.capabilities import can_serve, checks_routes
         from bajutsu.serve.server.models import JobRecord
@@ -1465,11 +1469,21 @@ class SqlRepository:
         # Scopes a count in this call found full: a later group in one stays queued without taking
         # the lock and counting again, which on SQLite would hold the database's write lock per group.
         full: set[tuple[int, str]] = set()
-        for candidate in self._lease_candidates(pair, environment):
+        candidates = self._lease_candidates(pair, environment)
+        if weights is not None and caps.total > 0:
+            candidates = self._by_fair_share(candidates, weights)
+        for candidate in candidates:
             if not can_serve(candidate.capabilities or [], advertised):
                 continue
-            if candidate.group_id is None:
+            if candidate.group_id is None and not cap_plain:
                 leased = self._claim_plain(worker_id, candidate.id, advertised)
+            elif candidate.group_id is None:
+                scopes = _capped_scopes(caps, candidate.org_id, candidate.actor)
+                if full.intersection(scopes):
+                    continue
+                leased = self._claim_plain(
+                    worker_id, candidate.id, advertised, scopes=scopes, caps=caps, full=full
+                )
             else:
                 scopes = _capped_scopes(caps, candidate.org_id, candidate.actor)
                 if full.intersection(scopes):
@@ -1483,6 +1497,7 @@ class SqlRepository:
                     caps=caps,
                     full=full,
                     environment=environment,
+                    cap_plain=cap_plain,
                 )
             if leased:
                 return leased
@@ -1542,14 +1557,52 @@ class SqlRepository:
         # Stable, so a plain job keeps its place ahead of a group registered in the same instant.
         return sorted([*plain, *grouped], key=lambda row: _as_utc(row.created_at))
 
-    def _claim_plain(self, worker_id: str, job_id: str, advertised: set[str]) -> list[LeasedJob]:
-        """Lease the plain job *job_id*, or nothing when another worker took it since the scan."""
+    def _by_fair_share(self, candidates: list[Any], weights: Mapping[str, int]) -> list[Any]:
+        """*candidates* with the org running the fewest jobs per unit of weight first (BE-0521).
+
+        Read from the table rather than kept as turns, so every replica orders them alike. The sort
+        is stable: orgs that tie, and one org's own jobs, keep arrival order.
+        """
         from sqlalchemy import select
         from sqlalchemy.orm import Session
 
         from bajutsu.serve.server.models import JobRecord
 
         with Session(self._engine) as session:
+            running = Counter(
+                session.scalars(select(JobRecord.org_id).where(JobRecord.status == "leased"))
+            )
+        return sorted(
+            candidates,
+            key=lambda row: running[row.org_id] / max(1, weights.get(row.org_id, 1)),
+        )
+
+    def _claim_plain(
+        self,
+        worker_id: str,
+        job_id: str,
+        advertised: set[str],
+        *,
+        scopes: list[tuple[int, str]] | None = None,
+        caps: ConcurrencyCaps | None = None,
+        full: set[tuple[int, str]] | None = None,
+    ) -> list[LeasedJob]:
+        """Lease the plain job *job_id*, or nothing when another worker took it since the scan, or
+        when a cap in *scopes* has no room, which then joins *full*."""
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobRecord
+
+        with Session(self._engine) as session:
+            if scopes and caps is not None and full is not None:
+                # Counted and claimed under one lock, as a group's jobs are.
+                self._lock_scopes(session, scopes)
+                room = self._headroom(session, caps, scopes, cap_plain=True)
+                full.update(scope for scope, left in room.items() if left <= 0)
+                if min(room.values()) <= 0:
+                    session.rollback()
+                    return []
             if self._skip_locked:
                 # PostgreSQL takes the row with `FOR UPDATE SKIP LOCKED`, so a row another leaser is
                 # mid-claim on is skipped at once instead of waited on — without it every leaser
@@ -1577,6 +1630,7 @@ class SqlRepository:
         caps: ConcurrencyCaps,
         full: set[tuple[int, str]],
         environment: str | None = None,
+        cap_plain: bool = False,
     ) -> list[LeasedJob]:
         """Lease up to *limit* queued jobs of one group and pair key, oldest first, within the
         headroom the caps leave in *scopes* (BE-0484); a scope found full joins *full*.
@@ -1594,7 +1648,7 @@ class SqlRepository:
         with Session(self._engine) as session:
             if scopes:
                 self._lock_scopes(session, scopes)
-                room = self._headroom(session, caps, scopes)
+                room = self._headroom(session, caps, scopes, cap_plain=cap_plain)
                 full.update(scope for scope, left in room.items() if left <= 0)
                 limit = min(limit, *room.values())
                 if limit <= 0:
@@ -1647,13 +1701,19 @@ class SqlRepository:
             session.execute(select(func.pg_advisory_xact_lock(kind, _lock_key(name))))
 
     def _headroom(
-        self, session: Session, caps: ConcurrencyCaps, scopes: list[tuple[int, str]]
+        self,
+        session: Session,
+        caps: ConcurrencyCaps,
+        scopes: list[tuple[int, str]],
+        *,
+        cap_plain: bool = False,
     ) -> dict[tuple[int, str], int]:
         """How many more jobs each capped scope in *scopes* admits now (BE-0484).
 
         A slot is held by every leased job, and by every queued plain job some live worker can
         serve: the registry admitted it against the caps already, and a worker may take it next. A
         queued plain job no live worker serves holds none, or it would block its org indefinitely.
+        With *cap_plain* the lease applies the caps to plain jobs too, so only leased jobs count.
         """
         from sqlalchemy import or_, select
 
@@ -1664,7 +1724,9 @@ class SqlRepository:
             select(
                 JobRecord.status, JobRecord.org_id, JobRecord.actor, JobRecord.capabilities
             ).where(
-                or_(
+                JobRecord.status == "leased"
+                if cap_plain
+                else or_(
                     JobRecord.status == "leased",
                     (JobRecord.status == "queued") & JobRecord.group_id.is_(None),
                 )
@@ -1736,6 +1798,47 @@ class SqlRepository:
                 compat_key=row.compat_key,
             )
         ]
+
+    def quota_snapshot(self, caps: ConcurrencyCaps) -> QuotaSnapshot:
+        from sqlalchemy import func, or_, select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.capabilities import can_serve
+        from bajutsu.serve.server.models import JobRecord
+
+        with Session(self._engine) as session:
+            rows = session.execute(
+                select(
+                    JobRecord.id,
+                    JobRecord.status,
+                    JobRecord.org_id,
+                    JobRecord.actor,
+                    JobRecord.capabilities,
+                )
+                .where(
+                    or_(
+                        JobRecord.status == "leased",
+                        (JobRecord.status == "queued") & JobRecord.group_id.is_(None),
+                    )
+                )
+                .order_by(JobRecord.created_at, func.length(JobRecord.id), JobRecord.id)
+            ).all()
+            live = self._live_capabilities(session)
+        holding = [(row.org_id, row.actor) for row in rows if row.status == "leased"]
+        in_flight = Counter(org for org, _ in holding)
+        held: dict[str, str] = {}
+        # Leased jobs are all counted first; the queued ones then take what is left in arrival order.
+        for row in rows:
+            if row.status != "queued":
+                continue
+            if caps_block(caps, holding, row.org_id, row.actor):
+                held[row.id] = row.org_id
+                continue
+            in_flight[row.org_id] += 1
+            # A job no live worker serves takes no slot, or it would block its org indefinitely.
+            if any(can_serve(row.capabilities or [], advertised) for advertised in live):
+                holding.append((row.org_id, row.actor))
+        return QuotaSnapshot(holding=tuple(holding), held=held, in_flight=in_flight)
 
     def leased_group_counts(self) -> dict[tuple[str, str | None], int]:
         from sqlalchemy import func, select

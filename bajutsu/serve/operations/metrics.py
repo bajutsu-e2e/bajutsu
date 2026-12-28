@@ -9,6 +9,9 @@ a result, or the operator token — so a scrape can never leak a secret (BE-0055
 
 from __future__ import annotations
 
+from collections import Counter
+from functools import partial
+
 from bajutsu.serve.state import ServeState
 
 # The Prometheus text format's own content type (version 0.0.4); a scraper keys off it.
@@ -28,17 +31,24 @@ def render_metrics(state: ServeState) -> tuple[str, int]:
     """
     lines: list[str] = []
 
+    in_flight, held = state.in_flight_by_org, state.pending_by_org
+    if state.caps_at_lease:
+        assert state.repository is not None  # `caps_at_lease` says so
+        # Read from the table, so every replica reports one figure (BE-0521).
+        snapshot = state.repository.quota_snapshot(state.concurrency_caps)
+        in_flight = partial(dict, snapshot.in_flight)
+        held = partial(dict, Counter(snapshot.held.values()))
     _gauge(
         lines,
         "bajutsu_in_flight_jobs",
         "Jobs the control plane is running, by org.",
-        state.in_flight_by_org(),
+        in_flight(),
     )
     _gauge(
         lines,
         "bajutsu_held_jobs",
         "Jobs held at the concurrency caps, waiting for a slot, by org (BE-0170).",
-        state.pending_by_org(),
+        held(),
     )
     _scalar(
         lines,
