@@ -110,7 +110,7 @@ blocking.
 |---|---|---|
 | [`ci.yml`](../../.github/workflows/ci.yml) (`check`) | PR (including a label change), merge queue, push to `main` | Required gate; same steps as `make check` |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) (`CodeQL`) | PR, merge queue, push to `main`, weekly | Required gate |
-| [`ios-e2e.yml`](../../.github/workflows/ios-e2e.yml) (`E2E (iOS)`) | PR, merge queue, push to `main`, dispatch | Required gate; heavy jobs path-gated and [tiered](#e2e-lane-selection) |
+| [`ios-e2e.yml`](../../.github/workflows/ios-e2e.yml) (`E2E (iOS)`) | PR, merge queue, push to `main`, dispatch | Required gate; heavy jobs path-gated and [tiered](e2e-lane-selection.md) |
 | [`android-e2e.yml`](../../.github/workflows/android-e2e.yml) (`E2E (android)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
 | [`web-e2e.yml`](../../.github/workflows/web-e2e.yml) (`E2E (web)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
 | [`serve-db.yml`](../../.github/workflows/serve-db.yml) (`serve db (postgres)`) | PR, merge queue, dispatch | Required gate |
@@ -207,55 +207,13 @@ Before you turn it back on, check both points:
 Give the App write access to pull requests and contents, and no ruleset bypass. GitHub does not
 count an approval from an App that cannot push. The workflow narrows its token to pull requests.
 
-### E2E lane selection
-
-Each lane's `changes` job runs [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py). `E2E_LANE` selects `ios`, `android`, or
-`web`, and `E2E_TIER` selects `gate` or `signals`. The script diffs the PR against its merge base
-and writes `relevant=true|false`.
-
-- The shared run and codegen surface under `bajutsu/` triggers every lane.
-  Periphery paths no lane exercises trigger none. A path in neither list triggers all lanes.
-- The Playwright generator triggers the web lane, the UI Automator generator the Android lane, and
-  `record` both of them.
-- Each lane also triggers on changes to its own files:
-  - driver and environment
-  - app and scenarios
-  - workflow
-- A Markdown file outside `bajutsu/` triggers no lane, even in a folder a lane claims.
-  Markdown under `bajutsu/` is package data, so the rules above still apply to it.
-- A manual dispatch has no base commit and always counts as relevant.
-- The signal tier runs every signal job on a schedule or a dispatch, or with the `e2e-signals` label.
-  Without those, it runs the signal jobs whose own scenarios the PR touched.
-- The iOS gate runs in tiers, to spare hosted macOS runners:
-
-| Tier | When | Jobs |
-|---|---|---|
-| `full` | A PR that reaches the iOS-specific surface, or any merge queue entry | All six |
-| `core` | A PR whose iOS-relevant changes are all shared code | `build`, `run` |
-| `post-merge` | A push to `main` that is relevant to iOS | All but `run` |
-
-- On a PR or queue entry, a scenario edit still skips the jobs that do not run that scenario.
-- The iOS-specific surface is the lane's own files plus the iOS modules and harnesses that
-  `_IOS_SPECIFIC_SHARED` lists in the script.
-- A post-merge run diffs from the last green one.
-- A post-merge run with an error opens its own Issue, labelled `e2e-signal-failure`. The response
-  bullets below cover it. Dispatch `ios-e2e.yml`, not the signal workflow, to check a fix.
-- The Issue closes when every job of a later post-merge run passes. A revert with no other iOS change
-  leaves it open until such a run.
-- Add the `e2e-signals` label to run all signal jobs before merge. Use it when a change reaches
-  network capture, secret masking, or abnormal-exit detection.
-- A nightly signal run with an error opens one Issue per platform labelled `e2e-signal-failure`.
-- Treat an open one like a red `main`. Find the change in the listed commits, then fix or revert it.
-- Record flakiness on the Issue with evidence. Confirm a fix by dispatching the signal workflow on
-  `main`. Never close the Issue by hand.
-
 ## References
 
+- [E2E lane selection](e2e-lane-selection.md)
 - [`Makefile`](../../Makefile)
 - [`.github/workflows/`](../../.github/workflows/)
 - [`.github/CODEOWNERS`](../../.github/CODEOWNERS)
 - [`.githooks/pre-push`](../../.githooks/pre-push)
 - [`scripts/coverage_floors.py`](../../scripts/coverage_floors.py)
-- [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py)
 - [`scripts/lint_pr.py`](../../scripts/lint_pr.py)
 - [`scripts/lint_docs.py`](../../scripts/lint_docs.py)
