@@ -481,6 +481,9 @@ class Repository(Protocol):
     def quota_snapshot(self, caps: ConcurrencyCaps) -> QuotaSnapshot:
         """Which queued plain jobs *caps* hold, and who holds the slots (BE-0521)."""
 
+    def held_by_caps(self, job_id: str, caps: ConcurrencyCaps) -> bool:
+        """Whether *job_id* is a queued plain job *caps* hold back (BE-0521)."""
+
     def leased_group_counts(self) -> dict[tuple[str, str | None], int]:
         """How many `run-set` group jobs are leased, by org and actor (BE-0484).
 

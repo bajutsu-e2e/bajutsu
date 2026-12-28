@@ -16,7 +16,7 @@ from bajutsu import serve as srv
 from bajutsu.serve import operations as ops
 from bajutsu.serve.operations import dispatch
 from bajutsu.serve.operations._common import HELD_NOTICE
-from bajutsu.serve.server.db import ConcurrencyCaps, QuotaSnapshot, SqlRepository
+from bajutsu.serve.server.db import ConcurrencyCaps, QueuedJob, Slots, SqlRepository
 from bajutsu.serve.server.db_executor import DbQueueExecutor
 from bajutsu.serve.server.models import Base
 from bajutsu.serve.server.queue_logbus import QueueLogBus, live_log_bus
@@ -161,6 +161,49 @@ def test_every_replica_reports_the_same_queue_gauges(engine: Engine, tmp_path: P
 def test_which_cap_blocks_one_more_job(
     caps: ConcurrencyCaps, org: str, actor: str | None, blocked: bool
 ) -> None:
-    snapshot = QuotaSnapshot(holding=(("acme", "alice"), ("globex", "bob")))
+    slots = Slots.of([("acme", "alice"), ("globex", "bob")])
 
-    assert snapshot.blocks(caps, org, actor) is blocked
+    assert slots.blocks(caps, org, actor) is blocked
+
+
+@pytest.mark.parametrize("capabilities", [[], ["platform:nowhere"]])
+def test_the_held_bound_covers_jobs_no_worker_takes(
+    engine: Engine, tmp_path: Path, capabilities: list[str]
+) -> None:
+    # With no worker, or none that serves them, jobs would otherwise pile up without limit.
+    state = _replica(engine, tmp_path, max_concurrent=4, max_pending_per_org=5)
+    if capabilities:
+        state.repository.register_worker("w1", [])  # type: ignore[union-attr]
+
+    def submit() -> None:
+        job = srv.Job(cmd=list(_CMD), org="acme", capabilities=list(capabilities))
+        dispatch._register_and_dispatch(state, job)
+
+    for _ in range(5):
+        submit()
+    with pytest.raises(HoldQueueFull):
+        submit()
+
+
+def test_only_a_queued_plain_job_under_a_cap_reads_the_queue(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capped, uncapped = _replica(engine, tmp_path, max_concurrent=1), _replica(engine, tmp_path)
+    repo = capped.repository
+    assert isinstance(repo, SqlRepository)
+    repo.register_worker("w1", [])
+    running, waiting = _submit(capped), _submit(capped)
+    assert _lease(capped) == running
+    assert repo.held_by_caps(waiting, capped.concurrency_caps) is True
+    group = [QueuedJob(id="900", spec={}, capabilities=[])]
+    repo.register_job_group("g", org_id="acme", key="g", digest="d", compat_key="c", jobs=group)
+
+    def refuse(*_args: Any) -> None:
+        raise AssertionError("scanned the queue")
+
+    monkeypatch.setattr(SqlRepository, "quota_snapshot", refuse)
+
+    assert repo.held_by_caps(running, capped.concurrency_caps) is False
+    assert repo.held_by_caps("900", capped.concurrency_caps) is False
+    assert repo.held_by_caps(waiting, uncapped.concurrency_caps) is False
+    assert repo.held_by_caps("404", capped.concurrency_caps) is False

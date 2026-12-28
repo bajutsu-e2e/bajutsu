@@ -86,8 +86,9 @@ EVENTS: frozenset[str] = frozenset(
         "org.switch",
         "server.startup_warning",
         # A job over a concurrency cap waits in its org's queue (BE-0170). It replaced
-        # `quota.rejected` when over-cap jobs stopped being refused; `run.dispatched` marks the
-        # held job's admission later.
+        # `quota.rejected` when over-cap jobs stopped being refused; on a local start
+        # `run.dispatched` marks the held job's admission later, while a hosted server logs it at
+        # submission and a lease admits the job (BE-0521).
         "quota.held",
         # An org's queue of held jobs was full, so a job was refused with 429 (BE-0170).
         "quota.rejected",

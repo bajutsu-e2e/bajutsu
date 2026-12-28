@@ -40,7 +40,7 @@ from .leased_job import LeasedJob
 from .live_worker import LiveWorker
 from .org_record import OrgRecord
 from .queued_job import QueuedJob
-from .quota_snapshot import QuotaSnapshot, caps_block
+from .quota_snapshot import QuotaSnapshot, Slots
 from .run_executor_record import RunExecutorRecord
 from .run_record import RunRecord
 
@@ -1824,21 +1824,51 @@ class SqlRepository:
                 .order_by(JobRecord.created_at, func.length(JobRecord.id), JobRecord.id)
             ).all()
             live = self._live_capabilities(session)
-        holding = [(row.org_id, row.actor) for row in rows if row.status == "leased"]
-        in_flight = Counter(org for org, _ in holding)
+        leased = [(row.org_id, row.actor) for row in rows if row.status == "leased"]
+        slots = Slots.of(leased)
+        in_flight = Counter(org for org, _ in leased)
         held: dict[str, str] = {}
+        unserved: dict[str, str] = {}
+        # One verdict per capability set, as the lease scan takes one per route (BE-0484).
+        servable: dict[tuple[str, ...], bool] = {}
         # Leased jobs are all counted first; the queued ones then take what is left in arrival order.
         for row in rows:
             if row.status != "queued":
                 continue
-            if caps_block(caps, holding, row.org_id, row.actor):
+            if slots.blocks(caps, row.org_id, row.actor):
                 held[row.id] = row.org_id
                 continue
             in_flight[row.org_id] += 1
+            required = tuple(row.capabilities or ())
+            if required not in servable:
+                servable[required] = any(can_serve(list(required), adv) for adv in live)
             # A job no live worker serves takes no slot, or it would block its org indefinitely.
-            if any(can_serve(row.capabilities or [], advertised) for advertised in live):
-                holding.append((row.org_id, row.actor))
-        return QuotaSnapshot(holding=tuple(holding), held=held, in_flight=in_flight)
+            if servable[required]:
+                slots.take(row.org_id, row.actor)
+            else:
+                unserved[row.id] = row.org_id
+        return QuotaSnapshot(
+            slots=slots,
+            held=held,
+            unserved=unserved,
+            in_flight=in_flight,
+            live=tuple(tuple(adv) for adv in live),
+        )
+
+    def held_by_caps(self, job_id: str, caps: ConcurrencyCaps) -> bool:
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobRecord
+
+        if max(caps.total, caps.per_org, caps.per_user) <= 0:
+            return False
+        # The job's own row first: every read of an unfinished job asks, and only a queued plain
+        # one can be held, so the queue is scanned for no other.
+        with Session(self._engine) as session:
+            row = session.get(JobRecord, job_id)
+            if row is None or row.status != "queued" or row.group_id is not None:
+                return False
+        return job_id in self.quota_snapshot(caps).held
 
     def leased_group_counts(self) -> dict[tuple[str, str | None], int]:
         from sqlalchemy import func, select

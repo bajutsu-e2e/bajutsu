@@ -64,13 +64,13 @@ Actions by a signed-in user are also written to the `audit_log` table ([`model`]
 
 | Series | Meaning |
 |---|---|
-| `bajutsu_queue_depth{org}` | Jobs waiting. |
+| `bajutsu_queue_depth{org}` | Jobs waiting. On a hosted server this includes the held ones. |
 | `bajutsu_leased_jobs{org}` | Jobs leased to a worker. |
-| `bajutsu_in_flight_jobs{org}` | Jobs the control plane tracks as running. |
+| `bajutsu_in_flight_jobs{org}` | Jobs the control plane tracks as running. A hosted server counts leased and queued jobs that no cap holds. |
 | `bajutsu_held_jobs{org}` | Jobs held at a concurrency cap, waiting for a slot. |
 | `bajutsu_max_concurrent` | The configured cap. 0 means unlimited. |
 | `bajutsu_worker_heartbeat_age_seconds{worker}` | Seconds since a worker's last `heartbeat`. Past the lease timeout, the worker is gone. |
-| `bajutsu_oldest_in_flight_seconds` | Age of the oldest in-flight job, queue time included. |
+| `bajutsu_oldest_in_flight_seconds` | Age of the oldest in-flight job, queue time included. On a hosted server that covers time held at a cap. |
 | `bajutsu_unroutable_jobs` | Queued jobs no live worker can serve. Add a worker with the missing token. |
 | `bajutsu_group_events_abandoned_total{format}` | Notifications given up on. |
 
@@ -94,8 +94,8 @@ A job over a cap waits as `queued` and logs `quota.held`. The job carries a noti
 
 A hosted server keeps a held job in the jobs table. It applies the caps when a worker leases one ([`sql_repository.py`](../../../bajutsu/serve/server/db/sql_repository.py)). A cap then covers every replica, and any replica shows and cancels a held job. Two rules differ from the list above:
 
-- A full server-wide cap goes to the org running the fewest jobs per unit of `weight`. A weight thus sets a share of the slots rather than a turn order.
-- The server checks the bound on held jobs before each insert. Submissions that arrive together can pass it.
+- A full server-wide cap goes to the org running the fewest jobs per unit of `weight`. A weight thus sets a share of the slots rather than a turn order. Orgs with equal load go in arrival order, so one org's older backlog can go first.
+- The bound counts every job of an org left waiting, at a cap or for a worker. The server checks it before each insert, so submissions that arrive together can pass it.
 
 A run-set skips this queue. The server takes it whole and holds its jobs back at lease time until a slot opens ([`dispatch.py`](../../../bajutsu/serve/operations/dispatch.py)). A non-number or negative value stops the server at startup.
 

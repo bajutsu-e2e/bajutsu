@@ -37,6 +37,7 @@ from bajutsu.serve.authz import _record_audit
 from bajutsu.serve.capabilities import (
     RUN_INTENT_CAPABILITY,
     build_capability,
+    can_serve,
     environment_capability,
     route_refusal,
 )
@@ -294,6 +295,9 @@ def _register_and_dispatch(
     (`dispatch_admitted`) dispatches it once a slot frees; the registry picks among the waiting orgs
     by weighted round-robin, so one org's burst cannot take the whole pool.
 
+    A hosted server queues the job at once instead and applies the caps when a worker leases it
+    (`_queue_for_lease`, BE-0521).
+
     *binding* is the configuration the caller resolved for its own session, whose `cwd` the job is
     frozen against (BE-0393 unit 2). Passing it here rather than in each dispatcher keeps the freeze
     at the one tail they all funnel through, and passing it *at all* is what makes the job's working
@@ -333,18 +337,23 @@ def _register_and_dispatch(
 def _queue_for_lease(state: ServeState, job: Job) -> Job:
     """Queue *job* at once, leaving the caps to the lease (BE-0521).
 
-    A held job thus has a row, which every replica reads and no restart drops. The bound on held
-    jobs is read before the insert, so submissions arriving together can pass it by a few.
+    A held job thus has a row, which every replica reads and no restart drops. With a cap set, the
+    bound covers every job of the org left waiting, held at a cap or for a worker, so a caller
+    cannot grow the table without limit while the pool is down. It is read before the insert, so
+    submissions arriving together can pass it.
 
     Raises:
         HoldQueueFull: the job would wait, and its org already has the bound's worth waiting.
     """
     assert state.repository is not None  # `caps_at_lease` says so
     caps = state.concurrency_caps
-    snapshot = state.repository.quota_snapshot(caps)
-    held = snapshot.blocks(caps, job.org, job.actor)
-    if held and 0 < state.max_pending_per_org <= snapshot.held_in(job.org):
-        raise HoldQueueFull(job.org, state.max_pending_per_org)
+    held = False
+    if max(caps.total, caps.per_org, caps.per_user) > 0:
+        snapshot = state.repository.quota_snapshot(caps)
+        held = snapshot.slots.blocks(caps, job.org, job.actor)
+        waits = held or not any(can_serve(job.capabilities, adv) for adv in snapshot.live)
+        if waits and 0 < state.max_pending_per_org <= snapshot.waiting_in(job.org):
+            raise HoldQueueFull(job.org, state.max_pending_per_org)
     state.register(job)
     if job in _dispatch_each(state, [job]):
         raise RuntimeError(f"could not dispatch job {job.id}")
