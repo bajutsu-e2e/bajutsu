@@ -280,6 +280,26 @@ def test_text_format_is_human_readable_not_json() -> None:
         json.loads(out)
 
 
+@pytest.mark.parametrize("fmt", ["json", "text"])
+def test_a_line_break_in_a_message_cannot_forge_a_second_record(fmt: str) -> None:
+    stream = io.StringIO()
+    logger = _emit(stream, fmt=fmt)
+    logger.info("GET %s", "/a\r\nERROR forged")
+    assert len(stream.getvalue().splitlines()) == 1
+
+
+@pytest.mark.parametrize("fmt", ["json", "text"])
+def test_a_multiline_secret_is_masked(fmt: str) -> None:
+    # Non-ASCII and a quote, so no single escaped form of the value matches by accident.
+    two_lines = 'pässword\n"second"'
+    stream = io.StringIO()
+    logger = _emit(stream, secrets=(two_lines,), fmt=fmt)
+    logger.info("key is %s", two_lines)
+    oplog.log_event(logger, "run.dispatched", f"key is {two_lines}")
+    logger.info("extra", extra={"value": {"nested": [two_lines]}})
+    assert "second" not in stream.getvalue()
+
+
 # 5. Event taxonomy — the control-plane dispatch seam emits run.dispatched / quota.held.
 def test_dispatch_seam_emits_run_dispatched_then_quota_held() -> None:
     from pathlib import Path

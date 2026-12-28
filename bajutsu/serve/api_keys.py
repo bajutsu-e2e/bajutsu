@@ -185,7 +185,8 @@ def admit(
     oplog.log_event(
         _logger,
         "apikey.use",
-        f"api key {key.id} used for {method} {path}",
+        f"api key {key.id} used for {oplog.escape_line_breaks(method)} "
+        f"{oplog.escape_line_breaks(path)}",
         org=key.org_id,
         allowed=not refused,
     )

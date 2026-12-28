@@ -4,7 +4,7 @@ Day-two tasks for a server you run, from reading logs to upgrading it. Everythin
 
 ## Logging
 
-The server writes one record per line to standard output ([`oplog`](../../../bajutsu/serve/oplog/_functions.py)).
+The server writes one record per line to standard output ([`oplog`](../../../bajutsu/serve/oplog/_functions.py)). A line break inside a logged value appears as `\n` or `\r`, so a request cannot forge a record.
 
 | Variable | Values | Default |
 |---|---|---|
