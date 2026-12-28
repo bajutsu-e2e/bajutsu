@@ -1,14 +1,14 @@
-[English](BE-XXXX-tiered-ios-e2e-gate.md) · **日本語**
+[English](BE-0602-tiered-ios-e2e-gate.md) · **日本語**
 
-# BE-XXXX — Tier the iOS E2E gate by what a pull request changed
+# BE-0602 — Tier the iOS E2E gate by what a pull request changed
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-tiered-ios-e2e-gate-ja.md) |
+| 提案 | [BE-0602](BE-0602-tiered-ios-e2e-gate-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0602%22) |
 | 実装 PR | [#3298](https://github.com/bajutsu-e2e/bajutsu/pull/3298) |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
