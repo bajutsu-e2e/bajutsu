@@ -40,6 +40,9 @@ and writes `relevant=true|false`.
   leaves it open until such a run.
 - Add the `e2e-signals` label to run all signal jobs before merge. Use it when a change reaches
   network capture, secret masking, or abnormal-exit detection.
+
+## Responding to a signal Issue
+
 - A nightly signal run with an error opens one Issue per platform labelled `e2e-signal-failure`.
 - Treat an open one like a red `main`. Find the change in the listed commits, then fix or revert it.
 - Record flakiness on the Issue with evidence. Confirm a fix by dispatching the signal workflow on
