@@ -108,7 +108,7 @@ The audit counts every `css` selector and lists each as a `css-selector` finding
 |---|---|
 | A `tap`, `doubleTap`, `longPress`, `type`, `swipe`, `pinch`, `rotate`, `drag`, or `scroll` target | fragile |
 | A `wait`, an `extract`, a `forEach`, an `if` or `while` condition, or an assertion | fragile |
-| A `clear` target, a `visual` element or mask, an `interrupts` condition, or a `web` or `app` block | unchanged |
+| A `select`, `clear`, `delete`, `paste`, `press`, `selectOption`, or `chooseFiles` target, a `visual` element or mask, an `interrupts` condition, or a `web` or `app` block | unchanged |
 
 The graded rows apply in every phase of a scenario and in `expect`.
 
