@@ -5,13 +5,17 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class UnsettledFramesTest {
-    private fun place(id: String, bounds: String, depth: Int = 2, desc: String = "") =
-        Place(depth, listOf("app", "android.widget.TextView", id), desc, bounds)
-
     private val target = place("target", "[0,100][200,200]")
 
+    private fun place(
+        id: String,
+        bounds: String,
+        depth: Int = 2,
+        desc: String = "",
+    ) = Place(depth, listOf("app", "android.widget.TextView", id), desc, bounds)
+
     @Test
-    fun aMovedNodeNamesItsOldAndNewRectangle() {
+    fun movedNodeNamesBothRectangles() {
         val before = listOf(target, place("ticker", "[300,0][400,50]"))
         val after = listOf(target, place("ticker", "[300,10][400,60]"))
         assertEquals(
@@ -22,7 +26,7 @@ class UnsettledFramesTest {
     }
 
     @Test
-    fun aDescriptionChangingInPlaceNamesItsRectangleOnce() {
+    fun changedTextNamesItsFrameOnce() {
         val before = listOf(target, place("ticker", "[300,0][400,50]", desc = "1"))
         val after = listOf(target, place("ticker", "[300,0][400,50]", desc = "2"))
         assertEquals(listOf(Frame(300, 0, 400, 50)), UnsettledFrames.between(before, after))
@@ -34,7 +38,7 @@ class UnsettledFramesTest {
     }
 
     @Test
-    fun aChangedIdentityOrDepthNamesNothing() {
+    fun changedNodeShapeNamesNothing() {
         assertNull(UnsettledFrames.between(listOf(place("a", "[0,0][1,1]")), listOf(place("b", "[0,0][1,1]"))))
         assertNull(
             UnsettledFrames.between(listOf(place("a", "[0,0][1,1]")), listOf(place("a", "[0,0][1,1]", depth = 3))),
@@ -42,7 +46,7 @@ class UnsettledFramesTest {
     }
 
     @Test
-    fun unparseableBoundsOnAChangedNodeNameNothing() {
+    fun unparseableBoundsNameNothing() {
         assertNull(UnsettledFrames.between(listOf(place("a", "[0,0][1,1]")), listOf(place("a", "garbled"))))
         assertNull(
             UnsettledFrames.between(listOf(place("a", "[0,0][1,1]")), listOf(place("a", "[0,0][1,99999999999]"))),

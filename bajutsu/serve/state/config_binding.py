@@ -8,6 +8,9 @@ from typing import Literal
 
 from bajutsu.serve.uploads import Upload
 
+# Which answer `binding_for` gave; see `ConfigBinding.origin`.
+BindingOrigin = Literal["deployment", "session", "inherited", "request"]
+
 
 @dataclass(frozen=True)
 class ConfigBinding:
@@ -47,4 +50,4 @@ class ConfigBinding:
     upload: Upload | None = None
     git_from_api: bool = False
     org: str | None = None
-    origin: Literal["deployment", "session", "inherited", "request"] = "deployment"
+    origin: BindingOrigin = "deployment"

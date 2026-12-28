@@ -10,5 +10,8 @@ object InputFocus {
      * Whether a freshly read node takes the text. Being editable is not enough: the accessibility
      * cache's input-focus position can stay on a field that no longer holds focus (#2385).
      */
-    fun holdsTextEntry(editable: Boolean, focused: Boolean): Boolean = editable && focused
+    fun holdsTextEntry(
+        editable: Boolean,
+        focused: Boolean,
+    ): Boolean = editable && focused
 }

@@ -69,6 +69,7 @@ from bajutsu.serve.launchagent import launchagent_plist
 from bajutsu.serve.logbus import InMemoryLogBus, LiveLineBudget, LogBus
 from bajutsu.serve.oidc import GITHUB_ACTIONS, PROVIDERS, OidcConfig
 from bajutsu.serve.operations.config import (
+    materialize_binding,
     restore_org_binding,
     restore_persisted_provider_settings,
     seed_orgs_from_bound_config,
@@ -85,11 +86,14 @@ from bajutsu.serve.scenarios import (
 from bajutsu.serve.secrets import SecretStore
 from bajutsu.serve.state import (
     JOB_KINDS,
+    MAX_SESSION_BINDINGS,
     Job,
     Popen,
     ServeState,
     SessionManager,
+    SharedBindings,
     StoreBundle,
+    launch_digest,
 )
 
 if TYPE_CHECKING:
@@ -674,12 +678,9 @@ def _build_server_state(  # noqa: C901, PLR0915
         ),
         startup_warnings=tuple(startup_warnings),
     )
-    # A restart otherwise reissues job ids from "1" while the DB-backed `jobs` table keeps every id
-    # the previous process handed out, so the first dispatch after restart collides on a primary
-    # key already taken. Only the control plane mints ids (a worker's ServeState builds its `Job`
-    # straight from the leased spec, bypassing the registry entirely), so this is the only
-    # construction site that needs the seed.
-    state.job_registry.seed_seq(repo.max_job_id())
+    # Jobs written before the id counter existed keep their ids, so raise the counter past them
+    # before the first dispatch.
+    repo.seed_job_ids()
 
     # Build the object-storage seams per org (BE-0015 multi-tenancy): each org's artifacts/
     # scenarios/baselines live under its own key prefix, and its scenario store only acknowledges
@@ -921,6 +922,15 @@ def serve(
     # configuration its org last bound on that session's first request. Nothing runs here: the seam
     # fires on a slot miss, and stays inert on a deployment with no database to remember into.
     state.restore_binding = partial(restore_org_binding, state)
+    # A hosted deployment may run several replicas, so its bindings live in the database, where each
+    # replica reads them (BE-0521).
+    if state.hosted and state.repository is not None:
+        state.shared_bindings = SharedBindings(
+            state.repository,
+            partial(materialize_binding, state),
+            launch=launch_digest(state.binding.config),
+            capacity=MAX_SESSION_BINDINGS,
+        )
     # Deliver group events to the operator's sinks (BE-0500), after the verdict and apart from it.
     if group_sinks:
         from bajutsu.serve.group_notify.runtime import start_group_notify

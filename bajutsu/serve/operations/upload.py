@@ -104,23 +104,27 @@ def _org_compositions_dir(state: ServeState, org: str) -> Path:
     return _compositions_dir(state) / org_prefix("", org)
 
 
-def _composed_cache_hit(state: ServeState, org: str, shas: dict[str, str]) -> bool:
+def _composed_cache_hit(
+    state: ServeState, org: str, shas: dict[str, str], scenarios_name: str | None = None
+) -> bool:
     """Whether *org* already holds this triple's composed tree locally (BE-0393).
 
-    Restoring carries no `scenarios` display name, so its composition id is the unsalted form
-    `_compose_and_bind` computes for the same triple — the two must agree, in id and in directory,
-    or a hit here would be a miss there. Asked before an object store is required, so a replica that
+    A single-YAML `scenarios` artifact's recorded name salts its composition id and a zip's does
+    not, so both ids are looked for. Asked before an object store is required, so a replica that
     composed this triple once can rebind it with no store configured at all.
     """
-    return (_org_compositions_dir(state, org) / _composition_id(shas)).exists()
+    return any(
+        (_org_compositions_dir(state, org) / _composition_id(shas, extra=salt)).exists()
+        for salt in {"", scenarios_name or ""}
+    )
 
 
 def _legs_cached(state: ServeState, org: str, shas: dict[str, str]) -> bool:
     """Whether *org* holds every leg of this triple in its local artifact cache (BE-0393).
 
     The composed tree may be cached under a *salted* id — a single-YAML `scenarios` artifact's
-    display name is part of the composition's identity — which the restore path cannot reconstruct,
-    since a stored record carries no such name. `_compose_and_bind` can still rebuild the tree from
+    display name is part of the composition's identity — which a record written without that name
+    cannot reconstruct. `_compose_and_bind` can still rebuild the tree from
     these legs with no object store (`_fetch_artifact` resolves this same cache), so holding them all
     is the second way a no-store deployment has something to restore from.
     """
@@ -583,7 +587,7 @@ def _composition_id(shas: dict[str, str], extra: str = "") -> str:
     *extra* salts the key with a single-file `scenarios` artifact's display name: the same bytes
     dropped under two names must compose to two distinct trees (each carrying that name), so the name
     is part of the identity, not just the content shas. It is empty for a zip `scenarios` artifact
-    (whose names live inside the zip) and for the reactivation path, which carries no name — leaving
+    (whose names live inside the zip) and for a record that carries no name — leaving
     the key unchanged from the shas-only form."""
     parts = [shas.get(kind, "") for kind in ("config", "scenarios", "binary")]
     if extra:
@@ -668,19 +672,26 @@ def _compose_and_bind(
     single YAML**, not a zip: `materialize_composition` ignores the name for a zip (it content-sniffs with
     `zipfile.is_zipfile`), so salting a zip would fragment the cache into byte-identical trees. This
     invariant is enforced here, at the API boundary, not just in the UI's `.zip`-suffix gate — any
-    `/api/compose` client gets it. The reactivation path carries no name, so it never salts. A
+    `/api/compose` client gets it. The reactivation path passes the record's name, when it has one. A
     composed bind records its provenance as `compositionId` + one `<kind>Sha` per supplied artifact
     (`Upload.artifact_shas`), never a single top-level `sha256`."""
     paths: dict[str, Path] = {}
     salt = ""
     scenarios_sha = shas.get("scenarios")
-    if scenarios_filename and scenarios_sha is not None:
+    compositions_dir = _org_compositions_dir(state, org)
+    if (
+        scenarios_filename
+        and (compositions_dir / _composition_id(shas, extra=scenarios_filename)).exists()
+    ):
+        # Already composed under the salted id, which settles the verdict with no leg to resolve.
+        salt = scenarios_filename
+    elif scenarios_filename and scenarios_sha is not None:
         # The cache key must reflect whether this scenarios artifact is a single YAML (name salts the
         # key) or a zip (name ignored ⇒ no salt), and that verdict is by *content*, so the scenarios
         # leg is resolved up front — before the composition-cache lookup, which the salt feeds. It's
         # one small artifact, and the resolved path is reused below (config/binary still skip their
-        # fetch on a cache hit). Only reached when a name was supplied — the reactivation path (no
-        # name) keeps its "resolve nothing on a cache hit" shortcut untouched.
+        # fetch on a cache hit). Only reached when a name was supplied: by the compose picker, or by
+        # a reactivation whose record carries one and whose salted tree is not here.
         fetched, status = _fetch_artifact(state, org, "scenarios", scenarios_sha)
         if status != 200:
             assert isinstance(fetched, dict)  # a non-200 is always the error payload
@@ -690,7 +701,6 @@ def _compose_and_bind(
         if not zipfile.is_zipfile(fetched):
             salt = scenarios_filename
     composition_id = _composition_id(shas, extra=salt)
-    compositions_dir = _org_compositions_dir(state, org)
     if not (compositions_dir / composition_id).exists():
         # Only resolve each remaining leg (local cache hit or object-store fetch) when this exact
         # triple hasn't been composed on this replica before — `materialize_composition` itself
@@ -731,11 +741,18 @@ def _compose_and_bind(
             shas, filename=filename, scenarios_filename=scenarios_filename
         ),
         # The name the composition was actually built with, so a worker rebuilding this tree lands
-        # its single-YAML `scenarios` leg at the same path (`Upload.scenarios_name`).
-        scenarios_name=scenarios_filename,
+        # its single-YAML `scenarios` leg at the same path (`Upload.scenarios_name`). None for a
+        # zip leg, which ignores the name, so no record carries one its composition id does not.
+        scenarios_name=salt or None,
     )
     state.bind_upload(upload, session)
     return upload, 200
+
+
+def _recorded_scenarios_name(source: dict[str, Any]) -> str | None:
+    """The `scenariosName` a record carries, or None when it carries none it can use."""
+    name = source.get("scenariosName")
+    return name if isinstance(name, str) else None
 
 
 def _restore_composed_config(
@@ -768,7 +785,7 @@ def _restore_composed_config(
         return err
     if (
         state.object_store is None
-        and not _composed_cache_hit(state, org, shas)
+        and not _composed_cache_hit(state, org, shas, _recorded_scenarios_name(source))
         and not _legs_cached(state, org, shas)
     ):
         return None
@@ -781,6 +798,7 @@ def _restore_composed_config(
         org=org,
         actor=actor,
         session=session,
+        scenarios_filename=_recorded_scenarios_name(source),
     )
     if status != 200:
         return result, status
@@ -836,7 +854,9 @@ def bind_composition(
     assert isinstance(result, Upload)  # `status == 200` only ever pairs with a bound Upload
     _record_audit(state, actor, org, "compose", result.filename, {"artifacts": shas})
     source = {"kind": "upload", "artifacts": shas, "filename": result.filename}
-    remember_org_config_source(state, org, source)
+    # The name a single-YAML `scenarios` artifact landed under, so a restore rebuilds the same tree.
+    named = {"scenariosName": result.scenarios_name} if result.scenarios_name else {}
+    remember_org_config_source(state, org, {**source, **named})
     return {
         "ok": True,
         "config": str(result.config),

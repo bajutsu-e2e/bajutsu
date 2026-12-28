@@ -30,10 +30,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-# Import the shared id-shape predicate whether this file is run as ``python3 scripts/…`` (scripts/
+# Import the shared roadmap helpers whether this file is run as ``python3 scripts/…`` (scripts/
 # already on the path) or loaded under its bare name by a test — add scripts/ so the sibling import
 # resolves either way.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_roadmap_index import META_BLOCK_RE
 from roadmap_ids import is_numbered_dir, iter_item_dirs
 
 ROADMAP = Path(__file__).resolve().parent.parent / "roadmaps"
@@ -59,7 +60,6 @@ _SCHEME_RE = re.compile(r"[a-z][a-z0-9+.-]*:")
 _FENCE_RE = re.compile(r"^\s*(```|~~~)")
 _CODE_SPAN_RE = re.compile(r"(`+)(.+?)\1")
 _AUTHOR_RE = re.compile(r"^\|\s*(?:Author|提案者)\s*\|\s*(?P<val>.+?)\s*\|\s*$", re.MULTILINE)
-_META_BLOCK_RE = re.compile(r"<!-- BE-METADATA -->\n(.*?)\n<!-- /BE-METADATA -->", re.DOTALL)
 _HANDLE_RE = re.compile(r"^\[@[^\]]+\]\(https://github\.com/[^)]+\)$")
 
 
@@ -201,7 +201,7 @@ def author_problems(roadmap: Path) -> list[str]:
     for source in _item_files(roadmap):
         # Body tables may have an ``Author`` row of their own; a missing block is the format
         # check's finding, not this one's.
-        block = _META_BLOCK_RE.search(source.read_text(encoding="utf-8"))
+        block = META_BLOCK_RE.search(source.read_text(encoding="utf-8"))
         for m in _AUTHOR_RE.finditer(block.group(1) if block else ""):
             if not _HANDLE_RE.match(m.group("val")):
                 rel = source.relative_to(roadmap.parent)

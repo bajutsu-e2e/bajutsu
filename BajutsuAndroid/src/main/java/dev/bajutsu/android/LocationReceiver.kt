@@ -1,5 +1,6 @@
 package dev.bajutsu.android
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -22,79 +23,125 @@ import android.os.SystemClock
  * bajutsu can name the missing grant instead of "no receiver".
  */
 class LocationReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         try {
-            when (intent.getStringExtra("op")) {
-                "set" -> {
-                    // bajutsu always sends numbers; a malformed value from another local app is left
-                    // unhandled rather than mocked to a guessed position.
-                    val lat = intent.getStringExtra("lat")?.toDoubleOrNull() ?: return
-                    val lon = intent.getStringExtra("lon")?.toDoubleOrNull() ?: return
-                    for (provider in PROVIDERS) mock(manager, provider, lat, lon)
-                }
-                "clear" -> for (provider in PROVIDERS) remove(manager, provider)
-                else -> return // unknown/absent op: leave the result unset so bajutsu sees "not handled"
-            }
+            // An unknown or malformed op leaves the result unset, so bajutsu sees "not handled".
+            if (perform(manager, intent)) resultCode = Bajutsu.RESULT_OK
         } catch (_: SecurityException) {
             resultCode = Bajutsu.RESULT_NO_MOCK_PERMISSION
-            return
         } catch (e: IllegalArgumentException) {
             // A provider call the platform rejects must not crash the app under test; bajutsu reports
             // the message instead. Undo a partial mock, so no provider is left half-set.
             for (provider in PROVIDERS) runCatching { remove(manager, provider) }
             resultCode = Bajutsu.RESULT_MOCK_FAILED
             resultData = e.message.orEmpty()
-            return
         }
-        resultCode = Bajutsu.RESULT_OK
     }
 
-    private fun mock(manager: LocationManager, provider: String, lat: Double, lon: Double) {
+    // Carry out the intent's op; false when it is unknown, absent or malformed.
+    private fun perform(
+        manager: LocationManager,
+        intent: Intent,
+    ): Boolean =
+        when (intent.getStringExtra("op")) {
+            "set" -> {
+                // bajutsu always sends numbers; a malformed value from another local app is left
+                // unhandled rather than mocked to a guessed position.
+                val lat = intent.getStringExtra("lat")?.toDoubleOrNull()
+                val lon = intent.getStringExtra("lon")?.toDoubleOrNull()
+                // The nulls are tested in the `if` itself: apps compile this library with their own
+                // Kotlin, and only 2.0+ smart-casts through a local boolean.
+                if (lat == null || lon == null) {
+                    false
+                } else {
+                    for (provider in PROVIDERS) mock(manager, provider, lat, lon)
+                    true
+                }
+            }
+
+            "clear" -> {
+                for (provider in PROVIDERS) remove(manager, provider)
+                true
+            }
+
+            else -> {
+                false
+            }
+        }
+
+    private fun mock(
+        manager: LocationManager,
+        provider: String,
+        lat: Double,
+        lon: Double,
+    ) {
         // A provider left by an earlier `set` is replaced, so each `set` starts from known properties.
         remove(manager, provider)
         addTestProvider(manager, provider)
         manager.setTestProviderEnabled(provider, true)
         // The platform rejects a Location without accuracy, time, and elapsed-realtime with
         // IllegalArgumentException, so all three are set.
-        val location = Location(provider).apply {
-            latitude = lat
-            longitude = lon
-            accuracy = 1f
-            time = System.currentTimeMillis()
-            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-        }
+        val location =
+            Location(provider).apply {
+                latitude = lat
+                longitude = lon
+                accuracy = 1f
+                time = System.currentTimeMillis()
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            }
         manager.setTestProviderLocation(provider, location)
     }
 
-    @Suppress("DEPRECATION") // the pre-API-31 overload is the only one the library's minSdk 26 has
-    private fun addTestProvider(manager: LocationManager, provider: String) {
+    private fun addTestProvider(
+        manager: LocationManager,
+        provider: String,
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val properties = ProviderProperties.Builder()
-                .setHasAltitudeSupport(true)
-                .setHasSpeedSupport(true)
-                .setHasBearingSupport(true)
-                .setPowerUsage(ProviderProperties.POWER_USAGE_LOW)
-                .setAccuracy(ProviderProperties.ACCURACY_FINE)
-                .build()
+            val properties =
+                ProviderProperties
+                    .Builder()
+                    .setHasAltitudeSupport(true)
+                    .setHasSpeedSupport(true)
+                    .setHasBearingSupport(true)
+                    .setPowerUsage(ProviderProperties.POWER_USAGE_LOW)
+                    .setAccuracy(ProviderProperties.ACCURACY_FINE)
+                    .build()
             manager.addTestProvider(provider, properties)
         } else {
-            manager.addTestProvider(
-                provider,
-                false, // requiresNetwork
-                false, // requiresSatellite
-                false, // requiresCell
-                false, // hasMonetaryCost
-                true, // supportsAltitude
-                true, // supportsSpeed
-                true, // supportsBearing
-                Criteria.POWER_LOW,
-                Criteria.ACCURACY_FINE,
-            )
+            addLegacyTestProvider(manager, provider)
         }
     }
 
-    private fun remove(manager: LocationManager, provider: String) {
+    @Suppress("DEPRECATION") // the pre-API-31 overload is the only one the library's minSdk 26 has
+    // Lint wants the `ProviderProperties` constants, but that class arrived in API 31 with the other
+    // overload. Below it this one takes `Criteria`'s, whose values are the same.
+    @SuppressLint("WrongConstant")
+    private fun addLegacyTestProvider(
+        manager: LocationManager,
+        provider: String,
+    ) {
+        manager.addTestProvider(
+            provider,
+            false, // requiresNetwork
+            false, // requiresSatellite
+            false, // requiresCell
+            false, // hasMonetaryCost
+            true, // supportsAltitude
+            true, // supportsSpeed
+            true, // supportsBearing
+            Criteria.POWER_LOW,
+            Criteria.ACCURACY_FINE,
+        )
+    }
+
+    private fun remove(
+        manager: LocationManager,
+        provider: String,
+    ) {
         // An absent test provider raises IllegalArgumentException; absent already counts as removed.
         try {
             manager.removeTestProvider(provider)
