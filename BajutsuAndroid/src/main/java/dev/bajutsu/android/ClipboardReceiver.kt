@@ -18,7 +18,10 @@ import android.util.Base64
  * an empty clipboard as success.
  */
 class ClipboardReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         when (intent.getStringExtra("op")) {
             "set" -> {
@@ -29,21 +32,27 @@ class ClipboardReceiver : BroadcastReceiver() {
                 clipboard.setPrimaryClip(ClipData.newPlainText("bajutsu", text))
                 succeed(null)
             }
+
             "get" -> {
-                val text = clipboard.primaryClip
-                    ?.takeIf { it.itemCount > 0 }
-                    ?.getItemAt(0)
-                    ?.coerceToText(context)
-                    ?.toString()
-                    .orEmpty()
+                val text =
+                    clipboard.primaryClip
+                        ?.takeIf { it.itemCount > 0 }
+                        ?.getItemAt(0)
+                        ?.coerceToText(context)
+                        ?.toString()
+                        .orEmpty()
                 succeed(encode(text))
             }
+
             "clear" -> {
                 // clearPrimaryClip() is API 28+; an empty clip is the minSdk-26-safe equivalent.
                 clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
                 succeed(null)
             }
-            else -> return // unknown/absent op: leave the result unset so bajutsu sees "not handled"
+
+            else -> {
+                // Unknown or absent op: leave the result unset so bajutsu sees "not handled".
+            }
         }
     }
 
@@ -52,9 +61,7 @@ class ClipboardReceiver : BroadcastReceiver() {
         if (data != null) resultData = data
     }
 
-    private fun encode(text: String): String =
-        Base64.encodeToString(text.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+    private fun encode(text: String): String = Base64.encodeToString(text.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
 
-    private fun decode(b64: String): String =
-        String(Base64.decode(b64, Base64.NO_WRAP), Charsets.UTF_8)
+    private fun decode(b64: String): String = String(Base64.decode(b64, Base64.NO_WRAP), Charsets.UTF_8)
 }

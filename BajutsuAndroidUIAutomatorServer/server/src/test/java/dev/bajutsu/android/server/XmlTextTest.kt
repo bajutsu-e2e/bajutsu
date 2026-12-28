@@ -12,7 +12,7 @@ class XmlTextTest {
     }
 
     @Test
-    fun ordinaryTextAndWhitespaceAreKept() {
+    fun ordinaryTextIsKept() {
         val text = "Tap \u3042\t\n\r\u0085\uE000\uFFFD"
         assertEquals(text, XmlText.safe(text))
     }
@@ -23,7 +23,7 @@ class XmlTextTest {
     }
 
     @Test
-    fun aLabelTruncatedInsideAnEmojiLosesOnlyTheHalf() {
+    fun aHalfEmojiLosesOnlyTheHalf() {
         assertEquals("ab.", XmlText.safe("ab\uD83D\uDE00".take(3)))
     }
 
@@ -35,19 +35,19 @@ class XmlTextTest {
     }
 
     @Test
-    fun nulAndTheTwoNoncharactersAreReplaced() {
+    fun nulAndNoncharactersAreReplaced() {
         assertEquals("a.b.c.", XmlText.safe("a\u0000b\uFFFEc\uFFFF"))
     }
 
     @Test
-    fun rawAndReplacedTextAreTheSameText() {
+    fun rawAndReplacedTextMatch() {
         assertTrue(XmlText.sameText(listOf("ab\uD83D", "x"), listOf("ab.", "x")))
         assertTrue(XmlText.sameText(listOf("a\u0000"), listOf("a\u0000")))
         assertFalse(XmlText.sameText(listOf("ab\uD83D"), listOf("abc")))
     }
 
     @Test
-    fun theDumpersOwnRangesAreStillReplaced() {
+    fun theDumpersRangesAreReplaced() {
         assertEquals("......", XmlText.safe("\u0001\u000B\u001F\u007F\u009F\uFDD0"))
     }
 }

@@ -14,9 +14,10 @@ the step list. Each step also runs alone as `make <step>`.
 |---|---|
 | `hooks` | Wires `core.hooksPath` and the merge drivers; refuses a shared `core.worktree` or `core.bare = true` ([`check_worktree_config.sh`](../../scripts/check_worktree_config.sh)) |
 | `lint-tools` | Installs `gitleaks` and `actionlint` when missing, plus SwiftLint on macOS ([`install-lint-tools.sh`](../../scripts/install-lint-tools.sh)) |
-| `format-check` | `ruff format --check .` (`make format` fixes it, and on macOS the Swift sources too) |
+| `format-check` | `ruff format --check .` (`make format` fixes it, plus the Kotlin sources, and on macOS the Swift sources) |
 | `lint` | `ruff check .` |
 | `lint-swift` | SwiftLint and `swift-format` over `BajutsuKit/` and `Package.swift`, zero findings; skips off macOS, where the Swift workflow runs it ([`lint_swift.sh`](../../scripts/lint_swift.sh)) |
+| `lint-android` | `ktlint` and `detekt` over the Android Kotlin sources, every rule on, zero findings (`detekt` runs without a classpath, so it skips its type-resolution rules); skips without Java outside CI ([`lint_android.sh`](../../scripts/lint_android.sh)) |
 | `lint-docstrings` | Google-style docstrings on the `DOCSTRING_PATHS` surface (see [writing](writing.md)) |
 | `lint-imports` | The core, contract, and periphery import boundaries (`import-linter`, configured in [`pyproject.toml`](../../pyproject.toml)) |
 | `lint-sh` | `shellcheck` over the scripts listed in `SHELL_SCRIPTS` |
@@ -44,6 +45,7 @@ Steps outside `make check`:
 | `make lint-pr` | Advisory: scoped commit subjects, PR-title prefix, behavior change without a test, coverage drift ([`lint_pr.py`](../../scripts/lint_pr.py), [`coverage_drift.py`](../../scripts/coverage_drift.py)) |
 | `make preflight` | Fetch, rebase on `origin/main`, then the gate and a done checklist ([`preflight.sh`](../../scripts/preflight.sh)) |
 | `make lint-swift-analyze` | SwiftLint's analyzer rules over clean macOS and iOS builds; macOS only ([`lint_swift.sh`](../../scripts/lint_swift.sh)) |
+| `make lint-android-sdk` | Android Lint with every check on; needs the Android SDK ([`lint.xml`](../../lint.xml)) |
 | `make docs-reference` | Regenerate `docs/reference/generated/` after a model, capability, or CLI change ([`build_reference_docs.py`](../../scripts/build_reference_docs.py)) |
 | `make roadmap-find`, `make roadmap-status` | Find roadmap items ([`proposals.py`](../../.bagu/lib/proposals.py) `find`) |
 | `make repo-map` | Index of docs pages and code modules ([`repo_map.py`](../../scripts/repo_map.py)) |
@@ -116,6 +118,7 @@ blocking.
 | [`android-e2e-signals.yml`](../../.github/workflows/android-e2e-signals.yml) | Nightly, dispatch, PR touching its own scenarios or label `e2e-signals` | Signal |
 | [`windows-e2e-signals.yml`](../../.github/workflows/windows-e2e-signals.yml) (`E2E (windows)`) | PR on Python core or web demo paths, nightly, dispatch | Signal; the Android, WSL2, and setup script lanes run on a PR that changes Windows-specific code |
 | [`swift.yml`](../../.github/workflows/swift.yml) | PR and push on Swift paths, dispatch | Signal |
+| [`android-lint.yml`](../../.github/workflows/android-lint.yml) | PR and push on Android paths, dispatch | Signal |
 | [`mcp-wire.yml`](../../.github/workflows/mcp-wire.yml) | PR on Model Context Protocol (MCP) paths, dispatch | Signal |
 | [`dependency-audit.yml`](../../.github/workflows/dependency-audit.yml) | PR and push on dependency paths, weekly | Signal |
 | [`codeql-swift.yml`](../../.github/workflows/codeql-swift.yml) | Push on Swift paths, weekly | Signal |
