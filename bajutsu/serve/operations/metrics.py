@@ -2,8 +2,8 @@
 
 Renders Prometheus text-exposition metrics from state the control plane already tracks — the local
 `state.jobs` (in-flight jobs), and, when a database is wired (the server backend), the jobs table's
-queue depth, leased jobs, and worker heartbeat freshness. It reads existing state and adds no
-bookkeeping. The output carries only counts, ages, and org / worker identifiers — never a job spec,
+queue depth, leased jobs, and worker heartbeat freshness. A hosted server reads in-flight and held
+jobs from that table too (BE-0521). It reads existing state and adds no bookkeeping. The output carries only counts, ages, and org / worker identifiers — never a job spec,
 a result, or the operator token — so a scrape can never leak a secret (BE-0055).
 """
 

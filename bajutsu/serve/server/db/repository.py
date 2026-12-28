@@ -470,7 +470,7 @@ class Repository(Protocol):
                 stays out of the scan until its `not_before` (BE-0511).
             cap_plain: Apply *caps* to plain jobs here too, so a queued one holds no slot until
                 leased (BE-0521).
-            weights: Each org's share of a full deployment cap: the org running the fewest jobs per
+            weights: Each org's share of the deployment cap: the org running the fewest jobs per
                 unit of weight goes first. None keeps arrival order.
 
         Returns:

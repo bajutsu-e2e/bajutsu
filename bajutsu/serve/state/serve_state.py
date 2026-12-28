@@ -203,7 +203,7 @@ class ServeState:
     # round-robin visits an org of weight 3 three times as often as one of weight 1. Read once from
     # the launch configuration's `orgs.<name>.weight`, never from a configuration bound later, so no
     # org can raise its own share by uploading one. An org not named here has weight 1. A hosted
-    # server reads it at lease time, as each org's share of a full deployment cap (BE-0521).
+    # server reads it at lease time, as each org's share of the deployment cap (BE-0521).
     org_weights: dict[str, int] = field(default_factory=dict)
     # How many jobs one org may have held at the caps (BE-0170); a job past it is refused with 429.
     # Each held job keeps its request text in memory, so this is what stops a caller looping

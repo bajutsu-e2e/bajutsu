@@ -100,8 +100,8 @@ other, for both its status and its live log. Reading the code found further stat
    database.
 3. **Caps at lease time.** Keep a held job in the database and apply the caps when a worker leases
    it, as `run-set` jobs already do. A cap then holds for the deployment, whatever the replica count.
-   Each org keeps its weighted share: a full deployment cap goes to the org running the fewest jobs
-   per unit of weight. A local start keeps its in-memory queue.
+   Each org keeps its weighted share of the deployment cap: the next job leased is one of the org
+   running the fewest jobs per unit of weight. A local start keeps its in-memory queue.
 4. **Stateless replicas, checked by hand.** Once units 1 to 3 land, check a real topology. Sign in
    through one replica. Then read run history through the other.
 5. **Load-balancer policy.** Front the replicas with Caddy or HAProxy using
