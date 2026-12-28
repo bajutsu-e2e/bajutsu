@@ -403,6 +403,27 @@ class Repository(Protocol):
                 migrating.
         """
 
+    def get_config_binding(self, session_id: str, org_id: str) -> dict[str, Any] | None:
+        """The slot's ``version``, ``source``, ``origin``, and ``launch``, or None (BE-0521)."""
+
+    def put_config_binding(
+        self,
+        session_id: str,
+        org_id: str,
+        *,
+        source: dict[str, Any] | None,
+        origin: str,
+        launch: str = "",
+        if_absent: bool = False,
+    ) -> str | None:
+        """Write the slot under a fresh version and return it.
+
+        With *if_absent*, an existing row is left as it is and None is returned.
+        """
+
+    def delete_config_binding(self, session_id: str, org_id: str) -> None:
+        """Drop the slot's row, if it has one."""
+
     def max_job_id(self) -> int:
         """The highest numeric job id persisted so far, or 0 if the table is empty."""
 

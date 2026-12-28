@@ -107,11 +107,19 @@ class SqlSessionStore:
         from sqlalchemy import delete, select
         from sqlalchemy.orm import Session
 
-        from bajutsu.serve.server.models import SessionRecord
+        from bajutsu.serve.server.models import ConfigBindingRow, SessionRecord
 
         doomed = select(SessionRecord.id).where(SessionRecord.expires_at < now).limit(_SWEEP_BATCH)
         with Session(self._engine) as session:
             result = session.execute(delete(SessionRecord).where(SessionRecord.id.in_(doomed)))
+            # A binding outlives no session (BE-0521), however the session ended; the fallback's
+            # empty id names none.
+            session.execute(
+                delete(ConfigBindingRow).where(
+                    ConfigBindingRow.session_id != "",
+                    ConfigBindingRow.session_id.not_in(select(SessionRecord.id)),
+                )
+            )
             session.commit()
             return int(getattr(result, "rowcount", 0) or 0)
 

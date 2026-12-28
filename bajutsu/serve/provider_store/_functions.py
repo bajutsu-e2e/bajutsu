@@ -31,7 +31,10 @@ def decode(raw: object, where: str) -> PersistedProviderSettings:
             effort=_str_field(slot, "effort", name, where),
             region=_str_field(slot, "region", name, where),
         )
-    return PersistedProviderSettings(provider=provider, settings=settings)
+    language = raw.get("language", "")
+    if not isinstance(language, str):
+        raise ProviderSettingsError(f"{where}: 'language' must be a string")
+    return PersistedProviderSettings(provider=provider, settings=settings, language=language)
 
 
 def _str_field(slot: dict[str, object], key: str, name: str, where: str) -> str:

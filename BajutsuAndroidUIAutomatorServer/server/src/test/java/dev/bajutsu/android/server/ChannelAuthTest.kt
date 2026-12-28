@@ -13,8 +13,10 @@ class ChannelAuthTest {
     private val target = "/act?kind=tap&index=0"
     private val signature = "kovT50WXk5q7YBPBUbtyIWuwRvomqeaW0voSCyF2WQM"
 
-    private fun header(nonce: String = this.nonce, signature: String = this.signature) =
-        "${ChannelAuth.SCHEME} nonce=$nonce, signature=$signature"
+    private fun header(
+        nonce: String = this.nonce,
+        signature: String = this.signature,
+    ) = "${ChannelAuth.SCHEME} nonce=$nonce, signature=$signature"
 
     private fun nonceOf(
         authorization: String?,
@@ -25,7 +27,7 @@ class ChannelAuthTest {
     ) = ChannelAuth.signedNonce(token, method, target, body.toByteArray(), authorization)
 
     @Test
-    fun theWireNamesAreTheOnesTheHostUses() {
+    fun wireNamesMatchTheHost() {
         // The host carries these same literals (`_hmac_auth.py`, `adb.RESIDENT_TOKEN_ARGUMENT`);
         // pinned here because a rename on this side breaks nothing a gate runs.
         assertEquals("Bajutsu-HMAC-SHA256", ChannelAuth.SCHEME)
@@ -34,18 +36,22 @@ class ChannelAuthTest {
     }
 
     @Test
-    fun aRequestSignsItsWholeTargetAndItsBody() {
+    fun requestSignsWholeTargetAndBody() {
         assertEquals(signature, ChannelAuth.requestSignature(token, "POST", target, nonce, ByteArray(0)))
         assertEquals(
             "7ndkORkUkv8fkr3V8Vk0aVZDMhaPAtrIHSjUCqHFL4E",
             ChannelAuth.requestSignature(
-                token, "POST", "/type?budgetMs=3500", otherNonce, "aGVsbG8=".toByteArray(),
+                token,
+                "POST",
+                "/type?budgetMs=3500",
+                otherNonce,
+                "aGVsbG8=".toByteArray(),
             ),
         )
     }
 
     @Test
-    fun anAnswerSignsTheRequestsNonceItsStatusAndItsBody() {
+    fun answerSignsNonceStatusAndBody() {
         assertEquals(
             "P8iLMCAe_Q2IP1eFKqVJNTfDnAhB-aMhIaKD8KMyLIo",
             ChannelAuth.answerSignature(token, nonce, 200, "<hierarchy/>".toByteArray()),
@@ -62,18 +68,18 @@ class ChannelAuthTest {
     }
 
     @Test
-    fun aRequestWithNoCredentialIsRefused() {
+    fun missingCredentialIsRefused() {
         assertNull(nonceOf(null))
         assertNull(nonceOf(""))
     }
 
     @Test
-    fun aRequestSignedWithAnotherSecretIsRefused() {
+    fun anotherSecretIsRefused() {
         assertNull(nonceOf(header(), token = "another"))
     }
 
     @Test
-    fun aSignatureDoesNotCarryOverToAnotherRequest() {
+    fun signatureCoversOneRequestOnly() {
         assertNull(nonceOf(header(), target = "/act?kind=tap&index=1"))
         assertNull(nonceOf(header(), method = "GET"))
         assertNull(nonceOf(header(), body = "x"))

@@ -112,4 +112,6 @@ def find_css(node: object, *, skip: frozenset[str] = frozenset()) -> str | None:
         )
     if isinstance(node, list):
         return next((c for v in node if (c := find_css(v, skip=skip)) is not None), None)
+    if isinstance(node, dict):  # `extract` maps a name to its selector
+        return next((c for v in node.values() if (c := find_css(v, skip=skip)) is not None), None)
     return None

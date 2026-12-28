@@ -120,7 +120,10 @@ object Bajutsu {
      * first call's handler.
      */
     @JvmOverloads
-    fun startPush(context: Context, handler: BajutsuPushHandler? = null) {
+    fun startPush(
+        context: Context,
+        handler: BajutsuPushHandler? = null,
+    ) {
         if (pushRegistered) return
         ContextCompat.registerReceiver(
             context.applicationContext,
@@ -156,7 +159,7 @@ object Bajutsu {
     fun enableWebViewDebugging(context: Context): Boolean {
         // The flag itself is the argument, not a literal `true`, so no build can pass debugging on
         // that the manifest does not already mark debuggable.
-        val debuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (debuggable) WebView.setWebContentsDebuggingEnabled(debuggable)
         return debuggable
     }

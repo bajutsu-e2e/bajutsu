@@ -12,7 +12,7 @@ from bajutsu.common.drivers.dom import parse_css_attribute_matches
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.drivers.playwright.playwright_driver import _css_attribute_of
 from bajutsu.common.orchestrator.actions.handlers.scroll import _Locator
-from bajutsu.common.orchestrator.evidence_rules import _extract_matches, _run_extract
+from bajutsu.common.orchestrator.evidence_rules import CssReads, _extract_matches, _run_extract
 from bajutsu.common.scenario import Extract
 
 
@@ -78,11 +78,10 @@ def test_extract_matches_reads_css_from_the_page_and_tolerates_a_bad_string() ->
         _extract_matches(None, [], {"css": "#n"})
 
 
-def test_run_extract_reports_a_bad_css_string_and_needs_a_driver() -> None:
+def test_run_extract_reports_a_bad_css_string_and_needs_a_settled_read() -> None:
     ext = {"n": Extract.model_validate({"sel": {"css": "["}, "prop": "label"})}
-    d = FakeDriver([])
-    d.invalid_css.add("[")
-    ok, reason = _run_extract([], ext, {}, d)
+    reads: CssReads = {"[": base.SelectorError("invalid css selector")}
+    ok, reason = _run_extract([], ext, {}, reads)
     assert not ok and "invalid css selector" in reason
-    with pytest.raises(RuntimeError, match="without a driver"):
-        _run_extract([], ext, {})
+    with pytest.raises(RuntimeError, match="no settled page read"):
+        _run_extract([], ext, {}, {})
