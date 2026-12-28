@@ -41,7 +41,8 @@ def render_metrics(state: ServeState) -> tuple[str, int]:
     _gauge(
         lines,
         "bajutsu_in_flight_jobs",
-        "Jobs the control plane is running, by org.",
+        "Jobs the control plane is running, by org; on a hosted server, leased jobs and queued"
+        " ones no cap holds (BE-0521).",
         in_flight(),
     )
     _gauge(
