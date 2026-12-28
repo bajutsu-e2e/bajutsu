@@ -21,7 +21,7 @@ from bajutsu import serve as srv
 from bajutsu.serve.artifacts import ArtifactStore
 from bajutsu.serve.operations import crawl_runs_payload, runs_payload
 from bajutsu.serve.server.db import RunRecord, SqlRepository
-from bajutsu.serve.server.models import Base
+from bajutsu.serve.server.models import Base, JobIdCounter
 
 
 def _repo(serve_engine: Callable[..., Engine]) -> SqlRepository:
@@ -238,13 +238,14 @@ def test_run_job_does_not_attribute_to_an_unknown_user(
 
 
 def test_run_job_survives_a_failing_repository(tmp_path: Path) -> None:
-    # A repository pointed at a schema-less database raises on record_run. Persistence runs in
+    # A repository pointed at a database without the run tables raises on record_run. Persistence runs in
     # run_job's finally, just before the log stream is closed, so the error must be swallowed and
     # the job must still finalize (its run id parsed, status done). SQLite-only (not parametrized
     # over the Postgres lane): it builds the schema-less engine directly to force the error path.
     scn_dir, cfg, runs = project(tmp_path)
     write_run(runs, "20260621-8", ok=True, scenarios=[("alpha", True)])
-    engine = create_engine("sqlite://")  # no Base.metadata.create_all → no tables
+    engine = create_engine("sqlite://")  # no Base.metadata.create_all → no run tables
+    JobIdCounter.metadata.tables[JobIdCounter.__tablename__].create(engine)  # to register at all
     state = srv.ServeState(
         scenarios_dir=scn_dir,
         config=cfg,

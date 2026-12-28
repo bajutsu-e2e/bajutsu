@@ -16,7 +16,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from bajutsu.serve.provider_store import PersistedProviderSettings, ProviderSettingsError
-from bajutsu.serve.server.models import Base, Org
+from bajutsu.serve.server.models import Base, Org, ProviderSettingsRow
 from bajutsu.serve.server.provider_store import DbProviderSettingsStore
 from bajutsu.serve.state import ProviderSettings
 
@@ -105,3 +105,34 @@ def test_load_rejects_a_hand_edited_non_string_leaf(serve_engine: Callable[..., 
         session.commit()
     with pytest.raises(ProviderSettingsError):
         DbProviderSettingsStore(engine, "acme").load()
+
+
+def test_merge_retries_when_another_replica_saved_the_first_selection(
+    serve_engine: Callable[..., Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine = _engine(serve_engine)
+    store = DbProviderSettingsStore(engine, "acme")
+    commit = Session.commit
+    raced: list[bool] = []
+
+    def _insert_first(session: Session) -> None:
+        if raced:
+            commit(session)
+            return
+        raced.append(True)
+        with Session(engine) as other:
+            other.add(
+                ProviderSettingsRow(
+                    org_id="acme", provider="api-key", settings={"api-key": {"model": "theirs"}}
+                )
+            )
+            commit(other)
+        commit(session)
+
+    monkeypatch.setattr(Session, "commit", _insert_first)
+
+    store.merge(provider="bedrock", slot=ProviderSettings(model="mine"), language="ja")
+
+    loaded = store.load()
+    assert loaded is not None and (loaded.provider, loaded.language) == ("bedrock", "ja")
+    assert sorted(loaded.settings) == ["api-key", "bedrock"]

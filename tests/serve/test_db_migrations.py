@@ -734,3 +734,40 @@ def test_0041_indexes_session_expiry_and_keeps_existing_sessions(migration_db_ur
         }
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0042_adds_the_job_id_counter(migration_db_url: str) -> None:
+    """0042 creates an empty counter; the server seeds it, and the downgrade drops it."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0042")
+    engine = create_engine(migration_db_url)
+    try:
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT count(*) FROM job_id_counter")).scalar_one() == 0
+        command.downgrade(cfg, "0041")
+        assert "job_id_counter" not in inspect(engine).get_table_names()
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0043_adds_shared_bindings_and_the_provider_language(migration_db_url: str) -> None:
+    """0043 adds `config_bindings` and a language on provider settings; the downgrade drops both."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0043")
+    engine = create_engine(migration_db_url)
+    try:
+        assert "config_bindings" in inspect(engine).get_table_names()
+        assert "language" in {c["name"] for c in inspect(engine).get_columns("provider_settings")}
+        command.downgrade(cfg, "0042")
+        assert "config_bindings" not in inspect(engine).get_table_names()
+        assert "language" not in {
+            c["name"] for c in inspect(engine).get_columns("provider_settings")
+        }
+    finally:
+        engine.dispose()

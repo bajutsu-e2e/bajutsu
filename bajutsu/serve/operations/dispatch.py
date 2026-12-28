@@ -406,7 +406,7 @@ def _prepare_job(
     # label travels with the job — the one tail every start_* endpoint funnels through. Taken from
     # the binding the job will actually spawn against, so a caller that omits `binding` and inherits
     # the deployment's in `_freeze_binding` cannot fail open.
-    job.config_source = _config_source(binding if binding is not None else state.binding)
+    job.config_source = _config_source(binding or state.fallback_binding())
     if binding is not None:
         job.cwd = binding.cwd
         if binding.upload is not None and ship_bundle:

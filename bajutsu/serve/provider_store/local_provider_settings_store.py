@@ -33,7 +33,12 @@ class LocalProviderSettingsStore:
 
     def save(self, data: PersistedProviderSettings) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {"provider": data.provider, "settings": encode_settings(data.settings)}
+        payload: dict[str, object] = {
+            "provider": data.provider,
+            "settings": encode_settings(data.settings),
+        }
+        if data.language:
+            payload["language"] = data.language
         # Write-then-replace so a crash mid-write never leaves a half-written file that load()
         # would reject on the next boot. The temp name is unique per call (mkstemp) — serve is a
         # ThreadingHTTPServer, so a fixed `<path>.tmp` suffix would let two concurrent saves clobber

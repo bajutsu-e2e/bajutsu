@@ -166,6 +166,11 @@ jobs:
       - name: Lint JS (node --check, eslint)
         run: make lint-js
 
+      # ktlint and detekt over the Android sources. Both are JVM jars the script downloads at a
+      # pinned version and sha256, and ubuntu-latest ships Java, so no Android SDK is needed.
+      - name: Lint Kotlin (ktlint, detekt)
+        run: make lint-android
+
       # textlint over the hand-written pages, with the runtime pinned in tools/textlint/.
       - name: Lint prose (textlint)
         run: make lint-prose
