@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-static-security-rules-ja.md)
+**English** · [日本語](BE-0603-static-security-rules-ja.md)
 
-# BE-XXXX — Project-specific static security rules in the gate
+# BE-0603 — Project-specific static security rules in the gate
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-static-security-rules.md) |
+| Proposal | [BE-0603](BE-0603-static-security-rules.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0603%22) |
 | Topic | Security hardening |
 | Related | [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md), [BE-0387](../BE-0387-ruff-lint-rule-expansion/BE-0387-ruff-lint-rule-expansion.md) |
 <!-- /BE-METADATA -->
