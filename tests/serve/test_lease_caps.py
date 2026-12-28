@@ -255,3 +255,20 @@ def test_a_job_the_queue_refuses_fails_and_raises(
 
     with pytest.raises(RuntimeError, match="could not dispatch"):
         _submit(state)
+
+
+def test_an_executor_that_routes_nothing_gets_the_job_as_it_is(
+    engine: Engine, tmp_path: Path
+) -> None:
+    state = _replica(engine, tmp_path, max_concurrent=1)
+    taken: list[str] = []
+
+    class _Recorder:
+        def dispatch(self, state: srv.ServeState, job: srv.Job) -> None:
+            taken.append(job.id)
+
+    state.executor = _Recorder()
+    job = srv.Job(cmd=list(_CMD), org="acme")
+    dispatch._register_and_dispatch(state, job)
+
+    assert taken == [job.id]
