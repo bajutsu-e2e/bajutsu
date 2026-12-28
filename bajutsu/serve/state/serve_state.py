@@ -202,12 +202,14 @@ class ServeState:
     # Each org's share of the slots when several have jobs held at the caps (BE-0170): the weighted
     # round-robin visits an org of weight 3 three times as often as one of weight 1. Read once from
     # the launch configuration's `orgs.<name>.weight`, never from a configuration bound later, so no
-    # org can raise its own share by uploading one. An org not named here has weight 1.
+    # org can raise its own share by uploading one. An org not named here has weight 1. A hosted
+    # server reads it at lease time, as each org's share of the deployment cap (BE-0521).
     org_weights: dict[str, int] = field(default_factory=dict)
     # How many jobs one org may have held at the caps (BE-0170); a job past it is refused with 429.
     # Each held job keeps its request text in memory, so this is what stops a caller looping
     # submissions from growing the server without limit. <= 0 = unlimited; a server backend sets it
-    # from BAJUTSU_MAX_PENDING_PER_ORG.
+    # from BAJUTSU_MAX_PENDING_PER_ORG. A hosted server keeps held jobs in the jobs table, where the
+    # bound counts every job of the org left waiting (BE-0521).
     max_pending_per_org: int = 100
     # Authentication cluster (BE-0248): the shared token, the login sessions, and the GitHub OAuth
     # configuration + the "authenticated as whom" methods, carved into `SessionManager` (BE-0051 /
@@ -359,8 +361,8 @@ class ServeState:
         """The job *job_id* names: this process's own, else one read from its jobs-table row.
 
         A load balancer hands any request to any replica (BE-0521), so a job another replica
-        registered is found through the row. A held job has no row yet, so only the replica that
-        holds it knows it.
+        registered is found through the row. On a local start a held job has no row yet, so only the
+        process holding it knows it.
         """
         if (job := self.jobs.get(job_id)) is not None or self.repository is None:
             return job
@@ -691,6 +693,15 @@ class ServeState:
         """Register *job* under its reserved id with no cap check; a group job is capped at lease
         time (BE-0484)."""
         return self.job_registry.admit(self._freeze_binding(job))
+
+    @property
+    def caps_at_lease(self) -> bool:
+        """Whether held jobs wait in the jobs table and the caps apply when a worker leases.
+
+        A hosted deployment may run several replicas, and a queue in one process's memory would
+        give each the whole cap (BE-0521).
+        """
+        return self.hosted and self.repository is not None
 
     @property
     def concurrency_caps(self) -> ConcurrencyCaps:

@@ -247,6 +247,29 @@ def test_concurrent_leasers_never_overshoot_a_cap(
     assert len(leased) == len(set(leased)) == 5
 
 
+def test_concurrent_leasers_never_overshoot_a_cap_over_plain_and_group_jobs(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    repo = _threaded_repo(serve_engine, tmp_path)
+    for i in range(8):
+        repo.enqueue_job(f"p{i}", org_id="o", spec={}, capabilities=_CAPS)
+    _group(repo, "g1", [str(i) for i in range(8)])
+    leased: list[str] = []
+    lock = threading.Lock()
+
+    def lease(worker: str) -> None:
+        for _ in range(3):
+            jobs = repo.lease_jobs(
+                worker, _WORKER, max_jobs=3, caps=ConcurrencyCaps(total=5), cap_plain=True
+            )
+            with lock:
+                leased.extend(j.id for j in jobs)
+
+    _run_threads(lease, 4)
+
+    assert len(leased) == len(set(leased)) == 5
+
+
 def test_concurrent_leasers_never_take_one_job_twice(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:

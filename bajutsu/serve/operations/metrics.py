@@ -2,12 +2,15 @@
 
 Renders Prometheus text-exposition metrics from state the control plane already tracks — the local
 `state.jobs` (in-flight jobs), and, when a database is wired (the server backend), the jobs table's
-queue depth, leased jobs, and worker heartbeat freshness. It reads existing state and adds no
-bookkeeping. The output carries only counts, ages, and org / worker identifiers — never a job spec,
+queue depth, leased jobs, and worker heartbeat freshness. A hosted server reads in-flight and held
+jobs from that table too (BE-0521). It reads existing state and adds no bookkeeping. The output carries only counts, ages, and org / worker identifiers — never a job spec,
 a result, or the operator token — so a scrape can never leak a secret (BE-0055).
 """
 
 from __future__ import annotations
+
+from collections import Counter
+from functools import partial
 
 from bajutsu.serve.state import ServeState
 
@@ -28,17 +31,25 @@ def render_metrics(state: ServeState) -> tuple[str, int]:
     """
     lines: list[str] = []
 
+    in_flight, held = state.in_flight_by_org, state.pending_by_org
+    if state.caps_at_lease:
+        assert state.repository is not None  # `caps_at_lease` says so
+        # Read from the table, so every replica reports one figure (BE-0521).
+        snapshot = state.repository.quota_snapshot(state.concurrency_caps)
+        in_flight = partial(dict, snapshot.in_flight)
+        held = partial(dict, Counter(snapshot.held.values()))
     _gauge(
         lines,
         "bajutsu_in_flight_jobs",
-        "Jobs the control plane is running, by org.",
-        state.in_flight_by_org(),
+        "Jobs the control plane is running, by org; on a hosted server, leased jobs and queued"
+        " ones no cap holds (BE-0521).",
+        in_flight(),
     )
     _gauge(
         lines,
         "bajutsu_held_jobs",
         "Jobs held at the concurrency caps, waiting for a slot, by org (BE-0170).",
-        state.pending_by_org(),
+        held(),
     )
     _scalar(
         lines,

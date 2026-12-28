@@ -697,6 +697,7 @@
     "bajutsu/serve/server/db/group_event_claim.py": 100.0,
     "bajutsu/serve/server/db/leased_job.py": 100.0,
     "bajutsu/serve/server/db/org_record.py": 100.0,
+    "bajutsu/serve/server/db/quota_snapshot.py": 100.0,
     "bajutsu/serve/server/db/repository.py": 100.0,
     "bajutsu/serve/server/db/run_executor_record.py": 100.0,
     "bajutsu/serve/server/db/run_record.py": 100.0,

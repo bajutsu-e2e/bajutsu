@@ -9,7 +9,7 @@
 | 提案者 | [@akira-matsuda](https://github.com/akira-matsuda) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0521") |
-| 実装 PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356) |
+| 実装 PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356), [#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366) |
 | トピック | Web UI のホスティング |
 | 関連 | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out-ja.md) |
 | 由来 | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out-ja.md) |
@@ -101,7 +101,8 @@ Redis のサービスがありません。
 
 **3. リース時点の上限。** 上限待ちのジョブはデータベースに置き、ワーカーがリースする時点で上限を適用します。
 `run-set` のジョブはすでにこの方式です。上限はレプリカ数によらずデプロイ全体に効くようになります。組織ごとの
-重み付きの配分は保ちます。
+重み付きの配分は保ちます。デプロイ全体の上限がある場合、次にリースするのは、重み1あたりの実行中ジョブが
+最も少ない組織のジョブです。手元での起動は、メモリ上のキューのままです。
 
 **4. ステートレスなレプリカの実機確認。** 単位 1 から 3 が入ったあと、実際の構成で確認します。一方のレプリカでログインし、もう一方で実行履歴を読みます。
 
@@ -155,7 +156,7 @@ Redis がなくても、アップロードされた `console.log` は最後に�
 
 - [x] ジョブ ID とジョブの参照をレプリカ間で共有
 - [x] 設定の結び付けとプロバイダ設定をデータベースから読む
-- [ ] 上限待ちのジョブと同時実行の上限をリース時点で適用
+- [x] 上限待ちのジョブと同時実行の上限をリース時点で適用
 - [ ] ステートレスなレプリカの実機確認（任意のレプリカが任意の要求を処理する）
 - [ ] ロードバランサの方針（最小接続数、TLS はロードバランサで終端）
 - [ ] レプリカをまたぐ実行中のログ（スタックに Redis、`BAJUTSU_REDIS_URL` を設定）
@@ -167,6 +168,7 @@ Redis がなくても、アップロードされた `console.log` は最後に�
   追加しました。単位 1 が入りました（[#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347)）。
 - 2026-12-27：単位 2 が入りました（[#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356)）。セッションを持たない結び付けは、起動時の設定が変わるまで再起動後も残ります。
   結び付けを復元できないレプリカは 503 を返します。
+- 2026-12-28：単位 3 が入りました（[#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366)）。
 
 ## 参考
 

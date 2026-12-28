@@ -37,6 +37,7 @@ from bajutsu.serve.authz import _record_audit
 from bajutsu.serve.capabilities import (
     RUN_INTENT_CAPABILITY,
     build_capability,
+    can_serve,
     environment_capability,
     route_refusal,
 )
@@ -68,6 +69,7 @@ from bajutsu.serve.operations.config import launch_label, resolve_provider_env
 from bajutsu.serve.operations.missing_legs import refusal as missing_leg_refusal
 from bajutsu.serve.operations.upload import _fetch_artifact, artifact_presence, named_bundle
 from bajutsu.serve.scenarios import Runnable, ScenarioScope
+from bajutsu.serve.server.db_executor import DbQueueExecutor
 from bajutsu.serve.server.object_store import upload_store_key
 from bajutsu.serve.state import ConfigBinding, HoldQueueFull, Job, ServeState
 from bajutsu.serve.state.job import RunIntent
@@ -294,6 +296,9 @@ def _register_and_dispatch(
     (`dispatch_admitted`) dispatches it once a slot frees; the registry picks among the waiting orgs
     by weighted round-robin, so one org's burst cannot take the whole pool.
 
+    A hosted server queues the job at once instead and applies the caps when a worker leases it
+    (`_queue_for_lease`, BE-0521).
+
     *binding* is the configuration the caller resolved for its own session, whose `cwd` the job is
     frozen against (BE-0393 unit 2). Passing it here rather than in each dispatcher keeps the freeze
     at the one tail they all funnel through, and passing it *at all* is what makes the job's working
@@ -305,6 +310,8 @@ def _register_and_dispatch(
     absolute path on the server's disk (`triage`, BE-0449), so a worker does not download the whole
     bundle, application binary included, for a job that reads none of it."""
     _prepare_job(state, job, binding=binding, ship_bundle=ship_bundle)
+    if state.caps_at_lease:
+        return _queue_for_lease(state, job)
     try:
         admitted = state.submit(job)
     except HoldQueueFull as full:
@@ -325,6 +332,49 @@ def _register_and_dispatch(
     # "the server could not queue this" from "the test failed".
     if job in _dispatch_each(state, admitted):
         raise RuntimeError(f"could not dispatch job {job.id}")
+    return job
+
+
+def _queue_for_lease(state: ServeState, job: Job) -> Job:
+    """Queue *job* at once, leaving the caps to the lease (BE-0521).
+
+    A held job thus has a row, which every replica reads and no restart drops. With a cap set, the
+    bound covers every job of the org left waiting, held at a cap or for a worker, so a caller
+    cannot grow the table without limit while the pool is down. It is read before the insert, so
+    submissions arriving together can pass it.
+
+    Raises:
+        HoldQueueFull: the job would wait, and its org already has the bound's worth waiting.
+    """
+    assert state.repository is not None  # `caps_at_lease` says so
+    caps = state.concurrency_caps
+    # Judge the capabilities the row will carry, as the lease and every later read do. The row's
+    # `cwd` is what decides them, and `register` freezes it only below, so a job inheriting the
+    # deployment's binding needs it frozen before this read.
+    if job.cwd is None:
+        job.cwd = state.fallback_binding().cwd
+    if isinstance(state.executor, DbQueueExecutor):
+        state.executor.route(job)
+    held = False
+    if max(caps.total, caps.per_org, caps.per_user) > 0:
+        snapshot = state.repository.quota_snapshot(caps)
+        servable = any(can_serve(job.capabilities, adv) for adv in snapshot.live)
+        held = servable and snapshot.slots.blocks(caps, job.org, job.actor)
+        waits = held or not servable
+        if waits and 0 < state.max_pending_per_org <= snapshot.waiting_in(job.org):
+            raise HoldQueueFull(job.org, state.max_pending_per_org)
+    state.register(job)
+    if job in _dispatch_each(state, [job]):
+        raise RuntimeError(f"could not dispatch job {job.id}")
+    if held:
+        oplog.log_event(
+            _logger,
+            "quota.held",
+            "concurrency cap hit; job held until a slot frees",
+            job_id=job.id,
+            org=job.org,
+            actor=job.actor,
+        )
     return job
 
 
