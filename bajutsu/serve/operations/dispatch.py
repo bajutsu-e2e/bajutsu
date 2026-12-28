@@ -348,7 +348,11 @@ def _queue_for_lease(state: ServeState, job: Job) -> Job:
     """
     assert state.repository is not None  # `caps_at_lease` says so
     caps = state.concurrency_caps
-    # Judge the capabilities the row will carry, as the lease and every later read do.
+    # Judge the capabilities the row will carry, as the lease and every later read do. The row's
+    # `cwd` is what decides them, and `register` freezes it only below, so a job inheriting the
+    # deployment's binding needs it frozen before this read.
+    if job.cwd is None:
+        job.cwd = state.fallback_binding().cwd
     if isinstance(state.executor, DbQueueExecutor):
         state.executor.route(job)
     held = False
