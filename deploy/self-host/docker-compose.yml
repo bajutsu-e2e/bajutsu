@@ -64,7 +64,7 @@ services:
   # Run by backup.sh and restore.sh alone (BE-0519): copies the dumps and the bucket to and from the
   # off-node target named by the BACKUP_S3_* settings in .env.
   backup:
-    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    build: { context: ../.., dockerfile: deploy/self-host/object-store.Dockerfile, target: mc }
     profiles: ["backup"]
     env_file: .env
     depends_on: [minio]

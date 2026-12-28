@@ -18,7 +18,9 @@ def _services() -> dict[str, Any]:
     return services
 
 
-@pytest.mark.parametrize(("service", "target"), [("minio", "minio"), ("minio-init", "mc")])
+@pytest.mark.parametrize(
+    ("service", "target"), [("minio", "minio"), ("minio-init", "mc"), ("backup", "mc")]
+)
 def test_object_store_services_build_their_stage_and_pull_nothing(
     service: str, target: str
 ) -> None:
