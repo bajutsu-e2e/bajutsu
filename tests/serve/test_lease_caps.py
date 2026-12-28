@@ -207,3 +207,17 @@ def test_only_a_queued_plain_job_under_a_cap_reads_the_queue(
     assert repo.held_by_caps("900", capped.concurrency_caps) is False
     assert repo.held_by_caps(waiting, uncapped.concurrency_caps) is False
     assert repo.held_by_caps("404", capped.concurrency_caps) is False
+
+
+def test_a_job_the_queue_refuses_fails_and_raises(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state = _replica(engine, tmp_path, max_concurrent=1)
+
+    def refuse(*_args: Any, **_kw: Any) -> None:
+        raise OSError("database is down")
+
+    monkeypatch.setattr(SqlRepository, "enqueue_job", refuse)
+
+    with pytest.raises(RuntimeError, match="could not dispatch"):
+        _submit(state)
