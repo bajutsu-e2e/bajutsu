@@ -135,6 +135,25 @@ def test_a_job_no_live_worker_serves_takes_no_slot(engine: Engine, tmp_path: Pat
     assert ops.job_view(state, _submit(state))[0]["status"] == "running"
 
 
+def test_the_held_bound_judges_the_capabilities_a_job_is_queued_with(
+    engine: Engine, tmp_path: Path
+) -> None:
+    # A job naming files on the server's machine is routed there, so another host's worker is none.
+    state = _replica(engine, tmp_path, max_concurrent=4, max_pending_per_org=1)
+    repo = state.repository
+    assert isinstance(repo, SqlRepository)
+    state.executor = DbQueueExecutor(repo, machine_id="server")
+    repo.register_worker("elsewhere", [])
+
+    def submit() -> None:
+        job = srv.Job(cmd=list(_CMD), org="acme", cwd=tmp_path)
+        dispatch._register_and_dispatch(state, job)
+
+    submit()
+    with pytest.raises(HoldQueueFull):
+        submit()
+
+
 def test_a_job_no_worker_serves_is_not_held_by_a_full_cap(engine: Engine, tmp_path: Path) -> None:
     # A freed slot would not start it, so it must say that a worker is missing.
     state = _replica(engine, tmp_path, max_concurrent=1)

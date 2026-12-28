@@ -8,7 +8,7 @@ is **injected**, so no SQLAlchemy is imported at the top — safe to import and 
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from bajutsu.serve.capabilities import routed_capabilities
 from bajutsu.serve.server.db import cancelled_job_result
@@ -31,13 +31,22 @@ class DbQueueExecutor:
         self._repo = repository
         self._machine_id = machine_id
 
-    def dispatch(self, state: ServeState, job: Job) -> None:
+    def route(self, job: Job) -> dict[str, Any]:
+        """Stamp on *job* the capabilities its row will carry, and return the spec they come from.
+
+        A caller that judges who can serve a job before dispatching it calls this first; routing a
+        routed job changes nothing.
+        """
         spec = job_spec(job)
         # The spec carries a `cwd` exactly when the worker would refuse the job off this machine
         # (`worker_job._spec_cwd`), so routing and that refusal judge the same jobs.
         job.capabilities = routed_capabilities(
             job.capabilities, names_host_paths=spec["cwd"] is not None, machine_id=self._machine_id
         )
+        return spec
+
+    def dispatch(self, state: ServeState, job: Job) -> None:
+        spec = self.route(job)
         self._repo.enqueue_job(
             job.id,
             org_id=job.org or "",

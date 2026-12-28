@@ -69,6 +69,7 @@ from bajutsu.serve.operations.config import launch_label, resolve_provider_env
 from bajutsu.serve.operations.missing_legs import refusal as missing_leg_refusal
 from bajutsu.serve.operations.upload import _fetch_artifact, artifact_presence, named_bundle
 from bajutsu.serve.scenarios import Runnable, ScenarioScope
+from bajutsu.serve.server.db_executor import DbQueueExecutor
 from bajutsu.serve.server.object_store import upload_store_key
 from bajutsu.serve.state import ConfigBinding, HoldQueueFull, Job, ServeState
 from bajutsu.serve.state.job import RunIntent
@@ -347,6 +348,9 @@ def _queue_for_lease(state: ServeState, job: Job) -> Job:
     """
     assert state.repository is not None  # `caps_at_lease` says so
     caps = state.concurrency_caps
+    # Judge the capabilities the row will carry, as the lease and every later read do.
+    if isinstance(state.executor, DbQueueExecutor):
+        state.executor.route(job)
     held = False
     if max(caps.total, caps.per_org, caps.per_user) > 0:
         snapshot = state.repository.quota_snapshot(caps)
