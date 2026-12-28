@@ -65,7 +65,7 @@ from bajutsu.serve.helpers import (
 from bajutsu.serve.routes import ROUTES, Handle, Route, json_body_cap
 from bajutsu.serve.server.file_object_store import FileObjectStore, PendingPut
 from bajutsu.serve.sessions import MACHINE, Principal
-from bajutsu.serve.state import ServeState
+from bajutsu.serve.state import ConfigUnavailable, ServeState
 from bajutsu.serve.upload_artifacts import StoredKind
 from bajutsu.serve.uploads import (
     MAX_SCENARIO_ZIP_TOTAL_BYTES,
@@ -338,6 +338,12 @@ def _register_store_routes(app: FastAPI, store: FileObjectStore) -> None:
 # its own, so the exemption loses no signal (BE-0386).
 def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.exception_handler(ConfigUnavailable)
+    async def config_unavailable(_request: Request, exc: ConfigUnavailable) -> JSONResponse:
+        # A bound configuration this replica cannot materialize is worth retrying, and never worth
+        # answering with a different one (BE-0521).
+        return JSONResponse({"error": str(exc)}, status_code=503)
 
     def _authorized(request: Request) -> bool:
         return gate.is_authorized(

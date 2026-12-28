@@ -9,7 +9,7 @@
 | Author | [@akira-matsuda](https://github.com/akira-matsuda) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0521") |
-| Implementing PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347) |
+| Implementing PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356) |
 | Topic | Hosting the web UI |
 | Related | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out.md) |
 | Origin | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out.md) |
@@ -154,7 +154,7 @@ gate runs no Docker and no multi-container topology, so we check them by hand on
 > (oldest first), linking the PRs.
 
 - [x] Job ids and job reads shared across replicas.
-- [ ] Config bindings and provider settings read from the database.
+- [x] Config bindings and provider settings read from the database.
 - [ ] Held jobs and concurrency caps applied at lease time.
 - [ ] Stateless replicas checked by hand, with any replica serving any request.
 - [ ] Load-balancer policy, with least-connections and TLS at the load balancer.
@@ -165,6 +165,8 @@ Log:
 
 - 2026-12-27: added units 1 to 3 after two replicas over one database failed on job ids and job
   reads. Unit 1 landed ([#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347)).
+- 2026-12-27: unit 2 landed ([#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356)). A bind without a session survives a restart until the launch config
+  changes, and a replica that cannot materialize a binding answers 503.
 
 ## References
 

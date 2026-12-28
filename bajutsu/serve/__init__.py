@@ -69,6 +69,7 @@ from bajutsu.serve.launchagent import launchagent_plist
 from bajutsu.serve.logbus import InMemoryLogBus, LiveLineBudget, LogBus
 from bajutsu.serve.oidc import GITHUB_ACTIONS, PROVIDERS, OidcConfig
 from bajutsu.serve.operations.config import (
+    materialize_binding,
     restore_org_binding,
     restore_persisted_provider_settings,
     seed_orgs_from_bound_config,
@@ -85,11 +86,14 @@ from bajutsu.serve.scenarios import (
 from bajutsu.serve.secrets import SecretStore
 from bajutsu.serve.state import (
     JOB_KINDS,
+    MAX_SESSION_BINDINGS,
     Job,
     Popen,
     ServeState,
     SessionManager,
+    SharedBindings,
     StoreBundle,
+    launch_digest,
 )
 
 if TYPE_CHECKING:
@@ -918,6 +922,15 @@ def serve(
     # configuration its org last bound on that session's first request. Nothing runs here: the seam
     # fires on a slot miss, and stays inert on a deployment with no database to remember into.
     state.restore_binding = partial(restore_org_binding, state)
+    # A hosted deployment may run several replicas, so its bindings live in the database, where each
+    # replica reads them (BE-0521).
+    if state.hosted and state.repository is not None:
+        state.shared_bindings = SharedBindings(
+            state.repository,
+            partial(materialize_binding, state),
+            launch=launch_digest(state.binding.config),
+            capacity=MAX_SESSION_BINDINGS,
+        )
     # Deliver group events to the operator's sinks (BE-0500), after the verdict and apart from it.
     if group_sinks:
         from bajutsu.serve.group_notify.runtime import start_group_notify
