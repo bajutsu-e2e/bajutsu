@@ -195,6 +195,7 @@ nav:
       - Automatic approval merge queue: contributing/auto-approve-merge-queue.md
       - 自動承認のマージキュー（日本語版）: contributing/auto-approve-merge-queue-ja.md
       - Automatic approval problems: contributing/auto-approve-problems.md
+      - E2E lane selection: contributing/e2e-lane-selection.md
       - Gate and CI: contributing/gate-and-ci.md
       - Git workflow: contributing/git-workflow.md
       - Pull requests: contributing/pull-requests.md

@@ -89,3 +89,13 @@ def test_the_compare_link_needs_an_earlier_green_run() -> None:
     gh = FakeGh(green=None)
     si.report(_env(visual="failure"), gh=gh)
     assert "/compare/" not in _flag(gh.writes()[-1], "--body")
+
+
+def test_the_post_merge_run_keeps_its_own_issue_and_compares_from_its_own_green_run() -> None:
+    # A green nightly signal run must not close the post-merge Issue, nor the reverse.
+    assert si.issue_title("ios-post-merge") != si.issue_title("ios")
+    gh = FakeGh(issues=_OPEN)
+    env = _env(conformance="failure") | {"LANE": "ios-post-merge", "GREEN_EVENT": "push"}
+    assert si.report(env, gh=gh) == "opened"
+    listing = next(c for c in gh.calls if c[:2] == ["run", "list"])
+    assert _flag(listing, "--event") == "push"
