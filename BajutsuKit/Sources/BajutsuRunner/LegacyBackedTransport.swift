@@ -57,11 +57,11 @@ internal final class LegacyBackedTransport: ServerTransport {
         _ body: Data?
     ) async -> HTTPResponse {
         do {
-            let (response, replyBody): (HTTPTypes.HTTPResponse, HTTPBody?) = try await handler(
-                request,
-                body.map { HTTPBody($0) },
-                ServerRequestMetadata()
-            )
+            let report = PhaseReport()
+            let (response, replyBody): (HTTPTypes.HTTPResponse, HTTPBody?) = try await PhaseReport.$current
+                .withValue(report) {
+                    try await handler(request, body.map { HTTPBody($0) }, ServerRequestMetadata())
+                }
             var bytes = Data()
             if let replyBody {
                 // Uncapped because the only producer is `APIHandler`, whose bodies are already
@@ -69,11 +69,15 @@ internal final class LegacyBackedTransport: ServerTransport {
                 // than anything a peer sent. `HTTPServer` bounds what the peer sends.
                 bytes = try await Data(collecting: replyBody, upTo: Int.max)
             }
-            return HTTPResponse(
+            var reply = HTTPResponse(
                 statusCode: response.status.code,
                 contentType: response.headerFields[.contentType] ?? "application/json",
                 body: bytes
             )
+            if let phases = report.headerValue {
+                reply.headers[PhaseReport.headerName] = phases
+            }
+            return reply
         } catch let error as ServerError {
             // The runtime already classified the failure — a body that would not decode is a 400,
             // matching what `Router` answered for the same request. The reply carries only the

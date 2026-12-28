@@ -37,7 +37,7 @@ Which of these exist depends on the `capture` tokens in force ([`evidence_rules.
 
 | Kind | File | Scope |
 |---|---|---|
-| `screenshot` | `step<N>/before.png`, `step<N>/after.png` | Step |
+| `screenshot` | `step<N>/before.png`, `step<N>/after.png`. See [where `before.png` comes from](../guides/evidence.md#where-beforepng-comes-from) | Step |
 | `elements` | `step<N>/elements.json`: the element tree, masked | Step |
 | `rawTree` | `step<N>/hierarchy.raw.<ext>`, `hierarchy.parsed-input.<ext>` | Step |
 | `actionLog` | No file: the `actuations` of each step in `manifest.json` | Step |
@@ -51,6 +51,31 @@ Which of these exist depends on the `capture` tokens in force ([`evidence_rules.
 | `saveEvents` | `events.json`, beside `network.json` | Scenario |
 | `--trace-driver` | `driver_trace.json` | Scenario |
 | abnormal app exit | `app-crash/`: the platform's own report | Run |
+
+`driver_trace.json` lists each step's wall time and the calls made inside it. Each call has a duration and a `category`:
+
+| `category` | Call |
+|---|---|
+| `driver` | A `Driver` method. |
+| `transport` | A round trip to the device, or to the app's `nativeZ` responder (`GET /zorder`). |
+| `subprocess` | A command run on the computer (Android). |
+| `evidence` | Evidence work on the computer. |
+| `boundary` | A phase of the scenario switch, outside any step. |
+
+An `evidence` call is one of these:
+
+- The screenshot file write (iOS).
+- The masked `elements.json` write.
+- The step-chain hash, when the run reports one.
+
+On iOS, `response.phases_ms` holds the runner's own timings in milliseconds:
+
+| Call | Phases |
+|---|---|
+| Screenshot | `app_state`, `grab`, `encode`, plus `frame` when the app is in the foreground |
+| Tap | `synthesis`, `ledger_log` (the runner's log lines around the touch), `resolve` (the rest) |
+
+Under `inApp`, `synthesis` includes what the app draws while it handles the touch. The `--touch-markers` overlay is one such drawing.
 
 `render-settle.json` and `settle.json` hold the wait's trace alone. With `cycleSettle` on, a `settled` wait writes `settle.json` after a repeating screen or a timeout. The screen-transition signal path writes none.
 
@@ -66,7 +91,7 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 ## manifest.json
 
-`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 33. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 34. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|
@@ -160,9 +185,10 @@ The keys are the fields of [`StepOutcome`](../../bajutsu/common/orchestrator/typ
 | `ok`, `reason` | Verdict and reason it did not pass |
 | `duration_s`, `started_at` | Seconds taken; absolute epoch start |
 | `assertion_results` | Results of an inline `assert` |
-| `artifacts` | Entries of `name`, `kind`, `provider`, `depicts`, and `target`. `depicts` is `<driver>:<moment>`; equal values mean the same screen. |
+| `artifacts` | Entries of `name`, `kind`, `provider`, `depicts`, `target`, and `copied_from`. `depicts` is `<driver>:<moment>`; equal values mean the same screen. `copied_from` names the artifact whose bytes this file copies, or is null. |
 | `alerts`, `system_alert` | Prompts the guard cleared, and the button a `handleSystemAlert` step tapped |
 | `actuations`, `dropped_actuations` | What the driver did: gesture, channel, coordinates, and their unit |
+| `before_screenshot` | Where `before.png` came from: `source` (`fresh` or `reused`), and `declined`, why a previous image was not copied |
 | `generated` | Value a `generate` step produced |
 | `warnings` | Non-fatal notes such as a wall-clock jump during `totp` |
 | `parallel_exchanges` | One record per request of a `parallel` step |

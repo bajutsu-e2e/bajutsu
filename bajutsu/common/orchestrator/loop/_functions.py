@@ -43,7 +43,11 @@ from bajutsu.common.orchestrator.control_channel import (
     replace_stub_table,
 )
 from bajutsu.common.orchestrator.css_target import css_matches
-from bajutsu.common.orchestrator.evidence_rules import _extract_stable_key, requested_intervals
+from bajutsu.common.orchestrator.evidence_rules import (
+    CssReads,
+    _extract_stable_key,
+    requested_intervals,
+)
 from bajutsu.common.orchestrator.substitution import _interp_asserts
 from bajutsu.common.orchestrator.types import (
     DEFAULT_ALERT_POLL_INTERVAL,
@@ -297,6 +301,7 @@ def _settle_extract_read(
     extracts: Mapping[str, Extract],
     clock: Clock,
     *,
+    css_into: CssReads,
     initial: list[base.Element] | None = None,
     actuated_at: float | None = None,
 ) -> list[base.Element]:
@@ -338,18 +343,21 @@ def _settle_extract_read(
     barrier = actuated_at + lag if actuated_at is not None else None
     deadline = clock.now() + _timeout_floor()
     tree = initial if initial is not None else driver.query()
-    key = _extract_stable_key(tree, extracts, driver)
+    css: CssReads = {}
+    key = _extract_stable_key(tree, extracts, driver, css)
     while clock.now() < deadline:
         t0 = clock.now()
         next_tree = driver.query()
-        next_key = _extract_stable_key(next_tree, extracts, driver)
+        next_css: CssReads = {}
+        next_key = _extract_stable_key(next_tree, extracts, driver, next_css)
         settled = next_key == key
         # `barrier` is the wall-clock ceiling the wait falls through at, and the only thing separating
         # a pair that agrees because the value settled from one that agrees because both reads landed
         # before it republished. The docstring above says why the read mark cannot stand in for it.
         if settled and (barrier is None or clock.now() >= barrier):
+            css_into.update(next_css)
             return next_tree
-        tree = next_tree
+        tree, css = next_tree, next_css
         if not settled:
             key = next_key
         _adaptive_sleep(clock, t0)
@@ -360,6 +368,7 @@ def _settle_extract_read(
     _logger.debug(
         "extract settle: projection still changing at the wait deadline; using latest read"
     )
+    css_into.update(css)
     return tree
 
 
@@ -1125,6 +1134,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     render_settle: RenderSettle | None = None,
     cycle_settle: CycleSettle | None = None,
     chain: ScenarioChainEmitter | None = None,
+    reuse_before_screenshot: bool = True,
 ) -> RunResult:
     """Run one scenario deterministically, firing capturePolicy rules into `sink`.
 
@@ -1381,6 +1391,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             actuation_marks,
             cycle_settle,
             on_device_timeout,
+            reuse_before_screenshot,
         )
 
     try:
@@ -1985,6 +1996,7 @@ def _config_for(cfg: _LoopConfig, rt: TargetRuntime) -> _LoopConfig:
         mailbox=rt.mailbox,
         webview_bridge=rt.webview_bridge,
         transitions=rt.transitions,
+        reuse_before_screenshot=rt.reuse_before_screenshot,
         render_settle=rt.render_settle,
         cycle_settle=rt.cycle_settle,
         interrupts=rt.interrupts,
@@ -2033,6 +2045,7 @@ def _run_steps(
     actuation_marks: dict[str, ActuationMark] | None = None,
     cycle_settle: CycleSettle | None = None,
     on_device_timeout: Callable[[], None] | None = None,
+    reuse_before_screenshot: bool = True,
 ) -> str | None:
     """Run one phase's step loop, appending outcomes; return the failure string or None.
 
@@ -2097,6 +2110,7 @@ def _run_steps(
         render_settle=render_settle or RenderSettle(),
         cycle_settle=cycle_settle or CycleSettle(),
         on_device_timeout=on_device_timeout,
+        reuse_before_screenshot=reuse_before_screenshot,
     )
     # Imported in the body, not at module load: `_StepRunner` calls six helpers from this module,
     # so rule 5 breaks the cycle the split creates on the single edge back into it.

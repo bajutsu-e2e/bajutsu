@@ -308,6 +308,7 @@ SIGNAL_LANES = ("ios", "android")
 # verdict's table does not model, so the drift test refuses it rather than guessing.
 _RELEVANT = "needs.changes.outputs.relevant == 'true'"
 _SHARED = "needs.changes.outputs.shared == 'true'"
+_TIER_EXCLUSION = re.compile(r"needs\.changes\.outputs\.tier != '([\w-]+)'")
 _LANES_EXCLUSION = re.compile(r"inputs\.lanes != '(\w+)'")
 _AFFECTED = re.compile(r"contains\(fromJSON\(needs\.changes\.outputs\.affected\), '([\w-]+)'\)")
 
@@ -319,17 +320,18 @@ def _signal_jobs(lane: str) -> dict[str, Any]:
     return jobs
 
 
-def _parse_guard(job_id: str, guard: str) -> tuple[bool, set[str]]:
-    """Whether the guard narrows on `affected`, and the `lanes` values it excludes."""
+def _parse_guard(job_id: str, guard: str) -> tuple[bool, set[str], set[str]]:
+    """Whether the guard narrows on `affected`, and the `lanes` and `tier` values it excludes."""
     keyed = set(_AFFECTED.findall(guard))
     assert keyed <= {job_id}, (job_id, keyed)
     assert _RELEVANT in guard, f"{job_id}: its `if:` does not require `relevant`"
     if keyed:
         assert _SHARED in guard, f"{job_id}: narrows on `affected` without the `shared` escape"
-    rest = _AFFECTED.sub("", _LANES_EXCLUSION.sub("", guard)).replace(_RELEVANT, "")
+    rest = _AFFECTED.sub("", _LANES_EXCLUSION.sub("", _TIER_EXCLUSION.sub("", guard)))
+    rest = rest.replace(_RELEVANT, "")
     rest = rest.replace(_SHARED, "")
     assert set(rest) <= set("&|() \n"), f"{job_id}: an `if:` conjunct the verdict does not model"
-    return bool(keyed), set(_LANES_EXCLUSION.findall(guard))
+    return bool(keyed), set(_LANES_EXCLUSION.findall(guard)), set(_TIER_EXCLUSION.findall(guard))
 
 
 def _contexts() -> list[dict[str, str]]:
@@ -342,6 +344,10 @@ def _contexts() -> list[dict[str, str]]:
     contexts += [
         {"RELEVANT": "true", "SHARED": "false", "AFFECTED": value, "LANES": ""}
         for value in affected
+    ]
+    contexts += [
+        {"RELEVANT": "true", "SHARED": "true", "AFFECTED": "[]", "LANES": "", "TIER": tier}
+        for tier in ("full", "core", "post-merge")
     ]
     return contexts
 
@@ -360,11 +366,12 @@ def test_the_verdict_reddens_a_gate_job_skipped_while_its_own_if_was_true() -> N
         for var, job_id in read.items():
             if job_id == "changes":
                 continue
-            keyed, excluded = _parse_guard(job_id, str(jobs[job_id].get("if", "")))
+            keyed, excluded, tiers = _parse_guard(job_id, str(jobs[job_id].get("if", "")))
             for context in _contexts():
                 should_run = (
                     context["RELEVANT"] == "true"
                     and (context["LANES"] or "all") not in excluded
+                    and context.get("TIER") not in tiers
                     and (
                         not keyed
                         or context["SHARED"] == "true"
@@ -506,3 +513,29 @@ def test_a_classifier_that_fails_or_prints_nothing_never_greens_the_gate(tmp_pat
     assert (tmp_path / "args").read_text(encoding="utf-8").splitlines() == [
         "scripts/ci_capacity_cancel.py", "--repo", "o/r", "--run-id", "9", "codegen (xcuitest)",
     ]  # fmt: skip
+
+
+def test_the_codegen_cache_key_avoids_the_hashfiles_timeout() -> None:
+    """`hashFiles` fails the whole job after 120 s on a loaded runner (#2888, #3182)."""
+    steps = _jobs("ios")["codegen"]["steps"]
+    names = [step.get("name") for step in steps]
+    key_at, cache_at = (
+        names.index("Compute DerivedData cache key"),
+        names.index("Cache DerivedData"),
+    )
+    # Below the cache step, `steps.dd-key.outputs.hash` is empty and the key never changes.
+    assert key_at < cache_at
+    cache = steps[cache_at]
+    assert "hashFiles" not in cache["with"]["key"]
+    assert "steps.dd-key.outputs.hash" in cache["with"]["key"]
+    run = steps[key_at]["run"]
+    assert "git ls-files -s" in run
+    assert "test -n" in run
+    for spec in (
+        "Package.swift",
+        "BajutsuKit/Sources/*.swift",
+        "demos/showcase/ios/swiftui/Sources/*.swift",
+        "demos/showcase/ios/swiftui/UITests/*.swift",
+        "demos/showcase/ios/swiftui/project.yml",
+    ):
+        assert f"'{spec}'" in run

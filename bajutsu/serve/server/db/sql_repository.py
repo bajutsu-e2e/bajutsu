@@ -178,6 +178,9 @@ _RETIRED_ROUTE_ERROR = (
 )
 
 
+_JOB_ID_ROW = 1  # the counter is a single row
+
+
 class SqlRepository:
     """A SQLAlchemy-backed `Repository`. Works against any engine SQLAlchemy supports — SQLite on
     the gate, Postgres in production — since the models pick JSONB only on Postgres."""
@@ -1252,16 +1255,143 @@ class SqlRepository:
         with Session(self._engine) as session:
             return [dict(zip(keys, row, strict=True)) for row in session.execute(query)]
 
+    def get_config_binding(self, session_id: str, org_id: str) -> dict[str, Any] | None:
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import ConfigBindingRow
+
+        with Session(self._engine) as session:
+            row = session.get(ConfigBindingRow, (session_id, org_id))
+            if row is None:
+                return None
+            return {
+                "version": row.version,
+                "source": None if row.source is None else dict(row.source),
+                "origin": row.origin,
+                "launch": row.launch,
+            }
+
+    def put_config_binding(
+        self,
+        session_id: str,
+        org_id: str,
+        *,
+        source: dict[str, Any] | None,
+        origin: str,
+        launch: str = "",
+        if_absent: bool = False,
+    ) -> str | None:
+        from sqlalchemy.exc import IntegrityError
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import ConfigBindingRow
+
+        values = {"source": source, "origin": origin, "launch": launch}
+        version = uuid.uuid4().hex
+        with Session(self._engine) as session:
+            row = session.get(ConfigBindingRow, (session_id, org_id))
+            if row is not None:
+                if if_absent:
+                    return None
+                for name, value in {**values, "version": version}.items():
+                    setattr(row, name, value)
+                session.commit()
+                return version
+            session.add(
+                ConfigBindingRow(session_id=session_id, org_id=org_id, version=version, **values)
+            )
+            try:
+                session.commit()
+            except IntegrityError:
+                session.rollback()  # another replica inserted the slot first
+            else:
+                return version
+        if if_absent:
+            return None
+        return self.put_config_binding(
+            session_id, org_id, source=source, origin=origin, launch=launch
+        )
+
+    def delete_config_binding(self, session_id: str, org_id: str) -> None:
+        from sqlalchemy import delete
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import ConfigBindingRow
+
+        with Session(self._engine) as session:
+            session.execute(
+                delete(ConfigBindingRow).where(
+                    ConfigBindingRow.session_id == session_id, ConfigBindingRow.org_id == org_id
+                )
+            )
+            session.commit()
+
+    def reserve_job_ids(self, count: int) -> int:
+        from sqlalchemy import update
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobIdCounter
+
+        draw = (
+            update(JobIdCounter)
+            .where(JobIdCounter.id == _JOB_ID_ROW)
+            .values(last=JobIdCounter.last + count)
+            .returning(JobIdCounter.last)
+        )
+        with Session(self._engine) as session:
+            last = session.execute(draw).scalar_one_or_none()
+            if last is None:
+                # No replica has seeded the row yet, or the database was emptied under us.
+                session.rollback()
+                self.seed_job_ids()
+                last = session.execute(draw).scalar_one()
+            session.commit()
+            return last - count + 1
+
+    def seed_job_ids(self) -> None:
+        from sqlalchemy import inspect, update
+        from sqlalchemy.exc import IntegrityError
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.helpers import ServeStartupError
+        from bajutsu.serve.server.models import JobIdCounter, JobRecord
+
+        inspector = inspect(self._engine)
+        if not inspector.has_table(JobIdCounter.__tablename__):
+            # `jobs` without the counter is a database behind 0042, where every dispatch would
+            # fail: say so at startup rather than on the first run.
+            if inspector.has_table(JobRecord.__tablename__):
+                raise ServeStartupError(
+                    "the database is behind revision 0042 (no job_id_counter table): run "
+                    "`alembic upgrade head` before starting the server"
+                )
+            return
+        floor = self.max_job_id()
+        with Session(self._engine) as session:
+            if session.get(JobIdCounter, _JOB_ID_ROW) is None:
+                session.add(JobIdCounter(id=_JOB_ID_ROW, last=floor))
+                try:
+                    session.commit()
+                except IntegrityError:
+                    session.rollback()  # another replica seeded it first
+            session.execute(
+                update(JobIdCounter)
+                .where(JobIdCounter.id == _JOB_ID_ROW, JobIdCounter.last < floor)
+                .values(last=floor)
+            )
+            session.commit()
+
     def max_job_id(self) -> int:
-        # Pulls every job id into Python to find the max — fine for a once-per-boot startup query,
-        # but would need SQL-side MAX(CAST(id AS INTEGER)) if `jobs` ever grows large enough for
+        # Pulls every job id into Python to find the max — fine for the startup seed and for the
+        # re-seed a draw falls back to when the counter row is missing, but would need SQL-side
+        # MAX(CAST(id AS INTEGER)) if `jobs` ever grows large enough for
         # that to matter (it has no retention sweep of its own today).
         from sqlalchemy import inspect, select
         from sqlalchemy.orm import Session
 
         from bajutsu.serve.server.models import JobRecord
 
-        # Called once from server-backend startup, before this process is guaranteed the migration
+        # Called from server-backend startup, before this process is guaranteed the migration
         # that creates `jobs` has run against this database yet — the id counter then simply starts
         # at 0, same as before this seeding existed. Checking existence directly (rather than
         # catching the query's error) means a database that's merely unreachable at boot still
@@ -2238,6 +2368,7 @@ class SqlRepository:
                 "leased_by": row.leased_by,
                 "spec": dict(row.spec),
                 "awaiting_human": bool(row.handoff_pending),
+                "cancel_requested": bool(row.cancel_requested),
             }
 
     def finished_job_ids(self, job_ids: Iterable[str]) -> set[str]:

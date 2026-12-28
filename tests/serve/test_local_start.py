@@ -693,3 +693,27 @@ def test_run_set_requires_the_same_role_as_run() -> None:
     # A fan-out launches many runs; a viewer must not be able to start one by another door.
     assert ops.required_role("POST", "/api/run-set") == ops.required_role("POST", "/api/run")
     assert ops.required_role("POST", "/api/run-set") == "editor"
+
+
+@pytest.mark.parametrize("hosted", ["true", "false"])
+def test_serve_shares_config_bindings_only_on_a_hosted_server(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hosted: str
+) -> None:
+    states: list[srv.ServeState] = []
+
+    class _Server:
+        def run(self) -> None:
+            pass
+
+    def _capture(state: srv.ServeState, *_args: object, **_kw: object) -> _Server:
+        states.append(state)
+        return _Server()
+
+    monkeypatch.setenv("BAJUTSU_HOSTED", hosted)
+    monkeypatch.setattr(srv, "make_asgi_server", _capture)
+    monkeypatch.setattr(srv, "_configure_oplog", lambda _state: None)
+    _scn, cfg, runs = project(tmp_path)
+
+    srv.serve("127.0.0.1", 8799, None, cfg, runs, root=tmp_path)
+
+    assert (states[0].shared_bindings is not None) == (hosted == "true")

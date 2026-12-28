@@ -97,4 +97,7 @@ class ProviderSettingsManager:
             # in-memory state, regardless of when each thread's mutation was applied.
             snapshot = self.org_provider_settings(org)
             slots = snapshot.slots if snapshot is not None else {}
-            store.save(PersistedProviderSettings(provider=provider, settings=slots))
+            language = snapshot.language if snapshot is not None else ""
+            store.save(
+                PersistedProviderSettings(provider=provider, settings=slots, language=language)
+            )

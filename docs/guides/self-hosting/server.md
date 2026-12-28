@@ -5,6 +5,12 @@ Run the control plane for a team. It has an API server. The server brings GitHub
 ## Prerequisites
 
 - A Linux machine with Docker and Docker Compose.
+- Outbound access from that machine for the image builds, to these services:
+  - Docker Hub, over HTTPS.
+  - PyPI over HTTPS: `pypi.org` and `files.pythonhosted.org`.
+  - Go modules over HTTPS: `proxy.golang.org`, `sum.golang.org`, and `storage.googleapis.com`.
+  - Debian packages from `deb.debian.org` over HTTP, for the `web-worker` profile alone.
+  - The Playwright browser download at `cdn.playwright.dev` over HTTPS, for the same profile.
 - A GitHub OAuth app for sign-in.
 - A GitHub organization whose Teams map to roles.
 - A config file for the apps under test, mounted into the server.
@@ -67,6 +73,10 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
    ```
 
    Expected result: `postgres`, `minio`, `minio-init`, and `migrate` run to completion or health. Then `bajutsu` listens on `${BIND_ADDR}:8765`.
+
+   The first start builds the images, so it takes longer than later starts. [`object-store.Dockerfile`](../../../deploy/self-host/object-store.Dockerfile) compiles MinIO and its `mc` client from pinned upstream source. The upstream project publishes no further security fixes for them.
+
+   To update a running stack, follow [Upgrade](operations.md#upgrade).
 
 5. Front the server. For a tailnet, run `tailscale serve --bg 8765`. For a public hostname, set `BAJUTSU_PUBLIC_HOST` and run `docker compose --profile caddy up -d`.
 
@@ -160,11 +170,13 @@ The spec parser is [`config_source/`](../../../bajutsu/common/config_source/). T
 | Source | Notes |
 |---|---|
 | Launch `--config` | The compose command passes `/config/bajutsu.config.yaml`. Also accepts `github:<owner>/<repo>[@<ref>][:<path>]`. Also accepts `git+https://<host>/<owner>/<repo>.git[@<ref>][#<path>]`. |
-| Git, bound in the UI | The server resolves the ref to a commit and caches the checkout by that commit. |
+| Git, bound in the UI | The server resolves the ref to a commit and caches the checkout by that commit. Bind again to follow the branch. |
 | Upload | A `.zip` of config, scenarios, and binary. Limits: 1 GiB sent, 4 GiB unpacked, 100000 entries ([`bounded_zip_receiver.py`](../../../bajutsu/serve/uploads/bounded_zip_receiver.py), [`uploads/_functions.py`](../../../bajutsu/serve/uploads/_functions.py)). |
 | Artifacts | Config, scenarios, and binary uploaded separately and composed. |
 
 Binding needs the admin role. A run reads the config of its own login, or of the org's last bind.
+
+A hosted server keeps each binding in the database. Every replica reads the same one ([`shared_bindings.py`](../../../bajutsu/serve/state/shared_bindings.py)). A bind without a login, such as a CI token's, survives a restart. Deploying a changed launch config discards it. A replica that cannot fetch a bound config answers 503 rather than run another one. The server also reads saved AI provider settings from the database.
 
 ### Private repositories
 

@@ -10,7 +10,17 @@ package dev.bajutsu.android.server
  * can reach it without a device.
  */
 object PressAndHold {
-    enum class Phase { DOWN, UP, CANCEL }
+    /** Which event of the gesture [inject] asks its sender for. */
+    enum class Phase {
+        /** The finger touches the screen. */
+        DOWN,
+
+        /** The finger lifts. */
+        UP,
+
+        /** The platform is told to drop a contact whose lift it refused. */
+        CANCEL,
+    }
 
     /**
      * Press, hold for [durationMs], lift. [send] injects one phase stamped with the given event time
@@ -30,8 +40,8 @@ object PressAndHold {
         if (!send(Phase.DOWN, down, down)) return false
         // The gesture's own duration, not a wait on any condition.
         sleep(held)
-        if (send(Phase.UP, down, down + held)) return true
-        send(Phase.CANCEL, down, down + held)
-        return false
+        val lifted = send(Phase.UP, down, down + held)
+        if (!lifted) send(Phase.CANCEL, down, down + held)
+        return lifted
     }
 }

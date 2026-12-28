@@ -73,6 +73,7 @@ A capability says what a backend can do. A feature can also need a newer toolcha
 | `push`, `clearKeychain` | Xcode 11.4 on the Mac |
 | `selectPhotos` | Android API level 33 |
 | A per-app `runsOn.android.locale` | Android API level 33 |
+| `setPosture` | Android API level 31 |
 
 Preflight checks each axis as soon as it has a version to compare:
 

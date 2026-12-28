@@ -43,6 +43,7 @@ from .alert_guard_config import (
     DEFAULT_FROZEN_SCREEN_TIMEOUT,
     AlertGuardConfig,
 )
+from .before_screenshot import BeforeScreenshot, BeforeScreenshotSource
 from .clock import Clock
 from .derived_secrets import DerivedSecrets, mask_derived_text
 from .device_control import DeviceControl
@@ -72,6 +73,8 @@ __all__ = [
     "AlertEvent",
     "AlertGuardConfig",
     "AlertTitleCheck",
+    "BeforeScreenshot",
+    "BeforeScreenshotSource",
     "BlockedHandler",
     "Clock",
     "DerivedSecrets",

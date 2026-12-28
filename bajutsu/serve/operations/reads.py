@@ -1033,7 +1033,7 @@ def job_view(
     other org is answered **404, not 403**: it costs nothing, and it is already what each of these
     endpoints answers for an id that names no job.
     """
-    job = state.jobs.get(job_id)
+    job = state.find_job(job_id)
     if job is None or not may_read_org(state, job.org, actor, machine_org):
         return {"error": "no such job"}, 404
     view = job.view(include_lines=include_lines)
@@ -1048,8 +1048,11 @@ def job_view(
         # A queued job with no live worker says so, rather than looking merely slow (BE-0449).
         if (notice := no_worker_notice(state, job)) is not None:
             view["notice"] = notice
-        # A paused `record` on a worker is waiting by its row, which every replica reads (BE-0449).
-        view["awaitingHuman"] = awaiting_human(state, job)
+        # A paused `record` on a worker is waiting by its row, and so is a cancel another replica
+        # took; every replica reads both off that one row (BE-0449, BE-0521).
+        row = state.repository.get_job(job_id) if state.repository is not None else None
+        view["awaitingHuman"] = awaiting_human(state, job, row=row)
+        view["cancelled"] = view["cancelled"] or bool(row and row.get("cancel_requested"))
     return view, 200
 
 
@@ -1187,10 +1190,17 @@ def cancel_job(
     if outcome is None:
         return {"error": "no such job"}, 404
     status, applied = outcome
-    if applied and job is not None:
-        # The control plane's own `Job` holds no process on this path; this marks it cancelled and
-        # puts the "cancelled" line on its log stream, as a cancel always has.
-        jobs.cancel_job(job)
+    if applied:
+        if job is not None:
+            # The control plane's own `Job` holds no process on this path; this marks it cancelled
+            # and puts the "cancelled" line on its log stream, as a cancel always has.
+            jobs.cancel_job(job)
+        else:
+            # Another replica holds the `Job` (BE-0521). A viewer on this replica gets the line;
+            # one watching through another replica needs the Redis bus to carry it.
+            # `publish_many` enters the channel into the bus's eviction order; its close may
+            # never reach this replica.
+            state.logbus.publish_many(job_id, ["cancelled"])
     if applied and status == "cancelled":
         state.logbus.close(job_id, json.dumps(cancelled_job_result(job_id)))
     # This request stopped the in-memory job even when the dispatcher, seeing that, moved the row

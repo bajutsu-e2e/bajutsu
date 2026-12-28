@@ -73,9 +73,9 @@ class PostCompletionLogBus:
             result: dict[str, Any] = info["result"]
             import json
 
-            payload = json.dumps(result)
-            self._finals[job_id] = payload
-            return payload
+            # Not cached: a replica reads jobs it never registered (BE-0521), and `discard` never
+            # reaches those, so an entry per read would live as long as the process.
+            return json.dumps(result)
         return None
 
     def stream(self, job_id: str, *, timeout: float | None = None) -> Iterator[str | None]:

@@ -51,6 +51,7 @@ from bajutsu.serve.helpers import (
     scenario_route_needs,
     target_batch_info,
     target_build_info,
+    target_build_timeout,
     target_capabilities,
     target_platforms,
     target_scenarios_dir,
@@ -405,7 +406,7 @@ def _prepare_job(
     # label travels with the job — the one tail every start_* endpoint funnels through. Taken from
     # the binding the job will actually spawn against, so a caller that omits `binding` and inherits
     # the deployment's in `_freeze_binding` cannot fail open.
-    job.config_source = _config_source(binding if binding is not None else state.binding)
+    job.config_source = _config_source(binding or state.fallback_binding())
     if binding is not None:
         job.cwd = binding.cwd
         if binding.upload is not None and ship_bundle:
@@ -827,6 +828,7 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
             udids=_boot_targets(udid),
             app_path=app_path,
             build=build,
+            build_timeout=target_build_timeout(cfg, target),
             rebuild=rebuild,
             build_platform=build_platform,
             materials=materials,
@@ -1753,6 +1755,7 @@ def start_record(
             udids=_boot_targets(udid),
             app_path=app_path,
             build=build,
+            build_timeout=target_build_timeout(cfg, str(body["target"])),
             build_platform=target_batch_info(cfg, str(body["target"]))[0] if build else None,
             out_path=authored.out,
             materials=materials,
@@ -1853,6 +1856,7 @@ def start_crawl(
             udids=_boot_targets(udid),
             app_path=app_path,
             build=build,
+            build_timeout=target_build_timeout(cfg, target),
             build_platform=target_batch_info(cfg, target)[0] if build else None,
             actor=actor,
             org=org,

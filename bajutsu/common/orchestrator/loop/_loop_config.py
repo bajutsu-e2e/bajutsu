@@ -79,6 +79,9 @@ class _LoopConfig:
     # from the primary's launch env once and never replaced per target.
     channel: Collector | None = None
     hide_markers: bool = False
+    # `evidence.reuseBeforeScreenshot` (BE-0588), replaced per target in `_config_for`: False under
+    # `never`, so every step shoots its own `before.png`.
+    reuse_before_screenshot: bool = True
     # The `run --step` pause hook. Consulted at each boundary of the scenario's own steps — never a
     # `setup` / `cleanup` hook phase — right beside the `cancelled` check above, for the same reason:
     # nothing has acted yet, so an operator looking at the app sees a settled screen.

@@ -53,6 +53,16 @@ def not_cancelled() -> bool:
     return False
 
 
+# The source `graceful_sigterm` has installed; a list so installing rebinds no global. It exists for
+# code below the layers `CancelSource` is injected through, such as a host build (`run_bounded`).
+_installed: list[CancelSource] = []
+
+
+def active_cancel_source() -> CancelSource:
+    """The running process's cancel source, or `not_cancelled` when no handler is installed."""
+    return _installed[-1] if _installed else not_cancelled
+
+
 # The grace window `serve` gives a cancelled run to close itself out, and the fallback for a `run`
 # invoked with no window passed to it. Two spans have to fit inside it, not one. First the longest
 # single driver call, since a scenario blocked inside one notices cancellation only once that call
@@ -159,9 +169,11 @@ def graceful_sigterm() -> Generator[CancelSource]:
         )
         yield not_cancelled
         return
+    _installed.append(event.is_set)
     try:
         yield event.is_set
     finally:
+        _installed.pop()
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGTERM, previous_term)
         signal.signal(signal.SIGALRM, previous_alarm)

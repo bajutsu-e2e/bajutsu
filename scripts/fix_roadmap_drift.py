@@ -18,11 +18,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_roadmap_index import META_BLOCK_RE
 from check_roadmap_format import (
     HEADER_KEYS,
     HEADINGS_EN,
     HEADINGS_JA,
-    META_BLOCK_RE,
     META_ROW_RE,
     ORDER_EN,
     ORDER_JA,

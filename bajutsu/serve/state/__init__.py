@@ -19,6 +19,7 @@ from .provider_settings import ProviderSettings
 from .provider_settings_manager import ProviderSettingsManager
 from .serve_state import MAX_SESSION_BINDINGS, Popen, ServeState
 from .session_manager import SessionManager
+from .shared_bindings import ConfigUnavailable, SharedBindings, launch_digest
 from .store_bundle import StoreBundle
 
 __all__ = [
@@ -26,6 +27,7 @@ __all__ = [
     "MAX_SESSION_BINDINGS",
     "CaptureSession",
     "ConfigBinding",
+    "ConfigUnavailable",
     "HoldQueueFull",
     "Job",
     "JobKind",
@@ -36,5 +38,7 @@ __all__ = [
     "ProviderSettingsManager",
     "ServeState",
     "SessionManager",
+    "SharedBindings",
     "StoreBundle",
+    "launch_digest",
 ]

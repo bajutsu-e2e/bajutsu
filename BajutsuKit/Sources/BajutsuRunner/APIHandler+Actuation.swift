@@ -11,11 +11,14 @@ extension APIHandler {
         // actuation path with no element handle.
         let taps: Int = max(request.taps ?? 1, 1)
         let duration: Double = max(request.duration ?? 0, 0)
+        let report: PhaseReport? = PhaseReport.current
         if let point = request.point, point.count == Self.pairCount {
             let reply: Components.Schemas.ActuationReply = await self.touchActuation {
-                taps == 1 && duration == 0
-                    ? self.provider.tapPoint(x: point[0], y: point[1])
-                    : self.provider.tapPoint(x: point[0], y: point[1], taps: taps, duration: duration)
+                PhaseLog.shared.collect(into: report, remainder: "resolve") {
+                    taps == 1 && duration == 0
+                        ? self.provider.tapPoint(x: point[0], y: point[1])
+                        : self.provider.tapPoint(x: point[0], y: point[1], taps: taps, duration: duration)
+                }
             }
             return .ok(.init(body: .json(self.withDrain(reply))))
         }
@@ -27,7 +30,9 @@ extension APIHandler {
             handle,
             rearms: true
         ) { snapshot in
-            self.provider.tap(backingElement: snapshot.backingElement, taps: taps, duration: duration)
+            PhaseLog.shared.collect(into: report, remainder: "resolve") {
+                self.provider.tap(backingElement: snapshot.backingElement, taps: taps, duration: duration)
+            }
         }
         return .ok(.init(body: .json(self.withDrain(reply))))
     }
