@@ -308,6 +308,7 @@ SIGNAL_LANES = ("ios", "android")
 # verdict's table does not model, so the drift test refuses it rather than guessing.
 _RELEVANT = "needs.changes.outputs.relevant == 'true'"
 _SHARED = "needs.changes.outputs.shared == 'true'"
+_TIER_EXCLUSION = re.compile(r"needs\.changes\.outputs\.tier != '([\w-]+)'")
 _LANES_EXCLUSION = re.compile(r"inputs\.lanes != '(\w+)'")
 _AFFECTED = re.compile(r"contains\(fromJSON\(needs\.changes\.outputs\.affected\), '([\w-]+)'\)")
 
@@ -319,17 +320,18 @@ def _signal_jobs(lane: str) -> dict[str, Any]:
     return jobs
 
 
-def _parse_guard(job_id: str, guard: str) -> tuple[bool, set[str]]:
-    """Whether the guard narrows on `affected`, and the `lanes` values it excludes."""
+def _parse_guard(job_id: str, guard: str) -> tuple[bool, set[str], set[str]]:
+    """Whether the guard narrows on `affected`, and the `lanes` and `tier` values it excludes."""
     keyed = set(_AFFECTED.findall(guard))
     assert keyed <= {job_id}, (job_id, keyed)
     assert _RELEVANT in guard, f"{job_id}: its `if:` does not require `relevant`"
     if keyed:
         assert _SHARED in guard, f"{job_id}: narrows on `affected` without the `shared` escape"
-    rest = _AFFECTED.sub("", _LANES_EXCLUSION.sub("", guard)).replace(_RELEVANT, "")
+    rest = _AFFECTED.sub("", _LANES_EXCLUSION.sub("", _TIER_EXCLUSION.sub("", guard)))
+    rest = rest.replace(_RELEVANT, "")
     rest = rest.replace(_SHARED, "")
     assert set(rest) <= set("&|() \n"), f"{job_id}: an `if:` conjunct the verdict does not model"
-    return bool(keyed), set(_LANES_EXCLUSION.findall(guard))
+    return bool(keyed), set(_LANES_EXCLUSION.findall(guard)), set(_TIER_EXCLUSION.findall(guard))
 
 
 def _contexts() -> list[dict[str, str]]:
@@ -342,6 +344,10 @@ def _contexts() -> list[dict[str, str]]:
     contexts += [
         {"RELEVANT": "true", "SHARED": "false", "AFFECTED": value, "LANES": ""}
         for value in affected
+    ]
+    contexts += [
+        {"RELEVANT": "true", "SHARED": "true", "AFFECTED": "[]", "LANES": "", "TIER": tier}
+        for tier in ("full", "core", "post-merge")
     ]
     return contexts
 
@@ -360,11 +366,12 @@ def test_the_verdict_reddens_a_gate_job_skipped_while_its_own_if_was_true() -> N
         for var, job_id in read.items():
             if job_id == "changes":
                 continue
-            keyed, excluded = _parse_guard(job_id, str(jobs[job_id].get("if", "")))
+            keyed, excluded, tiers = _parse_guard(job_id, str(jobs[job_id].get("if", "")))
             for context in _contexts():
                 should_run = (
                     context["RELEVANT"] == "true"
                     and (context["LANES"] or "all") not in excluded
+                    and context.get("TIER") not in tiers
                     and (
                         not keyed
                         or context["SHARED"] == "true"
