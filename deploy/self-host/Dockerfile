@@ -13,9 +13,10 @@ ENV BAJUTSU_BUILD_COMMIT=$GIT_COMMIT
 WORKDIR /app
 COPY . /app
 # The control plane serves the FastAPI app, persists queued runs to Postgres, and stores artifacts
-# in S3/MinIO, with GitHub OAuth — so it needs the server, worker, db, and oauth extras.
+# in S3/MinIO, with GitHub OAuth — so it needs the server, worker, db, and oauth extras, plus redis
+# for the live log the replicas share (BE-0521).
 # psycopg/sqlalchemy/boto3/fastapi/uvicorn all ship wheels, so slim needs no toolchain.
-RUN pip install --no-cache-dir '.[server,worker,db,oauth]'
+RUN pip install --no-cache-dir '.[server,worker,db,oauth,redis]'
 
 EXPOSE 8765
 # A sensible default for `docker run`, but compose supplies the real command for both services it

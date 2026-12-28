@@ -1,0 +1,16 @@
+# How both Caddy services balance across the app replicas (BE-0521).
+(replicas) {
+	reverse_proxy {
+		# Compose resolves the service name to every replica's address, so scaling needs no edit here.
+		dynamic a {
+			name bajutsu
+			port 8765
+			refresh 5s
+		}
+		# Event streams stay open for a long time, so round-robin would pile them onto one replica.
+		lb_policy least_conn
+		# A replica that stops is skipped, and a request that never reached it goes to another.
+		lb_try_duration 5s
+		fail_duration 10s
+	}
+}

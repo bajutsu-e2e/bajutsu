@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0521](BE-0521-control-plane-replica-topology.md) |
 | Author | [@akira-matsuda](https://github.com/akira-matsuda) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0521") |
 | Implementing PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356), [#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366) |
 | Topic | Hosting the web UI |
@@ -107,9 +107,9 @@ other, for both its status and its live log. Reading the code found further stat
 5. **Load-balancer policy.** Front the replicas with Caddy or HAProxy using
    **least-connections** rather than round-robin. Event streams stay open for a long time.
    Round-robin would pile load onto the replica holding the most open streams. Today the stack's
-   `Caddyfile` proxies to the one `bajutsu:8765` upstream. Under replicas, that `Caddyfile` lists
-   the replica set in place of that upstream. Caddy then acts as the load balancer and ends
-   Transport Layer Security (TLS).
+   `Caddyfile` proxies to the one `bajutsu:8765` upstream. Under replicas, Caddy balances across the
+   replica set in place of that upstream. It is the load balancer, and it ends Transport Layer
+   Security (TLS) for a public hostname.
 6. **Live logs across replicas.** Add a Redis service to the compose stack. Install the `redis`
    package in the control-plane image as well. None of the four extras the image installs today
    ships that package. A replica without the package raises an error on the first live log line. Set
@@ -120,7 +120,7 @@ other, for both its status and its live log. Reading the code found further stat
    the load balancer publishes that port instead. Each replica serves the load balancer
    alone. The recommended tailnet front needs no new command. Its `tailscale serve` call now
    reaches the load balancer. Postgres and MinIO stay shared and unchanged. Prometheus scrapes each
-   replica, since its job gauges are per replica.
+   replica. The job gauges come from the database, so the dashboard takes the maximum across them.
    Document the operator steps in `deploy/self-host/README.md` and the self-hosting guide.
 
 **Verification.** Units 1 to 3 change `bajutsu/serve/`, and tests in the gate cover them with two
@@ -157,10 +157,10 @@ gate runs no Docker and no multi-container topology, so we check them by hand on
 - [x] Job ids and job reads shared across replicas.
 - [x] Config bindings and provider settings read from the database.
 - [x] Held jobs and concurrency caps applied at lease time.
-- [ ] Stateless replicas checked by hand, with any replica serving any request.
-- [ ] Load-balancer policy, with least-connections and TLS at the load balancer.
-- [ ] Live logs across replicas, with Redis in the stack and `BAJUTSU_REDIS_URL` set.
-- [ ] Compose wiring for N app replicas behind the load balancer, documented.
+- [x] Stateless replicas checked by hand, with any replica serving any request.
+- [x] Load-balancer policy, with least-connections and TLS at the load balancer.
+- [x] Live logs across replicas, with Redis in the stack and `BAJUTSU_REDIS_URL` set.
+- [x] Compose wiring for N app replicas behind the load balancer, documented.
 
 Log:
 
@@ -169,6 +169,9 @@ Log:
 - 2026-12-27: unit 2 landed ([#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356)). A bind without a session survives a restart until the launch config
   changes, and a replica that cannot materialize a binding answers 503.
 - 2026-12-28: unit 3 landed ([#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366)).
+- 2026-12-28: units 4 to 7 landed together. The `lb` service (`Caddyfile.lb`) publishes 8765, the
+  `caddy` profile still ends TLS, and both import one replica set (`replicas.caddy`). A hand check
+  with two replicas passed every step under *Verification*.
 
 ## References
 
