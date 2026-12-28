@@ -94,7 +94,7 @@ A job over a cap waits as `queued` and logs `quota.held`. The job carries a noti
 
 A hosted server keeps a held job in the jobs table. It applies the caps when a worker leases one ([`sql_repository.py`](../../../bajutsu/serve/server/db/sql_repository.py)). A cap then covers every replica, and any replica shows and cancels a held job. Two rules differ from the list above:
 
-- The server-wide cap is shared by weight: the next job leased is one of the org running the fewest jobs per unit of `weight`, whether or not the cap is full. A weight thus sets a share of the slots rather than a turn order. Orgs with equal load go in arrival order, so one org's older backlog can go first.
+- Orgs share the server-wide cap by weight. The next lease takes a job of the org running the fewest jobs per unit of `weight`. That holds before the cap fills too. A weight thus sets a share of the slots rather than a turn order. Orgs with equal load go in arrival order, so one org's older backlog can go first.
 - The bound counts every job of an org left waiting, at a cap or for a worker. The server checks it before each insert, so submissions that arrive together can pass it.
 
 A run-set skips this queue. The server takes it whole and holds its jobs back at lease time until a slot opens ([`dispatch.py`](../../../bajutsu/serve/operations/dispatch.py)). A non-number or negative value stops the server at startup.
