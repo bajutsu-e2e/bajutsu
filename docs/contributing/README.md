@@ -62,6 +62,7 @@ Rules for editing a skill are in [`.apm/AGENTS.md`](../../.apm/AGENTS.md). After
 | [Roadmap items](roadmap-items.md) | The file layout, placeholders, and lifecycle of a roadmap item. |
 | [Contributor license agreement](cla.md) | The `CLA` check: who signs, how, and how to fix a failing check. |
 | [Writing](writing.md) | The rules for inline comments, docstrings, and commit text. |
+| [E2E lane selection](e2e-lane-selection.md) | Which E2E jobs run on a change, and the iOS tiers. |
 | [Gate and CI](gate-and-ci.md) | The local gate `make check`, the coverage ratchet, and the GitHub Actions checks. |
 | [Pull requests](pull-requests.md) | Opening, following, and answering a pull request. |
 | [Releasing the Android libraries](releasing-android-libraries.md) | Publishing BajutsuAndroid and IdentifierTool to Maven Central, and the one-time setup. |

@@ -1,5 +1,6 @@
 package dev.bajutsu.identifier
 
+import android.annotation.SuppressLint
 import android.view.View
 
 // The View-based half of IdentifierTool (BE-0405), ported from the showcase's own `aid` / `stateValue`
@@ -12,6 +13,7 @@ import android.view.View
  * resource; an undeclared name resolves to `0` and is skipped, which reads as "this view carries no
  * id," not as a typo.
  */
+@SuppressLint("DiscouragedApi") // the id is the consumer's, whose `R` a library cannot reference
 fun <T : View> T.accessibilityId(name: String): T {
     val resolved = resources.getIdentifier(name, "id", context.packageName)
     if (resolved != 0) id = resolved

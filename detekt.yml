@@ -1,0 +1,14 @@
+# detekt runs with every rule on (scripts/lint_android.sh passes --all-rules), over tests too
+# (BE-0595). Only the settings that differ from detekt's defaults are listed, each with its reason.
+# detekt runs here without a classpath, so it silently skips the rules that need type resolution.
+build:
+  maxIssues: 0
+
+style:
+  # ktlint owns layout; the two tools must ask for the same line length (.editorconfig).
+  MaxLineLength:
+    maxLineLength: 120
+  # Counting guard clauses pushes early exits into nesting, which NestedBlockDepth and
+  # CognitiveComplexMethod then report.
+  ReturnCount:
+    excludeGuardClauses: true
