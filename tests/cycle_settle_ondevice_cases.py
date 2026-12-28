@@ -175,9 +175,12 @@ class _AlternatingCaptures:
         clock_ms: int | None = self.driver.render_clock_ms()
         return clock_ms
 
-    def __getattr__(self, name: str) -> Any:
-        # `display_scale`, so a timeout reason still states its box in the backend's own units.
-        return getattr(self.driver, name)
+    def display_scale(self) -> float:
+        # Bound here rather than through `__getattr__`: `isinstance` against a runtime-checkable
+        # protocol resolves members with `getattr_static`, which never sees a proxy's `__getattr__`.
+        # 1.0 is what `_timeout_reason` falls back to for a backend that reports no scale.
+        scale = getattr(self.driver, "display_scale", None)
+        return 1.0 if scale is None else float(scale())
 
 
 def check_render_settled_passes_on_a_blink_it_used_to_fail(app: CycleScreen) -> None:
