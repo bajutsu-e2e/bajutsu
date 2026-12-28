@@ -32,8 +32,8 @@ answer system alerts. The last two switch the UI context to a WebView or another
   Android reads back the applied rotation, so the step fails on an app that refuses the half turn.
   Every scenario starts in `portrait`. An Android emulator keeps auto-rotation off afterward.
 - A physical iOS device keeps `setLocation` alone of the device-control family. A device-farm
-  managed Simulator also loses the clipboard steps, `background`, `foreground`, and
-  `clearKeychain` ([`backends.py`](../../../bajutsu/common/backends.py)).
+  managed Simulator also loses the clipboard steps and `setOrientation`. It loses `background`,
+  `foreground`, and `clearKeychain` too ([`backends.py`](../../../bajutsu/common/backends.py)).
 - A live Appium iOS endpoint declares none of the capability tokens these steps need ([`backends.py`](../../../bajutsu/common/backends.py)).
 
 ## Navigation
