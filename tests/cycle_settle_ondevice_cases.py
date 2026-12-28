@@ -19,13 +19,16 @@ from bajutsu.common.orchestrator.waits import ActuationMark, WaitTrace, _wait, w
 from bajutsu.common.platform_lifecycle import environment_for
 from bajutsu.common.scenario import CycleSettle, RenderSettle, Wait
 
-# How long one read of the blink waits for the banner to flip. Past it the read is returned as it
-# is, so a banner that stopped blinking fails the case instead of hanging it.
+# How long one read or capture of the blink waits for the banner to flip. Past it the read is
+# returned as it is, so a banner that stopped blinking fails the case instead of hanging it.
 _FLIP_S = 5.0
 
 # The step by which the pause between two tries at that read grows. Any one pause, added to the
 # read's own duration, can equal the blink period and keep landing in the same phase.
 _RETRY_STEP_S = 0.13
+
+# The showcase banner switches this often (`CycleView.swift`, `CycleScreen.kt`).
+_HALF_BLINK_S = 0.5
 
 
 class CycleScreen:
@@ -66,11 +69,16 @@ class CycleScreen:
                     raise
 
     def render_settled(
-        self, cycle: CycleSettle, *, timeout: float = 15, mark: ActuationMark | None = None
+        self,
+        cycle: CycleSettle,
+        *,
+        driver: Any = None,
+        timeout: float = 15,
+        mark: ActuationMark | None = None,
     ) -> tuple[bool, str, WaitTrace]:
         trace = WaitTrace()
         ok, reason = wait_render_settled(
-            self.driver,
+            driver or self.driver,
             RenderSettle(),
             timeout,
             RealClock(),
@@ -134,12 +142,51 @@ class _AlternatingReads:
         raise AssertionError("unreachable")
 
 
+class _AlternatingGrids:
+    """Screen captures that each catch the banner in the other phase from the capture before.
+
+    Captures alias with the blink as tree reads do (`_AlternatingReads`), and then pass the quiet
+    window on a screen that never stops. Each one starts half a blink period out of step with the
+    last, so a slow capture does not have to be repeated until the banner flips, which would spend
+    the wait's own timeout.
+    """
+
+    def __init__(self, driver: Any) -> None:
+        self.driver = driver
+        self.last: base.RenderGrid | None = None
+        self.begun = 0.0
+
+    def render_grid(self, cell_points: int) -> base.RenderGrid:
+        params = RenderSettle()
+        deadline = time.monotonic() + _FLIP_S
+        for attempt in itertools.count():
+            if self.last is not None:
+                # A retry means the captures' own jitter ate the offset, so each one aims a quarter
+                # period later; two such steps cover the half period a phase lasts.
+                offset = _HALF_BLINK_S * (1 + attempt / 2)
+                time.sleep((self.begun + offset - time.monotonic()) % (2 * _HALF_BLINK_S))
+            begun = time.monotonic()
+            grid: base.RenderGrid = self.driver.render_grid(cell_points)
+            flipped = self.last is None or (
+                base.changed_area(self.last, grid, params.tolerance).fraction >= params.quiet_area
+            )
+            if flipped or time.monotonic() > deadline:
+                self.last, self.begun = grid, begun
+                return grid
+        raise AssertionError("unreachable")
+
+    def render_clock_ms(self) -> int | None:
+        clock_ms: int | None = self.driver.render_clock_ms()
+        return clock_ms
+
+
 def check_render_settled_passes_on_a_blink_it_used_to_fail(app: CycleScreen) -> None:
-    ok, reason, _ = app.render_settled(CycleSettle(enabled=False), timeout=6)
+    grids = _AlternatingGrids(app.driver)
+    ok, reason, _ = app.render_settled(CycleSettle(enabled=False), driver=grids, timeout=6)
     assert not ok, "the blink passed without the tracker"
     assert "of the screen still changing in" in reason, reason
 
-    ok, reason, trace = app.render_settled(CycleSettle())
+    ok, reason, trace = app.render_settled(CycleSettle(), driver=grids)
 
     assert ok, reason
     assert trace.closed_by == "cycle"
