@@ -65,6 +65,26 @@ def test_the_base_is_the_first_parent_on_a_pull_request(
     assert (tip in args_file.read_text()) is bool(pr)
 
 
+@pytest.mark.parametrize("name", ["Lint proposals", "Coverage floors"])
+def test_a_checkout_that_is_not_a_merge_fails_on_a_pull_request(tmp_path: Path, name: str) -> None:
+    repo = tmp_path / "repo"
+    _merge_checkout(repo)
+    _git(repo, "checkout", "-q", "head")
+
+    done = subprocess.run(
+        ["bash", "-e", "-c", _step(name)["run"]],
+        cwd=repo,
+        env=os.environ | {"PR": "7"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert done.returncode == 1
+    assert "not a merge commit" in done.stdout
+
+
 def test_the_checkout_brings_the_first_parent() -> None:
     checkout = next(s for s in _STEPS if s.get("uses", "").startswith("actions/checkout@"))
-    assert checkout["with"]["fetch-depth"] >= 2
+    depth = checkout["with"]["fetch-depth"]
+    assert depth == 0 or depth >= 2  # 0 is the full history

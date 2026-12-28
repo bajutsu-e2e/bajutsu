@@ -89,6 +89,8 @@ jobs:
         run: |
           BASE=""
           if [ -n "$PR" ]; then
+            git rev-parse --verify --quiet HEAD^2 >/dev/null \
+              || { echo "::error::HEAD is not a merge commit; HEAD^1 is not main."; exit 1; }
             BASE="$(git rev-parse HEAD^1)"
           fi
           make lint-proposals BASE="$BASE"
@@ -213,6 +215,8 @@ jobs:
         run: |
           args=()
           if [ -n "$PR" ]; then
+            git rev-parse --verify --quiet HEAD^2 >/dev/null \
+              || { echo "::error::HEAD is not a merge commit; HEAD^1 is not main."; exit 1; }
             base="$(git rev-parse HEAD^1)"
             args+=(--base "$base")
             labels="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '.labels[].name')"
