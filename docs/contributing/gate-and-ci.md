@@ -240,8 +240,7 @@ and writes `relevant=true|false`.
 - A post-merge run diffs from the last green one.
 - A post-merge run with an error opens its own Issue, labelled `e2e-signal-failure`. The response
   bullets below cover it. Dispatch `ios-e2e.yml`, not the signal workflow, to check a fix.
-- The Issue closes when every job of a later post-merge run passes. A revert with no other iOS change
-  leaves it open until such a run.
+- The Issue closes when every job of a later post-merge run passes. A revert with no other iOS change leaves it open until such a run.
 - Add the `e2e-signals` label to run all signal jobs before merge. Use it when a change reaches
   network capture, secret masking, or abnormal-exit detection.
 - A nightly signal run with an error opens one Issue per platform labelled `e2e-signal-failure`.
