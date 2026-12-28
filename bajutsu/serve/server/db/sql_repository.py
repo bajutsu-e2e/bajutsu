@@ -1835,18 +1835,20 @@ class SqlRepository:
         for row in rows:
             if row.status != "queued":
                 continue
+            required = tuple(row.capabilities or ())
+            if required not in servable:
+                servable[required] = any(can_serve(list(required), adv) for adv in live)
+            # A job no live worker serves takes no slot, or it would block its org indefinitely. It
+            # waits for a worker rather than for a slot, so no cap holds it.
+            if not servable[required]:
+                in_flight[row.org_id] += 1
+                unserved[row.id] = row.org_id
+                continue
             if slots.blocks(caps, row.org_id, row.actor):
                 held[row.id] = row.org_id
                 continue
             in_flight[row.org_id] += 1
-            required = tuple(row.capabilities or ())
-            if required not in servable:
-                servable[required] = any(can_serve(list(required), adv) for adv in live)
-            # A job no live worker serves takes no slot, or it would block its org indefinitely.
-            if servable[required]:
-                slots.take(row.org_id, row.actor)
-            else:
-                unserved[row.id] = row.org_id
+            slots.take(row.org_id, row.actor)
         return QuotaSnapshot(
             slots=slots,
             held=held,
