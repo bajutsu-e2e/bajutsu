@@ -161,9 +161,10 @@ class _AlternatingGrids:
         deadline = time.monotonic() + _FLIP_S
         for attempt in itertools.count():
             if self.last is not None:
-                # A retry means the captures' own jitter ate the offset, so each one aims a quarter
-                # period later; two such steps cover the half period a phase lasts.
-                offset = _HALF_BLINK_S * (1 + attempt / 2)
+                # Half a period lands in the other phase wherever in its own phase the last capture
+                # fell; a retry means the captures' own jitter ate that, so it aims a quarter period
+                # to either side. A whole period would aim at that same phase again.
+                offset = _HALF_BLINK_S * (1 + (0.0, 0.5, -0.5)[attempt % 3])
                 time.sleep((self.begun + offset - time.monotonic()) % (2 * _HALF_BLINK_S))
             begun = time.monotonic()
             grid: base.RenderGrid = self.driver.render_grid(cell_points)
