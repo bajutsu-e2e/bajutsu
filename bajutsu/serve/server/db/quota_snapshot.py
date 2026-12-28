@@ -47,7 +47,7 @@ class QuotaSnapshot:
         slots: Taken by every leased job, and by each queued one the caps would let a live worker
             take now.
         held: Each queued plain job the caps hold back, mapped to its org.
-        unserved: Each queued plain job no cap blocks and no live worker serves, mapped to its org.
+        unserved: Each queued plain job no live worker serves, mapped to its org.
             It takes no slot, so it blocks nobody, but it waits all the same.
         in_flight: Jobs per org that are leased or queued and not held.
         live: The capability sets of the live workers.

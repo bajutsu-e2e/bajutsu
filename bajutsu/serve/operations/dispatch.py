@@ -350,8 +350,9 @@ def _queue_for_lease(state: ServeState, job: Job) -> Job:
     held = False
     if max(caps.total, caps.per_org, caps.per_user) > 0:
         snapshot = state.repository.quota_snapshot(caps)
-        held = snapshot.slots.blocks(caps, job.org, job.actor)
-        waits = held or not any(can_serve(job.capabilities, adv) for adv in snapshot.live)
+        servable = any(can_serve(job.capabilities, adv) for adv in snapshot.live)
+        held = servable and snapshot.slots.blocks(caps, job.org, job.actor)
+        waits = held or not servable
         if waits and 0 < state.max_pending_per_org <= snapshot.waiting_in(job.org):
             raise HoldQueueFull(job.org, state.max_pending_per_org)
     state.register(job)

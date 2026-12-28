@@ -15,7 +15,7 @@ from sqlalchemy import Engine
 from bajutsu import serve as srv
 from bajutsu.serve import operations as ops
 from bajutsu.serve.operations import dispatch
-from bajutsu.serve.operations._common import HELD_NOTICE
+from bajutsu.serve.operations._common import HELD_NOTICE, NO_WORKER_NOTICE, no_worker_notice
 from bajutsu.serve.server.db import ConcurrencyCaps, QueuedJob, Slots, SqlRepository
 from bajutsu.serve.server.db_executor import DbQueueExecutor
 from bajutsu.serve.server.models import Base
@@ -133,6 +133,21 @@ def test_a_job_no_live_worker_serves_takes_no_slot(engine: Engine, tmp_path: Pat
     dispatch._register_and_dispatch(state, stuck)
 
     assert ops.job_view(state, _submit(state))[0]["status"] == "running"
+
+
+def test_a_job_no_worker_serves_is_not_held_by_a_full_cap(engine: Engine, tmp_path: Path) -> None:
+    # A freed slot would not start it, so it must say that a worker is missing.
+    state = _replica(engine, tmp_path, max_concurrent=1)
+    repo = state.repository
+    assert isinstance(repo, SqlRepository)
+    repo.register_worker("w1", [])
+    running = _submit(state)
+    assert _lease(state) == running
+    stuck = srv.Job(cmd=list(_CMD), org="acme", capabilities=["platform:nowhere"])
+    dispatch._register_and_dispatch(state, stuck)
+
+    assert repo.held_by_caps(stuck.id, state.concurrency_caps) is False
+    assert no_worker_notice(state, state.find_job(stuck.id)) == NO_WORKER_NOTICE  # type: ignore[arg-type]
 
 
 def test_every_replica_reports_the_same_queue_gauges(engine: Engine, tmp_path: Path) -> None:

@@ -125,8 +125,8 @@ NO_WORKER_NOTICE = (
 
 
 HELD_NOTICE = (
-    "every slot this job may use is taken (the server's concurrency caps): it waits its org's turn "
-    "and starts as soon as one frees"
+    "every slot this job may use is taken (the server's concurrency caps): it waits for its org's "
+    "share of the slots and starts as soon as one frees"
 )
 
 
