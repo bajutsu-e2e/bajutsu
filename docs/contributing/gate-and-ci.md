@@ -132,6 +132,7 @@ blocking.
 | [`roadmap-drift-check.yml`](../../.github/workflows/roadmap-drift-check.yml), [`roadmap-refresh.yml`](../../.github/workflows/roadmap-refresh.yml), [`docs-refresh.yml`](../../.github/workflows/docs-refresh.yml), [`refresh.yml`](../../.github/workflows/refresh.yml) | Schedule, push on its scripts, dispatch, or `workflow_call` | Maintenance automation |
 | [`docs.yml`](../../.github/workflows/docs.yml) | Push to `main` on docs paths, dispatch | Builds and deploys the docs site |
 | [`runner-release.yml`](../../.github/workflows/runner-release.yml) | Push to `main` on runner paths, dispatch | Publishes the bundled runners |
+| [`android-libraries.yml`](../../.github/workflows/android-libraries.yml) | PR on the Android library paths; a release tag | Signal on a PR; on a tag, [publishes to Maven Central](releasing-android-libraries.md) |
 
 [`ci.yml`](../../.github/workflows/ci.yml) uses `concurrency` with `cancel-in-progress`, grouped per ref and, on `main`, per commit.
 A newer push to a PR cancels the stale run. Each merge to `main` keeps its own result.

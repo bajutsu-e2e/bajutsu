@@ -734,3 +734,20 @@ def test_0041_indexes_session_expiry_and_keeps_existing_sessions(migration_db_ur
         }
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0042_adds_the_job_id_counter(migration_db_url: str) -> None:
+    """0042 creates an empty counter; the server seeds it, and the downgrade drops it."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0042")
+    engine = create_engine(migration_db_url)
+    try:
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT count(*) FROM job_id_counter")).scalar_one() == 0
+        command.downgrade(cfg, "0041")
+        assert "job_id_counter" not in inspect(engine).get_table_names()
+    finally:
+        engine.dispose()

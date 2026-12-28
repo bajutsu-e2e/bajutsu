@@ -6,29 +6,44 @@ defaults: the four outcomes the item's Motivation lists.
 
 from __future__ import annotations
 
+import itertools
 import time
+from collections.abc import Callable
 from typing import Any
 
 from render_settle_ondevice_cases import _CONFIG, RealClock
 
-from bajutsu.common.config import load_config_file, resolve, resolve_preconditions
+from bajutsu.common.config import Effective, load_config_file, resolve, resolve_preconditions
 from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator.waits import ActuationMark, WaitTrace, _wait, wait_render_settled
 from bajutsu.common.platform_lifecycle import environment_for
 from bajutsu.common.scenario import CycleSettle, RenderSettle, Wait
 
-# Between the starts of two tree reads of the paced `settled` case: just over the banner's half
-# second, so consecutive reads keep differing. A faster reader sees the same tree three times inside
-# one phase and settles without the tracker (the item's `misc/cycle-settle/` report).
-_PACE_S = 0.6
+# How long one read of the blink waits for the banner to flip. Past it the read is returned as it
+# is, so a banner that stopped blinking fails the case instead of hanging it.
+_FLIP_S = 5.0
+
+# The step by which the pause between two tries at that read grows. Any one pause, added to the
+# read's own duration, can equal the blink period and keep landing in the same phase.
+_RETRY_STEP_S = 0.13
 
 
 class CycleScreen:
     """The showcase app launched on one repeating screen."""
 
-    def __init__(self, actuator: str, udid: str, target: str, screen: str) -> None:
-        self.eff = resolve(load_config_file(_CONFIG), target).rebased(
-            _CONFIG.parent.resolve(), confine=False
+    def __init__(
+        self,
+        actuator: str,
+        udid: str,
+        target: str,
+        screen: str,
+        *,
+        adjust: Callable[[Effective], Effective] = lambda eff: eff,
+    ) -> None:
+        self.eff = adjust(
+            resolve(load_config_file(_CONFIG), target).rebased(
+                _CONFIG.parent.resolve(), confine=False
+            )
         )
         self.env = environment_for(actuator, udid)
         self.driver: Any = self.env.start(
@@ -78,22 +93,45 @@ class CycleScreen:
         )
         return time.monotonic() - begun, trace
 
+    def bar_value(self) -> str | None:
+        """The bar's value now, past the stale tree the first read after a wait can return (#3334).
+
+        The second read counts only while both landed too soon for the bar to have filled much
+        further. That is not a given: `query` re-reads a tree the device reports unsettled, which a
+        filling bar is, so a slow pair could read the end after a genuine early return.
+        """
+        begun = time.monotonic()
+        first = self.element("cycle.progress")["value"]
+        second = self.element("cycle.progress")["value"]
+        return second if time.monotonic() - begun < 1 else first
+
     def start_bar(self) -> ActuationMark:
         self.element("cycle.start")
         self.driver.tap({"id": "cycle.start"})
         return ActuationMark(self.driver.render_clock_ms(), time.monotonic())
 
 
-class _PacedReads:
+class _AlternatingReads:
+    """Tree reads that each catch the banner in the other phase from the read before.
+
+    Reads spaced by the clock alias with the one-second blink on a slow device, see one phase three
+    times running, and settle without the tracker.
+    """
+
     def __init__(self, driver: Any) -> None:
         self.driver = driver
-        self.read_at = 0.0
+        self.last: str | None = None
 
     def query(self) -> list[base.Element]:
-        time.sleep(max(0.0, self.read_at + _PACE_S - time.monotonic()))
-        self.read_at = time.monotonic()
-        elements: list[base.Element] = self.driver.query()
-        return elements
+        deadline = time.monotonic() + _FLIP_S
+        for attempt in itertools.count():
+            elements: list[base.Element] = self.driver.query()
+            value = base.resolve_unique(elements, {"id": "cycle.banner"})["value"]
+            if value != self.last or time.monotonic() > deadline:
+                self.last = value
+                return elements
+            time.sleep(_RETRY_STEP_S * (attempt % 4))
+        raise AssertionError("unreachable")
 
 
 def check_render_settled_passes_on_a_blink_it_used_to_fail(app: CycleScreen) -> None:
@@ -109,14 +147,14 @@ def check_render_settled_passes_on_a_blink_it_used_to_fail(app: CycleScreen) -> 
 
 
 def check_settled_returns_about_one_window_into_a_blink(app: CycleScreen) -> None:
-    reads = _PacedReads(app.driver)
+    reads = _AlternatingReads(app.driver)
     seconds, _ = app.settled(CycleSettle(enabled=False), driver=reads, timeout=8)
     assert seconds >= 8, f"the blink settled without the tracker after {seconds:.1f}s"
 
     seconds, trace = app.settled(CycleSettle(), driver=reads)
 
-    assert trace.closed_by == "cycle"
-    assert seconds < 6, seconds
+    assert trace.closed_by == "cycle", f"after {seconds:.1f}s: {trace}"
+    assert seconds < 6, f"after {seconds:.1f}s: {trace}"
 
 
 def check_render_settled_passes_on_a_stepped_pulse(app: CycleScreen) -> None:
@@ -129,11 +167,13 @@ def check_render_settled_passes_on_a_stepped_pulse(app: CycleScreen) -> None:
 
 def check_neither_wait_returns_before_a_bar_stops_filling(app: CycleScreen) -> None:
     mark = app.start_bar()
-    ok, reason, _ = app.render_settled(CycleSettle(), mark=mark)
+    ok, reason, trace = app.render_settled(CycleSettle(), mark=mark)
     assert ok, reason
-    assert app.element("cycle.progress")["value"] == "1000"
+    value = app.bar_value()
+    assert value == "1000", f"renderSettled returned at {value}: {trace}"
 
     app.start_bar()
-    app.settled(CycleSettle())
+    seconds, trace = app.settled(CycleSettle())
 
-    assert app.element("cycle.progress")["value"] == "1000"
+    value = app.bar_value()
+    assert value == "1000", f"settled returned at {value} after {seconds:.1f}s: {trace}"

@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0486](BE-0486-android-libraries-maven-central.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0486") |
+| Implementing PR | [#3275](https://github.com/bajutsu-e2e/bajutsu/pull/3275) |
 | Topic | Platform support |
 | Related | [BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md), [BE-0283](../BE-0283-android-network-capture/BE-0283-android-network-capture.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md), [BE-0405](../BE-0405-android-identifiertool/BE-0405-android-identifiertool.md), [BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location.md) |
 <!-- /BE-METADATA -->
@@ -235,12 +236,22 @@ token later then follows the same page.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — `android-libraries/` publishing build, plus a per-library `gradle.properties`
-- [ ] Unit 2 — `android-libraries.yml` workflow (`verify` and `release`), plus the topic-label
+- [x] Unit 1 — `android-libraries/` publishing build, plus a per-library `gradle.properties`
+- [x] Unit 2 — `android-libraries.yml` workflow (`verify` and `release`), plus the topic-label
       entry
 - [ ] Unit 3 — one-time manual setup, from the namespace through the tag ruleset
-- [ ] Unit 4 — READMEs and docs updated in both languages
+- [x] Unit 4 — READMEs and docs updated in both languages
 - [ ] Unit 5 — first release of both libraries, confirmed from a fresh Android Studio project
+
+Log:
+
+- Units 1, 2, and 4 landed together ([#3275](https://github.com/bajutsu-e2e/bajutsu/pull/3275)). The publishing plugin is pinned to 0.34.0, the newest release
+  that the Gradle 8.9 wrapper supports. The tag check lives in `scripts/android_release_tag.py`, so
+  unit tests cover it. The one-time setup is documented in
+  `docs/contributing/releasing-android-libraries.md`, because the repository has no developer guide
+  and no Japanese documentation mirror. Neither library README has a Japanese mirror either. The
+  READMEs keep the path include for a time when Maven Central lists no version yet. Units 3 and 5
+  need account access and secrets, so a maintainer still has to do them.
 
 ## References
 

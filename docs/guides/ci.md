@@ -193,7 +193,7 @@ It publishes on a `pull_request` event and on no other. When GitHub refuses a fi
 | `udid` | `booted` | Simulator device identifier |
 | `backend` | `xcuitest` | Actuator backend |
 | `config` | `bajutsu.config.yaml` | Config path |
-| `log-predicate` | empty | `NSPredicate` that narrows every `deviceLog` capture, passed as `run --log-predicate` |
+| `log-predicate` | empty | `NSPredicate` that replaces the [default `deviceLog` filter](evidence.md#filter-the-ios-device-log), passed as `run --log-predicate`. `TRUEPREDICATE` applies no filter |
 | `artifact-name` | `bajutsu-run` | Name of the uploaded artifact |
 
 It outputs `artifact-url`, which you can pass to `post-evidence` with `upload: "false"`.
