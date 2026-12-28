@@ -24,7 +24,7 @@ and writes `relevant=true|false`.
 
 | Tier | When | Jobs |
 |---|---|---|
-| `full` | A PR that reaches the iOS-specific surface, or any merge queue entry | All six |
+| `full` | A PR that reaches the iOS-specific surface, or any merge queue entry | `build`, `run`, `codegen`, `bundled-runner`, `conformance`, `fault-injection` |
 | `core` | A PR whose iOS-relevant changes are all shared code | `build`, `run` |
 | `post-merge` | A push to `main` that is relevant to iOS | All but `run` |
 
