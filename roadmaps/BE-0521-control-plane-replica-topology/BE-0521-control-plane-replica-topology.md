@@ -9,7 +9,7 @@
 | Author | [@akira-matsuda](https://github.com/akira-matsuda) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0521") |
-| Implementing PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356), [#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366) |
+| Implementing PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356), [#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366), [#3372](https://github.com/bajutsu-e2e/bajutsu/pull/3372) |
 | Topic | Hosting the web UI |
 | Related | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out.md) |
 | Origin | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out.md) |
@@ -169,7 +169,7 @@ Log:
 - 2026-12-27: unit 2 landed ([#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356)). A bind without a session survives a restart until the launch config
   changes, and a replica that cannot materialize a binding answers 503.
 - 2026-12-28: unit 3 landed ([#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366)).
-- 2026-12-28: units 4 to 7 landed together. The `lb` service (`Caddyfile.lb`) publishes 8765, the
+- 2026-12-28: units 4 to 7 landed together ([#3372](https://github.com/bajutsu-e2e/bajutsu/pull/3372)). The `lb` service (`Caddyfile.lb`) publishes 8765, the
   `caddy` profile still ends TLS, and both import one replica set (`replicas.caddy`). A hand check
   with two replicas passed every step under *Verification*.
 

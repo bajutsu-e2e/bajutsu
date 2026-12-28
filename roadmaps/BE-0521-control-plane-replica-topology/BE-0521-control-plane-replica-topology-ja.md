@@ -9,7 +9,7 @@
 | 提案者 | [@akira-matsuda](https://github.com/akira-matsuda) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0521") |
-| 実装 PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356), [#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366) |
+| 実装 PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356), [#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366), [#3372](https://github.com/bajutsu-e2e/bajutsu/pull/3372) |
 | トピック | Web UI のホスティング |
 | 関連 | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out-ja.md) |
 | 由来 | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out-ja.md) |
@@ -169,7 +169,7 @@ Redis がなくても、アップロードされた `console.log` は最後に�
 - 2026-12-27：単位 2 が入りました（[#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356)）。セッションを持たない結び付けは、起動時の設定が変わるまで再起動後も残ります。
   結び付けを復元できないレプリカは 503 を返します。
 - 2026-12-28：単位 3 が入りました（[#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366)）。
-- 2026-12-28：単位 4 から 7 がまとめて入りました。`lb` サービス（`Caddyfile.lb`）が 8765 を公開し、TLS は
+- 2026-12-28：単位 4 から 7 がまとめて入りました（[#3372](https://github.com/bajutsu-e2e/bajutsu/pull/3372)）。`lb` サービス（`Caddyfile.lb`）が 8765 を公開し、TLS は
   引き続き `caddy` プロファイルで終端します。両者はレプリカの一覧（`replicas.caddy`）を共有します。
   2レプリカの実機確認は、*検証* のすべての手順を通りました。
 
