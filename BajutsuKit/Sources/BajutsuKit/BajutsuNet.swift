@@ -52,8 +52,9 @@ public enum BajutsuNet {
 
     /// Serializes `startIfEnabled()`.
     ///
-    /// It and the features it starts check-then-set unsynchronized flags, so two overlapping calls
-    /// could exchange a swizzled method twice and restore it.
+    /// The features it starts check-then-set unsynchronized install flags, so two overlapping calls
+    /// could both pass a guard, exchange a swizzled method twice, and restore the original. The lock
+    /// does not cover reads of `collectorCandidates` and `collectorCredential` (#3345).
     internal static let startLock: NSLock = .init()
 
     /// The loopback as `URL.host` spells it, lowercased.
