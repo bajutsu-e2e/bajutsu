@@ -12,8 +12,10 @@ from .api_key import ApiKey
 from .audit_log import AuditLog
 from .base import Base
 from .collection_row import CollectionRow
+from .config_binding_row import ConfigBindingRow
 from .group_event import GroupEvent
 from .job_group import JobGroup
+from .job_id_counter import JobIdCounter
 from .job_record import JobRecord
 from .oidc_jti import OidcJti
 from .org import Org
@@ -33,8 +35,10 @@ __all__ = [
     "AuditLog",
     "Base",
     "CollectionRow",
+    "ConfigBindingRow",
     "GroupEvent",
     "JobGroup",
+    "JobIdCounter",
     "JobRecord",
     "OidcJti",
     "Org",

@@ -94,6 +94,7 @@ PATH_TOPIC_PREFIX_RULES: tuple[tuple[str, str], ...] = (
     ("bajutsu/record", "record"),
     ("BajutsuKit/", "platform"),
     ("IdentifierTool/", "platform"),
+    ("android-libraries/", "platform"),
     ("assets/", "serve-cli-features"),
     ("overrides/", "serve-cli-features"),
     ("deploy/", "hosting"),

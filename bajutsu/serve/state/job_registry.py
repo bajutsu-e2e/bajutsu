@@ -33,9 +33,9 @@ class JobRegistry:
     """The control-plane job registry (BE-0198): the in-flight ``jobs`` dict, the monotonic id
     sequence, and the concurrency-cap enforcement, carved out of `ServeState` so the atomic
     "count-then-insert under one lock" invariant is expressed by this type's boundary rather than by
-    prose on a docstring of the shared state. The registry is the sole owner of the id counter and of
-    its own lock; ``logbus`` — the live-log channel wired onto each registered job (BE-0015) — is its
-    only external dependency. The concurrency caps are configuration, not registry state, so
+    prose on a docstring of the shared state. The registry owns its lock, and
+    numbers jobs itself only when no store does (`draw_ids`). ``logbus`` is the live-log channel
+    wired onto each registered job (BE-0015). The concurrency caps are configuration, not registry state, so
     `submit` and `drain` receive them per call rather than holding them."""
 
     logbus: LogBus
@@ -46,6 +46,9 @@ class JobRegistry:
     # here while queued, since its caps apply at lease time; once leased, this read counts it. None
     # where no job runs off-process.
     leased_groups: Callable[[], dict[tuple[str, str | None], int]] | None = None
+    # Draws `count` consecutive ids from the store every replica shares and returns the first
+    # (BE-0521), or None where there is no store, which leaves the counter below in charge.
+    draw_ids: Callable[[int], int | None] | None = None
     jobs: dict[str, Job] = field(default_factory=dict)
     # Finished jobs kept resident, oldest evicted first (<= 0 keeps none beyond the one registering).
     finished_retention: int = DEFAULT_FINISHED_RETENTION
@@ -61,20 +64,6 @@ class JobRegistry:
     _turns: int = 0
     _seq: int = 0
     _lock: threading.Lock = field(default_factory=threading.Lock)
-
-    def seed_seq(self, floor: int) -> None:
-        """Fast-forward the id counter past *floor* (a persisted store's highest existing id).
-
-        A restart otherwise reissues ids from 1 while a DB-backed ``jobs`` table keeps every id the
-        previous process handed out, so the first dispatch after restart collides on a primary key
-        already taken.
-
-        Fixes a single control-plane process restarting, not two replicas racing this seed
-        concurrently — both would read the same floor and hand out the same next id. A DB-side
-        sequence/identity column or UUID ids would remove that case too.
-        """
-        with self._lock:
-            self._seq = max(self._seq, floor)
 
     def active_jobs(self) -> int:
         """How many spawned jobs are still running (not yet finished)."""
@@ -147,8 +136,9 @@ class JobRegistry:
     def register(self, job: Job) -> Job:
         # Probed where the dict grows, so a server fed only by `admit` still sees jobs finish.
         self._release_finished()
+        job_id = self._new_id(job)
         with self._lock:
-            return self._register(job)
+            return self._register(job, job_id)
 
     def submit(
         self,
@@ -175,8 +165,9 @@ class JobRegistry:
                 refused. The refusal withdraws the job and its entry, and carries in `admitted`
                 the other jobs the drain started, which the caller must still dispatch.
         """
+        job_id = self._new_id(job)
         with self._lock:
-            self._register(job)
+            self._register(job, job_id)
             job.status = "queued"
             self._pending.setdefault(job.org, deque()).append(job)
         admitted = self.drain(
@@ -308,10 +299,8 @@ class JobRegistry:
         A group's jobs are written to the store in one transaction under ids it must know first,
         and none may enter the registry before that write commits.
         """
-        with self._lock:
-            first = self._seq + 1
-            self._seq += count
-            return [str(i) for i in range(first, self._seq + 1)]
+        first = self._draw(count)
+        return [str(i) for i in range(first, first + count)]
 
     def admit(self, job: Job) -> Job:
         """Store *job* under the id `reserve_ids` gave it, with no cap check: a group job is capped
@@ -320,15 +309,28 @@ class JobRegistry:
         with self._lock:
             return self._store(job)
 
-    def _register(self, job: Job) -> Job:
-        """Assign the job its id + live-log bus and store it. Caller must hold ``self._lock``. The
-        caller builds a fresh `Job` (the dataclass is the single source of truth for its fields), so
-        adding a field never touches this layer. Single-use: registering a job that already has an id
+    def _draw(self, count: int) -> int:
+        """The first of *count* fresh consecutive ids. Called without ``self._lock``, since the
+        store's draw is a database write."""
+        if self.draw_ids is not None and (first := self.draw_ids(count)) is not None:
+            return first
+        with self._lock:
+            first = self._seq + 1
+            self._seq += count
+            return first
+
+    def _new_id(self, job: Job) -> str:
+        """An id for the unregistered *job*. Registering is single-use: a job that already has an id
         is a programming error (it would orphan the earlier ``jobs`` entry)."""
         if job.id:
             raise ValueError(f"job {job.id!r} is already registered")
-        self._seq += 1
-        job.id = str(self._seq)
+        return str(self._draw(1))
+
+    def _register(self, job: Job, job_id: str) -> Job:
+        """Give *job* its id and store it. Caller must hold ``self._lock``. The caller builds a
+        fresh `Job` (the dataclass is the single source of truth for its fields), so adding a field
+        never touches this layer."""
+        job.id = job_id
         return self._store(job)
 
     def _store(self, job: Job) -> Job:
@@ -348,7 +350,7 @@ class JobRegistry:
 
         Run at registration, the one place the dict grows, so no separate sweeper is needed. A job is
         finished once it ended on this process's `Job` or gave up its slot to a remote worker's end.
-        The dict keeps registration (id) order, so the earliest-registered finished jobs go first,
+        The dict keeps registration order, so the earliest-registered finished jobs go first,
         which is not always the earliest to finish. Caller must
         hold ``self._lock``.
         """
