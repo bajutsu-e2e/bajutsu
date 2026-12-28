@@ -7,6 +7,7 @@ from collections.abc import Iterator
 
 import cycle_settle_ondevice_cases as cases
 import pytest
+from android_api_levels import device_sdk, without_ungrantable_notifications
 
 from bajutsu.common.backend_cli import adb
 
@@ -30,7 +31,13 @@ def app(
     # The suite's autouse fixture pins a fresh clone with no resident server (BE-0245); the grid
     # comes from that server, so ask for it here.
     monkeypatch.setenv("BAJUTSU_ADB_RESIDENT", "1")
-    screen = cases.CycleScreen("adb", SERIAL, "showcase-compose", request.param)
+    screen = cases.CycleScreen(
+        "adb",
+        SERIAL,
+        "showcase-compose",
+        request.param,
+        adjust=lambda eff: without_ungrantable_notifications(eff, device_sdk(SERIAL)),
+    )
     try:
         yield screen
     finally:

@@ -9,10 +9,11 @@ to count the caret as large motion.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from bajutsu.common.config import load_config_file, resolve, resolve_preconditions
+from bajutsu.common.config import Effective, load_config_file, resolve, resolve_preconditions
 from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator.actions.handlers import scroll
 from bajutsu.common.orchestrator.waits import ActuationMark, WaitTrace, wait_render_settled
@@ -33,9 +34,18 @@ class RealClock:
 class Showcase:
     """The showcase app launched on one device, with the driver that reaches it."""
 
-    def __init__(self, actuator: str, udid: str, target: str) -> None:
-        self.eff = resolve(load_config_file(_CONFIG), target).rebased(
-            _CONFIG.parent.resolve(), confine=False
+    def __init__(
+        self,
+        actuator: str,
+        udid: str,
+        target: str,
+        *,
+        adjust: Callable[[Effective], Effective] = lambda eff: eff,
+    ) -> None:
+        self.eff = adjust(
+            resolve(load_config_file(_CONFIG), target).rebased(
+                _CONFIG.parent.resolve(), confine=False
+            )
         )
         self.env = environment_for(actuator, udid)
         self.driver: Any = self.env.start(

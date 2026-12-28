@@ -825,11 +825,11 @@ def test_fetch_can_narrow_to_one_trigger(tmp_path: Path) -> None:
 # its own `== 'all'` guard.
 _IOS_WORKFLOWS = ("ios-e2e.yml", "ios-e2e-signals.yml")
 _MEASURE_KEPT = {
-    "ios-e2e.yml": {"changes", "build", "run", "e2e"},
+    "ios-e2e.yml": {"changes", "build", "run", "e2e", "report-failures"},
     "ios-e2e-signals.yml": {"changes", "build", "actuation", "report-failures"},
 }
 _EXTEND_KEPT = {
-    "ios-e2e.yml": {"changes", "build", "conformance", "fault-injection", "e2e"},
+    "ios-e2e.yml": {"changes", "build", "conformance", "fault-injection", "e2e", "report-failures"},
     "ios-e2e-signals.yml": {"changes", "build", "golden", "network", "report-failures"},
 }
 

@@ -17,3 +17,4 @@ class PersistedProviderSettings:
 
     provider: str
     settings: dict[str, ProviderSettings] = field(default_factory=dict)
+    language: str = ""  # the AI output language (BE-0188); "" = the default

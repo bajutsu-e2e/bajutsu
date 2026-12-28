@@ -7,6 +7,7 @@ from collections.abc import Iterator
 
 import pytest
 import render_settle_ondevice_cases as cases
+from android_api_levels import device_sdk, without_ungrantable_notifications
 
 from bajutsu.common.backend_cli import adb
 
@@ -28,7 +29,12 @@ def app(monkeypatch: pytest.MonkeyPatch) -> Iterator[cases.Showcase]:
     # The suite's autouse fixture pins a fresh clone with no resident server (BE-0245); the grid
     # comes from that server, so ask for it here.
     monkeypatch.setenv("BAJUTSU_ADB_RESIDENT", "1")
-    showcase = cases.Showcase("adb", SERIAL, "showcase-compose")
+    showcase = cases.Showcase(
+        "adb",
+        SERIAL,
+        "showcase-compose",
+        adjust=lambda eff: without_ungrantable_notifications(eff, device_sdk(SERIAL)),
+    )
     try:
         yield showcase
     finally:

@@ -34,7 +34,7 @@ from urllib.parse import unquote_plus
 # already on the path) or loaded under its bare name by a test — add scripts/ so the sibling import
 # resolves either way.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_roadmap_index import tracking_issue_url
+from build_roadmap_index import META_BLOCK_RE, tracking_issue_url
 from roadmap_ids import PLACEHOLDER, is_placeholder_dir, iter_item_dirs, numbered_match
 
 ROADMAP = Path(__file__).resolve().parent.parent / "roadmaps"
@@ -108,7 +108,6 @@ DANGLING_BE_XXXX_RE = re.compile(r"\]\([^)]*BE-XXXX(?!-<)|BE-XXXX-(?!<)")
 
 TITLE_RE = re.compile(r"^# BE-\d{4} — .+$")
 PLACEHOLDER_TITLE_RE = re.compile(rf"^# {re.escape(PLACEHOLDER)} — .+$")
-META_BLOCK_RE = re.compile(r"<!-- BE-METADATA -->\n(.*?)\n<!-- /BE-METADATA -->", re.DOTALL)
 META_ROW_RE = re.compile(r"^\| (.+?) \| (.+?) \|\s*$", re.MULTILINE)
 STATUS_RE = re.compile(r"^\*\*(.+)\*\*$")
 

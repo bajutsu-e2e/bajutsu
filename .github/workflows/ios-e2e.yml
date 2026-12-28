@@ -47,7 +47,13 @@
 # The SwiftUI a11y product is the run / codegen subject; the UIKit twin shares the identifier
 # contract, so one toolkit suffices for the gate (bundled-runner is the exception — it deliberately
 # runs both toolkits to prove the runner is app-agnostic).
-# Runs on every relevant PR and on demand (the Actions tab / `gh workflow run ios-e2e.yml`).
+# Runs on every relevant PR, after a merge to `main`, and on demand (the Actions tab /
+# `gh workflow run ios-e2e.yml`).
+# The gate is tiered to spare hosted macOS slots (`changes.outputs.tier`). A PR that reaches the
+# iOS-specific surface runs every job (`full`), still narrowed for a scenario-only change. A PR
+# relevant only through shared code runs `build` and `run` (`core`). The merge to `main` then runs
+# every gate job but `run` (`post-merge`), where a failure opens an Issue. A merge queue entry is
+# always `full`.
 name: iOS E2E (Simulator)
 
 on:
@@ -82,13 +88,18 @@ on:
   # never reports on `merge_group` leaves the queue entry pending until it times out.
   # The `changes` job uses the merge group's SHAs so path-gating still applies here.
   merge_group:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
+# A post-merge run is never cancelled once started, and has its own group so a dispatch on `main`
+# cannot cancel it. GitHub still keeps only the newest pending run of a group, which loses nothing:
+# each post-merge run diffs from the last green one.
 concurrency:
-  group: ios-e2e-${{ github.ref }}${{ (inputs.lanes == 'measure' || inputs.lanes == 'extend') && format('-{0}', github.run_id) || '' }}
-  cancel-in-progress: true
+  group: ios-e2e-${{ github.event_name == 'push' && 'post-merge' || github.ref }}${{ (inputs.lanes == 'measure' || inputs.lanes == 'extend') && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 # Capture the XCUITest runner subprocess's stdout/stderr (folded together) on every on-device job.
 # Without it the runner's output goes to DEVNULL, so a startup timeout ("xcuitest runner did not come
@@ -279,6 +290,11 @@ jobs:
     name: detect relevant changes
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # A job-level `permissions:` replaces the workflow's, so `contents` is restated. `actions: read`
+    # lets the post-merge run find the last green one.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       relevant: ${{ steps.filter.outputs.relevant }}
       # BE-0322: `shared` is a shared-code change (fire the whole lane); `affected` is the JSON array
@@ -286,17 +302,34 @@ jobs:
       # `relevant` and (`shared` or the job is in `affected`); a dimension job runs on any `relevant`.
       shared: ${{ steps.filter.outputs.shared }}
       affected: ${{ steps.filter.outputs.affected }}
+      # `full`, `core` or `post-merge`: which gate jobs a relevant change runs.
+      tier: ${{ steps.filter.outputs.tier }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           # Full history so the script's merge-base (three-dot) diff can find the PR's fork point.
           fetch-depth: 0
           persist-credentials: false
+      # After a merge, diff from the last green post-merge run rather than the previous commit, so a
+      # run GitHub dropped while pending, or one that failed, stays covered. An empty answer (the
+      # first run, or an API error) runs every post-merge job.
+      - name: Find the last green post-merge run
+        id: green
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          query="branch=main&event=push&status=success&per_page=1"
+          sha="$(gh api "repos/$REPO/actions/workflows/ios-e2e.yml/runs?$query" \
+            --jq '.workflow_runs[0].head_sha // ""')" || sha=""
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Detect relevant paths
         id: filter
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || steps.green.outputs.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          E2E_EVENT: ${{ github.event_name }}
         run: python3 scripts/e2e_changes.py
 
   # Build once, fan out. Compile the two showcase apps (SwiftUI + UIKit) and the resident XCUITest
@@ -453,6 +486,7 @@ jobs:
     if: >-
       inputs.lanes != 'extend' &&
       needs.changes.outputs.relevant == 'true' &&
+      needs.changes.outputs.tier != 'post-merge' &&
       (needs.changes.outputs.shared == 'true' ||
       contains(fromJSON(needs.changes.outputs.affected), 'run'))
     runs-on: macos-latest
@@ -582,6 +616,7 @@ jobs:
       inputs.lanes != 'measure' &&
       inputs.lanes != 'extend' &&
       needs.changes.outputs.relevant == 'true' &&
+      needs.changes.outputs.tier != 'core' &&
       (needs.changes.outputs.shared == 'true' ||
       contains(fromJSON(needs.changes.outputs.affected), 'codegen'))
     runs-on: macos-latest
@@ -676,6 +711,7 @@ jobs:
       inputs.lanes != 'measure' &&
       inputs.lanes != 'extend' &&
       needs.changes.outputs.relevant == 'true' &&
+      needs.changes.outputs.tier != 'core' &&
       (needs.changes.outputs.shared == 'true' ||
       contains(fromJSON(needs.changes.outputs.affected), 'bundled-runner'))
     runs-on: macos-latest
@@ -740,7 +776,10 @@ jobs:
   conformance:
     name: conformance (xcuitest)
     needs: [changes, build]
-    if: inputs.lanes != 'measure' && needs.changes.outputs.relevant == 'true'
+    if: >-
+      inputs.lanes != 'measure' &&
+      needs.changes.outputs.relevant == 'true' &&
+      needs.changes.outputs.tier != 'core'
     runs-on: macos-latest
     # Cap the metered macOS job (10x billing): a hung Simulator/runner would otherwise run to the
     # 6h default. Two backends end-to-end is ~12min, so 60 catches a real hang with headroom.
@@ -883,7 +922,10 @@ jobs:
   fault-injection:
     name: fault-injection (xcuitest)
     needs: [changes, build]
-    if: inputs.lanes != 'measure' && needs.changes.outputs.relevant == 'true'
+    if: >-
+      inputs.lanes != 'measure' &&
+      needs.changes.outputs.relevant == 'true' &&
+      needs.changes.outputs.tier != 'core'
     runs-on: macos-latest
     # Two frozen cases spend the channel's own budgets (a read's 15s socket window, three of them before
     # a crash is declared) and the killed case polls out the 60s recovery window, so the cases total
@@ -1013,7 +1055,8 @@ jobs:
   # dependency, and a check that inspected only them would pass having run nothing. And a skip
   # passes only when it is legitimate (BE-0561): with `relevant` true, a gate job may be `skipped`
   # only when its own `if:` is false — a scenario-keyed job (`run`, `codegen`, `bundled-runner`)
-  # outside `affected` on a narrowed change, or a job a BE-0517 `lanes` dispatch leaves out. Every
+  # outside `affected` on a narrowed change, a job the change's `tier` leaves out, or a job a BE-0517
+  # `lanes` dispatch leaves out. Every
   # other skip reddens the gate, so a mistake in a job's `if:` cannot pass it having run nothing.
   # tests/test_e2e_gate_needs.py ties the table below to each job's own `if:`.
   e2e:
@@ -1053,9 +1096,10 @@ jobs:
           SHARED: ${{ needs.changes.outputs.shared }}
           AFFECTED: ${{ needs.changes.outputs.affected }}
           LANES: ${{ inputs.lanes }}
+          TIER: ${{ needs.changes.outputs.tier }}
         run: |
           echo "changes=$CHANGES build=$BUILD run=$RUN codegen=$CODEGEN bundled_runner=$BUNDLED_RUNNER conformance=$CONFORMANCE fault_injection=$FAULT_INJECTION"
-          echo "relevant=$RELEVANT shared=$SHARED affected=$AFFECTED lanes=$LANES"
+          echo "relevant=$RELEVANT shared=$SHARED affected=$AFFECTED lanes=$LANES tier=$TIER"
           # A cancelled job may be a superseded run, a timeout, or a hosted runner pool with no free
           # slot; the classifier names the last kind (BE-0579). It only explains: the verdict below
           # stays red whatever it prints, and a classifier failure must not change that. Each call
@@ -1084,23 +1128,52 @@ jobs:
             echo "E2E passed (no on-device change)"
             exit 0
           fi
-          # $1 job id, $2 `keyed` (narrowed by `affected`) or `bare`, $3 the `lanes` values that skip it.
+          # $1 job id, $2 `keyed` (narrowed by `affected`) or `bare`, $3 the `lanes` values that skip
+          # it, $4 the `tier` that skips it.
           must_run() {
             case " $3 " in *" ${LANES:-all} "*) return 1 ;; esac
+            if [ -n "$4" ] && [ "$4" = "${TIER:-}" ]; then return 1; fi
             if [ "$2" = bare ] || [ "$SHARED" = true ]; then return 0; fi
             case "${AFFECTED:-[]}" in *"\"$1\""*) return 0 ;; esac
             return 1
           }
           check() {
-            if must_run "$1" "$3" "$4" && [ "$2" != success ]; then
+            if must_run "$1" "$3" "$4" "$5" && [ "$2" != success ]; then
               echo "::error::$1 should have run but reported '$2'"
               exit 1
             fi
           }
-          check build "$BUILD" bare ""
-          check run "$RUN" keyed "extend"
-          check codegen "$CODEGEN" keyed "measure extend"
-          check bundled-runner "$BUNDLED_RUNNER" keyed "measure extend"
-          check conformance "$CONFORMANCE" bare "measure"
-          check fault-injection "$FAULT_INJECTION" bare "measure"
+          check build "$BUILD" bare "" ""
+          check run "$RUN" keyed "extend" post-merge
+          check codegen "$CODEGEN" keyed "measure extend" core
+          check bundled-runner "$BUNDLED_RUNNER" keyed "measure extend" core
+          check conformance "$CONFORMANCE" bare "measure" core
+          check fault-injection "$FAULT_INJECTION" bare "measure" core
           echo "E2E passed"
+
+  # A failure after a merge blocks nothing and sits on a commit nobody is watching, so it opens an
+  # Issue, the way the signal workflows report theirs. `run` is not in `needs:` because the post-merge
+  # tier skips it, and a skipped job would keep the Issue from closing; `e2e` carries its failure, and
+  # any skip that should not have happened.
+  report-failures:
+    name: report post-merge failures
+    needs: [changes, build, codegen, bundled-runner, conformance, fault-injection, e2e]
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: File or update the post-merge failure issue
+        env:
+          LANE: ios-post-merge
+          WORKFLOW_FILE: ios-e2e.yml
+          GREEN_EVENT: push
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_signal_issue.py

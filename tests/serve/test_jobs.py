@@ -772,18 +772,23 @@ def test_job_registry_assigns_monotonic_ids_and_the_log_bus() -> None:
     assert reg.jobs["1"] is first
 
 
-def test_job_registry_seed_seq_fast_forwards_past_a_persisted_floor() -> None:
-    # A restart otherwise reissues "1" while the DB-backed jobs table still holds it (duplicate
-    # primary key on the first post-restart dispatch) — seed_seq is how ServeState avoids that.
-    reg = srv_state.JobRegistry(logbus=InMemoryLogBus())
-    reg.seed_seq(5)
-    assert reg.register(srv.Job(cmd=["x"])).id == "6"
+def test_job_registry_takes_its_ids_from_the_shared_draw() -> None:
+    # Replicas share one counter in the store (BE-0521), so the registry never numbers on its own.
+    draws: list[int] = []
+
+    def draw(count: int) -> int:
+        draws.append(count)
+        return 40
+
+    reg = srv_state.JobRegistry(logbus=InMemoryLogBus(), draw_ids=draw)
+    assert reg.register(srv.Job(cmd=["x"])).id == "40"
+    assert reg.reserve_ids(2) == ["40", "41"]
+    assert draws == [1, 2]
 
 
-def test_job_registry_seed_seq_never_moves_the_counter_backwards() -> None:
-    reg = srv_state.JobRegistry(logbus=InMemoryLogBus())
-    reg.register(srv.Job(cmd=["x"]))  # seq is now 1
-    reg.seed_seq(0)
+def test_job_registry_counts_its_own_ids_when_there_is_no_store() -> None:
+    reg = srv_state.JobRegistry(logbus=InMemoryLogBus(), draw_ids=lambda _count: None)
+    assert reg.register(srv.Job(cmd=["x"])).id == "1"
     assert reg.register(srv.Job(cmd=["y"])).id == "2"
 
 

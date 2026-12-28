@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0591](BE-0591-ios-device-log-noise-scope-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0591%22) |
+| 実装 PR | [#3266](https://github.com/bajutsu-e2e/bajutsu/pull/3266) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics-ja.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md) |
 <!-- /BE-METADATA -->
@@ -106,11 +107,14 @@ NOT (subsystem == "com.apple.dt.xctest" AND category == "Default")
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 単位 1：Simulator のストリームのデフォルト predicate
-- [ ] 単位 2：明示した predicate はデフォルトを置き換える
+- [x] 単位 1：Simulator のストリームのデフォルト predicate
+- [x] 単位 2：明示した predicate はデフォルトを置き換える
 - [ ] 単位 3：計測とドキュメント
 
-ログ：まだありません。
+ログ：
+
+- 2026-12-21：単位 1 と 2 を、単位 3 のドキュメント部分とともに実装しました（[#3266](https://github.com/bajutsu-e2e/bajutsu/pull/3266)）。単位 3 の
+  計測には Simulator が必要なため、未完了のままです。
 
 ## 参考
 
