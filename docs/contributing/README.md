@@ -63,6 +63,7 @@ Rules for editing a skill are in [`.apm/AGENTS.md`](../../.apm/AGENTS.md). After
 | [Contributor license agreement](cla.md) | The `CLA` check: who signs, how, and how to fix a failing check. |
 | [Writing](writing.md) | The rules for inline comments, docstrings, and commit text. |
 | [Gate and CI](gate-and-ci.md) | The local gate `make check`, the coverage ratchet, and the GitHub Actions checks. |
+| [E2E lane selection](e2e-lane-selection.md) | Which changes run each end-to-end lane, and how to handle a signal Issue. |
 | [Pull requests](pull-requests.md) | Opening, following, and answering a pull request. |
 | [Releasing the Android libraries](releasing-android-libraries.md) | Publishing BajutsuAndroid and IdentifierTool to Maven Central, and the one-time setup. |
 | [Automatic approval setup](auto-approve-setup.md) | Setting up the approver App, the rules, and auto-merge in another repository. |

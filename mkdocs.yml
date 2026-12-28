@@ -196,6 +196,7 @@ nav:
       - 自動承認のマージキュー（日本語版）: contributing/auto-approve-merge-queue-ja.md
       - Automatic approval problems: contributing/auto-approve-problems.md
       - Gate and CI: contributing/gate-and-ci.md
+      - E2E lane selection: contributing/e2e-lane-selection.md
       - Git workflow: contributing/git-workflow.md
       - Pull requests: contributing/pull-requests.md
       - Releasing the Android libraries: contributing/releasing-android-libraries.md
