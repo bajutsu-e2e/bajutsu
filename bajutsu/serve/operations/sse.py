@@ -42,7 +42,7 @@ def job_log_events(
     live from the LogBus), then a terminal ``done`` carrying the job's final view — or None if the
     job is unknown or outside the caller's orgs (BE-0425). The buffered bus means a subscriber that attaches after the job finished still
     replays everything. The blocking iteration is the caller's to host (a thread per request)."""
-    job = state.jobs.get(job_id)
+    job = state.find_job(job_id)
     # Checked once, before the first frame: the caller's org is fixed for the request, and refusing
     # up front lets each backend answer an ordinary 404 instead of an error inside an open stream.
     if job is None or not may_read_org(state, job.org, actor, machine_org):
@@ -80,7 +80,7 @@ def job_sse(
     won't drop the connection during a quiet stretch) — or None if the job is unknown or outside the caller's orgs (BE-0015, BE-0425).
     A `notice` frame says when a queued job has no live worker, and again when that ends (BE-0449).
     A generator so the caller can ``close()`` it to stop the underlying stream on a disconnect."""
-    job = state.jobs.get(job_id)
+    job = state.find_job(job_id)
     if job is None or not may_read_org(state, job.org, actor, machine_org):
         return None
     return _job_sse_frames(state, job, job_id, keepalive)

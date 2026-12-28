@@ -32,9 +32,11 @@ from ._shared import _DEFAULT_ORG
 from .capture_session import CaptureSession
 from .config_binding import ConfigBinding
 from .job import Job
+from .job_from_row import job_from_row
 from .job_registry import JobRegistry
 from .provider_settings_manager import ProviderSettingsManager
 from .session_manager import SessionManager
+from .shared_bindings import SharedBindings, binding_record
 from .store_bundle import StoreBundle
 
 if TYPE_CHECKING:
@@ -57,6 +59,13 @@ _PINNED: ContextVar[tuple[ServeState, ConfigBinding] | None] = ContextVar(
 # members on one process — far past what a serve deployment fans out to — while still bounding a
 # process that never sees those sessions end.
 MAX_SESSION_BINDINGS = 2048
+
+# The list `capturing_rebind` collects into, and whether the current `rebind` is an org's remembered
+# configuration being inherited rather than a member's choice (BE-0521).
+_CAPTURE: ContextVar[tuple[ServeState, list[ConfigBinding]] | None] = ContextVar(
+    "capture_rebind", default=None
+)
+_INHERITING: ContextVar[bool] = ContextVar("inheriting_binding", default=False)
 
 # One job's handoff requests together: a few dozen prompts with full-screen screenshots, far past a
 # real recording session's needs (BE-0449 unit 8).
@@ -225,6 +234,9 @@ class ServeState:
     # materialization lives in `operations` and `operations` imports this module. None — the default,
     # and every deployment with no config memory — leaves `binding_for` answering with the fallback.
     restore_binding: Callable[[str, str], None] | None = None
+    # The bindings every replica shares (BE-0521), set on a hosted deployment alone. None keeps them
+    # in this process, which `binding` and `bindings` above then hold.
+    shared_bindings: SharedBindings | None = None
     capture: CaptureSession | None = None
     # Held by `start_capture` from its active-session check until the session is stored. Driver
     # bring-up takes seconds and serve is a ThreadingHTTPServer, so without it two concurrent starts
@@ -332,6 +344,7 @@ class ServeState:
             logbus=self.logbus,
             finished_ids=self._finished_job_ids,
             leased_groups=self._leased_group_counts,
+            draw_ids=self._draw_job_ids,
         )
 
     @property
@@ -341,6 +354,18 @@ class ServeState:
         read-only: register a job through `register` / `submit` so its id assignment and cap
         check run under the registry's lock — inserting here directly bypasses that enforcement."""
         return self.job_registry.jobs
+
+    def find_job(self, job_id: str) -> Job | None:
+        """The job *job_id* names: this process's own, else one read from its jobs-table row.
+
+        A load balancer hands any request to any replica (BE-0521), so a job another replica
+        registered is found through the row. A held job has no row yet, so only the replica that
+        holds it knows it.
+        """
+        if (job := self.jobs.get(job_id)) is not None or self.repository is None:
+            return job
+        row = self.repository.get_job(job_id)
+        return None if row is None else job_from_row(job_id, row)
 
     def org_of(self, actor: str | None) -> str:
         """The org of *actor*, read from their persisted user row (assigned at login). The single
@@ -427,6 +452,26 @@ class ServeState:
         finally:
             _PINNED.reset(token)
 
+    def fallback_binding(self) -> ConfigBinding:
+        """What a caller with no session reads: the launch configuration, or what a sessionless
+        bind replaced it with — on any replica, where bindings are shared (BE-0521)."""
+        if self.shared_bindings is not None:
+            found, bound = self.shared_bindings.read(None, "")
+            if found and bound is not None:
+                return bound
+        return self.binding
+
+    @contextmanager
+    def capturing_rebind(self) -> Generator[list[ConfigBinding]]:
+        """Collect what a binder would bind instead of binding it, for this request alone, so a
+        shared record is materialized through the binder that screens it (BE-0521)."""
+        captured: list[ConfigBinding] = []
+        token = _CAPTURE.set((self, captured))
+        try:
+            yield captured
+        finally:
+            _CAPTURE.reset(token)
+
     def rebind(self, session: str | None, org: str, binding: ConfigBinding) -> None:
         """Make *binding* what *session*, acting as *org*, is bound to (BE-0393 unit 2).
 
@@ -447,6 +492,16 @@ class ServeState:
         """
         # The origin is stamped here rather than passed in: this is where a value's slot is decided,
         # so a binder cannot label one thing and land it somewhere else (unit 7).
+        captured = _CAPTURE.get()
+        if captured is not None and captured[0] is self:
+            captured[1].append(binding)
+            return
+        if (shared := self.shared_bindings) is not None:
+            if binding_record(binding, org) is not None:
+                shared.write(session, org, binding, inherited=_INHERITING.get())
+                return
+            # Only this process can hold a local file's binding, so no row may outrank it.
+            shared.forget(session, org)
         if session is None:
             self.binding = replace(binding, origin="deployment")
             return
@@ -508,7 +563,12 @@ class ServeState:
         if pinned is not None and pinned[0] is self and pinned[1].org == org:
             return pinned[1]
         if session is None:
-            return self.binding
+            return self.fallback_binding()
+        shared = self.shared_bindings
+        if shared is not None:
+            found, bound = shared.read(session, org)
+            if found:
+                return bound or self.fallback_binding()
         key = (session, org)
         with self._bindings_lock:
             bound = self.bindings.get(key)
@@ -516,13 +576,14 @@ class ServeState:
                 return bound
             restore = self.restore_binding
             if restore is None or key in self._restore_tried:
-                return self.binding
+                return self.fallback_binding()
             self._restore_tried[key] = None
             while len(self._restore_tried) > MAX_SESSION_BINDINGS:
                 self._restore_tried.popitem(last=False)
         # Outside the lock: a restore fetches a Git subtree or a bundle's bytes, and holding the lock
         # across that would stall every concurrent read. Marked as tried before releasing it, so two
         # concurrent first requests fetch at most once between them.
+        inheriting = _INHERITING.set(True)
         try:
             restore(session, org)
         except Exception:  # noqa: BLE001  # a failed restore must never fail the request that triggered it
@@ -535,10 +596,19 @@ class ServeState:
                 org,
                 exc_info=True,
             )
+        finally:
+            _INHERITING.reset(inheriting)
+        if shared is not None:
+            found, bound = shared.read(session, org)
+            if found:
+                return bound or self.fallback_binding()
+            # Nothing to inherit: say so for every replica, or one seeing this session later would
+            # hand it whatever a colleague has bound since.
+            shared.write(session, org, None, inherited=True)
         with self._bindings_lock:
             restored = self.bindings.get(key)
             if restored is None:
-                return self.binding
+                return self.fallback_binding()
             # A restore binds through the ordinary binder, which stamps `session` on its way in, so
             # the slot is relabelled here — the one place that knows the value arrived by
             # inheritance rather than by the member's own choice. A bind the member makes *during*
@@ -640,6 +710,10 @@ class ServeState:
         repository = self.repository
         return {} if repository is None else repository.leased_group_counts()
 
+    def _draw_job_ids(self, count: int) -> int | None:
+        """The registry's id draw, read at call time as `repository` can be wired after init."""
+        return None if self.repository is None else self.repository.reserve_job_ids(count)
+
     def _finished_job_ids(self, job_ids: list[str]) -> set[str]:
         """Which of *job_ids* the system of record says are finished — the registry's cap-release
         probe (`JobRegistry._release_finished`).
@@ -670,7 +744,7 @@ class ServeState:
         directory and resolves its own workspace at spawn, which is that fallback's remaining use.
         """
         if job.cwd is None:
-            job.cwd = self.binding.cwd
+            job.cwd = self.fallback_binding().cwd
         return job
 
     def bind_upload(self, upload: Upload, session: str | None) -> None:

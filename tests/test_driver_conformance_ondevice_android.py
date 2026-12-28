@@ -34,14 +34,13 @@ workers would clobber each other's screen. The `android-e2e.yml` job passes `-n0
 
 from __future__ import annotations
 
-import dataclasses
 import os
-import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
 import ondevice_evidence
 import pytest
+from android_api_levels import API_33, device_sdk, without_ungrantable_notifications
 from driver_conformance import (
     ConformanceHarness,
     DriverConformanceContract,
@@ -72,7 +71,6 @@ if not _serial:
 SERIAL: str = adb.resolve_serial(_serial)
 
 # Android 13: `POST_NOTIFICATIONS` becomes a runtime permission, and the system photo picker ships.
-_API_33 = 33
 _CONFIG_PATH = Path("demos/showcase/showcase.config.yaml")
 _TARGET = "showcase-compose"  # the Compose a11y app: its testTag ids surface as adb resource-ids
 
@@ -132,15 +130,7 @@ def _eff() -> Effective:
     # appPath the CLI would — mirrors the iOS on-device module.
     eff = resolve(load_config(_CONFIG_PATH.read_text()), _TARGET)
     eff = eff.rebased(_CONFIG_PATH.resolve().parent, confine=False)
-    return _without_ungrantable_notifications(eff)
-
-
-def _device_sdk() -> int | None:
-    """The emulator's API level, or None when it cannot be read."""
-    try:
-        return int(adb.real_run(adb.get_prop_cmd(SERIAL, "ro.build.version.sdk")).strip())
-    except (subprocess.CalledProcessError, OSError, ValueError):
-        return None
+    return without_ungrantable_notifications(eff, device_sdk(SERIAL))
 
 
 # `select_photos` drives the system photo picker, whose API 33 floor `AdbDriver.CAPABILITIES`
@@ -159,8 +149,8 @@ def _api_32_known_divergences(request: pytest.FixtureRequest) -> None:
     name = request.node.name
     if name not in (_SKIP_BELOW_API_33, _XFAIL_BELOW_API_33):
         return
-    sdk = _device_sdk()
-    if sdk is None or sdk >= _API_33:
+    sdk = device_sdk(SERIAL)
+    if sdk is None or sdk >= API_33:
         return
     if name == _SKIP_BELOW_API_33:
         pytest.skip(f"the system photo picker needs API 33 or later, the emulator is API {sdk}")
@@ -170,24 +160,6 @@ def _api_32_known_divergences(request: pytest.FixtureRequest) -> None:
             # Strict so a fix is noticed: an XPASS fails instead of passing quietly.
             strict=True,
         )
-    )
-
-
-def _without_ungrantable_notifications(eff: Effective) -> Effective:
-    """Skip the notification grant on an emulator below API 33 (BE-0537).
-
-    `POST_NOTIFICATIONS` is a runtime permission only from API 33, so `pm grant` of it fails on
-    API 32 and the whole module errors at launch. Notifications are on by default there, so the
-    omitted grant leaves the contract's preconditions unchanged. The lane runs this module on
-    API 32 to reach the traversal writer's plain `getChild` branch.
-    """
-    sdk = _device_sdk()
-    if sdk is None or sdk >= _API_33:
-        return eff
-    cfg = require_android(eff)
-    kept = [p for p in cfg.grant_permissions if p != "android.permission.POST_NOTIFICATIONS"]
-    return dataclasses.replace(
-        eff, platform_config=dataclasses.replace(cfg, grant_permissions=kept)
     )
 
 
