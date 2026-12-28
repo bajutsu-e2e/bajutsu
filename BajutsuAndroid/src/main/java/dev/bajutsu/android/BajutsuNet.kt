@@ -45,14 +45,24 @@ object BajutsuNet {
     // `@Volatile` reference set with one assignment, so a request racing [configure] can never observe
     // a URL with a stale/absent token (two separate `@Volatile` fields could, and the tokenless report
     // would then be 401'd by the collector).
-    private data class CollectorConfig(val url: String, val token: String?)
+    private data class CollectorConfig(
+        val url: String,
+        val token: String?,
+    )
 
     @Volatile private var config: CollectorConfig? = null
 
     private const val TAG = "BajutsuNet"
 
+    private const val SWITCHING_PROTOCOLS = 101
+    private const val NO_CONTENT = 204
+    private const val NOT_MODIFIED = 304
+    private val BODILESS_STATUSES = setOf(SWITCHING_PROTOCOLS, NO_CONTENT, NOT_MODIFIED)
+
     // Bound each body copy so a large transfer is never buffered whole just to report it.
     private const val BODY_COPY_LIMIT = 64L * 1024
+
+    private val JSON = "application/json".toMediaType()
 
     // A dedicated client for the report POST, so the report is never itself intercepted (mirrors
     // iOS's separate reportSession). Built lazily the first time an exchange is reported.
@@ -64,7 +74,8 @@ object BajutsuNet {
     // The call timeout bounds how long a collector that stops answering holds back the reports queued
     // behind it.
     private val reportClient by lazy {
-        OkHttpClient.Builder()
+        OkHttpClient
+            .Builder()
             .dispatcher(Dispatcher().apply { maxRequests = 1 })
             .callTimeout(REPORT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
@@ -85,9 +96,17 @@ object BajutsuNet {
     }
 
     /** The interceptor the app adds to its `OkHttpClient.Builder`; inert until [configure] runs. */
-    fun interceptor(): Interceptor = Interceptor { chain ->
+    fun interceptor(): Interceptor =
+        Interceptor { chain ->
+            val cfg = config
+            if (cfg == null) chain.proceed(chain.request()) else exchange(chain, cfg)
+        }
+
+    private fun exchange(
+        chain: Interceptor.Chain,
+        cfg: CollectorConfig,
+    ): Response {
         val request = chain.request()
-        val cfg = config ?: return@Interceptor chain.proceed(request) // not observing
         val startedAt = System.currentTimeMillis()
         val response =
             try {
@@ -101,45 +120,53 @@ object BajutsuNet {
                     .onFailure { Log.w(TAG, "failed to report failed exchange to the collector", it) }
                 throw e
             }
-        observe(cfg, request, response, System.currentTimeMillis() - startedAt)
+        return observe(cfg, request, response, System.currentTimeMillis() - startedAt)
     }
 
     // Never reads the body itself: waiting here for bytes (as `peekBody` does) would withhold the
     // response from the app until a streaming or long-poll endpoint had sent enough of them.
-    private fun observe(cfg: CollectorConfig, request: Request, response: Response, durationMs: Long): Response {
+    private fun observe(
+        cfg: CollectorConfig,
+        request: Request,
+        response: Response,
+        durationMs: Long,
+    ): Response {
         // The request side is copied now, not when the response body ends: by then the app may have
         // released what its request body reads from, such as an upload's temp file.
         val payload =
             runCatching { basePayload(request, durationMs) }
                 .onFailure { Log.w(TAG, "failed to report exchange to the collector", it) }
-                .getOrNull() ?: return response
+                .getOrNull()
+                ?: return response
         val body = response.body
         if (body == null || !hasCopyableBody(request, response, body)) {
             report(cfg, payload, response, null)
             return response
         }
-        val copying = CopyingSource(body.source()) { copy ->
-            report(cfg, payload, response, copy.takeIf { it.size > 0 }?.let { text(body, it) })
-        }
-        return response.newBuilder()
+        val copying =
+            CopyingSource(body.source()) { copy ->
+                report(cfg, payload, response, copy.takeIf { it.size > 0 }?.let { decodedText(body, it) })
+            }
+        return response
+            .newBuilder()
             .body(copying.buffer().asResponseBody(body.contentType(), body.contentLength()))
             .build()
     }
 
     // False where the app may never read the body (so waiting for it would lose the exchange), or
     // where the stream has no end to wait for. A 101's body also belongs to the upgraded protocol.
-    private fun hasCopyableBody(request: Request, response: Response, body: ResponseBody): Boolean {
+    private fun hasCopyableBody(
+        request: Request,
+        response: Response,
+        body: ResponseBody,
+    ): Boolean {
         val type = body.contentType()
         val isEventStream = type?.type == "text" && type.subtype == "event-stream"
         return !isEventStream &&
             request.method != "HEAD" &&
-            response.code !in setOf(101, 204, 304) &&
+            response.code !in BODILESS_STATUSES &&
             body.contentLength() != 0L
     }
-
-    // Decoded by OkHttp, so the charset and BOM rules match what the app's own `string()` applies.
-    private fun text(body: ResponseBody, copy: Buffer): String? =
-        runCatching { copy.asResponseBody(body.contentType(), copy.size).string() }.getOrNull()
 
     /**
      * Passes the response body through to the app, keeping the first [BODY_COPY_LIMIT] bytes it reads.
@@ -147,12 +174,17 @@ object BajutsuNet {
      * [onDone] runs once, at whichever comes first: the end of the stream, a full copy, a read
      * failure, or `close()`.
      */
-    private class CopyingSource(delegate: Source, private val onDone: (Buffer) -> Unit) :
-        ForwardingSource(delegate) {
+    private class CopyingSource(
+        delegate: Source,
+        private val onDone: (Buffer) -> Unit,
+    ) : ForwardingSource(delegate) {
         private val copy = Buffer()
         private val done = AtomicBoolean(false)
 
-        override fun read(sink: Buffer, byteCount: Long): Long {
+        override fun read(
+            sink: Buffer,
+            byteCount: Long,
+        ): Long {
             val read =
                 try {
                     super.read(sink, byteCount)
@@ -179,7 +211,12 @@ object BajutsuNet {
 
     // Runs inside the app's own call or body read, so a failure here (a JSONException, say) must
     // never escape: it would fail a request whose network response was fine.
-    private fun report(cfg: CollectorConfig, payload: JSONObject, response: Response, responseBody: String?) {
+    private fun report(
+        cfg: CollectorConfig,
+        payload: JSONObject,
+        response: Response,
+        responseBody: String?,
+    ) {
         runCatching {
             payload
                 .put("status", response.code)
@@ -189,7 +226,11 @@ object BajutsuNet {
         }.onFailure { Log.w(TAG, "failed to report exchange to the collector", it) }
     }
 
-    private fun reportFailure(cfg: CollectorConfig, request: Request, durationMs: Long) {
+    private fun reportFailure(
+        cfg: CollectorConfig,
+        request: Request,
+        durationMs: Long,
+    ) {
         // No response reached the interceptor, so status/responseHeaders/responseBody are absent —
         // NetworkExchange accepts a null status, matching iOS's failed-exchange report.
         post(cfg, basePayload(request, durationMs))
@@ -198,7 +239,10 @@ object BajutsuNet {
     // The request-side payload common to a completed and a failed exchange. Field names / shape mirror
     // NetworkExchange (bajutsu/evidence/network.py); startedAt is omitted, as on iOS — the collector
     // timestamps arrival itself.
-    private fun basePayload(request: Request, durationMs: Long): JSONObject {
+    private fun basePayload(
+        request: Request,
+        durationMs: Long,
+    ): JSONObject {
         val payload =
             JSONObject()
                 .put("method", request.method)
@@ -210,35 +254,42 @@ object BajutsuNet {
         return payload
     }
 
-    private fun post(cfg: CollectorConfig, payload: JSONObject) {
-        val post = Request.Builder()
-            .url(cfg.url)
-            .post(payload.toString().toRequestBody(JSON))
-            .apply { cfg.token?.let { header("Authorization", "Bearer $it") } }
-            .build()
+    private fun post(
+        cfg: CollectorConfig,
+        payload: JSONObject,
+    ) {
+        val post =
+            Request
+                .Builder()
+                .url(cfg.url)
+                .post(payload.toString().toRequestBody(JSON))
+                .apply { cfg.token?.let { header("Authorization", "Bearer $it") } }
+                .build()
         // Fire-and-forget: a report must never block or fail the app's own request, but a failure here
         // must still leave a trace — otherwise a `request` assertion just fails with "exchange not
         // observed" and nothing points at the real cause. Both a transport failure (collector
         // unreachable, tunnel torn down mid-request) and a rejection by the collector (a 401 on a
         // missing/mismatched token, a 5xx) are logged.
-        reportClient.newCall(post).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                Log.w(TAG, "failed to POST exchange to the collector", e)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                if (!response.isSuccessful) {
-                    Log.w(TAG, "collector rejected the exchange report (HTTP ${response.code})")
+        reportClient.newCall(post).enqueue(
+            object : Callback {
+                override fun onFailure(
+                    call: Call,
+                    e: IOException,
+                ) {
+                    Log.w(TAG, "failed to POST exchange to the collector", e)
                 }
-                response.close()
-            }
-        })
-    }
 
-    private fun headersJson(headers: Headers): JSONObject {
-        val obj = JSONObject()
-        for (i in 0 until headers.size) obj.put(headers.name(i), headers.value(i))
-        return obj
+                override fun onResponse(
+                    call: Call,
+                    response: Response,
+                ) {
+                    if (!response.isSuccessful) {
+                        Log.w(TAG, "collector rejected the exchange report (HTTP ${response.code})")
+                    }
+                    response.close()
+                }
+            },
+        )
     }
 
     private fun requestBody(request: Request): String? {
@@ -254,6 +305,16 @@ object BajutsuNet {
             Buffer().also { body.writeTo(it) }.readUtf8().takeIf { it.isNotEmpty() }
         }.getOrNull()
     }
-
-    private val JSON = "application/json".toMediaType()
 }
+
+internal fun headersJson(headers: Headers): JSONObject {
+    val obj = JSONObject()
+    for (i in 0 until headers.size) obj.put(headers.name(i), headers.value(i))
+    return obj
+}
+
+// Decoded by OkHttp, so the charset and BOM rules match what the app's own `string()` applies.
+internal fun decodedText(
+    body: ResponseBody,
+    copy: Buffer,
+): String? = runCatching { copy.asResponseBody(body.contentType(), copy.size).string() }.getOrNull()

@@ -34,14 +34,20 @@ object BajutsuZOrder {
      */
     @JvmStatic
     @JvmOverloads
-    fun report(view: View, delegate: View.AccessibilityDelegate? = null) {
+    fun report(
+        view: View,
+        delegate: View.AccessibilityDelegate? = null,
+    ) {
         view.accessibilityDelegate = ZDelegate(delegate)
     }
 
-    private class ZDelegate(private val wrapped: View.AccessibilityDelegate?) :
-        View.AccessibilityDelegate() {
-
-        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+    private class ZDelegate(
+        private val wrapped: View.AccessibilityDelegate?,
+    ) : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(
+            host: View,
+            info: AccessibilityNodeInfo,
+        ) {
             wrapped?.onInitializeAccessibilityNodeInfo(host, info)
                 ?: super.onInitializeAccessibilityNodeInfo(host, info)
             // Additive: keep whatever the platform or the wrapped delegate already advertised, so

@@ -28,7 +28,12 @@ from bajutsu.common.orchestrator.actions.handlers.websocket import (
     is_secret_bearing,
     record_websocket_secret,
 )
-from bajutsu.common.orchestrator.evidence_rules import _collect_captures, _kind_of, _run_extract
+from bajutsu.common.orchestrator.evidence_rules import (
+    CssReads,
+    _collect_captures,
+    _kind_of,
+    _run_extract,
+)
 from bajutsu.common.orchestrator.step_exchanges import current_recorder
 from bajutsu.common.orchestrator.substitution import _interp_step, _resolve_system_alert
 from bajutsu.common.orchestrator.types import (
@@ -1709,6 +1714,8 @@ class _StepRunner:
             # there — the seed short-circuits `.get()` — so it is refined here, at that earlier read
             # site, before `_ScreenRead` reuses it (keeping `queried` False for it).
             read: Callable[[], list[base.Element]] | None = None
+            # The page reads the extract settle agreed on, so a `css` extract binds the settled value.
+            ext_css: CssReads = {}
             if outcome.ok and interp_step.extract:
                 if snapshot is None:
                     # A mutating step: the extract read must postdate this step's actuation by the
@@ -1726,11 +1733,16 @@ class _StepRunner:
                         interp_step.extract,
                         self.cfg.clock,
                         actuated_at=actuated_at,
+                        css_into=ext_css,
                     )
                 else:
                     # A seeded (non-mutating) step did not actuate, so it has no actuation to postdate.
                     snapshot = _settle_extract_read(
-                        active_driver, interp_step.extract, self.cfg.clock, initial=snapshot
+                        active_driver,
+                        interp_step.extract,
+                        self.cfg.clock,
+                        initial=snapshot,
+                        css_into=ext_css,
                     )
             screen = _ScreenRead(active_driver, seed=snapshot, read=read)
             try:
@@ -1781,7 +1793,7 @@ class _StepRunner:
 
             if outcome.ok and interp_step.extract:
                 ext_ok, ext_reason = _run_extract(
-                    screen.get(), interp_step.extract, self.state.bindings, active_driver
+                    screen.get(), interp_step.extract, self.state.bindings, ext_css
                 )
                 if not ext_ok:
                     outcome.ok, outcome.reason = False, ext_reason

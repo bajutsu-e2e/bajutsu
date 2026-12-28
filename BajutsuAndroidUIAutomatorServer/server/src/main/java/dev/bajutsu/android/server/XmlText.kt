@@ -7,6 +7,19 @@ package dev.bajutsu.android.server
  * Lives in the main source set so the JVM unit tests can reach it without a device.
  */
 object XmlText {
+    // Inclusive, as the 2.3.0 platform dumper's bytecode compares them; NUL is added to them.
+    private val illegalRanges =
+        arrayOf(
+            '\u0000'..'\u0008',
+            '\u000B'..'\u000C',
+            '\u000E'..'\u001F',
+            '\u007F'..'\u0084',
+            '\u0086'..'\u009F',
+            '\uFDD0'..'\uFDDF',
+            '\uFFFE'..'\uFFFF',
+        )
+
+    /** [value] as the hierarchy body carries it. */
     fun safe(value: CharSequence?): String {
         if (value == null) return ""
         val clean = StringBuilder(value.length)
@@ -29,13 +42,12 @@ object XmlText {
      * and the device's may be a raw node, and either dumper may have written it, so comparing under
      * one rule keeps the match independent of which characters each of them replaced.
      */
-    fun sameText(a: List<String>, b: List<String>): Boolean = a.map(::safe) == b.map(::safe)
+    fun sameText(
+        a: List<String>,
+        b: List<String>,
+    ): Boolean = a.map(::safe) == b.map(::safe)
 
-    // The inclusive ranges are the 2.3.0 platform dumper's, as its bytecode compares them. NUL, lone
-    // surrogates, U+FFFE and U+FFFF are beyond the dumper's filter but not legal XML 1.0 either, and a
-    // serializer that rejects one would cost the whole reply rather than one character.
-    private fun isIllegal(c: Char): Boolean = c.isSurrogate() || c.code.let {
-        it in 0..8 || it in 11..12 || it in 14..31 || it in 127..132 || it in 134..159 ||
-            it in 64976..64991 || it >= 0xFFFE
-    }
+    // Lone surrogates, U+FFFE and U+FFFF are beyond the dumper's filter but not legal XML 1.0 either,
+    // and a serializer that rejects one would cost the whole reply rather than one character.
+    private fun isIllegal(c: Char): Boolean = c.isSurrogate() || illegalRanges.any { c in it }
 }
