@@ -270,12 +270,11 @@ def test_extract_binds_the_settled_css_read_not_a_later_one() -> None:
     from bajutsu.common.scenario import Extract
 
     ext = {"n": Extract.model_validate({"sel": {"css": "#total"}, "prop": "label"})}
-    d = _driver(("#total", [el(None, "later", frame=(0, 0, 5, 5))]))
     settled = el(None, "settled", frame=(0, 0, 5, 5))
     bindings: dict[str, str] = {}
-    ok, _ = _run_extract([], ext, bindings, d, {"#total": [settled]})
+    ok, _ = _run_extract([], ext, bindings, {"#total": [settled]})
     assert ok and bindings == {"vars.n": "settled"}
-    ok, msg = _run_extract([], ext, {}, d, {"#total": base.SelectorError("invalid css selector")})
+    ok, msg = _run_extract([], ext, {}, {"#total": base.SelectorError("invalid css selector")})
     assert not ok and "invalid css" in msg
 
 
@@ -318,20 +317,6 @@ def test_the_extract_settle_hands_back_the_css_read_it_settled_on(
     (got,) = reads["#t"]
     # settled: the agreeing read; never settled: the latest read at the deadline
     assert got["label"] == (want or f"v{d.calls}")
-
-
-@pytest.mark.parametrize("settle_after", [3, 10**9])
-def test_the_extract_settle_reads_without_an_out_parameter(
-    monkeypatch: pytest.MonkeyPatch, settle_after: int
-) -> None:
-    from bajutsu.common.orchestrator.loop import _functions
-    from bajutsu.common.scenario import Extract
-
-    monkeypatch.setattr(_functions, "_timeout_floor", lambda: 1.0)
-    d = _CountingCss([el("anchor", "A", frame=(0.0, 0.0, 300.0, 800.0))])
-    d.settle_after = settle_after
-    ext = {"n": Extract.model_validate({"sel": {"css": "#t"}, "prop": "label"})}
-    assert _functions._settle_extract_read(d, ext, _TickClock())
 
 
 class _MovingCss(FakeDriver):

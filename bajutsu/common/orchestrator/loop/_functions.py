@@ -301,9 +301,9 @@ def _settle_extract_read(
     extracts: Mapping[str, Extract],
     clock: Clock,
     *,
+    css_into: CssReads,
     initial: list[base.Element] | None = None,
     actuated_at: float | None = None,
-    css_into: CssReads | None = None,
 ) -> list[base.Element]:
     """Read the post-step tree, polling until the properties `extract` reads stop changing.
 
@@ -355,8 +355,7 @@ def _settle_extract_read(
         # a pair that agrees because the value settled from one that agrees because both reads landed
         # before it republished. The docstring above says why the read mark cannot stand in for it.
         if settled and (barrier is None or clock.now() >= barrier):
-            if css_into is not None:
-                css_into.update(next_css)
+            css_into.update(next_css)
             return next_tree
         tree, css = next_tree, next_css
         if not settled:
@@ -369,8 +368,7 @@ def _settle_extract_read(
     _logger.debug(
         "extract settle: projection still changing at the wait deadline; using latest read"
     )
-    if css_into is not None:
-        css_into.update(css)
+    css_into.update(css)
     return tree
 
 

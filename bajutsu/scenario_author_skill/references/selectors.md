@@ -102,7 +102,15 @@ The determinism audit grades each selector by its strongest field ([`audit`](../
 | moderate | `label`, `labelMatches`, `traits`, `value`, `tag`, or `within` alone |
 | fragile | `index` in any selector, or any `css` |
 
-The audit counts every `css` selector and lists each as a `css-selector` finding. A `css` selector lowers the grade in steps and `expect`. Steps here include `setup`, `cleanup`, and `interrupts` recovery steps. An `interrupts` condition and a `web` or `app` block leave the grade unchanged.
+The audit counts every `css` selector and lists each as a `css-selector` finding. The finding and the grade differ, because the grading walk skips some positions.
+
+| The `css` selector sits in | Grade |
+|---|---|
+| A `tap`, `doubleTap`, `longPress`, `type`, `swipe`, `pinch`, `rotate`, `drag`, or `scroll` target | fragile |
+| A `wait`, an `extract`, a `forEach`, an `if` or `while` condition, or an assertion | fragile |
+| A `clear` target, a `visual` element or mask, an `interrupts` condition, or a `web` or `app` block | unchanged |
+
+The graded rows apply in every phase of a scenario and in `expect`.
 
 Prefer `id`. Use `label` to disambiguate and `within` to scope. Use `tag` to narrow an element or to reach one that has no id. Use `index` or `css` when nothing else works. The report lists each `tag` selector as a `tag-selector` finding, so a team can count them.
 
