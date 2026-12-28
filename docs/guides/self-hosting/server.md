@@ -74,7 +74,7 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
    docker compose up -d
    ```
 
-   Expected result: `postgres`, `minio`, `minio-init`, and `migrate` run to completion or health. Then `lb` listens on `${BIND_ADDR}:8765`.
+   Expected result: `redis` and `postgres` turn healthy. `minio-init` and `migrate` run to completion. Then `lb` listens on `${BIND_ADDR}:8765`.
 
    The first start builds the images, so it takes longer than later starts. [`object-store.Dockerfile`](../../../deploy/self-host/object-store.Dockerfile) compiles MinIO and its `mc` client from pinned upstream source. The upstream project publishes no further security fixes for them.
 
@@ -88,7 +88,7 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
    GIT_COMMIT=$(git rev-parse HEAD) docker compose build bajutsu
    ```
 
-Keep `BIND_ADDR` on loopback or a tailnet address. MinIO must never be public. The server image installs the `server`, `worker`, and `db` extras. It also installs `oauth` and `redis`. In your own image, add `gcs` for a `gs://` store and `githubapp` for GitHub App credentials.
+Keep `BIND_ADDR` on loopback or a tailnet address. MinIO must never be public. The server image installs `.[server,worker,db,oauth,redis]` ([`Dockerfile`](../../../deploy/self-host/Dockerfile)). In your own image, add `gcs` for a `gs://` store and `githubapp` for GitHub App credentials.
 
 ## Sign in with GitHub
 
