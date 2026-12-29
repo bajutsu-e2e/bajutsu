@@ -132,7 +132,7 @@ The endpoints live in [`worker_uploads.py`](../../../bajutsu/serve/operations/wo
 
 1. Before it posts the result, the worker asks `POST /api/worker/artifact-urls` for presigned URLs. It then uploads the run tree. An error here ends the job.
 2. The server holds the store credentials and fixes the key prefix per org. The server checks each worker-supplied file path, so a worker cannot write outside its job's prefix.
-3. The server may set `--evidence-store` (or `BAJUTSU_EVIDENCE_STORE`). Then the worker uploads a copy after the verdict. It gets the URLs from `POST /api/runs/{id}/upload-urls` while it holds the job's lease. The job's own prefix selects the path. That copy is best-effort. An error in it goes to the log. It never changes the result.
+3. The server may set `--evidence-store` (or `BAJUTSU_EVIDENCE_STORE`). Then the worker uploads a copy after the verdict. It gets the URLs from `POST /api/runs/{id}/upload-urls` while it holds the job's lease. The per-run prefix selects the cloud lifecycle policy. The server takes it from the job, not from the worker. That copy is best-effort. An error in it goes to the log. It never changes the result.
 
 The worker does not follow a redirect that the object store sends for an upload. The error names the redirect target. Check first that `BAJUTSU_S3_ENDPOINT` and `BAJUTSU_S3_REGION` on the [server](server.md#bring-it-up) match the bucket.
 
