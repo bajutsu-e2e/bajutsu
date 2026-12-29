@@ -59,10 +59,10 @@ _CONFIG_PATH = Path("demos/showcase/showcase.config.yaml")
 _TARGET = "showcase-swiftui"
 _CONFORMANCE_ENV = {"SHOWCASE_UITEST": "1", "SHOWCASE_CONFORMANCE": ""}
 
-#: How long to keep sampling after the driver returns. Long enough for several frames at the
-#: ~170ms/frame `simctl` cadence measured on an M-series host, and for the deceleration a regression
+#: The minimum sampling tail after the driver returns: long enough for the deceleration a regression
 #: would leak (a `UIScrollView` fling runs well under a second), without paying for the ~900ms the
-#: scroll indicator takes to fade — which the crop below ignores anyway.
+#: scroll indicator takes to fade — which the crop below ignores anyway. It does not bound the frame
+#: count; `_FRAMES_DEADLINE_S` does.
 _TAIL_S = 1.5
 
 #: The trailing edge strip to ignore: the scroll indicator lives there and keeps animating after the
@@ -88,6 +88,10 @@ _MOVED_TOLERANCE = 0.001
 #: The check is worthless if the sampler never ran or the gesture never moved anything, so both are
 #: asserted rather than assumed — an on-device fixture that passes vacuously proves nothing.
 _MIN_POST_RETURN_FRAMES = 3
+
+#: The longest to wait for those frames, measured from the driver's return. A loaded runner has taken
+#: over 0.5s per grab, so ``_TAIL_S`` alone does not guarantee them.
+_FRAMES_DEADLINE_S = 15.0
 
 
 def _effective() -> Effective:
@@ -134,6 +138,18 @@ class _Sampler(threading.Thread):
             raise AssertionError(
                 "the framebuffer sampler died mid-run, so its frames prove nothing"
             ) from self.error
+
+
+def _sample_tail(sampler: _Sampler, t_return: float) -> None:
+    """Keep sampling for ``_TAIL_S``, and past it until enough post-return frames have landed."""
+    time.sleep(_TAIL_S)
+    deadline = t_return + _FRAMES_DEADLINE_S
+    while (
+        sum(t >= t_return for t, _ in sampler.frames) < _MIN_POST_RETURN_FRAMES
+        and sampler.is_alive()
+        and time.monotonic() < deadline
+    ):
+        time.sleep(0.05)
 
 
 def _moved_fraction(a_path: Path, b_path: Path) -> float:
@@ -207,7 +223,7 @@ def test_scroll_leaves_the_content_at_rest_by_the_time_it_returns(
         t_call = time.monotonic()
         driver.scroll(frm, dest)
         t_return = time.monotonic()
-        time.sleep(_TAIL_S)
+        _sample_tail(sampler, t_return)
     finally:
         sampler.stop()
 
