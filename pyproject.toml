@@ -96,6 +96,8 @@ githubapp = ["cryptography>=50.0.0"]
 s3 = ["boto3>=1.34"]
 gcs = ["google-cloud-storage>=2.10"]
 cloud = ["bajutsu[s3,gcs]"]
+# The client for the live log the control plane's replicas share through Redis (BE-0521).
+redis = ["redis>=5"]
 # The AWS Device Farm batch submitter (BE-0235): boto3 drives Device Farm's control plane to upload
 # the payload, schedule the run, and download artifacts. This is CI-side glue outside the
 # deterministic core — `scripts/devicefarm_submit.py`, never reached by `run`/CI. boto3 is imported
@@ -125,10 +127,10 @@ dev = [
     # server (boto3), worker (empty since BE-0106),
     # db (psycopg), oauth (Authlib), mcp, visual (Pillow), schema (jsonschema),
     # cloud (boto3 + google-cloud-storage for BE-0110), githubapp (cryptography for the BE-0224
-    # App JWT), and web (playwright, so the gate checks the Playwright driver against the real types
+    # App JWT), redis (the typed client behind the live worker log's seam, BE-0449), and web (playwright, so the gate checks the Playwright driver against the real types
     # instead of a loose `ignore_missing_imports`). Keeping `ai` here means `make check`
     # still imports and tests the AI paths; the AI-free guarantee is scoped to the *base* install.
-    "bajutsu[ai,android,web,websocket,bedrock,server,worker,db,oauth,mcp,visual,schema,cloud,githubapp]",
+    "bajutsu[ai,android,web,websocket,bedrock,server,worker,db,oauth,mcp,visual,schema,cloud,githubapp,redis]",
     # Test/lint tooling — not part of any runtime extra, so declared directly here.
     "httpx>=0.27",  # FastAPI TestClient + real-uvicorn checks
     "import-linter>=2.0",  # BE-0112: static core/contract/periphery layer-boundary contract
@@ -137,9 +139,6 @@ dev = [
     # imports it.
     "libcst>=1.4",
     "mypy>=1.10",
-    # BE-0449: the typed client behind the live worker log's Redis seam, so the gate checks the lazy
-    # `import redis` against real types instead of resolving it loosely.
-    "redis>=5",
     "pytest>=8",
     "pytest-cov>=5",
     "pytest-xdist>=3",

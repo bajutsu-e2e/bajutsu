@@ -14,5 +14,8 @@ scrape_configs:
     authorization:
       type: Bearer
       credentials_file: /etc/prometheus/serve-token
-    static_configs:
-      - targets: ["bajutsu:8765"]
+    # One target per app replica, each resolved from the service name (BE-0521).
+    dns_sd_configs:
+      - names: ["bajutsu"]
+        type: A
+        port: 8765

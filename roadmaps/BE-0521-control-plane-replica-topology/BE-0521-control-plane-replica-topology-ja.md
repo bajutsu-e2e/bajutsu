@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0521](BE-0521-control-plane-replica-topology-ja.md) |
 | 提案者 | [@akira-matsuda](https://github.com/akira-matsuda) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0521") |
-| 実装 PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356), [#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366) |
+| 実装 PR | [#3347](https://github.com/bajutsu-e2e/bajutsu/pull/3347), [#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356), [#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366), [#3372](https://github.com/bajutsu-e2e/bajutsu/pull/3372) |
 | トピック | Web UI のホスティング |
 | 関連 | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out-ja.md) |
 | 由来 | [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out-ja.md) |
@@ -109,8 +109,8 @@ Redis のサービスがありません。
 **5. ロードバランサの方針。** レプリカの前段には Caddy か HAProxy を置き、ラウンドロビンではなく
 **最小接続数**を使います。イベントストリームは長く開いたままです。ラウンドロビンでは、開いたストリームを
 多く抱えたレプリカへ負荷が偏ります。現在のスタックの `Caddyfile` は、1つの `bajutsu:8765` へ転送しています。
-レプリカ構成では、この `Caddyfile` に転送先としてレプリカの一覧を書きます。Caddy がロードバランサになり、
-Transport Layer Security（TLS）もそこで終端します。
+レプリカ構成では、Caddy がその代わりにレプリカ全体へ振り分けます。Caddy がロードバランサになり、
+公開ホスト名の Transport Layer Security（TLS）もそこで終端します。
 
 **6. レプリカをまたぐ実行中のログ。** compose スタックに Redis のサービスを足します。
 制御プレーンのイメージには `redis` パッケージも入れます。`deploy/self-host/Dockerfile` が入れるのは現在
@@ -122,7 +122,7 @@ Transport Layer Security（TLS）もそこで終端します。
 現在のアプリサービスは、ポート 8765 をマシンへ直接公開しています。レプリカ構成では、ロードバランサが代わりに
 ポート 8765 を公開し、各レプリカは自分のポートをロードバランサにだけ公開します。推奨のテールネット限定の前段
 `tailscale serve --bg 8765` は、コマンドを変えずにロードバランサへ届きます。Postgres と MinIO は共有のまま
-変えません。ジョブのゲージはレプリカごとの値なので、Prometheus は各レプリカから収集します。運用者の手順は、`deploy/self-host/README.md` とセルフホストのガイドに書きます。
+変えません。Prometheus は各レプリカから収集します。ジョブのゲージはデータベース由来なので、ダッシュボードはその最大値を取ります。運用者の手順は、`deploy/self-host/README.md` とセルフホストのガイドに書きます。
 
 **検証。** 単位 1 から 3 は `bajutsu/serve/` を変更します。ゲートのテストは、1つのデータベースを共有する
 2つのサーバー状態でこれらを検証します。単位 4 から 7 はデプロイと運用の作業です。`make check` のゲートは
@@ -157,10 +157,10 @@ Redis がなくても、アップロードされた `console.log` は最後に�
 - [x] ジョブ ID とジョブの参照をレプリカ間で共有
 - [x] 設定の結び付けとプロバイダ設定をデータベースから読む
 - [x] 上限待ちのジョブと同時実行の上限をリース時点で適用
-- [ ] ステートレスなレプリカの実機確認（任意のレプリカが任意の要求を処理する）
-- [ ] ロードバランサの方針（最小接続数、TLS はロードバランサで終端）
-- [ ] レプリカをまたぐ実行中のログ（スタックに Redis、`BAJUTSU_REDIS_URL` を設定）
-- [ ] ロードバランサ配下で N 個のアプリレプリカを動かす compose 配線と、その文書化
+- [x] ステートレスなレプリカの実機確認（任意のレプリカが任意の要求を処理する）
+- [x] ロードバランサの方針（最小接続数、TLS はロードバランサで終端）
+- [x] レプリカをまたぐ実行中のログ（スタックに Redis、`BAJUTSU_REDIS_URL` を設定）
+- [x] ロードバランサ配下で N 個のアプリレプリカを動かす compose 配線と、その文書化
 
 ログ：
 
@@ -169,6 +169,9 @@ Redis がなくても、アップロードされた `console.log` は最後に�
 - 2026-12-27：単位 2 が入りました（[#3356](https://github.com/bajutsu-e2e/bajutsu/pull/3356)）。セッションを持たない結び付けは、起動時の設定が変わるまで再起動後も残ります。
   結び付けを復元できないレプリカは 503 を返します。
 - 2026-12-28：単位 3 が入りました（[#3366](https://github.com/bajutsu-e2e/bajutsu/pull/3366)）。
+- 2026-12-28：単位 4 から 7 がまとめて入りました（[#3372](https://github.com/bajutsu-e2e/bajutsu/pull/3372)）。`lb` サービス（`Caddyfile.lb`）が 8765 を公開し、TLS は
+  引き続き `caddy` プロファイルで終端します。両者はレプリカの一覧（`replicas.caddy`）を共有します。
+  2レプリカの実機確認は、*検証* のすべての手順を通りました。
 
 ## 参考
 

@@ -19,10 +19,10 @@ The step-by-step guide covers the macOS worker, OAuth setup, and exposure. It is
 cd deploy/self-host           # the compose file and .env live here
 cp .env.example .env          # then edit: tokens, passwords, OAuth, bucket
 mkdir -p config               # put your bajutsu.config.yaml (the app list) here
-docker compose up -d          # postgres, minio, minio-init (one-shot), migrate (one-shot), bajutsu
+docker compose up -d          # redis, postgres, minio, minio-init, migrate, bajutsu, lb
 ```
 
-The control plane is then on `:8765`. Front it in one of two ways:
+The load balancer (`lb`) is then on `:8765`. Front it in one of two ways:
 
 - `tailscale serve --bg 8765` (tailnet-only, recommended)
 - Caddy for a public hostname: `docker compose --profile caddy up -d` (set `BAJUTSU_PUBLIC_HOST`)
@@ -34,6 +34,12 @@ network access those builds need, and
 [Bring it up](../../docs/guides/self-hosting/server.md#bring-it-up) covers what the source build means
 for the stack. To update a running stack, follow
 [Upgrade](../../docs/guides/self-hosting/operations.md#upgrade).
+
+### Replicas
+
+Set `BAJUTSU_REPLICAS=2` (or more) in `.env` and run `docker compose up -d`. Caddy balances across the
+replicas by least connections ([`replicas.caddy`](replicas.caddy)). Redis shares the live log between
+them, and Postgres and MinIO stay single. Each replica publishes no port of its own.
 
 ### Metrics (optional)
 
@@ -47,7 +53,7 @@ docker compose --profile metrics up -d   # adds prometheus + grafana
 
 Grafana then lands on `:3000` (log in as `admin` / `GRAFANA_ADMIN_PASSWORD`), with the Prometheus
 datasource and a starter **Bajutsu serve** dashboard already provisioned. Prometheus scrapes `/metrics`
-using `BAJUTSU_SERVE_TOKEN`, so the endpoint is never an unauthenticated public surface.
+on each replica using `BAJUTSU_SERVE_TOKEN`, so the endpoint is never an unauthenticated public surface.
 
 ### macOS worker
 

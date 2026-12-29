@@ -41,7 +41,7 @@
       },
       "targets": [
         {
-          "expr": "bajutsu_queue_depth",
+          "expr": "max by (org) (bajutsu_queue_depth)",
           "legendFormat": "{{org}}",
           "refId": "A"
         }
@@ -69,12 +69,12 @@
       },
       "targets": [
         {
-          "expr": "bajutsu_leased_jobs",
+          "expr": "max by (org) (bajutsu_leased_jobs)",
           "legendFormat": "leased {{org}}",
           "refId": "A"
         },
         {
-          "expr": "bajutsu_in_flight_jobs",
+          "expr": "max by (org) (bajutsu_in_flight_jobs)",
           "legendFormat": "local {{org}}",
           "refId": "B"
         }
@@ -102,7 +102,7 @@
       },
       "targets": [
         {
-          "expr": "bajutsu_worker_heartbeat_age_seconds",
+          "expr": "max by (worker) (bajutsu_worker_heartbeat_age_seconds)",
           "legendFormat": "{{worker}}",
           "refId": "A"
         }
@@ -130,7 +130,7 @@
       },
       "targets": [
         {
-          "expr": "bajutsu_oldest_in_flight_seconds",
+          "expr": "max (bajutsu_oldest_in_flight_seconds)",
           "legendFormat": "oldest",
           "refId": "A"
         }
@@ -158,7 +158,7 @@
       },
       "targets": [
         {
-          "expr": "bajutsu_max_concurrent",
+          "expr": "max (bajutsu_max_concurrent)",
           "refId": "A"
         }
       ]
