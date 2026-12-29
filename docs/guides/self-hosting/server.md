@@ -104,7 +104,7 @@ Keep `BIND_ADDR` on loopback or a tailnet address. MinIO must never be public. T
 
 3. Restart the server and sign in. Check the startup log for `server.startup_warning` events.
 
-With OAuth on, the shared token does not sign a human in. It authorizes worker routes alone, and `/api/worker/*` refuses every signed-in user ([`gate.py`](../../../bajutsu/serve/gate.py)).
+With OAuth on, the shared token does not sign a human in. It authorizes worker routes alone, and the worker routes refuse every signed-in user ([`gate.py`](../../../bajutsu/serve/gate.py)).
 The server turns away a login that matches no org's membership ([`oauth_callback`](../../../bajutsu/serve/authz.py)).
 An admin Team login is the exception. An admin Team member can always sign in, so an admin can repair a broken membership list. List a GitHub organization you control, and no other. Anyone who can create a Team there with a matching slug can sign in as admin.
 

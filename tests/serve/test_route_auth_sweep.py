@@ -171,7 +171,9 @@ def test_app_registers_no_ungated_route_outside_the_registry(app_client: TestCli
 # --- signed-in sessions on the worker routes ---------------------------------------------------
 
 _WORKER_CASES = [
-    (method, template) for method, template in _CASES if template.startswith("/api/worker/")
+    (method, template)
+    for method, template in _CASES
+    if template.startswith("/api/worker/") or template.endswith("/upload-urls")
 ]
 _SESSION_KINDS = ("viewer", "editor", "admin", "machine")
 _FORBIDDEN = (403, {"error": "forbidden"})
@@ -282,6 +284,17 @@ def test_worker_route_admits_the_shared_token(
 def test_the_worker_sweep_covers_the_worker_routes() -> None:
     assert ("POST", "/api/worker/lease") in _WORKER_CASES
     assert ("POST", "/api/worker/result") in _WORKER_CASES
+    assert ("POST", "/api/runs/{run_id}/upload-urls") in _WORKER_CASES
+
+
+@pytest.mark.parametrize("suffix", ["%3F", "%23"])
+def test_app_judges_the_path_the_router_matches(
+    oauth_app: tuple[TestClient, dict[str, str]], suffix: str
+) -> None:
+    # The run id decodes to one holding `?` or `#`; the gate must still see the upload route.
+    client, sessions = oauth_app
+    resp = client.post(f"/api/runs/x{suffix}/upload-urls", headers=_headers(sessions["viewer"]))
+    assert (resp.status_code, _payload(resp.content)) == _FORBIDDEN
 
 
 # --- a session that ends while its request is in flight ----------------------------------------

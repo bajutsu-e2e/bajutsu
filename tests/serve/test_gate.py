@@ -163,6 +163,8 @@ def test_a_session_is_refused_a_worker_route_once_oauth_is_configured() -> None:
     signed_in: tuple[gate.AuthMethod, ...] = ("session", "machine", "api-key")
     for method in signed_in:
         assert gate.forbidden_without_token(auth, gate.Caller(method), "/api/worker/lease") is True
+        upload = "/api/runs/20260101-000000/upload-urls"
+        assert gate.forbidden_without_token(auth, gate.Caller(method), upload) is True
         assert gate.forbidden_without_token(auth, gate.Caller(method), "/api/runs") is False
     token_holders: tuple[gate.AuthMethod, ...] = ("bearer", "open")
     for method in token_holders:

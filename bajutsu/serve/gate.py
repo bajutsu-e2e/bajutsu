@@ -257,7 +257,7 @@ def forbidden_without_token(auth: SessionManager, caller: Caller, path: str) -> 
     return (
         auth.oauth is not None
         and caller.method not in ("bearer", "open")
-        and path.startswith(_WORKER_PREFIX)
+        and _is_worker_route(path)
     )
 
 

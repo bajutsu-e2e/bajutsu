@@ -1,21 +1,26 @@
 """Tests for the presigned evidence-upload endpoint (BE-0110 serve path).
 
 `generate_upload_urls` is the control-plane operation behind ``POST /api/runs/<run_id>/upload-urls``:
-the server holds the evidence store's credentials and hands a worker one presigned PUT URL per file,
-so the worker uploads a run's evidence over plain HTTP with no cloud credentials of its own. The
-server owns the bucket/base-prefix and re-validates every client-supplied segment (run id, the
-optional per-run prefix, each file path) so a worker can't escape the run's key namespace.
+the server holds the evidence store's credentials and hands the worker holding a job's lease one
+presigned PUT URL per file, so the worker uploads a run's evidence over plain HTTP with no cloud
+credentials of its own. The server owns the bucket, base prefix and the job's per-run prefix, and
+validates the run id and each file path so a worker can't escape the run's key namespace.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from _shared import FakeObjectStore, _post, _serve, project
+from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
 
 from bajutsu import serve as srv
 from bajutsu.common.run_meta.object_store import EvidenceTarget
 from bajutsu.serve import operations as ops
+from bajutsu.serve.server.db import RunRecord, SqlRepository
+from bajutsu.serve.server.models import Base
 from bajutsu.serve.state import ServeState
 
 
@@ -27,27 +32,54 @@ class _FakeStore(FakeObjectStore):
         return f"https://signed.example/{key}?ct={content_type}"
 
 
-def _state(tmp_path: Path, *, evidence: EvidenceTarget | None) -> ServeState:
-    state = ServeState(runs_dir=tmp_path / "runs")
+_RUN_ID = "20260702-143000"
+
+
+def _repo() -> SqlRepository:
+    engine = create_engine(
+        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
+    Base.metadata.create_all(engine)
+    repo = SqlRepository(engine)
+    repo.ensure_org("acme", slug="acme", name="acme")
+    repo.ensure_org("other", slug="other", name="other")
+    return repo
+
+
+def _state(
+    tmp_path: Path,
+    *,
+    evidence: EvidenceTarget | None,
+    evidence_prefix: str = "",
+) -> ServeState:
+    """A control plane where worker ``w1`` holds the lease on job ``j1`` of org ``acme``."""
+    repo = _repo()
+    repo.enqueue_job("j1", org_id="acme", spec={"evidence_prefix": evidence_prefix})
+    assert repo.lease_job("w1") is not None
+    state = ServeState(runs_dir=tmp_path / "runs", cwd=tmp_path, repository=repo)
     state.evidence = evidence
     return state
 
 
+def _target() -> EvidenceTarget:
+    return EvidenceTarget(store=_FakeStore(), base_prefix="evidence/")
+
+
+def _body(*files: object, **extra: object) -> dict[str, object]:
+    return {"job_id": "j1", "worker_id": "w1", "files": list(files), **extra}
+
+
 def test_no_evidence_store_configured_returns_no_urls(tmp_path: Path) -> None:
     state = _state(tmp_path, evidence=None)
-    payload, status = ops.generate_upload_urls(
-        state, "20260702-143000", {"files": ["00-login/after.png"]}
-    )
+    payload, status = ops.generate_upload_urls(state, _RUN_ID, _body("00-login/after.png"))
     assert status == 200
     assert payload == {"urls": {}}
 
 
-def test_signs_one_put_url_per_file_keyed_under_base_prefix_and_run_id(tmp_path: Path) -> None:
-    state = _state(tmp_path, evidence=EvidenceTarget(store=_FakeStore(), base_prefix="evidence/"))
+def test_signs_one_put_url_per_file_keyed_under_the_jobs_prefix_and_run_id(tmp_path: Path) -> None:
+    state = _state(tmp_path, evidence=_target(), evidence_prefix="main/abc1234/")
     payload, status = ops.generate_upload_urls(
-        state,
-        "20260702-143000",
-        {"evidence_prefix": "main/abc1234/", "files": ["00-login/after.png", "manifest.json"]},
+        state, _RUN_ID, _body("00-login/after.png", "manifest.json")
     )
     assert status == 200
     assert payload["urls"] == {
@@ -62,10 +94,10 @@ def test_signs_one_put_url_per_file_keyed_under_base_prefix_and_run_id(tmp_path:
     }
 
 
-def test_missing_evidence_prefix_keys_directly_under_base(tmp_path: Path) -> None:
-    state = _state(tmp_path, evidence=EvidenceTarget(store=_FakeStore(), base_prefix="evidence/"))
+def test_a_prefix_in_the_request_is_ignored(tmp_path: Path) -> None:
+    state = _state(tmp_path, evidence=_target())
     payload, status = ops.generate_upload_urls(
-        state, "20260702-143000", {"files": ["manifest.json"]}
+        state, _RUN_ID, _body("manifest.json", evidence_prefix="main/elsewhere/")
     )
     assert status == 200
     assert payload["urls"]["manifest.json"].startswith(
@@ -73,60 +105,86 @@ def test_missing_evidence_prefix_keys_directly_under_base(tmp_path: Path) -> Non
     )
 
 
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ({"files": ["manifest.json"]}, 400),
+        ({"job_id": "j1", "files": ["manifest.json"]}, 400),
+        ({"worker_id": "w1", "files": ["manifest.json"]}, 400),
+        ({"job_id": "nope", "worker_id": "w1", "files": ["manifest.json"]}, 404),
+        ({"job_id": "j1", "worker_id": "w2", "files": ["manifest.json"]}, 409),
+    ],
+    ids=["neither", "no-worker", "no-job", "unknown-job", "another-worker"],
+)
+def test_signing_needs_the_lease(tmp_path: Path, body: dict[str, object], expected: int) -> None:
+    state = _state(tmp_path, evidence=_target())
+    payload, status = ops.generate_upload_urls(state, _RUN_ID, body)
+    assert status == expected
+    assert "urls" not in payload
+
+
+def test_a_finished_job_no_longer_signs(tmp_path: Path) -> None:
+    state = _state(tmp_path, evidence=_target())
+    assert state.repository is not None
+    assert state.repository.complete_job("j1", result={"ok": True}, worker_id="w1")
+    _, status = ops.generate_upload_urls(state, _RUN_ID, _body("manifest.json"))
+    assert status == 409
+
+
+@pytest.mark.parametrize(("org", "expected"), [("other", 409), ("acme", 200)])
+def test_a_recorded_run_of_another_org_is_refused(tmp_path: Path, org: str, expected: int) -> None:
+    state = _state(tmp_path, evidence=_target())
+    assert state.repository is not None
+    state.repository.record_run(RunRecord(id=_RUN_ID, org_id=org, status="done"))
+    _, status = ops.generate_upload_urls(state, _RUN_ID, _body("manifest.json"))
+    assert status == expected
+
+
+def test_no_database_means_no_lease_to_sign_under(tmp_path: Path) -> None:
+    state = ServeState(runs_dir=tmp_path / "runs")
+    state.evidence = _target()
+    _, status = ops.generate_upload_urls(state, _RUN_ID, _body("manifest.json"))
+    assert status == 503
+
+
 def test_invalid_run_id_is_rejected(tmp_path: Path) -> None:
-    state = _state(tmp_path, evidence=EvidenceTarget(store=_FakeStore(), base_prefix="evidence/"))
-    _, status = ops.generate_upload_urls(state, "../etc", {"files": ["manifest.json"]})
+    state = _state(tmp_path, evidence=_target())
+    _, status = ops.generate_upload_urls(state, "../etc", _body("manifest.json"))
     assert status == 400
 
 
-def test_evidence_prefix_traversal_is_rejected(tmp_path: Path) -> None:
-    state = _state(tmp_path, evidence=EvidenceTarget(store=_FakeStore(), base_prefix="evidence/"))
-    _, status = ops.generate_upload_urls(
-        state,
-        "20260702-143000",
-        {"evidence_prefix": "../../secret/", "files": ["manifest.json"]},
-    )
+@pytest.mark.parametrize("prefix", ["../../secret/", "/abs/"])
+def test_an_unsafe_job_prefix_is_rejected(tmp_path: Path, prefix: str) -> None:
+    state = _state(tmp_path, evidence=_target(), evidence_prefix=prefix)
+    _, status = ops.generate_upload_urls(state, _RUN_ID, _body("manifest.json"))
     assert status == 400
 
 
 def test_file_path_traversal_is_rejected(tmp_path: Path) -> None:
-    state = _state(tmp_path, evidence=EvidenceTarget(store=_FakeStore(), base_prefix="evidence/"))
-    _, status = ops.generate_upload_urls(state, "20260702-143000", {"files": ["../../etc/passwd"]})
+    state = _state(tmp_path, evidence=_target())
+    _, status = ops.generate_upload_urls(state, _RUN_ID, _body("../../etc/passwd"))
     assert status == 400
 
 
 def test_files_must_be_a_list(tmp_path: Path) -> None:
-    state = _state(tmp_path, evidence=EvidenceTarget(store=_FakeStore(), base_prefix="evidence/"))
-    _, status = ops.generate_upload_urls(state, "20260702-143000", {"files": "manifest.json"})
+    state = _state(tmp_path, evidence=_target())
+    _, status = ops.generate_upload_urls(
+        state, _RUN_ID, {"job_id": "j1", "worker_id": "w1", "files": "manifest.json"}
+    )
     assert status == 400
 
 
 def test_a_non_string_file_entry_is_rejected(tmp_path: Path) -> None:
-    state = _state(tmp_path, evidence=EvidenceTarget(store=_FakeStore(), base_prefix="evidence/"))
-    _, status = ops.generate_upload_urls(
-        state, "20260702-143000", {"files": ["manifest.json", 123]}
-    )
-    assert status == 400
-
-
-def test_a_non_string_evidence_prefix_is_rejected(tmp_path: Path) -> None:
-    # A non-string prefix (e.g. a JSON object) must fail loudly, not be str()-coerced into a key.
-    state = _state(tmp_path, evidence=EvidenceTarget(store=_FakeStore(), base_prefix="evidence/"))
-    _, status = ops.generate_upload_urls(
-        state, "20260702-143000", {"evidence_prefix": {"nested": 1}, "files": ["manifest.json"]}
-    )
+    state = _state(tmp_path, evidence=_target())
+    _, status = ops.generate_upload_urls(state, _RUN_ID, _body("manifest.json", 123))
     assert status == 400
 
 
 def test_http_upload_urls_route_signs_urls(tmp_path: Path) -> None:
     # The route is reachable through the real stdlib handler, not just the operation (BE-0110).
-    state = ServeState(runs_dir=tmp_path / "runs", cwd=tmp_path)
-    state.evidence = EvidenceTarget(store=_FakeStore(), base_prefix="evidence/")
-    server, port = _serve(state)
+    server, port = _serve(_state(tmp_path, evidence=_target()))
     try:
-        status, resp = _post(
-            port, "/api/runs/20260702-143000/upload-urls", {"files": ["manifest.json"]}
-        )
+        status, resp = _post(port, f"/api/runs/{_RUN_ID}/upload-urls", _body("manifest.json"))
         assert status == 200
         assert resp["urls"]["manifest.json"].startswith(
             "https://signed.example/evidence/20260702-143000/manifest.json"

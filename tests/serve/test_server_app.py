@@ -407,12 +407,27 @@ def test_upload_urls_route_signs_put_urls(tmp_path: Path) -> None:
         def presigned_put_url(self, key: str, *, content_type: str = "", ttl: int = 3600) -> str:
             return f"https://signed.example/{key}"
 
-    from bajutsu.common.run_meta.object_store import EvidenceTarget
+    from sqlalchemy import create_engine
+    from sqlalchemy.pool import StaticPool
 
+    from bajutsu.common.run_meta.object_store import EvidenceTarget
+    from bajutsu.serve.server.db import SqlRepository
+    from bajutsu.serve.server.models import Base
+
+    engine = create_engine(
+        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
+    Base.metadata.create_all(engine)
+    repo = SqlRepository(engine)
+    repo.ensure_org("default", slug="default", name="default")
+    repo.enqueue_job("j1", org_id="default", spec={})
+    assert repo.lease_job("w1") is not None
     state = _state(tmp_path)
+    state.repository = repo
     state.evidence = EvidenceTarget(store=_FakeStore(), base_prefix="evidence/")
     resp = _client(state).post(
-        "/api/runs/20260101-000000/upload-urls", json={"files": ["manifest.json"]}
+        "/api/runs/20260101-000000/upload-urls",
+        json={"job_id": "j1", "worker_id": "w1", "files": ["manifest.json"]},
     )
     assert resp.status_code == 200
     assert resp.json()["urls"]["manifest.json"] == (
