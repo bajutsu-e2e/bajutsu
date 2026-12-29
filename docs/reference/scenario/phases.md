@@ -63,7 +63,7 @@ The models are in [`preconditions.py`](../../../bajutsu/common/scenario/models/s
 
 | Key | Meaning |
 |---|---|
-| `subject.reinstall` | `overwrite` installs over the app and keeps its data. `clean` uninstalls first. `erase` wipes the device. Unset inherits the target's value, then `clean`. |
+| `subject.reinstall` | `overwrite` installs over the app and keeps its data. `data` empties that data and keeps the app installed ([what survives](../platform-support.md#what-reinstall-data-leaves-on-ios)). `clean` uninstalls first. `erase` wipes the device. Unset inherits the target's value, then `clean`. |
 | `subject.launch.env` | Merges over the target's `env` key by key. |
 | `subject.launch.args` | Appends after the target's `args`. |
 | `subject.launch.deeplink` | Replaces the target's `deeplink`. |

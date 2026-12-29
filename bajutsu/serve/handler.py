@@ -221,7 +221,9 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             error, e.g. "xcuitest backend requires a runner_port", is the diagnostic). If writing the
             500 itself fails (client already gone), just close the connection rather than re-raise."""
             logging.getLogger(__name__).exception(
-                "unhandled error dispatching %s %s", self.command, self.path
+                "unhandled error dispatching %s %s",
+                oplog.escape_line_breaks(self.command),
+                oplog.escape_line_breaks(self.path),
             )
             try:
                 # A bound configuration this server cannot materialize is worth retrying (BE-0521).

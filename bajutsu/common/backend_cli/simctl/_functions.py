@@ -372,6 +372,21 @@ def data_container_cmd(udid: str, bundle_id: str) -> list[str]:
     return [*simctl_command(), "get_app_container", validated_udid(udid), bundle_id, "data"]
 
 
+def group_containers_cmd(udid: str, bundle_id: str) -> list[str]:
+    """The app-group containers of the app, one `<group id>\\t<path>` line each."""
+    return [*simctl_command(), "get_app_container", validated_udid(udid), bundle_id, "groups"]
+
+
+def flush_preferences_cmd(udid: str) -> list[str]:
+    """Kill the preference daemon, dropping what it still answers for deleted files (BE-0592).
+
+    Killed rather than `kickstart -k`ed: launchd throttles a kickstart for seconds.
+    """
+    service = "user/foreground/com.apple.cfprefsd.xpc.daemon"
+    spawn = [*simctl_command(), "spawn", validated_udid(udid)]
+    return [*spawn, "launchctl", "kill", "SIGKILL", service]
+
+
 def child_env(env: Mapping[str, str]) -> dict[str, str]:
     """Launch env vars are passed to the app via SIMCTL_CHILD_<NAME> on the parent process."""
     return {f"SIMCTL_CHILD_{k}": v for k, v in env.items()}

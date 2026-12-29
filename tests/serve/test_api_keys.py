@@ -665,6 +665,17 @@ def test_a_use_is_logged_under_the_key_and_never_with_its_secret(
     assert key.split("_", 2)[2] not in caplog.text
 
 
+def test_a_line_break_in_the_path_is_escaped_in_the_use_log(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    state = _state(tmp_path)
+    _key_id, key = _issue(state)
+    with caplog.at_level(logging.INFO):
+        api_keys.admit(state, f"Bearer {key}", "GET", "/api/runs\r\nforged")
+    use = next(r for r in caplog.records if getattr(r, "event", "") == "apikey.use")
+    assert use.getMessage().endswith("used for GET /api/runs\\r\\nforged")
+
+
 def test_the_last_used_time_moves_at_most_once_a_minute(
     serve_engine: Callable[..., Engine],
 ) -> None:

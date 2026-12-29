@@ -4,7 +4,7 @@ Day-two tasks for a server you run, from reading logs to upgrading it. Everythin
 
 ## Logging
 
-The server writes one record per line to standard output ([`oplog`](../../../bajutsu/serve/oplog/_functions.py)).
+The server writes one record per line to standard output ([`oplog`](../../../bajutsu/serve/oplog/_functions.py)). A line break inside a logged value appears as `\n` or `\r`, so a request cannot forge a record.
 
 | Variable | Values | Default |
 |---|---|---|
@@ -62,15 +62,17 @@ Actions by a signed-in user are also written to the `audit_log` table ([`model`]
 
 `GET /metrics` serves Prometheus text ([`bajutsu/serve/operations/metrics.py`](../../../bajutsu/serve/operations/metrics.py)). It sits behind the same authentication as the rest of the server. A scraper needs the operator token as a bearer credential. The output holds counts, ages, and org or worker names. It never holds a job spec or a secret.
 
+The stack's Prometheus scrapes each replica. The queue, job, and worker series come from the database, so every replica reports the same value. The [dashboard](../../../deploy/self-host/grafana/dashboards/bajutsu-serve.json) shows the highest one. The `bajutsu_group_events_abandoned_total` counter differs. Each replica counts the events its own process gave up on, so sum it across replicas.
+
 | Series | Meaning |
 |---|---|
-| `bajutsu_queue_depth{org}` | Jobs waiting. |
+| `bajutsu_queue_depth{org}` | Jobs waiting. On a hosted server this includes the held ones. |
 | `bajutsu_leased_jobs{org}` | Jobs leased to a worker. |
-| `bajutsu_in_flight_jobs{org}` | Jobs the control plane tracks as running. |
+| `bajutsu_in_flight_jobs{org}` | Jobs the control plane tracks as running. A hosted server counts leased and queued jobs that no cap holds. |
 | `bajutsu_held_jobs{org}` | Jobs held at a concurrency cap, waiting for a slot. |
 | `bajutsu_max_concurrent` | The configured cap. 0 means unlimited. |
 | `bajutsu_worker_heartbeat_age_seconds{worker}` | Seconds since a worker's last `heartbeat`. Past the lease timeout, the worker is gone. |
-| `bajutsu_oldest_in_flight_seconds` | Age of the oldest in-flight job, queue time included. |
+| `bajutsu_oldest_in_flight_seconds` | Age of the oldest in-flight job, queue time included. On a hosted server that covers time held at a cap. |
 | `bajutsu_unroutable_jobs` | Queued jobs no live worker can serve. Add a worker with the missing token. |
 | `bajutsu_group_events_abandoned_total{format}` | Notifications given up on. |
 
@@ -84,17 +86,22 @@ The queue series need a database. Start Prometheus and Grafana with `docker comp
 | Concurrent jobs per user | [`BAJUTSU_MAX_CONCURRENT_PER_USER`](../../../bajutsu/serve/__init__.py) | 0, unlimited |
 | Concurrent jobs per org | [`BAJUTSU_MAX_CONCURRENT_PER_ORG`](../../../bajutsu/serve/__init__.py) | 0, unlimited |
 
-A job over a cap waits as `queued` and logs `quota.held`. The job carries a notice that says why it waits. The registry starts held jobs as slots free ([`job_registry.py`](../../../bajutsu/serve/state/job_registry.py)):
+A job over a cap waits as `queued` and logs `quota.held`. The job carries a notice that says why it waits. On a local start, the registry starts held jobs as slots free ([`job_registry.py`](../../../bajutsu/serve/state/job_registry.py)):
 
 - Each org has its own queue. Each freed slot goes to the next org in weighted round-robin order. One org's burst thus cannot keep the others waiting. An org at its own cap sits the turn out.
 - The `weight` key of an org's `orgs:` entry sets its share. An org of weight 3 gets three turns to each turn of an org at weight 1, the default. The server reads weights from the launch config alone. An uploaded bundle thus cannot raise its org's share.
 - Within an org, jobs start in arrival order. A user at their own cap does not block a colleague. A later job of someone under their cap starts first.
 - `BAJUTSU_MAX_PENDING_PER_ORG` bounds the jobs one org may hold. The default is 100, and `0` lifts the bound. A job still held beyond the bound answers 429 and logs `quota.rejected`. A job that can start at once is never refused.
-- Held jobs live in the memory of the replica that took the request, and a restart drops them. That replica starts them when a worker polls it, so point workers at every replica.
+- Held jobs live in the server's memory, and a restart drops them.
+
+A hosted server keeps a held job in the jobs table. It applies the caps when a worker leases one ([`sql_repository.py`](../../../bajutsu/serve/server/db/sql_repository.py)). A cap then covers every replica, and any replica shows and cancels a held job. Two rules differ from the list above:
+
+- Orgs share the server-wide cap by weight. The next lease takes a job of the org running the fewest jobs per unit of `weight`. That holds before the cap fills too. A weight thus sets a share of the slots rather than a turn order. Orgs with equal load go in arrival order, so one org's older backlog can go first.
+- The bound counts every job of an org left waiting, at a cap or for a worker. The server checks it before each insert, so submissions that arrive together can pass it.
 
 A run-set skips this queue. The server takes it whole and holds its jobs back at lease time until a slot opens ([`dispatch.py`](../../../bajutsu/serve/operations/dispatch.py)). A non-number or negative value stops the server at startup.
 
-The registry keeps 1000 finished jobs in memory, the last ones registered. It evicts the rest, earliest-registered first, and releases their output and environment. The jobs table row stays the durable record. The live endpoints answer an evicted job from that row. They answer the same way on any replica for a job another replica created. A job held at a cap has no row yet, so every other replica answers 404 for it.
+The registry keeps 1000 finished jobs in memory, the last ones registered. It evicts the rest, earliest-registered first, and releases their output and environment. The jobs table row stays the durable record. The live endpoints answer an evicted job from that row. They answer the same way on any replica for a job another replica created. On a local start, a held job has no row yet.
 
 ## Trash and holds
 

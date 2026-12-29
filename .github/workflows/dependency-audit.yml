@@ -50,4 +50,7 @@ jobs:
       - name: Audit dependencies (pip-audit)
         run: |
           uv export --frozen --all-extras --no-dev --no-emit-project --no-hashes --format requirements-txt -o pip-audit-requirements.txt
-          uvx pip-audit@2.10.1 --no-deps -r pip-audit-requirements.txt
+          # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): Pillow's ImageMath divide/modulo can crash on a
+          # crafted TIFF. No patched release exists, and Bajutsu never calls ImageMath. Remove this
+          # once a fixed Pillow is out.
+          uvx pip-audit@2.10.1 --no-deps -r pip-audit-requirements.txt --ignore-vuln CVE-2026-137940

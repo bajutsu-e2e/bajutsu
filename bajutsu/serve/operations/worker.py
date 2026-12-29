@@ -161,6 +161,8 @@ def worker_lease(
         advertised,
         max_jobs=max_jobs or 1,
         caps=state.concurrency_caps,
+        cap_plain=state.caps_at_lease,
+        weights=state.org_weights if state.caps_at_lease else None,
         on_stopped=lambda ids: close_cancelled(state, ids),
         environment=environment if isinstance(environment, str) else None,
     )

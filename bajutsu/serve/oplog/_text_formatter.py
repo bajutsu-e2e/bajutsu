@@ -28,11 +28,13 @@ class _TextFormatter(logging.Formatter):
         finally:
             record.exc_info, record.stack_info = exc_info, stack_info
         if exc_info:
-            line += " exc=" + self.formatException(exc_info).replace("\n", "\\n")
+            line += " exc=" + self.formatException(exc_info)
         if stack_info:
-            line += " stack=" + self.formatStack(stack_info).replace("\n", "\\n")
+            line += " stack=" + self.formatStack(stack_info)
         # Imported in the method, not at module load: `_functions` registers this
         # formatter, and rule 5 breaks the cycle the split creates on this side.
-        from ._functions import _mask_values
+        from ._functions import _mask_values, escape_line_breaks
 
-        return _mask_values(self._static, line)
+        # Mask first: escaping the breaks can stop a multi-line secret from matching. The whole
+        # line is escaped, message included, so no caller's value can start a second record.
+        return escape_line_breaks(_mask_values(self._static, line))

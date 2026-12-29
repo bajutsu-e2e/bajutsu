@@ -1,6 +1,6 @@
 # Back up and restore a server
 
-The [server deployment](server.md) runs on one Linux machine with one copy of each service. This page says what each loss costs. It then covers how to copy the data off the machine and restore it.
+The [server deployment](server.md) runs on one Linux machine. Its database, object store, and load balancer each run as one copy. This page says what each loss costs. It then covers how to copy the data off the machine and restore it.
 
 ## What has no spare
 
@@ -8,9 +8,12 @@ The [server deployment](server.md) runs on one Linux machine with one copy of ea
 |---|---|---|
 | Postgres (`postgres`) | Sign-in, the job queue, quotas, run history, the audit log. | Restart it. If the `pgdata` volume is lost, [restore](#restore). |
 | MinIO (`minio`) | Reports and evidence, stored scenarios and baselines, result uploads from workers. | Restart it. If the `miniodata` volume is lost, [copy the bucket back](#copy-the-bucket-back-alone). |
+| Caddy (`lb`) | Every request on port 8765, from browsers and workers. | Restart it. |
 | Caddy (`caddy`, optional) | The public HTTPS hostname. | Restart it. Without its `caddydata` volume it requests new certificates itself. |
 
-The compose file sets no restart policy. A stopped container or a rebooted machine thus stays down until you start it. Run `docker compose up -d`, with your profiles. A lost machine takes all three at once, and you restore onto a new one.
+Redis (`redis`) carries the live log between API server replicas and keeps nothing to back up. [`BAJUTSU_REPLICAS`](server.md#bring-it-up) adds API servers, not a second copy of the services above.
+
+The compose file sets no restart policy. A stopped container or a rebooted machine thus stays down until you start it. Run `docker compose up -d`, with your profiles. A lost machine takes them all at once, and you restore onto a new one.
 
 A single node suits a team that accepts these risks and has rehearsed the restore.
 

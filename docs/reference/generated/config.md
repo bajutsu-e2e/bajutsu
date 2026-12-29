@@ -494,7 +494,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 | `build` | string |  |  | Command that builds the app. |
 | `buildTimeout` | number |  | `3600` | Seconds `build` may take before it is killed. |
 | `sourceRoot` | string |  |  | The app's source repository, whose commit the run's provenance records. |
-| `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` wipes the whole device. |
+| `reinstall` | `"overwrite"` or `"data"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps data, `data` wipes it and keeps the app installed, `clean` uninstalls first, `erase` wipes the whole device. |
 | `launch` | [IosLaunch](#ioslaunch) |  |  | How the app is launched. |
 
 ## IosRunsOn
@@ -578,7 +578,7 @@ How `setPosture` poses the device of this target.
 | `build` | string |  |  | Command that builds the app. |
 | `buildTimeout` | number |  | `3600` | Seconds `build` may take before it is killed. |
 | `sourceRoot` | string |  |  | The app's source repository, whose commit the run's provenance records. |
-| `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` is the same as `clean` on Android. |
+| `reinstall` | `"overwrite"` or `"data"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first; `data` and `erase` are the same as `clean` on Android. |
 | `launch` | [AndroidLaunch](#androidlaunch) |  |  | How the app is launched. |
 | `grantPermissions` | list of string |  |  | Runtime permissions granted with `pm grant` before launch, so a prompt never blocks the run. |
 

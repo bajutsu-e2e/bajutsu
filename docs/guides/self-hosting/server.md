@@ -25,8 +25,9 @@ Run the control plane for a team. It has an API server. The server brings GitHub
 | Object store | S3-compatible or Google Cloud Storage (GCS) ([`object_store.py`](../../../bajutsu/serve/server/object_store.py)): artifacts, scenarios, baselines, evidence. | `minio`, `minio-init` |
 | Schema migration | Alembic ([`migrations/`](../../../bajutsu/serve/server/migrations/)), run once to bring the schema to head. | `migrate` |
 | Workers | Lease jobs, run them, upload results. | Outside the stack, or `worker-web` |
-| Redis | Optional. Shares the live log between server replicas. Set `BAJUTSU_REDIS_URL` ([`queue_logbus.py`](../../../bajutsu/serve/server/queue_logbus.py)). | none |
-| TLS proxy | Optional. Caddy with a public hostname ([`Caddyfile`](../../../deploy/self-host/Caddyfile)). | profile `caddy` |
+| Redis | Shares the live log between server replicas, through `BAJUTSU_REDIS_URL` ([`queue_logbus.py`](../../../bajutsu/serve/server/queue_logbus.py)). | `redis` |
+| Load balancer | Caddy. Sends each request to the replica with the fewest open connections ([`replicas.caddy`](../../../deploy/self-host/replicas.caddy)). | `lb` |
+| TLS load balancer | Optional. Caddy with a public hostname ([`Caddyfile`](../../../deploy/self-host/Caddyfile)). | profile `caddy` |
 | Metrics | Optional. Prometheus and Grafana. | profile `metrics` |
 
 Setting `BAJUTSU_SERVER_STORE` makes a deployment hosted. A hosted server hides the server-side file browser. It also refuses device takeover. Override with `BAJUTSU_HOSTED=true|false|1|0` ([`hosted_from_env`](../../../bajutsu/serve/server/local_start.py)).
@@ -57,6 +58,7 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
    | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Object-store credentials. MinIO uses them as its root user. |
    | `BAJUTSU_S3_ENDPOINT`, `BAJUTSU_S3_REGION` | S3 endpoint and region. The compose default points at MinIO. |
    | `BIND_ADDR` | Network interface for published ports. Default `127.0.0.1`. |
+   | `BAJUTSU_REPLICAS` | Number of API servers behind the load balancer. Default 1. |
 
    Generate the secrets key with Python's Fernet:
 
@@ -72,13 +74,13 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
    docker compose up -d
    ```
 
-   Expected result: `postgres`, `minio`, `minio-init`, and `migrate` run to completion or health. Then `bajutsu` listens on `${BIND_ADDR}:8765`.
+   Expected result: `redis` and `postgres` turn healthy. `minio-init` and `migrate` run to completion. Then `lb` listens on `${BIND_ADDR}:8765`.
 
    The first start builds the images, so it takes longer than later starts. [`object-store.Dockerfile`](../../../deploy/self-host/object-store.Dockerfile) compiles MinIO and its `mc` client from pinned upstream source. The upstream project publishes no further security fixes for them.
 
    To update a running stack, follow [Upgrade](operations.md#upgrade).
 
-5. Front the server. For a tailnet, run `tailscale serve --bg 8765`. For a public hostname, set `BAJUTSU_PUBLIC_HOST` and run `docker compose --profile caddy up -d`.
+5. Front the server. For a tailnet, run `tailscale serve --bg 8765`. For a public hostname, set `BAJUTSU_PUBLIC_HOST` and run `docker compose --profile caddy up -d`. With more than one replica, any of them serves any request.
 
 6. To show the commit in the UI's version badge, set `GIT_COMMIT` when you build:
 
@@ -86,9 +88,7 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
    GIT_COMMIT=$(git rev-parse HEAD) docker compose build bajutsu
    ```
 
-The stack runs one copy of each service. Read [what has no spare](backup.md#what-has-no-spare), and [schedule a backup](backup.md#schedule-the-backup) before the team relies on the server.
-
-Keep `BIND_ADDR` on loopback or a tailnet address. MinIO must never be public. The server image installs the `server`, `worker`, `db`, and `oauth` extras. In your own image, add `gcs` for a `gs://` store and `githubapp` for GitHub App credentials.
+The stack runs one copy of Postgres, MinIO, and the load balancer. Read [what has no spare](backup.md#what-has-no-spare), and [schedule a backup](backup.md#schedule-the-backup) before the team relies on the server. Keep `BIND_ADDR` on loopback or a tailnet address. MinIO must never be public. The server image installs `.[server,worker,db,oauth,redis]` ([`Dockerfile`](../../../deploy/self-host/Dockerfile)). In your own image, add `gcs` for a `gs://` store and `githubapp` for GitHub App credentials.
 
 ## Sign in with GitHub
 

@@ -1,0 +1,11 @@
+# The stack's own load balancer (BE-0521): plain HTTP on 8765, where `tailscale serve --bg 8765` and
+# the workers connect. TLS for a public hostname is the `caddy` profile's job (see Caddyfile).
+{
+	auto_https off
+}
+
+import replicas.caddy
+
+:8765 {
+	import replicas
+}

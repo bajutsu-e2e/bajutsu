@@ -71,6 +71,7 @@ def _encoded_variants(value: str) -> set[str]:
         urllib.parse.quote_plus(value),  # form encoding — space becomes '+'
         html.escape(value),  # HTML attribute / text: & < > " '
         json.dumps(value)[1:-1],  # JSON string body, minus the surrounding quotes
+        json.dumps(value, ensure_ascii=False)[1:-1],  # the same from a writer that keeps non-ASCII
     }
     return {v for v in variants if v != value}
 

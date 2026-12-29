@@ -34,6 +34,7 @@ from .leased_job import LeasedJob
 from .live_worker import LiveWorker
 from .org_record import OrgRecord
 from .queued_job import QueuedJob
+from .quota_snapshot import QuotaSnapshot, Slots
 from .repository import Repository
 from .run_executor_record import RunExecutorRecord
 from .run_record import RunRecord
@@ -59,10 +60,12 @@ __all__ = [
     "LiveWorker",
     "OrgRecord",
     "QueuedJob",
+    "QuotaSnapshot",
     "Repository",
     "RunExecutorRecord",
     "RunOrgConflictError",
     "RunRecord",
+    "Slots",
     "SqlRepository",
     "cancelled_job_result",
     "ended_cancelled",

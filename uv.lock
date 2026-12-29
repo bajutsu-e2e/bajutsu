@@ -450,6 +450,9 @@ oauth = [
     { name = "httpx" },
     { name = "joserfc" },
 ]
+redis = [
+    { name = "redis" },
+]
 s3 = [
     { name = "boto3" },
 ]
@@ -484,7 +487,7 @@ worker-web = [
 [package.dev-dependencies]
 dev = [
     { name = "apm-cli" },
-    { name = "bajutsu", extra = ["ai", "android", "bedrock", "cloud", "db", "githubapp", "mcp", "oauth", "schema", "server", "visual", "web", "websocket"] },
+    { name = "bajutsu", extra = ["ai", "android", "bedrock", "cloud", "db", "githubapp", "mcp", "oauth", "redis", "schema", "server", "visual", "web", "websocket"] },
     { name = "httpx" },
     { name = "import-linter" },
     { name = "libcst" },
@@ -492,7 +495,6 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-xdist" },
-    { name = "redis" },
     { name = "ruff" },
     { name = "shellcheck-py" },
     { name = "ty" },
@@ -532,17 +534,18 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], marker = "extra == 'db'", specifier = ">=3.1" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "pyyaml", specifier = ">=6.0" },
+    { name = "redis", marker = "extra == 'redis'", specifier = ">=5" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "typer", specifier = ">=0.12" },
     { name = "uvicorn", specifier = ">=0.27" },
     { name = "websockets", marker = "extra == 'websocket'", specifier = ">=13" },
 ]
-provides-extras = ["ai", "web", "websocket", "android", "visual", "mcp", "bedrock", "worker", "worker-web", "worker-ios", "server", "db", "oauth", "schema", "githubapp", "s3", "gcs", "cloud", "aws", "docs"]
+provides-extras = ["ai", "web", "websocket", "android", "visual", "mcp", "bedrock", "worker", "worker-web", "worker-ios", "server", "db", "oauth", "schema", "githubapp", "s3", "gcs", "cloud", "redis", "aws", "docs"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "apm-cli", specifier = "==0.28.0" },
-    { name = "bajutsu", extras = ["ai", "android", "web", "websocket", "bedrock", "server", "worker", "db", "oauth", "mcp", "visual", "schema", "cloud", "githubapp"] },
+    { name = "bajutsu", extras = ["ai", "android", "web", "websocket", "bedrock", "server", "worker", "db", "oauth", "mcp", "visual", "schema", "cloud", "githubapp", "redis"] },
     { name = "httpx", specifier = ">=0.27" },
     { name = "import-linter", specifier = ">=2.0" },
     { name = "libcst", specifier = ">=1.4" },
@@ -550,7 +553,6 @@ dev = [
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=5" },
     { name = "pytest-xdist", specifier = ">=3" },
-    { name = "redis", specifier = ">=5" },
     { name = "ruff", specifier = ">=0.5" },
     { name = "shellcheck-py", specifier = ">=0.10" },
     { name = "ty", specifier = ">=1.4" },

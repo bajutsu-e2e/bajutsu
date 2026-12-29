@@ -102,10 +102,10 @@ _ROWS: dict[Route, dict[str, SettingSupport]] = {
     },
     # A Simulator its device provider booted with the app installed (BE-0557): that provider owns the
     # device and the build, so nothing here erases the device or installs `subject.path` over it.
-    # `reinstall: clean` still clears the app's data by reinstalling a copy of the provider's own
-    # bundle (`_reinstall_provisioned`), since simctl has no data-only reset. The locale reaches the
-    # app as a launch argument alone; the provider's Simulator is never pinned, so SpringBoard keeps
-    # its own.
+    # `reinstall: data` empties the app's containers in place. `reinstall: clean` promises a real
+    # reinstall, so it reinstalls a copy of the provider's own bundle (`_reinstall_provisioned`), as
+    # does `data` when the wipe cannot run. The locale reaches the app as a launch argument alone; the
+    # provider's Simulator is never pinned, so SpringBoard keeps its own.
     "ios-managed-simulator": {
         "erase": _U,
         "install": _U,

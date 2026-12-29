@@ -8,6 +8,17 @@
 # never 0.0.0.0 on a host that also has a public interface.
 
 services:
+  # Shares the live log between the app replicas (BE-0521): a worker posts its lines to one replica
+  # while a browser watches another. It holds nothing worth keeping, so it has no volume.
+  redis:
+    image: redis:7
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   postgres:
     image: postgres:16
     environment:
@@ -101,6 +112,7 @@ services:
     # Same as migrate: derive the DB URL from POSTGRES_PASSWORD so it can't use a stale password.
     environment:
       BAJUTSU_DATABASE_URL: postgresql+psycopg://bajutsu:${POSTGRES_PASSWORD}@postgres:5432/bajutsu
+      BAJUTSU_REDIS_URL: redis://redis:6379/0
     # Mount your config.yml (the app/project list the server backend exposes) at /config.
     command:
       - bajutsu
@@ -110,13 +122,26 @@ services:
       - --port=8765
       - --config=/config/bajutsu.config.yaml
     volumes: ["./config:/config:ro"]
-    # Front with Tailscale serve (loopback default) or the caddy profile below; set BIND_ADDR only
-    # if something off-host must reach 8765 directly.
-    ports: ["${BIND_ADDR:-127.0.0.1}:8765:8765"]
+    # Replicas publish no port: `lb` below publishes it and balances across them (BE-0521).
+    expose: ["8765"]
+    deploy:
+      replicas: ${BAJUTSU_REPLICAS:-1}
     depends_on:
       postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
       minio-init: { condition: service_completed_successfully }
       migrate: { condition: service_completed_successfully }
+
+  # The load balancer in front of the app replicas, and the one service that publishes 8765. Front it
+  # with Tailscale serve (loopback default) or the caddy profile below; set BIND_ADDR only if
+  # something off-host must reach 8765 directly.
+  lb:
+    image: caddy:2
+    ports: ["${BIND_ADDR:-127.0.0.1}:8765:8765"]
+    volumes:
+      - ./Caddyfile.lb:/etc/caddy/Caddyfile:ro
+      - ./replicas.caddy:/etc/caddy/replicas.caddy:ro
+    depends_on: [bajutsu]
 
   # Optional Linux web (Playwright) worker (BE-0173), off by default so an iOS-only single-tenant
   # deploy is unchanged. Enable it to run a web-backend worker as a container:
@@ -133,12 +158,12 @@ services:
     build: { context: ../.., dockerfile: deploy/self-host/worker-web.Dockerfile }
     profiles: ["web-worker"]
     environment:
-      BAJUTSU_SERVER_URL: http://bajutsu:8765
+      BAJUTSU_SERVER_URL: http://lb:8765
       BAJUTSU_TOKEN: ${BAJUTSU_SERVE_TOKEN:?set BAJUTSU_SERVE_TOKEN in .env}
     depends_on:
-      bajutsu: { condition: service_started }
+      lb: { condition: service_started }
 
-  # Optional TLS reverse proxy for a real public hostname. Tailnet-only deploys skip this and use
+  # Optional TLS load balancer for a real public hostname. Tailnet-only deploys skip this and use
   # `tailscale serve --bg 8765`. Enable with: docker compose --profile caddy up -d
   caddy:
     image: caddy:2
@@ -148,6 +173,7 @@ services:
     ports: ["80:80", "443:443"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./replicas.caddy:/etc/caddy/replicas.caddy:ro
       - caddydata:/data
 
   # Optional metrics stack (BE-0169): Prometheus scrapes serve's /metrics, Grafana charts it.
