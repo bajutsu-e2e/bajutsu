@@ -122,12 +122,13 @@ class PreconditionsApp(_Model):
     """
 
     # How much state the run wipes before launch, weakest first (BE-0473): `overwrite` installs over
-    # the existing app and keeps its data container, `clean` uninstalls first, `erase` wipes the whole
-    # device (on Android, the same as `clean`). Unset inherits the target's `subject.reinstall`, then the
+    # the existing app and keeps its data container, `data` wipes that container in place (BE-0592),
+    # `clean` uninstalls first, `erase` wipes the whole device (on Android, the last three differ only
+    # in name: all do what `clean` does). Unset inherits the target's `subject.reinstall`, then the
     # built-in `clean` (BE-0452).
-    reinstall: Literal["overwrite", "clean", "erase"] | None = Field(
+    reinstall: Literal["overwrite", "data", "clean", "erase"] | None = Field(
         default=None,
-        description="How much state is wiped before launch: `overwrite` keeps the data container, `clean` uninstalls first, `erase` wipes the device; unset inherits the target's.",
+        description="How much state is wiped before launch: `overwrite` keeps the data container, `data` wipes it and keeps the app installed, `clean` uninstalls first, `erase` wipes the device; unset inherits the target's.",
     )
     launch: PreconditionsLaunch = Field(
         default_factory=PreconditionsLaunch,

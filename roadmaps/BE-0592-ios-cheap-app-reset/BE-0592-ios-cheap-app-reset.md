@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0592%22) |
-| Implementing PR | [#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259), [#3351](https://github.com/bajutsu-e2e/bajutsu/pull/3351) |
+| Implementing PR | [#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259), [#3351](https://github.com/bajutsu-e2e/bajutsu/pull/3351), [#3357](https://github.com/bajutsu-e2e/bajutsu/pull/3357) |
 | Topic | Platform support |
 | Related | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md), [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md), [BE-0447](../BE-0447-install-app-step/BE-0447-install-app-step.md), [BE-0475](../BE-0475-ios-runner-set-location/BE-0475-ios-runner-set-location.md), [BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics.md), [BE-0473](../BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts.md), [BE-0557](../BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md) |
 <!-- /BE-METADATA -->
@@ -202,11 +202,11 @@ Update the `reinstall` rows in `docs/reference/config.md` and
 > (oldest first), linking the PRs.
 
 - [x] Unit 1: the isolation conformance fixture and the spike on the rows not measured.
-- [ ] Unit 2: the `data` level in the config model, schema, and reference.
-- [ ] Unit 3: the in-place wipe in the iOS environment.
+- [x] Unit 2: the `data` level in the config model, schema, and reference.
+- [x] Unit 3: the in-place wipe in the iOS environment.
 - [ ] Unit 4: tracking for permissions and location.
-- [ ] Unit 5: the default decision.
-- [ ] Unit 6: documentation and glossary.
+- [x] Unit 5: the default decision.
+- [x] Unit 6: documentation and glossary.
 
 Log:
 
@@ -223,6 +223,17 @@ Log:
   exception. Extension containers and the simulated location stay unmeasured, so the `data`
   level will fall back to `clean` for an app with extensions. The scenario family passed under
   `clean`, which sets the baseline.
+- 2026-12-28: Units 2, 3, 5, and 6 ([#3357](https://github.com/bajutsu-e2e/bajutsu/pull/3357)): `reinstall: data` ships as an opt-in level, and the default
+  stays `clean` because notification state survives the wipe. A member of a device group treats
+  `data` as `clean`, so its wipe cannot empty an app group an earlier member shares. The wipe also
+  restores `Library/Caches`, `Library/Preferences`, and `SystemData`, which a fresh container has.
+  The level saves nothing measurable on the showcase app. With the app padded to 330 MB, its
+  install took about 1.2 seconds longer, and that is the part `data` skips. On
+  the showcase `modals` scenarios, the runner sometimes lost the relaunched app's accessibility server
+  under `data` (`kAXErrorAPIDisabled`), and a screenshot failed the run. About 30 earlier runs
+  failed four times, and 20 later runs on an idle host failed none. The cause is not established. Suspecting the preference flush, 20 runs
+  skipped it and none failed. The 20 runs with the flush, interleaved with them, did not fail either,
+  so the flush is neither confirmed nor ruled out. Respawning the runner after the flush was not tried.
 
 ## References
 
