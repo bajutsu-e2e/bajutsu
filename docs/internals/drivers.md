@@ -117,14 +117,14 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
 ### xcuitest (iOS Simulator and device)
 
 - **Transport.** HTTP over loopback to a resident XCUITest runner ([`xcuitest/`](../../bajutsu/common/drivers/xcuitest/)). `xcodebuild test-without-building` starts it. Each spawn mints a secret and passes it to the runner as `BAJUTSU_RUNNER_TOKEN`. Without that secret, the runner refuses every route but `/health` ([`RunnerAuth.swift`](../../BajutsuKit/Sources/BajutsuRunner/RunnerAuth.swift)). A usbmuxd tunnel reaches a real device ([`_usbmux.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_usbmux.py)).
-- **On-device part.** Every route is a handler generated from [`openapi.yaml`](../../BajutsuKit/Sources/BajutsuRunner/openapi.yaml) (`APIHandler`, over `LegacyBackedTransport`). [`Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) is the hand-rolled implementation the generated path is checked against; it no longer serves traffic. The routes:
+- **On-device part.** Every route is a handler generated from [`openapi.yaml`](../../BajutsuKit/Sources/BajutsuRunner/openapi.yaml) (`APIHandler`, over `LegacyBackedTransport`). [`Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) is a hand-rolled implementation of some of these routes. It serves no traffic, and parity tests check the generated path against it. The routes:
   - `/health`, `/elements`, `/screen`, `/tap`
   - `/isHittable`, `/gesture`, `/swipe`, `/scroll`
   - `/type`, `/deleteText`, `/pressKey`, `/setPickerValue`
   - `/screenshot`, `/render-grid`, `/clock`
   - `/interruptionPolicy`, `/interruptionPolicy/drain`
   - `/systemAlert/query`, `/systemAlert/tap`, `/systemAlert/resolve`, `/notificationBanner/query`
-  - `/app/state`, `/app/enter`, `/app/leave`, `/app/openUrl`, `/app/target`: a stack of apps the runner addresses, so a device group's members that share one runner can each target their own app.
+  - `/app/state`, `/app/enter`, `/app/leave`, `/app/openUrl`, `/app/target`: a stack of apps the runner addresses. `/app/target` replaces the base of the stack without activating the app, so a device group's members that share one runner can each target their own app.
   - `/location`: `POST` simulates the device's location and `DELETE` stops simulating it.
   - `/scenario`: runs a bundled sequence of steps in one call, resolving every selector on the runner, under [`stepExecution: device`](../reference/config-step-execution.md).
   - `/orientation`: `POST` rotates the device and `GET` reads it, with the app window's size.
