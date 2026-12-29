@@ -9,7 +9,7 @@ Dependencies point downward, never upward. The deterministic core never imports 
 ```mermaid
 flowchart TD
   CLI["bajutsu.cli (Typer app)"]
-  FEAT["Feature packages<br/>run, record, crawl, triage, codegen,<br/>mcp, repl, serve, analysis, maestro"]
+  FEAT["Feature packages<br/>run, record, crawl, triage, codegen,<br/>mcp, repl, serve, analysis"]
   PERI["Periphery in common<br/>agents, ai, screenshots, github.actions"]
   CORE["Deterministic core (bajutsu.common)<br/>runner, orchestrator, assertions, evidence,<br/>report, config, scenario, capability, doctor, lint"]
   SEAM["Driver seam<br/>common.drivers.base, drivers.actuation"]
@@ -28,7 +28,7 @@ flowchart TD
 | Layer | Packages | Responsibility |
 |---|---|---|
 | Entry | [`bajutsu/cli/`](../../bajutsu/cli/__init__.py) | Builds the Typer app lazily. Mounts each feature's `register(app)`. Runs `bootstrap` (loads `.env`, configures logging; see [`dotenv.py`](../../bajutsu/cli/dotenv.py)). |
-| Features | [`bajutsu/run/`](../../bajutsu/run/), [`record/`](../../bajutsu/record/), [`crawl/`](../../bajutsu/crawl/), [`triage/`](../../bajutsu/triage/), [`codegen/`](../../bajutsu/codegen/), [`mcp/`](../../bajutsu/mcp/), [`repl/`](../../bajutsu/repl/), [`serve/`](../../bajutsu/serve/), [`analysis/`](../../bajutsu/analysis/), [`maestro/`](../../bajutsu/maestro/) | One command family each. `run` resolves inputs and calls the pipeline. `serve` is the control plane (see [serve](serve.md)). |
+| Features | [`bajutsu/run/`](../../bajutsu/run/), [`record/`](../../bajutsu/record/), [`crawl/`](../../bajutsu/crawl/), [`triage/`](../../bajutsu/triage/), [`codegen/`](../../bajutsu/codegen/), [`mcp/`](../../bajutsu/mcp/), [`repl/`](../../bajutsu/repl/), [`serve/`](../../bajutsu/serve/), [`analysis/`](../../bajutsu/analysis/) | One command family each. `run` resolves inputs and calls the pipeline. `serve` is the control plane (see [serve](serve.md)). [`maestro/`](../../bajutsu/maestro/) is a translation library `run --maestro` calls; it has no command family of its own. |
 | Packaged skill | [`bajutsu/scenario_author_skill/`](../../bajutsu/scenario_author_skill/) | No code. The Claude Code skill that [`skill install`](../reference/cli-rerun-skill.md#skill-install) copies into a project. `SKILL.md` is the drafting playbook. `references/` holds verbatim copies of eleven `docs/` pages that [`tests/test_scenario_author_skill.py`](../../tests/test_scenario_author_skill.py) keeps identical to their source. |
 | Periphery | [`common/agents/`](../../bajutsu/common/agents/), [`common/ai/`](../../bajutsu/common/ai/), [`common/screenshots.py`](../../bajutsu/common/screenshots.py), [`common/github/actions.py`](../../bajutsu/common/github/actions.py) | Model-backed authoring and investigation (see [recording-agent](recording-agent.md)). Never reachable from `run`. |
 | Core: contract | [`common/scenario/`](../../bajutsu/common/scenario/), [`common/config/`](../../bajutsu/common/config/) | Scenario schema, loading, expansion. Config schema and `resolve()` to `Effective`. |
