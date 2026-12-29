@@ -527,9 +527,10 @@ def test_build_state_server_warns_on_the_retired_singular_admin_team_var(
     # Collected for serve() to re-emit through oplog once logging is live, not just printed --
     # both fired here, so both must be on the state, not just whichever one this test happened to
     # grep stderr for.
-    assert len(state.startup_warnings) == 2
+    assert len(state.startup_warnings) == 3
     checks = {c for c, _m in state.startup_warnings}
-    assert checks == {"admin_teams_empty", "admin_team_retired_name"}
+    # No token either, which leaves the deployment without workers.
+    assert checks == {"admin_teams_empty", "admin_team_retired_name", "oauth_without_token"}
     assert any("BAJUTSU_OAUTH_ADMIN_TEAMS is empty" in m for _c, m in state.startup_warnings)
     assert any("BAJUTSU_OAUTH_ADMIN_TEAM is retired" in m for _c, m in state.startup_warnings)
     # The actual re-emission through oplog once logging is live -- `serve()` itself isn't
@@ -540,7 +541,7 @@ def test_build_state_server_warns_on_the_retired_singular_admin_team_var(
     with caplog.at_level(logging.WARNING):
         srv._emit_startup_warnings(state)
     records = [r for r in caplog.records if getattr(r, "event", None) == "server.startup_warning"]
-    assert len(records) == 2
+    assert len(records) == 3
     assert all(r.levelno == logging.WARNING for r in records)
     # Each record carries its own stable `check`, distinct from the free-text message -- the field
     # an operator's alert should key on, per the record above.

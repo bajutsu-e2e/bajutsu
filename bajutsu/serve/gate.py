@@ -187,8 +187,8 @@ def is_signed_store_route(method: str, path: str) -> bool:
     return method in ("GET", "PUT") and path.startswith(SIGNED_STORE_PREFIX)
 
 
-# How a request was authenticated. "open" is a deployment with no token configured, where no
-# credential exists to tell callers apart.
+# How a request was authenticated. "open" is a deployment with neither a token nor OAuth
+# configured, where no credential exists to tell callers apart.
 AuthMethod = Literal["bearer", "session", "machine", "api-key", "open"]
 
 
@@ -229,7 +229,7 @@ def authenticate(
     *path* is the path the router matches on, so the gate and the route cannot disagree.
     """
     principal: Principal | None
-    if auth.token is None:
+    if not auth.gated:
         principal = auth.principal(session_value) if session_value else None
         return Caller("open", principal)
     # A valid Bearer token authorizes when OAuth is off (it reaches everything) or, once OAuth is on,

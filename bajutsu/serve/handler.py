@@ -298,8 +298,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             return sid if sid is not None and state.auth.valid_session(sid) else None
 
         def _gate(self) -> bool:
-            """Authentication gate (BE-0051). With no token configured the server is open
-            (loopback-only legacy behavior). Otherwise every request must be authorized, except
+            """Authentication gate (BE-0051). With neither a token nor OAuth configured the server is
+            open (loopback-only legacy behavior). Otherwise every request must be authorized, except
             the index page and the frontend ES-module routes (so the login UI and its JS can load,
             BE-0247) and the login endpoint itself. Sends 401 and returns False when a required
             credential is missing."""
@@ -329,7 +329,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             self._length = length
             path = urlparse(self.path).path
             authorization = self.headers.get("Authorization", "")
-            if state.auth.token is None:
+            if not state.auth.gated:
                 self._caller = gate.authenticate(
                     state.auth, authorization, self._session_value(), path=path
                 )

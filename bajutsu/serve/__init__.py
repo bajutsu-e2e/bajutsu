@@ -584,18 +584,23 @@ def _build_server_state(  # noqa: C901, PLR0915
             )
         _warn("admin_teams_malformed", msg)
 
+    # Sign-in gates the deployment on its own, but a worker has no credential except the token.
+    if oauth is not None and token is None:
+        _warn(
+            "oauth_without_token",
+            "GitHub OAuth is configured but BAJUTSU_SERVE_TOKEN is not — every worker is refused, "
+            "so no queued job runs until a token is set",
+        )
+
     # A CI job's own credential (BE-0414): wired only when an expected audience is configured. The
     # exchange spends each token's `jti` in the database, which every start now has (BE-0449).
     oidc = _oidc_from_env()
     if oidc is not None and token is None:
-        # Both backends skip the request gate with no token configured, so the machine allowlist
-        # never runs and the org the exchange verified never reaches an operation. `oidc_exchange`
-        # refuses outright in that case; say so here, where an operator is looking.
+        # `oidc_exchange` refuses outright with no token configured; say so here, where an operator
+        # is looking.
         _warn(
             "oidc_without_token",
-            "BAJUTSU_OIDC_AUDIENCE is set but no token is — with no token the request gate is "
-            "skipped entirely, so nothing would enforce what a machine session may reach or scope "
-            "it to the org it exchanged for, and every exchange will be refused",
+            "BAJUTSU_OIDC_AUDIENCE is set but no token is — every exchange will be refused",
         )
     if oidc is not None and not _joserfc_installed():
         # Verification imports `joserfc` lazily, so a deployment missing the extra would otherwise
@@ -800,7 +805,8 @@ def _emit_startup_warnings(state: ServeState) -> None:
     `oplog.EVENTS` has a direct test to fail, instead of only surfacing as a boot-time `ValueError`
     on the first deployment that actually has a startup warning to re-emit. Every check shares this
     one event name, so each entry also carries its own stable `check` field (`"oauth_half_configured"`,
-    `"admin_team_retired_name"`, `"admin_teams_empty"`, `"admin_teams_malformed"`) — an operator's
+    `"admin_team_retired_name"`, `"admin_teams_empty"`, `"admin_teams_malformed"`,
+    `"oauth_without_token"`) — an operator's
     alert keys on `check=`, not on substring-matching a message that can reword out from under it. A
     no-op when `state.startup_warnings` is empty (local serve, or a server deployment with nothing to
     warn about) (BE-0352)."""

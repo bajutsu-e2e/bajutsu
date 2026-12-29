@@ -487,7 +487,7 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         # may still load the index or re-exchange its token — a divergence on a security branch is
         # the failure BE-0253 put this policy in `gate.py` to prevent.
         signed_store_route = file_store is not None and gate.is_signed_store_route(method, path)
-        if state.auth.token is None:
+        if not state.auth.gated:
             request.state.caller = _authenticate(request, path)
         elif not signed_store_route and not gate.is_open(
             method, path, oidc=state.auth.oidc is not None

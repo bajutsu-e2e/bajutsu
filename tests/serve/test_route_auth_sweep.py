@@ -8,7 +8,7 @@ dispatches ahead of its uniform path. A route added to the registry is swept on 
 meant to be reachable before login has to be added to `_OPEN` deliberately.
 
 It also sweeps every worker route with each kind of signed-in session on an OAuth deployment, where
-only the shared token is a worker.
+only the shared token is a worker, and every route of an OAuth deployment that has no token.
 """
 
 from __future__ import annotations
@@ -24,7 +24,6 @@ import pytest
 from _shared import _serve
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.pool import StaticPool
 from starlette.routing import Route as StarletteRoute
 
 from bajutsu import serve as srv
@@ -189,9 +188,8 @@ class _StubOAuth:
 
 def _oauth_state(tmp_path: Path) -> tuple[srv.ServeState, dict[str, str]]:
     """An OAuth deployment with a database, and a session id for each kind of signed-in caller."""
-    engine = create_engine(
-        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
-    )
+    # A file, not `:memory:`: the server's threads each need a connection to the same database.
+    engine = create_engine(f"sqlite:///{tmp_path / 'serve.db'}")
     Base.metadata.create_all(engine)
     repo = SqlRepository(engine)
     repo.ensure_org("acme", slug="acme", name="acme")
@@ -365,3 +363,87 @@ def test_a_worker_is_relayed_the_secrets_without_oauth(
     app = TestClient(make_app(state), base_url="http://127.0.0.1")
     assert app.post("/api/worker/lease", headers=headers).status_code == 200
     assert seen == [True, True]
+
+
+# --- OAuth with no shared token ----------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def tokenless_stdlib(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[tuple[int, dict[str, str]]]:
+    state, sessions = _oauth_state(tmp_path_factory.mktemp("tokenless-stdlib"))
+    state.auth.token = None
+    server, port = _serve(state)
+    try:
+        yield port, sessions
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture(scope="module")
+def tokenless_app(tmp_path_factory: pytest.TempPathFactory) -> tuple[TestClient, dict[str, str]]:
+    state, sessions = _oauth_state(tmp_path_factory.mktemp("tokenless-asgi"))
+    state.auth.token = None
+    return TestClient(make_app(state), follow_redirects=False), sessions
+
+
+@pytest.mark.parametrize(("method", "template"), _CASES, ids=[f"{m} {p}" for m, p in _CASES])
+def test_oauth_without_a_token_still_gates_every_route(
+    tokenless_stdlib: tuple[int, dict[str, str]],
+    tokenless_app: tuple[TestClient, dict[str, str]],
+    method: str,
+    template: str,
+) -> None:
+    port, _ = tokenless_stdlib
+    client, _ = tokenless_app
+    path = _concrete(template)
+    _check(method, template, _stdlib_answer(port, method, path), set(_OPEN))
+    _check(method, template, _app_answer(client, method, path), set(_OPEN))
+
+
+@pytest.mark.parametrize(("method", "template"), _WORKER_CASES)
+def test_oauth_without_a_token_admits_no_worker(
+    tokenless_app: tuple[TestClient, dict[str, str]], method: str, template: str
+) -> None:
+    client, sessions = tokenless_app
+    path = _concrete(template)
+    for headers, refusal in (
+        ({}, _GATE_REFUSAL),
+        ({"Authorization": "Bearer "}, _GATE_REFUSAL),
+        (_headers("bearer"), _GATE_REFUSAL),
+        (_headers(sessions["admin"]), _FORBIDDEN),
+    ):
+        resp = client.request(method, path, headers=headers)
+        assert (resp.status_code, _payload(resp.content)) == refusal
+
+
+@pytest.mark.parametrize("backend", ["stdlib", "asgi"])
+def test_oauth_without_a_token_applies_roles(
+    tokenless_stdlib: tuple[int, dict[str, str]],
+    tokenless_app: tuple[TestClient, dict[str, str]],
+    backend: str,
+) -> None:
+    port, stdlib_sessions = tokenless_stdlib
+    client, app_sessions = tokenless_app
+
+    def status(method: str, path: str, role: str) -> int:
+        if backend == "asgi":
+            return client.request(method, path, headers=_headers(app_sessions[role])).status_code
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            conn.request(method, path, headers=_headers(stdlib_sessions[role]))
+            return conn.getresponse().status
+        finally:
+            conn.close()
+
+    assert status("POST", "/api/config", "viewer") == 403
+    assert status("GET", "/api/runs", "viewer") == 200
+    assert status("GET", "/api/workers", "viewer") == 403
+
+
+def test_session_manager_is_gated_by_a_token_or_oauth() -> None:
+    assert not SessionManager().gated
+    assert SessionManager(token="s3cret").gated
+    assert SessionManager(oauth=_StubOAuth()).gated

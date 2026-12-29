@@ -51,7 +51,7 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
 
    | Variable | Meaning |
    |---|---|
-   | `BAJUTSU_SERVE_TOKEN` | Operator token. Workers use it. Every request needs it when OAuth is off. |
+   | `BAJUTSU_SERVE_TOKEN` | Operator token. Workers use it, and are refused without it. With OAuth off, every request needs it. |
    | `POSTGRES_PASSWORD` | Database password. Compose derives `BAJUTSU_DATABASE_URL` from it. |
    | `BAJUTSU_SECRETS_KEY` | Fernet key that encrypts stored secrets. Without it they cannot be recovered. |
    | `BAJUTSU_SERVER_STORE` | Bucket URI, either `s3://bucket` or `gs://bucket`, with an optional `/prefix`. |

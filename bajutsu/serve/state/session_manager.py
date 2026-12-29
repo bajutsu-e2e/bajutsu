@@ -28,7 +28,8 @@ class SessionManager:
     whom" methods that read them. Grouping them behind one boundary answers that question in one
     place, exactly as `JobRegistry` (BE-0198) did for job registration.
 
-    `token` is the optional shared token (None = open, the loopback-only legacy behavior; once
+    `token` is the optional shared token (None with no `oauth` either = open, the loopback-only
+    legacy behavior; once
     `oauth` is set it narrows to worker traffic, BE-0313); a login exchanges it for an opaque session
     id held by `sessions` — the token itself never lives in the browser. `sessions` is a swappable
     `SessionStore` seam (in-memory by default; a server backend swaps in a database-backed store,
@@ -54,6 +55,15 @@ class SessionManager:
     # `oauth` because it is the third way a caller becomes authenticated, fixed at construction
     # like the two above it.
     oidc: OidcConfig | None = None
+
+    @property
+    def gated(self) -> bool:
+        """Whether a request has to authenticate: a shared token or GitHub OAuth is configured.
+
+        OAuth alone counts. Judging by the token alone would serve a deployment that set up sign-in,
+        but no token, to anyone who can reach it.
+        """
+        return self.token is not None or self.oauth is not None
 
     def check_token(self, candidate: str) -> bool:
         """Constant-time compare of a presented token against the configured one."""
