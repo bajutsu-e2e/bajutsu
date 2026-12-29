@@ -119,13 +119,15 @@ Other seams:
 
 ## Auth layers
 
-Checks run in this order for each request ([`gate.py`](../../bajutsu/serve/gate.py), [`authz.py`](../../bajutsu/serve/authz.py)).
+Checks run in this order for each request ([`gate.py`](../../bajutsu/serve/gate.py), [`authz.py`](../../bajutsu/serve/authz.py)). Steps 2 to 5 apply when the deployment has a token or GitHub OAuth. With neither, every endpoint is open.
 
 1. **Transport hardening.** A `Host` allowlist (off on a wildcard bind). A CSRF check that `Origin` equals `Host`. Security headers. See [`gate.py`](../../bajutsu/serve/gate.py).
 2. **Open routes.** The index, `/api/login`, and frontend modules. Also OAuth login and callback. Also `/api/oidc/exchange` when OIDC settings exist ([`gate.py`](../../bajutsu/serve/gate.py)).
-3. **Bearer token.** `BAJUTSU_SERVE_TOKEN` reaches everything. With GitHub OAuth configured it reaches worker routes alone.
-4. **`_SESSION_COOKIE`.** The identity kind is `human`, `machine`, or `api-key` ([`principal.py`](../../bajutsu/serve/sessions/principal.py)).
+3. **Bearer token.** `BAJUTSU_SERVE_TOKEN` reaches everything. With GitHub OAuth configured it reaches worker routes alone. Those routes then take nothing else. A signed-in user of any role gets 403 on `/api/worker/*` and `/api/runs/{id}/upload-urls`.
+4. **`_SESSION_COOKIE`.** The identity kind is `human`, `machine`, or `api-key` ([`principal.py`](../../bajutsu/serve/sessions/principal.py)). With GitHub OAuth configured, one that names no user gets 401.
 5. **Role check.** Roles are viewer, editor, and admin, taken from GitHub Team membership. `authz.required_role` maps each route to a role.
+
+The gate decides the authentication method once per request ([`Caller`](../../bajutsu/serve/gate.py)). Handlers read that answer. The stored secrets and the live relays go to a shared-token caller alone. A server with neither a token nor OAuth gives them to any caller.
 
 - `POST /api/logout` ends the caller's sign-in. Each transport answers it itself, like `/api/login`, because it clears the browser credential. `GET /api/account` has no role gate. The machine and API-key allowlists omit both routes, so those callers get 403.
 - A machine identity may reach an allowlist alone. The list is `_MACHINE_PATHS` in [`gate.py`](../../bajutsu/serve/gate.py), plus job and group polls.

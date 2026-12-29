@@ -640,7 +640,7 @@ def test_the_gate_derives_identity_from_the_same_read_as_the_kind(tmp_path: Path
     Asking separately let a session that stopped validating in between answer None to *both* —
     neither machine nor human — and the request was then served as the identity-less shared-token
     caller, which is full access. A human session refused by the role gate is what discriminates:
-    the old code reached `actor_for` -> `identity()` for the login after already reading the
+    the old code reached `identity()` for the login after already reading the
     principal, so a second read would show up here.
     """
     key = _key()

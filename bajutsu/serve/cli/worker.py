@@ -118,6 +118,9 @@ _LEASE_TIMEOUT_SECONDS = 30.0
 # 2 s of backoff come to about 63 s, the same bound as the decline post. A later try would otherwise
 # reach a lease already reclaimed and re-run a finished job.
 _RESULT_ATTEMPTS, _RESULT_RETRY_SECONDS, _RESULT_TIMEOUT_SECONDS = 3, 1.0, 20.0
+# Asking for evidence URLs comes out of that same window, ahead of the post. It is best-effort, so a
+# stall costs seconds rather than a share of the lease.
+_EVIDENCE_SIGN_TIMEOUT = 10.0
 
 # The most time the last flush after a job may spend, so a slow control plane delays the result
 # post by seconds rather than by one timeout per pending batch.
@@ -1364,22 +1367,31 @@ def _finish_job(
         return
 
     run_id = result.get("runId")
-    posted = _post_result(url, job_id, wid, result, auth_token)
-    if on_posted is not None:
-        on_posted()
-
-    # Upload the run's evidence via presigned URLs the control plane signs (BE-0110): the worker
-    # holds no cloud credentials of its own. Runs *after* the result is posted — heartbeats stop
-    # once the run returns, so a slow upload must not delay the post and risk the lease being
-    # reclaimed. Best-effort and time-bounded: a failure or stall warns and never affects the run.
-    if run_id:
-        _upload_evidence(
+    # Evidence goes through presigned URLs the control plane signs (BE-0110): the worker holds no
+    # cloud credentials of its own. The URLs are signed against the lease, so they are asked for
+    # before the post ends it.
+    evidence_urls = (
+        _sign_evidence(
             job_work,
             run_id,
             url=url,
             auth_token=auth_token,
+            job_id=job_id,
+            worker_id=wid,
             evidence_prefix=str(spec.get("evidence_prefix") or ""),
         )
+        if run_id
+        else {}
+    )
+    posted = _post_result(url, job_id, wid, result, auth_token)
+    if on_posted is not None:
+        on_posted()
+
+    # The upload itself runs *after* the result is posted — heartbeats stop once the run returns,
+    # so a slow upload must not delay the post and risk the lease being reclaimed. Best-effort and
+    # time-bounded: a failure or stall warns and never affects the run.
+    if run_id:
+        _upload_evidence(job_work, run_id, urls=evidence_urls)
 
     # Say which way it went: a run that died on its first line ("No module named bajutsu")
     # otherwise looked exactly like a pass from this console.
@@ -2340,7 +2352,12 @@ def _get_file(url: str, dest: Path, *, timeout: float | None = None) -> None:
 
 
 def _request_upload_urls(
-    url: str, endpoint: str, body: dict[str, Any], auth_token: str | None
+    url: str,
+    endpoint: str,
+    body: dict[str, Any],
+    auth_token: str | None,
+    *,
+    timeout: float = _UPLOAD_HTTP_TIMEOUT,
 ) -> dict[str, Any]:
     """Ask the control plane for a presigned PUT URL per file (BE-0110 evidence, BE-0160 artifacts).
 
@@ -2348,9 +2365,7 @@ def _request_upload_urls(
     the caller decides whether to swallow it (evidence, uploaded after the verdict) or fail the run
     (artifacts). An empty mapping means the destination isn't configured — nothing to upload.
     """
-    code, resp = _post_json(
-        f"{url}{endpoint}", body, token=auth_token, timeout=_UPLOAD_HTTP_TIMEOUT
-    )
+    code, resp = _post_json(f"{url}{endpoint}", body, token=auth_token, timeout=timeout)
     if code != 200:
         raise RuntimeError(f"{endpoint} returned {code}")
     urls = resp.get("urls")
@@ -3131,32 +3146,57 @@ class PresignedWorkerIO:
         _put_file(put_url, src, content_type_for(ref), timeout=_UPLOAD_HTTP_TIMEOUT)
 
 
-def _upload_evidence(
-    work: Path, run_id: str, *, url: str, auth_token: str | None, evidence_prefix: str
-) -> None:
-    """Ask the control plane for presigned PUT URLs for this run's tree and upload each file.
+def _sign_evidence(
+    work: Path,
+    run_id: str,
+    *,
+    url: str,
+    auth_token: str | None,
+    job_id: str,
+    worker_id: str,
+    evidence_prefix: str,
+) -> dict[str, Any]:
+    """Ask the control plane for a presigned PUT URL per file of this run's evidence.
 
-    Best-effort by design (BE-0110): the run's result is already posted, so any failure here is
-    logged and dropped, never raised, and every HTTP call is time-bounded so a stall can't strand the
-    worker. When no evidence store is configured the endpoint returns no URLs and this uploads nothing.
+    Asked while this worker still holds the job's lease, which the endpoint requires, so before the
+    result post ends it. Best-effort (BE-0110): a failure is logged and nothing is uploaded, and the
+    call is bounded tightly, since heartbeats have stopped and the result is still to be posted. When
+    no evidence store is configured the endpoint returns no URLs.
     """
     run_dir = work / DEFAULT_RUNS_DIR / run_id
     if not run_dir.is_dir():
-        return
+        return {}
     files = _evidence_files(run_dir)
     if not files:
-        return
+        return {}
     try:
-        urls = _request_upload_urls(
+        return _request_upload_urls(
             url,
             f"/api/runs/{run_id}/upload-urls",
-            {"files": files, "evidence_prefix": evidence_prefix},
+            # Sent for an older control plane, which still reads the prefix from the body; a
+            # current one takes it from the leased job and ignores this.
+            {
+                "job_id": job_id,
+                "worker_id": worker_id,
+                "files": files,
+                "evidence_prefix": evidence_prefix,
+            },
             auth_token,
+            timeout=_EVIDENCE_SIGN_TIMEOUT,
         )
-    except Exception as e:  # noqa: BLE001  # the result is already posted; evidence upload is best effort
+    except Exception as e:  # noqa: BLE001  # evidence upload is best effort, never the verdict
         _logger.warning("evidence upload-urls failed for run %s: %s", run_id, e)
-        return
-    uploaded = _put_tree_files(run_dir, urls, best_effort=True)
+        return {}
+
+
+def _upload_evidence(work: Path, run_id: str, *, urls: dict[str, Any]) -> None:
+    """Upload this run's tree to the URLs `_sign_evidence` got.
+
+    Best-effort by design (BE-0110): the run's result is already posted, so any failure here is
+    logged and dropped, never raised, and every PUT is time-bounded so a stall can't strand the
+    worker.
+    """
+    uploaded = _put_tree_files(work / DEFAULT_RUNS_DIR / run_id, urls, best_effort=True)
     if uploaded:
         typer.echo(f"  uploaded {uploaded} evidence file(s) for run {run_id}")
 

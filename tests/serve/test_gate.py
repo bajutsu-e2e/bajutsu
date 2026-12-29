@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from bajutsu.serve import gate
 from bajutsu.serve.server.oauth import Identity
+from bajutsu.serve.sessions import MACHINE
 from bajutsu.serve.state import SessionManager
 
 
@@ -73,19 +74,36 @@ def test_is_open_covers_the_login_ui_login_endpoint_and_frontend_modules() -> No
     assert gate.is_open("GET", "/serve.css") is False
 
 
-def test_is_authorized_by_bearer_token() -> None:
-    auth = SessionManager(token="s3cret")
-    assert gate.is_authorized(auth, "Bearer s3cret", None, path="/api/runs") is True
-    assert gate.is_authorized(auth, "Bearer wrong", None, path="/api/runs") is False
-    assert gate.is_authorized(auth, "", None, path="/api/runs") is False
+def _method(auth: SessionManager, authorization: str, sid: str | None, path: str) -> str | None:
+    caller = gate.authenticate(auth, authorization, sid, path=path)
+    return caller.method if caller is not None else None
 
 
-def test_is_authorized_by_session_cookie() -> None:
+def test_authenticate_by_bearer_token() -> None:
     auth = SessionManager(token="s3cret")
-    sid = auth.issue_session()
-    assert gate.is_authorized(auth, "", sid, path="/api/runs") is True
-    assert gate.is_authorized(auth, "", "not-a-session", path="/api/runs") is False
-    assert gate.is_authorized(auth, "", None, path="/api/runs") is False
+    assert _method(auth, "Bearer s3cret", None, "/api/runs") == "bearer"
+    assert _method(auth, "Bearer wrong", None, "/api/runs") is None
+    assert _method(auth, "", None, "/api/runs") is None
+
+
+def test_authenticate_by_session_cookie() -> None:
+    auth = SessionManager(token="s3cret")
+    sid = auth.issue_session("alice")
+    caller = gate.authenticate(auth, "", sid, path="/api/runs")
+    assert caller is not None and caller.method == "session" and caller.identity == "alice"
+    assert _method(auth, "", "not-a-session", "/api/runs") is None
+    assert _method(auth, "", None, "/api/runs") is None
+
+
+def test_authenticate_tells_a_machine_session_apart() -> None:
+    auth = SessionManager(token="s3cret")
+    sid = auth.issue_session("repo:acme/app", org="acme", kind=MACHINE)
+    assert _method(auth, "", sid, "/api/runs") == "machine"
+
+
+def test_authenticate_with_no_token_configured_is_open() -> None:
+    auth = SessionManager(token=None)
+    assert _method(auth, "", None, "/api/worker/lease") == "open"
 
 
 class _StubOAuth:
@@ -115,9 +133,8 @@ _WORKER_PATHS = (
 def test_bearer_token_authorizes_any_path_without_oauth() -> None:
     # The single-Mac token deployment (no OAuth): the shared token still reaches every endpoint.
     auth = SessionManager(token="s3cret")
-    assert gate.is_authorized(auth, "Bearer s3cret", None, path="/api/config") is True
-    for path in _WORKER_PATHS:
-        assert gate.is_authorized(auth, "Bearer s3cret", None, path=path) is True
+    for path in ("/api/config", *_WORKER_PATHS):
+        assert _method(auth, "Bearer s3cret", None, path) == "bearer"
 
 
 def test_bearer_token_narrows_to_worker_paths_once_oauth_is_configured() -> None:
@@ -125,7 +142,7 @@ def test_bearer_token_narrows_to_worker_paths_once_oauth_is_configured() -> None
     # Bearer bypass on every other endpoint.
     auth = SessionManager(token="s3cret", oauth=_StubOAuth())
     for path in _WORKER_PATHS:
-        assert gate.is_authorized(auth, "Bearer s3cret", None, path=path) is True
+        assert _method(auth, "Bearer s3cret", None, path) == "bearer"
     for path in (
         "/api/config",
         "/api/run",
@@ -135,20 +152,36 @@ def test_bearer_token_narrows_to_worker_paths_once_oauth_is_configured() -> None
         # upload-urls shape check — only the exact "/upload-urls" suffix is worker traffic.
         "/api/runs/20260101-000000/restore",
     ):
-        assert gate.is_authorized(auth, "Bearer s3cret", None, path=path) is False
+        assert _method(auth, "Bearer s3cret", None, path) is None
     # A valid session cookie still authorizes a non-worker path (the human OAuth session).
     sid = auth.issue_session("alice")
-    assert gate.is_authorized(auth, "Bearer s3cret", sid, path="/api/run") is True
+    assert _method(auth, "Bearer s3cret", sid, "/api/run") == "session"
 
 
-def test_actor_for_returns_the_session_identity() -> None:
+def test_a_token_login_session_stops_counting_once_oauth_is_configured() -> None:
     auth = SessionManager(token="s3cret")
-    sid = auth.issue_session("alice")
-    assert gate.actor_for(auth, sid) == "alice"
-    # A shared-token session (no identity) and an unknown / absent session have no actor.
-    assert gate.actor_for(auth, auth.issue_session()) is None
-    assert gate.actor_for(auth, "not-a-session") is None
-    assert gate.actor_for(auth, None) is None
+    sid = auth.issue_session()
+    assert _method(auth, "", sid, "/api/runs") == "session"
+    auth.oauth = _StubOAuth()
+    assert _method(auth, "", sid, "/api/runs") is None
+
+
+def test_a_session_is_refused_a_worker_route_once_oauth_is_configured() -> None:
+    auth = SessionManager(token="s3cret", oauth=_StubOAuth())
+    signed_in: tuple[gate.AuthMethod, ...] = ("session", "machine", "api-key")
+    for method in signed_in:
+        assert gate.forbidden_without_token(auth, gate.Caller(method), "/api/worker/lease") is True
+        upload = "/api/runs/20260101-000000/upload-urls"
+        assert gate.forbidden_without_token(auth, gate.Caller(method), upload) is True
+        assert gate.forbidden_without_token(auth, gate.Caller(method), "/api/runs") is False
+    token_holders: tuple[gate.AuthMethod, ...] = ("bearer", "open")
+    for method in token_holders:
+        assert gate.forbidden_without_token(auth, gate.Caller(method), "/api/worker/lease") is False
+
+
+def test_a_session_keeps_a_worker_route_without_oauth() -> None:
+    auth = SessionManager(token="s3cret")
+    assert gate.forbidden_without_token(auth, gate.Caller("session"), "/api/worker/lease") is False
 
 
 # --- the machine allowlist (BE-0414 unit 3) -----------------------------------------------------

@@ -35,6 +35,7 @@ from bajutsu.serve.cli.worker import (
     _post_json,
     _put_file,
     _put_tree_files,
+    _sign_evidence,
     _upload_evidence,
     _without_query,
     _write_console_log,
@@ -1098,24 +1099,38 @@ def test_evidence_files_lists_relative_paths_and_skips_symlinks(tmp_path: Path) 
     assert _evidence_files(run) == ["00-login/after.png", "manifest.json"]
 
 
+def _sign_and_upload(work: Path, run_id: str, *, url: str, evidence_prefix: str = "") -> None:
+    urls = _sign_evidence(
+        work,
+        run_id,
+        url=url,
+        auth_token=None,
+        job_id="j1",
+        worker_id="w1",
+        evidence_prefix=evidence_prefix,
+    )
+    _upload_evidence(work, run_id, urls=urls)
+
+
 def test_upload_evidence_puts_each_file_with_its_content_type(tmp_path: Path) -> None:
     _run_tree(tmp_path, "r1")
     with _evidence_server() as (httpd, base):
-        _upload_evidence(tmp_path, "r1", url=base, auth_token=None, evidence_prefix="main/")
+        _sign_and_upload(tmp_path, "r1", url=base, evidence_prefix="main/")
     puts = httpd.puts
     assert set(puts) == {"00-login/after.png", "manifest.json"}
     assert puts["00-login/after.png"]["body"] == b"\x89PNG"
     assert puts["00-login/after.png"]["content_type"] == "image/png"
     assert puts["manifest.json"]["content_type"] == "application/json"
-    # The worker relays the run's file list and the per-run prefix to the endpoint.
+    # The worker names its lease, and relays the run's file list and the per-run prefix.
     req = httpd.url_requests[0]
+    assert (req["job_id"], req["worker_id"]) == ("j1", "w1")
     assert req["evidence_prefix"] == "main/"
     assert sorted(req["files"]) == ["00-login/after.png", "manifest.json"]
 
 
 def test_upload_evidence_is_a_noop_without_a_run_dir(tmp_path: Path) -> None:
     with _evidence_server() as (httpd, base):
-        _upload_evidence(tmp_path, "missing", url=base, auth_token=None, evidence_prefix="")
+        _sign_and_upload(tmp_path, "missing", url=base)
     assert httpd.url_requests == []
 
 
@@ -1123,24 +1138,24 @@ def test_upload_evidence_survives_a_per_file_put_failure(tmp_path: Path) -> None
     # A failed PUT must warn and move on — the run's verdict is already final (BE-0110).
     _run_tree(tmp_path, "r1")
     with _evidence_server(put_fail={"00-login/after.png"}) as (httpd, base):
-        _upload_evidence(tmp_path, "r1", url=base, auth_token=None, evidence_prefix="")
+        _sign_and_upload(tmp_path, "r1", url=base)
     puts = httpd.puts
     assert set(puts) == {"manifest.json"}  # the good file still uploaded
 
 
 def test_upload_evidence_does_not_raise_on_a_malformed_signed_url(tmp_path: Path) -> None:
-    # A malformed URL from the endpoint raises ValueError in urlopen; the upload runs before the
-    # result post, so it must be caught, not crash the worker (BE-0110 best-effort).
+    # A malformed URL from the endpoint raises ValueError in urlopen; it must be caught, not crash
+    # the worker (BE-0110 best-effort).
     _run_tree(tmp_path, "r1")
     with _evidence_server(url_override="not a url") as (_httpd, base):
-        _upload_evidence(tmp_path, "r1", url=base, auth_token=None, evidence_prefix="")  # no raise
+        _sign_and_upload(tmp_path, "r1", url=base)  # no raise
 
 
 def test_upload_evidence_ignores_a_non_dict_urls_response(tmp_path: Path) -> None:
     # A malformed `urls` (not a dict) must not crash the worker on `.items()`.
     _run_tree(tmp_path, "r1")
     with _evidence_server(urls_response=["nope"]) as (httpd, base):
-        _upload_evidence(tmp_path, "r1", url=base, auth_token=None, evidence_prefix="")
+        _sign_and_upload(tmp_path, "r1", url=base)
     assert httpd.puts == {}
 
 
@@ -1152,9 +1167,46 @@ def test_upload_evidence_skips_a_key_that_escapes_the_run_dir(tmp_path: Path) ->
             "../../escape.txt": f"{base}/put/escape",
             "manifest.json": f"{base}/put/manifest.json",
         }
-        _upload_evidence(tmp_path, "r1", url=base, auth_token=None, evidence_prefix="")
+        _sign_and_upload(tmp_path, "r1", url=base)
     puts = httpd.puts
     assert set(puts) == {"manifest.json"}  # the escaping key was skipped
+
+
+def test_a_finished_job_signs_evidence_before_it_posts_the_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The endpoint signs only under a lease, which the result post ends.
+    _run_tree(tmp_path, "r1")
+    posted: list[str] = []
+
+    def post(url: str, body: dict[str, Any], **_kwargs: Any) -> tuple[int, Any]:
+        posted.append(url)
+        return 200, {"urls": {}}
+
+    monkeypatch.setattr(worker_mod, "_post_json", post)
+    worker_mod._finish_job(
+        url="http://cp",
+        auth_token=None,
+        wid="w1",
+        job_id="j1",
+        spec={},
+        outcome=({"ok": True, "runId": "r1"}, False, tmp_path),
+    )
+    assert posted == ["http://cp/api/runs/r1/upload-urls", "http://cp/api/worker/result"]
+
+
+def test_signing_evidence_leaves_the_result_post_inside_the_lease() -> None:
+    # Heartbeats have stopped by then, so everything up to the last result try shares the lease.
+    backoff = sum(
+        worker_mod._RESULT_RETRY_SECONDS * 2**n for n in range(worker_mod._RESULT_ATTEMPTS - 1)
+    )
+    worst = (
+        worker_mod._LOG_FINAL_FLUSH_BUDGET
+        + worker_mod._EVIDENCE_SIGN_TIMEOUT
+        + worker_mod._RESULT_ATTEMPTS * worker_mod._RESULT_TIMEOUT_SECONDS
+        + backoff
+    )
+    assert worst < 90  # the 120 s lease less a heartbeat interval
 
 
 # --- PresignedWorkerIO: artifact / scenario upload + baseline download (BE-0160) ----------------

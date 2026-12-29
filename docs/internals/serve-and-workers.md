@@ -53,7 +53,7 @@ Five states exist in the queue ([`sql_repository.py`](../../bajutsu/serve/server
 | `failed` | The worker posted an error, or the attempts ran out. | Terminal. |
 | `cancelled` | A cancel reached the job. | Terminal. |
 
-Running is a phase of `leased`, not a state ([`repository.py`](../../bajutsu/serve/server/db/repository.py)). The artifact upload is a phase of `leased` too. The route `/api/worker/artifact-urls` signs while the worker holds the lease ([source](../../bajutsu/serve/operations/worker_uploads.py)). The evidence upload is the exception. The worker posts the result first, so the job is already `done` or `failed` while its evidence uploads.
+Running is a phase of `leased`, not a state ([`repository.py`](../../bajutsu/serve/server/db/repository.py)). The artifact upload is a phase of `leased` too. The route `/api/worker/artifact-urls` signs while the worker holds the lease ([source](../../bajutsu/serve/operations/worker_uploads.py)). The evidence upload is the exception. The worker gets its URLs while it holds the lease. The files upload after the result post, when the job is already `done` or `failed`.
 The state `done` means the worker finished the job. The run's own pass or fail lives in its manifest.
 
 ## One job, end to end
@@ -78,9 +78,10 @@ sequenceDiagram
     W->>S: POST /api/worker/artifact-urls
     S-->>W: presigned URLs
     W->>O: PUT run tree
+    W->>S: POST /api/runs/RUN/upload-urls
+    S-->>W: presigned URLs
     W->>S: POST /api/worker/result
     S->>S: done or failed
-    W->>S: POST /api/runs/RUN/upload-urls
     W->>O: PUT evidence copy
     C->>S: read events and report
 ```
@@ -99,10 +100,11 @@ sequenceDiagram
    The server accepts the result from the lease holder.
    It sets the job `done`, `failed`, or `cancelled` ([`worker_result`](../../bajutsu/serve/operations/worker.py)).
    It also records the run in its history ([`_persist_worker_run`](../../bajutsu/serve/operations/worker.py)).
-7. **Evidence upload.** The worker uploads the evidence copy after the result ([`_finish_job`](../../bajutsu/serve/cli/worker.py)).
+7. **Evidence upload.** The worker asks for the evidence URLs before it posts the result ([`_finish_job`](../../bajutsu/serve/cli/worker.py)).
+   It uploads the copy after the post.
 8. **Report.** The client reads the job's events and the stored run through the server ([API](serve.md#http-api-by-area)).
 
-The worker posts the result before the evidence upload. A slow evidence upload then cannot let the lease lapse ([`_finish_job`](../../bajutsu/serve/cli/worker.py)). The extra copy from `--evidence-store` is best-effort ([evidence upload](../guides/self-hosting/workers.md#evidence-upload)).
+The extra copy from `--evidence-store` is best-effort ([evidence upload](../guides/self-hosting/workers.md#evidence-upload)).
 
 ## Capability-token routing
 

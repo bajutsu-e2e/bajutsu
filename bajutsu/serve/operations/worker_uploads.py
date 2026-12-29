@@ -19,15 +19,14 @@ from bajutsu.serve.server.object_store import artifact_prefix, org_prefix, scena
 from bajutsu.serve.state import ServeState
 
 
-def _job_org(
+def held_job(
     state: ServeState, job_id: Any, worker_id: Any
-) -> tuple[str | None, tuple[dict[str, Any], int] | None]:
-    """Resolve the org to sign for from the job *worker_id* currently holds a lease on, or an error.
+) -> tuple[dict[str, Any], None] | tuple[None, tuple[dict[str, Any], int]]:
+    """The job *worker_id* currently holds a lease on, as the repository has it, or the refusal.
 
-    The org comes from the leased job (looked up server-side), never a worker-supplied value, so
-    multi-tenant isolation holds even though the worker relays the job id. Signing is refused unless
-    the job is still ``leased`` *by this worker* (mirroring `worker_result`), so a leaked or stale
-    job id — a done/failed job, or one another worker holds — can't be replayed to push objects.
+    Signing is refused unless the job is still ``leased`` *by this worker* (mirroring
+    `worker_result`), so a leaked or stale job id — a done/failed job, or one another worker
+    holds — can't be replayed to push objects.
     """
     if not isinstance(job_id, str) or not job_id:
         return None, ({"error": "job_id is required"}, 400)
@@ -40,6 +39,20 @@ def _job_org(
         return None, ({"error": f"job {job_id} not found"}, 404)
     if info.get("status") != "leased" or info.get("leased_by") != worker_id:
         return None, ({"error": "job is not leased by this worker"}, 409)
+    return info, None
+
+
+def _job_org(
+    state: ServeState, job_id: Any, worker_id: Any
+) -> tuple[str | None, tuple[dict[str, Any], int] | None]:
+    """Resolve the org to sign for from the job *worker_id* holds (`held_job`), or an error.
+
+    The org comes from the leased job (looked up server-side), never a worker-supplied value, so
+    multi-tenant isolation holds even though the worker relays the job id.
+    """
+    info, err = held_job(state, job_id, worker_id)
+    if info is None:
+        return None, err
     return (info.get("org_id") or DEFAULT_ORG), None
 
 

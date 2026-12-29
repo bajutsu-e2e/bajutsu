@@ -176,6 +176,7 @@ def test_stdlib_ctx_decodes_a_path_param_exactly_once() -> None:
         lambda _key: None,
         actor=lambda: None,
         session=lambda: None,
+        auth_method=lambda: None,
         machine_org=lambda: None,
         ci_job=lambda: None,
     )
@@ -191,6 +192,7 @@ def test_fastapi_ctx_returns_the_starlette_decoded_param_without_re_decoding() -
         {},
         actor=lambda: None,
         session=lambda: None,
+        auth_method=lambda: None,
         machine_org=lambda: None,
         ci_job=lambda: None,
     )
