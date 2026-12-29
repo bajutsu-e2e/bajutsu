@@ -54,7 +54,7 @@ Alert on the `event` field, not on message text. The names come from [`EVENTS`](
 The `check` values of `server.startup_warning` ([`serve`](../../../bajutsu/serve/__init__.py)) include:
 
 - `oauth_half_configured`, `admin_teams_empty`, `admin_teams_malformed`.
-- `admin_team_retired_name`, `oidc_without_token`, `oidc_without_joserfc`.
+- `admin_team_retired_name`, `oauth_without_token`, `oidc_without_token`, `oidc_without_joserfc`.
 
 Actions by a signed-in user are also written to the `audit_log` table ([`model`](../../../bajutsu/serve/server/models/audit_log.py)), with the user and org. A shared-token request has no identity and writes no audit entry.
 
