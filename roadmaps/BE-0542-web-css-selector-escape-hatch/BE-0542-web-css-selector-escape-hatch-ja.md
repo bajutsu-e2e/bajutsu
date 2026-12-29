@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0542") |
-| 実装 PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721)（単位 1〜3）、[#2734](https://github.com/bajutsu-e2e/bajutsu/pull/2734)（単位 4〜8） |
+| 実装 PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721)（単位 1〜3）、[#2734](https://github.com/bajutsu-e2e/bajutsu/pull/2734)（単位 4〜8）、[#3359](https://github.com/bajutsu-e2e/bajutsu/pull/3359)（修正：`extract` の中の `css`） |
 | トピック | シナリオ記述機能 |
 <!-- /BE-METADATA -->
 
@@ -135,6 +135,7 @@ XPath、shadow Document Object Model (DOM) の貫通、iframe、`within` の中�
   - `CssSelectorUnsupported` は `RuntimeError` で、`SelectorError` と `ValueError` のどちらにも属しません。
   - `fake` プラットフォームは `cssSelector` を宣言しないので、`fake` ターゲットは設定の読み込み時に、`startWhen` と `hooks.interrupts` の `css` を拒否します。
   - `css-selector` の finding の報告と集計は、型付きの走査 1 つに任せました。2 つ目の走査を段階評価の走査と相殺すると、ある出現を隠したり重複させたりするためです。
+- [#3359](https://github.com/bajutsu-e2e/bajutsu/pull/3359)、2026-12-28：`extract` の中の `css` セレクタにあった 2 つの不具合を直しました。どちらも #2734 の後に積んだコミットで、マージされないまま残っていたものです。extract は、settle のポーリングが合意した値ではなく、再度問い合わせた時点でページが持っていた値を束縛していました。また `find_css` が `extract` のマッピングをたどっておらず、プリフライトと config のロード、codegen がそこにある `css` セレクタを見落としていました。
 
 ## 参考
 
