@@ -104,7 +104,7 @@ sequenceDiagram
    It uploads the copy after the post.
 8. **Report.** The client reads the job's events and the stored run through the server ([API](serve.md#http-api-by-area)).
 
-The worker posts the result before the evidence upload. A slow evidence upload then cannot let the lease lapse ([`_finish_job`](../../bajutsu/serve/cli/worker.py)). The extra copy from `--evidence-store` is best-effort ([evidence upload](../guides/self-hosting/workers.md#evidence-upload)).
+The extra copy from `--evidence-store` is best-effort ([evidence upload](../guides/self-hosting/workers.md#evidence-upload)).
 
 ## Capability-token routing
 

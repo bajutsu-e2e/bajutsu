@@ -467,3 +467,29 @@ def test_oauth_refuses_a_session_left_from_the_token_login(tmp_path: Path, backe
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.mark.parametrize("backend", ["stdlib", "asgi"])
+def test_an_api_key_is_refused_a_worker_route_even_if_listed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: str
+) -> None:
+    # A worker route added to the key allowlist must still take the shared token only.
+    key = Principal(identity="api-key:k1", org="acme", kind="api-key", role="admin")
+    monkeypatch.setattr("bajutsu.serve.api_keys.admit", lambda *_a, **_k: key)
+    state, _ = _oauth_state(tmp_path)
+    headers = {"Authorization": "Bearer bajutsu_k1_secret"}
+    if backend == "asgi":
+        monkeypatch.setattr("bajutsu.serve.api_keys.bearer_key", lambda _header: "k1")
+        resp = TestClient(make_app(state)).post("/api/worker/lease", headers=headers)
+        assert (resp.status_code, _payload(resp.content)) == _FORBIDDEN
+        return
+    server, port = _serve(state)
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        conn.request("POST", "/api/worker/lease", headers=headers)
+        answer = conn.getresponse()
+        assert (answer.status, _payload(answer.read())) == _FORBIDDEN
+        conn.close()
+    finally:
+        server.shutdown()
+        server.server_close()

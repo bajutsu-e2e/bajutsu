@@ -1195,6 +1195,20 @@ def test_a_finished_job_signs_evidence_before_it_posts_the_result(
     assert posted == ["http://cp/api/runs/r1/upload-urls", "http://cp/api/worker/result"]
 
 
+def test_signing_evidence_leaves_the_result_post_inside_the_lease() -> None:
+    # Heartbeats have stopped by then, so everything up to the last result try shares the lease.
+    backoff = sum(
+        worker_mod._RESULT_RETRY_SECONDS * 2**n for n in range(worker_mod._RESULT_ATTEMPTS - 1)
+    )
+    worst = (
+        worker_mod._LOG_FINAL_FLUSH_BUDGET
+        + worker_mod._EVIDENCE_SIGN_TIMEOUT
+        + worker_mod._RESULT_ATTEMPTS * worker_mod._RESULT_TIMEOUT_SECONDS
+        + backoff
+    )
+    assert worst < 90  # the 120 s lease less a heartbeat interval
+
+
 # --- PresignedWorkerIO: artifact / scenario upload + baseline download (BE-0160) ----------------
 
 

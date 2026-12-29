@@ -118,6 +118,9 @@ _LEASE_TIMEOUT_SECONDS = 30.0
 # 2 s of backoff come to about 63 s, the same bound as the decline post. A later try would otherwise
 # reach a lease already reclaimed and re-run a finished job.
 _RESULT_ATTEMPTS, _RESULT_RETRY_SECONDS, _RESULT_TIMEOUT_SECONDS = 3, 1.0, 20.0
+# Asking for evidence URLs comes out of that same window, ahead of the post. It is best-effort, so a
+# stall costs seconds rather than a share of the lease.
+_EVIDENCE_SIGN_TIMEOUT = 10.0
 
 # The most time the last flush after a job may spend, so a slow control plane delays the result
 # post by seconds rather than by one timeout per pending batch.
@@ -3170,7 +3173,8 @@ def _sign_evidence(
         return _request_upload_urls(
             url,
             f"/api/runs/{run_id}/upload-urls",
-            # The server takes the prefix from the job itself; it is sent for one that does not.
+            # Sent for an older control plane, which still reads the prefix from the body; a
+            # current one takes it from the leased job and ignores this.
             {
                 "job_id": job_id,
                 "worker_id": worker_id,
@@ -3178,7 +3182,7 @@ def _sign_evidence(
                 "evidence_prefix": evidence_prefix,
             },
             auth_token,
-            timeout=_LEASE_TIMEOUT_SECONDS,
+            timeout=_EVIDENCE_SIGN_TIMEOUT,
         )
     except Exception as e:  # noqa: BLE001  # evidence upload is best effort, never the verdict
         _logger.warning("evidence upload-urls failed for run %s: %s", run_id, e)

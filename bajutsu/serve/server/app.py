@@ -443,12 +443,17 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
             return JSONResponse({"error": "forbidden"}, status_code=403)
         return None
 
-    def _gate_api_key(request: Request, key: Principal | api_keys.Refusal) -> Response | None:
+    def _gate_api_key(
+        request: Request, path: str, key: Principal | api_keys.Refusal
+    ) -> Response | None:
         """The API-key half (BE-0509): such a request has no session to read and no user row for
         the role gate, so what `admit` answered is the whole verdict."""
         if isinstance(key, api_keys.Refusal):
             return JSONResponse({"error": key.error}, status_code=key.status)
-        request.state.caller = gate.Caller("api-key", key)
+        caller = gate.Caller("api-key", key)
+        if gate.forbidden_without_token(state.auth, caller, path):
+            return JSONResponse({"error": "forbidden"}, status_code=403)
+        request.state.caller = caller
         # The same slot a machine session fills, so `state.org_for` answers the key's org.
         request.state.machine_org = key.org
         # Bound on the request's own context, which the endpoint copies: the threadpool binding
@@ -502,7 +507,9 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
                 else None
             )
             refusal = (
-                _gate_session(request, method, path) if key is None else _gate_api_key(request, key)
+                _gate_session(request, method, path)
+                if key is None
+                else _gate_api_key(request, path, key)
             )
             if refusal is not None:
                 return _hardened(refusal)

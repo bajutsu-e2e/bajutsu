@@ -38,8 +38,9 @@ def generate_upload_urls(
 
     Returns:
         ``({"urls": {file: url, ...}}, 200)``, or an error payload: 400 for a missing id or an
-        unsafe run id, prefix, or file path, 404 for an unknown job, and 409 when the worker does
-        not hold the job's lease or the run id belongs to another org.
+        unsafe run id, prefix, or file path, 404 for an unknown job, 409 when the worker does not
+        hold the job's lease or the run id belongs to another org, and 503 when no database is
+        wired to read the lease from.
     """
     target = state.evidence
     if target is None:

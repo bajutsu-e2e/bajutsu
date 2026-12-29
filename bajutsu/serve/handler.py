@@ -31,6 +31,7 @@ from bajutsu.serve.helpers import (
     valid_run_id,
 )
 from bajutsu.serve.routes import ROUTES, json_body_cap, match_route
+from bajutsu.serve.sessions import Principal
 from bajutsu.serve.state import ConfigUnavailable, ServeState
 from bajutsu.serve.upload_artifacts import StoredKind
 from bajutsu.serve.uploads import (
@@ -297,6 +298,18 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             sid = self._session_value()
             return sid if sid is not None and state.auth.valid_session(sid) else None
 
+        def _gate_api_key(self, key: Principal | api_keys.Refusal, path: str) -> bool:
+            """The API-key half of `_gate` (BE-0509): what `api_keys.admit` answered, short of a
+            worker route, which takes the shared token alone."""
+            if isinstance(key, api_keys.Refusal):
+                return self._refuse(key.status, key.error)
+            self._caller = gate.Caller("api-key", key)
+            # The same slot a machine session fills, so `state.org_for` answers the key's org.
+            self._machine_org = key.org
+            if gate.forbidden_without_token(state.auth, self._caller, path):
+                return self._refuse(403, "forbidden")
+            return True
+
         def _gate(self) -> bool:
             """Authentication gate (BE-0051). With neither a token nor OAuth configured the server is
             open (loopback-only legacy behavior). Otherwise every request must be authorized, except
@@ -339,13 +352,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             # An API key (BE-0509) is judged ahead of both session gates below: it has no session
             # to read and no user row for the role gate.
             key = api_keys.admit(state, authorization, self.command, path)
-            if isinstance(key, api_keys.Refusal):
-                return self._refuse(key.status, key.error)
             if key is not None:
-                self._caller = gate.Caller("api-key", key)
-                # The same slot a machine session fills, so `state.org_for` answers the key's org.
-                self._machine_org = key.org
-                return True
+                return self._gate_api_key(key, path)
             caller = gate.authenticate(state.auth, authorization, self._session_value(), path=path)
             if caller is None:
                 return self._refuse(401, "unauthorized")
