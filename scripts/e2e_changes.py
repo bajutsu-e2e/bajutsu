@@ -119,7 +119,8 @@ from pathlib import Path
 #   by the lane fragment(s) whose backend imports it (the four driver leaves, the four lifecycle
 #   `Environment` leaves, the serve backend + templates the web dogfood drives, the provisioner, the
 #   resident-channel Python side, the `record` feature no iOS job executes, and the Playwright and
-#   UI Automator code generators).
+#   UI Automator code generators). The part of the serve backend `bajutsu run` executes through is
+#   re-added to the shared core.
 #   Sweeping these into the shared core would fire, e.g., the macOS jobs on an adb-only change no
 #   XCUITest backend imports — the regression PR #1405 fixed.
 _PERIPHERY_EXCLUSIONS: tuple[tuple[str, str], ...] = (
@@ -279,6 +280,16 @@ _RUN_PATH = (
     # leaves each lane claims below (BE-0333). A new file under `bajutsu/` fires all three lanes until
     # it is classified here — the safe direction.
     r"bajutsu/(?!" + _sweep_lookahead(_SWEEP_EXCLUSIONS) + r")"
+    # The public `bajutsu run` is a one-shot job (BE-0449), so every lane's runs go through this part
+    # of `serve/`. The rest of the package is imported on the way but does no work in a run, and the
+    # fast gate already covers its imports.
+    r"|bajutsu/serve/_cli_flags\.py$"
+    r"|bajutsu/serve/jobs\.py$"
+    r"|bajutsu/serve/server/one_shot\.py$"
+    r"|bajutsu/serve/server/worker_job\.py$"
+    r"|bajutsu/serve/logbus/"
+    r"|bajutsu/serve/oplog/"
+    r"|bajutsu/serve/state/"
     r"|tests/driver_conformance\.py$"
     # The fault-injection scaffolding (BE-0305) two lanes' fault-injection jobs share, so a change to
     # it belongs in the shared core beside the conformance harness above, not in one lane fragment.
@@ -314,6 +325,16 @@ _LANE_PATHS: dict[str, str] = {
         r"|bajutsu/common/platform_lifecycle/environments/xcuitest_live\.py$"
         r"|tests/test_driver_conformance_ondevice\.py$"
         r"|tests/test_fault_injection_ondevice\.py$"
+        # The settle contracts the `conformance` job runs, and the helpers its pytest harnesses import.
+        r"|tests/test_cycle_settle_ondevice\.py$"
+        r"|tests/test_render_settle_ondevice\.py$"
+        r"|tests/test_scroll_settle_ondevice\.py$"
+        r"|tests/cycle_settle_ondevice_cases\.py$"
+        r"|tests/render_settle_ondevice_cases\.py$"
+        r"|tests/backend_crash_recovery\.py$"
+        r"|tests/ondevice_evidence\.py$"
+        r"|tests/ondevice_spec_path\.py$"
+        r"|tests/xcuitest_lease\.py$"
         # The pool-isolation assertion the lane's two-device job gates on (BE-0298). Claimed per lane
         # rather than swept into the shared core: only the iOS and Android lanes boot real devices, so
         # the web lane never invokes it and must not re-run its whole fleet when it changes.
@@ -378,6 +399,10 @@ _LANE_PATHS: dict[str, str] = {
         r"|tests/test_driver_conformance_ondevice_android\.py$"
         r"|tests/test_fault_injection_ondevice_android\.py$"
         r"|tests/test_tree_traverse_ondevice_android\.py$"
+        # Helpers this lane's pytest harnesses share with the iOS ones.
+        r"|tests/cycle_settle_ondevice_cases\.py$"
+        r"|tests/render_settle_ondevice_cases\.py$"
+        r"|tests/ondevice_evidence\.py$"
         # The pool-isolation assertion this lane's two-device job gates on — see the iOS fragment.
         r"|scripts/assert_pool_isolation\.py$"
         # The heads-up proof the `notification-banner (adb)` job gates on (BE-0496); no other lane
