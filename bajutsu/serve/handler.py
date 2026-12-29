@@ -31,7 +31,6 @@ from bajutsu.serve.helpers import (
     valid_run_id,
 )
 from bajutsu.serve.routes import ROUTES, json_body_cap, match_route
-from bajutsu.serve.sessions import MACHINE
 from bajutsu.serve.state import ConfigUnavailable, ServeState
 from bajutsu.serve.upload_artifacts import StoredKind
 from bajutsu.serve.uploads import (
@@ -117,6 +116,7 @@ class _StdlibCtx:
         *,
         actor: Callable[[], str | None],
         session: Callable[[], str | None],
+        auth_method: Callable[[], gate.AuthMethod | None],
         machine_org: Callable[[], str | None],
         ci_job: Callable[[], dict[str, str] | None],
     ) -> None:
@@ -125,6 +125,7 @@ class _StdlibCtx:
         self._qs = qs
         self._actor = actor
         self._session = session
+        self._auth_method = auth_method
         self._machine_org = machine_org
         self._ci_job = ci_job
 
@@ -147,6 +148,9 @@ class _StdlibCtx:
     def session(self) -> str | None:
         return self._session()
 
+    def auth_method(self) -> gate.AuthMethod | None:
+        return self._auth_method()
+
     def machine_org(self) -> str | None:
         return self._machine_org()
 
@@ -159,21 +163,21 @@ class _StdlibCtx:
 # own, so the exemption loses no signal (BE-0386).
 def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C901
     class Handler(BaseHTTPRequestHandler):
-        # The tenant a machine principal acts as (BE-0414 unit 3), and the identity *any* principal
-        # acts under, both resolved by `_gate` from the session it already read. `_machine_org` is
-        # None for every other caller shape, whose org comes from their persisted user row instead.
+        # The tenant a machine principal acts as (BE-0414 unit 3), and the caller the gate admitted
+        # the request as. `_machine_org` is None for every other caller shape, whose org comes from
+        # their persisted user row instead.
         #
-        # `_gate_actor` is carried for every shape, not only a machine, because the window it closes
-        # is not one either: the gate reads the session once to admit the request, and `_actor`
-        # would read the store a *second* time. A session that stops validating in between — a
-        # machine at the end of its short time-to-live, or anyone whose org retirement revoked them
+        # `_caller` is carried for every shape, not only a machine, because the window it closes
+        # is not one either: the gate reads the session once to admit the request, and a handler
+        # that asked again would read the store a *second* time. A session that stops validating in
+        # between — a machine at the end of its short time-to-live, or anyone whose org retirement revoked them
         # mid-request — answers None to that second read, after the gate already admitted it. For a
         # machine that drops the audit row `_record_audit`'s `not actor` early return skips; for a
         # person it also resolves `org_of(None)`, so the write lands in `default` rather than their
         # own tenant. One read, used everywhere, cannot disagree with itself.
         _machine_org: str | None = None
         _ci_job: dict[str, str] | None = None
-        _gate_actor: str | None = None
+        _caller: gate.Caller | None = None
         # The declared body length, validated once by `_gate` for every later read to share.
         _length: int = 0
         _body_timeout = _BODY_READ_TIMEOUT_SECONDS
@@ -269,14 +273,17 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
 
         def _session_value(self) -> str | None:
             """This request's `bajutsu_session` cookie value, if any — the stdlib-side read behind
-            the shared `gate.is_authorized` / `gate.actor_for` policy (BE-0253)."""
+            the shared `gate.authenticate` policy (BE-0253)."""
             morsel = SimpleCookie(self.headers.get("Cookie", "")).get(_SESSION_COOKIE)
             return morsel.value if morsel is not None else None
 
+        def _auth_method(self) -> gate.AuthMethod | None:
+            return self._caller.method if self._caller is not None else None
+
         def _session_id(self) -> str | None:
             """The session id a request path may key its own state by (BE-0393 unit 2), or None for a
-            shared-token caller. Validated against the session store, unlike the raw cookie read
-            above, which the gate hands to policy that validates it itself: a cookie naming a session
+            shared-token or API-key caller. Validated against the session store, unlike the raw
+            cookie read above, which the gate hands to policy that validates it itself: a cookie naming a session
             the store no longer knows must read the fallback binding rather than a slot it can no
             longer own.
 
@@ -285,18 +292,10 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             bundle fetch paid once per session. One session per CI job would pay that fetch per job
             and evict members' slots, so a machine reads the deployment's fallback instead — the
             sessionless path `binding_for` already documents for a CI request."""
-            if self._machine_org is not None:
+            if self._machine_org is not None or self._auth_method() == "bearer":
                 return None
             sid = self._session_value()
             return sid if sid is not None and state.auth.valid_session(sid) else None
-
-        def _authorized(self) -> bool:
-            return gate.is_authorized(
-                state.auth,
-                self.headers.get("Authorization", ""),
-                self._session_value(),
-                path=urlparse(self.path).path,
-            )
 
         def _gate(self) -> bool:
             """Authentication gate (BE-0051). With no token configured the server is open
@@ -309,7 +308,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             # one request's tenant into the next request on the same socket.
             self._machine_org = None
             self._ci_job = None
-            self._gate_actor = None
+            self._caller = None
             if not self._host_ok():
                 # DNS-rebinding defense (BE-0121): a Host that names no bound interface is refused
                 # ahead of everything else, so a rebound hostname reaches no endpoint at all
@@ -328,62 +327,61 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 self._json({"error": "invalid Content-Length"}, 400)
                 return False
             self._length = length
-            if state.auth.token is None:
-                return True
             path = urlparse(self.path).path
+            authorization = self.headers.get("Authorization", "")
+            if state.auth.token is None:
+                self._caller = gate.authenticate(
+                    state.auth, authorization, self._session_value(), path=path
+                )
+                return True
             if gate.is_open(self.command, path, oidc=state.auth.oidc is not None):
                 return True
             # An API key (BE-0509) is judged ahead of both session gates below: it has no session
             # to read and no user row for the role gate.
-            key = api_keys.admit(state, self.headers.get("Authorization", ""), self.command, path)
+            key = api_keys.admit(state, authorization, self.command, path)
             if isinstance(key, api_keys.Refusal):
                 return self._refuse(key.status, key.error)
             if key is not None:
-                self._gate_actor = key.identity
+                self._caller = gate.Caller("api-key", key)
                 # The same slot a machine session fills, so `state.org_for` answers the key's org.
                 self._machine_org = key.org
                 return True
-            if self._authorized():
-                # Authenticated — but as which of the three caller shapes? A machine session
-                # (BE-0414) carries an identity like a human one, so it would otherwise fall into
-                # the role gate below and be read as a user with no row, i.e. a viewer. Its own
-                # gate runs first and unconditionally, with or without a database: the role gate's
-                # "DB-less = full access" would be exactly the wrong default to inherit here.
-                # One read, not two: asking separately for the kind and then the identity lets a
-                # session that stops validating in between answer None to both, and a caller that
-                # is neither machine nor human is served as the shared-token shape — full access.
-                principal = gate.principal_for(state.auth, self._session_value())
-                is_machine = principal is not None and principal.kind == MACHINE
-                if is_machine and gate.forbidden_for_machine(
-                    self.command, path, org=principal.org if principal is not None else None
-                ):
-                    return self._refuse(403, "forbidden")
-                if principal is not None:
-                    # The identity the gate admitted this request on, for every caller shape.
-                    self._gate_actor = principal.identity
-                if is_machine and principal is not None:
-                    # The tenant the exchange resolved, carried to this request's operation. It has
-                    # to come from here rather than `state.org_of`, which reads the actor's persisted
-                    # user row: a machine has none, so every allowlisted call would resolve `default`
-                    # — a cross-tenant hole on exactly the routes just opened. Reusing the principal
-                    # already read above also keeps this off a second session lookup.
-                    self._machine_org = principal.org
-                    self._ci_job = principal.ci_job
-                # For an OAuth session (an identity) with a database wired, enforce the user's role
-                # on mutating endpoints (BE-0015 7c-2). A token/Bearer request has no identity and
-                # stays full-access (the operator credential). A machine principal never reaches
-                # that gate — the allowlist above is the whole of what governs it.
-                login = (
-                    None if is_machine else (principal.identity if principal is not None else None)
-                )
-                if (
-                    login is not None
-                    and state.repository is not None
-                    and ops.forbidden_for_role(state, login, self.command, path)
-                ):
-                    return self._refuse(403, "forbidden")
-                return True
-            return self._refuse(401, "unauthorized")
+            caller = gate.authenticate(state.auth, authorization, self._session_value(), path=path)
+            if caller is None:
+                return self._refuse(401, "unauthorized")
+            if gate.forbidden_without_token(state.auth, caller, path):
+                return self._refuse(403, "forbidden")
+            # Which caller shape is this? A machine session (BE-0414) carries an identity like a
+            # human one, so it would otherwise fall into the role gate below and be read as a user
+            # with no row, i.e. a viewer. Its own gate runs first and unconditionally, with or
+            # without a database: the role gate's "DB-less = full access" would be exactly the wrong
+            # default to inherit here.
+            principal = caller.principal
+            is_machine = caller.method == "machine"
+            if is_machine and gate.forbidden_for_machine(
+                self.command, path, org=principal.org if principal is not None else None
+            ):
+                return self._refuse(403, "forbidden")
+            self._caller = caller
+            if is_machine and principal is not None:
+                # The tenant the exchange resolved, carried to this request's operation. It has
+                # to come from here rather than `state.org_of`, which reads the actor's persisted
+                # user row: a machine has none, so every allowlisted call would resolve `default`
+                # — a cross-tenant hole on exactly the routes just opened.
+                self._machine_org = principal.org
+                self._ci_job = principal.ci_job
+            # For an OAuth session (an identity) with a database wired, enforce the user's role
+            # on mutating endpoints (BE-0015 7c-2). A token/Bearer request has no identity and
+            # stays full-access (the operator credential). A machine principal never reaches
+            # that gate — the allowlist above is the whole of what governs it.
+            login = None if is_machine else caller.identity
+            if (
+                login is not None
+                and state.repository is not None
+                and ops.forbidden_for_role(state, login, self.command, path)
+            ):
+                return self._refuse(403, "forbidden")
+            return True
 
         def _refuse(self, status: int, error: str) -> bool:
             """Answer a request the gate turns away, and return False for `_gate` to pass on."""
@@ -438,12 +436,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             return next(iter(parse_qs(urlparse(self.path).query).get(key) or []), None)
 
         def _actor(self) -> str | None:
-            # The gate's own read, rather than a second one a session revoked or expired mid-request
-            # would answer None to (BE-0414 unit 3). None here means the gate saw no identity
-            # either — a shared-token caller — so the fall-through answers the same thing it did.
-            if self._gate_actor is not None:
-                return self._gate_actor
-            return gate.actor_for(state.auth, self._session_value())
+            """The identity the gate admitted this request on; never a second session read."""
+            return self._caller.identity if self._caller is not None else None
 
         def do_GET(self) -> None:
             oplog.bind_request(oplog.new_request_id())
@@ -499,6 +493,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 self._qs,
                 actor=self._actor,
                 session=self._session_id,
+                auth_method=self._auth_method,
                 machine_org=lambda: self._machine_org,
                 ci_job=lambda: self._ci_job,
             )

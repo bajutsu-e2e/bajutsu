@@ -64,7 +64,7 @@ from bajutsu.serve.helpers import (
 )
 from bajutsu.serve.routes import ROUTES, Handle, Route, json_body_cap
 from bajutsu.serve.server.file_object_store import FileObjectStore, PendingPut
-from bajutsu.serve.sessions import MACHINE, Principal
+from bajutsu.serve.sessions import Principal
 from bajutsu.serve.state import ConfigUnavailable, ServeState
 from bajutsu.serve.upload_artifacts import StoredKind
 from bajutsu.serve.uploads import (
@@ -123,6 +123,7 @@ class _FastapiCtx:
         *,
         actor: Callable[[], str | None],
         session: Callable[[], str | None],
+        auth_method: Callable[[], gate.AuthMethod | None],
         machine_org: Callable[[], str | None],
         ci_job: Callable[[], dict[str, str] | None],
     ) -> None:
@@ -130,6 +131,7 @@ class _FastapiCtx:
         self._body = body
         self._actor = actor
         self._session = session
+        self._auth_method = auth_method
         self._machine_org = machine_org
         self._ci_job = ci_job
 
@@ -147,6 +149,9 @@ class _FastapiCtx:
 
     def session(self) -> str | None:
         return self._session()
+
+    def auth_method(self) -> gate.AuthMethod | None:
+        return self._auth_method()
 
     def machine_org(self) -> str | None:
         return self._machine_org()
@@ -345,24 +350,22 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         # answering with a different one (BE-0521).
         return JSONResponse({"error": str(exc)}, status_code=503)
 
-    def _authorized(request: Request) -> bool:
-        return gate.is_authorized(
-            state.auth,
-            request.headers.get("authorization", ""),
-            request.cookies.get(_SESSION_COOKIE),
-            path=request.url.path,
-        )
+    def _caller(request: Request) -> gate.Caller | None:
+        """Who `_security_gate` admitted this request as, or None for a path it leaves open."""
+        caller = getattr(request.state, "caller", None)
+        return caller if isinstance(caller, gate.Caller) else None
+
+    def _auth_method(request: Request) -> gate.AuthMethod | None:
+        caller = _caller(request)
+        return caller.method if caller is not None else None
 
     def _actor(request: Request) -> str | None:
         # The gate's own read, rather than a second one a session revoked or expired mid-request
         # would answer None to (BE-0414 unit 3). Carried for every caller shape, not only a machine:
         # a person answering None to that second read also resolves `org_of(None)`, so the write
-        # would land in `default` rather than their own tenant. None here means the gate saw no
-        # identity either — a shared-token caller — so the fall-through answers the same thing.
-        gate_actor = getattr(request.state, "gate_actor", None)
-        if isinstance(gate_actor, str) and gate_actor:
-            return gate_actor
-        return gate.actor_for(state.auth, request.cookies.get(_SESSION_COOKIE))
+        # would land in `default` rather than their own tenant.
+        caller = _caller(request)
+        return caller.identity if caller is not None else None
 
     def _machine_org(request: Request) -> str | None:
         """The tenant a machine principal acts as (BE-0414 unit 3), stashed by `_security_gate`.
@@ -382,8 +385,8 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         return job if isinstance(job, dict) else None
 
     def _session(request: Request) -> str | None:
-        """This request's login-session id, or None for a shared-token caller (BE-0393 unit 2) — the
-        hosted twin of the stdlib handler's `_session_value`. A cookie naming a session the store no
+        """This request's login-session id, or None for a shared-token or API-key caller
+        (BE-0393 unit 2) — the hosted twin of the stdlib handler's `_session_value`. A cookie naming a session the store no
         longer knows resolves to None, so a revoked session reads the fallback binding rather than a
         slot it can no longer own.
 
@@ -391,7 +394,7 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         no member slot: BE-0393 sized that map for members, and its restore is a Git or bundle fetch
         paid once per session. One session per CI job would pay that fetch per job and evict
         members' slots, so a machine reads the deployment's fallback instead."""
-        if _machine_org(request) is not None:
+        if _machine_org(request) is not None or _auth_method(request) == "bearer":
             return None
         sid = request.cookies.get(_SESSION_COOKIE)
         return sid if sid is not None and state.auth.valid_session(sid) else None
@@ -399,25 +402,31 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
     # The `file://` store's routes exist only when this server is that store (BE-0449).
     file_store = state.object_store if isinstance(state.object_store, FileObjectStore) else None
 
+    def _authenticate(request: Request, path: str) -> gate.Caller | None:
+        return gate.authenticate(
+            state.auth,
+            request.headers.get("authorization", ""),
+            request.cookies.get(_SESSION_COOKIE),
+            path=path,
+        )
+
     def _gate_session(request: Request, method: str, path: str) -> Response | None:
         """The shared-token and session half of the gate: the refusal to send, or None to admit."""
-        if not _authorized(request):
+        caller = _authenticate(request, path)
+        if caller is None:
             return JSONResponse({"error": "unauthorized"}, status_code=401)
-        # Which of the three caller shapes is this? A machine session (BE-0414) carries an
-        # identity like a human one, so its own gate runs first and unconditionally — the role
-        # gate below would read it as a user with no row and default it to viewer.
-        # One read, not two: asking separately for the kind and then the identity lets a
-        # session that stops validating in between answer None to both, and a caller that is
-        # neither machine nor human is served as the shared-token shape — full access.
-        principal = gate.principal_for(state.auth, request.cookies.get(_SESSION_COOKIE))
-        is_machine = principal is not None and principal.kind == MACHINE
+        if gate.forbidden_without_token(state.auth, caller, path):
+            return JSONResponse({"error": "forbidden"}, status_code=403)
+        # A machine session (BE-0414) carries an identity like a human one, so its own gate runs
+        # first and unconditionally — the role gate below would read it as a user with no row and
+        # default it to viewer.
+        principal = caller.principal
+        is_machine = caller.method == "machine"
         if is_machine and gate.forbidden_for_machine(
             method, path, org=principal.org if principal is not None else None
         ):
             return JSONResponse({"error": "forbidden"}, status_code=403)
-        if principal is not None:
-            # The identity the gate admitted this request on, for every caller shape.
-            request.state.gate_actor = principal.identity
+        request.state.caller = caller
         if is_machine and principal is not None:
             request.state.machine_org = principal.org
             request.state.ci_job = principal.ci_job
@@ -425,7 +434,7 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         # when a database is wired (BE-0015 7c-2); token/Bearer has no identity and stays
         # full-access. A machine principal never reaches that gate — the allowlist above is
         # the whole of what governs it.
-        login = None if is_machine else (principal.identity if principal is not None else None)
+        login = None if is_machine else caller.identity
         if (
             login is not None
             and state.repository is not None
@@ -439,7 +448,7 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         the role gate, so what `admit` answered is the whole verdict."""
         if isinstance(key, api_keys.Refusal):
             return JSONResponse({"error": key.error}, status_code=key.status)
-        request.state.gate_actor = key.identity
+        request.state.caller = gate.Caller("api-key", key)
         # The same slot a machine session fills, so `state.org_for` answers the key's org.
         request.state.machine_org = key.org
         # Bound on the request's own context, which the endpoint copies: the threadpool binding
@@ -469,17 +478,19 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
             return _hardened(
                 JSONResponse({"error": "cross-origin request blocked"}, status_code=403)
             )
-        path, method = request.url.path, request.method
+        # The router's own path. `request.url.path` is rebuilt as a URL and stops at a decoded `?`
+        # or `#`, so it can name a different route from the one that runs.
+        path, method = request.scope["path"], request.method
         # An open endpoint skips *both* gates, exactly as the stdlib handler's `_gate` returns
         # early on `is_open` before either runs. Keeping the machine check inside this branch is
         # what stops the two backends disagreeing about whether a caller holding a machine cookie
         # may still load the index or re-exchange its token — a divergence on a security branch is
         # the failure BE-0253 put this policy in `gate.py` to prevent.
         signed_store_route = file_store is not None and gate.is_signed_store_route(method, path)
-        if (
-            state.auth.token is not None
-            and not signed_store_route
-            and not gate.is_open(method, path, oidc=state.auth.oidc is not None)
+        if state.auth.token is None:
+            request.state.caller = _authenticate(request, path)
+        elif not signed_store_route and not gate.is_open(
+            method, path, oidc=state.auth.oidc is not None
         ):
             # An API key (BE-0509) is judged ahead of the session gates, as in the stdlib handler.
             # Off the event loop, since it reads and writes the database — but only for a bearer
@@ -906,6 +917,7 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
                 body,
                 actor=lambda: _actor(request),
                 session=lambda: _session(request),
+                auth_method=lambda: _auth_method(request),
                 machine_org=lambda: _machine_org(request),
                 ci_job=lambda: _ci_job(request),
             )

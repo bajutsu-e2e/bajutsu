@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
+from bajutsu.serve.gate import AuthMethod
+
 
 class RequestCtx(Protocol):
     """Backend-neutral view of one request, read by a route's `handle` adapter.
@@ -31,6 +33,10 @@ class RequestCtx(Protocol):
 
     def actor(self) -> str | None:
         """The GitHub login bound to this request's session, or None."""
+        ...
+
+    def auth_method(self) -> AuthMethod | None:
+        """How the gate authenticated this request, or None for a path it admits unauthenticated."""
         ...
 
     def session(self) -> str | None:

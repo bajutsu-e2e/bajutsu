@@ -20,10 +20,12 @@ path stays lean (`tests/serve/test_import_guard.py`).
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Literal
 from urllib.parse import urlparse
 
 from bajutsu.serve.authz import required_role, role_allows
-from bajutsu.serve.sessions import Principal
+from bajutsu.serve.sessions import MACHINE, Principal
 from bajutsu.serve.state import SessionManager
 
 # Standard hardening headers on every response (BE-0051): block MIME sniffing and cross-origin
@@ -185,17 +187,51 @@ def is_signed_store_route(method: str, path: str) -> bool:
     return method in ("GET", "PUT") and path.startswith(SIGNED_STORE_PREFIX)
 
 
-def is_authorized(
+# How a request was authenticated. "open" is a deployment with no token configured, where no
+# credential exists to tell callers apart.
+AuthMethod = Literal["bearer", "session", "machine", "api-key", "open"]
+
+
+@dataclass(frozen=True)
+class Caller:
+    """Who the gate admitted a request as, decided once and carried on the request.
+
+    Everything downstream reads this rather than the session store. A second read can disagree with
+    the first (a logout, an expiry, or an org retirement in between), and a handler that infers the
+    caller from what is *absent* then mistakes a signed-out person for a worker.
+
+    Attributes:
+        method: How the request was authenticated.
+        principal: The session or API key behind it; None for a shared-token Bearer caller.
+    """
+
+    method: AuthMethod
+    principal: Principal | None = None
+
+    @property
+    def identity(self) -> str | None:
+        """The identity to attribute the request to, or None for a caller that has none."""
+        return self.principal.identity if self.principal is not None else None
+
+
+def authenticate(
     auth: SessionManager, authorization: str, session_value: str | None, *, path: str
-) -> bool:
-    """A request is authorized by a valid `Authorization: Bearer <token>` header or a valid session
-    cookie (the browser, after signing in).
+) -> Caller | None:
+    """Authenticate a request by `Authorization: Bearer <token>` or a session cookie (the browser,
+    after signing in), reading the session store at most once. None means unauthorized. API keys
+    are judged separately, ahead of this.
 
     Once GitHub OAuth is configured, the shared token narrows to worker traffic (BE-0313): a valid
     Bearer token authorizes only the `/api/worker/*` routes, closing the operator-credential reach
     over every other endpoint that carried no identity to check a role for. Without OAuth (the
     single-Mac token deployment) the Bearer token still authorizes any endpoint, unchanged.
+
+    *path* is the path the router matches on, so the gate and the route cannot disagree.
     """
+    principal: Principal | None
+    if auth.token is None:
+        principal = auth.principal(session_value) if session_value else None
+        return Caller("open", principal)
     # A valid Bearer token authorizes when OAuth is off (it reaches everything) or, once OAuth is on,
     # only on a worker route. Otherwise fall through to the session check — a Bearer request usually
     # carries no session, so a non-worker request with OAuth configured is denied here.
@@ -204,32 +240,25 @@ def is_authorized(
         and auth.check_token(authorization[len("Bearer ") :])
         and (auth.oauth is None or _is_worker_route(path))
     ):
-        return True
-    return session_value is not None and auth.valid_session(session_value)
+        return Caller("bearer")
+    principal = auth.principal(session_value) if session_value else None
+    if principal is None:
+        return None
+    return Caller("machine" if principal.kind == MACHINE else "session", principal)
 
 
-def actor_for(auth: SessionManager, session_value: str | None) -> str | None:
-    """The GitHub login bound to this request's session, if any — used to attribute audit entries
-    (BE-0015 7c). None for a token/Bearer request or no session."""
-    return auth.sessions.identity(session_value) if session_value else None
+def forbidden_without_token(auth: SessionManager, caller: Caller, path: str) -> bool:
+    """Whether *caller* is refused a route that only a worker's shared token may reach.
 
-
-def principal_for(auth: SessionManager, session_value: str | None) -> Principal | None:
-    """Who this request's session belongs to, in **one** read (BE-0414).
-
-    A machine session authenticates exactly like a human one — `is_authorized` already accepts any
-    valid session cookie — so the gate has to ask which it is holding before deciding *which* gate
-    governs it. Reading the kind the store recorded, rather than the shape of the identity string,
-    is what keeps a human session from ever reaching the machine branch.
-
-    The whole principal comes back rather than only a machine one, so a backend derives both the
-    kind and the identity from a single snapshot. Asking twice opened a window: between a
-    `machine_principal` read and a separate `actor_for` read, a session whose short time-to-live
-    crossed — or which a concurrent org retirement revoked — answers None to both, and a caller
-    that is neither machine nor human falls through to the identity-less shared-token shape, which
-    is full access. One read cannot disagree with itself that way.
+    With OAuth configured a signed-in person, whatever their role, is not a worker: a worker route
+    leases any org's job and records its verdict, so no role covers it. Without OAuth a session is
+    the token holder's own, so it stays admitted.
     """
-    return auth.sessions.principal(session_value) if session_value else None
+    return (
+        auth.oauth is not None
+        and caller.method not in ("bearer", "open")
+        and path.startswith(_WORKER_PREFIX)
+    )
 
 
 def forbidden_for_machine(method: str, path: str, *, org: str | None) -> bool:

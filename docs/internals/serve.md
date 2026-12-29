@@ -123,9 +123,11 @@ Checks run in this order for each request ([`gate.py`](../../bajutsu/serve/gate.
 
 1. **Transport hardening.** A `Host` allowlist (off on a wildcard bind). A CSRF check that `Origin` equals `Host`. Security headers. See [`gate.py`](../../bajutsu/serve/gate.py).
 2. **Open routes.** The index, `/api/login`, and frontend modules. Also OAuth login and callback. Also `/api/oidc/exchange` when OIDC settings exist ([`gate.py`](../../bajutsu/serve/gate.py)).
-3. **Bearer token.** `BAJUTSU_SERVE_TOKEN` reaches everything. With GitHub OAuth configured it reaches worker routes alone.
+3. **Bearer token.** `BAJUTSU_SERVE_TOKEN` reaches everything. With GitHub OAuth configured it reaches worker routes alone. Those routes then take nothing else: a signed-in user of any role gets 403 on `/api/worker/*`.
 4. **`_SESSION_COOKIE`.** The identity kind is `human`, `machine`, or `api-key` ([`principal.py`](../../bajutsu/serve/sessions/principal.py)).
 5. **Role check.** Roles are viewer, editor, and admin, taken from GitHub Team membership. `authz.required_role` maps each route to a role.
+
+The gate decides the authentication method once per request ([`Caller`](../../bajutsu/serve/gate.py)). Handlers read that answer. The stored secrets and the live relays go to a shared-token caller alone. A server with no token gives them to any caller.
 
 - `POST /api/logout` ends the caller's sign-in. Each transport answers it itself, like `/api/login`, because it clears the browser credential. `GET /api/account` has no role gate. The machine and API-key allowlists omit both routes, so those callers get 403.
 - A machine identity may reach an allowlist alone. The list is `_MACHINE_PATHS` in [`gate.py`](../../bajutsu/serve/gate.py), plus job and group polls.

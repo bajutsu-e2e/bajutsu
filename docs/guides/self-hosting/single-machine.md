@@ -82,7 +82,7 @@ Bind to the Mac's tailnet address, or keep loopback and front it with `tailscale
 
 ## Token authentication
 
-With a token set, every request must carry it ([`is_authorized`](../../../bajutsu/serve/gate.py)). The index page, the frontend modules, and the login endpoint stay open ([`is_open`](../../../bajutsu/serve/gate.py)).
+With a token set, every request must carry it ([`authenticate`](../../../bajutsu/serve/gate.py)). The index page, the frontend modules, and the login endpoint stay open ([`is_open`](../../../bajutsu/serve/gate.py)).
 
 - A browser opens the UI and enters the token once. It then holds a `cookie` for the login (`SameSite=Strict`, set in [`handler.py`](../../../bajutsu/serve/handler.py)).
 - A script sends `Authorization: Bearer <token>`.

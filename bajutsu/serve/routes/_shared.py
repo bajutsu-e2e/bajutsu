@@ -19,8 +19,11 @@ _HTML = "text/html; charset=utf-8"
 
 def _worker_caller(ctx: RequestCtx) -> bool:
     """Whether the request came in on the shared token (or an ungated loopback start), the way a
-    worker authenticates, rather than on a browser or machine session (BE-0449)."""
-    return ctx.session() is None and ctx.machine_org() is None
+    worker authenticates, rather than on a browser or machine session (BE-0449).
+
+    Asked of how the gate authenticated the request, never inferred from a session being absent,
+    which is also true of one signed out while the request was still arriving."""
+    return ctx.auth_method() in ("bearer", "open")
 
 
 # The route table. Order is load-bearing for the greedy `/runs/{rel:path}`, which must come after
