@@ -158,6 +158,14 @@ def test_bearer_token_narrows_to_worker_paths_once_oauth_is_configured() -> None
     assert _method(auth, "Bearer s3cret", sid, "/api/run") == "session"
 
 
+def test_a_token_login_session_stops_counting_once_oauth_is_configured() -> None:
+    auth = SessionManager(token="s3cret")
+    sid = auth.issue_session()
+    assert _method(auth, "", sid, "/api/runs") == "session"
+    auth.oauth = _StubOAuth()
+    assert _method(auth, "", sid, "/api/runs") is None
+
+
 def test_a_session_is_refused_a_worker_route_once_oauth_is_configured() -> None:
     auth = SessionManager(token="s3cret", oauth=_StubOAuth())
     signed_in: tuple[gate.AuthMethod, ...] = ("session", "machine", "api-key")

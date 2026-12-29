@@ -242,7 +242,10 @@ def authenticate(
     ):
         return Caller("bearer")
     principal = auth.principal(session_value) if session_value else None
-    if principal is None:
+    # A session with no identity comes from the token login, which OAuth turns off (BE-0313). One
+    # that outlived the switch has no user to check a role for, which the role gate reads as full
+    # access, so it no longer counts.
+    if principal is None or (auth.oauth is not None and principal.identity is None):
         return None
     return Caller("machine" if principal.kind == MACHINE else "session", principal)
 

@@ -447,3 +447,23 @@ def test_session_manager_is_gated_by_a_token_or_oauth() -> None:
     assert not SessionManager().gated
     assert SessionManager(token="s3cret").gated
     assert SessionManager(oauth=_StubOAuth()).gated
+
+
+@pytest.mark.parametrize("backend", ["stdlib", "asgi"])
+def test_oauth_refuses_a_session_left_from_the_token_login(tmp_path: Path, backend: str) -> None:
+    state, _ = _oauth_state(tmp_path)
+    headers = _headers(state.auth.issue_session())
+    if backend == "asgi":
+        resp = TestClient(make_app(state)).get("/api/workers", headers=headers)
+        assert (resp.status_code, _payload(resp.content)) == _GATE_REFUSAL
+        return
+    server, port = _serve(state)
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        conn.request("GET", "/api/workers", headers=headers)
+        answer = conn.getresponse()
+        assert (answer.status, _payload(answer.read())) == _GATE_REFUSAL
+        conn.close()
+    finally:
+        server.shutdown()
+        server.server_close()
