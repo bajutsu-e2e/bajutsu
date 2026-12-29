@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0592%22) |
-| Implementing PR | [#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259) |
+| Implementing PR | [#3259](https://github.com/bajutsu-e2e/bajutsu/pull/3259), [#3351](https://github.com/bajutsu-e2e/bajutsu/pull/3351) |
 | Topic | Platform support |
 | Related | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md), [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md), [BE-0447](../BE-0447-install-app-step/BE-0447-install-app-step.md), [BE-0475](../BE-0475-ios-runner-set-location/BE-0475-ios-runner-set-location.md), [BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics.md), [BE-0473](../BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts.md), [BE-0557](../BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md) |
 <!-- /BE-METADATA -->
@@ -93,29 +93,34 @@ back.
 | Permission grants | Reset | Reset by the same call | Same call in both |
 | Simulated location | Cleared | Cleared by the same call | Same call in both |
 | Pasteboard text | **Survives** | Survives | Measured |
-| Keychain items of the app | Survive an uninstall on iOS | Survive | Documented, not measured |
-| App-group containers | Gone with the last member | Must be wiped by path | Not measured |
-| Extension containers | Gone with the app | Must be wiped by path | Not measured |
-| Notification authorization and pending notifications | Believed gone with the app | Unknown | Not measured |
-| The preference daemon's cache of the app's defaults | Gone with the container | May rewrite a deleted file | Not measured |
+| Keychain items of the app | Survive an uninstall on iOS | Survive | Measured |
+| App-group files | Gone with the last member | Gone when wiped by path | Measured |
+| App-group defaults | Gone with the last member | Gone with the cache flush, otherwise survive | Measured |
+| Extension containers | Gone with the app | Gone with the `clean` fallback | Not measured |
+| Notification authorization and pending notifications | Gone | **Survives** | Measured |
+| The preference daemon's cache of the app's defaults | Gone | Gone with the cache flush, otherwise survives on most rounds | Measured |
 
-The pasteboard row comes from a measurement. The seeded text was still there after `clean`.
-The keychain row rests on documented iOS behavior, because the showcase app writes no
-keychain item. Both rows are leaks that exist today. A scenario that depends on either state
+The seeded pasteboard text and keychain item were still there after `clean`. Both rows are
+leaks that exist today. A scenario that depends on either state
 needs `erase` or a step that clears it. This item keeps that contract and does not widen
-`data` beyond it. A faster level must leak less than or as much as `clean` does. The rows marked not
-measured are where it could.
+`data` beyond it. A faster level must leak less than or as much as `clean` does, with one accepted exception:
+notification state. The wipe has no supported way to clear it, so `data` stays opt-in and the
+reference pages state the exception. The extension containers are still not measured.
 
 The usual way to flush the preference daemon's cache fails. Spawning `killall` inside the
-Simulator fails with `ENOENT` on iOS 27.3. The spike in unit 1 has to find a supported
-route. If it finds none, `data` does not ship.
+Simulator fails with `ENOENT` on iOS 27.3. `launchctl kill SIGKILL` on
+`user/foreground/com.apple.cfprefsd.xpc.daemon` flushes it, and reports exit code 3 when the
+daemon is not running, which leaves nothing cached. `launchctl kickstart -k` also flushes it,
+but launchd throttles it for seconds.
 
 ### Unit 1: the isolation conformance fixture and spike
 
 Write a scenario family and a small probe once. The probe seeds every row of the table and runs the reset under test. It then asserts each row is pristine. Run it under `clean` first to
 set the baseline. The leaking rows count as known, and the cleared rows are the bar for
-`data`. The spike answers the four rows not measured and finds the route to flush the
-preference cache. No product code changes before it finishes.
+`data`. The spike answers three of the four rows not measured and finds the route to flush
+the preference cache. Extension containers stay unmeasured, because an app with extensions
+takes the `clean` fallback of unit 3, so no decision rests on that row. No product code
+changes before it finishes.
 
 ### Unit 2: the data level
 
@@ -132,7 +137,7 @@ The new value is configuration under `targets.<name>.subject.reinstall`. Every a
 
 ### Unit 3: the in-place wipe
 
-When the level is `data`, the iOS environment takes six steps:
+When the level is `data`, the iOS environment takes seven steps:
 
 1. Terminates the app. The resume path does this later today, so the order moves earlier.
 2. Installs when the bundle is absent or its digest differs from the last install. The digest skip comes from
@@ -144,10 +149,13 @@ When the level is `data`, the iOS environment takes six steps:
    process.
 4. Empties the container's children and keeps the container manager's metadata file. The
    probe kept that file, and the app launched afterwards on every run.
-5. Does the same for the app-group containers (`get_app_container <bundle> groups`). It does the same for the data containers of embedded extensions, found under `PlugIns`.
-6. Runs the permission reset and the location clear as today.
+5. Does the same for the app-group containers (`get_app_container <bundle> groups`).
+6. Flushes the preference daemon's cache with `launchctl kill SIGKILL` on
+   `user/foreground/com.apple.cfprefsd.xpc.daemon`. Exit code 3 counts as success.
+7. Runs the permission reset and the location clear as today.
 
-A provisioned app wipes in place. It skips the bundle copy that `_reinstall_provisioned` makes for `clean`. Sometimes the wipe cannot resolve a path, such as a missing container or an unreadable group. The environment then falls back to the full `clean` and logs why. The
+A provisioned app wipes in place. It skips the bundle copy that `_reinstall_provisioned` makes for `clean`. Sometimes the wipe cannot run: a container is missing, a group is unreadable, or the flush
+fails. An app that embeds an extension counts too, because extension containers are unmeasured. The environment then falls back to the full `clean` and logs why. The
 level never reports success for a reset it did not perform.
 
 ### Unit 4: tracking for permissions and location
@@ -193,7 +201,7 @@ Update the `reinstall` rows in `docs/reference/config.md` and
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: the isolation conformance fixture and the spike on the rows not measured.
+- [x] Unit 1: the isolation conformance fixture and the spike on the rows not measured.
 - [ ] Unit 2: the `data` level in the config model, schema, and reference.
 - [ ] Unit 3: the in-place wipe in the iOS environment.
 - [ ] Unit 4: tracking for permissions and location.
@@ -208,6 +216,13 @@ Log:
   unit 1 stays open and no product code has changed. The showcase app declares no app group or
   extension, and the probe cannot seed keychain or notification state, so those rows need a fixture
   app or a manual check.
+- 2026-12-28: Unit 1, part two ([#3351](https://github.com/bajutsu-e2e/bajutsu/pull/3351)): `demos/reset-fixture/` seeds and reads the state only an app
+  can reach, and the probe now uses it. Six rounds on an iPhone 17 Pro Simulator on iOS 27.3
+  gave the table above. Without the cache flush, the app's defaults survived the wipe on 5
+  rounds and its group defaults on 6. `data` will ship as an opt-in level with the notification
+  exception. Extension containers and the simulated location stay unmeasured, so the `data`
+  level will fall back to `clean` for an app with extensions. The scenario family passed under
+  `clean`, which sets the baseline.
 
 ## References
 
