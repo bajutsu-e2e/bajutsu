@@ -73,10 +73,11 @@ class LaunchEnv(_Model):
 
 
 # How much state a run wipes before launch (BE-0452, BE-0473), weakest first: `overwrite` installs
-# over the existing app and keeps its data, `clean` uninstalls first, `erase` wipes the whole device
-# (on Android, which has no device-wide wipe, the same as `clean`). Unset leaves it to the scenario,
-# then the built-in `clean`.
-Reinstall = Literal["overwrite", "clean", "erase"]
+# over the existing app and keeps its data, `data` wipes that data in place, `clean` uninstalls
+# first, `erase` wipes the whole device (on Android, which has neither an in-place wipe nor a
+# device-wide one, `data` and `erase` are the same as `clean`). Unset leaves it to the scenario, then
+# the built-in `clean`.
+Reinstall = Literal["overwrite", "data", "clean", "erase"]
 
 
 def coerce_range(value: Any) -> Any:

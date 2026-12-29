@@ -50,6 +50,13 @@ public enum BajutsuNet {
     /// The reporting session is kept separate so the report POST is never itself intercepted.
     internal static let reportSession: URLSession = .init(configuration: .ephemeral)
 
+    /// Serializes `startIfEnabled()`.
+    ///
+    /// The features it starts check-then-set unsynchronized install flags, so two overlapping calls
+    /// could both pass a guard, exchange a swizzled method twice, and restore the original. The lock
+    /// does not cover reads of `collectorCandidates` and `collectorCredential` (#3345).
+    internal static let startLock: NSLock = .init()
+
     /// The loopback as `URL.host` spells it, lowercased.
     internal static let loopbackHosts: [String] = ["127.0.0.1", "localhost", "::1"]
 
@@ -83,6 +90,8 @@ public enum BajutsuNet {
     public static func startIfEnabled(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) {
+        startLock.lock()
+        defer { startLock.unlock() }
         BajutsuMocks.shared.load(environment)
         // Ahead of the guard below on purpose: touch visualization needs neither a collector nor a
         // mock rule, and a plain recorded run with no network features at all is the case it is for.

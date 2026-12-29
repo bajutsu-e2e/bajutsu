@@ -52,7 +52,7 @@ class AndroidApp(AppCommon):
     )
     reinstall: Reinstall | None = Field(
         default=None,
-        description="How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` is the same as `clean` on Android.",
+        description="How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first; `data` and `erase` are the same as `clean` on Android.",
     )
     launch: AndroidLaunch = Field(
         default_factory=AndroidLaunch, description="How the app is launched."

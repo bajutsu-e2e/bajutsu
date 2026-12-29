@@ -151,7 +151,7 @@ Redaction config — element `labels`, network `headers`, and JSON `fields` to s
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps the data container, `clean` uninstalls first, `erase` wipes the device; unset inherits the target's. |
+| `reinstall` | `"overwrite"` or `"data"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps the data container, `data` wipes it and keeps the app installed, `clean` uninstalls first, `erase` wipes the device; unset inherits the target's. |
 | `launch` | [PreconditionsLaunch](#preconditionslaunch) |  |  | What the scenario adds to the target's launch. |
 | `context` | [WebContext](#webcontext) |  |  | Web browser context cookies and storage state merged over the target's; an explicit `null` drops the target's block. |
 

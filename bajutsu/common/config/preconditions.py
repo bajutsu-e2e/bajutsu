@@ -34,7 +34,7 @@ class ResolvedPreconditions:
     """
 
     # How much state the run wipes before launch, weakest first (BE-0473).
-    reinstall: Literal["overwrite", "clean", "erase"] = "clean"
+    reinstall: Literal["overwrite", "data", "clean", "erase"] = "clean"
     launch_env: dict[str, str] = field(default_factory=dict)
     launch_args: list[str] = field(default_factory=list)
     deeplink: str | None = None
@@ -54,7 +54,7 @@ class ResolvedPreconditions:
         """These preconditions under an `--erase` / `--no-erase` flag (BE-0473).
 
         `--erase` raises the ladder to `erase`; `--no-erase` lowers an `erase` to `clean` and leaves
-        `overwrite` and `clean` alone; None (no flag) keeps the merged value.
+        `overwrite`, `data`, and `clean` alone; None (no flag) keeps the merged value.
         """
         if erase:
             return replace(self, reinstall="erase")

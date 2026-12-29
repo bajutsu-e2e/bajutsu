@@ -300,7 +300,8 @@ lint-roadmap:
 
 # Check every roadmap item against the bagu proposal format: shape, metadata, statuses, topics, the
 # two languages agreeing, relative links, and placeholder links (roadmaps/AGENTS.md). On a pull
-# request CI passes BASE=<base sha>, which also fails an item numbered by hand in that PR.
+# request CI passes BASE=<the merge commit's first parent>, the `main` that was merged, not the
+# event's `base.sha`; with it the check also fails an item numbered by hand in that PR.
 lint-proposals:
 	uv run python .bagu/lib/proposals.py check $(if $(BASE),--base "$(BASE)")
 
@@ -430,7 +431,8 @@ step-bench:
 
 # BE-0592: seed an app's state on a booted Simulator, run `clean` and a prototype in-place wipe, and
 # report what survived each. Diagnostic only; it drives a real Simulator, so it stays out of `check`.
-#   make ios-reset-probe ARGS="--udid <udid> --bundle-id <id> --app-path <.app>"
+#   make -C demos/reset-fixture build
+#   make ios-reset-probe ARGS="--udid <udid> --app-path demos/reset-fixture/build/ResetFixture.app"
 ios-reset-probe:
 	uv run python -m scripts.ios_reset_probe $(ARGS)
 

@@ -10,15 +10,21 @@ whose base branch has moved on isn't charged for files it never touched.
 from __future__ import annotations
 
 import ast
+import inspect
 import json
 import os
 import re
 import subprocess
+import sys
+import threading
 from pathlib import Path
+from types import FrameType
 
 import pytest
 import yaml
 
+from bajutsu.serve._cli_flags import option_args
+from bajutsu.serve.server.one_shot import local_run_spec, run_spec_once
 from scripts.e2e_changes import (
     _ADB_CORE_PATHS,
     _ANDROID_MAKEFILE_JOB_TARGETS,
@@ -500,6 +506,115 @@ def test_web_lane_surface() -> None:
     )
     assert is_relevant(["bajutsu/common/drivers/adb/adb_driver.py"], "web") is False
     assert is_relevant(["bajutsu/common/drivers/coordinate_tree.py"], "web") is False
+
+
+# --- What `bajutsu run` and the on-device harnesses execute ---------------------------------------
+
+
+def test_the_one_shot_run_wrapper_is_relevant_on_every_lane() -> None:
+    for lane in ("ios", "android", "web"):
+        for path in (
+            "bajutsu/serve/_cli_flags.py",
+            "bajutsu/serve/jobs.py",
+            "bajutsu/serve/server/one_shot.py",
+            "bajutsu/serve/server/worker_job.py",
+            "bajutsu/serve/logbus/in_memory_log_bus.py",
+            "bajutsu/serve/oplog/_functions.py",
+            "bajutsu/serve/state/job.py",
+        ):
+            assert is_relevant([path], lane) is True, (lane, path)
+    for lane in ("ios", "android"):
+        assert is_relevant(["bajutsu/serve/server/db_executor.py"], lane) is False, lane
+
+
+def test_every_serve_module_a_run_executes_is_relevant_on_the_device_lanes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An import closure would pull in most of `serve/`, so this follows the calls instead. The child
+    # is refused for want of a target, after the wrapper has spawned it, waited, and recorded it.
+    monkeypatch.chdir(tmp_path)
+    scenario = tmp_path / "s.yaml"
+    scenario.write_text("- name: x\n  steps:\n    - wait: {for: {id: a}, timeout: 0.1}\n")
+    spec = local_run_spec(
+        option_args("run", {"scenario": [scenario], "runs_dir": str(tmp_path / "runs")})
+    )
+    called: set[str] = set()
+
+    def record(frame: FrameType, event: str, _arg: object) -> None:
+        code = frame.f_code
+        # Constructors run for every store `ServeState` holds, whether or not a run uses it.
+        # A module or class body is an import, not work; neither one has `CO_NEWLOCALS`. A genexpr
+        # has it even at module level, and one inside a function has a recorded caller.
+        is_function = bool(code.co_flags & inspect.CO_NEWLOCALS)
+        skipped = ("__init__", "__post_init__", "<lambda>", "<genexpr>")
+        if event == "call" and is_function and code.co_name not in skipped:
+            path = Path(code.co_filename)
+            if path.is_relative_to(_REPO_ROOT / "bajutsu" / "serve"):
+                called.add(path.relative_to(_REPO_ROOT).as_posix())
+
+    previous, previous_threads = sys.getprofile(), threading.getprofile()
+    sys.setprofile(record)
+    # A run also calls into `serve/` from threads it starts, which `sys.setprofile` does not reach.
+    threading.setprofile(record)
+    try:
+        run_spec_once(spec, worker_config=None, apply_worker_config=False, keep_caller_path=True)
+    finally:
+        sys.setprofile(previous)
+        threading.setprofile(previous_threads)
+
+    assert "bajutsu/serve/jobs.py" in called
+    for lane in ("ios", "android"):
+        missed = sorted(path for path in called if not is_relevant([path], lane))
+        assert not missed, f"{lane}: `bajutsu run` executes {missed}, which the lane does not claim"
+
+
+def test_every_module_an_ios_harness_imports_fires_the_ios_lane() -> None:
+    tests = _REPO_ROOT / "tests"
+    workflows = "".join(
+        line
+        for name in ("ios-e2e.yml", "ios-e2e-signals.yml")
+        for line in (_REPO_ROOT / ".github/workflows" / name).read_text().splitlines(keepends=True)
+        if not line.lstrip().startswith("#")
+    )
+    todo = [_REPO_ROOT / name for name in re.findall(r"tests/[\w/]+\.py", workflows)]
+    assert todo, "no on-device harness found in the iOS workflows"
+    seen: set[Path] = set()
+    while todo:
+        module = todo.pop()
+        if module in seen:
+            continue
+        seen.add(module)
+        for node in ast.walk(ast.parse(module.read_text())):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+            else:
+                continue
+            # `conftest` is every test run's, not the harnesses' own.
+            todo += [
+                path for n in names if n != "conftest" and (path := tests / f"{n}.py").exists()
+            ]
+    missed = sorted(
+        relpath
+        for path in seen
+        if not is_relevant([relpath := path.relative_to(_REPO_ROOT).as_posix()], "ios")
+    )
+    assert not missed, f"the iOS jobs execute {missed}, which the lane does not claim"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "tests/cycle_settle_ondevice_cases.py",
+        "tests/render_settle_ondevice_cases.py",
+        "tests/ondevice_evidence.py",
+    ],
+)
+def test_harness_helpers_shared_with_android_fire_both_device_lanes(path: str) -> None:
+    assert is_relevant([path], "ios") is True
+    assert is_relevant([path], "android") is True
+    assert is_relevant([path], "web") is False
 
 
 # --- Package sweeps that a module→package split used to silently break ----------------------------
@@ -2166,6 +2281,15 @@ def test_main_raises_on_a_misconfigured_e2e_tier(monkeypatch: pytest.MonkeyPatch
         "tests/fault_injection.py",
         "tests/test_driver_conformance_ondevice.py",
         "tests/test_fault_injection_ondevice.py",
+        "tests/test_cycle_settle_ondevice.py",
+        "tests/test_render_settle_ondevice.py",
+        "tests/test_scroll_settle_ondevice.py",
+        "tests/cycle_settle_ondevice_cases.py",
+        "tests/render_settle_ondevice_cases.py",
+        "tests/backend_crash_recovery.py",
+        "tests/ondevice_evidence.py",
+        "tests/ondevice_spec_path.py",
+        "tests/xcuitest_lease.py",
         "scripts/e2e_changes.py",
     ],
 )
@@ -2183,6 +2307,9 @@ def test_the_ios_specific_surface_runs_every_gate_job(path: str) -> None:
         "bajutsu/common/scenario/interp.py",
         "bajutsu/codegen/emit.py",
         "bajutsu/brand_new_module.py",
+        "bajutsu/serve/server/one_shot.py",
+        "bajutsu/serve/server/worker_job.py",
+        "bajutsu/serve/state/job.py",
         "pyproject.toml",
         "uv.lock",
     ],

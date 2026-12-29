@@ -83,9 +83,11 @@ Two floors ratchet up, and neither moves on its own.
   `ARGS=--allow-below-minimum` when the file is a rename of one that was already below it.
 - After coverage rises, run `make coverage-floors` and commit the result. The same command records
   a deliberate drop and prints rises and drops separately.
-- The check also compares the snapshot with the one at the branch point. Locally that is
-  `git merge-base HEAD origin/main`. On a pull request, CI uses the base commit.
-- That comparison fails an entry set lower than at the branch point. It also fails a new entry
+- The check also compares the snapshot with the one before the change. Locally that is the branch
+  point, `git merge-base HEAD origin/main`.
+- On a pull request, CI checks out the merge result. It compares with that merge's first parent,
+  the `main` commit that the branch merges into.
+- That comparison fails an entry set lower than on that side. It also fails a new entry
   below `fail_under`. A removed entry that was no higher excuses one such new entry, as a rename.
 - That comparison matches floors by path. A renamed file gets a new floor at its measured value.
   If that value is at or above `fail_under`, the check does not compare it with the old floor.

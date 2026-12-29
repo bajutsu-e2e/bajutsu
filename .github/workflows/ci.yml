@@ -41,10 +41,12 @@ jobs:
     env:
       UV_NO_SYNC: "1"
     steps:
-      # The credential stays persisted: the proposal-lint and coverage-floor steps below
-      # `git fetch` the PR's base commit, and that fetch must not depend on anonymous Git access
-      # staying open. The exemption is recorded in .github/zizmor.yml.
+      # Depth 2 brings the parents of a pull request's merge commit. The proposal-lint and
+      # coverage-floor steps below compare with the first one, the `main` commit merged into.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
@@ -78,14 +80,18 @@ jobs:
       - name: Lint roadmap (cross-links + author handle)
         run: make lint-roadmap
 
-      # On a pull request the base commit is fetched too, so the check also fails an item numbered
-      # by hand in this PR (ids are allocated after the merge, by proposal-id.yml).
+      # On a pull request the check also fails an item numbered by hand in this PR (ids are
+      # allocated after the merge, by proposal-id.yml). The base is `HEAD^1`, not the event's
+      # `base.sha`, which can lag behind the `main` that was merged and report main's items as new.
       - name: Lint proposals (bagu format check)
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          if [ -n "$BASE" ]; then
-            git fetch --no-tags --depth=1 origin "$BASE"
+          BASE=""
+          if [ -n "$PR" ]; then
+            git rev-parse --verify --quiet HEAD^2 >/dev/null \
+              || { echo "::error::HEAD is not a merge commit; HEAD^1 is not main."; exit 1; }
+            BASE="$(git rev-parse HEAD^1)"
           fi
           make lint-proposals BASE="$BASE"
 
@@ -199,19 +205,20 @@ jobs:
       # `fail_under` alone cannot see. Reads the coverage.json the step above wrote; it never
       # re-runs the suite, so this costs no second collection pass.
       # On a pull request it also compares the snapshot with the base, so a floor the pull request
-      # lowered fails too. The checkout is the merge result, so the base tip is the right side to
-      # compare. The label is read live, not from the event, so a manual re-run sees it too;
+      # lowered fails too. The checkout is the merge result, so its first parent is the right side
+      # to compare. The label is read live, not from the event, so a manual re-run sees it too;
       # auto-approve.yml keeps a labelled pull request for a person to approve.
       - name: Coverage floors (per file)
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
           PR: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
         run: |
           args=()
-          if [ -n "$BASE" ]; then
-            git fetch --no-tags --depth=1 origin "$BASE"
-            args+=(--base "$BASE")
+          if [ -n "$PR" ]; then
+            git rev-parse --verify --quiet HEAD^2 >/dev/null \
+              || { echo "::error::HEAD is not a merge commit; HEAD^1 is not main."; exit 1; }
+            base="$(git rev-parse HEAD^1)"
+            args+=(--base "$base")
             labels="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '.labels[].name')"
             if grep -qx accept-coverage-drop <<< "$labels"; then
               args+=(--accept-drop)

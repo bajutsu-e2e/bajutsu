@@ -100,6 +100,7 @@ The capability matrix lists what each backend can do. These differences affect h
 | Tap | Actuates a snapshot handle, and XCUITest picks the point | The device resolves the element and picks the point. Without the resident channel, the driver taps the element center by coordinate. |
 | Double tap | One runner call with two taps | No native gesture. The resident server stamps the interval. Without it, two `input` taps can land as two single taps. |
 | `press` keys | `Enter`, `Space`, `Backspace` | A wider set. The generated matrix lists each key. |
+| `subject.reinstall: data` | Empties the app's data and app-group containers, and keeps the app installed ([details](#what-reinstall-data-leaves-on-ios)) | Same as `clean` |
 | `subject.reinstall: erase` | Wipes the whole device | Same as `clean`: each app's own uninstall and data clear, because Android has no device-wide wipe |
 | `subject.launch.args` | ✅ | ❌ `am start` takes none |
 | System prompts | `handleSystemAlert` and the reactive `systemAlert` guard | No `handleSystemAlert` token |
@@ -107,6 +108,30 @@ The capability matrix lists what each backend can do. These differences affect h
 | Device state | `clearKeychain` and a status bar override | No keychain; the status bar uses System UI demo mode |
 
 A web target reads ids from `data-testid` by default. `driver.idAttributes` lists other attributes to try in order ([`playwright`](../../bajutsu/common/drivers/playwright/)).
+
+### What `reinstall: data` leaves on iOS
+
+`data` terminates the app and installs the build when it changed. It deletes what is inside the app's
+data and app-group containers. It then restarts the Simulator's preference daemon. The daemon no
+longer answers with values it cached from the deleted files. The permissions `simctl privacy` tracks
+and the simulated location reset as under `clean`.
+
+This state survives it:
+
+- **Notification permission and pending notifications.** `clean` clears both. A scenario that asserts
+  on either needs `clean`.
+- **Keychain items and the pasteboard.** `clean` leaves them too.
+
+In a device group, `data` empties the primary's containers. It reinstalls every other member it
+applies to, as `clean` does.
+
+The level falls back to `clean` and logs why. That happens when the app embeds an extension, or when
+the tool fails to read or empty a container. Some targets declare no `subject.path`, and no device
+provider preinstalled their app. Such a target has nothing to reinstall from, so its start fails
+instead.
+
+The level saves the uninstall and the install. The gain grows with the size of the app, and a small
+app gains close to nothing.
 
 ## References
 

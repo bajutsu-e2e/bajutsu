@@ -17,10 +17,13 @@ from ._functions import (
     boot_cmd,
     child_env,
     clear_location_cmd,
+    data_container_cmd,
     erase_cmd,
     export_globals_cmd,
+    flush_preferences_cmd,
     foreground_cmd,
     get_app_container_cmd,
+    group_containers_cmd,
     home_cmd,
     install_cmd,
     keychain_reset_cmd,
@@ -73,6 +76,8 @@ _PBPASTE_MAX_ATTEMPTS = 4
 # `simctl get_app_container` on an app the device does not have: ENOENT. Measured on Xcode 26.6; an
 # unknown device exits 148 and a shut-down one 149, and neither is an absent app (BE-0455).
 _ABSENT_CONTAINER_EXIT = 2
+# `launchctl kill` on a service with no running process (ESRCH).
+_NO_PROCESS_EXIT = 3
 
 
 class Env:
@@ -184,6 +189,22 @@ class Env:
                 return False
             raise
         return True
+
+    def data_container(self, bundle_id: str) -> str:
+        """The path of the app's data container on this host."""
+        return self._run(data_container_cmd(self.udid, bundle_id), None).strip()
+
+    def group_containers(self, bundle_id: str) -> str:
+        """The app's app-group containers, as `simctl` lists them."""
+        return self._run(group_containers_cmd(self.udid, bundle_id), None)
+
+    def flush_preferences(self) -> None:
+        """Drop the preference daemon's cache; a daemon that is not running holds none."""
+        try:
+            self._run(flush_preferences_cmd(self.udid), None)
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != _NO_PROCESS_EXIT:
+                raise
 
     def app_container(self, bundle_id: str) -> str | None:
         """The installed bundle's path on this host, or None when the device does not name one.

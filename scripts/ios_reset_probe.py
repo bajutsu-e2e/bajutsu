@@ -6,19 +6,20 @@ booted Simulator, one row of the proposal's isolation table at a time. The bar f
 row that ``clean`` leaves pristine. A row is pristine only when the probe first read its own seed
 back, so a seed that never landed cannot pass for a reset that cleared it.
 
-The wipe here is a measuring prototype, not the product's: nothing on the ``run`` / CI path imports
-it, and no model is involved. Rows the host cannot seed or read (keychain, notifications, the
-simulated location) are reported ``unprobed`` and stay open.
-
-The preference row seeds through ``defaults`` inside the Simulator, addressed by the plist's path,
-not from the app itself. Under ``clean`` the reinstall moves that path, so the row only tests the
-daemon's cache under the wipe. ``--flush`` names a command to try as the cache flush.
+The app under test is ``demos/reset-fixture``: the preference, keychain, and notification rows are
+state only an app can write and read, so the fixture seeds them and reports them in
+``tmp/report.json``. The wipe here is a measuring prototype, not the product's: nothing on the
+``run`` / CI path imports it, and no model is involved. The host cannot read the simulated location
+back, so that row stays ``unprobed``.
 
 Usage::
 
-    make ios-reset-probe ARGS="--udid <udid> --bundle-id com.bajutsu.showcase.ios.swiftui \\
-        --app-path <path to the .app>"
-    make ios-reset-probe ARGS="... --flush 'launchctl kickstart -k system/com.apple.cfprefsd.xpc.daemon'"
+    make -C demos/reset-fixture build
+    make ios-reset-probe ARGS="--udid <udid> --app-path demos/reset-fixture/build/ResetFixture.app"
+
+``--repeat`` matters for the preference rows: without the cache flush (``--no-flush``) they survive
+a wipe on some rounds and not on others. A Simulator outside Xcode's own device set needs
+``--devices-root``, and ``BAJUTSU_SIMCTL`` names the ``simctl`` that reaches it.
 """
 
 from __future__ import annotations
@@ -26,11 +27,11 @@ from __future__ import annotations
 import argparse
 import json
 import plistlib
-import shlex
 import shutil
 import sqlite3
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass, field
@@ -40,7 +41,12 @@ from pathlib import Path
 from bajutsu.common.backend_cli import simctl
 
 SENTINEL = "be0592-probe"
-DEFAULTS_KEY = "BE0592Probe"
+FIXTURE_BUNDLE_ID = "dev.bajutsu.resetfixture"
+REPORT_FILE = "report.json"  # in the app's `tmp`, written by the fixture on every launch
+# The Simulator's preference daemon, which keeps answering for a plist the wipe deleted. Killed
+# rather than `kickstart -k`ed: launchd throttles a kickstart for seconds.
+_PREFS_DAEMON = "user/foreground/com.apple.cfprefsd.xpc.daemon"
+_NO_PROCESS = 3  # `launchctl kill` on a service that is not running: nothing is cached
 # The container manager's own record of which app owns the directory; the wipe must keep it.
 METADATA_FILE = ".com.apple.mobile_container_manager.metadata.plist"
 # Any TCC service works; `photos` is one whose row name in TCC.db is stable.
@@ -80,6 +86,7 @@ class Device:
     app_path: str
     run: simctl.RunFn = simctl.real_run
     devices_root: Path = _DEVICES_ROOT
+    report_timeout: float = 30.0
     env: simctl.Env = field(init=False)
 
     def __post_init__(self) -> None:
@@ -127,21 +134,31 @@ class Device:
             query = "SELECT COUNT(*) FROM access WHERE client = ? AND service = ?"
             return int(conn.execute(query, (self.bundle_id, _TCC_NAME)).fetchone()[0])
 
-    def defaults_domain(self) -> str:
-        return str(self.data_container() / "Library" / "Preferences" / self.bundle_id)
+    def app_report(self, mode: str) -> dict[str, bool]:
+        """Relaunch the fixture in `mode` (``seed`` or ``read``) and return what it can see.
 
-    def read_default(self) -> str | None:
-        """The seeded preference as the daemon answers it, or None when it says there is none."""
+        Raises:
+            ProbeError: the app never reported, so it is not the fixture or did not run.
+        """
+        self.env.terminate(self.bundle_id)
+        report = self.data_container() / "tmp" / REPORT_FILE
+        report.unlink(missing_ok=True)
+        self.env.launch(self.bundle_id, [mode])
+        deadline = time.monotonic() + self.report_timeout
+        while not report.is_file():
+            if time.monotonic() >= deadline:
+                raise ProbeError(f"{self.bundle_id} wrote no {REPORT_FILE} after `{mode}`")
+            time.sleep(0.1)
+        seen = json.loads(report.read_text(encoding="utf-8"))
+        self.env.terminate(self.bundle_id)
+        return {str(name): bool(value) for name, value in seen.items()}
+
+    def flush_preferences(self) -> None:
         try:
-            out = self.run_simctl(
-                "spawn", self.udid, "defaults", "read", self.defaults_domain(), DEFAULTS_KEY
-            )
+            self.run_simctl("spawn", self.udid, "launchctl", "kill", "SIGKILL", _PREFS_DAEMON)
         except subprocess.CalledProcessError as exc:
-            # Only this message means "gone"; any other failure must not read as pristine.
-            if "does not exist" in (exc.stderr or ""):
-                return None
-            raise
-        return out.strip()
+            if exc.returncode != _NO_PROCESS:
+                raise
 
 
 # --------------------------------------------------------------------------- rows
@@ -182,12 +199,6 @@ def _seed_pasteboard(device: Device) -> bool:
     return True
 
 
-def _seed_default(device: Device) -> bool:
-    domain = device.defaults_domain()
-    device.run_simctl("spawn", device.udid, "defaults", "write", domain, DEFAULTS_KEY, SENTINEL)
-    return True
-
-
 ROWS: tuple[Row, ...] = (
     Row(
         "files",
@@ -206,14 +217,18 @@ ROWS: tuple[Row, ...] = (
         lambda d: _plant(_sentinels(d.extension_containers())),
         lambda d: any(p.exists() for p in _sentinels(d.extension_containers())),
     ),
-    Row("preference_cache", _seed_default, lambda d: d.read_default() == SENTINEL),
 )
 
-UNPROBED_ROWS: Mapping[str, str] = {
-    "location": "the host cannot read the simulated location back",
-    "keychain": "only the app can write and read its keychain items",
-    "notifications": "only the app can read its authorization and pending requests",
-}
+# The rows the fixture seeds and reads itself, keyed as its report names them.
+APP_ROWS = (
+    "preference",
+    "group_preference",
+    "keychain",
+    "notification_authorization",
+    "pending_notifications",
+)
+
+UNPROBED_ROWS: Mapping[str, str] = {"location": "the host cannot read the simulated location back"}
 
 
 # --------------------------------------------------------------------------- resets
@@ -235,7 +250,7 @@ def _clean(device: Device) -> None:
     device.env.install(device.app_path)
 
 
-def _wipe(device: Device) -> None:
+def _wipe(device: Device, *, flush: bool = True) -> None:
     # An app sandbox gets these directories when its container is created. Emptying one has to put
     # them back, or the app may launch and then fail to write, which `clean` never does.
     sandboxes = [device.data_container(), *device.extension_containers()]
@@ -244,9 +259,9 @@ def _wipe(device: Device) -> None:
     for root in sandboxes:
         for sub in _SANDBOX_DIRS:
             (root / sub).mkdir()
+    if flush:
+        device.flush_preferences()
 
-
-RESETS: Mapping[str, Callable[[Device], None]] = {"clean": _clean, "wipe": _wipe}
 
 _STEP_ERRORS = (
     ProbeError,
@@ -265,20 +280,30 @@ def _describe(exc: BaseException) -> str:
     return f"{exc}: {stderr.strip()}" if isinstance(stderr, str) and stderr.strip() else str(exc)
 
 
-def _launch(device: Device) -> None:
-    device.env.launch(device.bundle_id)
-    device.env.terminate(device.bundle_id)
+def _app_verdicts(
+    before: Mapping[str, bool], after: Mapping[str, bool] | None
+) -> dict[str, Result]:
+    """Judge the fixture's rows from what it saw before the reset and after it (None: silent)."""
+    results: dict[str, Result] = {}
+    for name in APP_ROWS:
+        if not before.get(name):
+            results[name] = Result(Verdict.SEED_FAILED, "the seed did not read back")
+        elif after is None:
+            results[name] = Result(Verdict.ERROR, "the app did not report after the reset")
+        else:
+            results[name] = Result(Verdict.LEAKED if after.get(name) else Verdict.PRISTINE)
+    return results
 
 
-def probe(device: Device, reset: str, flush: Sequence[str] = ()) -> dict[str, Result]:
-    """Seed every row, run one reset, and report each row's fate.
+def probe(device: Device, reset: str, *, flush: bool = True) -> dict[str, Result]:
+    """Seed every row, run one reset (``clean`` or ``wipe``), and report each row's fate.
 
     Raises:
         subprocess.CalledProcessError: the reset or the flush itself failed, so no row means anything.
-        ProbeError: simctl named a container the wipe must not touch.
+        ProbeError: simctl named a container the wipe must not touch, or the app never reported.
     """
-    # A first launch creates the container layout the seeds write into.
-    _launch(device)
+    # The app's seed comes first: its launch also creates the container layout the others write into.
+    device.app_report("seed")
     results: dict[str, Result] = {}
     seeded: list[Row] = []
     for row in ROWS:
@@ -291,13 +316,16 @@ def probe(device: Device, reset: str, flush: Sequence[str] = ()) -> dict[str, Re
                 seeded.append(row)
         except _STEP_ERRORS as exc:
             results[row.name] = Result(Verdict.SEED_FAILED, _describe(exc))
+    # Read back from a fresh process, so a value only the seeding process held does not count.
+    before = device.app_report("read")
 
     device.env.terminate(device.bundle_id)
-    RESETS[reset](device)
+    if reset == "clean":
+        _clean(device)
+    else:
+        _wipe(device, flush=flush)
     device.env.reset_permissions(device.bundle_id)
     device.env.clear_location()
-    if flush:
-        device.run_simctl("spawn", device.udid, *flush)
 
     for row in seeded:
         try:
@@ -307,13 +335,35 @@ def probe(device: Device, reset: str, flush: Sequence[str] = ()) -> dict[str, Re
             results[row.name] = Result(Verdict.ERROR, _describe(exc))
 
     try:
-        _launch(device)
-        results["launch_after_reset"] = Result(Verdict.PRISTINE, "simctl spawned the app")
+        after = device.app_report("read")
+        results["launch_after_reset"] = Result(Verdict.PRISTINE, "the app ran and reported")
     except _STEP_ERRORS as exc:
+        after = None
         results["launch_after_reset"] = Result(Verdict.ERROR, _describe(exc))
+    results.update(_app_verdicts(before, after))
     for name, why in UNPROBED_ROWS.items():
         results[name] = Result(Verdict.UNPROBED, why)
     return results
+
+
+# Worst first: one bad round decides the row.
+_SEVERITY = (Verdict.ERROR, Verdict.SEED_FAILED, Verdict.LEAKED)
+
+
+def combine(rounds: Sequence[Mapping[str, Result]]) -> dict[str, Result]:
+    """Fold repeated probes into one result per row, keeping the worst verdict any round gave."""
+    combined: dict[str, Result] = {}
+    for name, first in rounds[0].items():
+        results = [r[name] for r in rounds]
+        verdict = next((v for v in _SEVERITY if any(r.verdict is v for r in results)), None)
+        if verdict is None:
+            combined[name] = first
+            continue
+        worst = [r for r in results if r.verdict is verdict]
+        counted = f"{len(worst)}/{len(rounds)} rounds" if len(rounds) > 1 else ""
+        detail = " ".join(part for part in (worst[0].detail, counted) if part)
+        combined[name] = Result(verdict, detail)
+    return combined
 
 
 def regressions(clean: Mapping[str, Result], wipe: Mapping[str, Result]) -> list[str]:
@@ -354,15 +404,21 @@ def render(clean: Mapping[str, Result], wipe: Mapping[str, Result]) -> str:
 def main(argv: Sequence[str] | None = None, *, run: simctl.RunFn = simctl.real_run) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--udid", required=True, help="a booted Simulator")
-    parser.add_argument("--bundle-id", required=True, help="the app under test, already installed")
-    parser.add_argument("--app-path", required=True, help="the .app that `clean` reinstalls")
-    parser.add_argument("--flush", default="", help="command to spawn after the wipe")
+    parser.add_argument("--app-path", required=True, help="the fixture .app to install and probe")
+    parser.add_argument("--bundle-id", default=FIXTURE_BUNDLE_ID, help="the fixture's bundle id")
+    parser.add_argument("--devices-root", type=Path, default=_DEVICES_ROOT, help="the device set")
+    parser.add_argument("--repeat", type=int, default=1, help="rounds; a row leaks if any one does")
+    parser.add_argument("--no-flush", action="store_true", help="leave the preference daemon alone")
     parser.add_argument("--json", type=Path, help="also write the results here")
     args = parser.parse_args(argv)
     try:
-        device = Device(args.udid, args.bundle_id, args.app_path, run)
-        clean = probe(device, "clean")
-        wipe = probe(device, "wipe", shlex.split(args.flush))
+        device = Device(args.udid, args.bundle_id, args.app_path, run, args.devices_root)
+        device.env.install(args.app_path)
+        cleans, wipes = [], []
+        for _ in range(max(args.repeat, 1)):
+            cleans.append(probe(device, "clean"))
+            wipes.append(probe(device, "wipe", flush=not args.no_flush))
+        clean, wipe = combine(cleans), combine(wipes)
     except _STEP_ERRORS as exc:
         print(f"probe failed: {_describe(exc)}", file=sys.stderr)
         return 2
