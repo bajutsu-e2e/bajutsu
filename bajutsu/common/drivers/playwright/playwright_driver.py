@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import shutil
 import time
 from collections.abc import Callable, Sequence
@@ -63,6 +64,8 @@ from ._hit_result import _HitResult
 from ._page import _HandlePage, _Page
 from ._request_headers import RequestHeaderInjector
 from ._shared import Starter
+
+_logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from bajutsu.common.drivers.web_network import WebNetworkCollector
@@ -319,18 +322,26 @@ class PlaywrightDriver:
         self._input_since_read: bool
         self._navigation_pending: bool
         self._page: _Page
-        if page is None:  # not a test injection: start a real browser process
-            self._pw, self._browser, self._context, page = self._starter(headless)
-            page = self._attach_headers(page)
-            # The starter's context has no recording; if a video dir is configured, swap it for a
-            # recording context so the very first scenario is filmed too.
-            if self._record_video_dir is not None and self._browser is not None:
-                with contextlib.suppress(*_playwright_error_types()):
-                    self._context.close()
-                self._context = self._new_context()
-                page = self._context.new_page()
-                self._video_true_start = time.monotonic()
-        self._bind(page)
+        try:
+            if page is None:  # not a test injection: start a real browser process
+                self._pw, self._browser, self._context, page = self._starter(headless)
+                page = self._attach_headers(page)
+                # The starter's context has no recording; if a video dir is configured, swap it for a
+                # recording context so the very first scenario is filmed too.
+                if self._record_video_dir is not None and self._browser is not None:
+                    with contextlib.suppress(*_playwright_error_types()):
+                        self._context.close()
+                    self._context = self._new_context()
+                    page = self._context.new_page()
+                    self._video_true_start = time.monotonic()
+            self._bind(page)
+        except BaseException:
+            # A half-built driver is unreachable by the caller, so release what it acquired here.
+            try:
+                self.close()
+            except Exception:  # noqa: BLE001  # the start error must stay the one raised
+                _logger.warning("closing the browser after a failed start failed", exc_info=True)
+            raise
 
     def _attach_headers(self, page: _Page) -> _Page:
         """Connect the header handler to the browser just started, before its first page loads.
