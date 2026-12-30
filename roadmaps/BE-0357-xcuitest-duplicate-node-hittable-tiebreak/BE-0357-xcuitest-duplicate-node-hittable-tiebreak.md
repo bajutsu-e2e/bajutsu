@@ -69,7 +69,7 @@ The step then passes every time it runs against that duplicate order.
 - If it is the other twin, the same query reports it with an identical identifier, label, traits,
   value, and frame. But the event synthesis of XCUITest cannot resolve it, so every attempt raises
   "No matches found" natively. The `onMainCatching` function of
-  [`Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) reports that as `stale` (the
+  `Router.swift` reports that as `stale` (the
   second of the two paths that the `_actuate` comment in
   [`xcuitest.py`](../../bajutsu/common/drivers/xcuitest) names for that reply). The step fails with
   `element vanished (stale handle)` on a button that never left the screen.
@@ -101,7 +101,7 @@ existing capability to ask XCUITest whether that specific node is hit-testable r
 
 **Drop each non-hittable duplicate from a group, but only when doing so leaves exactly one
 candidate.** `handleElements` in
-[`Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) calls `queryElements()` from
+`Router.swift` calls `queryElements()` from
 inside a `caughtOnMain` closure. That is the main-thread context that
 [`ElementProviding.isHittable(backingElement:)`](../../BajutsuKit/Sources/BajutsuRunner/ElementProviding.swift)
 itself needs, since it is a native XCUITest call. The filter belongs inside that same closure,
@@ -133,7 +133,7 @@ calls `isHittable(backingElement:)` on each member, still on the main thread. Th
 native check that the `/isHittable` endpoint already uses. The filter catches a raise from each call
 individually, the way the `/isHittable` endpoint already treats a raising resolution as `.stale`
 rather than letting it propagate (`onMainCatching` in
-[`Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift)).
+`Router.swift`).
 
 The discriminator between the two twins is `el.isHittable`. That is the boolean of XCUITest for
 whether a synthesized event can currently cover a resolved, on-screen element.
@@ -440,7 +440,7 @@ Log:
   dropped twin's survivor against that twin, keeps running unchanged for the two cases this item leaves
   untouched, and can still resolve a handle to a different physical node than the one it was minted for
   across a query where the drop decision flips (the known limitation *Detailed design* names).
-- [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift):
+- `BajutsuKit/Sources/BajutsuRunner/Router.swift`:
   `handleElements` — the handler this item changes; `elementsResponse` and `handleSystemAlertQuery`
   stay unchanged.
 - [`BajutsuKit/Sources/BajutsuRunner/ElementProviding.swift`](../../BajutsuKit/Sources/BajutsuRunner/ElementProviding.swift):

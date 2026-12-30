@@ -123,8 +123,7 @@ extension APIHandler {
     /// from an absent one — a runner predating this fold. `banners` rides along on the same reply
     /// (BE-0416) but carries no such signal of its own: the driver's presence test still keys on the
     /// original two fields alone, since a runner between Unit 6 and BE-0416 folds those and omits
-    /// `banners`. `APIHandlerParityTests` accounts for the resulting, deliberate difference from the
-    /// legacy `Router`, which never gains these fields at all.
+    /// `banners`. `APIHandlerReplyTests` leaves these keys out of its `/tap` fixtures.
     internal func withDrain(
         _ reply: Components.Schemas.ActuationReply
     ) -> Components.Schemas.ActuationReply {

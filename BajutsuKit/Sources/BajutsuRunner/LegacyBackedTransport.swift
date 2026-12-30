@@ -80,11 +80,11 @@ internal final class LegacyBackedTransport: ServerTransport {
             return reply
         } catch let error as ServerError {
             // The runtime already classified the failure — a body that would not decode is a 400,
-            // matching what `Router` answered for the same request. The reply carries only the
+            // so the driver reads the refusal as one. The reply carries only the
             // status's reason phrase, never `ServerError.description`: that one interpolates
             // `requestBody` and `operationInput`, which can hold a typed string or a picker row
             // value. The driver reads `status` and never `message` (`_decode` in
-            // `bajutsu/common/drivers/xcuitest.py`), so the diagnostic belongs in the runner log instead.
+            // `bajutsu/common/drivers/xcuitest/_functions.py`), so the diagnostic belongs in the runner log instead.
             //
             // Both fields are logged, and neither echoes the body (measured, including the
             // `dataCorrupted` case, which reports "Unexpected end of file" with no content).
@@ -127,8 +127,8 @@ internal final class LegacyBackedTransport: ServerTransport {
 
     /// Answer *request* from the registered generated handlers, or 404 when none matches.
     ///
-    /// The 404 is the legacy router's own: an unknown path — and an unknown *method* on a known
-    /// path, which fails to resolve a route just the same — was its `default` case.
+    /// An unknown path is a 404, and so is an unknown *method* on a known path, which fails to
+    /// resolve a route just the same.
     internal func respond(to request: HTTPRequest) -> HTTPResponse {
         // The route table is keyed by path alone, so a query string (`/elements?resolveAlerts=true`,
         // BE-0461) is matched without it and handed on whole for the generated server to parse.
@@ -144,9 +144,9 @@ internal final class LegacyBackedTransport: ServerTransport {
             authority: nil,
             path: request.path
         )
-        // The request's own Content-Type is deliberately dropped rather than forwarded. `Router`
-        // never read it, so a driver that sent the wrong one was served anyway; forwarding it here
-        // would newly answer 415 and make the port a behavior change. With the header absent the
+        // The request's own Content-Type is deliberately dropped rather than forwarded. The runner
+        // has never read it, so a driver that sent the wrong one is served anyway; forwarding it
+        // would answer 415 instead. With the header absent the
         // runtime picks the operation's only declared content type, which is what the driver sends.
         return self.blocking { await Self.serve(handler, generated, request.body) }
     }
@@ -157,7 +157,7 @@ internal final class LegacyBackedTransport: ServerTransport {
     /// bound, which stays the transport's to enforce because `APIHandler` never sees a connection.
     /// The generated handlers are `async`, so the hop blocks that one thread until the task
     /// finishes. That costs the bound nothing: a connection slot was already held for the whole life
-    /// of its request under the synchronous `Router`. Nor can it wedge the concurrency pool —
+    /// of its request whether or not the handler suspends. Nor can it wedge the concurrency pool —
     /// `APIHandler` suspends on its own serial queue rather than blocking a cooperative thread, so
     /// the task this waits on always has somewhere to run.
     ///

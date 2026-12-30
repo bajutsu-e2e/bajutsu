@@ -11,10 +11,10 @@ internal final class FakeElementProvider: ElementProviding {
     internal var tapResult: TapResult = .ok
     internal var screenshotData: Data? = Data([FakeElementProvider.pngLeadByte] + Array("PNG".utf8))
     // When set, `tap` raises this NSException instead of returning — standing in for the XCUITest
-    // "No matches found" interaction failure the runner must survive (the Router catches it as stale).
+    // "No matches found" interaction failure the runner must survive (the runner catches it as stale).
     internal var tapRaises: NSException?
     // When set, `queryElements` raises this — standing in for an `app.snapshot()` that raises while
-    // the UI is in flux (the Router catches it as an empty screen, not a runner crash).
+    // the UI is in flux (the runner catches it as an empty screen, not a runner crash).
     internal var queryRaises: NSException?
     // When set, the SpringBoard query raises this, as an alert torn down mid-read can.
     internal var systemAlertQueryRaises: NSException?
@@ -27,8 +27,7 @@ internal final class FakeElementProvider: ElementProviding {
 
     /// When set, every touch actuation that lands marks itself here, as the real provider does (BE-0462).
     ///
-    /// Nil by default, so the parity tests' replies carry no `synthesisId` the legacy `Router`
-    /// could never produce.
+    /// Nil by default, so the reply fixtures carry no `synthesisId`.
     internal var ledger: SynthesisLedger?
     /// How many times `gesture` synthesizes per call, standing in for the opt-in retry's attempts.
     internal var gestureAttempts: Int = 1
