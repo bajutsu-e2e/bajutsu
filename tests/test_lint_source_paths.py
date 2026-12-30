@@ -1,4 +1,4 @@
-"""The `bajutsu/….py` citation lint (`scripts/lint_source_paths.py`)."""
+"""The `bajutsu/….py` and `docs/….md` citation lint (`scripts/lint_source_paths.py`)."""
 
 from __future__ import annotations
 
@@ -39,13 +39,26 @@ def test_an_existing_module_and_a_url_pass(tmp_path: Path) -> None:
     assert lint.main(repo) == 0
 
 
-def test_tests_roadmaps_and_markdown_are_out_of_scope(tmp_path: Path) -> None:
+def test_a_cited_docs_page_that_does_not_exist_is_reported(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/here.md": "",
+            "a.yml": "# docs/here.md#part, docs/api/roadmap.md\n# docs/gone.md\n",
+        },
+    )
+
+    assert lint.missing_paths(repo, "a.yml") == ["a.yml:2: no such file: docs/gone.md"]
+
+
+def test_tests_roadmaps_vendored_and_markdown_are_out_of_scope(tmp_path: Path) -> None:
     repo = _repo(
         tmp_path,
         {
             "tests/a.py": "# bajutsu/gone.py\n",
             "roadmaps/a.txt": "bajutsu/gone.py\n",
             "a.md": "bajutsu/gone.py\n",
+            ".bagu/a.py": "# docs/gone.md\n",
         },
     )
 

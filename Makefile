@@ -310,7 +310,7 @@ lint-proposals:
 lint-be-refs:
 	uv run python scripts/lint_be_refs.py $(ARGS)
 
-# Every `bajutsu/….py` path a source file cites must exist (scripts/lint_source_paths.py).
+# Every `bajutsu/….py` and `docs/….md` path a source file cites must exist (scripts/lint_source_paths.py).
 lint-source-paths:
 	uv run python scripts/lint_source_paths.py
 
