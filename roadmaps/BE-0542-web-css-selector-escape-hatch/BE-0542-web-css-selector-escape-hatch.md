@@ -252,7 +252,7 @@ Log:
   - `CssSelectorUnsupported` is a `RuntimeError`, outside `SelectorError` and `ValueError`.
   - The `fake` platform does not advertise `cssSelector`, so a `fake` target refuses `css` in `startWhen` and `hooks.interrupts` at config load.
   - One typed walk reports and counts every `css-selector` finding, instead of cancelling a second walk against the graded one, which could hide or repeat an occurrence.
-- [#3359](https://github.com/bajutsu-e2e/bajutsu/pull/3359), 2026-12-28: Fixed two defects in `css` selectors inside `extract`, both committed after #2734's head and so never merged: the extract bound whatever the page held when queried again instead of the settled read, and `find_css` skipped the `extract` mapping, so preflight, config load, and codegen missed a `css` selector there.
+- [#3359](https://github.com/bajutsu-e2e/bajutsu/pull/3359), 2026-12-28: Fixed two defects in `css` selectors inside `extract` that #2734 left behind: the extract bound whatever the page held when queried again instead of the settled read, and `find_css` skipped the `extract` mapping, so preflight, config load, and codegen missed a `css` selector there.
 
 ## References
 
