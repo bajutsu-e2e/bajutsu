@@ -172,10 +172,14 @@ def test_a_step_retried_after_an_alert_carries_both_attempts_in_order(
 
 def test_an_element_with_only_a_label_records_no_target() -> None:
     """A label can hold a resolved secret, so it is never a `target` fallback."""
-    labelled = el(None, label="Reveal ${secrets.token}", frame=(0.0, 0.0, 40.0, 20.0))
+    labelled = el(None, label="Reveal s3cret", frame=(0.0, 0.0, 40.0, 20.0))
     driver = FakeDriver([labelled])
 
-    (tap,) = _run([{"tap": {"label": "Reveal ${secrets.token}"}}], driver)[0]
+    (tap,) = _run(
+        [{"tap": {"label": "Reveal ${secrets.token}"}}],
+        driver,
+        bindings={"secrets.token": "s3cret"},
+    )[0]
 
     assert tap.target is None
     assert tap.points == ((20.0, 10.0),)  # still localized, by coordinate and frame

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from bajutsu.common import assertions
 from bajutsu.common.assertions import EvalContext, VarScope
 from bajutsu.common.drivers import base
-from bajutsu.common.orchestrator.substitution import _interp_asserts
+from bajutsu.common.orchestrator.substitution import _interp_asserts, _unbound_asserts
 from bajutsu.common.orchestrator.types import NetworkSource
 from bajutsu.common.scenario import Assertion, Interrupt
 
@@ -57,8 +57,16 @@ class _InterruptGuard:
     # every wait tick, and re-interpolating a `${...}`-free condition there re-serializes it each time
     # for no change. The bindings a guard sees are the step's, fixed for its lifetime.
     _conditions: list[Assertion] = field(init=False)
+    # Entries naming a variable this step has no value for. Such an entry never fires: a later step
+    # may bind it, and a literal token would satisfy a `notExists` condition on every screen.
+    _unbound: set[int] = field(init=False)
 
     def __post_init__(self) -> None:
+        self._unbound = {
+            i
+            for i, e in enumerate(self.interrupts)
+            if _unbound_asserts([e.condition], self.bindings) is not None
+        }
         self._conditions = [
             _interp_asserts([e.condition], self.bindings)[0] for e in self.interrupts
         ]
@@ -70,7 +78,7 @@ class _InterruptGuard:
         for i, condition in enumerate(self._conditions):
             if self.failure is not None:
                 return fired
-            if self._fires.get(i, 0) >= _INTERRUPT_MAX_FIRES:
+            if i in self._unbound or self._fires.get(i, 0) >= _INTERRUPT_MAX_FIRES:
                 continue
             # An `attribute` condition reads its element beside this tree, so it repeats each tick.
             ctx = _with_attributes(EvalContext(vars=self.scope), self.driver, [condition])

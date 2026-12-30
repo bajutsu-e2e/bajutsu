@@ -375,3 +375,18 @@ def test_the_driver_trace_carries_the_source() -> None:
     with open_trace() as trace, traced_step("01:tap"):
         note_step(before_screenshot="reused")
     assert trace.steps[0]["before_screenshot"] == "reused"
+
+
+def test_a_step_refused_before_acting_never_reuses_the_previous_shot(tmp_path: Path) -> None:
+    # Its `elements.before` is read now, so a copied `before.png` would pair an older screen with it.
+    scenario = {
+        "name": "x",
+        "steps": [{"tap": {"id": "a"}}, {"tap": {"id": "${vars.typo}"}}],
+    }
+
+    result = _run(tmp_path, _Shooting(_screen()), scenario, guarded=False)
+
+    assert not result.ok
+    assert _second(result) == BeforeScreenshot(
+        source="fresh", declined=before_capture.DECLINED_UNRUNNABLE
+    )
