@@ -15,7 +15,8 @@ from bajutsu.serve.state import SessionManager
 
 def test_hardening_headers_are_the_documented_ones() -> None:
     headers = dict(gate.HARDENING_HEADERS)
-    assert headers.pop("Content-Security-Policy").startswith("script-src 'self' 'sha256-")
+    csp = headers.pop("Content-Security-Policy")
+    assert csp.startswith("script-src 'self' 'sha256-")
     assert headers == {
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
