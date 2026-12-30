@@ -1534,13 +1534,11 @@ def _batch_capability_reason(
 
 def _batch_interrupt(job: Job) -> Interrupt | None:
     """What a cloud-batch poll should do about *job* now: stop on a cancel, leave on a lost lease."""
-    with job.lock:
-        cancelled = job.cancelled
-    if cancelled:
-        return "stop"
+    # A lost lease outranks a cancel: the run may already be another worker's to stop or keep.
     if job.lease_lost is not None and job.lease_lost.is_set():
         return "leave"
-    return None
+    with job.lock:
+        return "stop" if job.cancelled else None
 
 
 def _end_interrupted_batch(job: Job, exc: RunInterrupted) -> None:

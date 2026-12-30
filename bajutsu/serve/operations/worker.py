@@ -456,7 +456,10 @@ def worker_log(state: ServeState, body: dict[str, Any]) -> tuple[dict[str, Any],
     published = masked[:allowed]
     if crossed:
         published.append(LIVE_LOG_TRUNCATED)
-    state.logbus.publish_many(job_id, published)
+    if published:
+        state.logbus.publish_many(job_id, published)
+    if state.repository.cancel_requested(job_id, worker_id):
+        return {"ok": True, "cancel": True}, 200
     return {"ok": True}, 200
 
 

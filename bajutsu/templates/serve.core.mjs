@@ -99,6 +99,8 @@ async function cancelJob(id,stop){
     const res=await fetch('/api/jobs/'+id+'/cancel',{method:'POST'});
     // A refusal (404: the job is not in the caller's orgs; BE-0425) would otherwise leave the button on "Stopping…".
     if(!res.ok){stop.disabled=false;stop.textContent=res.status===404?'Job not reachable':'Stop failed'}
+    // Accepted is not stopped: the job ends once its worker hears of the cancel and reports.
+    else stop.textContent='Stop requested, waiting for worker…';
   }catch(e){}
 }
 // Live-stream a job's log over SSE (BE-0015): a `log` event per line, then one `done` event with

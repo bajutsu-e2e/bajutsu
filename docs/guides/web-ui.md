@@ -91,7 +91,7 @@ Cancel needs the editor role and acts on a job in any state ([`cancel_job`](../.
 | Job state | What cancel does |
 |---|---|
 | Queued | Marks it cancelled. No worker ever leases it. |
-| Leased | Flags it. The worker sees the flag on its next `heartbeat`, stops the run, and posts a cancelled result. |
+| Leased | Flags it. The worker sees the flag within a few seconds on a log post, stops the run, and posts a cancelled result. |
 | Finished | Changes nothing. The reply reports the final status. |
 
 A cancelled run gets a grace window ([`cancellation.py`](../../bajutsu/common/cancellation.py)) to write its manifest and report. After it, the worker stops the run forcibly. The window is 90 seconds by default. Set `BAJUTSU_CANCEL_GRACE` (seconds) in the worker's environment to change it. A leased job stays `leased` until the worker reports.
