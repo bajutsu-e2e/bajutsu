@@ -693,6 +693,15 @@ def _absolute_ledger_paths(base: Path, configured: Iterable[str | None]) -> list
     return list(paths)
 
 
+def _names_step(recorded_id: str, name: str | None) -> bool:
+    """Whether a recorded step directory is one the writer would build for a step of this name."""
+    tail = recorded_id.rsplit("/", 1)[-1]
+    if not name:
+        return tail.startswith("step") and tail.removeprefix("step").isdigit()
+    at = tail.partition("-")[0]
+    return at.isascii() and at.isdigit() and tail == step_dir_name(name, int(at))
+
+
 def read_scenario(
     state: ServeState,
     target: str | None,
@@ -879,6 +888,10 @@ def _step_artifacts(
         if declared:
             # A step that never ran, or recorded nothing, takes no other step's artifacts.
             recorded_id, step_artifacts = declared.get(idx, (None, []))
+            if recorded_id is not None and not _names_step(recorded_id, step.name):
+                # The YAML moved or renamed steps since the run, so this position now holds a
+                # different step's evidence.
+                recorded_id, step_artifacts = None, []
             step_id = recorded_id or f"{sid}/{target_dir}{step_dir_name(step.name, idx)}"
         else:
             # A run recorded before `declared_index` holds a named step under the bare name. A
