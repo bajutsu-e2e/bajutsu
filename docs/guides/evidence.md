@@ -204,7 +204,9 @@ A scenario's `redact:` adds its `labels`, `headers`, and `fields` to the config'
   - A GitHub token or a JWT
   - A Privacy Enhanced Mail (PEM) private key
 
-The run also masks a secret value in its percent-encoded, HTML-escaped, and JSON-escaped forms. It masks a Basic auth token that carries one too.
+The run also masks a secret value's percent-encoded, HTML-escaped, JSON-escaped, and base64 forms. It masks a Basic auth token that carries one too. A value under six bytes gets no base64 form.
+
+In a network body, a name in `headers` or `fields` masks the whole value. This covers JSON keys, form and query pairs, and XML elements and attributes. A text pattern handles any other body, including one that does not parse. It reaches one scalar after the name ([`body_redaction.py`](../../bajutsu/common/evidence/body_redaction.py)).
 
 Run directories are mode `0700`, and sensitive files such as `network.json` and `elements.json` are `0600`. See [`artifact_perms.py`](../../bajutsu/common/run_meta/artifact_perms.py). Native Windows ignores these modes, so the files take the permissions of the folder that holds them.
 
@@ -252,4 +254,5 @@ A mismatch never blocks grouping or export. The CLI prints a warning and still w
 - [`bajutsu/analysis/cli/export.py`](../../bajutsu/analysis/cli/export.py)
 - [`bajutsu/common/config/schema/evidence.py`](../../bajutsu/common/config/schema/evidence.py)
 - [`bajutsu/common/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py)
+- [`bajutsu/common/evidence/body_redaction.py`](../../bajutsu/common/evidence/body_redaction.py)
 - [`bajutsu/common/scenario/models/scenario/scenario.py`](../../bajutsu/common/scenario/models/scenario/scenario.py)
