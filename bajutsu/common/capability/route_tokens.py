@@ -30,7 +30,6 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, get_args
-from urllib.parse import quote
 
 from bajutsu.common.capability import capability_preflight
 from bajutsu.common.capability.command_policy import (
@@ -180,8 +179,8 @@ def report_annotations(records: object) -> list[dict[str, object]]:
 
 
 def _href(stored: object) -> str:
-    """A run-relative path as a link: quoted, since a file's name comes from outside."""
-    return quote(stored) if isinstance(stored, str) else ""
+    """A run-relative path to link to; the report template does the URL encoding."""
+    return stored if isinstance(stored, str) else ""
 
 
 def report_notices(provenance: Mapping[str, object] | None) -> list[str]:
