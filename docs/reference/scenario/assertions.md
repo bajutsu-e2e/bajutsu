@@ -95,7 +95,7 @@ Write a single operator from `equals`, `contains`, and `matches`. An empty `cont
 
 The loader refuses a regex that does not compile, in selectors and assertions alike. It also refuses an empty `labelMatches` or `$matches`. A negative count and an infinite or NaN number fail to load too.
 
-Some tokens get substituted: `params`, `row`, `vars`, `secrets` and `hooks`. A regex that holds one loads as written. The runner checks it after substitution. Any other `${...}` text is literal, so the loader checks it as written. A rejected result fails the step or the `expect` phase. The reason names the field and omits the value.
+Some tokens get substituted: `params`, `row`, `vars`, `secrets` and `hooks`. A regex that holds one loads as written. The runner checks it after substitution. Any other `${...}` text is literal, so the loader checks it as written. A token that no component or data row fills is literal too. A rejected result fails the step or the `expect` phase. The reason names the field and omits the value.
 
 ### `count`
 

@@ -12,6 +12,7 @@ from pydantic import BaseModel, ValidationError
 
 from bajutsu.common.scenario import Assertion, Step, interp
 from bajutsu.common.scenario.fixture_refs import copy_fixture_state
+from bajutsu.common.scenario.models._base import expansion_done
 from bajutsu.common.scenario.models.assertions._non_empty import SUBSTITUTED
 
 
@@ -27,7 +28,8 @@ def validate_substituted[M: BaseModel](model: type[M], data: Any) -> M:
             substituted value may be a secret and pydantic's own error quotes its input.
     """
     try:
-        return model.model_validate(data, context=SUBSTITUTED)
+        with expansion_done():
+            return model.model_validate(data, context=SUBSTITUTED)
     except ValidationError as e:
         # An after-validator on the root model reports no location, so the error itself names the
         # field where it can.

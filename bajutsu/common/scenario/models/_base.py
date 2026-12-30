@@ -9,11 +9,19 @@ cycles.
 from __future__ import annotations
 
 import re
+from collections.abc import Generator, Iterable
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from bajutsu.common.scenario.interp import SUBSTITUTED_NAMESPACES, find_tokens
+from bajutsu.common.scenario.interp import (
+    EXPANSION_NAMESPACES,
+    RUNTIME_NAMESPACES,
+    SUBSTITUTED_NAMESPACES,
+    find_tokens,
+)
 
 Point = tuple[float, float]
 
@@ -57,13 +65,51 @@ class _RegexError(ValueError):
         self.field = field
 
 
+# Set once component and data expansion are over: a `${params.*}` / `${row.*}` token still there is
+# literal text, so it no longer defers a check.
+_EXPANSION_DONE: ContextVar[bool] = ContextVar("expansion_done", default=False)
+
+
+@contextmanager
+def expansion_done() -> Generator[None]:
+    """Validate as text that no component or data expansion will touch again."""
+    token = _EXPANSION_DONE.set(True)
+    try:
+        yield
+    finally:
+        _EXPANSION_DONE.reset(token)
+
+
+def check_expanded(models: Iterable[BaseModel]) -> None:
+    """Judge the regexes whose check waited for an expansion that never came.
+
+    Only a regex error is raised: the models were already accepted, so nothing else is re-judged.
+
+    Raises:
+        ValueError: Such a regex is invalid.
+    """
+    for model in models:
+        dumped = model.model_dump(by_alias=True, exclude_unset=True)
+        if not any(t.startswith(EXPANSION_NAMESPACES) for t in find_tokens(dumped)):
+            continue
+        try:
+            with expansion_done():
+                type(model).model_validate(dumped)
+        except ValidationError as e:
+            causes = (err.get("ctx", {}).get("error") for err in e.errors())
+            found = next((c for c in causes if isinstance(c, _RegexError)), None)
+            if found is not None:
+                raise ValueError(str(found)) from None
+
+
 def check_regex(pattern: str, field: str) -> None:
     """Reject an empty or uncompilable regex, so a typo is a scenario error, not a mid-run crash.
 
     A pattern holding a token some layer substitutes is judged when the step is rebuilt with the
     value. Any other `${...}` text is literal, so it is judged as written.
     """
-    if any(t.startswith(SUBSTITUTED_NAMESPACES) for t in find_tokens(pattern)):
+    deferring = RUNTIME_NAMESPACES if _EXPANSION_DONE.get() else SUBSTITUTED_NAMESPACES
+    if any(t.startswith(deferring) for t in find_tokens(pattern)):
         return
     if not pattern:
         raise _RegexError(field, "must not be an empty regex: it matches every value")

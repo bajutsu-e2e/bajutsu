@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
+from bajutsu.common.config.schema.hooks import Hooks
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.orchestrator import _interp_asserts, _interp_step, run_scenario
 from bajutsu.common.orchestrator.substitution import SubstitutedValueError
-from bajutsu.common.scenario import Assertion, Interrupt, Scenario, Step
+from bajutsu.common.scenario import (
+    Assertion,
+    Interrupt,
+    Scenario,
+    Step,
+    load_expanded_scenarios,
+)
 
 _SEL = {"id": "a"}
 
@@ -167,3 +175,71 @@ def test_an_invalid_substituted_interrupt_condition_fails_the_step() -> None:
 
     assert not result.ok
     assert "substitution" in (result.failure or "")
+
+
+# A `${params.*}` / `${row.*}` token that nothing expands is literal text by the time it runs.
+_STRAY = "(${params.x}"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"steps: [{{ tap: {{ labelMatches: '{_STRAY}' }} }}]",
+        f"steps: []\n  expect: [{{ exists: {{ labelMatches: '{_STRAY}' }} }}]",
+        "steps: []\n  interrupts:\n"
+        f"    - {{ condition: {{ exists: {{ labelMatches: '{_STRAY}' }} }}, steps: [] }}",
+    ],
+    ids=["step", "expect", "interrupt"],
+)
+def test_an_unexpanded_token_does_not_defer_the_check_past_load(tmp_path: Path, body: str) -> None:
+    path = tmp_path / "s.yaml"
+    path.write_text(f"- name: s\n  {body}\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="not a valid regex"):
+        load_expanded_scenarios(path)
+
+
+@pytest.mark.parametrize("pattern", ["${params.x}", "a${row.x}"])
+def test_an_unexpanded_token_that_compiles_still_loads(tmp_path: Path, pattern: str) -> None:
+    path = tmp_path / "s.yaml"
+    data = "data: [{x: '1'}]\n  " if "row." in pattern else ""
+    path.write_text(
+        f"- name: s\n  {data}steps: [{{ tap: {{ labelMatches: '{pattern}' }} }}]\n",
+        encoding="utf-8",
+    )
+
+    assert load_expanded_scenarios(path)
+
+
+@pytest.mark.parametrize(
+    "hooks",
+    [
+        {"interrupts": [{"condition": {"exists": {"labelMatches": _STRAY}}, "steps": []}]},
+        {"setup": [{"tap": {"labelMatches": "(${row.x}"}}]},
+        {"cleanup": [{"on": "always", "steps": [{"tap": {"labelMatches": _STRAY}}]}]},
+    ],
+    ids=["interrupts", "setup", "cleanup"],
+)
+def test_a_config_hook_with_an_unexpanded_token_is_checked_at_load(hooks: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match="not a valid regex"):
+        Hooks.model_validate(hooks)
+
+
+def test_a_hooks_component_with_an_unexpanded_token_is_checked_at_load(tmp_path: Path) -> None:
+    (tmp_path / "h.hook.yaml").write_text(
+        "setup:\n  - tap: { labelMatches: '(${row.x}' }\n", encoding="utf-8"
+    )
+    path = tmp_path / "s.yaml"
+    path.write_text(
+        "- name: s\n  hooks: { use: [{ hook: ./h.hook.yaml }] }\n  steps: []\n", encoding="utf-8"
+    )
+
+    with pytest.raises(ValueError, match="not a valid regex"):
+        load_expanded_scenarios(path, config_dir=tmp_path)
+
+
+def test_substitution_treats_an_unexpanded_token_as_literal() -> None:
+    step = Step.model_validate({"tap": {"labelMatches": "(${params.x}${vars.y}"}})
+
+    with pytest.raises(SubstitutedValueError, match=r"labelMatches|tap"):
+        _interp_step(step, {"vars.y": "z"})
