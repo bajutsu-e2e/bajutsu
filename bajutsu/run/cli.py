@@ -1710,7 +1710,7 @@ def _filter_scenarios(
     """Apply `--tag`/`--exclude` selection and apply `--erase` / `--no-erase` to each scenario.
 
     *check_all* sees every scenario and the selected ones, for a defect in the files themselves.
-    Selection runs over the combined set; an empty result is a usage error (exit 2). *check* then
+    Selection runs over the combined set; an empty result, filtered or not, is a usage error (exit 2). *check* then
     sees the selected scenarios as written, before any run default is filled in, so a field the
     scenario never wrote cannot trip it (BE-0452). The flag moves `preconditions.subject.reinstall` along
     its ladder (BE-0473): `--erase` makes it `erase`, and `--no-erase` lowers the scenario's own
@@ -1725,9 +1725,10 @@ def _filter_scenarios(
     excluded = [t.strip() for t in exclude.split(",") if t.strip()]
     if include or excluded:
         scenarios = select_scenarios(scenarios, include, excluded)
-        if not scenarios and not allow_empty:
-            typer.echo("no scenarios match --tag/--exclude")
-            raise typer.Exit(2)
+    if not scenarios and not allow_empty:
+        filtered = include or excluded
+        typer.echo("no scenarios match --tag/--exclude" if filtered else "no scenarios to run")
+        raise typer.Exit(2)
     if check_all is not None:
         check_all(everything, scenarios)
     if check is not None:

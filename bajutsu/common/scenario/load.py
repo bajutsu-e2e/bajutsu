@@ -57,13 +57,28 @@ def load_scenario_file(text: str) -> ScenarioFile:
     """
     data = _yaml.safe_load(text)
     if isinstance(data, list):
-        return ScenarioFile.model_validate({"scenarios": data})
+        return _checked(ScenarioFile.model_validate({"scenarios": data}))
     if isinstance(data, dict):
         _check_schema_version(data)
-        return ScenarioFile.model_validate(data)
+        return _checked(ScenarioFile.model_validate(data))
     raise ValueError(
         "scenario file must be a list of scenarios or a {description, scenarios} mapping (§6.1)"
     )
+
+
+def _checked(scenario_file: ScenarioFile) -> ScenarioFile:
+    """*scenario_file*, refused when a scenario in it would pass without checking anything.
+
+    On the loader, not on the model: the runner, `record`, and the Maestro translator build empty
+    scenarios in memory, and only a loaded one is run as a test.
+    """
+    for s in scenario_file.scenarios:
+        if not s.steps and not s.expect:
+            raise ValueError(
+                f"scenario {s.name!r} has no steps and no expect, so it would pass without "
+                "checking anything"
+            )
+    return scenario_file
 
 
 def raw_scenario_list(data: object) -> list[Any] | None:

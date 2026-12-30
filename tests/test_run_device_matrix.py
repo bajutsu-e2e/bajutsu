@@ -122,7 +122,7 @@ def test_a_list_and_a_bounded_range_run_every_cell_on_its_own_devices(
         _args(
             tmp_path,
             f"{{ios: {{model: ['{SE}', '{IPAD}'], os: '>=17 <19'}}}}",
-            "- name: login\n  steps: []\n",
+            "- name: login\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
         ),
     )
     # iPad Pro on iOS 18 has no device, so that listed run fails and the invocation fails.
@@ -151,8 +151,8 @@ def test_a_target_range_no_device_falls_in_is_not_applicable_beside_a_pass(
 ) -> None:
     # A scenario reaches a condition by naming a target that declares it (BE-0469).
     scenarios = (
-        "- name: plain\n  targets: [app]\n  steps: []\n"
-        "- name: future\n  targets: [later]\n  steps: []\n"
+        "- name: plain\n  targets: [app]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
+        "- name: future\n  targets: [later]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     )
     args = _args(tmp_path, "{ios: {os: '18'}}", scenarios)
     del args[1:3]  # each scenario names its own target
@@ -177,7 +177,15 @@ def test_a_target_range_no_device_falls_in_is_not_applicable_beside_a_pass(
 def test_an_invocation_with_every_record_not_applicable_exits_1(
     tmp_path: Path, harness: dict[str, Any]
 ) -> None:
-    result = invoke(runner, app, _args(tmp_path, "{ios: {os: '>=19'}}", "- name: s\n  steps: []\n"))
+    result = invoke(
+        runner,
+        app,
+        _args(
+            tmp_path,
+            "{ios: {os: '>=19'}}",
+            "- name: s\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        ),
+    )
     assert result.exit_code == 1, result.output
     assert "no run executed" in result.output
     assert harness["runs"] == []
@@ -185,7 +193,7 @@ def test_an_invocation_with_every_record_not_applicable_exits_1(
 
 
 def test_a_failed_scenario_in_a_cell_fails_the_run(tmp_path: Path, harness: dict[str, Any]) -> None:
-    scenarios = "- name: works\n  steps: []\n- name: breaks\n  steps: []\n"
+    scenarios = "- name: works\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n- name: breaks\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     result = invoke(
         runner, app, _args(tmp_path, f"{{ios: {{model: '{SE}', os: '17'}}}}", scenarios)
     )
@@ -205,7 +213,13 @@ def test_fake_backend_evaluates_no_condition(
     result = invoke(
         runner,
         app,
-        _args(tmp_path, "{ios: {os: '>=19'}}", "- name: s\n  steps: []\n", "--backend", "fake"),
+        _args(
+            tmp_path,
+            "{ios: {os: '>=19'}}",
+            "- name: s\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+            "--backend",
+            "fake",
+        ),
     )
     # No run is formed: the whole pool goes to today's single-engine path.
     assert result.exit_code == 7, result.output
@@ -221,7 +235,10 @@ def test_browsers_beside_a_version_range_exits_2(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     file = tmp_path / "s.yaml"
-    file.write_text("- name: s\n  steps: []\n", encoding="utf-8")
+    file.write_text(
+        "- name: s\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        encoding="utf-8",
+    )
     result = invoke(
         runner,
         app,
@@ -376,7 +393,10 @@ def test_a_web_engine_list_runs_each_engine_as_its_own_cell(
     worker = tmp_path / "worker.yaml"
     worker.write_text("version: 1\ndrivers: [playwright]\n", encoding="utf-8")
     file = tmp_path / "s.yaml"
-    file.write_text("- name: s\n  steps: []\n", encoding="utf-8")
+    file.write_text(
+        "- name: s\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        encoding="utf-8",
+    )
     result = invoke(
         runner,
         app,
@@ -475,7 +495,11 @@ def test_the_run_directory_is_owner_only_before_the_first_cell_writes(
         return object(), lambda: None
 
     monkeypatch.setattr("bajutsu.run.cli.device_pool", pool)
-    args = _args(tmp_path, "{ios: {os: '>=17 <19'}}", "- name: s\n  steps: []\n")
+    args = _args(
+        tmp_path,
+        "{ios: {os: '>=17 <19'}}",
+        "- name: s\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+    )
     result = invoke(runner, app, args)
     assert result.exit_code == 0, result.output
     assert modes and set(modes) == {0o700}
@@ -510,7 +534,10 @@ def test_two_web_pools_differing_only_by_engine_both_shut_down(
     worker = tmp_path / "worker.yaml"
     worker.write_text("version: 1\ndrivers: [playwright]\n", encoding="utf-8")
     file = tmp_path / "s.yaml"
-    file.write_text("- name: s\n  targets: [site, admin]\n  steps: []\n", encoding="utf-8")
+    file.write_text(
+        "- name: s\n  targets: [site, admin]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n      target: site\n",
+        encoding="utf-8",
+    )
     result = invoke(
         runner,
         app,
@@ -590,7 +617,11 @@ def test_each_kind_of_a_run_reaches_its_pool(
         return object(), lambda: None
 
     monkeypatch.setattr("bajutsu.run.cli.device_pool", pool)
-    args = _args(tmp_path, "{ios: {kind: [simulator, device]}}", "- name: s\n  steps: []\n")
+    args = _args(
+        tmp_path,
+        "{ios: {kind: [simulator, device]}}",
+        "- name: s\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+    )
     args[args.index("--udid") + 1] = "sim,real"
     result = invoke(runner, app, args)
     assert result.exit_code == 0, result.output
@@ -612,7 +643,13 @@ def test_a_family_list_names_its_winner_in_the_label_and_the_manifest(
 ) -> None:
     # BE-0468: the winner of two or more listed families is a coordinate; a single family is not.
     result = invoke(
-        runner, app, _args(tmp_path, f"{{ios: {{family: {family}}}}}", "- name: s\n  steps: []\n")
+        runner,
+        app,
+        _args(
+            tmp_path,
+            f"{{ios: {{family: {family}}}}}",
+            "- name: s\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        ),
     )
     assert result.exit_code == 0, result.output
     assert [u for u, _run in harness["pools"]] == [udids]
@@ -733,7 +770,10 @@ def test_a_browsers_rerun_runs_each_engine_only_its_own_failures(
     worker = tmp_path / "worker.yaml"
     worker.write_text("version: 1\ndrivers: [playwright]\n", encoding="utf-8")
     file = tmp_path / "s.yaml"
-    file.write_text("- name: a\n  steps: []\n- name: b\n  steps: []\n", encoding="utf-8")
+    file.write_text(
+        "- name: a\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n- name: b\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        encoding="utf-8",
+    )
     earlier = tmp_path / "runs" / "20260101-000000"
     earlier.mkdir(parents=True)
     cells = [("a", True, "chromium"), ("b", False, "chromium"), ("a", False, "firefox")]
@@ -800,7 +840,7 @@ def test_a_rerun_replays_only_the_cells_that_did_not_pass(
         _args(
             tmp_path,
             f"{{ios: {{model: ['{SE}', '{IPAD}'], os: '>=17 <19'}}}}",
-            "- name: login\n  steps: []\n",
+            "- name: login\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
             "--rerun-failed",
             "20260101-000000",
         ),
@@ -839,7 +879,7 @@ def test_a_cell_the_device_pool_no_longer_forms_is_not_found(
         _args(
             tmp_path,
             f"{{ios: {{model: ['{SE}'], os: '>=17 <18'}}}}",
-            "- name: login\n  steps: []\n",
+            "- name: login\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
             "--rerun-failed",
             "20260101-000000",
         ),

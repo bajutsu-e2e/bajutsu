@@ -375,6 +375,12 @@ def expand_components(
         _check_target_requirements(scenario)
         _check_open_urls(scenario)
         _check_stream_names(scenario)
+        # A component with no steps can leave nothing behind; the loader saw only the `use`.
+        if not scenario.steps and not scenario.expect:
+            raise ValueError(
+                f"scenario {scenario.name!r} has no steps and no expect after its components "
+                "expand, so it would pass without checking anything"
+            )
 
 
 def expand_steps(

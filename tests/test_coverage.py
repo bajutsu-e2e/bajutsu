@@ -860,7 +860,12 @@ def test_render_html_without_run_evidence_omits_those_sections() -> None:
 
 def test_render_html_includes_endpoint_and_observed_sections_when_given() -> None:
     cov = _cov("- name: x\n  steps:\n    - assert: [ { request: { path: /a } } ]\n", ["home"])
-    ec = endpoint_coverage(load_scenarios("- name: x\n  steps: []\n"), [_ex("POST", "/b")])
+    ec = endpoint_coverage(
+        load_scenarios(
+            "- name: x\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
+        ),
+        [_ex("POST", "/b")],
+    )
     oc = observed_id_coverage(["home.start"], ["home", "auth"])
     html = render_html(cov, endpoints=ec, observed=oc)
     assert "POST /b" in html  # unasserted observed traffic
@@ -1454,7 +1459,12 @@ def test_render_html_renders_an_empty_run_set_dimension_as_an_empty_state() -> N
     cov = _cov("- name: x\n  steps:\n    - tap: { id: home.a }\n", ["home"])
     html = render_html(
         cov,
-        endpoints=endpoint_coverage(load_scenarios("- name: x\n  steps: []\n"), []),
+        endpoints=endpoint_coverage(
+            load_scenarios(
+                "- name: x\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
+            ),
+            [],
+        ),
         observed=observed_id_coverage([], []),
         screens=screen_coverage([], frozenset()),
     )

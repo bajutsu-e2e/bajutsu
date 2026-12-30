@@ -300,7 +300,10 @@ def test_cli_history_with_scenario_is_usage_error(tmp_path: Path) -> None:
     runs = tmp_path / "runs"
     runs.mkdir()
     scn = tmp_path / "s.yaml"
-    scn.write_text("- name: x\n  steps: []\n", encoding="utf-8")
+    scn.write_text(
+        "- name: x\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        encoding="utf-8",
+    )
     result = runner.invoke(app, ["audit", str(scn), "--history", str(runs)])
     assert result.exit_code == 2 and "--history" in result.output
 
@@ -892,7 +895,10 @@ def test_a_failed_after_run_of_a_repeat_audit_is_reported_and_exits_2(tmp_path: 
     # A teardown that did not hold exits 2, as it does for `run` (BE-0491); `audit` reporting it and
     # exiting 0 would leave whatever a `beforeRun` hook started undone with nobody told.
     scn = tmp_path / "s.yaml"
-    scn.write_text("- name: x\n  steps: []\n", encoding="utf-8")
+    scn.write_text(
+        "- name: x\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        encoding="utf-8",
+    )
     cfg = tmp_path / "bajutsu.config.yaml"
     cfg.write_text(
         "targets:\n"

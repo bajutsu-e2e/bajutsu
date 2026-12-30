@@ -376,15 +376,15 @@ def run_ok(
 ) -> bool:
     """The run's verdict: every result passed, and the run left nothing it was asked to run unrun.
 
-    An ordinary run with passing results and a `notApplicable` record is `ok` (BE-0452), but a run
-    with nothing else executed nothing. A rerun is stricter: a cell it could not find, or one no
+    A run with no result executed nothing, so it is never `ok`. An ordinary run with passing results
+    and a `notApplicable` record is `ok` (BE-0452). A rerun is stricter: a cell it could not find, or one no
     device took, is a cell it was asked to confirm and did not, so either fails the run. One
     definition serves the manifest, the report, and the exit code, so they cannot disagree.
     """
-    passed = all(r.ok for r in results)
+    passed = bool(results) and all(r.ok for r in results)
     if rerun is not None:
-        return passed and bool(results) and not rerun.not_found and not not_applicable
-    return passed and bool(results or not not_applicable)
+        return passed and not rerun.not_found and not not_applicable
+    return passed
 
 
 NOT_FOUND_MESSAGE = "not found in the current suite, so it did not run"

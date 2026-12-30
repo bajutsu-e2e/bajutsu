@@ -262,8 +262,8 @@ def test_demand_counts_each_platform_pool_and_leaves_the_web_out(
 ) -> None:
     _stub_host(monkeypatch)
     scenarios = (
-        "- name: cross\n  targets: [app, peer, droid, site]\n  steps: []\n"
-        "- name: solo\n  targets: [app]\n  steps: []\n"
+        "- name: cross\n  targets: [app, peer, droid, site]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n      target: app\n"
+        "- name: solo\n  targets: [app]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     )
     answer = _demand(tmp_path, scenarios, "--workers", "3")
     assert answer == {
@@ -279,7 +279,12 @@ def test_demand_gives_a_targetless_scenario_one_device(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _stub_host(monkeypatch)
-    answer = _demand(tmp_path, "- name: solo\n  steps: []\n", "--target", "app")
+    answer = _demand(
+        tmp_path,
+        "- name: solo\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        "--target",
+        "app",
+    )
     assert answer["pools"] == [
         {"platform": "ios", "count": 1, "models": ["iPhone 16"], "unnamed": 0}
     ]
@@ -292,7 +297,10 @@ def test_the_worker_counts_devices_in_the_jobs_directory(tmp_path: Path) -> None
     (tmp_path / "bajutsu.config.yaml").write_text(
         "targets:\n  app: { platform: ios, subject: { id: com.x } }\n", encoding="utf-8"
     )
-    (tmp_path / "s.yaml").write_text("- name: solo\n  steps: []\n", encoding="utf-8")
+    (tmp_path / "s.yaml").write_text(
+        "- name: solo\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        encoding="utf-8",
+    )
     worker_file, log = _worker_file(tmp_path)
     devices = JobDevices(
         worker_file=worker_file, cwd=tmp_path, stop=lambda: False, log=lambda _line: None
@@ -369,9 +377,7 @@ def test_a_condition_the_named_models_may_miss_gets_one_more_device(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _stub_host(monkeypatch)
-    scenarios = (
-        "- name: named\n  targets: [app]\n  steps: []\n- name: any\n  targets: [pad]\n  steps: []\n"
-    )
+    scenarios = "- name: named\n  targets: [app]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n- name: any\n  targets: [pad]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     answer = _demand(tmp_path, scenarios)
     assert answer["pools"] == [
         {"platform": "ios", "count": 1, "models": ["iPhone 16"], "unnamed": 1}
@@ -463,7 +469,10 @@ def test_an_unnamed_target_adds_one_device_per_held_target_not_per_model(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _stub_host(monkeypatch)
-    (pool,) = _demand(tmp_path, "- name: both\n  targets: [app, pad]\n  steps: []\n")["pools"]
+    (pool,) = _demand(
+        tmp_path,
+        "- name: both\n  targets: [app, pad]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n      target: app\n",
+    )["pools"]
     assert (pool["count"], pool["models"], pool["unnamed"]) == (2, ["iPhone 16"], 1)
     worker_file, log = _worker_file(tmp_path, "limit:9")
     devices, job, _ = _devices(worker_file, monkeypatch, [pool])

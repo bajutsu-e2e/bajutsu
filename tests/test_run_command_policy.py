@@ -46,7 +46,10 @@ def _project(tmp_path: Path, modes: str, extra: str = "") -> tuple[Path, Path, P
         encoding="utf-8",
     )
     scenario = tmp_path / "smoke.yaml"
-    scenario.write_text("scenarios:\n  - name: smoke\n    steps: []\n", encoding="utf-8")
+    scenario.write_text(
+        "scenarios:\n  - name: smoke\n    steps: []\n    expect:\n      - exists:\n          id: none\n          negate: true\n",
+        encoding="utf-8",
+    )
     worker = tmp_path / "worker.yaml"
     worker.write_text(
         f"version: 1\ndrivers: [playwright, fake]\ncommandExecution: {modes}\n", encoding="utf-8"

@@ -91,7 +91,10 @@ def _fake_project(tmp_path: Path, platform: str = "ios") -> Path:
     """
     scn = tmp_path / "scenarios"
     scn.mkdir()
-    (scn / "pass.yaml").write_text("- name: ok\n  steps: []\n", encoding="utf-8")
+    (scn / "pass.yaml").write_text(
+        "- name: ok\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        encoding="utf-8",
+    )
     cfg = tmp_path / "bajutsu.config.yaml"
     cfg.write_text(
         (
@@ -804,7 +807,10 @@ def test_an_uploaded_bundle_runs_on_a_same_machine_worker(
                 "    paths: {scenarios: ./scenarios}\n"
             ),
         )
-        zf.writestr("scenarios/pass.yaml", "- name: ok\n  steps: []\n")
+        zf.writestr(
+            "scenarios/pass.yaml",
+            "- name: ok\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        )
     state = _local_start(tmp_path, _fake_project(tmp_path))
     state.popen = _no_spawn_here
     client = TestClient(make_app(state))

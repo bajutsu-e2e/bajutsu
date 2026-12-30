@@ -49,7 +49,7 @@ def test_scenario_sources_attaches_a_scenario_own_leading_comment() -> None:
 
 
 def test_scenario_sources_aligns_with_load_scenario_file() -> None:
-    text = "scenarios:\n  - name: a\n    steps: []\n  - name: b\n    steps: []\n"
+    text = "scenarios:\n  - name: a\n    steps: []\n    expect:\n      - exists:\n          id: none\n          negate: true\n  - name: b\n    steps: []\n    expect:\n      - exists:\n          id: none\n          negate: true\n"
     sources = scenario_sources(text)
     scenarios = load_scenario_file(text).scenarios
     assert len(sources) == len(scenarios) == 2
@@ -120,7 +120,7 @@ def test_scenario_sources_finds_a_nested_totp_secret() -> None:
 
 
 def test_scenario_sources_empty_steps_yields_no_lines() -> None:
-    text = "- name: demo\n  steps: []\n"
+    text = "- name: demo\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     [src] = scenario_sources(text)
     assert src.step_lines == []
 

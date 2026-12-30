@@ -261,6 +261,12 @@ def finish_capture(
         state.capture = None
         return forbidden
 
+    if not session.steps:
+        # A file with neither steps nor `expect` does not load, so nothing is written.
+        session.teardown()
+        state.capture = None
+        return {"error": "no steps were captured, so no scenario was saved"}, 400
+
     from bajutsu.common.scenario.models import Scenario
     from bajutsu.common.scenario.serialize import dump_scenario_file
 

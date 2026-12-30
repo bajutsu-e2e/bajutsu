@@ -451,8 +451,8 @@ def test_the_demand_re_infers_the_primary_a_filter_or_the_worker_removed(
     (tmp_path / "c.yaml").write_text(_CONFIG, encoding="utf-8")
     scenarios = tmp_path / "s.yaml"
     scenarios.write_text(
-        "- name: a\n  targets: [ios]\n  tags: [skip]\n  steps: []\n"
-        "- name: b\n  targets: [droid]\n  steps: []\n",
+        "- name: a\n  targets: [ios]\n  tags: [skip]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
+        "- name: b\n  targets: [droid]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
         encoding="utf-8",
     )
     command, _ = lease_command(tmp_path)

@@ -783,7 +783,10 @@ def test_a_backend_for_another_platform_is_still_refused(tmp_path: Path) -> None
 
 def _matrix_argv(tmp_path: Path) -> list[str]:
     scenario = tmp_path / "s.yaml"
-    scenario.write_text("scenarios:\n  - name: s\n    steps: []\n", encoding="utf-8")
+    scenario.write_text(
+        "scenarios:\n  - name: s\n    steps: []\n    expect:\n      - exists:\n          id: none\n          negate: true\n",
+        encoding="utf-8",
+    )
     cfg = tmp_path / "bajutsu.config.yaml"
     cfg.write_text(
         "targets:\n  site: { platform: web, subject: { url: 'http://localhost:1/' } }\n",
