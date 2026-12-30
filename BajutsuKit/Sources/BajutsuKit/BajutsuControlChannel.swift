@@ -41,7 +41,8 @@ import Foundation
         /// today.
         internal static let activationKey: String = "BAJUTSU_CONTROL_CHANNEL"
 
-        /// The wire spelling of `InAppCapability.TOUCH_VISUALIZATION` in `bajutsu/common/evidence/network/in_app_capability.py`.
+        /// The wire spelling of `InAppCapability.TOUCH_VISUALIZATION` in
+        /// `bajutsu/common/evidence/network/in_app_capability.py`.
         ///
         /// The two sides share no generated schema, so this string is the contract; changing one without
         /// the other makes every command land in `apply`'s unsupported branch.
