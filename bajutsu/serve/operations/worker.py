@@ -430,7 +430,9 @@ def worker_log(state: ServeState, body: dict[str, Any]) -> tuple[dict[str, Any],
     request or an artifact snapshot is dropped, since those travel on their own routes (unit 8).
     Each line passes the credential-shape
     backstop here too, behind the worker's own masking. The uploaded ``console.log`` stays the
-    durable copy of the log; these lines are the live view of it.
+    durable copy of the log; these lines are the live view of it. A reply carries ``cancel: true``
+    once a cancel has reached the job, so a leased run learns of it on its next batch instead of its
+    next heartbeat.
     """
     if state.repository is None:
         return {"error": "server backend has no database configured"}, 503

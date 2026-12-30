@@ -1779,19 +1779,25 @@ class _LogStreamer:
                 end = _post_end(batch, start)
                 code = self._post(batch[start:end])
                 start = end
-                if code == 409:
-                    self._lost.set()
-                    return
-                if code in _LOG_ROUTE_ABSENT:
-                    _logger.warning(
-                        "the control plane has no worker log route (HTTP %s); "
-                        "streaming the live log is off for this job",
-                        code,
-                    )
-                    self._disabled.set()
+                if self._stopped_by(code):
                     return
                 if code is None:
                     return  # the control plane is unreachable; drop the rest of this batch
+
+    def _stopped_by(self, code: int | None) -> bool:
+        """Whether this answer from the log route ends the job's streaming, recording why."""
+        if code == 409:
+            self._lost.set()
+            return True
+        if code in _LOG_ROUTE_ABSENT:
+            _logger.warning(
+                "the control plane has no worker log route (HTTP %s); "
+                "streaming the live log is off for this job",
+                code,
+            )
+            self._disabled.set()
+            return True
+        return False
 
     def start(self, interval: float) -> None:
         """Flush every *interval* seconds on a background thread until `stop`."""
@@ -1818,8 +1824,7 @@ class _LogStreamer:
             quiet = 0.0 if waiting else quiet + interval
             if quiet >= _LOG_IDLE_POLL and not (self._lost.is_set() or self._disabled.is_set()):
                 quiet = 0.0
-                if self._post([]) == 409:
-                    self._lost.set()
+                self._stopped_by(self._post([]))
 
 
 def _post_end(batch: list[str], start: int) -> int:
@@ -2246,8 +2251,13 @@ def _heartbeat(
     cancel: _CancelRelay,
     lost: threading.Event,
 ) -> int | None:
-    """Renew the lease once and relay a cancel it carries, or the loss of the lease; the HTTP status, or None on a transport
-    failure (logged), which the loop rides out until the next beat."""
+    """Renew the lease once; the HTTP status, or None on a transport failure (logged), which the
+    loop rides out until the next beat.
+
+    A reply carrying ``cancel`` stops the run through *cancel*, which still reports a cancelled
+    result. A 409 sets *lost* as well: the lease is another worker's now, so the run stops and its
+    result is dropped rather than posted.
+    """
     try:
         code, beat = _post_json(
             f"{url}/api/worker/heartbeat",
