@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable, Iterable
 from dataclasses import replace
@@ -1126,12 +1127,28 @@ def approve_baseline(
     baseline = str(body.get("baseline") or "")
     if not run_id or not sid or not baseline:
         return {"error": "runId, sid and baseline are required"}, 400
-    bundle = state.for_org(state.org_of(actor))
+    org = state.org_of(actor)
+    bundle = state.for_org(org)
     data = bundle.artifacts.open_bytes(f"{run_id}/{sid}/visual-actual.png")
     if data is None:
         return {"error": "no captured screenshot for this run"}, 404
+    previous = bundle.baselines.open_bytes(baseline)
     if bundle.baselines.write(baseline, data) is None:
         return {"error": "invalid baseline name"}, 400
+    # The hashes say which image later runs were judged against, which the name alone cannot.
+    _record_audit(
+        state,
+        actor,
+        org,
+        "baseline.approve",
+        baseline,
+        {
+            "runId": run_id,
+            "sid": sid,
+            "oldSha256": None if previous is None else hashlib.sha256(previous).hexdigest(),
+            "newSha256": hashlib.sha256(data).hexdigest(),
+        },
+    )
     return {"ok": True, "baseline": baseline}, 200
 
 
