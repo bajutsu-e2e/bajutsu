@@ -136,3 +136,16 @@ def test_a_derived_value_outside_a_string_value_is_masked(content_type: str, bod
     )
     assert "abc123" not in json.dumps(out)
     assert "987654" not in json.dumps(out)
+
+
+@pytest.mark.parametrize("derived", ["987654", "1", ",", ":"])
+def test_a_derived_value_never_breaks_a_rebuilt_json_body(derived: str) -> None:
+    redactor = Redactor(Redact(fields=["token"])).with_values([derived])
+    body = '{"token":"x","987654":[987654,1.5,19876540,true,null],"a,b:1":"c"}'
+    out = redactor.redact_exchange({"responseBody": body})["responseBody"]
+    parsed = json.loads(out)
+    assert parsed["token"] == PLACEHOLDER
+    values = [v for k, v in parsed.items() if k != "token"]
+    keys = [k for k in parsed if k != "token"]
+    leaves = [*keys, *values[0], values[1]]
+    assert not any(derived in str(leaf).replace(PLACEHOLDER, "") for leaf in leaves)

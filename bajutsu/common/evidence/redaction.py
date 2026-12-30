@@ -695,18 +695,29 @@ class Redactor:
             return self.redact_text(body)
         data, named = parse_json(body, self._key_names)
         if named:
-            masked = json.dumps(
-                self.redact_structure(data), ensure_ascii=False, separators=(",", ":")
-            )
-            # The structural walk leaves key names and numbers alone, and `masked` is still only the
-            # body string, so masking derived values across it cannot break the artifact.
-            return self.redact_derived(self.redact_values(masked))
+            tree = self._redact_derived_names(self.redact_structure(data))
+            masked = json.dumps(tree, ensure_ascii=False, separators=(",", ":"))
+            return self.redact_values(masked)
         if data is None:
             if "xml" in content_type or body.lstrip().startswith("<"):
                 body = mask_xml(body, self._key_names, PLACEHOLDER)
             elif is_form(body, content_type):
                 body = mask_form(body, self._key_names, PLACEHOLDER)
         return self.redact_text(body)
+
+    def _redact_derived_names(self, data: Any) -> Any:
+        """`redact_derived` over what `redact_structure` leaves alone: key names and numbers.
+
+        Applied per node so the body still parses, with a matching number becoming a string.
+        """
+        if isinstance(data, dict):
+            return {self.redact_derived(k): self._redact_derived_names(v) for k, v in data.items()}
+        if isinstance(data, list):
+            return [self._redact_derived_names(v) for v in data]
+        if isinstance(data, int | float) and not isinstance(data, bool):
+            text = json.dumps(data)
+            return data if self.redact_derived(text) == text else PLACEHOLDER
+        return data
 
     def _mask_multipart_parts(self, body: str, boundary: str) -> tuple[str, set[int]]:
         """Blank each part of a recorded `multipart` body whose name is a `redact.fields` key (BE-0535).
