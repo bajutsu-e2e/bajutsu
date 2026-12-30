@@ -59,7 +59,10 @@ def _leaks(run_dir: Path) -> list[Path]:
 
 def test_a_hook_a_context_cookie_reads_leaves_no_token_in_the_evidence(tmp_path: Path) -> None:
     config = _config(tmp_path)
-    (tmp_path / "s.yaml").write_text("scenarios:\n  - name: s\n    steps: []\n", encoding="utf-8")
+    (tmp_path / "s.yaml").write_text(
+        "scenarios:\n  - name: s\n    steps: []\n    expect:\n      - exists:\n          id: none\n          negate: true\n",
+        encoding="utf-8",
+    )
 
     result = invoke(
         CliRunner(),

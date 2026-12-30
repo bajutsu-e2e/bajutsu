@@ -76,7 +76,9 @@ def _eff(target_lines: str = "") -> Effective:
 
 
 def _pre(text: str) -> Preconditions:
-    return load_scenarios(f"- name: t\n  preconditions: {text}\n  steps: []\n")[0].preconditions
+    return load_scenarios(
+        f"- name: t\n  preconditions: {text}\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
+    )[0].preconditions
 
 
 _SEED = "device: { ios: { seedPhotos: [/fixtures/red.png] } }"

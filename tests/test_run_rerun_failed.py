@@ -21,11 +21,23 @@ SCENARIOS = """\
 scenarios:
   - name: a
     steps: []
+    expect:
+      - exists:
+          id: none
+          negate: true
   - name: b
     steps: []
+    expect:
+      - exists:
+          id: none
+          negate: true
   - name: rows
     data: [{n: x}, {n: y}]
     steps: []
+    expect:
+      - exists:
+          id: none
+          negate: true
 """
 
 
@@ -211,7 +223,10 @@ def test_a_manifest_recording_no_target_is_refused_for_an_ordinary_scenario(
 
 def test_a_name_two_files_declare_is_refused_naming_both(tmp_path: Path) -> None:
     _project(tmp_path)
-    (tmp_path / "t.yaml").write_text("- name: b\n  steps: []\n", encoding="utf-8")
+    (tmp_path / "t.yaml").write_text(
+        "- name: b\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        encoding="utf-8",
+    )
     _earlier(tmp_path, [_entry("b", False)])
 
     result = _rerun(tmp_path, "--scenario", str(tmp_path / "t.yaml"))
@@ -239,7 +254,11 @@ def test_an_edited_scenario_is_named_in_a_warning_and_the_rerun_goes_ahead(
 
 def test_an_unchanged_scenario_draws_no_warning(tmp_path: Path) -> None:
     _project(tmp_path)
-    _earlier(tmp_path, [_entry("b", False)], snapshot="- name: b\n  steps: []\n")
+    _earlier(
+        tmp_path,
+        [_entry("b", False)],
+        snapshot="- name: b\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+    )
 
     result = _rerun(tmp_path)
 
@@ -262,8 +281,16 @@ scenarios:
   - name: a
     tags: [slow]
     steps: []
+    expect:
+      - exists:
+          id: none
+          negate: true
   - name: b
     steps: []
+    expect:
+      - exists:
+          id: none
+          negate: true
 """
 
 

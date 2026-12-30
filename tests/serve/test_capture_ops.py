@@ -497,6 +497,8 @@ def test_finish_capture_tears_down_runner_when_save_fails(
         driver_factory=lambda _e, _b, _u: (FakeDriver(_screen()), lambda: torn.append(True)),
     )
 
+    assert ops.mark_capture(state, {"kind": "tap", "point": [0.5, 0.41]})[1] == 200
+
     def boom(_scenarios: object) -> str:
         raise OSError("disk full")
 
@@ -505,6 +507,20 @@ def test_finish_capture_tears_down_runner_when_save_fails(
         ops.finish_capture(state, {"target": "demo"})
     assert torn == [True]  # runner torn down despite the save failure
     assert state.capture is None  # session not left orphaned
+
+
+def test_finish_capture_with_no_steps_saves_nothing(tmp_path: Path) -> None:
+    state = _state_with_config(tmp_path)
+    torn: list[bool] = []
+    ops.start_capture(
+        state,
+        {"target": "demo"},
+        driver_factory=lambda _e, _b, _u: (FakeDriver(_screen()), lambda: torn.append(True)),
+    )
+    payload, status = ops.finish_capture(state, {"target": "demo"})
+    assert status == 400 and "no steps were captured" in payload["error"]
+    assert torn == [True] and state.capture is None
+    assert not list(tmp_path.rglob("captured*.yaml"))
 
 
 def test_finish_capture_no_session(tmp_path: Path) -> None:

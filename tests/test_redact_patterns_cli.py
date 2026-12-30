@@ -117,7 +117,11 @@ def test_a_hook_log_is_masked_even_when_the_run_never_starts(
         f"    hooks: {{beforeRun: [{{name: seed, cmd: '{script}'}}]}}\n"
     )
 
-    result = _run(tmp_path, config, "- name: quiet\n  steps: []\n")
+    result = _run(
+        tmp_path,
+        config,
+        "- name: quiet\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+    )
 
     assert _ADDRESS not in result.output
     (manifest_path,) = (tmp_path / "runs").glob("*/manifest.json")

@@ -14,7 +14,7 @@ from _shared import FakeObjectStore
 
 from bajutsu.serve.server.scenarios import ObjectScenarioStorage, StorageScenarioStore
 
-SCENARIO = "description: smoke\nscenarios:\n  - name: alpha\n    steps: []\n"
+SCENARIO = "description: smoke\nscenarios:\n  - name: alpha\n    steps: []\n    expect:\n      - exists:\n          id: none\n          negate: true\n"
 
 
 def test_has_app_comes_from_the_configured_apps() -> None:
@@ -38,9 +38,9 @@ def test_list_summarizes_only_the_apps_direct_yaml_children() -> None:
     store = FakeObjectStore(
         {
             "scenarios/demo/smoke.yaml": SCENARIO.encode(),
-            "scenarios/demo/sub/nested.yaml": b"- name: x\n  steps: []\n",  # not a direct child
+            "scenarios/demo/sub/nested.yaml": b"- name: x\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",  # not a direct child
             "scenarios/demo/notes.txt": b"x",  # not a *.yaml
-            "scenarios/other/theirs.yaml": b"- name: y\n  steps: []\n",  # a different app
+            "scenarios/other/theirs.yaml": b"- name: y\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",  # a different app
         }
     )
     storage = ObjectScenarioStorage(store, lambda _session, _org: {"demo", "other"})

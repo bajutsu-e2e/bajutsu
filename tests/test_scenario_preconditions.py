@@ -71,7 +71,9 @@ def _effs() -> dict[str, Effective]:
 
 
 def _pre(text: str) -> Preconditions:
-    return load_scenarios(f"- name: s\n  preconditions: {text}\n  steps: []\n")[0].preconditions
+    return load_scenarios(
+        f"- name: s\n  preconditions: {text}\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
+    )[0].preconditions
 
 
 # --- the model ---
@@ -103,7 +105,9 @@ def test_a_flat_key_fails_naming_its_new_home(old: str, new: str) -> None:
 )
 def test_a_top_level_run_field_fails_naming_its_new_home(old: str, new: str) -> None:
     with pytest.raises(ValueError, match="`interrupts`") as exc:
-        load_scenarios(f"- name: s\n  {old}\n  steps: []\n")
+        load_scenarios(
+            f"- name: s\n  {old}\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
+        )
     assert new in str(exc.value)
 
 
@@ -133,7 +137,7 @@ def test_the_groups_round_trip_through_a_dump() -> None:
         "    subject: { reinstall: overwrite, launch: { env: { A: '1' }, deeplink: 'app://x' } }\n"
         "    device: { ios: { locale: ja_JP } }\n"
         "    inheritSetup: false\n"
-        "  steps: []\n"
+        "  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     )
     (scenario,) = load_scenarios(text)
     dumped = scenario_dict(scenario)
@@ -264,15 +268,15 @@ def test_seed_photos_on_a_non_primary_target_are_refused() -> None:
 
 
 def test_lint_reports_a_scenario_runs_on_and_a_malformed_device_block() -> None:
-    old = "- name: s\n  preconditions: { runsOn: { ios: { locale: ja_JP } } }\n  steps: []\n"
+    old = "- name: s\n  preconditions: { runsOn: { ios: { locale: ja_JP } } }\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     (error,) = lint_text(old)
     assert "preconditions.runsOn.ios.locale moved to preconditions.device.ios.locale" in error
-    typo = "- name: s\n  preconditions: { device: { ios: { modle: x } } }\n  steps: []\n"
+    typo = "- name: s\n  preconditions: { device: { ios: { modle: x } } }\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     assert any("preconditions.device.ios.modle" in e for e in lint_text(typo))
     assert lint_diagnostics(typo)
     assert (
         lint_text(
-            "- name: s\n  preconditions: { device: { ios: { locale: ja_JP } } }\n  steps: []\n"
+            "- name: s\n  preconditions: { device: { ios: { locale: ja_JP } } }\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
         )
         == []
     )
@@ -349,9 +353,9 @@ def test_each_scenario_is_checked_against_the_targets_it_declares() -> None:
     cfg = load_config(_CONFIG.replace(", seedPhotos: [photos/red.png]", ""))
     loaded = LoadedConfig(config=cfg, path=Path("c.yaml"), source=None, root=None)
     both, own, typo = load_scenarios(
-        "- name: both\n  targets: [site, phone]\n  steps: []\n"
-        "- name: own\n  steps: []\n"
-        "- name: typo\n  targets: [nope]\n  steps: []\n"
+        "- name: both\n  targets: [site, phone]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n      target: site\n"
+        "- name: own\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
+        "- name: typo\n  targets: [nope]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     )
     checks = _precondition_checks(loaded, [both, own, typo], "site", resolve(cfg, "site"))
     # `run` and `audit` share this: a scenario declaring `site` and `phone` drives both, so an
@@ -406,7 +410,7 @@ _PRE_REGROUP_PLAN = (
     "    deeplink: 'app://x'\n"
     "    locale: ja_JP\n"
     "    seedPhotos: [red.png]\n"
-    "  steps: []\n"
+    "  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
 )
 
 
@@ -435,7 +439,7 @@ def test_a_plan_stored_with_a_scenario_runs_on_keeps_its_device_state() -> None:
         "    runsOn:\n"
         "      ios: { locale: ja_JP, seedPhotos: [red.png], model: iPhone 16, os: '>=18' }\n"
         "      web: { browser: { version: '>=120' } }\n"
-        "  steps: []\n"
+        "  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     )
     upgraded = _yaml.safe_load(_upgraded_scenario_text(text))
     assert upgraded[0]["preconditions"] == {
@@ -443,7 +447,7 @@ def test_a_plan_stored_with_a_scenario_runs_on_keeps_its_device_state() -> None:
     }
     (scenario,) = load_stored_scenario_file(text).scenarios
     assert scenario.preconditions.resolved_locale("en_US") == "ja_JP"
-    conditions_only = "- name: c\n  preconditions: { runsOn: { ios: { os: '18' } } }\n  steps: []\n"
+    conditions_only = "- name: c\n  preconditions: { runsOn: { ios: { os: '18' } } }\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     assert not _yaml.safe_load(_upgraded_scenario_text(conditions_only))[0].get("preconditions")
 
 
@@ -463,7 +467,7 @@ def test_a_plan_stored_with_a_scenario_runs_on_keeps_its_device_state() -> None:
 )
 def test_a_plan_stored_with_run_erase_folds_it_into_reinstall(stored: str, want: object) -> None:
     # A stored plan carries the concrete bool the run resolved (BE-0473).
-    text = f"- name: s\n  preconditions: {stored}\n  steps: []\n"
+    text = f"- name: s\n  preconditions: {stored}\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     assert _yaml.safe_load(_upgraded_scenario_text(text))[0]["preconditions"] == want
     load_stored_scenario_file(text)
 
@@ -491,7 +495,7 @@ def test_a_plan_stored_with_run_alert_fields_moves_them_to_interrupts(
     stored: str, want: object
 ) -> None:
     # BE-0473: the guard and TipKit became the scenario's own `interrupts` entries.
-    text = f"- name: s\n  preconditions: {{ run: {stored} }}\n  steps: []\n"
+    text = f"- name: s\n  preconditions: {{ run: {stored} }}\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     upgraded = _yaml.safe_load(_upgraded_scenario_text(text))[0]
     assert upgraded.get("interrupts") == want
     assert not upgraded.get("preconditions")
@@ -504,7 +508,7 @@ def test_a_stored_plans_alert_entries_append_after_its_own_interrupts() -> None:
         "  systemAlertHandling: { rules: [{ prompt: paste, choice: deny }] }\n"
         "  interrupts:\n"
         "    - condition: { exists: { id: a } }\n"
-        "  steps: []\n"
+        "  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     )
     (scenario,) = load_stored_scenario_file(text).scenarios
     assert len(scenario.screens) == 1
@@ -526,7 +530,7 @@ def test_a_plan_stored_with_the_app_group_still_loads() -> None:
         "  preconditions:\n"
         "    app: { reinstall: overwrite, launch: { env: { A: '1' } } }\n"
         "    deeplink: 'app://x'\n"
-        "  steps: []\n"
+        "  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     )
     upgraded = _yaml.safe_load(_upgraded_scenario_text(text))
     assert upgraded[0]["preconditions"] == {
@@ -538,7 +542,7 @@ def test_a_plan_stored_with_the_app_group_still_loads() -> None:
 
 
 def test_the_upgrade_leaves_a_regrouped_plan_alone() -> None:
-    text = "- name: s\n  preconditions: { subject: { reinstall: erase } }\n  steps: []\n"
+    text = "- name: s\n  preconditions: { subject: { reinstall: erase } }\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     assert _yaml.safe_load(_upgraded_scenario_text(text)) == _yaml.safe_load(text)
 
 

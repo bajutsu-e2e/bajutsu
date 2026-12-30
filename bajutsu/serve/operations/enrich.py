@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from bajutsu.common.config import Config, load_config_file, resolve, unknown_target
-from bajutsu.common.scenario import load_scenario_file
+from bajutsu.common.scenario import Scenario, load_scenario_file
 from bajutsu.common.scenario.fixture_refs import holds_fixture_ref
 from bajutsu.serve.jobs import ai_input_redactor
 from bajutsu.serve.operations._common import (
@@ -44,6 +44,23 @@ def _enrichment_agent(
     return make_enrichment_agent(ai=eff.ai, redactor=ai_input_redactor(state, org, eff))
 
 
+def _scenario_to_enrich(
+    scenario_text: str, body: dict[str, Any]
+) -> Scenario | tuple[dict[str, Any], int]:
+    """The scenario the request names (else the file's first), or the error response."""
+    try:
+        scenarios = load_scenario_file(scenario_text).scenarios
+    except ValueError as e:
+        return {"error": str(e)}, 400
+    if not scenarios:
+        return {"error": "no scenarios in file"}, 400
+    name = str(body["name"]) if body.get("name") else None
+    matched = next((s for s in scenarios if s.name == name), None) if name else scenarios[0]
+    if matched is None:
+        return {"error": f"scenario '{name}' not found in file"}, 404
+    return matched
+
+
 def start_enrich(
     state: ServeState,
     body: dict[str, Any],
@@ -77,14 +94,9 @@ def start_enrich(
     if scenario_text is None:
         return {"error": "scenario not found"}, 404
 
-    scenarios = load_scenario_file(scenario_text).scenarios
-    if not scenarios:
-        return {"error": "no scenarios in file"}, 400
-
-    name = str(body["name"]) if body.get("name") else None
-    matched = next((s for s in scenarios if s.name == name), None) if name else scenarios[0]
-    if matched is None:
-        return {"error": f"scenario '{name}' not found in file"}, 404
+    matched = _scenario_to_enrich(scenario_text, body)
+    if isinstance(matched, tuple):
+        return matched
     # The replay runs the scenario's `steps` unresolved, and its loop stops at a step error yet still
     # answers `ok`, so a replayed step that sends a fixture is refused here, before a device is
     # taken (BE-0535). `setup` and `cleanup` are never replayed, so they do not count.

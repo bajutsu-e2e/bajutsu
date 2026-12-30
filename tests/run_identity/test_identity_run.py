@@ -137,7 +137,8 @@ def test_a_run_passes_and_stamps_every_target_including_its_gaps(tmp_path: Path)
     _bundle(tmp_path, "one", "1.2")
     (tmp_path / "bajutsu.config.yaml").write_text(_config("one", "two"), encoding="utf-8")
     (tmp_path / "s.yaml").write_text(
-        "scenarios:\n  - name: both\n    targets: [one, two]\n    steps: []\n", encoding="utf-8"
+        "scenarios:\n  - name: both\n    targets: [one, two]\n    steps: []\n    expect:\n      - exists:\n          id: none\n          negate: true\n        target: one\n",
+        encoding="utf-8",
     )
     result = invoke(
         CliRunner(),
@@ -178,7 +179,10 @@ def test_a_run_reads_the_binary_its_build_and_before_run_hook_wrote(tmp_path: Pa
         f"    hooks:\n      beforeRun: [{{name: up, cmd: '{tmp_path / 'hook.sh'}'}}]\n",
         encoding="utf-8",
     )
-    (tmp_path / "s.yaml").write_text("scenarios:\n  - name: s\n    steps: []\n", encoding="utf-8")
+    (tmp_path / "s.yaml").write_text(
+        "scenarios:\n  - name: s\n    steps: []\n    expect:\n      - exists:\n          id: none\n          negate: true\n",
+        encoding="utf-8",
+    )
     result = invoke(
         CliRunner(),
         app,

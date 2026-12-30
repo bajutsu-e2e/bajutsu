@@ -192,9 +192,15 @@ def _write(tmp_path: Path, worker: str) -> list[str]:
     cfg = tmp_path / "bajutsu.config.yaml"
     cfg.write_text(_CONFIG, encoding="utf-8")
     one = tmp_path / "one.yaml"
-    one.write_text("- name: one\n  targets: [app]\n  steps: []\n", encoding="utf-8")
+    one.write_text(
+        "- name: one\n  targets: [app]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        encoding="utf-8",
+    )
     two = tmp_path / "two.yaml"
-    two.write_text("- name: two\n  targets: [app, site]\n  steps: []\n", encoding="utf-8")
+    two.write_text(
+        "- name: two\n  targets: [app, site]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n      target: app\n",
+        encoding="utf-8",
+    )
     wfile = tmp_path / "w.yaml"
     wfile.write_text(worker, encoding="utf-8")
     return [
@@ -294,7 +300,10 @@ def test_a_primary_only_failed_scenarios_use_is_not_acquired(
         encoding="utf-8",
     )
     two = tmp_path / "two.yaml"
-    two.write_text("- name: two\n  targets: [site, app]\n  steps: []\n", encoding="utf-8")
+    two.write_text(
+        "- name: two\n  targets: [site, app]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n      target: site\n",
+        encoding="utf-8",
+    )
     # The failing file first, so it is the one the primary is inferred from.
     args[2], args[4] = args[4], args[2]
     result = invoke(runner, app, args)
@@ -319,9 +328,15 @@ def test_the_browser_matrix_still_refuses_a_failed_multi_target_scenario(tmp_pat
         encoding="utf-8",
     )
     legacy = tmp_path / "legacy.yaml"
-    legacy.write_text("- name: legacy\n  steps: []\n", encoding="utf-8")
+    legacy.write_text(
+        "- name: legacy\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        encoding="utf-8",
+    )
     two = tmp_path / "two.yaml"
-    two.write_text("- name: two\n  targets: [site, app]\n  steps: []\n", encoding="utf-8")
+    two.write_text(
+        "- name: two\n  targets: [site, app]\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n      target: site\n",
+        encoding="utf-8",
+    )
     wfile = tmp_path / "w.yaml"
     wfile.write_text(
         "version: 1\nmaxTargetsPerJob: 1\ndrivers: [playwright, fake]\n", encoding="utf-8"

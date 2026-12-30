@@ -40,7 +40,10 @@ def _run(root: Path, hooks: str) -> tuple[int, dict[str, Any], Path]:
         f"{hooks}",
         encoding="utf-8",
     )
-    (root / "s.yaml").write_text("scenarios:\n  - name: checkout\n    steps: []\n", "utf-8")
+    (root / "s.yaml").write_text(
+        "scenarios:\n  - name: checkout\n    steps: []\n    expect:\n      - exists:\n          id: none\n          negate: true\n",
+        "utf-8",
+    )
     result = invoke(
         CliRunner(),
         app,
