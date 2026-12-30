@@ -5,8 +5,9 @@ from __future__ import annotations
 import os
 import signal
 import sys
+import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import NoReturn
 
@@ -22,6 +23,7 @@ from bajutsu.common.cancellation import (
     not_cancelled,
 )
 from bajutsu.common.capability import command_gate
+from bajutsu.common.devices.errors.device_error import DeviceError
 from bajutsu.common.drivers.base import BackendCrashError
 from bajutsu.common.platform_lifecycle.environments.xcuitest import _functions
 from bajutsu.common.runner import run_all
@@ -60,9 +62,71 @@ def test_a_cancel_reaches_a_build_on_a_worker_thread(tmp_path: Path) -> None:
     pidfile = tmp_path / "pid"
     with graceful_sigterm(), ThreadPoolExecutor(max_workers=1) as pool:
         build = pool.submit(bounded_process.run_bounded, _cancelling_build(pidfile), timeout=30)
+        # An unbounded `result()` never runs the handler when the kernel hands the signal to the
+        # worker, so wait in slices as the runner's pool does.
+        while not build.done():
+            wait([build], timeout=0.1)
         with pytest.raises(RunCancelled):
             build.result()
     _assert_gone(int(pidfile.read_text()))
+
+
+@posix_signals
+def test_a_cancel_delivered_to_a_worker_thread_reaches_a_parallel_run() -> None:
+    with graceful_sigterm() as cancelled:
+
+        def lease(*_args: object) -> NoReturn:
+            # The kernel may pick any thread for a process signal; pick a worker every time, once
+            # the main thread has had time to block. A shorter wait only weakens the test.
+            time.sleep(0.5)
+            signal.pthread_kill(threading.get_ident(), signal.SIGTERM)
+            for _ in range(500):
+                if cancelled():
+                    raise RunCancelled
+                time.sleep(0.01)
+            raise AssertionError("the main thread never ran the SIGTERM handler")
+
+        results = run_all(
+            _eff(),
+            _scenarios("a", "b"),
+            lease,
+            workers=2,
+            cancelled=cancelled,
+            resolve_actuator=lambda _s: "xcuitest",
+        )
+    assert [r.failure for r in results] == [CANCELLED_FAILURE, CANCELLED_FAILURE]
+
+
+@posix_signals
+def test_a_cancel_is_still_noticed_after_another_scenario_has_raised() -> None:
+    held = threading.Event()
+    noticed: list[bool] = []
+    with graceful_sigterm() as cancelled:
+
+        def lease(_eff: object, scenario: Scenario) -> NoReturn:
+            if scenario.name == "b":
+                held.wait(5)
+                raise DeviceError("device gone")
+            held.set()
+            time.sleep(0.5)  # lets "b" raise and the main thread move on to draining the pool
+            signal.pthread_kill(threading.get_ident(), signal.SIGTERM)
+            for _ in range(500):
+                if cancelled():
+                    break
+                time.sleep(0.01)
+            noticed.append(cancelled())
+            raise RunCancelled
+
+        with pytest.raises(DeviceError):
+            run_all(
+                _eff(),
+                _scenarios("a", "b"),
+                lease,
+                workers=2,
+                cancelled=cancelled,
+                resolve_actuator=lambda _s: "xcuitest",
+            )
+    assert noticed == [True]
 
 
 @posix_signals

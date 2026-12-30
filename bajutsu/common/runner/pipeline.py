@@ -187,6 +187,9 @@ __all__ = [
 
 _logger = logging.getLogger(__name__)
 
+# How often the main thread wakes, while scenarios run on a pool, to run a pending signal handler.
+_SIGNAL_POLL_SECONDS = 0.2
+
 # Subdirectory of a scenario's own evidence directory holding the backend's crash evidence — its
 # captured output, and the host crash report for a process that faulted (BE-0421). Named once here
 # because the failed scenario's failure string points at it as well as writing into it.
@@ -2807,9 +2810,20 @@ def _run_parallel(
                 raise
 
         futures = [pool.submit(_guarded, i, s) for i, s in enumerate(scenarios)]
-        wait(futures, return_when=FIRST_EXCEPTION)
+        # A `SIGTERM` the kernel hands to a worker does not wake a blocked main thread, and only
+        # the main thread runs the handler, so wait in slices.
+        pending = set(futures)
+        while pending:
+            done, pending = wait(pending, timeout=_SIGNAL_POLL_SECONDS, return_when=FIRST_EXCEPTION)
+            if any(f.exception() is not None for f in done):
+                break
         for f in futures:
             f.cancel()
+        # A scenario already running cannot be cancelled, so drain it in slices too: `exception()`
+        # below would otherwise block on it with a pending handler unrun.
+        draining = {f for f in futures if not f.done()}
+        while draining:
+            _, draining = wait(draining, timeout=_SIGNAL_POLL_SECONDS)
         # Surface the real fault, not the `CancelledError` of a scenario that sits earlier in order.
         for f in futures:
             exc = None if f.cancelled() else f.exception()
