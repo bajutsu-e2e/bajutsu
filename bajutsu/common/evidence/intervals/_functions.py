@@ -451,7 +451,8 @@ def stop_together(started: list[Interval]) -> list[tuple[Interval, Path | Except
 
     Every capture is signalled before any is waited for, so their finalizes overlap, and one `lsof`
     then ends the orphaned `log` processes of all of them before any transform reads its file. A
-    capture whose stop fails on I/O drops out alone; the list keeps the order of `started`.
+    capture whose stop fails drops out alone, whatever it raised, so no fault leaves another
+    recording running or unmasked; the list keeps the order of `started`.
     """
     failed: dict[int, Exception] = {}
     # A capture that still owes a wait before its signal goes last, so that wait holds back no
@@ -466,11 +467,12 @@ def stop_together(started: list[Interval]) -> list[tuple[Interval, Path | Except
                 continue
             try:
                 phase(started[index])
-            except (subprocess.CalledProcessError, OSError) as exc:
+            except Exception as exc:  # noqa: BLE001  # the other captures must still stop
                 failed[index] = exc
-    _end_orphaned_log_streams(
-        [iv.orphan_path for i, iv in enumerate(started) if iv.orphan_path and i not in failed]
-    )
+    try:
+        _end_orphaned_log_streams([iv.orphan_path for iv in started if iv.orphan_path])
+    except Exception:  # noqa: BLE001  # the transforms and the masking must still run
+        _logger.warning("could not end orphaned log streams", exc_info=True)
     results: list[tuple[Interval, Path | Exception]] = []
     for index, interval in enumerate(started):
         if index in failed:
@@ -478,7 +480,7 @@ def stop_together(started: list[Interval]) -> list[tuple[Interval, Path | Except
             continue
         try:
             results.append((interval, interval.finalize()))
-        except (subprocess.CalledProcessError, OSError) as exc:
+        except Exception as exc:  # noqa: BLE001  # as above
             results.append((interval, exc))
     return results
 
