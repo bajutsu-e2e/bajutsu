@@ -90,6 +90,8 @@ The rules:
 - **Cleanup runs after the verdict.** Rules run in declaration order. A rule's `on` is `always`, `success`, or `failure`.
   A rule with an error does not stop the phase. Its reason becomes the `failure` of a passing run.
   On a run that already has a `failure`, the reason joins it.
+  A `BackendCrashError` on such a run ends the phase and starts no retry.
+  The reason then gains `cleanup: backend crashed: <message>`.
 - **Conditions poll to a deadline.** Waits and asserts use [`deadline_ticks`](../../bajutsu/common/drivers/base/_functions.py).
   It has a monotonic deadline and a capped backoff.
   The one fixed pause is the `sleep` step.
@@ -130,6 +132,8 @@ The rules:
 
 A `BackendCrashError` is infrastructure, not a verdict. [`run_one`](../../bajutsu/common/runner/pipeline.py) catches it and re-runs the whole scenario on a fresh lease.
 A selector error, a refused action, or an assertion that did not pass is never retried this way.
+Neither is an abnormal exit during `cleanup` once the run has a `failure`.
+The scenario keeps that verdict.
 
 | Knob | Env var | Default | Meaning |
 |---|---|---|---|

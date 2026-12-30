@@ -51,6 +51,9 @@ from bajutsu.common.orchestrator.evidence_rules import (
 from bajutsu.common.orchestrator.substitution import (
     SubstitutedValueError,
     _interp_asserts,
+    _unbound_assert_names,
+    _unbound_asserts,
+    _unbound_problem,
     validate_substituted,
 )
 from bajutsu.common.orchestrator.types import (
@@ -952,7 +955,8 @@ def _dispatch_cleanup(
     merge order holds across the whole phase rather than only within one outcome group. The verdict
     is fixed before the first entry runs: an entry's own failure never re-dispatches the ones after
     it. A failing entry does not stop the phase either, since skipping the remaining cleanup is the
-    outcome teardown exists to avoid.
+    outcome teardown exists to avoid. A backend crash is the exception: once there is a failure,
+    the remaining entries are abandoned and the failure is returned.
 
     Args:
         failure: The run's failure so far, or None if it was passing. A failing entry becomes the
@@ -966,6 +970,9 @@ def _dispatch_cleanup(
         The run's failure after the phase, and the verdict it dispatched on — the report needs the
         latter to know which rules ran, which `failure` alone can no longer say once a cleanup
         step's own reason has been folded into it.
+
+    Raises:
+        base.BackendCrashError: The backend crashed and the run had no failure yet.
     """
     verdict = "success" if failure is None else "failure"
     # A run that is shutting down cannot be bounded by `cancelled`: that source is latched, so its
@@ -1001,6 +1008,13 @@ def _dispatch_cleanup(
             if failure is None:
                 return CANCELLED_FAILURE, verdict
             return f"{failure}; cleanup: {CANCELLED_FAILURE}", verdict
+        except base.BackendCrashError as crash:
+            # A crash normally propagates so the pipeline re-runs the scenario on a fresh lease, but
+            # that re-run could come back green and discard a failure already observed.
+            if failure is None:
+                raise
+            _logger.warning("cleanup: backend crashed; keeping the run's failure: %s", crash)
+            return f"{failure}; cleanup: backend crashed: {crash}", verdict
         if reason is not None:
             failure = f"cleanup: {reason}" if failure is None else f"{failure}; cleanup: {reason}"
     return failure, verdict
@@ -1065,6 +1079,32 @@ def _wants_full_page(assertions: Sequence[Assertion]) -> bool:
 # same reasoning `pool.py`'s own `lease()` exemption gives (BE-0386). BE-0428's own-target interval
 # start/finish loop pushed the plain statement count over the line for the first time, and BE-0466's
 # `UnsupportedAction` handler the branch count.
+def _warn_unbound_interrupts(
+    scenario: Scenario,
+    target_runtimes: Mapping[str, TargetRuntime] | None,
+    interrupts: list[Interrupt] | None,
+    bindings: Mapping[str, str],
+) -> None:
+    """Name the variables that left an `interrupts` condition unable to match all scenario long.
+
+    Such an entry is inert rather than a failure, since a later step may bind its variable, so a
+    mistyped name would otherwise leave no trace. Bindings only accumulate, so a name still missing
+    at the end had no value on any step.
+    """
+    declared = [
+        *scenario.interrupts,
+        *(interrupts or []),
+        *(entry for rt in (target_runtimes or {}).values() for entry in rt.interrupts),
+    ]
+    conditions = [e.condition for e in declared if isinstance(e, Interrupt)]
+    if names := _unbound_assert_names(conditions, bindings):
+        _logger.warning(
+            "scenario %r: an interrupts condition never matched, no value was bound for %s",
+            scenario.name,
+            ", ".join("${" + n + "}" for n in names),
+        )
+
+
 def _uses_render_settled(
     scenario: Scenario,
     target_runtimes: Mapping[str, TargetRuntime] | None,
@@ -1204,7 +1244,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     the same wait (BE-0374).
 
     Unlike every other exception this catches, `base.BackendCrashError` is never turned into a
-    `failure` here — it propagates, so the run pipeline's own crash-retry loop can see it. The
+    `failure` here (`cleanup` after an existing failure aside) — it propagates, so the run pipeline's own crash-retry loop can see it. The
     interval finalize still runs first (this function's own `finally`), so a recording that was in
     flight when the backend died may already be finalized on disk; that result is attached to the
     exception itself (`crash.partial_artifacts`) before it propagates, so the pipeline's
@@ -1415,6 +1455,10 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                     # build's replacement or another app's tree (BE-0447).
                     blocked = _expect_blocked(roster, scenario.expect)
                     failure = f"expect: {blocked}" if blocked is not None else None
+                if failure is None and (
+                    problem := _unbound_asserts(scenario.expect, live_bindings)
+                ):
+                    failure = f"expect: {problem}"
                 if failure is None and scenario.expect:
                     expect = _interp_asserts(scenario.expect, live_bindings)
                     # The banner clear, visual capture, and clipboard read all run inside
@@ -1594,6 +1638,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         crash.partial_artifacts = artifacts
         raise
 
+    _warn_unbound_interrupts(scenario, target_runtimes, interrupts, live_bindings)
     # An operator who actuated the app during a `--step` pause has made this a hand-driven run: it
     # fails whatever the assertions said, so it cannot be mistaken for evidence the scenario passes.
     manual_action = step_gate.manual_action if step_gate is not None else None
@@ -1865,6 +1910,8 @@ def _condition_holds(
     its `else`. A read that cannot run at all (an invalid `css` string, a member whose app is not
     in front) is the second shape, never a false condition.
     """
+    if problem := _unbound_asserts([condition], bindings):
+        return None, f"{label}: {problem}"
     try:
         interp_condition = _interp_asserts([condition], bindings)[0]
     except SubstitutedValueError as e:
@@ -1951,7 +1998,10 @@ def _run_for_each(
     exec_steps: _ExecSteps,
 ) -> tuple[bool, str]:
     """Iterate over elements matching the (interpolated) selector."""
-    sel_dict = interp.interpolate(loop.sel.model_dump(by_alias=True), bindings)
+    authored_sel = loop.sel.model_dump(by_alias=True)
+    if problem := _unbound_problem(authored_sel, bindings):
+        return False, f"forEach: {problem}"
+    sel_dict = interp.interpolate(authored_sel, bindings)
     try:
         sel = validate_substituted(ElementSelector, sel_dict).as_selector()
     except SubstitutedValueError as e:

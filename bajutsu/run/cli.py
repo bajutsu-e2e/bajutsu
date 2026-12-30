@@ -128,6 +128,7 @@ from bajutsu.common.runner.hook_session import HookSession, phases_of, run_tags,
 from bajutsu.common.runner.pipeline import with_lifecycle_phases
 from bajutsu.common.runner.scenario_hooks import (
     component_targets,
+    driven_targets,
     run_hook_refusal,
     sandbox_targets,
 )
@@ -2000,6 +2001,48 @@ def _resolve_network(network: bool | None, target_network: bool) -> bool:
     return network if network is not None else target_network
 
 
+def _reject_network_reads_without_collection(
+    scenarios: list[Scenario],
+    target_effs: Mapping[str, Effective],
+    primary: str,
+    *,
+    conditions: ConditionContext,
+    skip: Collection[int],
+) -> None:
+    """Exit 2 when a scenario reads the network on a run that collects none.
+
+    Judged on what will execute: each target's `hooks.setup` / `hooks.cleanup` folded in and its
+    `hooks.interrupts` added.
+
+    Raises:
+        typer.Exit: Any scenario that will run reads the network (exit code 2).
+    """
+    folded = with_lifecycle_phases(
+        target_effs[primary], scenarios, target_effs, skip=skip, conditions=conditions
+    )
+    problems: list[str] = []
+    for i, s in enumerate(folded):
+        if i in skip:
+            continue
+        app_wide = [
+            entry
+            for name in driven_targets(s, primary)
+            for entry in target_effs[name].run_defaults.interrupts
+        ]
+        one = s.model_copy(update={"interrupts": [*s.interrupts, *app_wide]})
+        if paths := capability_preflight.network_read_locations(one):
+            problems.append(f"  {s.name}: {', '.join(paths)}")
+    if not problems:
+        return
+    typer.echo(
+        "network collection is off, so these checks would read no traffic:\n"
+        + "\n".join(problems)
+        + "\nEnable it: drop --no-network (or pass --network), or remove "
+        f"`targets.{primary}.evidence.collectNetwork: false`."
+    )
+    raise typer.Exit(2)
+
+
 def _apply_mocks(scenarios: list[Scenario], network: bool) -> None:
     """Bake each scenario's mocks into its launch env so BajutsuKit stubs matching requests.
 
@@ -2829,8 +2872,11 @@ def _finish_hooks(plan: _RunPlan) -> None:
 def _run_conditions_or_exit(
     effs: Mapping[str, Effective],
     setups: Mapping[str, _TargetSetup],
-    scenarios: Sequence[Scenario],
+    scenarios: list[Scenario],
     primary: str,
+    *,
+    network: bool,
+    skip: Collection[int],
 ) -> ConditionContext:
     """The facts every `when` of this run reads, or exit 2 on a token one of them leaves unset.
 
@@ -2838,7 +2884,8 @@ def _run_conditions_or_exit(
     from the same setups, so a hook command and a setup block decide one `when` alike (BE-0513).
     Fixed before the first hook, with the environment snapshot every condition reads, which is also
     when the run-time half of the `${hooks.*}` check can first decide `env` and `routes`. The
-    optional-package check runs here too, so no hook has run when it stops the run (BE-0533).
+    optional-package check runs here too, so no hook has run when it stops the run (BE-0533), and
+    so does the refusal of network checks on a run that collects no traffic.
     """
     _require_extras_or_exit(scenarios, effs)
     _require_webcam_or_exit(scenarios, effs, primary)
@@ -2848,6 +2895,10 @@ def _run_conditions_or_exit(
         udids={name: setup.device.udid_spec for name, setup in setups.items()},
     )
     _reject_unmet_run_conditions(scenarios, effs, primary, conditions)
+    if not network:
+        _reject_network_reads_without_collection(
+            scenarios, effs, primary, conditions=conditions, skip=skip
+        )
     return conditions
 
 
@@ -4439,7 +4490,12 @@ def run_body(
             tags=run_tags(all_scenarios, target_name),
             masked_names=context_hook_names([*target_effs.values(), eff], all_scenarios),
             conditions=_run_conditions_or_exit(
-                {**target_effs, target_name: eff}, setups, all_scenarios, target_name
+                {**target_effs, target_name: eff},
+                setups,
+                all_scenarios,
+                target_name,
+                network=network,
+                skip=worker_failures,
             ),
         )
         rerun_run.warn_changed_definitions(

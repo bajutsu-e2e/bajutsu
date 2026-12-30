@@ -103,7 +103,9 @@ def _crashing_driver() -> base.Driver:
     return _Crashing([_el("ok", "OK", ["button"])])
 
 
-def _crash_then_ok_lease() -> tuple[Callable[[Effective, Scenario], Lease], list[str]]:
+def _crash_then_ok_lease(
+    then: Callable[[], base.Driver] | None = None,
+) -> tuple[Callable[[Effective, Scenario], Lease], list[str]]:
     """A lease factory whose first lease crashes and the rest pass, recording each lease's release."""
     state = {"n": 0}
     events: list[str] = []
@@ -117,7 +119,7 @@ def _crash_then_ok_lease() -> tuple[Callable[[Effective, Scenario], Lease], list
     def lease(eff: Effective, scenario: Scenario) -> Lease:
         state["n"] += 1
         n = state["n"]
-        driver = _crashing_driver() if n == 1 else _fake_driver()
+        driver = _crashing_driver() if n == 1 else (then or _fake_driver)()
         return Lease(
             driver=driver,
             sink=NullSink(),
@@ -152,6 +154,41 @@ def test_on_score_emits_once_even_when_scenario_zero_crashes_and_recovers() -> N
     results = run_all(_eff(), scenarios, lease, on_score=scores.append)
     assert results[0].ok  # recovered on the fresh-lease retry
     assert len(scores) == 1  # latched: the retry's fresh launch is not re-scored
+
+
+@pytest.mark.parametrize(
+    ("steps", "failure_prefix"),
+    [
+        ([{"tap": {"id": "ok"}}], None),
+        # `late` is on the retry's screen only, so a retry would report this failure as a pass.
+        ([{"assert": [{"exists": {"id": "late"}}]}], "assert"),
+    ],
+)
+def test_a_cleanup_crash_retries_only_a_scenario_that_had_not_failed(
+    steps: list[dict[str, object]], failure_prefix: str | None
+) -> None:
+    # A retry after a failed verdict could come back green and discard the failure; a passing run
+    # has no verdict to lose, so the crash is still recovered.
+    lease, events = _crash_then_ok_lease(
+        lambda: FakeDriver([_el("ok", "OK", ["button"]), _el("late", "Late", ["button"])])
+    )
+    scenario = Scenario.model_validate(
+        {
+            "name": "a",
+            "steps": steps,
+            "cleanup": [{"on": "always", "steps": [{"tap": {"id": "ok"}}]}],
+        }
+    )
+    [result] = run_all(_eff(), [scenario], lease)
+    if failure_prefix is None:
+        assert result.ok
+        assert events == ["release-1", "release-2"]
+    else:
+        assert not result.ok
+        assert result.failure is not None
+        assert failure_prefix in result.failure
+        assert "; cleanup: backend crashed: " in result.failure
+        assert events == ["release-1"]
 
 
 def test_run_all_fails_a_scenario_that_crashes_every_attempt() -> None:
