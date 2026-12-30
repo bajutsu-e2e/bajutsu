@@ -108,6 +108,7 @@ class FileSink:
         # Called with the kind of a log stream that wrote nothing when it started, so the result can
         # disclose that the log may miss its opening lines (BE-0586).
         self.on_log_start_miss = on_log_start_miss
+        self._dropped: list[tuple[str, str]] = []
 
     def add_secret_values(self, values: Sequence[str]) -> None:
         """Mask *values*, derived mid-scenario, in every artifact this sink writes next (BE-0472).
@@ -221,6 +222,8 @@ class FileSink:
                     interval.stop()
                 except Exception:  # noqa: BLE001  # every started capture is stopped before the original error re-raises
                     _logger.warning("could not stop %s capture", interval.kind, exc_info=True)
+                # No artifact will name these files, so nothing would mask them later.
+                self._discard(scenario_id, interval.kind, self._capture_files(interval))
             raise
         self._report_missed_starts(started)
         return started
@@ -334,14 +337,21 @@ class FileSink:
         out: list[Artifact] = []
         for interval, result in intervals.stop_together(started):
             if isinstance(result, Exception):
-                # An I/O failure while finalizing (e.g. the adb `screenrecord` pull raising when the
-                # device vanished) drops just this artifact rather than aborting the loop — which
-                # would orphan the intervals started after it — and does not fail an otherwise-passing
-                # scenario over evidence I/O. The gap is disclosed loudly (warning), never a phantom
-                # artifact with no file behind it. Narrow on purpose: a genuine bug in a stop()/
-                # transform (e.g. AttributeError) still surfaces rather than being swallowed here.
+                # A fault while finalizing (e.g. the adb `screenrecord` pull raising when the device
+                # vanished) drops just this artifact, and does not fail an otherwise-passing scenario
+                # over evidence I/O. Its files were never masked, so they are deleted, and the gap is
+                # disclosed, never a phantom artifact with no file behind it.
                 _logger.warning(
-                    "dropping %s evidence: capture stop failed: %s", interval.kind, result
+                    "dropping %s evidence: capture stop failed: %s",
+                    interval.kind,
+                    result,
+                    exc_info=result,
+                )
+                self._drop(
+                    scenario_id,
+                    interval.kind,
+                    self._capture_files(interval),
+                    f"the recording could not be finalized ({type(result).__name__})",
                 )
                 continue
             path = result
@@ -363,22 +373,62 @@ class FileSink:
                 to_scrub.append((f"{scenario_id}/appTrace.raw", False))
             unsafe = [n for n, opaque in to_scrub if not self._scrub_or_record(n, opaque=opaque)]
             if unsafe:
-                # Redaction is a security control: if we couldn't read a file to scrub it, don't ship
-                # the artifact (fail closed), and name the offending file loudly rather than leak it.
+                # Redaction is a security control: a file it could not mask is deleted (fail
+                # closed), and named loudly rather than left to leak.
                 _logger.warning(
-                    "dropping %s evidence: could not read %s to redact secrets (failing closed)",
+                    "dropping %s evidence: could not redact secrets in %s (failing closed)",
                     interval.kind,
                     ", ".join(unsafe),
+                )
+                self._drop(
+                    scenario_id,
+                    interval.kind,
+                    unsafe,
+                    "the recording could not be masked",
                 )
                 continue
             out.append(Artifact(name=name, kind=interval.kind, provider=interval.provider))
         return out
 
+    def take_dropped_captures(self) -> list[tuple[str, str]]:
+        """The `(kind, reason)` of every recording dropped since the last call."""
+        dropped, self._dropped = self._dropped, []
+        return dropped
+
+    def _capture_files(self, interval: intervals.Interval) -> list[str]:
+        """The file names a recording may have left in its scenario directory."""
+        names = [interval.path.name]
+        if interval.kind == "appTrace":
+            names += ["appTrace.raw", "appTrace.json"]
+        return list(dict.fromkeys(names))
+
+    def _drop(self, scenario_id: str, kind: str, names: list[str], reason: str) -> None:
+        """Delete a recording that must not ship and remember to disclose it."""
+        removed = self._discard(scenario_id, kind, names)
+        self._dropped.append(
+            (kind, f"{reason}; {'its files were deleted' if removed else 'DELETION FAILED'}")
+        )
+
+    def _discard(self, scenario_id: str, kind: str, names: list[str]) -> bool:
+        """Delete `names` from the scenario directory; whether every one is gone."""
+        removed = True
+        for name in names:
+            # `_capture_files` names bare files, and the unsafe list names them already prefixed.
+            relative = name if name.startswith(f"{scenario_id}/") else f"{scenario_id}/{name}"
+            if not self._writer.discard(relative):
+                _logger.error("could not delete unmasked %s evidence %s", kind, relative)
+                removed = False
+        return removed
+
     def _scrub_or_record(self, name: str, *, opaque: bool) -> bool:
         """Close a reserved recording's redaction loop; return whether it is safe to ship."""
-        if opaque:
-            self._writer.record_unmasked(name)
-            return True
-        if name.endswith("appTrace.json"):
-            return self._writer.scrub_reserved_json(name)
-        return self._writer.scrub_reserved(name)
+        try:
+            if opaque:
+                self._writer.record_unmasked(name)
+                return True
+            if name.endswith("appTrace.json"):
+                return self._writer.scrub_reserved_json(name)
+            return self._writer.scrub_reserved(name)
+        except Exception:  # noqa: BLE001  # an unmasked file is deleted, and the rest still masked
+            _logger.warning("could not redact %s", name, exc_info=True)
+            return False

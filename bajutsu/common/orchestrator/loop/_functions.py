@@ -24,6 +24,7 @@ from bajutsu.common.drivers import base, tracing
 from bajutsu.common.drivers.actuation import Actuation
 from bajutsu.common.drivers.webview import DomSource
 from bajutsu.common.evidence import Artifact, EvidenceSink, NullSink, intervals
+from bajutsu.common.evidence.core import DroppedCaptureSink
 from bajutsu.common.evidence.network import (
     Collector,
     InAppCapability,
@@ -883,6 +884,13 @@ def _without_webcam(kinds: list[str]) -> list[str]:
     return [k for k in kinds if k.partition(".")[0] != "webcam"]
 
 
+def _dropped_captures(sink: EvidenceSink) -> list[SkippedCapture]:
+    """The recordings `sink` discarded while finalizing, as result disclosures."""
+    if not isinstance(sink, DroppedCaptureSink):
+        return []
+    return [SkippedCapture(kind, reason) for kind, reason in sink.take_dropped_captures()]
+
+
 def _resolve_video_start_offset(
     video_interval: intervals.Interval | None, scenario_start: float
 ) -> float:
@@ -1597,6 +1605,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             # place its origin, which is a measurement rather than the start-confirmation proxy a
             # scenario-start resolution would have to settle for (the correction BE-0346 introduced).
             video_start_offset = _resolve_video_start_offset(video_interval, scenario_start)
+            dropped_captures = _dropped_captures(sink)
             if webcam_interval is not None and any(a.kind == "webcam" for a in artifacts):
                 # Its own origin, not the screen recording's: the two start at different moments.
                 webcam_anchor_s = scenario_wall_start + _resolve_video_start_offset(
@@ -1605,7 +1614,9 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 webcam_anchor_approximate = (
                     webcam_interval.measured_start is None and webcam_interval.true_start is None
                 )
-            elif webcam_interval is not None:
+            elif webcam_interval is not None and not any(
+                c.kind == "webcam" for c in dropped_captures
+            ):
                 # Started, yet no clip came out of the finalize (ffmpeg wrote nothing, or the file
                 # could not be redacted): disclosed on the result, never a run failure.
                 webcam_skipped.append(
@@ -1621,6 +1632,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                     f"{sid}/{name}", extra_recordings[name]
                 )
                 artifacts += [replace(a, target=name) for a in extra_artifacts]
+                dropped_captures += _dropped_captures(rt.sink)
                 if any(a.kind == "video" for a in extra_artifacts):
                     target_video_anchors[name] = scenario_wall_start + _resolve_video_start_offset(
                         extra_video_intervals[name], scenario_start
@@ -1653,7 +1665,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         target_video_anchors=target_video_anchors,
         webcam_anchor_s=webcam_anchor_s,
         webcam_anchor_approximate=webcam_anchor_approximate,
-        skipped_captures=webcam_skipped,
+        skipped_captures=webcam_skipped + dropped_captures,
         device_notes=(
             [STALLED_WEBCAM_NOTE]
             if failure is not None
