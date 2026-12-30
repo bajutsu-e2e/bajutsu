@@ -13,6 +13,7 @@ import pytest
 from _shared import FakeObjectStore, project
 
 from bajutsu.serve import operations as ops
+from bajutsu.serve.operations.reads import _names_step
 from bajutsu.serve.server.artifacts import ObjectStorageArtifactStore
 from bajutsu.serve.state import ServeState
 
@@ -491,9 +492,7 @@ def test_read_scenario_offers_no_nested_image_for_a_step_that_never_ran(tmp_path
     assert steps[1]["elementsUrl"] is None
 
 
-@pytest.mark.parametrize(
-    "recorded", ["00-login/000-login", "00-login/step0", f"00-login/{'1' * 4301}-rows"]
-)
+@pytest.mark.parametrize("recorded", ["00-login/000-login", "00-login/step0"])
 def test_read_scenario_offers_a_moved_step_no_other_steps_image(
     tmp_path: Path, recorded: str
 ) -> None:
@@ -501,6 +500,11 @@ def test_read_scenario_offers_a_moved_step_no_other_steps_image(
     steps = _read_named_steps(tmp_path, [(recorded, 0), ("00-login/001-save", 1)])
     assert steps[0]["screenshotUrl"] is None
     assert steps[1]["stepId"] == "00-login/001-save"
+
+
+def test_a_manifests_overlong_step_index_names_no_step() -> None:
+    # Too long to exist on disk, but a manifest can still say it, and `int()` would raise.
+    assert not _names_step(f"00-login/{'1' * 4301}-rows", "rows")
 
 
 def test_read_scenario_reads_a_run_recorded_under_bare_names(tmp_path: Path) -> None:
