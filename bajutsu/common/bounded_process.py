@@ -38,10 +38,10 @@ def _kill_tree(proc: subprocess.Popen[str]) -> None:
 def _stopping_with_caller() -> Generator[Callable[[subprocess.Popen[str]], None]]:
     """Kill the child's group when a `SIGTERM` or `SIGHUP` is about to end this process.
 
-    Entered before the child is spawned, and handed it through the yielded callback: a signal that
-    lands in between is held until there is a group to kill. Only a default disposition is
-    replaced: a caller that handles the signal stays in charge. Only the main thread may install a
-    handler, and Windows has no process group to strand.
+    The caller enters this before spawning the child and hands the child over through the yielded
+    callback, so a stop that lands in between is held until there is a group to kill. Only a
+    default disposition is replaced: a caller that handles the signal stays in charge. Only the
+    main thread may install a handler, and Windows has no process group to strand.
     """
     if is_native_windows() or threading.current_thread() is not threading.main_thread():
         yield lambda _proc: None
