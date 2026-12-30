@@ -61,6 +61,41 @@ def test_a_quiet_run_still_asks_about_cancel(monkeypatch: pytest.MonkeyPatch) ->
         streamer.stop(flush=False)
 
 
+def test_a_409_on_the_idle_poll_marks_the_lease_lost(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(worker_mod, "_LOG_IDLE_POLL", 0.02)
+    asked = threading.Event()
+
+    def post(lines: list[str]) -> int:
+        asked.set()
+        return 409
+
+    streamer = worker_mod._LogStreamer(post)
+    streamer.start(0.01)
+    try:
+        assert asked.wait(5.0)
+    finally:
+        streamer.stop(flush=False)
+    assert streamer.lost is True
+
+
+def test_a_409_on_a_log_post_with_no_run_to_stop_is_only_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(worker_mod, "_post_json", lambda *_a, **_k: (409, {}))
+    assert worker_mod._post_log("http://cp", "w1", "j1", None, []) == 409
+
+
+def test_a_relay_post_that_cannot_reach_the_control_plane_never_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unreachable(*_a: Any, **_k: Any) -> tuple[int, Any]:
+        raise OSError("connection refused")
+
+    monkeypatch.setattr(worker_mod, "_post_json", unreachable)
+    reply = worker_mod._post_relay("http://cp", "w1", "j1", None, "/api/worker/handoff", {})
+    assert reply == (None, None)
+
+
 def test_a_cloud_batch_run_is_left_to_the_new_holder_of_a_lost_lease() -> None:
     job = Job(cmd=["x"], lease_lost=threading.Event())
     assert job.lease_lost is not None
