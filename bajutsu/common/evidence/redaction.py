@@ -711,7 +711,14 @@ class Redactor:
         Applied per node so the body still parses, with a matching number becoming a string.
         """
         if isinstance(data, dict):
-            return {self.redact_derived(k): self._redact_derived_names(v) for k, v in data.items()}
+            masked: dict[str, Any] = {}
+            for key, value in data.items():
+                # Keys differing only in a derived value mask to one name; keep every entry.
+                name = self.redact_derived(key)
+                while name in masked:
+                    name += "_"
+                masked[name] = self._redact_derived_names(value)
+            return masked
         if isinstance(data, list):
             return [self._redact_derived_names(v) for v in data]
         if isinstance(data, int | float) and not isinstance(data, bool):

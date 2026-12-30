@@ -149,3 +149,12 @@ def test_a_derived_value_never_breaks_a_rebuilt_json_body(derived: str) -> None:
     keys = [k for k in parsed if k != "token"]
     leaves = [*keys, *values[0], values[1]]
     assert not any(derived in str(leaf).replace(PLACEHOLDER, "") for leaf in leaves)
+
+
+def test_sibling_keys_that_mask_alike_keep_both_entries() -> None:
+    redactor = Redactor(Redact(fields=["token"])).with_values(["sess-a1b2", "sess-c3d4"])
+    body = '{"token":"x","sess-a1b2":1,"sess-c3d4":2}'
+    out = redactor.redact_exchange({"responseBody": body})["responseBody"]
+    parsed = json.loads(out)
+    assert sorted(v for k, v in parsed.items() if k != "token") == [1, 2]
+    assert "sess-" not in out
