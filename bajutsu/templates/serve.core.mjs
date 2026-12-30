@@ -44,7 +44,7 @@ function _bjShowSignedOut(){
   el.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1em;background:Canvas;color:CanvasText';
   el.innerHTML='<div>You are signed out.</div><button class="cfgbtn" type="button" data-testid="signedout.signin">Sign in</button>';
   el.querySelector('button').addEventListener('click',()=>{
-    try{sessionStorage.removeItem(_BJ_SIGNED_OUT);}catch(e){}
+    try{sessionStorage.removeItem(_BJ_SIGNED_OUT);}catch{/* storage may be blocked or corrupt: keep the default */}
     el.remove();_bjLoginShown=false;_bjLogin();
   });
   document.body.appendChild(el);
@@ -52,7 +52,7 @@ function _bjShowSignedOut(){
 async function _bjLogin(){
   if(_bjLoginShown)return; _bjLoginShown=true;
   let signedOut=false;
-  try{signedOut=sessionStorage.getItem(_BJ_SIGNED_OUT)==='1';}catch(e){}
+  try{signedOut=sessionStorage.getItem(_BJ_SIGNED_OUT)==='1';}catch{/* storage may be blocked or corrupt: keep the default */}
   if(signedOut){_bjShowSignedOut();return;}
   // When OAuth is configured, /api/oauth/login 302s to GitHub; detect that (without following it)
   // and navigate there. A non-redirect (404) means OAuth is off — fall back to the token prompt.
@@ -62,7 +62,7 @@ async function _bjLogin(){
       stashReturnQuery(()=>sessionStorage,location.search);  // the callback lands on `/` (BE-0544)
       window.location='/api/oauth/login';return;
     }
-  }catch(e){}
+  }catch{/* no sign-in probe: fall through to the token prompt */}
   const t=prompt('This bajutsu server requires a token:');
   if(!t){_bjLoginShown=false;return;}
   _bjFetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t})})
@@ -99,7 +99,7 @@ async function cancelJob(id,stop){
     const res=await fetch('/api/jobs/'+id+'/cancel',{method:'POST'});
     // A refusal (404: the job is not in the caller's orgs; BE-0425) would otherwise leave the button on "Stopping…".
     if(!res.ok){stop.disabled=false;stop.textContent=res.status===404?'Job not reachable':'Stop failed'}
-  }catch(e){}
+  }catch{/* the job stream still reports what the job did */}
 }
 // Live-stream a job's log over SSE (BE-0015): a `log` event per line, then one `done` event with
 // the job's final view. Returns the EventSource so a restart can close it. Replaces 1s polling.
@@ -908,17 +908,17 @@ const sheetMax=()=>Math.floor((sheetBox().right-sheetBox().left)*.96);
 function setSheetWidth(px,save=true){
   const w=Math.max(SHEET_MIN,Math.min(Math.max(SHEET_MIN,sheetMax()),Math.round(px)));
   document.documentElement.style.setProperty('--sheet-w',w+'px');
-  if(save)try{localStorage.setItem(SHEET_W_KEY,String(w))}catch(e){}
+  if(save)try{localStorage.setItem(SHEET_W_KEY,String(w))}catch{/* storage may be blocked or full: the choice just does not persist */}
   return w;
 }
-try{const w=+localStorage.getItem(SHEET_W_KEY);if(w)document.documentElement.style.setProperty('--sheet-w',w+'px');}catch(e){}
+try{const w=+localStorage.getItem(SHEET_W_KEY);if(w)document.documentElement.style.setProperty('--sheet-w',w+'px');}catch{/* storage may be blocked or corrupt: keep the default */}
 (function(){
   const grip=$('#sheet-resize');
   // Pointer events with capture: the drag keeps following the pointer past the window edge or over
   // other content, and a touch screen drags it too.
   grip.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
-    e.preventDefault();try{grip.setPointerCapture(e.pointerId)}catch{}
+    e.preventDefault();try{grip.setPointerCapture(e.pointerId)}catch{/* the drag works without pointer capture */}
     grip.classList.add('dragging');document.body.style.userSelect='none';document.body.style.cursor='col-resize';
   });
   grip.addEventListener('pointermove',e=>{if(grip.hasPointerCapture(e.pointerId))setSheetWidth(sheetBox().right-e.clientX,false)});
@@ -1163,9 +1163,9 @@ export {
   const st=document.createElement('style');st.id='dbg-outline-style';st.textContent=css;document.head.appendChild(st);
   const box=$('#dbg-outlines');if(!box)return;
   const apply=on=>{document.documentElement.classList.toggle('dbg-outlines',on);box.checked=on};
-  let on=false;try{on=localStorage.getItem(KEY)==='1';}catch(e){}
+  let on=false;try{on=localStorage.getItem(KEY)==='1';}catch{/* storage may be blocked or corrupt: keep the default */}
   apply(on);
-  box.addEventListener('change',()=>{apply(box.checked);try{localStorage.setItem(KEY,box.checked?'1':'0')}catch(e){}});
+  box.addEventListener('change',()=>{apply(box.checked);try{localStorage.setItem(KEY,box.checked?'1':'0')}catch{/* storage may be blocked or full: the choice just does not persist */}});
   const leg=$('#dbg-legend');
   if(leg)for(let i=0;i<HUES;i++){const li=document.createElement('li');li.style.borderLeftColor=color(i);li.textContent='depth '+(i+1)+(i===HUES-1?' (then repeats)':'');leg.appendChild(li);}
 })();

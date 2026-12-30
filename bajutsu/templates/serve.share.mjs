@@ -113,7 +113,7 @@ function shareUrl(origin,spot){return origin+'/'+shareQuery(spot)}
 function stashReturnQuery(storage,search){
   try{
     if(search)storage().setItem(RETURN_KEY,search);else storage().removeItem(RETURN_KEY);
-  }catch(e){}
+  }catch{/* sign-in goes on; only the destination is lost */}
 }
 
 // The stored query to put back, or null. Read once: it is removed whether or not it applies.

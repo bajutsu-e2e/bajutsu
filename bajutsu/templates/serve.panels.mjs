@@ -8,7 +8,7 @@ import {
   $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob,
   openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable, hook, registerHooks,
-  restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, loadLabels, setLabelChoice, copyShareLink,
+  restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, setLabelChoice, copyShareLink,
 } from './serve.core.mjs';
 import {component} from './serve.components.mjs';
 import {triageFixState} from './serve.pure.mjs';
@@ -27,7 +27,7 @@ async function loadGenerated(path){
     const d=await (await fetch('/api/scenario?target='+encodeURIComponent($('#rec-target').value)+'&path='+encodeURIComponent(path))).json();
     if(d.yaml!=null){$('#rec-yaml').value=d.yaml;$('#rec-save').disabled=false;$('#rec-run').disabled=!!$('#rec-run').dataset.legBlocked;
       $('#rec-yamlinfo').textContent=path.split('/').pop();}
-  }catch(e){}
+  }catch{/* the YAML box stays empty; the run status already reports the outcome */}
 }
 // The scenarios-dir ref to save+run the current YAML to: the recorded path when we have one, else a
 // name from the "Save as" field (default generated.yaml) — so hand-pasted/edited YAML is runnable too.
@@ -211,7 +211,7 @@ async function chooseReplayUpload(file){
       // substitutes U+FFFD instead of failing, so a Shift-JIS scenario would be saved as mojibake
       // and still reported as "added".
       try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf);}
-      catch(_){setStatus(status,file.name+' is not valid UTF-8 text','ng');return;}
+      catch{setStatus(status,file.name+' is not valid UTF-8 text','ng');return;}
       const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({target,path:file.name,yaml:text})});
       d=await r.json();

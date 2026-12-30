@@ -159,7 +159,7 @@ async function cancelRow(row){
   let res,v=null;
   try{res=await fetch('/api/jobs/'+encodeURIComponent(row.id)+'/cancel',{method:'POST'});}
   catch(e){return (e&&e.message)||'network error';}
-  try{v=await res.json();}catch(e){}
+  try{v=await res.json();}catch{/* no JSON body: the HTTP status below names the refusal */}
   if(!res.ok)return (v&&v.error)||'HTTP '+res.status;
   return v&&v.error?String(v.error):'';
 }

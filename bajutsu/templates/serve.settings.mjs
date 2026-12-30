@@ -173,7 +173,7 @@ async function antLogin(){
     if(s.state==='ok'){
       // Align the server's active provider to `ant` so the record/crawl gate reflects the new
       // credential, then re-read availability and the button (which restores its label).
-      try{await fetch('/api/provider',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'ant'})})}catch(e){};
+      try{await fetch('/api/provider',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'ant'})})}catch{/* the status read below shows which provider applies */};
       if($('#provider').value==='ant')setSettingsStatus('signed in — provider set to ant','ok');
       refreshAiAvailability();refreshAntLogin();
     }else{
