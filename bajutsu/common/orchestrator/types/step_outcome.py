@@ -78,3 +78,7 @@ class StepOutcome:
     # Where this step's `before.png` came from (BE-0588). Evidence only. None for a step that wrote
     # none, and for every run recorded before the field existed.
     before_screenshot: BeforeScreenshot | None = None
+    # This step's position in the scenario's own step list, which `index` cannot give once a nested
+    # step has run. The editor's picker pairs on it. None for a nested step, for a `setup` /
+    # `cleanup` step, and for every run recorded before the field existed.
+    declared_index: int | None = None

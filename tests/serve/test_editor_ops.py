@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from _shared import FakeObjectStore, project
@@ -447,36 +448,53 @@ def test_read_scenario_with_run_returns_steps(tmp_path: Path) -> None:
 NAMED_STEPS_YAML = """\
 - name: login
   steps:
-    - name: save
-      tap: { id: auth.email }
+    - name: rows
+      forEach: { sel: { idMatches: "row.*" }, as: rowId, steps: [{ name: save, tap: { id: a } }] }
     - name: save
       tap: { id: auth.submit }
 """
 
 
-@pytest.mark.parametrize(
-    "recorded",
-    [
-        # A nested step ahead of the second `save` shifts its runtime index past its position.
-        ["00-login/000-save", "00-login/003-save"],
-        # A run recorded before the index prefix holds both under the bare name.
-        ["00-login/save", "00-login/save"],
-    ],
-)
-def test_read_scenario_resolves_a_named_steps_directory(
-    tmp_path: Path, recorded: list[str]
-) -> None:
+def _read_named_steps(tmp_path: Path, recorded: list[tuple[str, int | None]]) -> list[Any]:
+    """The picker's steps for a run holding *recorded* `(step id, declared index)` outcomes."""
     state, runs = _state(tmp_path)
-    scn_dir = tmp_path / "scenarios"
-    (scn_dir / "login.yaml").write_text(NAMED_STEPS_YAML, encoding="utf-8")
-    _write_run_with_steps(runs, "run1", "00-login", recorded)
+    scn = tmp_path / "scenarios" / "login.yaml"
+    scn.write_text(NAMED_STEPS_YAML, encoding="utf-8")
+    _write_run_with_steps(runs, "run1", "00-login", [step_id for step_id, _ in recorded])
+    path = runs / "run1" / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    for outcome, (_, declared) in zip(manifest["scenarios"][0]["steps"], recorded, strict=True):
+        if declared is not None:
+            outcome["declared_index"] = declared
+    path.write_text(json.dumps(manifest), encoding="utf-8")
 
     payload, status = ops.read_scenario(
-        state, "demo", str(scn_dir / "login.yaml"), run_id="run1", scenario_name="login"
+        state, "demo", str(scn), run_id="run1", scenario_name="login"
     )
     assert status == 200
-    assert [s["stepId"] for s in payload["steps"]] == recorded
-    assert all(s["screenshotUrl"] for s in payload["steps"])
+    return list(payload["steps"])
+
+
+def test_read_scenario_skips_a_nested_step_of_the_same_name(tmp_path: Path) -> None:
+    steps = _read_named_steps(
+        tmp_path,
+        [("00-login/001-save", None), ("00-login/000-rows", 0), ("00-login/002-save", 1)],
+    )
+    assert steps[1]["stepId"] == "00-login/002-save"
+    assert steps[1]["screenshotUrl"].endswith("/002-save/before.png")
+
+
+def test_read_scenario_offers_no_nested_image_for_a_step_that_never_ran(tmp_path: Path) -> None:
+    # The loop failed, so the declared `save` recorded nothing of its own.
+    steps = _read_named_steps(tmp_path, [("00-login/001-save", None), ("00-login/000-rows", 0)])
+    assert steps[1]["screenshotUrl"] is None
+    assert steps[1]["elementsUrl"] is None
+
+
+def test_read_scenario_reads_a_run_recorded_under_bare_names(tmp_path: Path) -> None:
+    steps = _read_named_steps(tmp_path, [("00-login/rows", None), ("00-login/save", None)])
+    assert [s["stepId"] for s in steps] == ["00-login/rows", "00-login/save"]
+    assert all(s["screenshotUrl"] for s in steps)
 
 
 MULTI_TARGET_SCENARIO_YAML = """\

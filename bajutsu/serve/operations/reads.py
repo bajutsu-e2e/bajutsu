@@ -831,17 +831,19 @@ def _step_artifacts(
         return []
     # step id (parsed from each outcome's own recorded artifact paths) -> that step's artifacts, so
     # the loop below resolves the real names the run recorded (BE-0341) rather than assuming fixed
-    # `before.png`/`after.png`. Keyed by the runtime step id, not the outcome's `index`, which
-    # counts nested `if`/`forEach`/`web` steps the loop below does not. Skips a non-`dict` entry
-    # rather than raising, so a malformed manifest degrades to missing artifacts, not a 500.
+    # `before.png`/`after.png`. `declared` holds the same pair per declared position, for a run that
+    # records it: a nested step's directory can carry a top-level step's own name, so only the
+    # outcome itself says which is which. Skips a non-`dict` entry rather than raising, so a
+    # malformed manifest degrades to missing artifacts, not a 500.
     steps = (scenario or {}).get("steps")
     artifacts_by_step_id: dict[str, list[dict[str, Any]]] = {}
+    declared: dict[int, tuple[str | None, list[dict[str, Any]]]] = {}
     for out in steps if isinstance(steps, list) else []:
         if not isinstance(out, dict):
             continue
         step_artifacts = out.get("artifacts")
         if not isinstance(step_artifacts, list):
-            continue
+            step_artifacts = []
         # Filtered once, up front, to `dict` entries only: `_artifact_names` below calls `.get` on
         # each one, so a stray non-`dict` artifact must never reach it. The step id then comes from
         # the first artifact that is both a `dict` and has a usable, safe (`_valid_step_id`) `name`
@@ -859,8 +861,12 @@ def _step_artifacts(
             ),
             None,
         )
-        if name is not None:
-            artifacts_by_step_id[name.rsplit("/", 1)[0]] = dict_artifacts
+        recorded_id = name.rsplit("/", 1)[0] if name is not None else None
+        if recorded_id is not None:
+            artifacts_by_step_id[recorded_id] = dict_artifacts
+        position = out.get("declared_index")
+        if isinstance(position, int):
+            declared[position] = (recorded_id, dict_artifacts)
 
     # Reproduces the writer's own step-id convention: once the scenario declares two or more
     # targets, every step's evidence nests under its own resolved target's folder, so the lookup
@@ -868,28 +874,23 @@ def _step_artifacts(
     # resolve to nothing.
     multi_target = len(matched.target_names) >= 2
     result: list[dict[str, Any]] = []
-    last_index = -1
     for idx, step in enumerate(matched.steps):
         target_dir = f"{step.resolved_target}/" if multi_target and step.resolved_target else ""
-        # The writer leads a named step's directory with its runtime index, which also counts
-        # nested steps: it is never below `idx`, and it only rises from one step to the next.
-        found = (
-            _named_step_id(artifacts_by_step_id, f"{sid}/{target_dir}", step.name, idx, last_index)
-            if step.name
-            else None
-        )
-        if found is not None:
-            step_id, last_index = found
+        if declared:
+            # A step that never ran, or recorded nothing, takes no other step's artifacts.
+            recorded_id, step_artifacts = declared.get(idx, (None, []))
+            step_id = recorded_id or f"{sid}/{target_dir}{step_dir_name(step.name, idx)}"
         else:
-            # A run recorded before the index prefix holds a named step under the bare name. A
+            # A run recorded before `declared_index` holds a named step under the bare name. A
             # multi-target run recorded before per-target nesting holds its evidence at the flat
             # id, so fall back to it only when the nested lookup misses.
             bare = step.name or f"step{idx}"
             nested_step_id = f"{sid}/{target_dir}{bare}"
             step_id = nested_step_id if nested_step_id in artifacts_by_step_id else f"{sid}/{bare}"
+            step_artifacts = artifacts_by_step_id.get(step_id, [])
         action, fields = _step_action_fields(step)
         view = _artifact_names(
-            artifacts_by_step_id.get(step_id, []),
+            step_artifacts,
             lambda name: _safe_exists(artifacts, f"{run_id}/{name}"),
         )
         # An unpaired step offers no image at all. The picker's whole job is to turn a click on
@@ -998,30 +999,6 @@ def _step_action_fields(step: Step) -> tuple[str, Any]:
         if alias in dumped:
             return alias, dumped[alias]
     return "unknown", {}
-
-
-def _named_step_id(
-    artifacts_by_step_id: dict[str, list[dict[str, Any]]],
-    parent: str,
-    name: str,
-    index: int,
-    last_index: int,
-) -> tuple[str, int] | None:
-    """The recorded step id and runtime index of the next step named *name* under *parent*."""
-    matches: list[tuple[int, str]] = []
-    for step_id in artifacts_by_step_id:
-        if not step_id.startswith(parent):
-            continue
-        number = step_id.removeprefix(parent).partition("-")[0]
-        if not (number.isascii() and number.isdigit()):
-            continue
-        at = int(number)
-        if at >= index and at > last_index and step_id == parent + step_dir_name(name, at):
-            matches.append((at, step_id))
-    if not matches:
-        return None
-    at, step_id = min(matches)
-    return step_id, at
 
 
 def _valid_step_id(step_id: str) -> bool:

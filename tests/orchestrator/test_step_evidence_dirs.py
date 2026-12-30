@@ -37,6 +37,25 @@ def test_two_steps_of_one_name_keep_their_own_evidence(tmp_path: Path) -> None:
     assert all((tmp_path / name).is_file() for name in _trees(result))
 
 
+def test_only_the_scenarios_own_steps_record_a_declared_position(tmp_path: Path) -> None:
+    body = {"name": "save", "tap": {"id": "a"}}
+    loop = {"forEach": {"sel": {"idMatches": "row.*"}, "as": "rowId", "steps": [body]}}
+    result = run_scenario(
+        FakeDriver([el("a", "A", ["button"]), el("row.1", ""), el("row.2", "")]),
+        _scenario({"name": "x", "steps": [loop, body]}),
+        clock=FakeClock(),
+        sink=FileSink(tmp_path),
+    )
+    assert result.ok
+    # Outcomes land as they finish, so the loop's two body steps precede the loop itself.
+    assert [(o.index, o.declared_index) for o in result.steps] == [
+        (1, None),
+        (2, None),
+        (0, 0),
+        (3, 1),
+    ]
+
+
 def test_a_300_byte_japanese_name_runs_to_the_end(tmp_path: Path) -> None:
     name = "あ" * 100
     result = _run(tmp_path, [name])

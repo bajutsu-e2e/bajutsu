@@ -187,6 +187,7 @@ The scenario keeps that verdict.
 | Field | Meaning |
 |---|---|
 | `index`, `action`, `target` | Step number in its phase, action kind, declared target (empty when none). |
+| `declared_index` | Position in the scenario's own step list. Empty on a nested, `setup`, or `cleanup` step. |
 | `ok`, `reason` | Verdict and error text. |
 | `duration_s`, `started_at` | Seconds taken and wall start (epoch seconds). |
 | `assertion_results` | Results for an `assert` step. |
