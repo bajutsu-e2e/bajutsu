@@ -82,6 +82,11 @@ from .full_page_capture import (
 )
 from .gave_up_alert import GaveUpAlert
 from .grid_comparison import ChangedArea, cell_edge, changed_area
+from .incomplete_elements import (
+    INCOMPLETE_REASON,
+    IncompleteElements,
+    IncompleteTaggedElements,
+)
 from .interruption_policy_target import InterruptionPolicyTarget
 from .manual_step_required import ManualStepRequired
 from .notification_banner_blocking import NotificationBannerBlocking
@@ -116,6 +121,7 @@ __all__ = [
     "AMBIGUOUS_MATCH_MARKER",
     "ANDROID_PERMISSION_CAPABILITIES",
     "DEVICE_CONTROL_ALL",
+    "INCOMPLETE_REASON",
     "IOS_PERMISSION_CAPABILITIES",
     "LEGACY_AMBIGUOUS_MATCH_MARKER",
     "MAX_REDIRECT_CANDIDATES",
@@ -154,6 +160,8 @@ __all__ = [
     "HiddenScroller",
     "ImageElement",
     "ImageFrame",
+    "IncompleteElements",
+    "IncompleteTaggedElements",
     "InterruptionPolicyTarget",
     "ManualStepRequired",
     "NotificationBannerBlocking",

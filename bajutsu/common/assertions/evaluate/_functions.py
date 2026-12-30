@@ -78,6 +78,11 @@ def _is_present(elements: list[base.Element], sel: Selector, css: CssMatches | N
     return len(find_all_of(elements, sel, css)) >= 1
 
 
+def _unproven_absence(elements: list[base.Element], sel: Selector) -> bool:
+    """Whether `elements` could be missing a match of `sel`; `css` never looks into an iframe."""
+    return isinstance(elements, base.IncompleteElements) and "css" not in sel.as_selector()
+
+
 def _eval_exists(
     elements: list[base.Element], a: Exists, css: CssMatches | None = None
 ) -> AssertionResult:
@@ -89,6 +94,8 @@ def _eval_exists(
     ok = found != a.negate
     want = "absent" if a.negate else "present"
     reason = "" if ok else f"expected {want} but was {'present' if found else 'absent'}"
+    if ok and a.negate and _unproven_absence(elements, a.sel):
+        ok, reason = False, base.INCOMPLETE_REASON
     return AssertionResult(ok, "exists", f"{want}: {sel_str(a.sel)}", reason)
 
 
@@ -165,6 +172,9 @@ def _eval_count(
         return AssertionResult(False, "count", f"count {op}={k}: {sel_str(a.sel)}", str(e))
     ok = {"equals": n == k, "atLeast": n >= k, "atMost": n <= k}[op]
     reason = "" if ok else f"expected count {op}={k} but n={n}"
+    # An unread iframe can only add matches, so a lower bound holds but an exact or upper one does not.
+    if ok and op != "atLeast" and _unproven_absence(elements, a.sel):
+        ok, reason = False, base.INCOMPLETE_REASON
     return AssertionResult(ok, "count", f"count {op}={k}: {sel_str(a.sel)}", reason)
 
 
