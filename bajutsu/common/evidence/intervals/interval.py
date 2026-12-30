@@ -103,6 +103,11 @@ class Interval:
     _signalled_at: float | None = field(default=None, repr=False)
     _ended_at: float | None = field(default=None, repr=False)
 
+    @property
+    def staging_path(self) -> Path | None:
+        """Where an adopted recording is written until its stop relocates it to `path`."""
+        return self._inner.path if self._inner is not None else None
+
     def confirm_start(self) -> None:
         """Wait for the capture to report that it began; a no-op when nothing is pending."""
         confirm, self._confirm = self._confirm, None

@@ -1617,8 +1617,9 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             elif webcam_interval is not None and not any(
                 c.kind == "webcam" for c in dropped_captures
             ):
-                # Started, yet no clip came out of the finalize (ffmpeg wrote nothing, or the file
-                # could not be redacted): disclosed on the result, never a run failure.
+                # Started, yet no clip came out of the finalize and the sink reported no drop
+                # (ffmpeg wrote nothing): disclosed on the result, never a run failure. A clip the
+                # sink dropped carries its own, more specific reason.
                 webcam_skipped.append(
                     SkippedCapture("webcam", "the webcam recording could not be finalized")
                 )

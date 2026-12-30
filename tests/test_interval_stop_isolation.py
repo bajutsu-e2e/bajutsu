@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -132,3 +133,59 @@ def test_a_failing_start_removes_the_earlier_recordings(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="no recorder"):
         sink.start_scenario_intervals("00-s", ["deviceLog", "video"])
     assert not (run / "00-s" / "device.log").exists()
+
+
+def _adopt_with_failing_relocate(
+    run: Path, staging: Path, monkeypatch: pytest.MonkeyPatch
+) -> FileSink:
+    staging.parent.mkdir(parents=True, exist_ok=True)
+    staging.write_text(f"value {_SECRET} end\n", encoding="utf-8")
+
+    def move(*_: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(shutil, "move", move)
+    pre = intervals.Interval(kind="deviceLog", path=staging)
+    sink = FileSink(run, secrets=[_SECRET], prestarted_intervals=[pre])
+    started = sink.start_scenario_intervals("00-s", ["deviceLog"])
+    assert sink.finish_scenario_intervals("00-s", started) == []
+    return sink
+
+
+def test_a_failing_relocate_removes_the_staging_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = tmp_path / "run"
+    staging = run / "_prestart_tmp" / "prestart-u.log"
+
+    sink = _adopt_with_failing_relocate(run, staging, monkeypatch)
+
+    assert not staging.exists()
+    ((_, reason),) = sink.take_dropped_captures()
+    assert reason.endswith("its files were deleted")
+
+
+def test_a_staging_file_outside_the_run_directory_is_left_and_disclosed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    staging = tmp_path / "elsewhere" / "device.log"
+
+    sink = _adopt_with_failing_relocate(tmp_path / "run", staging, monkeypatch)
+
+    assert staging.exists()
+    ((_, reason),) = sink.take_dropped_captures()
+    assert "outside the run directory" in reason
+    assert "deleted" not in reason
+
+
+def test_a_drop_with_no_file_on_disk_claims_no_deletion(tmp_path: Path) -> None:
+    run = tmp_path / "run"
+    sink = _sink(run)
+    interval = intervals.Interval(
+        kind="deviceLog", path=run / "00-s" / "device.log", _proc=_Proc(RuntimeError("boom"))
+    )
+
+    assert sink.finish_scenario_intervals("00-s", [interval]) == []
+
+    ((_, reason),) = sink.take_dropped_captures()
+    assert "deleted" not in reason

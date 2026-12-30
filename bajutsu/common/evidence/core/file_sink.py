@@ -223,7 +223,7 @@ class FileSink:
                 except Exception:  # noqa: BLE001  # every started capture is stopped before the original error re-raises
                     _logger.warning("could not stop %s capture", interval.kind, exc_info=True)
                 # No artifact will name these files, so nothing would mask them later.
-                self._discard(scenario_id, interval.kind, self._capture_files(interval))
+                self._discard(interval.kind, self._capture_files(scenario_id, interval))
             raise
         self._report_missed_starts(started)
         return started
@@ -348,10 +348,10 @@ class FileSink:
                     exc_info=result,
                 )
                 self._drop(
-                    scenario_id,
                     interval.kind,
-                    self._capture_files(interval),
+                    self._capture_files(scenario_id, interval),
                     f"the recording could not be finalized ({type(result).__name__})",
+                    left_outside=self._staged_outside(interval),
                 )
                 continue
             path = result
@@ -380,12 +380,7 @@ class FileSink:
                     interval.kind,
                     ", ".join(unsafe),
                 )
-                self._drop(
-                    scenario_id,
-                    interval.kind,
-                    unsafe,
-                    "the recording could not be masked",
-                )
+                self._drop(interval.kind, unsafe, "the recording could not be masked")
                 continue
             out.append(Artifact(name=name, kind=interval.kind, provider=interval.provider))
         return out
@@ -395,30 +390,53 @@ class FileSink:
         dropped, self._dropped = self._dropped, []
         return dropped
 
-    def _capture_files(self, interval: intervals.Interval) -> list[str]:
-        """The file names a recording may have left in its scenario directory."""
+    def _capture_files(self, scenario_id: str, interval: intervals.Interval) -> list[str]:
+        """The run-relative names of the files a recording may have left behind."""
         names = [interval.path.name]
         if interval.kind == "appTrace":
             names += ["appTrace.raw", "appTrace.json"]
-        return list(dict.fromkeys(names))
+        files = [f"{scenario_id}/{name}" for name in dict.fromkeys(names)]
+        # A failed relocation leaves an adopted recording where it was staged, unmasked.
+        staged = interval.staging_path
+        if staged is not None and not self._staged_outside(interval):
+            files.append(str(staged.resolve().relative_to(self._writer.run_dir.resolve())))
+        return files
 
-    def _drop(self, scenario_id: str, kind: str, names: list[str], reason: str) -> None:
-        """Delete a recording that must not ship and remember to disclose it."""
-        removed = self._discard(scenario_id, kind, names)
-        self._dropped.append(
-            (kind, f"{reason}; {'its files were deleted' if removed else 'DELETION FAILED'}")
+    def _staged_outside(self, interval: intervals.Interval) -> bool:
+        """Whether a staging file remains outside the run directory, where nothing is deleted."""
+        staged = interval.staging_path
+        return (
+            staged is not None
+            and staged.exists()
+            and not staged.resolve().is_relative_to(self._writer.run_dir.resolve())
         )
 
-    def _discard(self, scenario_id: str, kind: str, names: list[str]) -> bool:
-        """Delete `names` from the scenario directory; whether every one is gone."""
-        removed = True
+    def _drop(
+        self, kind: str, names: list[str], reason: str, *, left_outside: bool = False
+    ) -> None:
+        """Delete a recording that must not ship and remember to disclose it."""
+        deleted, failed = self._discard(kind, names)
+        if failed:
+            outcome = "DELETION FAILED"
+        elif left_outside:
+            outcome = "a staging file outside the run directory was left in place"
+        elif deleted:
+            outcome = "its files were deleted"
+        else:
+            outcome = "no file was found to delete"
+        self._dropped.append((kind, f"{reason}; {outcome}"))
+
+    def _discard(self, kind: str, names: list[str]) -> tuple[bool, bool]:
+        """Delete the run-relative `names`; whether any file was removed, and whether any stayed."""
+        deleted = failed = False
         for name in names:
-            # `_capture_files` names bare files, and the unsafe list names them already prefixed.
-            relative = name if name.startswith(f"{scenario_id}/") else f"{scenario_id}/{name}"
-            if not self._writer.discard(relative):
-                _logger.error("could not delete unmasked %s evidence %s", kind, relative)
-                removed = False
-        return removed
+            present = (self._writer.run_dir / name).exists()
+            if not self._writer.discard(name):
+                _logger.error("could not delete unmasked %s evidence %s", kind, name)
+                failed = True
+            elif present:
+                deleted = True
+        return deleted, failed
 
     def _scrub_or_record(self, name: str, *, opaque: bool) -> bool:
         """Close a reserved recording's redaction loop; return whether it is safe to ship."""

@@ -15,3 +15,4 @@ class DroppedCaptureSink(Protocol):
 
     def take_dropped_captures(self) -> list[tuple[str, str]]:
         """The `(kind, reason)` pairs dropped since the last call."""
+        ...
