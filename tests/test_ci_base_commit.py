@@ -29,13 +29,14 @@ def _merge_checkout(repo: Path) -> str:
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "main")
     _git(repo, "commit", "-q", "--allow-empty", "-m", "base recorded in the event")
-    _git(repo, "checkout", "-q", "-b", "head")
+    # Not "head": a case-insensitive filesystem reads that branch ref as `HEAD`.
+    _git(repo, "checkout", "-q", "-b", "topic")
     _git(repo, "commit", "-q", "--allow-empty", "-m", "the pull request")
     _git(repo, "checkout", "-q", "main")
     _git(repo, "commit", "-q", "--allow-empty", "-m", "main moves on")
     tip = _git(repo, "rev-parse", "HEAD")
     _git(repo, "checkout", "-q", "--detach")
-    _git(repo, "merge", "-q", "--no-ff", "--no-edit", "head")
+    _git(repo, "merge", "-q", "--no-ff", "--no-edit", "topic")
     return tip
 
 
@@ -69,7 +70,7 @@ def test_the_base_is_the_first_parent_on_a_pull_request(
 def test_a_checkout_that_is_not_a_merge_fails_on_a_pull_request(tmp_path: Path, name: str) -> None:
     repo = tmp_path / "repo"
     _merge_checkout(repo)
-    _git(repo, "checkout", "-q", "head")
+    _git(repo, "checkout", "-q", "topic")
 
     done = subprocess.run(
         ["bash", "-e", "-c", _step(name)["run"]],
