@@ -122,8 +122,8 @@ The worker checks the job's tokens against its own routes again at claim time. I
 
 - A lease binds a job to one worker. That worker alone may send a Heartbeat, a log, or a result for it ([`_lease_owner`](../../bajutsu/serve/operations/worker.py)).
 - Each Heartbeat renews the lease and the worker's liveness ([`worker_heartbeat`](../../bajutsu/serve/operations/worker.py)). The worker sends one per `--heartbeat-interval` ([`worker.py`](../../bajutsu/serve/cli/worker.py)).
-- On a 409 reply the server has reclaimed the lease. The worker abandons the run and posts nothing ([`_finish_job`](../../bajutsu/serve/cli/worker.py)).
-- A Heartbeat reply can carry `cancel: true`. The worker then stops the run and posts a cancelled result ([cancel semantics](../guides/web-ui.md#cancel-semantics)).
+- On a 409 reply the server has reclaimed the lease. The worker cancels the run and posts nothing ([`_finish_job`](../../bajutsu/serve/cli/worker.py)).
+- A Heartbeat or log reply can carry `cancel: true`. The worker then stops the run and posts a cancelled result ([cancel semantics](../guides/web-ui.md#cancel-semantics)).
 - The timeout, attempt cap, and decline window are in [leases](../guides/self-hosting/workers.md#leases).
 
 ## When a worker stops

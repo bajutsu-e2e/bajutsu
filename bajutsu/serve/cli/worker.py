@@ -108,6 +108,8 @@ DEFAULT_HEARTBEAT_INTERVAL = 30.0
 # that the browser's console reads as live, long enough that a chatty run sends a batch, not a
 # request per line.
 DEFAULT_LOG_FLUSH_INTERVAL = 1.0
+# How long a run that prints nothing goes before an empty log post asks whether it was cancelled.
+_LOG_IDLE_POLL = 3.0
 
 # Per-request timeout for one log batch, so a stalled control plane delays the live console and
 # never the job; the final flush before the result post waits at most this long per batch.
@@ -886,9 +888,10 @@ def _serve_leases(
             worker_id=wid,
             baseline_urls=body.get("baseline_urls"),
         )
-        streamer = _LogStreamer(functools.partial(_post_log, url, wid, job_id, auth_token))
+        relay, lost = _CancelRelay(), threading.Event()
+        post = functools.partial(_post_log, url, wid, job_id, auth_token, relay=relay, lost=lost)
+        streamer = _LogStreamer(post)
         bus = _TeeLogBus(streamer.add)
-        relay = _CancelRelay()
         current.attach(relay)
         try:
             result, abandoned, job_work = _run_with_heartbeat(
@@ -912,6 +915,7 @@ def _serve_leases(
                 streamer=streamer,
                 secret_env=_lease_secret_env(body),
                 cancel=relay,
+                lost=lost,
                 environment=environment,
             )
         finally:
@@ -1139,7 +1143,9 @@ def _run_slot(
             worker_id=wid,
             baseline_urls=body.get("baseline_urls"),
         )
-        streamer = _LogStreamer(functools.partial(_post_log, url, wid, job_id, auth_token))
+        relay = _CancelRelay()
+        post = functools.partial(_post_log, url, wid, job_id, auth_token, relay=relay, lost=lost)
+        streamer = _LogStreamer(post)
         shutdown.attach(lost)
         try:
             result, abandoned, job_work = _run_with_heartbeat(
@@ -1159,6 +1165,7 @@ def _run_slot(
                 worker_config=worker_file,
                 streamer=streamer,
                 secret_env=_lease_secret_env(body),
+                cancel=relay,
                 environment=environment,
                 lost=lost,
                 claim_check=functools.partial(
@@ -1871,8 +1878,15 @@ class _LogStreamer:
             _logger.warning("the live log dropped %d lines it could not post in time", self.dropped)
 
     def _run(self, interval: float) -> None:
+        quiet = 0.0
         while not self._stop.wait(interval):
+            with self._lock:
+                waiting = bool(self._pending)
             self.flush()
+            quiet = 0.0 if waiting else quiet + interval
+            if quiet >= _LOG_IDLE_POLL and not (self._lost.is_set() or self._disabled.is_set()):
+                quiet = 0.0
+                self._send([], None)
 
 
 def _post_end(batch: list[str], start: int) -> int:
@@ -1970,10 +1984,15 @@ def _post_log(
     lines: list[str],
     *,
     timeout: float = _LOG_POST_TIMEOUT,
+    relay: _CancelRelay | None = None,
+    lost: threading.Event | None = None,
 ) -> int | None:
-    """Post one batch of log lines; the HTTP status, or None when the post failed (logged)."""
+    """Post one batch of log lines; the HTTP status, or None when the post failed (logged).
+
+    A reply carrying ``cancel`` cancels the run through *relay*, and a 409 sets *lost* first.
+    """
     try:
-        code, _body = _post_json(
+        code, body = _post_json(
             f"{url}/api/worker/log",
             {"worker_id": wid, "job_id": job_id, "lines": lines},
             token=auth_token,
@@ -1984,7 +2003,20 @@ def _post_log(
         return None
     if code not in (200, 409):
         _logger.warning("log post for job %s answered HTTP %s; dropping it", job_id, code)
+    if code == 409:
+        _abandon_run(relay, lost)
+    elif relay is not None and isinstance(body, dict) and body.get("cancel") is True:
+        relay.request()
     return code
+
+
+def _abandon_run(relay: _CancelRelay | None, lost: threading.Event | None) -> None:
+    """Stop a run whose lease another worker may now hold; its result is dropped."""
+    # *lost* first: a cloud-batch poll seeing both leaves the remote run to the new holder.
+    if lost is not None:
+        lost.set()
+    if relay is not None:
+        relay.request()
 
 
 def _run_with_heartbeat(
@@ -2159,7 +2191,7 @@ def _run_with_heartbeat(
     try:
         abandoned = _beat_and_stream(
             runner,
-            beat=lambda: _heartbeat(url, wid, job_id, auth_token, heartbeat_interval, cancel),
+            beat=lambda: _heartbeat(url, wid, job_id, auth_token, heartbeat_interval, cancel, lost),
             interval=heartbeat_interval,
             lost=lost,
             streamer=streamer,
@@ -2279,9 +2311,15 @@ def _heartbeat(
     auth_token: str | None,
     interval: float,
     cancel: _CancelRelay,
+    lost: threading.Event,
 ) -> int | None:
-    """Renew the lease once and relay a cancel it carries; the HTTP status, or None on a transport
-    failure (logged), which the loop rides out until the next beat."""
+    """Renew the lease once; the HTTP status, or None on a transport failure (logged), which the
+    loop rides out until the next beat.
+
+    A reply carrying ``cancel`` stops the run through *cancel*, which still reports a cancelled
+    result. A 409 sets *lost* as well: the lease is another worker's now, so the run stops and its
+    result is dropped rather than posted.
+    """
     try:
         code, beat = _post_json(
             f"{url}/api/worker/heartbeat",
@@ -2299,6 +2337,8 @@ def _heartbeat(
         # The loop keeps heart-beating afterwards: the row stays leased while a `run` winds down
         # gracefully, and only this worker's cancelled result finishes it (BE-0449).
         cancel.request()
+    elif code == 409:
+        _abandon_run(cancel, lost)
     return code
 
 
