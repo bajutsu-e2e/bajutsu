@@ -317,6 +317,11 @@ jobs:
       - name: scoped request headers (Playwright)
         run: uv run --no-sync pytest tests/test_web_headers_web.py -m web -n0
 
+      # Whether the Replay screen drops an earlier run's report when a new run starts lives in the
+      # page's own script; same `-m web -n0` reasoning as above.
+      - name: Replay report reset (Playwright)
+        run: uv run --no-sync pytest tests/serve/test_replay_report_reset_web.py -m web -n0
+
   # Web network smoke (BE-0282): the one job that drives the real network path — page.route
   # interception, requestfinished capture, the `mocked` provenance flag, and redaction of
   # really-captured evidence — which the demo `smoke` above opts out of with --no-network. It runs
