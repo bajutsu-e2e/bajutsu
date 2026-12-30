@@ -8,7 +8,6 @@ must reach the same verdict.
 
 from __future__ import annotations
 
-import contextvars
 import json
 import logging
 import urllib.error
@@ -672,11 +671,7 @@ def test_a_line_break_in_the_path_is_escaped_in_the_use_log(
     state = _state(tmp_path)
     _key_id, key = _issue(state)
     with caplog.at_level(logging.INFO):
-        # A copied context, as a server gives each request: `admit` binds the actor, which would
-        # otherwise stay bound on this worker for every later test.
-        contextvars.copy_context().run(
-            api_keys.admit, state, f"Bearer {key}", "GET", "/api/runs\r\nforged"
-        )
+        api_keys.admit(state, f"Bearer {key}", "GET", "/api/runs\r\nforged")
     use = next(r for r in caplog.records if getattr(r, "event", "") == "apikey.use")
     assert use.getMessage().endswith("used for GET /api/runs\\r\\nforged")
 
