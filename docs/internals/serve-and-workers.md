@@ -126,11 +126,11 @@ The worker checks the job's tokens against its own routes again at claim time. I
 
 ## When a worker stops
 
-A stopped worker sends no more Heartbeats. The server needs no reaper. Each lease poll first calls [`reclaim_expired_leases`](../../bajutsu/serve/server/db/repository.py) ([`lease_jobs`](../../bajutsu/serve/server/db/sql_repository.py)).
+A stopped worker sends no more Heartbeats. The server calls [`reclaim_expired_leases`](../../bajutsu/serve/server/db/repository.py) every half lease timeout ([`lease_reaper.py`](../../bajutsu/serve/lease_reaper.py)). Each lease poll calls it too ([`lease_jobs`](../../bajutsu/serve/server/db/sql_repository.py)).
 
 1. A lease with no Heartbeat for the timeout returns to `queued`, and another worker can take it.
 2. A job past the attempt cap becomes `failed`, so a job that keeps stopping its worker cannot loop.
-3. A job that a cancel already reached becomes `cancelled` and does not run again.
+3. A job that a cancel already reached becomes `cancelled` and does not run again. A cancel of a lapsed lease ends the job at once.
 4. The old worker's late result gets a 409 and cannot overwrite the new run ([`worker_result`](../../bajutsu/serve/operations/worker.py)).
 5. The server drops a silent worker from the routing pool. A queued job that no live worker can serve then shows the no-worker notice.
 
@@ -150,6 +150,7 @@ A transient bundle fetch error leaves the lease to lapse, so the retry runs the 
 - [`bajutsu/serve/server/one_shot.py`](../../bajutsu/serve/server/one_shot.py)
 - [`bajutsu/serve/capabilities.py`](../../bajutsu/serve/capabilities.py)
 - [`bajutsu/serve/jobs.py`](../../bajutsu/serve/jobs.py)
+- [`bajutsu/serve/lease_reaper.py`](../../bajutsu/serve/lease_reaper.py)
 - [`bajutsu/run/internal.py`](../../bajutsu/run/internal.py)
 - [`scripts/serve.sh`](../../scripts/serve.sh)
 - [Serve](serve.md)

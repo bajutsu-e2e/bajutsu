@@ -346,6 +346,8 @@ class ServeState:
             logbus=self.logbus,
             finished_ids=self._finished_job_ids,
             leased_groups=self._leased_group_counts,
+            live_capabilities=self._live_worker_capabilities,
+            queued_ids=self._queued_job_ids,
             draw_ids=self._draw_job_ids,
         )
 
@@ -720,6 +722,15 @@ class ServeState:
         None leased without a repository, which never queues a group."""
         repository = self.repository
         return {} if repository is None else repository.leased_group_counts()
+
+    def _live_worker_capabilities(self) -> list[list[str]] | None:
+        """The registry's view of the worker pool; None without a queue, where no job waits on it."""
+        repository = self.repository
+        return None if repository is None else repository.live_worker_capabilities()
+
+    def _queued_job_ids(self, job_ids: list[str]) -> set[str]:
+        repository = self.repository
+        return set() if repository is None else repository.queued_job_ids(job_ids)
 
     def _draw_job_ids(self, count: int) -> int | None:
         """The registry's id draw, read at call time as `repository` can be wired after init."""

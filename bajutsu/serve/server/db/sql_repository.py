@@ -1907,6 +1907,29 @@ class SqlRepository:
     def lease_timeout_seconds(self) -> float:
         return self._lease_timeout.total_seconds()
 
+    @property
+    def lease_timeout(self) -> timedelta:
+        return self._lease_timeout
+
+    @property
+    def lease_max_attempts(self) -> int:
+        return self._max_attempts
+
+    def queued_job_ids(self, job_ids: Iterable[str]) -> set[str]:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobRecord
+
+        with Session(self._engine) as session:
+            return set(
+                session.scalars(
+                    select(JobRecord.id).where(
+                        JobRecord.id.in_(list(job_ids)), JobRecord.status == "queued"
+                    )
+                )
+            )
+
     def list_live_workers(self) -> list[LiveWorker]:
         from sqlalchemy import select
         from sqlalchemy.orm import Session
@@ -2460,6 +2483,28 @@ class SqlRepository:
                     )
                 )
                 if _rowcount(queued) == 1:
+                    if locked is not None:
+                        _note_group_completion(session, locked[0])
+                    session.commit()
+                    return "cancelled", True
+                # A lapsed lease has no worker left to hear the flag, so it ends here.
+                lapsed = session.execute(
+                    update(JobRecord)
+                    .where(
+                        JobRecord.id == job_id,
+                        JobRecord.status == "leased",
+                        JobRecord.leased_at < datetime.now(UTC) - self._lease_timeout,
+                    )
+                    .values(
+                        status="cancelled",
+                        result=cancelled_job_result(job_id),
+                        cancel_requested=True,
+                        cancel_reason=func.coalesce(JobRecord.cancel_reason, _USER_CANCEL),
+                        handoff_pending=False,
+                        handoff_response=None,
+                    )
+                )
+                if _rowcount(lapsed) == 1:
                     if locked is not None:
                         _note_group_completion(session, locked[0])
                     session.commit()

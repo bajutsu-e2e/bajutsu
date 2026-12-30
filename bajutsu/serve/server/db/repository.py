@@ -510,6 +510,17 @@ class Repository(Protocol):
     def lease_timeout_seconds(self) -> float:
         """How long after its last poll a worker still counts as live."""
 
+    @property
+    def lease_timeout(self) -> timedelta:
+        """`lease_timeout_seconds` as the value `reclaim_expired_leases` takes."""
+
+    @property
+    def lease_max_attempts(self) -> int:
+        """How many lapsed leases fail a job."""
+
+    def queued_job_ids(self, job_ids: Iterable[str]) -> set[str]:
+        """Which of *job_ids* have a row still waiting for a worker."""
+
     def list_live_workers(self) -> list[LiveWorker]:
         """Every live worker with the ids of the jobs it holds, in no order (BE-0558).
 
