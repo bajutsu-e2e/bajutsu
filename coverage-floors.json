@@ -254,6 +254,7 @@
     "bajutsu/common/drivers/xcuitest_live/web_driver_client.py": 87.87,
     "bajutsu/common/drivers/xcuitest_live/xcuitest_live_driver.py": 94.65,
     "bajutsu/common/drivers/zorder/z_order_responder.py": 100.0,
+    "bajutsu/common/evidence/body_redaction.py": 97.0,
     "bajutsu/common/evidence/core/__init__.py": 100.0,
     "bajutsu/common/evidence/core/_functions.py": 100.0,
     "bajutsu/common/evidence/core/artifact.py": 100.0,

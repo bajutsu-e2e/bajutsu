@@ -17,6 +17,12 @@ from typing import Any
 
 _TOKEN = re.compile(r"\$\{([^}]+)\}")
 
+# The namespaces bound only at run time, and every namespace some layer substitutes. Any other
+# `${...}` text is the author's literal.
+RUNTIME_NAMESPACES = ("vars.", "secrets.", "hooks.")
+EXPANSION_NAMESPACES = ("params.", "row.")
+SUBSTITUTED_NAMESPACES = (*EXPANSION_NAMESPACES, *RUNTIME_NAMESPACES)
+
 
 def is_reference(s: str) -> bool:
     """Whether `s` is exactly one `${...}` token — a pure reference, not a literal or a splice.

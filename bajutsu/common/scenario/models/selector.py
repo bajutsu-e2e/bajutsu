@@ -8,7 +8,7 @@ from typing import Any, Self, cast
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bajutsu.common.drivers import base
-from bajutsu.common.scenario.models._base import _Model
+from bajutsu.common.scenario.models._base import _Model, check_regex
 
 # An element name: letters, digits, and hyphens, starting with a letter, so a custom element
 # (`my-widget`) and an SVG element (`svg`) pass while a namespace prefix or a selector fragment does
@@ -96,6 +96,8 @@ class Selector(_Model):
         # authored (BE-0221). See `base.validate_id_candidates` for why the order is enforced.
         base.validate_id_candidates("id", self.id)
         base.validate_id_candidates("idMatches", self.id_matches)
+        if self.label_matches is not None:
+            check_regex(self.label_matches, "labelMatches")
         if self.tag is not None and not _TAG_NAME.fullmatch(self.tag):
             raise ValueError(
                 f"`tag` must be an HTML element name (letters, digits, hyphens; starts with a"

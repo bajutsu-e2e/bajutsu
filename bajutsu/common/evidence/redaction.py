@@ -21,6 +21,14 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from bajutsu.common.drivers import base
+from bajutsu.common.evidence.body_redaction import (
+    is_form,
+    mask_form,
+    mask_url,
+    mask_urls_in,
+    mask_xml,
+    parse_json,
+)
 from bajutsu.common.evidence.patterns import (
     PatternCounter,
     PatternMasker,
@@ -43,17 +51,22 @@ _FILE_REF = re.compile(r"\[file:(\d+)\]")
 _BOUNDARY = re.compile(r"boundary=([^;\s]+)")
 
 
+def _content_type(headers: Any) -> str:
+    """The `Content-Type` in a recorded header dict, or an empty string."""
+    if isinstance(headers, dict):
+        for name, value in headers.items():
+            if str(name).lower() == "content-type" and isinstance(value, str):
+                return value
+    return ""
+
+
 def _multipart_boundary(headers: Any) -> str | None:
     """The boundary of a recorded `multipart/form-data` request, or None for any other body."""
-    if not isinstance(headers, dict):
+    value = _content_type(headers)
+    if not value.lower().startswith("multipart/form-data"):
         return None
-    for name, value in headers.items():
-        if str(name).lower() == "content-type" and isinstance(value, str):
-            if not value.lower().startswith("multipart/form-data"):
-                return None
-            m = _BOUNDARY.search(value)
-            return m.group(1) if m else None
-    return None
+    m = _BOUNDARY.search(value)
+    return m.group(1) if m else None
 
 
 def _encoded_variants(value: str) -> set[str]:
@@ -65,15 +78,35 @@ def _encoded_variants(value: str) -> set[str]:
     search for that), unlike decoding every string in evidence. The literal itself is not
     returned here; the caller already masks it.
     """
-    variants = {
+    percent = {
         urllib.parse.quote(value),  # default safe='/' — leaves path separators
         urllib.parse.quote(value, safe=""),  # encode everything, including '/'
         urllib.parse.quote_plus(value),  # form encoding — space becomes '+'
+    }
+    variants = {
+        *percent,
+        # RFC 3986 lets an encoder write the hex digits in either case.
+        *(_PERCENT_TRIPLET.sub(lambda m: m.group(0).lower(), p) for p in percent),
+        *_base64_forms(value),
         html.escape(value),  # HTML attribute / text: & < > " '
         json.dumps(value)[1:-1],  # JSON string body, minus the surrounding quotes
         json.dumps(value, ensure_ascii=False)[1:-1],  # the same from a writer that keeps non-ASCII
     }
     return {v for v in variants if v != value}
+
+
+_PERCENT_TRIPLET = re.compile(r"%[0-9A-F]{2}")
+# Below this length a value's base64 is a few characters that ordinary text holds by chance.
+_BASE64_MIN_LENGTH = 6
+
+
+def _base64_forms(value: str) -> set[str]:
+    """The standard and URL-safe base64 of *value*, padded and not."""
+    raw = value.encode("utf-8", "replace")
+    if len(raw) < _BASE64_MIN_LENGTH:
+        return set()
+    forms = {base64.b64encode(raw).decode(), base64.urlsafe_b64encode(raw).decode()}
+    return forms | {f.rstrip("=") for f in forms}
 
 
 # `Authorization: Basic <base64(user:pass)>` — the token is standard-base64 (no urlsafe).
@@ -609,9 +642,9 @@ class Redactor:
 
         A header value is masked whole when its name is a sensitive header — the built-in
         default set plus any the scenario named (BE-0130), so header masking runs even when
-        the redactor is otherwise inactive — else scrubbed as free text, and the url / bodies
-        are scrubbed as free text so query params and body fields (token / password) are
-        caught — which a whole-JSON text pass misses, since bodies are escaped strings.
+        the redactor is otherwise inactive. Any other header value, and the url, have their query
+        masked by name, then are scrubbed as free text. A body is read by its format
+        (`_redact_body`) so a named key's whole value goes, with the text patterns as the fallback.
         """
         # Default sensitive headers mask regardless of `active`, so this is only a no-op
         # when the built-in set has been fully unmasked and nothing else is configured.
@@ -624,7 +657,8 @@ class Redactor:
                 out[key] = {
                     k: PLACEHOLDER
                     if str(k).lower() in self._header_names
-                    else self.redact_text(str(v))
+                    # A `Location` or `Referer` carries a query of its own.
+                    else self.redact_text(mask_url(str(v), self._key_names, PLACEHOLDER))
                     for k, v in headers.items()
                 }
         masked_files: set[int] = set()
@@ -634,17 +668,63 @@ class Redactor:
             out["requestBody"], masked_files = self._mask_multipart_parts(
                 out["requestBody"], boundary
             )
+        if isinstance(url := out.get("url"), str):
+            out["url"] = self.redact_text(mask_url(url, self._key_names, PLACEHOLDER))
         # `error` too: an `http` step's failure text can quote the url it sent (BE-0524).
-        for key in ("url", "requestBody", "responseBody", "error"):
-            value = out.get(key)
-            if isinstance(value, str):
-                out[key] = self.redact_text(value)
+        if isinstance(error := out.get("error"), str):
+            out["error"] = self.redact_text(mask_urls_in(error, self._key_names, PLACEHOLDER))
+        for key in ("request", "response"):
+            body = out.get(f"{key}Body")
+            if isinstance(body, str):
+                content_type = _content_type(exchange.get(f"{key}Headers")).lower()
+                out[f"{key}Body"] = self._redact_body(body, content_type)
         files = out.get("requestFiles")
         if isinstance(files, list):
             out["requestFiles"] = [
                 self._redact_request_file(f, i in masked_files) for i, f in enumerate(files)
             ]
         return out
+
+    def _redact_body(self, body: str, content_type: str) -> str:
+        """Mask one body by its format, then as free text.
+
+        A JSON body with a named key is rebuilt from its structure, so the key's whole value goes
+        whatever its type, and the text patterns run on each string rather than across the document.
+        """
+        if not self._key_names or content_type.startswith("multipart/"):
+            return self.redact_text(body)
+        data, named = parse_json(body, self._key_names)
+        if named:
+            tree = self._redact_derived_names(self.redact_structure(data))
+            masked = json.dumps(tree, ensure_ascii=False, separators=(",", ":"))
+            return self.redact_values(masked)
+        if data is None:
+            if "xml" in content_type or body.lstrip().startswith("<"):
+                body = mask_xml(body, self._key_names, PLACEHOLDER)
+            elif is_form(body, content_type):
+                body = mask_form(body, self._key_names, PLACEHOLDER)
+        return self.redact_text(body)
+
+    def _redact_derived_names(self, data: Any) -> Any:
+        """`redact_derived` over what `redact_structure` leaves alone: key names and numbers.
+
+        Applied per node so the body still parses, with a matching number becoming a string.
+        """
+        if isinstance(data, dict):
+            masked: dict[str, Any] = {}
+            for key, value in data.items():
+                # Keys differing only in a derived value mask to one name; keep every entry.
+                name = self.redact_derived(key)
+                while name in masked:
+                    name += "_"
+                masked[name] = self._redact_derived_names(value)
+            return masked
+        if isinstance(data, list):
+            return [self._redact_derived_names(v) for v in data]
+        if isinstance(data, int | float) and not isinstance(data, bool):
+            text = json.dumps(data)
+            return data if self.redact_derived(text) == text else PLACEHOLDER
+        return data
 
     def _mask_multipart_parts(self, body: str, boundary: str) -> tuple[str, set[int]]:
         """Blank each part of a recorded `multipart` body whose name is a `redact.fields` key (BE-0535).

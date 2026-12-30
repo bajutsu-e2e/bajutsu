@@ -36,11 +36,13 @@ from bajutsu.common.orchestrator.evidence_rules import (
 )
 from bajutsu.common.orchestrator.step_exchanges import current_recorder
 from bajutsu.common.orchestrator.substitution import (
+    SubstitutedValueError,
     UnresolvedToken,
     _interp_step,
     _require_bound_step,
     _resolve_system_alert,
     _unbound_problem,
+    validate_substituted,
 )
 from bajutsu.common.orchestrator.types import (
     AlertEvent,
@@ -948,7 +950,7 @@ class _StepRunner:
                 within = step.web.within.model_dump(by_alias=True)
                 _require_bound_block(within, self.state.bindings, "web")
                 sel = interp.interpolate(within, self.state.bindings)
-                host_sel = Selector.model_validate(sel).as_selector()
+                host_sel = validate_substituted(Selector, sel).as_selector()
                 # Kept, not discarded: its frame is how a source with no native id (Android's
                 # CDP) tells which WebView the block means (BE-0482).
                 host_el = base.resolve_unique(active_driver.query(), host_sel)
@@ -973,7 +975,7 @@ class _StepRunner:
                         self.state.prev_after = None
                     ok = failure is None
                     reason = failure or ""
-        except base.SelectorError as e:
+        except (base.SelectorError, SubstitutedValueError) as e:
             ok, reason = False, str(e)
         except WebViewTransportError as e:
             # Caught here, because no layer below does: the inner handlers catch selector and
@@ -1167,10 +1169,12 @@ class _StepRunner:
         resolving = self._resolving_reads(active_driver)
         interrupts = self._interrupts()
         # Decided ahead of the baseline: a refused step reads its tree now, so it shoots now too.
-        unrunnable: UnresolvedToken | None = None
+        unrunnable: UnresolvedToken | SubstitutedValueError | None = None
+        substituted = step
         try:
             _require_bound_step(step, self.state.bindings)
-        except UnresolvedToken as exc:
+            substituted = _interp_step(step, self.state.bindings)
+        except (UnresolvedToken, SubstitutedValueError) as exc:
             unrunnable = exc
         before_shot = self._before_capture(
             step_id, kind, resolving, outcome, unrunnable=unrunnable is not None
@@ -1179,7 +1183,7 @@ class _StepRunner:
         # Before anything else can act, such as an interrupt's recovery.
         if proof is None:
             before_shot.ensure()
-        # Interpolate ${...} tokens, then turn a `handleSystemAlert` naming a prompt and a
+        # With ${...} tokens interpolated above, turn a `handleSystemAlert` naming a prompt and a
         # choice into the concrete button label this run's locale renders (BE-0320). Resolving
         # here rather than per action kind means nested steps — `if` / `forEach` branches and an
         # interrupt's recovery — all arrive already resolved, since they come back through here.
@@ -1189,10 +1193,8 @@ class _StepRunner:
         try:
             if unrunnable is not None:
                 raise unrunnable
-            interp_step = _resolve_system_alert(
-                _interp_step(step, self.state.bindings), self.cfg.locale
-            )
-        except (UncoveredSystemAlertLocale, UnresolvedToken) as exc:
+            interp_step = _resolve_system_alert(substituted, self.cfg.locale)
+        except (UncoveredSystemAlertLocale, UnresolvedToken, SubstitutedValueError) as exc:
             before_shot.ensure()
             outcome.ok, outcome.reason = False, str(exc)
             outcome.duration_s = self.cfg.clock.now() - start
@@ -1212,8 +1214,9 @@ class _StepRunner:
             # assumption that the post-step call always overwrites it). `elements.before`, matching
             # the baseline's own `screenshot.before`, so a viewer pairs the two rather than treating
             # this as a mismatched `web`-block pair. The tree is queried fresh, never a carried-over
-            # `prev_after`, and `_before_capture` shoots fresh for both failures that land here: a
-            # locale one (only a `handleSystemAlert` step resolves a label) and an unbound token.
+            # `prev_after`, and `_before_capture` shoots fresh for every failure that lands here: a
+            # locale one (only a `handleSystemAlert` step resolves a label), an unbound token, and
+            # an invalid substituted value.
             # Either way a viewer pairs a screenshot and a tree of the same screen. A sink that reads
             # nothing must still pay nothing, so this whole write is skipped under a `NullSink`.
             # Unlike the pre-step seed above, nothing downstream re-reads for this path — the

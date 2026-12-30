@@ -24,6 +24,7 @@ from bajutsu.common.drivers import base, tracing
 from bajutsu.common.drivers.actuation import Actuation
 from bajutsu.common.drivers.webview import DomSource
 from bajutsu.common.evidence import Artifact, EvidenceSink, NullSink, intervals
+from bajutsu.common.evidence.core import DroppedCaptureSink
 from bajutsu.common.evidence.network import (
     Collector,
     InAppCapability,
@@ -49,10 +50,12 @@ from bajutsu.common.orchestrator.evidence_rules import (
     requested_intervals,
 )
 from bajutsu.common.orchestrator.substitution import (
+    SubstitutedValueError,
     _interp_asserts,
     _unbound_assert_names,
     _unbound_asserts,
     _unbound_problem,
+    validate_substituted,
 )
 from bajutsu.common.orchestrator.types import (
     DEFAULT_ALERT_POLL_INTERVAL,
@@ -883,6 +886,13 @@ def _without_webcam(kinds: list[str]) -> list[str]:
     return [k for k in kinds if k.partition(".")[0] != "webcam"]
 
 
+def _dropped_captures(sink: EvidenceSink) -> list[SkippedCapture]:
+    """The recordings `sink` discarded while finalizing, as result disclosures."""
+    if not isinstance(sink, DroppedCaptureSink):
+        return []
+    return [SkippedCapture(kind, reason) for kind, reason in sink.take_dropped_captures()]
+
+
 def _resolve_video_start_offset(
     video_interval: intervals.Interval | None, scenario_start: float
 ) -> float:
@@ -1554,6 +1564,8 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 # letting it proceed on an app state bajutsu never established (BE-0365). It lands as an
                 # ordinary failure, so the verdict stays machine-checkable and the cause is in the report.
                 failure = f"control channel: {exc}"
+            except SubstitutedValueError as exc:
+                failure = f"expect: {exc}"
             except base.UnsupportedAction as exc:
                 # A construct the backend refuses outside a step body (an `expect` entry, an `if`
                 # condition, an interrupt check before an act) — normally refused by the preflight
@@ -1597,6 +1609,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             # place its origin, which is a measurement rather than the start-confirmation proxy a
             # scenario-start resolution would have to settle for (the correction BE-0346 introduced).
             video_start_offset = _resolve_video_start_offset(video_interval, scenario_start)
+            dropped_captures = _dropped_captures(sink)
             if webcam_interval is not None and any(a.kind == "webcam" for a in artifacts):
                 # Its own origin, not the screen recording's: the two start at different moments.
                 webcam_anchor_s = scenario_wall_start + _resolve_video_start_offset(
@@ -1605,9 +1618,12 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 webcam_anchor_approximate = (
                     webcam_interval.measured_start is None and webcam_interval.true_start is None
                 )
-            elif webcam_interval is not None:
-                # Started, yet no clip came out of the finalize (ffmpeg wrote nothing, or the file
-                # could not be redacted): disclosed on the result, never a run failure.
+            elif webcam_interval is not None and not any(
+                c.kind == "webcam" for c in dropped_captures
+            ):
+                # Started, yet no clip came out of the finalize and the sink reported no drop
+                # (ffmpeg wrote nothing): disclosed on the result, never a run failure. A clip the
+                # sink dropped carries its own, more specific reason.
                 webcam_skipped.append(
                     SkippedCapture("webcam", "the webcam recording could not be finalized")
                 )
@@ -1621,6 +1637,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                     f"{sid}/{name}", extra_recordings[name]
                 )
                 artifacts += [replace(a, target=name) for a in extra_artifacts]
+                dropped_captures += _dropped_captures(rt.sink)
                 if any(a.kind == "video" for a in extra_artifacts):
                     target_video_anchors[name] = scenario_wall_start + _resolve_video_start_offset(
                         extra_video_intervals[name], scenario_start
@@ -1653,7 +1670,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         target_video_anchors=target_video_anchors,
         webcam_anchor_s=webcam_anchor_s,
         webcam_anchor_approximate=webcam_anchor_approximate,
-        skipped_captures=webcam_skipped,
+        skipped_captures=webcam_skipped + dropped_captures,
         device_notes=(
             [STALLED_WEBCAM_NOTE]
             if failure is not None
@@ -1908,7 +1925,10 @@ def _condition_holds(
     """
     if problem := _unbound_asserts([condition], bindings):
         return None, f"{label}: {problem}"
-    interp_condition = _interp_asserts([condition], bindings)[0]
+    try:
+        interp_condition = _interp_asserts([condition], bindings)[0]
+    except SubstitutedValueError as e:
+        return None, f"{label}: {e}"
     # Every read belongs inside, not `raise_on_invalid_css` alone. `query()` raises `AppNotInFront`
     # on a device-group member whose app is behind another, and the attribute and `css` reads
     # `_with_attributes` makes stay in so a `SelectorError` from either fails the step the same
@@ -1995,7 +2015,10 @@ def _run_for_each(
     if problem := _unbound_problem(authored_sel, bindings):
         return False, f"forEach: {problem}"
     sel_dict = interp.interpolate(authored_sel, bindings)
-    sel = ElementSelector.model_validate(sel_dict).as_selector()
+    try:
+        sel = validate_substituted(ElementSelector, sel_dict).as_selector()
+    except SubstitutedValueError as e:
+        return False, f"forEach: {e}"
     # Resolved once, before the first iteration (BE-0542): a `css` match comes from the page, and a
     # body that re-renders must not change which elements the loop visits.
     # A failed read fails the step, as in `_condition_holds`: `css_matches` raises on a string the

@@ -69,6 +69,7 @@ def _run(
     guarded: bool = True,
     interrupts: list[Interrupt] | None = None,
     reuse: bool = True,
+    bindings: dict[str, str] | None = None,
 ) -> RunResult:
     return run_scenario(
         driver,
@@ -78,6 +79,7 @@ def _run(
         alert_guard=AlertGuardConfig(rules=[guard_rule()]) if guarded else None,
         interrupts=interrupts,
         reuse_before_screenshot=reuse,
+        bindings=bindings,
     )
 
 
@@ -377,14 +379,21 @@ def test_the_driver_trace_carries_the_source() -> None:
     assert trace.steps[0]["before_screenshot"] == "reused"
 
 
-def test_a_step_refused_before_acting_never_reuses_the_previous_shot(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("sel", "bindings"),
+    [({"id": "${vars.typo}"}, None), ({"labelMatches": "${vars.x}"}, {"vars.x": "("})],
+    ids=["unbound-token", "invalid-substituted-value"],
+)
+def test_a_step_refused_before_acting_never_reuses_the_previous_shot(
+    tmp_path: Path, sel: dict[str, str], bindings: dict[str, str] | None
+) -> None:
     # Its `elements.before` is read now, so a copied `before.png` would pair an older screen with it.
     scenario = {
         "name": "x",
-        "steps": [{"tap": {"id": "a"}}, {"tap": {"id": "${vars.typo}"}}],
+        "steps": [{"tap": {"id": "a"}}, {"tap": sel}],
     }
 
-    result = _run(tmp_path, _Shooting(_screen()), scenario, guarded=False)
+    result = _run(tmp_path, _Shooting(_screen()), scenario, guarded=False, bindings=bindings)
 
     assert not result.ok
     assert _second(result) == BeforeScreenshot(

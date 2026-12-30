@@ -7,7 +7,11 @@ from dataclasses import dataclass, field
 from bajutsu.common import assertions
 from bajutsu.common.assertions import EvalContext, VarScope
 from bajutsu.common.drivers import base
-from bajutsu.common.orchestrator.substitution import _interp_asserts, _unbound_asserts
+from bajutsu.common.orchestrator.substitution import (
+    SubstitutedValueError,
+    _interp_asserts,
+    _unbound_asserts,
+)
 from bajutsu.common.orchestrator.types import NetworkSource
 from bajutsu.common.scenario import Assertion, Interrupt
 
@@ -67,9 +71,18 @@ class _InterruptGuard:
             for i, e in enumerate(self.interrupts)
             if _unbound_asserts([e.condition], self.bindings) is not None
         }
-        self._conditions = [
-            _interp_asserts([e.condition], self.bindings)[0] for e in self.interrupts
-        ]
+        try:
+            # An unbound entry is never evaluated, so it is kept as written rather than
+            # re-validated half-substituted.
+            self._conditions = [
+                e.condition
+                if i in self._unbound
+                else _interp_asserts([e.condition], self.bindings)[0]
+                for i, e in enumerate(self.interrupts)
+            ]
+        except SubstitutedValueError as e:
+            self._conditions = []
+            self.failure = f"interrupts: {e}"
 
     def _fire_once(self, elements: list[base.Element]) -> bool:
         """Run one pass over the entries against `elements`; return whether any recovery ran."""

@@ -25,6 +25,7 @@ from ._functions import (
 from ._shared import _logger as _logger
 from .artifact import Artifact
 from .deferred_screenshot_sink import DeferredScreenshotSink
+from .dropped_capture_sink import DroppedCaptureSink
 from .evidence_sink import EvidenceSink
 from .file_sink import FileSink
 from .null_sink import NullSink
@@ -33,6 +34,7 @@ from .step_view_type import StepView
 __all__ = [
     "Artifact",
     "DeferredScreenshotSink",
+    "DroppedCaptureSink",
     "EvidenceSink",
     "FileSink",
     "NullSink",
