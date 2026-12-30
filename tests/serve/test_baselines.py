@@ -105,6 +105,9 @@ def test_approve_is_recorded_in_the_audit_log(tmp_path: Path) -> None:
         shot.write_bytes(image)
         _, code = ops.approve_baseline(state, body, actor="alice")
         assert code == 200
+    # A rejected approval swapped nothing, so it must not appear in the log.
+    _, code = ops.approve_baseline(state, {**body, "baseline": "../escape.png"}, actor="alice")
+    assert code == 400
 
     with Session(engine) as session:
         rows = list(session.scalars(select(AuditLog).order_by(AuditLog.id)))
