@@ -5,8 +5,10 @@ from __future__ import annotations
 import os
 import signal
 import sys
+import threading
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -21,12 +23,16 @@ def _short_drain(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(jobs, "_DRAIN_SECONDS", 0.5)
 
 
-def _run(tmp_path: Path, script: str) -> srv.Job:
+def _register(tmp_path: Path, script: str, **fields: Any) -> tuple[srv.ServeState, srv.Job]:
     path = tmp_path / "job.sh"
     path.write_text(f"#!/bin/sh\ncd {tmp_path}\n{script}\n", encoding="utf-8")
     path.chmod(0o755)
     state = srv.ServeState(runs_dir=tmp_path / "runs", cwd=tmp_path)
-    job = state.register(srv.Job(cmd=[str(path)]))
+    return state, state.register(srv.Job(cmd=[str(path)], **fields))
+
+
+def _run(tmp_path: Path, script: str) -> srv.Job:
+    state, job = _register(tmp_path, script)
     srv.run_job(state, job)
     return job
 
@@ -86,5 +92,45 @@ def test_an_error_while_taking_a_line_still_fails_the_job_call(
         raise RuntimeError("bus down")
 
     monkeypatch.setattr(jobs, "_take_line", broken)
+    state, job = _register(tmp_path, "echo line\nsleep 60")
     with pytest.raises(RuntimeError, match="bus down"):
-        _run(tmp_path, "echo line\nsleep 60")
+        srv.run_job(state, job)
+    assert (job.status, job.proc) == ("done", None)
+
+
+class _Bus(srv.InMemoryLogBus):
+    """A bus whose publish of *line* fails, or blocks until `release` is set."""
+
+    def __init__(self, line: str, *, block: bool = False) -> None:
+        super().__init__()
+        self.line, self.block = line, block
+        self.release = threading.Event()
+
+    def publish(self, job_id: str, line: str) -> None:
+        if line == self.line:
+            if not self.block:
+                raise RuntimeError("bus down")
+            self.release.wait(30)
+        super().publish(job_id, line)
+
+
+def test_an_error_while_taking_a_build_line_ends_the_job_and_keeps_the_record(
+    tmp_path: Path,
+) -> None:
+    state, job = _register(tmp_path, "true", rebuild=True, build="echo built")
+    job.bus = _Bus("built")
+    with pytest.raises(RuntimeError, match="bus down"):
+        srv.run_job(state, job)
+    assert (job.status, job.proc, job.exit_code) == ("done", None, 1)
+    assert len(job.command_records) == 1
+
+
+def test_a_run_id_in_a_blocked_publish_is_recorded_before_the_job_ends(tmp_path: Path) -> None:
+    line = "PASS  runs/r1/manifest.json"
+    state, job = _register(tmp_path, f"echo '{line}'")
+    job.bus = bus = _Bus(line, block=True)
+    try:
+        srv.run_job(state, job)
+        assert (job.status, job.run_id) == ("done", "r1")
+    finally:
+        bus.release.set()

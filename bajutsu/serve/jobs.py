@@ -524,6 +524,11 @@ class _PipedOutput:
     Neither the exit code nor a deadline may wait for end of file: a process the child left behind
     holds the pipe open for as long as it lives, and one that left the group (`setsid`) survives
     the group kill too.
+
+    A reader still inside *take* after both drain windows is abandoned, so the job can end while a
+    blocked `bus.publish` waits. The line in hand is already recorded (`_take_line` sets the
+    transcript and run id before it publishes), but it may miss the closed live stream, and lines
+    still queued behind it are dropped, a run id among them.
     """
 
     def __init__(
@@ -637,7 +642,7 @@ def _build_app(state: ServeState, job: Job) -> bool:
                 job.exit_code, job.status, job.proc = proc.returncode or 1, "done", None
                 job.proc_graceful = False
             return False
-        output.finish()
+        _finish_build_output(job, output, proc, policy, cwd)
         code = proc.returncode
     except OSError as e:
         _log(job, f"build failed: {e}")
@@ -661,12 +666,33 @@ def _build_app(state: ServeState, job: Job) -> bool:
             job.status = "done"
         return False
     _log(job, "build ok")
+    _record_build(job, policy, cwd, job.build)
+    return True
+
+
+def _finish_build_output(
+    job: Job, output: _PipedOutput, proc: Any, policy: CommandPolicy, cwd: Path
+) -> None:
+    """Drain the build's output; if that raises, end *job* and keep the build's record first."""
+    try:
+        output.finish()
+    except Exception:
+        # No run is spawned after this, so nothing later would end the job.
+        with job.lock:
+            job.exit_code = proc.returncode or 1
+            job.status, job.proc, job.proc_graceful = "done", None, False
+        if proc.returncode == 0 and job.build:
+            _record_build(job, policy, cwd, job.build)
+        raise
+
+
+def _record_build(job: Job, policy: CommandPolicy, cwd: Path, command: str) -> None:
+    """Keep the record of a build that exited 0 on *job*."""
     # The spawned run then finds the binary in place and builds nothing, so the build's record
     # travels with the job and joins the run's own in its manifest (BE-0492).
     gate = CommandGate(policy=policy, config_dir=cwd)
-    gate.record(SUBJECT_BUILD_FIELD, job.build, exit_code=code, cwd=cwd)
+    gate.record(SUBJECT_BUILD_FIELD, command, exit_code=0, cwd=cwd)
     job.command_records.extend(gate.records)
-    return True
 
 
 def run_job(
@@ -1250,19 +1276,23 @@ def _follow_job(job: Job, proc: Any) -> None:
     produces_run = job.kind != "triage"
     output = _PipedOutput(job, proc, functools.partial(_take_line, job, produces_run=produces_run))
     proc.wait()
-    output.finish()
-    with job.lock:
-        swept = job.cancelled and job.proc_graceful
-        job.proc = None
-        job.proc_graceful = False
-        job.exit_code = proc.returncode
-        job.status = "done"
-        # A record that paused for a human but ended without a response (a StreamHandoff timeout →
-        # cancel, or a killed job) must not report awaiting-human on its terminal view — the process
-        # is gone and cannot be resumed (BE-0179).
-        job.awaiting_human = False
-    if swept:
-        _sweep_group(pgid)
+    try:
+        output.finish()
+    finally:
+        # Even when `finish` raises: the terminal view closes the live stream, and a later cancel
+        # must not signal a reaped pid.
+        with job.lock:
+            swept = job.cancelled and job.proc_graceful
+            job.proc = None
+            job.proc_graceful = False
+            job.exit_code = proc.returncode
+            job.status = "done"
+            # A record that paused for a human but ended without a response (a StreamHandoff
+            # timeout → cancel, or a killed job) must not report awaiting-human on its terminal
+            # view — the process is gone and cannot be resumed (BE-0179).
+            job.awaiting_human = False
+        if swept:
+            _sweep_group(pgid)
 
 
 def _take_line(job: Job, line: str, *, produces_run: bool) -> None:
