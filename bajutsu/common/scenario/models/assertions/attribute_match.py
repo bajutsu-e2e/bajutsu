@@ -7,7 +7,7 @@ from typing import Literal, Self
 
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 
-from bajutsu.common.scenario.models._base import _Model
+from bajutsu.common.scenario.models._base import _Model, check_regex
 from bajutsu.common.scenario.models.assertions._non_empty import reject_empty
 from bajutsu.common.scenario.models.element_selector import ElementSelector
 
@@ -53,4 +53,6 @@ class AttributeMatch(_Model):
                 "attribute requires exactly one of equals/contains/matches/absent (§6.4)"
             )
         reject_empty(info, contains=self.contains, matches=self.matches)
+        if self.matches:
+            check_regex(self.matches, "attribute matches")
         return self

@@ -48,7 +48,11 @@ from bajutsu.common.orchestrator.evidence_rules import (
     _extract_stable_key,
     requested_intervals,
 )
-from bajutsu.common.orchestrator.substitution import _interp_asserts
+from bajutsu.common.orchestrator.substitution import (
+    SubstitutedValueError,
+    _interp_asserts,
+    validate_substituted,
+)
 from bajutsu.common.orchestrator.types import (
     DEFAULT_ALERT_POLL_INTERVAL,
     AlertEvent,
@@ -1508,6 +1512,8 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 # letting it proceed on an app state bajutsu never established (BE-0365). It lands as an
                 # ordinary failure, so the verdict stays machine-checkable and the cause is in the report.
                 failure = f"control channel: {exc}"
+            except SubstitutedValueError as exc:
+                failure = f"expect: {exc}"
             except base.UnsupportedAction as exc:
                 # A construct the backend refuses outside a step body (an `expect` entry, an `if`
                 # condition, an interrupt check before an act) — normally refused by the preflight
@@ -1859,7 +1865,10 @@ def _condition_holds(
     its `else`. A read that cannot run at all (an invalid `css` string, a member whose app is not
     in front) is the second shape, never a false condition.
     """
-    interp_condition = _interp_asserts([condition], bindings)[0]
+    try:
+        interp_condition = _interp_asserts([condition], bindings)[0]
+    except SubstitutedValueError as e:
+        return None, f"{label}: {e}"
     # Every read belongs inside, not `raise_on_invalid_css` alone. `query()` raises `AppNotInFront`
     # on a device-group member whose app is behind another, and the attribute and `css` reads
     # `_with_attributes` makes stay in so a `SelectorError` from either fails the step the same
@@ -1943,7 +1952,10 @@ def _run_for_each(
 ) -> tuple[bool, str]:
     """Iterate over elements matching the (interpolated) selector."""
     sel_dict = interp.interpolate(loop.sel.model_dump(by_alias=True), bindings)
-    sel = ElementSelector.model_validate(sel_dict).as_selector()
+    try:
+        sel = validate_substituted(ElementSelector, sel_dict).as_selector()
+    except SubstitutedValueError as e:
+        return False, f"forEach: {e}"
     # Resolved once, before the first iteration (BE-0542): a `css` match comes from the page, and a
     # body that re-renders must not change which elements the loop visits.
     # A failed read fails the step, as in `_condition_holds`: `css_matches` raises on a string the

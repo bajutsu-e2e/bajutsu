@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from bajutsu.common.scenario.models._base import _Model
+from bajutsu.common.scenario.models._base import NonNegativeFloat, _Model
 
 
 class ExcludeRegion(_Model):
@@ -16,5 +16,5 @@ class ExcludeRegion(_Model):
 
     x: float = Field(description="Left edge in screenshot pixels.")
     y: float = Field(description="Top edge in screenshot pixels.")
-    w: float = Field(description="Width in screenshot pixels.")
-    h: float = Field(description="Height in screenshot pixels.")
+    w: NonNegativeFloat = Field(description="Width in screenshot pixels.")
+    h: NonNegativeFloat = Field(description="Height in screenshot pixels.")

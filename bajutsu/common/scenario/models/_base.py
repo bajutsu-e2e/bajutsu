@@ -8,11 +8,18 @@ cycles.
 
 from __future__ import annotations
 
-from typing import Any
+import re
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+from bajutsu.common.scenario.interp import find_tokens
 
 Point = tuple[float, float]
+
+# A duration or a ratio that cannot be negative, and a number of things.
+NonNegativeFloat = Annotated[float, Field(ge=0)]
+Count = Annotated[int, Field(ge=0)]
 
 # capture token grammar.
 _CAPTURE_KINDS = {
@@ -37,7 +44,24 @@ _CONTROL_FLOW_ACTIONS = ("if_", "for_each", "while_", "web", "app", "group")
 
 
 class _Model(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    # An infinite or NaN number would only surface mid-run, as a wait that never ends or a
+    # comparison that never holds.
+    model_config = ConfigDict(populate_by_name=True, extra="forbid", allow_inf_nan=False)
+
+
+def check_regex(pattern: str, field: str) -> None:
+    """Reject an empty or uncompilable regex, so a typo is a scenario error, not a mid-run crash.
+
+    A pattern holding a `${...}` token is judged when the step is rebuilt with the value.
+    """
+    if find_tokens(pattern):
+        return
+    if not pattern:
+        raise ValueError(f"{field} must not be an empty regex: it matches every value")
+    try:
+        re.compile(pattern)
+    except re.error as e:
+        raise ValueError(f"{field} is not a valid regex: {e}") from e
 
 
 def _exactly_one(obj: _Model, fields: tuple[str, ...], context: str) -> list[str]:

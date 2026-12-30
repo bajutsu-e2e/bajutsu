@@ -91,6 +91,12 @@ The selector fields sit beside `negate`, which defaults to `false`. `negate: tru
 
 Write a single operator from `equals`, `contains`, and `matches`. An empty `contains` or `matches` fails to load, because it would match every value. A `${...}` token that substitutes to an empty string fails the assertion at run time. The reason names the field, not the value. An element with no value or label fails every operator. Values are strings: quote a number ([`text_match.py`](../../../bajutsu/common/scenario/models/assertions/text_match.py)).
 
+### Rejected values
+
+The loader refuses a regex that does not compile, in selectors and assertions alike. It also refuses an empty `labelMatches` or `$matches`. A negative count and an infinite or NaN number fail to load too.
+
+A regex that holds a `${...}` token loads as written. The runner checks it after substitution. A rejected result fails the step or the `expect` phase. The reason names the field and omits the value.
+
 ### `count`
 
 Write `sel` and one of `equals`, `atLeast`, and `atMost`, each an integer ([`count_match.py`](../../../bajutsu/common/scenario/models/assertions/count_match.py)). Example: `count: { sel: { idMatches: "list.row.*" }, atLeast: 2 }`.

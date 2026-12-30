@@ -6,7 +6,7 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from bajutsu.common.scenario.models._base import _Model
+from bajutsu.common.scenario.models._base import NonNegativeFloat, _Model
 from bajutsu.common.scenario.models.selector import Selector
 from bajutsu.common.scenario.system_alerts import (
     SystemAlertChoice,
@@ -59,7 +59,7 @@ class HandleSystemAlert(_Model):
     choice: SystemAlertChoice | None = Field(
         default=None, description="The answer to give the named prompt: `grant` or `deny`."
     )
-    timeout: float = Field(description="Seconds to wait for the prompt to appear.")
+    timeout: NonNegativeFloat = Field(description="Seconds to wait for the prompt to appear.")
 
     @model_validator(mode="after")
     def _one_way_to_name_the_button(self) -> Self:

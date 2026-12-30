@@ -35,7 +35,12 @@ from bajutsu.common.orchestrator.evidence_rules import (
     _run_extract,
 )
 from bajutsu.common.orchestrator.step_exchanges import current_recorder
-from bajutsu.common.orchestrator.substitution import _interp_step, _resolve_system_alert
+from bajutsu.common.orchestrator.substitution import (
+    SubstitutedValueError,
+    _interp_step,
+    _resolve_system_alert,
+    validate_substituted,
+)
 from bajutsu.common.orchestrator.types import (
     AlertEvent,
     AlertTitleCheck,
@@ -924,7 +929,7 @@ class _StepRunner:
                 sel = interp.interpolate(
                     step.web.within.model_dump(by_alias=True), self.state.bindings
                 )
-                host_sel = Selector.model_validate(sel).as_selector()
+                host_sel = validate_substituted(Selector, sel).as_selector()
                 # Kept, not discarded: its frame is how a source with no native id (Android's
                 # CDP) tells which WebView the block means (BE-0482).
                 host_el = base.resolve_unique(active_driver.query(), host_sel)
@@ -949,7 +954,7 @@ class _StepRunner:
                         self.state.prev_after = None
                     ok = failure is None
                     reason = failure or ""
-        except base.SelectorError as e:
+        except (base.SelectorError, SubstitutedValueError) as e:
             ok, reason = False, str(e)
         except WebViewTransportError as e:
             # Caught here, because no layer below does: the inner handlers catch selector and
@@ -1157,7 +1162,7 @@ class _StepRunner:
             interp_step = _resolve_system_alert(
                 _interp_step(step, self.state.bindings), self.cfg.locale
             )
-        except UncoveredSystemAlertLocale as exc:
+        except (UncoveredSystemAlertLocale, SubstitutedValueError) as exc:
             before_shot.ensure()
             outcome.ok, outcome.reason = False, str(exc)
             outcome.duration_s = self.cfg.clock.now() - start
