@@ -214,7 +214,6 @@
     "bajutsu/common/drivers/base/element.py": 100.0,
     "bajutsu/common/drivers/base/full_page_capture.py": 96.42,
     "bajutsu/common/drivers/base/grid_comparison.py": 100.0,
-    "bajutsu/common/drivers/base/incomplete_elements.py": 100.0,
     "bajutsu/common/drivers/base/orientation.py": 100.0,
     "bajutsu/common/drivers/base/render_grid.py": 100.0,
     "bajutsu/common/drivers/base/resolving_read.py": 100.0,
