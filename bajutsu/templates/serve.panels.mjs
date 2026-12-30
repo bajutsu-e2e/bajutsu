@@ -26,8 +26,10 @@ async function loadGenerated(path){
   try{
     const d=await (await fetch('/api/scenario?target='+encodeURIComponent($('#rec-target').value)+'&path='+encodeURIComponent(path))).json();
     if(d.yaml!=null){$('#rec-yaml').value=d.yaml;$('#rec-save').disabled=false;$('#rec-run').disabled=!!$('#rec-run').dataset.legBlocked;
-      $('#rec-yamlinfo').textContent=path.split('/').pop();}
-  }catch{/* the YAML box stays empty; the run status already reports the outcome */}
+      $('#rec-yamlinfo').textContent=path.split('/').pop();return}
+  }catch{/* reported below, like a response that carries no YAML */}
+  // recDone has already shown "authored ✓", so an empty YAML box would otherwise go unexplained.
+  setStatus($('#rec-status'),'authored, but the generated YAML could not be loaded','ng');
 }
 // The scenarios-dir ref to save+run the current YAML to: the recorded path when we have one, else a
 // name from the "Save as" field (default generated.yaml) — so hand-pasted/edited YAML is runnable too.

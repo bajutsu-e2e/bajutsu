@@ -265,9 +265,10 @@ lint-zizmor:
 # embedded filter script (build_roadmap_dashboard.py `_SCRIPT`) lives inline in a Python string, not
 # under templates/, so the glob misses it; we emit it (`--emit-script`) and `node --check` it too
 # (as a plain script — it uses no modules), so a typo there fails the gate rather than only surfacing
-# in a browser. The run report's script, templates/report.js, is checked the same way. The uv-driven dashboard emit skips with a notice when uv isn't set up (no non-uv
-# fallback — the glob never touched it), so it goes unchecked — CI always has uv, so the gate is
-# unaffected. The flat-config eslint (eslint.config.mjs) adds the structural checks `node --check`
+# in a browser. The run report's script, bajutsu/templates/report.js, needs no such emit: it is a
+# plain script under templates/, so the per-file loop and eslint reach it directly. The uv-driven
+# dashboard emit skips with a notice when uv isn't set up (no non-uv fallback — the glob never
+# touched it), so it goes unchecked — CI always has uv, so the gate is unaffected. The flat-config eslint (eslint.config.mjs) adds the structural checks `node --check`
 # cannot see (an undeclared name, a duplicated key). Its version is pinned in tools/eslint/ and
 # installed there on first use, as lint-prose does for textlint, so the rules run wherever Node does
 # and never depend on an eslint someone happened to install. A host without Node or npm skips with a
