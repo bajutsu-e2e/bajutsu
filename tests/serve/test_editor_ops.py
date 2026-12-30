@@ -444,6 +444,41 @@ def test_read_scenario_with_run_returns_steps(tmp_path: Path) -> None:
     assert steps[0]["elementsUrl"].endswith("/elements.json")
 
 
+NAMED_STEPS_YAML = """\
+- name: login
+  steps:
+    - name: save
+      tap: { id: auth.email }
+    - name: save
+      tap: { id: auth.submit }
+"""
+
+
+@pytest.mark.parametrize(
+    "recorded",
+    [
+        # A nested step ahead of the second `save` shifts its runtime index past its position.
+        ["00-login/000-save", "00-login/003-save"],
+        # A run recorded before the index prefix holds both under the bare name.
+        ["00-login/save", "00-login/save"],
+    ],
+)
+def test_read_scenario_resolves_a_named_steps_directory(
+    tmp_path: Path, recorded: list[str]
+) -> None:
+    state, runs = _state(tmp_path)
+    scn_dir = tmp_path / "scenarios"
+    (scn_dir / "login.yaml").write_text(NAMED_STEPS_YAML, encoding="utf-8")
+    _write_run_with_steps(runs, "run1", "00-login", recorded)
+
+    payload, status = ops.read_scenario(
+        state, "demo", str(scn_dir / "login.yaml"), run_id="run1", scenario_name="login"
+    )
+    assert status == 200
+    assert [s["stepId"] for s in payload["steps"]] == recorded
+    assert all(s["screenshotUrl"] for s in payload["steps"])
+
+
 MULTI_TARGET_SCENARIO_YAML = """\
 - name: cross
   targets: [app, web]

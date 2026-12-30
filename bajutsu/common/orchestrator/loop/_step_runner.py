@@ -58,6 +58,7 @@ from bajutsu.common.orchestrator.types import (
     drain_interruptions,
     prompt_title_check,
     push_interruption_policy,
+    step_dir_name,
     undeclared_interruption_note,
 )
 from bajutsu.common.orchestrator.waits import (
@@ -1115,7 +1116,7 @@ class _StepRunner:
         roster = self.state.roster
         multi = len(self.by_target) >= 2 or (roster is not None and bool(roster.status))
         target_dir = f"{self.target}/" if multi else ""
-        step_id = f"{self.cfg.sid}/{target_dir}{prefix}{step.name or f'step{idx}'}"
+        step_id = f"{self.cfg.sid}/{target_dir}{prefix}{step_dir_name(step.name, idx)}"
         # The report's baseline: the screen this step is about to act on, captured before it acts
         # (BE-0341). It requests only the screenshot, never a tree (BE-0407 Units 3-4): the
         # post-step call below always re-reads and rewrites `elements.json` unconditionally

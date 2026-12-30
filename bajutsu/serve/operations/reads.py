@@ -21,6 +21,7 @@ from bajutsu.common.config import Config, load_config_file, resolve, unknown_tar
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.drivers import base as driver_base
 from bajutsu.common.evidence import StepView, step_view
+from bajutsu.common.orchestrator.types import step_dir_name
 from bajutsu.common.report.manifest import is_rerun
 from bajutsu.common.run_identity.executor import TRUSTS
 from bajutsu.common.run_meta.hold import RunHold
@@ -867,14 +868,25 @@ def _step_artifacts(
     # resolve to nothing.
     multi_target = len(matched.target_names) >= 2
     result: list[dict[str, Any]] = []
+    last_index = -1
     for idx, step in enumerate(matched.steps):
-        flat_step_id = f"{sid}/{step.name or f'step{idx}'}"
         target_dir = f"{step.resolved_target}/" if multi_target and step.resolved_target else ""
-        nested_step_id = f"{sid}/{target_dir}{step.name or f'step{idx}'}"
-        # A multi-target run recorded before per-target nesting shipped still has its evidence at
-        # the flat id; the writer never produces a flat id for a multi-target run today, so falling
-        # back to it only when the nested lookup misses keeps such an older run's picker working.
-        step_id = nested_step_id if nested_step_id in artifacts_by_step_id else flat_step_id
+        # The writer leads a named step's directory with its runtime index, which also counts
+        # nested steps: it is never below `idx`, and it only rises from one step to the next.
+        found = (
+            _named_step_id(artifacts_by_step_id, f"{sid}/{target_dir}", step.name, idx, last_index)
+            if step.name
+            else None
+        )
+        if found is not None:
+            step_id, last_index = found
+        else:
+            # A run recorded before the index prefix holds a named step under the bare name. A
+            # multi-target run recorded before per-target nesting holds its evidence at the flat
+            # id, so fall back to it only when the nested lookup misses.
+            bare = step.name or f"step{idx}"
+            nested_step_id = f"{sid}/{target_dir}{bare}"
+            step_id = nested_step_id if nested_step_id in artifacts_by_step_id else f"{sid}/{bare}"
         action, fields = _step_action_fields(step)
         view = _artifact_names(
             artifacts_by_step_id.get(step_id, []),
@@ -986,6 +998,30 @@ def _step_action_fields(step: Step) -> tuple[str, Any]:
         if alias in dumped:
             return alias, dumped[alias]
     return "unknown", {}
+
+
+def _named_step_id(
+    artifacts_by_step_id: dict[str, list[dict[str, Any]]],
+    parent: str,
+    name: str,
+    index: int,
+    last_index: int,
+) -> tuple[str, int] | None:
+    """The recorded step id and runtime index of the next step named *name* under *parent*."""
+    matches: list[tuple[int, str]] = []
+    for step_id in artifacts_by_step_id:
+        if not step_id.startswith(parent):
+            continue
+        number = step_id.removeprefix(parent).partition("-")[0]
+        if not (number.isascii() and number.isdigit()):
+            continue
+        at = int(number)
+        if at >= index and at > last_index and step_id == parent + step_dir_name(name, at):
+            matches.append((at, step_id))
+    if not matches:
+        return None
+    at, step_id = min(matches)
+    return step_id, at
 
 
 def _valid_step_id(step_id: str) -> bool:
