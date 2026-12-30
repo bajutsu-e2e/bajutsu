@@ -103,6 +103,8 @@ internal final class TransportHarness {
         for key in ignoringKeys {
             body[key] = nil
         }
+        // `[String: Any]` is not `Equatable`; the bridged dictionary compares decoded JSON by value.
+        // swiftlint:disable:next legacy_objc_type
         XCTAssertEqual(body as NSDictionary, expected as NSDictionary, "reply body", file: file, line: line)
     }
 
@@ -114,7 +116,8 @@ internal final class TransportHarness {
         file: StaticString = #filePath,  // swiftlint:disable:this discouraged_default_parameter
         line: UInt = #line  // swiftlint:disable:this discouraged_default_parameter
     ) throws {
-        XCTAssertEqual(reply.statusCode, 200, "status code", file: file, line: line)
+        let success: Int = 200
+        XCTAssertEqual(reply.statusCode, success, "status code", file: file, line: line)
         var body: JSONObject = try self.json(reply)
         var elements: [JSONObject] = try XCTUnwrap(body["elements"] as? [JSONObject], file: file, line: line)
         for index in elements.indices {
@@ -123,6 +126,8 @@ internal final class TransportHarness {
         }
         body["elements"] = elements
         let fixture: JSONObject = ["status": "ok", "elements": expected]
+        // `[String: Any]` is not `Equatable`; the bridged dictionary compares decoded JSON by value.
+        // swiftlint:disable:next legacy_objc_type
         XCTAssertEqual(body as NSDictionary, fixture as NSDictionary, "reply body", file: file, line: line)
     }
 

@@ -2,7 +2,7 @@ import Foundation
 
 /// The generated `APIProtocol` implemented against `ElementProviding`.
 ///
-Its whole job is translating each operation's
+/// Its whole job is translating each operation's
 /// generated `Input`/`Output` to and from the provider (BE-0381).
 ///
 /// The runner carries two load-bearing invariants. `serialized(_:)` below preserves the
