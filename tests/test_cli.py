@@ -3748,6 +3748,24 @@ def test_run_refuses_a_target_hook_that_reads_the_network_with_collection_off(
     assert "cleanup[0]" in r.output
 
 
+def test_run_refuses_a_target_interrupt_that_reads_the_network_with_collection_off(
+    tmp_path: Path,
+) -> None:
+    cfg, scn = _unobserved_run(
+        tmp_path,
+        scenario="- name: demo\n  steps: []\n",
+        target_extra=(
+            "    hooks:\n"
+            "      interrupts:\n"
+            "        - condition: { request: { path: /track, count: 0 } }\n"
+            "          steps: [{ tap: { id: a } }]\n"
+        ),
+    )
+    r = invoke(runner, app, _run_argv(cfg, scn, tmp_path, "--no-network"))
+    assert r.exit_code == 2, r.output
+    assert "interrupts[0] condition (request)" in r.output
+
+
 def test_run_accepts_a_network_assertion_with_collection_on(tmp_path: Path) -> None:
     cfg, scn = _unobserved_run(tmp_path, scenario=_NO_REQUEST_SENT)
     r = invoke(runner, app, _run_argv(cfg, scn, tmp_path))

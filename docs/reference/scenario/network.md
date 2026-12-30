@@ -17,8 +17,7 @@ iOS or Android app must contain for that to work. The scenario keys that use it 
 
 Collection is on by default. [`evidence.collectNetwork`](../../../bajutsu/common/config/schema/evidence.py) sets it per target, and `--network` or
 `--no-network` on [`run`](../generated/cli.md#bajutsu-run) overrides it. With it off, `run` writes no `BAJUTSU_MOCKS` and refuses `setMocks` ([`run/cli.py`](../../../bajutsu/run/cli.py)).
-
-With it off, `run` also exits 2 before the first scenario when any scenario reads the network:
+It also exits 2 before the first scenario when a scenario reads the network:
 
 - an assertion of kind `request`, `event`, `requestSequence`, or `responseSchema`;
 - a `wait: { until: { request } }` step.

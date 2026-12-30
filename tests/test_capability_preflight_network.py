@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from bajutsu.common.capability.capability_preflight import network_read_locations
-from bajutsu.common.scenario import Scenario
+from bajutsu.common.capability.capability_preflight import _NETWORK_KINDS, network_read_locations
+from bajutsu.common.scenario import Assertion, Scenario
 
 _REQUEST = {"request": {"path": "/a", "count": 0}}
 _TAP = {"tap": {"id": "a"}}
@@ -39,7 +39,8 @@ def test_a_network_read_is_found(fields: dict[str, object]) -> None:
 
 
 def test_a_scenario_reading_only_the_screen_and_mocking_the_network_is_not_reported() -> None:
-    # Mocks stub responses; they observe nothing a check could read, and need no collector to load.
+    # A mock is not a check: nothing reads it back, so it is no reason to refuse the run. With
+    # collection off `run` drops it entirely (`_apply_mocks`).
     scenario = Scenario.model_validate(
         {
             "name": "s",
@@ -50,3 +51,24 @@ def test_a_scenario_reading_only_the_screen_and_mocking_the_network_is_not_repor
         }
     )
     assert network_read_locations(scenario) == []
+
+
+def test_every_assertion_kind_is_classified() -> None:
+    # A new `Assertion` kind must be sorted into network or screen, never left unjudged.
+    elsewhere = {
+        "exists",
+        "value",
+        "label",
+        "count",
+        "enabled",
+        "disabled",
+        "selected",
+        "visual",
+        "clipboard",
+        "var",
+        "stream_events",
+        "attribute",
+        "golden",
+    }
+    kinds = set(Assertion.model_fields) - {"from_", "target"}
+    assert {field for field, _ in _NETWORK_KINDS} | elsewhere == kinds
