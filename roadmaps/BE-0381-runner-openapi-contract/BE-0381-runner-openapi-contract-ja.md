@@ -407,7 +407,7 @@ SwiftとPythonの食い違いのリスクを取り除く契約が、およそ10 
 この性質が、2つの事実を説明します。
 
 1つは、[BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn-ja.md)で報告された異常終了が、XCUITest自身の実行ループのもとでしか現れなかったことです。
-もう1つは、`Router.actuationLock`をまるごと外しても、`RouterConcurrencyTests`の対応するアサーションが通ることです。
+もう1つは、`Router.actuationLock`をまるごと外しても、`RouterConcurrencyTests`の対応するアサーションが通っていたことです。
 
 リスナーを差し替える場合は、そこで直列化を担うものに対して、これらのアサーションを向け直す必要があります。`Router`との突き合わせと一緒に削除してはいけません。
 
@@ -425,7 +425,7 @@ SwiftとPythonの食い違いのリスクを取り除く契約が、およそ10 
 
 残る2つの差分も、ここに記録します。差分を固定しているテストは、`Router`を削除すれば一緒に消えるからです。
 
-2つ目の差分は、生成されたデコーダーが拒んだ本文に対する400の`message`です。`Router`の経路ごとの文言ではなく、ステータスコードの一般的な理由句を返します。ハンドラー自身が返す400は、`Router`と同じ文言を保ちます。`APIHandlerParityTests`の`testBadRequestParity`が、これをフィールド単位で固定しています。
+2つ目の差分は、生成されたデコーダーが拒んだ本文に対する400の`message`です。`Router`の経路ごとの文言ではなく、ステータスコードの一般的な理由句を返します。ハンドラー自身が返す400は、`Router`と同じ文言を保ちます。`APIHandlerRejectionTests`が、これをフィールド単位で固定しています。
 
 3つ目の差分として、生成されたデコーダーは、`Router`なら受け入れていた本文を拒みます。該当するのは、次の本文です。
 
@@ -437,9 +437,11 @@ SwiftとPythonの食い違いのリスクを取り除く契約が、およそ10 
 
 ドライバーは、これらの形の本文を送りません。`_decode`が読むのは`status`だけです。
 
-`Router`は、本番の経路から外れたまま、単位4を越えて残ります。移行を突き合わせる相手が`Router`だからです。
-パリティを確かめるテスト群と、`ContractConformanceTests`の応答側の半分は、出荷済みの挙動を`Router`から読み取って比較します。
-`Router`の削除とこれらの削除は同じ変更です。その変更は取りやめた単位5に属していたため、どちらも残ります。削除する場合でも、一緒に消してはいけないテストが1つあります。
+`Router`は、本番の経路から外れたまま、単位4を越えて残っていました。移行を突き合わせる相手が`Router`だったからです。
+パリティを確かめるテスト群と、`ContractConformanceTests`の応答側の半分は、出荷済みの挙動を`Router`から読み取って比較していました。
+`Router`とこれらの削除は、取りやめた単位5に含まれていました。その後、切り替えを伴わずに削除しました（*進捗*のログを参照してください）。
+現在は、`APIHandlerReplyTests`が応答側を固定の期待値で確かめています。
+その削除を越えて残す必要のあるテストが1つありました。
 
 `ContractConformanceTests`の`testGeneratedRequestTypesDecodeTheDriversBodies`は、`Router`を作りません。
 `bajutsu/drivers/xcuitest.py`が送る本文を、そのまま生成されたリクエストの型へ復号します。
@@ -448,8 +450,11 @@ SwiftとPythonの食い違いのリスクを取り除く契約が、およそ10 
 単位4が、この半分を効かせる側に変えました。生成されたデコーダーが、ドライバーへ応答するようになったからです。
 このテストがなければ、再生成した定義が`taps`を必須にしたり`from`と`to`を改名したりしたとき、`swift test`で落ちる代わりに、実機まで届いてしまいます。
 
-`TransportParityTests`にも、同じ性質のアサーションが2つあります。`testMalformedBodyIsRejectedAsAJSONError`と`testScreenshotServesRawPNGOverTheWire`です。
-どちらも、`Router`と突き合わせるのではなく、絶対値で確かめます。
+`TransportParityTests`にも、固定の期待値で確かめる同じ性質のアサーションが2つありました。
+現在も、次の2つとして残っています。
+
+- `APIHandlerRejectionTests`の`testAMalformedBodyIsRejectedAsAJSONError`
+- `APIHandlerReplyTests`の`testScreenshotServesRawPNG`
 
 ### 単位5：切り替えて旧トランスポートを取り除く
 
@@ -462,7 +467,7 @@ SwiftとPythonの食い違いを防ぐOpenAPI契約は、切り替えがなく�
 
 - `HTTPServer.swift`と`LegacyBackedTransport`：暫定ではない、本番のトランスポート
 - `BajutsuKit`の下限：iOS 15のまま。HummingbirdとSwiftNIOへの依存はなし
-- `Router.swift`：本番の経路の外に残る、パリティのテスト群の比較基準
+- `APIHandlerReplyTests`と`ContractConformanceTests`のリクエスト側：通信の契約を固定の期待値で固定する。`Router.swift`とパリティのテスト群は残っていない（2026年12月30日のログを参照）
 
 以下の計画は、実施しなかった内容の記録として残します。
 
@@ -560,11 +565,12 @@ FlyingFoxは、その保守をすでに別の場所で引き受けています�
 ただし、次のテストとアサーションは残す計画でした。`Router`ではなく契約そのものを固定しているためです。
 
 - `ContractConformanceTests`の`testGeneratedRequestTypesDecodeTheDriversBodies`
-- `TransportParityTests`の、絶対値で確かめる2つのアサーション
+- 応答を固定のフィクスチャーで固定する`APIHandlerReplyTests`と、拒否を固定する`APIHandlerRejectionTests`
 
 ログは次のとおりです。
 
 - 2026年12月7日 — Hummingbirdへ移行しないというメンテナの決定。単位5は取りやめ、本項目は単位1〜4で完了
+- 2026年12月30日 — Hummingbirdへの切り替えを伴わずに、`Router.swift`とパリティのテスト群を削除。通信の契約は、`APIHandlerReplyTests`の固定フィクスチャーと`ContractConformanceTests`のリクエスト側で守る（[#3400](https://github.com/bajutsu-e2e/bajutsu/pull/3400)）
 
 ## 参考
 

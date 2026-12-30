@@ -36,12 +36,13 @@ internal final class APIHandler: APIProtocol {
 
     /// Serializes every XCUITest-touching operation, and absorbs the blocking main-thread hop.
     ///
-    /// The reason: `app.snapshot()` / `app.screenshot()` / an `XCUIElement` interaction pumps the
-    /// main run loop while it waits on the app over XPC, and that spin drains the main dispatch
-    /// queue. Two operations dispatched to main concurrently would therefore re-enter — the second
-    /// XCUITest call starting on the main thread *inside* the first — and XCUITest is not
-    /// re-entrant, so the XCTest host aborts (BE-0323). Being serial, the queue means a second
-    /// operation never even enqueues onto main while the first is in flight.
+    /// One queue carries that guarantee, for this reason: `app.snapshot()` / `app.screenshot()` / an
+    /// `XCUIElement` interaction pumps the main run loop while it waits on the app over XPC, and
+    /// that spin drains the main dispatch queue. Two operations dispatched to main concurrently
+    /// would therefore re-enter — the second XCUITest call starting on the main thread *inside* the
+    /// first — and XCUITest is not re-entrant, so the XCTest host aborts (BE-0323). Being serial,
+    /// the queue means a second operation never even enqueues onto main while the first is in
+    /// flight.
     ///
     /// It is a dedicated queue rather than a lock taken inline so that the `async` caller suspends
     /// instead of blocking. The caller is one of `HTTPServer`'s eight connection threads, which

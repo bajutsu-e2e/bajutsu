@@ -499,7 +499,7 @@ class XcuitestDriver:
         # pre-actuation points: the runner's `store.lookup` returns `stale` before touching anything
         # when the screen re-snapshotted, or the interaction itself raised an element-resolution
         # failure ("No matches found") that the runner catches and reports as `stale`
-        # (APIHandler.caught). Both precede event synthesis — XCUITest resolves the element, and
+        # (APIHandler.caughtActuation). Both precede synthesis — XCUITest resolves the element, and
         # raises if it is gone, *before* it synthesizes the tap/gesture — so re-issuing cannot
         # double-actuate. Re-query and re-actuate while the same selector still resolves uniquely
         # (BE-0289). Zero/many matches raise ElementNotFound / AmbiguousSelector out of

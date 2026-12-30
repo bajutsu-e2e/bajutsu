@@ -491,7 +491,7 @@ main-queue block while the first is executing. Whatever serialized the two, the 
 That explains two facts:
 
 - The abort behind the [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md) report surfaced under the XCUITest run loop and nowhere else.
-- The counterpart assertion in `RouterConcurrencyTests` passes even without
+- The counterpart assertion in `RouterConcurrencyTests` passed even without
   `Router.actuationLock`.
 
 These assertions cannot detect a listener swap.
@@ -521,7 +521,7 @@ pin them would go if the harness did.
 
 - A 400 raised by the generated decoder carries the generic reason phrase of the status. `Router`
   used per-route text. A 400 that the handler derives itself keeps that text, which
-  `APIHandlerParityTests.testBadRequestParity` pins field for field.
+  `APIHandlerRejectionTests` pins field for field.
 - The decoder refuses these bodies that `Router` tolerated:
   - a non-integer `taps` or `count`
   - a malformed `point` beside a valid `handle`
@@ -531,11 +531,12 @@ pin them would go if the harness did.
 
 The driver sends none of these shapes, and `_decode` reads `status` alone.
 
-`Router` outlives Unit 4 unused by production, because the migration checks itself *against* it. The
-parity suites compare against the shipped behavior that they read off `Router`. The reply-side half
-of `ContractConformanceTests` does the same. The deletion of `Router` and the deletion of those
-suites are the same change. The dropped Unit 5 held that change, so both stay.
-One test would have to survive such a deletion.
+`Router` outlived Unit 4 unused by production, because the migration checked itself *against* it.
+The parity suites compared against the shipped behavior that they read off `Router`. The reply-side
+half of `ContractConformanceTests` did the same. The dropped Unit 5 held the deletion of `Router` and
+of those suites. Both went later, without the cutover (see the log under *Progress*).
+`APIHandlerReplyTests` now pins the reply side as fixed expectations.
+One test had to survive that deletion.
 
 That test is `testGeneratedRequestTypesDecodeTheDriversBodies` in `ContractConformanceTests`. It
 constructs no `Router` at all. It takes the literal bodies from `bajutsu/drivers/xcuitest.py`. It
@@ -546,9 +547,10 @@ Unit 4 makes that half load-bearing, because the generated decoder now answers t
 regenerated schema tightened `taps` or renamed `from`/`to`. Without the test, that change would reach
 a device instead of breaking `swift test`.
 
-`TransportParityTests` has two assertions of the same kind. They are
-`testMalformedBodyIsRejectedAsAJSONError` and `testScreenshotServesRawPNGOverTheWire`. Both assert
-fixed expectations, not a match with `Router`.
+`TransportParityTests` had two assertions of the same kind, with fixed expectations. Both live on:
+
+- `testAMalformedBodyIsRejectedAsAJSONError` in `APIHandlerRejectionTests`
+- `testScreenshotServesRawPNG` in `APIHandlerReplyTests`
 
 ### Unit 5 — Cut over and remove the legacy transport
 
@@ -562,7 +564,9 @@ The following stays:
 
 - `HTTPServer.swift` and `LegacyBackedTransport` are the production transport, not a transitional one.
 - `BajutsuKit` keeps iOS 15 as its floor and takes no Hummingbird or SwiftNIO dependency.
-- `Router.swift` stays outside production, as the reference of the parity suites.
+- Fixed expectations pin the wire contract, in `APIHandlerReplyTests` and in the request half of
+  `ContractConformanceTests`.
+- `Router.swift` and the parity suites did not stay (see the 2026-12-30 log line).
 
 The plan below stays as the record of what the project did not do.
 
@@ -702,10 +706,15 @@ change at any stage.
       `HTTPServer.swift`, and `Router.swift`, together with the parity suites that compare against
       them. Keep these assertions, which pin the contract rather than `Router`:
       - `ContractConformanceTests`' `testGeneratedRequestTypesDecodeTheDriversBodies`
-      - the two absolute assertions of `TransportParityTests`
+      - `APIHandlerReplyTests`, which pins the replies as fixed fixtures, and
+        `APIHandlerRejectionTests`, which pins the refusals
 
 - 2026-12-07 — The maintainer decided not to move to Hummingbird. This decision drops Unit 5, and
   Units 1–4 complete the item.
+- 2026-12-30 — Deleted `Router.swift` and the parity suites without the Hummingbird cutover
+  ([#3400](https://github.com/bajutsu-e2e/bajutsu/pull/3400)).
+
+  `APIHandlerReplyTests` now guards the replies. `ContractConformanceTests` guards the requests.
 
 ## References
 
