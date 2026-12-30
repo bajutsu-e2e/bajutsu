@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the docs' mermaid diagrams to checked-in SVGs (BE-XXXX).
+"""Render the docs' mermaid diagrams to checked-in SVGs.
 
 A diagram lives in the markdown as a normal ```mermaid fence — the same source GitHub and
 mkdocs-material both render live — preceded by a marker comment naming where its static render

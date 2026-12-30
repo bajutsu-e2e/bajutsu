@@ -1,5 +1,5 @@
 .PHONY: step-bench ios-reset-probe setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze lint-android lint-android-sdk typecheck typecheck-tests typecheck-ty \
-        lock-check lint-tools lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
+        lock-check lint-tools lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-source-paths lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors coverage-floors-new lint-maestro-compat maestro-compat \
         check new-roadmap-item \
@@ -310,6 +310,10 @@ lint-proposals:
 lint-be-refs:
 	uv run python scripts/lint_be_refs.py $(ARGS)
 
+# Every `bajutsu/….py` path a source file cites must exist (scripts/lint_source_paths.py).
+lint-source-paths:
+	uv run python scripts/lint_source_paths.py
+
 # Enforce the mechanical documentation rules of docs/AGENTS.md: no roadmap ids or history wording,
 # the per-page line budget, a title and summary, existing paths and link targets, nav registration,
 # and generated reference files that match the code. Offline and deterministic.
@@ -494,13 +498,13 @@ coverage-floors-new: test
 # predicts "green in CI". The uv-native checks run identically everywhere; actionlint and gitleaks
 # are the exceptions — CI installs each one, and locally `make lint-tools` does. Both steps fail
 # when the tool is absent (see lint-actions / lint-secrets above).
-check: hooks lint-tools format-check lint lint-swift lint-android lint-docstrings lint-imports lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
+check: hooks lint-tools format-check lint lint-swift lint-android lint-docstrings lint-imports lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-source-paths lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
 
 # Generated API reference (BE-0065). Deliberately NOT in `check`: like on-device E2E, the
 # reference build is a separate, heavier path (it pulls the `docs` extra) and must not slow the
 # gate. `--strict` fails on a broken reference (e.g. an unresolved symbol). `docs-serve` previews
 # it locally with live reload.
-# Regenerate the roadmap dashboard page from live BE metadata (BE-XXXX). A docs build artifact
+# Regenerate the roadmap dashboard page from live BE metadata (BE-0094). A docs build artifact
 # (gitignored), so every `docs` / `docs-serve` regenerates it first — the page can never drift from
 # the committed roadmap. Needs only stdlib, so it runs without the docs extra.
 roadmap-dashboard:

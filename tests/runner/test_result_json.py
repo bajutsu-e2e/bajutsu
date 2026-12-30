@@ -216,3 +216,9 @@ def test_write_failure_is_warned_about_not_raised(
     assert results[0].ok, results[0].failure
     assert not (run_dir / results[0].sid / "result.json").exists()
     assert "writing result.json failed" in caplog.text
+
+
+def test_the_current_schema_version_has_its_row_in_the_docs() -> None:
+    page = Path(__file__).resolve().parents[2] / "docs" / "reference" / "manifest-versions.md"
+
+    assert f"| {SCHEMA_VERSION} |" in page.read_text(encoding="utf-8")

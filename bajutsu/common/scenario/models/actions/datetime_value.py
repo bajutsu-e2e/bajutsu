@@ -43,7 +43,7 @@ class DatetimeValue(_Model):
     @field_validator("format")
     @classmethod
     def _renderable(cls, v: str | None) -> str | None:
-        """Reject a pattern `strftime` cannot render, at load time rather than mid-run (§6.2)."""
+        """Reject a pattern `strftime` cannot render, at load time rather than mid-run (see docs/reference/scenario/steps-data.md)."""
         if v is None:
             return v
         if not v.strip():

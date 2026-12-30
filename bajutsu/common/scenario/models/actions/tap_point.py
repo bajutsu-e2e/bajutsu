@@ -27,5 +27,7 @@ class TapPoint(_Model):
     @model_validator(mode="after")
     def _in_unit_square(self) -> Self:
         if not (0.0 <= self.x <= 1.0 and 0.0 <= self.y <= 1.0):
-            raise ValueError("tapPoint x/y are normalized fractions and must be within 0..1 (§6.2)")
+            raise ValueError(
+                "tapPoint x/y are normalized fractions and must be within 0..1 (see docs/reference/scenario/steps-input.md)"
+            )
         return self

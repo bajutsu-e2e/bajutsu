@@ -896,7 +896,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   function auLintSoon(){clearTimeout(auLintTimer);auLintTimer=setTimeout(auLint,400);}
 
   // ---- Determinism audit (BE-0145): surface the static stability score inline ----
-  // Read-only, AI-free: /api/audit wraps the same static audit the CLI runs (bajutsu/audit.py). It
+  // Read-only, AI-free: /api/audit wraps the same static audit the CLI runs (bajutsu/analysis/audit/_functions.py). It
   // grades the live YAML, so it rides alongside lint (auLint calls it) rather than on its own timer.
   // Since it fires on every debounced edit, a sequence guard drops a stale response so an older
   // audit can't overwrite (or clear) the badge/findings for newer YAML.

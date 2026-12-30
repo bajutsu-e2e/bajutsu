@@ -56,7 +56,7 @@ class StreamEventsMatch(_Model):
         operators = (self.include, self.exclude, self.order, self.count, self.monotonic)
         if all(o is None for o in operators):
             raise ValueError(
-                "streamEvents requires at least one of include/exclude/order/count/monotonic (§6.4)"
+                "streamEvents requires at least one of include/exclude/order/count/monotonic (see docs/reference/scenario/assertions.md)"
             )
         if self.name is not None and self.count is None and self.monotonic is None:
             raise ValueError("streamEvents: name scopes count or monotonic; set one of them")

@@ -7,7 +7,7 @@ import XCTest
 ///
 /// Each test here drives the *legacy* `Router` and decodes its real response bytes into the
 /// *generated* types, so a schema that drifts from shipped behaviour fails here rather than on a
-/// device. The request-side tests decode the exact JSON `bajutsu/common/drivers/xcuitest.py` sends
+/// device. The request-side tests decode the exact JSON `bajutsu/common/drivers/xcuitest/xcuitest_driver.py` sends
 /// today, which is the other half of the same contract.
 internal final class ContractConformanceTests: XCTestCase {
     private let decoder = JSONDecoder()
@@ -215,7 +215,7 @@ internal final class ContractConformanceTests: XCTestCase {
 
     // MARK: - Requests: the generated types must accept what the driver sends
 
-    /// Each literal below is the body `bajutsu/common/drivers/xcuitest.py` builds today.
+    /// Each literal below is the body `bajutsu/common/drivers/xcuitest/xcuitest_driver.py` builds today.
     ///
     /// Decoding them into the generated request types is what proves the schema did not tighten the
     /// contract under the shipping driver.

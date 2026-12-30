@@ -98,6 +98,9 @@ jobs:
       - name: Lint roadmap ids (every BE reference is a link)
         run: make lint-be-refs
 
+      - name: Lint source paths (every cited bajutsu/ module exists)
+        run: make lint-source-paths
+
       # Fails when a deployed .claude/skills/ file no longer matches its .apm/skills/ source —
       # a hand-edited deployment, or a source edit whose `make skills` was forgotten. apm-cli is a
       # `dev` dependency, so the `uv sync --group dev` above already installed the pinned version —

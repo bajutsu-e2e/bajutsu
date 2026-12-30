@@ -35,6 +35,6 @@ class Drag(_Model):
     def _amount_range(self) -> Self:
         if self.amount is not None and not (0.0 < self.amount <= 1.0):
             raise ValueError(
-                "drag amount is a fraction of the screen and must be within 0..1 (§6.2)"
+                "drag amount is a fraction of the screen and must be within 0..1 (see docs/reference/scenario/steps-input.md)"
             )
         return self

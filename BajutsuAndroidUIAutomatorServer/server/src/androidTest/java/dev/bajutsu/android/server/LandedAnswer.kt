@@ -5,7 +5,7 @@ import android.util.Log
 // The response header POST /act stamps when an accessibility event postdated the injection it
 // just made (BE-0339 Unit 5): the device-clock time of that event. Its *absence* is the answer
 // when none came, which is also what an older server returns — see `publishHeader`. Kept in
-// sync with the host side (`bajutsu/common/backend_cli/adb_resident.py` `_ACT_PUBLISH_HEADER`).
+// sync with the host side (`bajutsu/common/backend_cli/adb_resident/_functions.py` `_ACT_PUBLISH_HEADER`).
 internal const val ACT_PUBLISH_HEADER = "X-Bajutsu-Act-Publish"
 
 internal const val HIERARCHY_CONTENT_TYPE = "application/xml; charset=utf-8"

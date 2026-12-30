@@ -42,15 +42,21 @@ class Swipe(_Model):
         sel_fields = self.on is not None or self.direction is not None
         pt_fields = self.from_ is not None or self.to is not None
         if sel_fields and pt_fields:
-            raise ValueError("swipe cannot mix {on,direction} with {from,to} (§6.2)")
+            raise ValueError(
+                "swipe cannot mix {on,direction} with {from,to} (see docs/reference/scenario/steps-input.md)"
+            )
         if self.amount is not None and not (0.0 < self.amount <= 1.0):
             raise ValueError(
-                "swipe amount is a fraction of the screen and must be within 0..1 (§6.2)"
+                "swipe amount is a fraction of the screen and must be within 0..1 (see docs/reference/scenario/steps-input.md)"
             )
         if self.on is not None and self.direction is not None:
             return self
         if self.amount is not None:
-            raise ValueError("swipe amount applies only to the {on,direction} form (§6.2)")
+            raise ValueError(
+                "swipe amount applies only to the {on,direction} form (see docs/reference/scenario/steps-input.md)"
+            )
         if self.from_ is not None and self.to is not None:
             return self
-        raise ValueError("swipe requires either {on,direction} or {from,to} completely (§6.2)")
+        raise ValueError(
+            "swipe requires either {on,direction} or {from,to} completely (see docs/reference/scenario/steps-input.md)"
+        )

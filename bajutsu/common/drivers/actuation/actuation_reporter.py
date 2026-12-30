@@ -12,7 +12,7 @@ class ActuationReporter(Protocol):
     """A backend that reports the concrete actuations it performed.
 
     A narrow opt-in, like `ViewportProvider` / `ReadLagProvider` / `SettledReadProvider` in
-    `bajutsu/common/drivers/base.py`: a backend that does not implement it simply contributes no records and
+    `bajutsu/common/drivers/base/`: a backend that does not implement it simply contributes no records and
     the run is otherwise unchanged. The orchestrator drains once per step, so each step's outcome
     carries exactly the actuations that step performed.
     """

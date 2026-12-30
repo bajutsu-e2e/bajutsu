@@ -53,7 +53,7 @@ _ANDROID_SERVER = (
 # bearer token every operation but `health` requires is not additive: a runner from before it would
 # serve an open channel, and a Bajutsu from before it would be refused on every call, so the number
 # rose to 2.
-_PINNED_CONTRACT_DIGEST = "5cff4b03484fefd170591694db9f4f71c4fd161f307628062b16704b918be55c"
+_PINNED_CONTRACT_DIGEST = "246f7ff95d82222325268eb02bb840f88d572736210e2f3cd1dc6b120aad6f5e"
 
 
 def _number(path: Path, pattern: str) -> int:

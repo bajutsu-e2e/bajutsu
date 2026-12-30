@@ -39,7 +39,7 @@ class VarJson(_Model):
         written = [o is not None for o in (self.equals, self.exists, self.not_exists, self.matches)]
         if sum(written) != 1:
             raise ValueError(
-                "var json requires exactly one of equals/exists/notExists/matches (§6.4)"
+                "var json requires exactly one of equals/exists/notExists/matches (see docs/reference/scenario/assertions.md)"
             )
         _check_pattern(self.matches, "var json matches")
         return self
@@ -110,6 +110,8 @@ class VarMatch(_Model):
     @model_validator(mode="after")
     def _has_condition(self) -> Self:
         if all(c is None for c in (self.contains, self.excludes, self.matches, self.json_)):
-            raise ValueError("var requires at least one of contains/excludes/matches/json (§6.4)")
+            raise ValueError(
+                "var requires at least one of contains/excludes/matches/json (see docs/reference/scenario/assertions.md)"
+            )
         _check_pattern(self.matches, "var matches")
         return self

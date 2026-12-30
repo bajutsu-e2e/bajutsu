@@ -1064,7 +1064,7 @@ class XcuitestDriver:
         coordinate tap at the same cell's exact frame center lands and registers the selection —
         a coordinate on the boundary shared with an adjacent cell can register that neighbor
         instead, which is why the exact center, not an arbitrary point in the frame, is used
-        (roadmap item). Re-resolved fresh before every tap rather than once for the whole call:
+        (BE-0433). Re-resolved fresh before every tap rather than once for the whole call:
         nothing about this recycled collection view guarantees a cell's frame stays put while an
         earlier index in the same call is still being tapped.
 

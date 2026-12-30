@@ -118,9 +118,13 @@ def validate_id_candidates(field: str, value: str | list[str] | None) -> None:
     if not isinstance(value, list):
         return
     if not (value and all(c for c in value)):
-        raise ValueError(f"{field} list must hold non-empty candidates (§5)")
+        raise ValueError(
+            f"{field} list must hold non-empty candidates (see docs/reference/scenario/selectors.md)"
+        )
     if "." not in value[0] and any("." in c for c in value[1:]):
-        raise ValueError(f"{field} list must put the canonical (dotted) id first: {value!r} (§5)")
+        raise ValueError(
+            f"{field} list must put the canonical (dotted) id first: {value!r} (see docs/reference/scenario/selectors.md)"
+        )
 
 
 def matches(el: Element, sel: Selector) -> bool:

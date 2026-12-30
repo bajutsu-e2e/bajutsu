@@ -478,7 +478,9 @@ class Step(_Model):
     @classmethod
     def _safe_name(cls, v: str | None) -> str | None:
         if v is not None and (any(c in v for c in _UNSAFE_STEP_NAME_CHARS) or v in (".", "..")):
-            raise ValueError(f"name must not contain a path separator or be '.'/'..' (§6.2): {v!r}")
+            raise ValueError(
+                f"name must not contain a path separator or be '.'/'..' (see docs/reference/scenario/steps-input.md): {v!r}"
+            )
         return v
 
     @field_validator("navigate", mode="before")
@@ -500,7 +502,7 @@ class Step(_Model):
 
     @model_validator(mode="after")
     def _one_action(self) -> Self:
-        _exactly_one(self, _STEP_ACTIONS, "§6.2")
+        _exactly_one(self, _STEP_ACTIONS, "see docs/reference/scenario/steps-input.md")
         return self
 
     @model_validator(mode="after")
@@ -537,26 +539,32 @@ class Step(_Model):
         block = self.when is not None
         kind = "conditional block" if block else "target group"
         if not block and not self.target:
-            raise ValueError("steps: target is required on a target group (§6.2)")
+            raise ValueError(
+                "steps: target is required on a target group (see docs/reference/scenario/steps-input.md)"
+            )
         if not self.steps:
-            raise ValueError(f"steps: a {kind}'s steps must not be empty (§6.2)")
+            raise ValueError(
+                f"steps: a {kind}'s steps must not be empty (see docs/reference/scenario/steps-input.md)"
+            )
         for field in _MODIFIERS:
             if field in ("target", "when"):
                 continue
             if getattr(self, field) is not None:
                 alias = type(self).model_fields[field].alias or field
-                raise ValueError(f"steps: {alias} is not supported on a {kind} (§6.2)")
+                raise ValueError(
+                    f"steps: {alias} is not supported on a {kind} (see docs/reference/scenario/steps-input.md)"
+                )
         for child in self.steps:
             if child.steps is not None:
                 inner = "conditional block" if child.when is not None else "target group"
                 article = "another" if inner == kind else "a"
                 raise ValueError(
-                    f"steps: a {inner} cannot nest directly inside {article} {kind} (§6.2)"
+                    f"steps: a {inner} cannot nest directly inside {article} {kind} (see docs/reference/scenario/steps-input.md)"
                 )
             if self.target is not None and child.target is not None:
                 raise ValueError(
                     f"steps: a step nested directly inside a {kind} must omit target — "
-                    f"the {kind} already fixed it (§6.2)"
+                    f"the {kind} already fixed it (see docs/reference/scenario/steps-input.md)"
                 )
         return self
 

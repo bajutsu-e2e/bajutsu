@@ -26,5 +26,7 @@ class RandomValue(_Model):
 
     @model_validator(mode="after")
     def _one_kind(self) -> Self:
-        _exactly_one(self, ("string", "int_", "float_", "uuid"), "§6.2")
+        _exactly_one(
+            self, ("string", "int_", "float_", "uuid"), "see docs/reference/scenario/steps-data.md"
+        )
         return self

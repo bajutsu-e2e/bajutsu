@@ -282,7 +282,7 @@ internal final class TransportParityTests: XCTestCase {
     /// `charset=utf-8` to every JSON reply, where `Router` sent a bare `application/json`.
     ///
     /// It is safe because the driver never reads the header — `_decode` in
-    /// `bajutsu/common/drivers/xcuitest.py` takes only the status code and the body — and
+    /// `bajutsu/common/drivers/xcuitest/_functions.py` takes only the status code and the body — and
     /// `/screenshot`, the one reply whose type the driver does branch on by path, is unaffected.
     internal func testJSONRepliesGainACharsetParameter() throws {
         XCTAssertEqual(try self.harness.wire("GET", "/health").contentType, "application/json; charset=utf-8")

@@ -2,7 +2,7 @@ import Foundation
 
 /// One rule of the interruption policy: the prompt's identifying labels, and the label to tap on it.
 ///
-/// The Python mirror is `ResolvedAlertRule` (`bajutsu/common/orchestrator/types.py`). Matching
+/// The Python mirror is `ResolvedAlertRule` (`bajutsu/common/orchestrator/types/resolved_alert_rule.py`). Matching
 /// requires the prompt's *full* label set, since a single shared label (e.g. "Allow") cannot tell
 /// two covered prompts apart.
 public struct InterruptionRule: Sendable, Equatable {
