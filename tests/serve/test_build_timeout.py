@@ -40,7 +40,7 @@ class _Recorder:
 
 @pytest.fixture(autouse=True)
 def _short_drain(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(jobs, "_BUILD_DRAIN_SECONDS", 0.5)
+    monkeypatch.setattr(jobs, "_DRAIN_SECONDS", 0.5)
 
 
 def _build(tmp_path: Path, script: str, *, timeout: float) -> tuple[bool, srv.Job]:
