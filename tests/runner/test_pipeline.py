@@ -186,7 +186,8 @@ def test_a_cleanup_crash_retries_only_a_scenario_that_had_not_failed(
     else:
         assert not result.ok
         assert result.failure is not None
-        assert result.failure.endswith("; cleanup: backend crashed")
+        assert failure_prefix in result.failure
+        assert "; cleanup: backend crashed: " in result.failure
         assert events == ["release-1"]
 
 

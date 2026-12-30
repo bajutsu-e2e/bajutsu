@@ -1007,7 +1007,7 @@ def _dispatch_cleanup(
             if failure is None:
                 raise
             _logger.warning("cleanup: backend crashed; keeping the run's failure: %s", crash)
-            return f"{failure}; cleanup: backend crashed", verdict
+            return f"{failure}; cleanup: backend crashed: {crash}", verdict
         if reason is not None:
             failure = f"cleanup: {reason}" if failure is None else f"{failure}; cleanup: {reason}"
     return failure, verdict

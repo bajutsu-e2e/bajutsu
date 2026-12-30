@@ -601,9 +601,9 @@ def test_a_cleanup_crash_keeps_an_earlier_failure(
     result = run_scenario(_tap_c_crashes(), scenario, FakeClock())
     assert not result.ok
     assert result.failure is not None
-    assert result.failure.endswith("; cleanup: backend crashed")
-    # The backend is gone, so no rule after the crash runs.
-    assert [o.target for o in result.after_outcomes if "a" in o.target] == []
+    assert result.failure.endswith("; cleanup: backend crashed: runner crashed (test)")
+    # The backend is gone, so neither the crashing rule nor the one after it records an outcome.
+    assert len(result.after_outcomes) == len(first_rule)
 
 
 def test_a_cleanup_crash_on_a_passing_run_still_propagates() -> None:

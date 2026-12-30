@@ -90,7 +90,8 @@ The rules:
 - **Cleanup runs after the verdict.** Rules run in declaration order. A rule's `on` is `always`, `success`, or `failure`.
   A rule with an error does not stop the phase. Its reason becomes the `failure` of a passing run.
   On a run that already has a `failure`, the reason joins it.
-  A `BackendCrashError` on such a run ends the phase with `cleanup: backend crashed` and starts no retry.
+  A `BackendCrashError` on such a run ends the phase and starts no retry.
+  The reason then gains `cleanup: backend crashed: <message>`.
 - **Conditions poll to a deadline.** Waits and asserts use [`deadline_ticks`](../../bajutsu/common/drivers/base/_functions.py).
   It has a monotonic deadline and a capped backoff.
   The one fixed pause is the `sleep` step.
