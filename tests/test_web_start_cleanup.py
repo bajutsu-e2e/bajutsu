@@ -79,7 +79,6 @@ def test_a_failed_constructor_releases_the_started_browser() -> None:
     assert (browser.closed, pw.closed) == (1, 1)
 
 
-@pytest.mark.skipif(importlib.util.find_spec("playwright") is None, reason="needs the web extra")
 def test_a_failing_close_in_the_constructor_is_logged(caplog: pytest.LogCaptureFixture) -> None:
     class _Broken(_Closable):
         def stop(self) -> None:
@@ -98,6 +97,7 @@ def test_a_failing_close_in_the_constructor_is_logged(caplog: pytest.LogCaptureF
     assert "closing the browser after a failed start failed" in caplog.text
 
 
+@pytest.mark.skipif(importlib.util.find_spec("playwright") is None, reason="needs the web extra")
 def test_a_failed_launch_stops_playwright(monkeypatch: pytest.MonkeyPatch) -> None:
     pw = _Closable()
 
