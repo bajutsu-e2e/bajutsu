@@ -187,7 +187,7 @@ _STRAY = "(${params.x}"
     [
         f"steps: [{{ tap: {{ labelMatches: '{_STRAY}' }} }}]",
         f"steps: []\n  expect: [{{ exists: {{ labelMatches: '{_STRAY}' }} }}]",
-        "steps: []\n  interrupts:\n"
+        "steps: [{ tap: { id: a } }]\n  interrupts:\n"
         f"    - {{ condition: {{ exists: {{ labelMatches: '{_STRAY}' }} }}, steps: [] }}",
     ],
     ids=["step", "expect", "interrupt"],
@@ -232,7 +232,8 @@ def test_a_hooks_component_with_an_unexpanded_token_is_checked_at_load(tmp_path:
     )
     path = tmp_path / "s.yaml"
     path.write_text(
-        "- name: s\n  hooks: { use: [{ hook: ./h.hook.yaml }] }\n  steps: []\n", encoding="utf-8"
+        "- name: s\n  hooks: { use: [{ hook: ./h.hook.yaml }] }\n  steps: [{ tap: { id: a } }]\n",
+        encoding="utf-8",
     )
 
     with pytest.raises(ValueError, match="not a valid regex"):
