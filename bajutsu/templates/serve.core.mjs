@@ -11,7 +11,7 @@
 // core and the sections used to form a cycle that was safe only because every cross-module
 // binding was read at call time. serve.author.mjs is the entry module the page loads; it imports
 // every section, so the registry is complete before any dispatch happens.
-import {esc, FETCH_ERROR, isFetchError, failedJSON, gradeSummary, GRADE_CLASS, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass} from './serve.pure.mjs';
+import {jobErrorLine, esc, FETCH_ERROR, isFetchError, failedJSON, gradeSummary, GRADE_CLASS, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass} from './serve.pure.mjs';
 import {parseScreenQuery, screenQuery, shareUrl, stashReturnQuery, viewQuery} from './serve.share.mjs';
 import {prefersReducedMotion, motionOff, playEnter} from './serve.theme.mjs';
 
@@ -99,6 +99,8 @@ async function cancelJob(id,stop){
     const res=await fetch('/api/jobs/'+id+'/cancel',{method:'POST'});
     // A refusal (404: the job is not in the caller's orgs; BE-0425) would otherwise leave the button on "Stopping…".
     if(!res.ok){stop.disabled=false;stop.textContent=res.status===404?'Job not reachable':'Stop failed'}
+    // Accepted is not stopped: the job ends once its worker hears of the cancel and reports.
+    else stop.textContent='Stop requested, waiting for worker…';
   }catch{stop.disabled=false;stop.textContent='Stop failed'}
 }
 // Live-stream a job's log over SSE (BE-0015): a `log` event per line, then one `done` event with
@@ -131,6 +133,8 @@ function streamJob(id,onLog,onDone,onHuman,onNotice,onArtifact,onFatal){
 }
 function appendLine(el,line){el.textContent+=(el.textContent?'\n':'')+line;el.scrollTop=el.scrollHeight}
 function setStatus(el,t,c){el.textContent=t;el.className='status '+c}
+// A job that never produced a run (a missing environment, a lost worker) says why only in its result.
+function showJobError(j,el){const line=jobErrorLine(j);if(line&&el)appendLine(el,line)}
 // Fetch JSON, resolving to `fallback` on any failure — a network error, a non-2xx response, or an
 // unparseable body. Every panel degrades this way, so the try/catch lives here once instead of at
 // each call site. `res.ok` is part of that: a non-2xx body is the server's error payload, never data
@@ -1137,7 +1141,7 @@ async function loadSims(){
 // exported at their declarations above; everything here is a plain shared helper or orchestrator.
 export {
   copyShareLink, switchOrg,
-  $, setBusy, cancelJob, streamJob, appendLine, esc, setStatus, getJSON, postJSON, startJob,
+  $, setBusy, cancelJob, streamJob, appendLine, showJobError, esc, setStatus, getJSON, postJSON, startJob,
   FETCH_ERROR, isFetchError, unavailableReason,
   renderGradeBadge, wireDoctor,
   openModal, closeModal, openSheet, closeSheet, showView, loadConfig, loadVersion, setCfgName, closeFs,

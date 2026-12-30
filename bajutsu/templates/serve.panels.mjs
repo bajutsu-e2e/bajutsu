@@ -5,7 +5,7 @@
 // (the record/replay job ids, the selected run, the Run-result show/hide hooks) lives on the shared
 // `state` object rather than module-level lets, since more than one module writes it.
 import {
-  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob,
+  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, showJobError, startJob,
   openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable, hook, registerHooks,
   restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, setLabelChoice, copyShareLink,
@@ -17,6 +17,7 @@ import {holdLines, isHeld} from './serve.compare.mjs';
 // ---- Record: author a scenario from a goal ----
 async function recDone(j){
   state.recPoll=null;state.recJobId=null;setBusy($('#rec-go'),$('#rec-stop'),false);hideHandoffPanel();
+  showJobError(j,$('#rec-out'));
   if(j.cancelled){setStatus($('#rec-status'),'cancelled','ng');return}
   setStatus($('#rec-status'),j.ok?'authored ✓':'failed', j.ok?'ok':'ng');
   if(j.ok&&(j.outPath||state.recPath)){await refreshLegGate();await loadGenerated(j.outPath||state.recPath);loadScenarios();}
@@ -82,6 +83,7 @@ async function sendHandoff(body){
 }
 function recRunDone(j){
   state.recRunPoll=null;state.recRunJobId=null;setBusy($('#rec-run'),$('#rec-runstop'),false);
+  showJobError(j,$('#rec-out'));
   showReportPanel();  // re-show the pane (the user may have closed it mid-run) so the result lands
   const rs=$('#rec-runstatus');
   // Same as the Replay tab's runDone: a cancelled run has a report to show (BE-0370).
@@ -293,6 +295,7 @@ function pickedUdids(){return [...$('#sims').querySelectorAll('.simck:checked')]
 function onSimChange(){const n=pickedUdids().length;if(n>0)$('#workers').value=n}
 function runDone(j){
   state.poll=null;state.runJobId=null;setBusy($('#go'),$('#stop'),false);
+  showJobError(j,$('#out'));
   // A cancelled run keeps its own label but is no longer a dead end: it writes a manifest and a
   // report like any other failed run (BE-0370), so fall through to embed them.
   if(j.cancelled)setStatus($('#status'),'cancelled','ng');
@@ -477,6 +480,7 @@ function triageDone(id,target,scenario,j){
   state.triageJobId=null;
   const res=tq('#triage-result');if(!res)return;  // the panel was torn down (user navigated away)
   setBusy(tq('#triage-go'),tq('#triage-stop'),false);
+  showJobError(j,tq('#triage-log'));
   if(j.cancelled){res.innerHTML='<div class="triageerr">cancelled</div>';return}
   if(!j.ok){res.innerHTML='<div class="triageerr">triage failed — see the log above.</div>';return}
   loadTriageResult(id,target,scenario);
