@@ -196,16 +196,17 @@ def test_mock_ignores_status_in_the_matcher_like_ios() -> None:
 
 
 def test_mock_honors_delay_ms_before_fulfilling() -> None:
-    # delayMs is an author-requested latency injection (implemented on iOS); web honors it too.
-    # The sleep is injected so the test asserts the delay without actually waiting.
-    sleeps: list[float] = []
+    # delayMs is an author-requested latency injection (implemented on iOS); web honors it too. The
+    # wait goes through the page, which keeps delivering events while the response is held.
+    waits: list[tuple[float, bool]] = []
     page = _FakePage()
     mock = Mock(match=RequestMatch(path="/slow"), respond=MockResponse(delayMs=50.0))
-    WebNetworkCollector(page, mocks=[mock], sleep=sleeps.append)
     route = _FakeRoute(_FakeRequest("GET", "https://api.test/slow"))
+    page.wait_for_timeout = lambda ms: waits.append((ms, route.fulfilled is None))  # type: ignore[attr-defined]
+    WebNetworkCollector(page, mocks=[mock])
     page.route_request(route)
     assert route.fulfilled is not None
-    assert sleeps == [0.05]  # 50 ms, not a synchronization wait
+    assert waits == [(50.0, True)]
 
 
 def test_request_assertion_passes_over_web_collected_exchanges() -> None:
