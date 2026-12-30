@@ -67,13 +67,13 @@ A list in `id` or `idMatches` matches an element whose identifier equals any can
 
 On the web backend, the tree holds the elements of every iframe, placed on the page. A hidden or zero-size iframe holds nothing to read.
 
-A transform can stop the driver from placing a visible iframe, such as a scale or a rotation. A skew, a 3D transform, or a zoom does the same. Its elements then stay out of the tree. A check that passes on absence fails and says why:
+The driver cannot place a visible iframe under a zoom, or under any transform but a translation. Its elements then stay out of the tree. A check that passes on absence fails and says why:
 
 - `exists` with `negate: true`
 - `count` with `equals` or `atMost`
 - `wait` with `until: gone`, which keeps polling until the timeout
 
-A check that finds its element elsewhere on the page still passes. A `css` selector never looks into an iframe, so this rule skips it. A translation alone keeps an iframe readable.
+A check that finds its element elsewhere on the page still passes. A `css` selector never looks into an iframe, so this rule skips it.
 
 ## Point selectors
 
