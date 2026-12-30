@@ -2218,6 +2218,11 @@ def test_query_marks_a_snapshot_that_left_a_drawn_iframe_out(
     elements = drv.query()
     assert [el["identifier"] for el in elements] == ["outer"]
     assert isinstance(elements, base.IncompleteElements) is incomplete
+    # A tagged read keeps both marks; dropping the tagged one makes a `tag` selector raise.
+    scoped: list[tuple[base.Element, Any]] = [(el, None) for el in elements]
+    tagged = PlaywrightDriver._snapshot(scoped, True, incomplete=incomplete)
+    assert isinstance(tagged, base.TaggedElements)
+    assert isinstance(tagged, base.IncompleteElements) is incomplete
 
 
 def test_query_ignores_an_iframe_already_removed_from_the_page(

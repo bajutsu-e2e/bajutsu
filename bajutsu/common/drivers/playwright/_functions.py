@@ -259,6 +259,8 @@ _IFRAME_CONTENT_BOX_JS = """
           el.clientWidth - pl - pr, el.clientHeight - pt - pb];
 }
 """
+# The script returns the sentinel as a literal, so keep the two spellings in step.
+assert f"'{_UNTRANSLATABLE}'" in _IFRAME_CONTENT_BOX_JS
 
 
 # A child frame's records, plus whether it is cross-origin to the top page. Reaching into
