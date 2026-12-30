@@ -178,6 +178,23 @@ def test_a_staging_file_outside_the_run_directory_is_left_and_disclosed(
     assert "deleted" not in reason
 
 
+def test_a_gone_staging_file_outside_the_run_directory_does_not_raise(tmp_path: Path) -> None:
+    run = tmp_path / "run"
+    interval = intervals.Interval(
+        kind="deviceLog", path=run / "00-s" / "device.log", _proc=_Proc(RuntimeError("boom"))
+    )
+    staged = tmp_path / "elsewhere" / "device.log"
+    interval._inner = intervals.Interval(
+        kind="deviceLog", path=staged, _proc=_Proc(RuntimeError("boom"))
+    )
+    sink = _sink(run)
+
+    assert sink.finish_scenario_intervals("00-s", [interval]) == []
+
+    ((_, reason),) = sink.take_dropped_captures()
+    assert "deleted" not in reason
+
+
 def test_a_drop_with_no_file_on_disk_claims_no_deletion(tmp_path: Path) -> None:
     run = tmp_path / "run"
     sink = _sink(run)

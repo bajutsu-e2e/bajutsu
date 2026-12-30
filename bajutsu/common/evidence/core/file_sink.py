@@ -398,8 +398,9 @@ class FileSink:
         files = [f"{scenario_id}/{name}" for name in dict.fromkeys(names)]
         # A failed relocation leaves an adopted recording where it was staged, unmasked.
         staged = interval.staging_path
-        if staged is not None and not self._staged_outside(interval):
-            files.append(str(staged.resolve().relative_to(self._writer.run_dir.resolve())))
+        run_dir = self._writer.run_dir.resolve()
+        if staged is not None and staged.resolve().is_relative_to(run_dir):
+            files.append(str(staged.resolve().relative_to(run_dir)))
         return files
 
     def _staged_outside(self, interval: intervals.Interval) -> bool:
