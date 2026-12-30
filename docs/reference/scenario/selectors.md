@@ -13,7 +13,7 @@ All fields written in one selector must all match. A selector needs at least one
 | `id` | The element identifier, exactly | A string, or a list of candidates (any one matches). |
 | `idMatches` | The identifier against a glob | Case-sensitive `fnmatch` glob. A string or a list of globs (any one matches). |
 | `label` | The label, exactly | |
-| `labelMatches` | The label against a regex | Regex search, so a plain substring also works. |
+| `labelMatches` | The label against a regex | Regex search, so a plain substring also works. See [rejected values](assertions.md#rejected-values). |
 | `traits` | The element's trait set | Every listed trait must be present (subset test). |
 | `value` | The value, exactly | |
 | `within` | A container scope | The element's frame must sit inside a matched container's frame. |

@@ -6,6 +6,8 @@ from typing import Self
 
 from pydantic import Field, ValidationInfo, model_validator
 
+from bajutsu.common.scenario.models._base import Count, check_regex
+
 from ._endpoint_match import _EndpointMatch
 from ._non_empty import reject_empty
 
@@ -29,7 +31,7 @@ class RequestMatch(_EndpointMatch):
         alias="bodyMatches",
         description="Regex or substring matched against the raw request body.",
     )
-    count: int | None = Field(
+    count: Count | None = Field(
         default=None,
         description="How many exchanges matched: exact for the `request` assertion, a lower bound for the `request` form of an `until` wait, and ignored inside `requestSequence` and `responseSchema.request`.",
     )
@@ -37,6 +39,8 @@ class RequestMatch(_EndpointMatch):
     @model_validator(mode="after")
     def _has_criterion(self, info: ValidationInfo) -> Self:
         reject_empty(info, bodyMatches=self.body_matches)
+        if self.body_matches:
+            check_regex(self.body_matches, "bodyMatches")
         if (
             self._endpoint_is_empty()
             and self._dictionaries_are_empty()

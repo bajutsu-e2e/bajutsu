@@ -6,7 +6,7 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from bajutsu.common.scenario.models._base import _Model
+from bajutsu.common.scenario.models._base import NonNegativeFloat, _Model
 
 
 class SelectPhotos(_Model):
@@ -26,7 +26,7 @@ class SelectPhotos(_Model):
     indices: list[int] = Field(
         description="Zero-based positions in the picker grid of the images to pick."
     )
-    timeout: float = Field(description="Seconds to wait for the picker.")
+    timeout: NonNegativeFloat = Field(description="Seconds to wait for the picker.")
 
     @model_validator(mode="after")
     def _indices_shape(self) -> Self:

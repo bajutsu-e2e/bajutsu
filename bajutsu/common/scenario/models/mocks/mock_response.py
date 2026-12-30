@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from bajutsu.common.scenario.models._base import _Model
+from bajutsu.common.scenario.models._base import NonNegativeFloat, _Model
 
 
 class MockResponse(_Model):
@@ -15,7 +15,7 @@ class MockResponse(_Model):
     body: str | None = Field(
         default=None, description="Response body text; an empty body when omitted."
     )
-    delay_ms: float | None = Field(
+    delay_ms: NonNegativeFloat | None = Field(
         default=None,
         alias="delayMs",
         description="Artificial latency in milliseconds before the response is returned.",

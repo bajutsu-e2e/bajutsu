@@ -6,10 +6,43 @@ manifest/report, so the recorded scenario shows the token, never the secret."""
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
+
+from pydantic import BaseModel, ValidationError
 
 from bajutsu.common.scenario import Assertion, Step, interp
 from bajutsu.common.scenario.fixture_refs import copy_fixture_state
+from bajutsu.common.scenario.models._base import expansion_done
 from bajutsu.common.scenario.models.assertions._non_empty import SUBSTITUTED
+
+
+class SubstitutedValueError(ValueError):
+    """A value is invalid once its `${...}` token is replaced; the message never quotes it."""
+
+
+def validate_substituted[M: BaseModel](model: type[M], data: Any) -> M:
+    """Re-validate *data*, a model's dump with its `${...}` tokens replaced.
+
+    Raises:
+        SubstitutedValueError: A value is invalid. The message names the fields only, because a
+            substituted value may be a secret and pydantic's own error quotes its input.
+    """
+    try:
+        with expansion_done():
+            return model.model_validate(data, context=SUBSTITUTED)
+    except ValidationError as e:
+        # An after-validator on the root model reports no location, so the error itself names the
+        # field where it can.
+        fields = sorted(
+            {
+                ".".join(str(part) for part in err["loc"])
+                or getattr(err.get("ctx", {}).get("error"), "field", model.__name__)
+                for err in e.errors()
+            }
+        )
+        raise SubstitutedValueError(
+            f"invalid value after ${{...}} substitution at: {', '.join(fields)}"
+        ) from None
 
 
 def _interp_step(step: Step, bindings: Mapping[str, str]) -> Step:
@@ -43,7 +76,7 @@ def _interp_step(step: Step, bindings: Mapping[str, str]) -> Step:
     # substituted then.
     pushed = interpolated.get("push")
     _restore_authored(interpolated, dumped)
-    result = Step.model_validate(interpolated, context=SUBSTITUTED)
+    result = validate_substituted(Step, interpolated)
     if pushed is not None:
         assert result.push is not None  # the authored `push` was put back above
         result = result.model_copy(
@@ -109,10 +142,6 @@ def _restore_authored(interpolated: object, authored: object) -> None:
             _restore_authored(item, original)
 
 
-# The namespaces bound only at run time. Any other `${...}` text is the author's literal.
-_RUNTIME_NAMESPACES = ("vars.", "secrets.", "hooks.")
-
-
 class UnresolvedToken(ValueError):
     """A runtime token has no value; the message names the token and quotes no value."""
 
@@ -146,7 +175,7 @@ def _unbound_names(authored: object, bindings: Mapping[str, str]) -> list[str]:
     return sorted(
         t
         for t in interp.find_tokens(authored) - bindings.keys()
-        if t.startswith(_RUNTIME_NAMESPACES)
+        if t.startswith(interp.RUNTIME_NAMESPACES)
     )
 
 
@@ -230,9 +259,9 @@ def _interp_asserts(asserts: list[Assertion], bindings: Mapping[str, str]) -> li
     return [
         a
         if a.var is not None
-        else Assertion.model_validate(
+        else validate_substituted(
+            Assertion,
             interp.interpolate(a.model_dump(by_alias=True, exclude_unset=True), bindings),
-            context=SUBSTITUTED,
         )
         for a in asserts
     ]

@@ -91,6 +91,12 @@ The selector fields sit beside `negate`, which defaults to `false`. `negate: tru
 
 Write a single operator from `equals`, `contains`, and `matches`. An empty `contains` or `matches` fails to load, because it would match every value. A `${...}` token that substitutes to an empty string fails the assertion at run time. The reason names the field, not the value. An element with no value or label fails every operator. Values are strings: quote a number ([`text_match.py`](../../../bajutsu/common/scenario/models/assertions/text_match.py)).
 
+### Rejected values
+
+The loader refuses a regex that does not compile, in selectors and assertions alike. It also refuses an empty `labelMatches` or `$matches`. A negative count and an infinite or NaN number fail to load too.
+
+Some tokens get substituted: `params`, `row`, `vars`, `secrets` and `hooks`. A regex that holds one loads as written. The runner checks it after substitution. Any other `${...}` text is literal, so the loader checks it as written. A token that no component or data row fills is literal too. A rejected result fails the step or the `expect` phase. The reason names the field and omits the value.
+
 ### `count`
 
 Write `sel` and one of `equals`, `atLeast`, and `atMost`, each an integer ([`count_match.py`](../../../bajutsu/common/scenario/models/assertions/count_match.py)). Example: `count: { sel: { idMatches: "list.row.*" }, atLeast: 2 }`.
@@ -204,7 +210,7 @@ The model is [`visual_match.py`](../../../bajutsu/common/scenario/models/asserti
 | `element` | whole screen | A selector. The screenshot and baseline are cropped to that element's frame. It never takes `css`. |
 | `fullPage` | `false` | Compare the whole scrollable page. Web only. |
 | `compare` | the target's `evidence.visualCompare`, else `exact` | Engine: `exact` or `pixelmatch`. |
-| `threshold` | `0.0` | Allowed difference, in percent of pixels. |
+| `threshold` | `0.0` | Allowed difference, in percent of pixels. It must be below 100, which would pass every screen. |
 | `colorTolerance` | `0.1` | Per-pixel tolerance from 0 to 1. `pixelmatch` only. |
 | `antialiasing` | `true` | Discount anti-aliased pixels. `pixelmatch` only. |
 | `exclude` | none | Regions to ignore: `{ x, y, w, h }` in screenshot pixels, or `{ selector: <selector> }`. |

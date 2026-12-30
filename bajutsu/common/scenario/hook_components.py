@@ -27,6 +27,7 @@ from bajutsu.common.scenario.component_file import (
 from bajutsu.common.scenario.expand import expand_steps
 from bajutsu.common.scenario.load_expanded import ComponentResolver
 from bajutsu.common.scenario.models import CleanupRule, Scenario, Step
+from bajutsu.common.scenario.models._base import check_expanded
 from bajutsu.common.scenario.models.hook_command import (
     HookCommand,
     HookWhen,
@@ -91,6 +92,7 @@ def apply_hook_component(use: HookUse, *, config_dir: ConfigDir, base: Path) -> 
             )
             for rule in component.cleanup
         ]
+        check_expanded([*setup, *cleanup])
     except ValidationError as e:
         # Rebuilt from the file's own entries, so its input values stay out as at load.
         raise ValueError(f"{where}: {redacted_errors(e)}") from None

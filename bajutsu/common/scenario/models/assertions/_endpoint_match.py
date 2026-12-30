@@ -6,7 +6,7 @@ from typing import Any, Self
 
 from pydantic import Field, ValidationInfo, model_validator
 
-from bajutsu.common.scenario.models._base import _Model
+from bajutsu.common.scenario.models._base import _Model, check_regex
 
 from ._dict_matcher import check_dict_matcher
 from ._non_empty import reject_empty
@@ -47,6 +47,10 @@ class _EndpointMatch(_Model):
         check_dict_matcher(self.query, "query")
         check_dict_matcher(self.body, "body")
         reject_empty(info, urlMatches=self.url_matches, pathMatches=self.path_matches)
+        if self.url_matches:
+            check_regex(self.url_matches, "urlMatches")
+        if self.path_matches:
+            check_regex(self.path_matches, "pathMatches")
         return self
 
     def _endpoint_is_empty(self) -> bool:
