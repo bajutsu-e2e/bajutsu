@@ -1017,7 +1017,11 @@
       // Folding or unfolding while paused moves no playhead; the fold handlers above have already
       // run by the time this one does.
       ROOT.addEventListener('click', (e) => {
-        if(e.target.closest('.grouptoggle, [data-act]')) markFoldedHead();
+        if(!e.target.closest('.grouptoggle, [data-act]')) return;
+        const wasFolded = head;
+        markFoldedHead();
+        // Only a fold that reveals the playing row scrolls; other toggles leave the box alone.
+        if(wasFolded && !head) scrollIntoBox(box, lastCur);
       });
       rows.forEach((r) => {
         r.addEventListener('click', (e) => {

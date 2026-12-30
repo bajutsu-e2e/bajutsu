@@ -95,3 +95,15 @@ def test_a_folded_groups_heading_stands_in_for_the_playing_row(page: Any, tmp_pa
     assert page.eval_on_selector(box, "b => b.scrollTop") == before
     page.click(".grouptoggle")
     assert page.locator(head).count() == 0
+    # Fold again, scroll the box elsewhere, then unfold: the playing row comes back into view.
+    page.click(".grouptoggle")
+    page.eval_on_selector(box, "b => { b.scrollTop = 999; }")
+    page.click(".grouptoggle")
+    assert page.eval_on_selector(
+        "tr.playing",
+        """r => {
+            const row = r.getBoundingClientRect();
+            const view = r.closest('.rich-scroll').getBoundingClientRect();
+            return row.top < view.bottom && row.bottom > view.top;
+        }""",
+    )

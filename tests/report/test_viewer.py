@@ -829,3 +829,8 @@ def test_html_percent_encodes_each_element_of_an_evidence_path(tmp_path: Path) -
     (tmp_path / step / "after.png").write_bytes(b"PNG")
     out = html_report("run1", [r], tmp_path)
     assert 'src="00-s1/Tap%20item%20%232%20100%25%3F/after.png"' in out
+
+
+def test_a_scenario_without_a_recording_gets_the_single_column_body() -> None:
+    r = RunResult(scenario="s1", ok=True, steps=[])
+    assert 'class="body norec"' in html_report("run1", [r])

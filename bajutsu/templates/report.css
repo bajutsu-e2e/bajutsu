@@ -271,8 +271,8 @@ img.shot{height:52px;border:1px solid var(--line,#d0d7de);border-radius:4px;vert
    later column instead of just leaving a blank one. */
 .vz-sttbl{width:100%}
 /* A fixed 340px step column leaves the video a sliver on a phone-width `.vz-box` (which itself
-   shrinks to `96vw`) — stack video-then-steps instead, the same fallback the `.body` grid above
-   already uses at this breakpoint. */
+   shrinks to `96vw`) — stack video-then-steps instead: the same one-column fallback the `.body`
+   grid above takes, there against the card's own width rather than the viewport's. */
 @media(max-width:760px){
  .vz-box{flex-direction:column}
  .vz-steps{width:auto;flex:1;min-height:0;border-left:0;border-top:1px solid var(--line,#d0d7de)}
