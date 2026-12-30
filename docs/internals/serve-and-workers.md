@@ -90,7 +90,7 @@ sequenceDiagram
 2. **Lease.** A worker polls `/api/worker/lease` with the tokens it advertises. The server registers it, then leases the oldest job it can serve ([`worker_lease`](../../bajutsu/serve/operations/worker.py)). The reply carries the spec, download URLs, and the org's stored secrets ([`_lease_body`](../../bajutsu/serve/operations/worker.py)).
 3. **Run.** The worker stages a workspace. [`execute_job_spec`](../../bajutsu/serve/server/worker_job.py) then runs the job in its own process group ([`_run_slot`](../../bajutsu/serve/cli/worker.py)).
 4. **Heartbeat and log.** The worker renews the lease and streams log lines. The server publishes them to the job's event stream ([`worker_heartbeat`](../../bajutsu/serve/operations/worker.py), [`worker_log`](../../bajutsu/serve/operations/worker.py)).
-   The worker retries a log post that gets a 5xx or no answer. The stream states the number of lines the worker gave up on ([`worker.py`](../../bajutsu/serve/cli/worker.py)).
+   The worker retries a log post that gets a 5xx. It does not resend one with no answer or a gateway timeout. The server can have published it. The stream states the number of lines the worker gave up on ([`worker.py`](../../bajutsu/serve/cli/worker.py)).
 5. **Artifact upload.** The worker uploads the run tree with presigned URLs while it holds the lease.
    See [`_upload_outputs`](../../bajutsu/serve/server/worker_job.py).
 6. **Result.** The worker posts the result with a 20-second timeout per try.

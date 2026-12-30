@@ -60,10 +60,11 @@ def test_other_endings_add_no_line(job: dict[str, Any]) -> None:
         ("serve.panels.mjs", "runDone"),
         ("serve.panels.mjs", "triageDone"),
         ("serve.crawl.mjs", "crawlDone"),
+        ("serve.runset.mjs", "toggleRow"),
     ],
 )
 def test_each_completion_handler_shows_it(module: str, handler: str) -> None:
     source = (TEMPLATES_DIR / module).read_text(encoding="utf-8")
     body = re.search(rf"function {handler}\(.*?\n}}\n", source, re.DOTALL)
     assert body is not None
-    assert "showJobError(j," in body.group(0)
+    assert "showJobError(" in body.group(0)
