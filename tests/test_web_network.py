@@ -224,6 +224,23 @@ def test_a_delayed_mock_response_is_dropped_when_the_page_closes(monkeypatch: An
     assert route.fulfilled is None
 
 
+def test_a_delayed_mock_fulfil_fault_is_not_swallowed(monkeypatch: Any) -> None:
+    # A response that never arrives leaves the page waiting, so the cause has to surface.
+    monkeypatch.setattr("bajutsu.common.drivers.playwright._functions._PW_ERRORS", (_FakePwError,))
+    page = _FakePage()
+    page.wait_for_timeout = lambda ms: None  # type: ignore[attr-defined]
+    mock = Mock(match=RequestMatch(path="/slow"), respond=MockResponse(delayMs=50.0))
+    route = _FakeRoute(_FakeRequest("GET", "https://api.test/slow"))
+
+    def rejected(**kwargs: Any) -> None:
+        raise _FakePwError("Route is already handled!")
+
+    route.fulfill = rejected  # type: ignore[method-assign]
+    WebNetworkCollector(page, mocks=[mock])
+    with pytest.raises(_FakePwError, match="already handled"):
+        page.route_request(route)
+
+
 def test_request_assertion_passes_over_web_collected_exchanges() -> None:
     # The deterministic `request` assertion runs unchanged over the web collector's snapshot.
     page = _FakePage()

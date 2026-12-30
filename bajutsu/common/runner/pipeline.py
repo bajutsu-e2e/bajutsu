@@ -2403,7 +2403,7 @@ def _settings_problems(actuator: str | None, eff: Effective, s: Scenario, udid_s
     return "; ".join(check.problems())
 
 
-def _step_value_problems(actuator: str | None, s: Scenario, eff: Effective | None = None) -> str:
+def _step_value_problems(actuator: str | None, s: Scenario, eff: Effective | None) -> str:
     """Why a step cannot be applied on *actuator*'s platform or *eff*'s target, or "" (BE-0478).
 
     The capability check admits a step by kind; this one reads its values and the target's config.

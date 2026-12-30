@@ -72,7 +72,7 @@ def test_scroll_step_locations_names_the_steps_that_scroll() -> None:
         }
     )
     paths = capability_preflight.scroll_step_locations(scenario)
-    assert len(paths) == 2
+    assert paths == ["step 1", "step 2"]
 
 
 @pytest.mark.parametrize(("device_mode", "refused"), [("iPhone 13", True), ("desktop", False)])

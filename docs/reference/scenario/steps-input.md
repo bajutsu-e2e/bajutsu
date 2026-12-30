@@ -137,7 +137,9 @@ Form: `press: <key>` or `press: { key, count?, into? }`. Keys: [Press](../genera
   Code: [source](../../../bajutsu/common/scenario/models/actions/swipe.py).
 - On web, a directional `swipe` is a wheel or touch scroll and does not move a grabbed element.
   Use `drag` for a divider, slider, or handle. On iOS and Android the two coincide.
-- On web, touch input needs a Chromium-based browser kind. A device preset on Firefox or WebKit uses the mouse and wheel. A mobile WebKit preset has no wheel either. A `scroll` or directional `swipe` there fails before the run.
+- On web, touch input needs a Chromium-based browser kind. A device preset on Firefox or WebKit
+  uses the mouse and wheel instead, and a mobile WebKit preset has no wheel either, so preflight
+  refuses a `scroll` or a directional `swipe` on one.
 - `swipe` `direction` is the finger's direction. `scroll` `direction` is the direction the content
   moves, so `down` reveals items below the fold. The default is `down`.
 - `scroll` is a condition wait. It stops when the center of `to` is on screen. It fails after

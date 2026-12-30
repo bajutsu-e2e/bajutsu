@@ -76,7 +76,7 @@ def test_a_delayed_mock_holds_only_its_own_response(page: Any) -> None:
                 {"match": {"path": "/slow"}, "respond": {"body": "s", "delayMs": 1500}}
             ),
             Mock.model_validate(
-                {"match": {"path": "/fast"}, "respond": {"body": "f", "delayMs": 100}}
+                {"match": {"path": "/fast"}, "respond": {"body": "f", "delayMs": 300}}
             ),
         ]
     )

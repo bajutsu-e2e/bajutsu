@@ -145,10 +145,12 @@ class WebNetworkCollector:
 
         try:
             self._page.wait_for_timeout(respond.delay_ms)
-            _fulfill(route, respond)
         except _playwright_error_types() as exc:
-            # The page closed, or dropped the request, before the response was due.
+            # The page closed before the response was due.
             _logger.debug("delayed mock response not delivered: %s", exc, exc_info=True)
+            return
+        # Outside the `try`: a fulfil fault leaves the page waiting, so it must surface.
+        _fulfill(route, respond)
 
 
 def _fulfill(route: Any, respond: MockResponse) -> None:
