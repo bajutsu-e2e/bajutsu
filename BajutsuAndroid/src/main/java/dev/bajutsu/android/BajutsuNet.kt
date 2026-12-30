@@ -34,7 +34,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * closes to the collector, where a step's `request` assertion checks it. It copies that body as the
  * app reads it rather than ahead of it, so observing never delays the response; a body left open with
  * less than [BODY_COPY_LIMIT] read is never reported. The JSON it POSTs mirrors bajutsu's `NetworkExchange`
- * (`bajutsu/common/evidence/network/network_exchange.py`) field-for-field, so the collector and the assertion pipeline need no change.
+ * (`bajutsu/common/evidence/network/network_exchange.py`) field-for-field, so the collector and the
+ * assertion pipeline need no change.
  *
  * **Test/debug only.** It captures headers and bodies. Reporting is inert until [configure] finds
  * `BAJUTSU_COLLECTOR`, so the interceptor is harmless to leave installed, but gate the [configure]
@@ -237,8 +238,8 @@ object BajutsuNet {
     }
 
     // The request-side payload common to a completed and a failed exchange. Field names / shape mirror
-    // NetworkExchange (bajutsu/common/evidence/network/network_exchange.py); startedAt is omitted, as on iOS — the collector
-    // timestamps arrival itself.
+    // NetworkExchange (bajutsu/common/evidence/network/network_exchange.py); startedAt is omitted, as
+    // on iOS — the collector timestamps arrival itself.
     private fun basePayload(
         request: Request,
         durationMs: Long,
