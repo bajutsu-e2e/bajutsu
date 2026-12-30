@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0542") |
-| Implementing PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721) (units 1–3), [#2734](https://github.com/bajutsu-e2e/bajutsu/pull/2734) (units 4–8) |
+| Implementing PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721) (units 1–3), [#2734](https://github.com/bajutsu-e2e/bajutsu/pull/2734) (units 4–8), [#3359](https://github.com/bajutsu-e2e/bajutsu/pull/3359) (fix: `css` inside `extract`) |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
 
@@ -252,6 +252,7 @@ Log:
   - `CssSelectorUnsupported` is a `RuntimeError`, outside `SelectorError` and `ValueError`.
   - The `fake` platform does not advertise `cssSelector`, so a `fake` target refuses `css` in `startWhen` and `hooks.interrupts` at config load.
   - One typed walk reports and counts every `css-selector` finding, instead of cancelling a second walk against the graded one, which could hide or repeat an occurrence.
+- [#3359](https://github.com/bajutsu-e2e/bajutsu/pull/3359), 2026-12-28: Fixed two defects in `css` selectors inside `extract` that #2734 left behind: the extract bound whatever the page held when queried again instead of the settled read, and `find_css` skipped the `extract` mapping, so preflight, config load, and codegen missed a `css` selector there.
 
 ## References
 
