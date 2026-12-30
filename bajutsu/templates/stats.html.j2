@@ -75,7 +75,7 @@ a.drill:hover { color: var(--acc, #0969da); text-decoration: underline; }
 <table><thead><tr><th>day</th><th>runs</th><th>passed</th><th>pass-rate</th></tr></thead><tbody>
 {%- for d in stats.by_day %}
 {%- set day_ids = stats.by_run | selectattr("day", "equalto", d.day) | map(attribute="run_id") | list %}
-<tr><td>{% call drill("day " ~ (d.day or "(no date)"), day_ids, live) %}{{ d.day or "(no date)" }}{% endcall %}</td><td class="num">{{ d.runs }}</td><td class="num">{{ d.passed_runs }}</td><td class="num">{{ (d.pass_rate * 100) | round(0) }}%</td></tr>
+<tr><td>{% call drill("day " ~ (d.day or "(no date)"), day_ids, live) %}{{ d.day or "(no date)" }}{% endcall %}</td><td class="num">{{ d.runs }}</td><td class="num">{{ d.passed_runs }}</td><td class="num">{{ (d.pass_rate * 100) | round(1) }}%</td></tr>
 {%- endfor %}
 </tbody></table>
 {%- else %}
@@ -116,7 +116,7 @@ a.drill:hover { color: var(--acc, #0969da); text-decoration: underline; }
 <h2>Flaky scenarios</h2>
 <table><thead><tr><th>scenario</th><th>OS</th><th>passed</th><th>runs</th><th>pass-rate</th></tr></thead><tbody>
 {%- for sc in flaky %}
-<tr><td>{{ scenario_cell(sc) }}</td><td>{{ describe_os(sc.device_os) }}</td><td class="num">{{ sc.passed }}</td><td class="num">{{ sc.runs }}</td><td class="num">{{ (sc.pass_rate * 100) | round(0) }}%</td></tr>
+<tr><td>{{ scenario_cell(sc) }}</td><td>{{ describe_os(sc.device_os) }}</td><td class="num">{{ sc.passed }}</td><td class="num">{{ sc.runs }}</td><td class="num">{{ (sc.pass_rate * 100) | round(1) }}%</td></tr>
 {%- endfor %}
 </tbody></table>
 </section>

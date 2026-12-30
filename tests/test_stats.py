@@ -775,3 +775,14 @@ def test_render_html_unknown_os_note_covers_the_whole_aggregation() -> None:
     assert note in html
     assert "unseen" not in html  # the counted series is itself off the rendered slice
     assert html.index("Flaky scenarios") < html.index(note)
+
+
+def test_render_html_rounds_the_daily_pass_rate_like_the_headline() -> None:
+    runs = [
+        _manifest(f"20260101-00000{i}", ok=i < 2, scenarios=[{"scenario": "s", "ok": i < 2}])
+        for i in range(7)
+    ]
+    html = _stats.render_html(_stats.aggregate_runs(runs))
+    assert "28.6% — 2/7" in html
+    assert '<td class="num">28.6%</td>' in html
+    assert "29.0%" not in html

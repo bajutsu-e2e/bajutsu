@@ -809,3 +809,23 @@ def test_view_data_picks_after_png_over_the_earlier_screenshot() -> None:
     out = html_report("run1", [r])
     assert 'src="00-s1/step0/after.png"' in out
     assert 'src="00-s1/step0/before.png"' not in out
+
+
+def test_html_percent_encodes_each_element_of_an_evidence_path(tmp_path: Path) -> None:
+    step = "00-s1/Tap item #2 100%?"
+    r = RunResult(
+        scenario="s1",
+        ok=True,
+        steps=[
+            StepOutcome(
+                index=0,
+                action="tap",
+                ok=True,
+                artifacts=[Artifact(f"{step}/after.png", "screenshot", "driver")],
+            )
+        ],
+    )
+    (tmp_path / step).mkdir(parents=True)
+    (tmp_path / step / "after.png").write_bytes(b"PNG")
+    out = html_report("run1", [r], tmp_path)
+    assert 'src="00-s1/Tap%20item%20%232%20100%25%3F/after.png"' in out
