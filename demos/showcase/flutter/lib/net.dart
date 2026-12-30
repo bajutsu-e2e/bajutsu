@@ -6,7 +6,7 @@ import 'dart:io';
 /// response counts as `done`; a transport failure, or the total deadline elapsing, is `error`.
 ///
 /// A request deliberately carries a secret header (`Authorization: Bearer …`) and, on the POST, a
-/// `password` body field so redaction has something to mask (SPEC §6 / DESIGN §9).
+/// `password` body field so redaction has something to mask (SPEC §6).
 ///
 /// Unlike the iOS (URLSession + BajutsuKit) and Android (OkHttp + BajutsuAndroid) twins, these use
 /// Dart's own `HttpClient`, which does not flow through the native interceptors, so `network`

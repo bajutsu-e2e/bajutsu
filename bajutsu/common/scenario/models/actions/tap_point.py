@@ -12,7 +12,8 @@ from bajutsu.common.scenario.models._base import _Model
 class TapPoint(_Model):
     """`tapPoint` action — tap a screen location by normalized coordinates (0..1), not a selector.
 
-    The bottom rung of the stability ladder (DESIGN §5), for a control the accessibility tree does
+    The bottom rung of the stability ladder (see
+    docs/reference/scenario/selectors.md), for a control the accessibility tree does
     not expose as an addressable element — most notably a tab-bar tab on an app with no accessibility
     ids, which iOS's accessibility tree collapses into one opaque group. `record`'s agent locates it in the screenshot
     and emits its center here; `run` replays it against the current screen size. `x`/`y` are fractions

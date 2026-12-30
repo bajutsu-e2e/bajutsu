@@ -236,7 +236,7 @@ doctor: swiftui-build swiftui-noax-build
 	cd $(ROOT) && uv run bajutsu doctor --target showcase-swiftui      --udid $(SIM) --backend ios --config $(CONFIG)
 	cd $(ROOT) && uv run bajutsu doctor --target showcase-swiftui-noax --udid $(SIM) --backend ios --config $(CONFIG)
 
-# AI authoring against the no-a11y app — record falls down the stability ladder (DESIGN §5).
+# AI authoring against the no-a11y app — record falls down the stability ladder.
 # Needs ANTHROPIC_API_KEY. GOAL overrides the first non-comment line of record/goals.txt.
 GOAL ?= $(shell grep -vE '^[[:space:]]*#|^[[:space:]]*$$' $(HERE)/record/goals.txt | head -1)
 record: swiftui-noax-build

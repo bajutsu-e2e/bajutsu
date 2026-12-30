@@ -6,7 +6,7 @@
 #   bajutsu record --target showcase-swiftui      --config demos/showcase/showcase.config.yaml
 #
 # Against the no-a11y build the agent has no identifiers to anchor on, so the recorded
-# steps fall down the stability ladder (label / traits / coordinates — DESIGN §5) and the
+# steps fall down the stability ladder (label / traits / coordinates) and the
 # manifest flags the degradation. Against the a11y build the same goal records as clean
 # id-based selectors. The diff is the value of accessibility work, made concrete.
 

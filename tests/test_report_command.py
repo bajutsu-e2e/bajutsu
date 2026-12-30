@@ -82,7 +82,7 @@ def test_report_all_rebakes_every_run(tmp_path: Path) -> None:
 # `back` takes no arguments, so it dumps to `{}` — a scenario.yaml baked with this step must still
 # reload for `bajutsu report` to re-render it offline (regression for the bug this was found from,
 # where the pruning in `scenario_dict`/`dump_scenarios` dropped the `back` key along with its empty
-# value, and `load_scenario_file` then failed the one-action rule, §6.2, on reload).
+# value, and `load_scenario_file` then failed the one-action rule on reload).
 FIELDLESS_ACTION_SCENARIO = (
     "- name: smoke\n"
     "  steps:\n"

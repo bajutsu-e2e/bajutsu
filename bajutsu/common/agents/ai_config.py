@@ -9,8 +9,8 @@ behind a vendor name — `bajutsu.anthropic_client` keeps only the code that act
 Anthropic SDK client (BE-0246).
 
 Keys never live in config: a provider names the env var, the value is read at call time by whoever
-builds the client (BE-0047). Nothing here runs in the deterministic `run` / CI gate (DESIGN §2 /
-§3.1); it is imported only on the Tier-1 authoring / investigation paths.
+builds the client (BE-0047). Nothing here runs in the deterministic `run` / CI gate (see
+docs/concepts.md); it is imported only on the Tier-1 authoring / investigation paths.
 """
 
 from __future__ import annotations
