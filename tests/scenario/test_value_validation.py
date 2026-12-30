@@ -18,6 +18,7 @@ from bajutsu.common.scenario import (
     Step,
     load_expanded_scenarios,
 )
+from bajutsu.common.scenario.models._base import _Model, check_expanded
 
 _SEL = {"id": "a"}
 
@@ -243,3 +244,12 @@ def test_substitution_treats_an_unexpanded_token_as_literal() -> None:
 
     with pytest.raises(SubstitutedValueError, match=r"labelMatches|tap"):
         _interp_step(step, {"vars.y": "z"})
+
+
+def test_check_expanded_raises_only_for_a_regex() -> None:
+    class Sample(_Model):
+        label: str
+        count: int
+
+    # Already accepted models are not re-judged: a non-regex fault passes through.
+    check_expanded([Sample.model_construct(label="${params.x}", count="many")])
