@@ -127,10 +127,19 @@ _EVIDENCE_SIGN_TIMEOUT = 10.0
 # The most time the last flush after a job may spend, so a slow control plane delays the result
 # post by seconds rather than by one timeout per pending batch.
 _LOG_FINAL_FLUSH_BUDGET = 5.0
+# The shortest timeout the final flush gives a post, so a budget that is all but spent can still
+# deliver the omitted-lines notice.
+_LOG_MIN_POST_TIMEOUT = 1.0
+# The pause between the final flush's tries of a post that failed for a transient reason.
+_LOG_RETRY_DELAY = 0.5
 
 # Lines that may wait to post before the oldest are dropped, so a run that prints faster than the
 # control plane accepts cannot grow the worker's memory without bound. Twenty full batches.
 _LOG_MAX_PENDING = 10_000
+
+# Gateway timeouts: the control plane may have accepted the batch and only its answer was lost, so,
+# as for a post with no answer at all, sending it again could show the lines twice.
+_LOG_ANSWER_LOST = frozenset({504, 524})
 
 # Statuses that mean the control plane predates the log route, so no later post can succeed.
 _LOG_ROUTE_ABSENT = frozenset({401, 404, 405})
@@ -1699,34 +1708,39 @@ def _run_once(path: Path, worker_file: Path | None, environment: str = LOCAL) ->
 class _LogStreamer:
     """Posts a leased job's log lines to the control plane in batches while it runs (BE-0449).
 
-    Best-effort by design: the uploaded ``console.log`` is the durable copy, so a batch that fails
-    to post is logged and dropped, never retried into a growing backlog, and nothing here can fail
-    or hold up the job. A 409 means the lease is gone, as on the heartbeat: `lost` turns True and
-    no further line is sent. A control plane older than the log route (404 / 405, or 401 from a
-    gate that does not know it) turns the streamer off for the rest of the job. *post* sends one
-    batch and returns the HTTP status, or None when the request did not complete. *clock* bounds
-    the final flush and is injectable for tests.
+    Best-effort by design: the uploaded ``console.log`` is the durable copy, so nothing here can
+    fail or hold up the job. A batch that fails with a 5xx stays queued, within the pending cap, for
+    the next flush. A post with no answer (or a gateway timeout) is not sent again, because the
+    route is not idempotent. Lines the streamer gives up on are counted, and a later post says how
+    many. A 409 means the lease is gone, as on the heartbeat: `lost` turns True and no further line
+    is sent. A control plane older than the log route (404 / 405, or 401 from a gate that does not
+    know it) turns the streamer off for the rest of the job. *post* is called with one batch and a
+    ``timeout`` in seconds, and returns the HTTP status, or None when the request did not complete.
+    *clock* bounds the final flush, *sleep* paces its retries, and both are injectable for tests.
     """
 
     def __init__(
         self,
-        post: Callable[[list[str]], int | None],
+        post: Callable[..., int | None],
         *,
         clock: Callable[[], float] = time.monotonic,
         max_pending: int = _LOG_MAX_PENDING,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._post = post
+        self._sleep = sleep
         self._clock = clock
         self._max_pending = max_pending
         # One masker for the whole job, so a private key block spanning two lines (or two batches)
         # stays masked to its END line.
         self._masker = LineCredentialMasker()
-        self._lock = threading.Lock()  # guards `_pending`, `_dropped`, and the masker
+        self._lock = threading.Lock()  # guards `_pending`, the counts, and the masker
         # Held for a whole flush, so the timed flusher and the final flush never interleave
         # batches and the server receives lines in the order the run printed them.
         self._flushing = threading.Lock()
         self._pending: list[str] = []
         self._dropped = 0  # lines discarded because the control plane fell behind
+        self._omitted = 0  # lines given up on that the live log has not been told about
         self._lost = threading.Event()
         self._disabled = threading.Event()
         self._stop = threading.Event()
@@ -1749,17 +1763,35 @@ class _LogStreamer:
             return
         with self._lock:
             self._pending.append(self._masker.mask(line)[:WORKER_LOG_MAX_LINE_CHARS])
-            overflow = len(self._pending) - self._max_pending
-            if overflow > 0:
-                # Keep the newest lines: a live console is about what the run does now.
-                del self._pending[:overflow]
-                self._dropped += overflow
+            self._trim()
+
+    def _trim(self) -> None:
+        """Cut the queue to its cap; the caller holds `_lock`."""
+        overflow = len(self._pending) - self._max_pending
+        if overflow > 0:
+            # Keep the newest lines: a live console is about what the run does now.
+            del self._pending[:overflow]
+            self._dropped += overflow
+            self._omitted += overflow
+
+    def _requeue(self, lines: list[str]) -> None:
+        """Put unsent *lines* back ahead of what arrived since, to post in the order printed."""
+        with self._lock:
+            self._pending[:0] = lines
+            self._trim()
 
     def flush(self, *, deadline: float | None = None) -> None:
-        """Post every queued line, in batches the server accepts, until *deadline* on the clock."""
+        """Post every queued line, in batches the server accepts, until *deadline* on the clock.
+
+        A post refused for what it holds counts its lines as omitted and the flush carries on.
+        Without a deadline a 5xx or an unanswered post ends the flush, and the next one carries
+        on. With one, an unanswered post (a 504 or 524 too) is not resent, any other 5xx is
+        retried until the deadline, and what is then left is reported as omitted.
+        """
         with self._flushing:
             with self._lock:
                 batch, self._pending = self._pending, []
+            self._report_omitted(deadline)
             start = 0
             while start < len(batch):
                 if self._lost.is_set() or self._disabled.is_set():
@@ -1768,36 +1800,63 @@ class _LogStreamer:
                     # A background flush yields to `stop`: the rest goes back to the front of the
                     # queue for the final flush, which posts it within its own budget, so `stop`
                     # never waits on a long backlog here.
-                    with self._lock:
-                        self._pending[:0] = batch[start:]
+                    self._requeue(batch[start:])
                     return
                 if deadline is not None and self._clock() >= deadline:
                     _logger.warning(
                         "log flush ran out of time; dropping %d lines", len(batch) - start
                     )
-                    return
+                    with self._lock:
+                        self._omitted += len(batch) - start
+                    break
                 end = _post_end(batch, start)
-                code = self._post(batch[start:end])
+                code = self._send(batch[start:end], deadline)
+                if code is not None and code >= 500 and code not in _LOG_ANSWER_LOST:
+                    if deadline is None:
+                        self._requeue(batch[start:])
+                        return
+                    self._sleep(min(_LOG_RETRY_DELAY, max(0.0, deadline - self._clock())))
+                    continue
+                if code != 200 and code != 409 and code not in _LOG_ROUTE_ABSENT:
+                    # Refused for what it holds, or unanswered and perhaps already published:
+                    # either way it is not sent again.
+                    with self._lock:
+                        self._omitted += end - start
+                    if deadline is None and (code is None or code in _LOG_ANSWER_LOST):
+                        # Keep the backlog for a control plane that answers.
+                        self._requeue(batch[end:])
+                        return
                 start = end
-                if self._stopped_by(code):
-                    return
-                if code is None:
-                    return  # the control plane is unreachable; drop the rest of this batch
+            if deadline is not None:
+                self._report_omitted(deadline)
 
-    def _stopped_by(self, code: int | None) -> bool:
-        """Whether this answer from the log route ends the job's streaming, recording why."""
+    def _send(self, lines: list[str], deadline: float | None) -> int | None:
+        """Post one batch, acting on the answers that end the stream."""
+        timeout = _LOG_POST_TIMEOUT
+        if deadline is not None:
+            # The final flush's posts share its budget: the lease is no longer renewed by then.
+            timeout = min(timeout, max(_LOG_MIN_POST_TIMEOUT, deadline - self._clock()))
+        code = self._post(lines, timeout=timeout)
         if code == 409:
             self._lost.set()
-            return True
-        if code in _LOG_ROUTE_ABSENT:
+        elif code in _LOG_ROUTE_ABSENT:
             _logger.warning(
                 "the control plane has no worker log route (HTTP %s); "
                 "streaming the live log is off for this job",
                 code,
             )
             self._disabled.set()
-            return True
-        return False
+        return code
+
+    def _report_omitted(self, deadline: float | None) -> None:
+        """Tell the live log how many lines it is missing; the count stays until a post lands."""
+        with self._lock:
+            count = self._omitted
+        if not count or self._lost.is_set() or self._disabled.is_set():
+            return
+        if self._send([f"[{count} lines omitted from the live log]"], deadline) == 200:
+            with self._lock:
+                self._omitted -= count
 
     def start(self, interval: float) -> None:
         """Flush every *interval* seconds on a background thread until `stop`."""
@@ -1805,8 +1864,11 @@ class _LogStreamer:
         self._thread.start()
 
     def stop(self, *, flush: bool, budget: float = _LOG_FINAL_FLUSH_BUDGET) -> None:
-        """End the background flushes, then post what is still queued when *flush* is True,
-        spending at most *budget* seconds on it."""
+        """End the background flushes, then post what is still queued when *flush* is True.
+
+        A post already in flight finishes first; the final flush then spends about *budget*
+        seconds, plus at most `_LOG_MIN_POST_TIMEOUT` for each post started as it runs out.
+        """
         self._stop.set()
         if self._thread is not None:
             self._thread.join()
@@ -1824,7 +1886,7 @@ class _LogStreamer:
             quiet = 0.0 if waiting else quiet + interval
             if quiet >= _LOG_IDLE_POLL and not (self._lost.is_set() or self._disabled.is_set()):
                 quiet = 0.0
-                self._stopped_by(self._post([]))
+                self._send([], None)
 
 
 def _post_end(batch: list[str], start: int) -> int:

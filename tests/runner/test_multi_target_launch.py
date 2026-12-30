@@ -606,3 +606,35 @@ def test_a_web_target_context_token_is_substituted_on_the_multi_target_path() ->
     assert seen == ["TOKEN-VALUE"]
     # The pool's own config keeps the token: only the lease's copy is substituted.
     assert targets["site"].eff.platform_config.context.cookies[0].value == "${secrets.token}"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize(("names", "shared"), [(("old", "new"), True), (("old",), False)])
+def test_network_json_is_marked_shared_when_two_targets_hold_one_collector(
+    tmp_path: Path, names: tuple[str, ...], shared: bool
+) -> None:
+    from bajutsu.common.evidence.redaction import Redactor
+    from bajutsu.common.evidence.sink import RunArtifactWriter
+    from bajutsu.common.orchestrator import RunResult
+    from bajutsu.common.runner.pipeline import _record_target_evidence
+
+    class _Collector(_ClearTrackingCollector):
+        def snapshot_timed(self) -> list[tuple[NetworkExchange, float]]:
+            return [(NetworkExchange(path="/x"), 1.0)]
+
+    collector = _Collector()
+    leases = {
+        name: Lease(
+            driver=FakeDriver([]),
+            sink=NullSink(),
+            relaunch=None,
+            control=None,
+            collector=collector,
+            release=lambda: None,
+        )
+        for name in names
+    }
+    result = RunResult(scenario="s", ok=True, steps=[])
+    _record_target_evidence(
+        result, leases, RunArtifactWriter(tmp_path, Redactor(None)), "00-s", multi=True
+    )
+    assert [a.shared for a in result.artifacts] == [shared]

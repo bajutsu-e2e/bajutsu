@@ -18,6 +18,8 @@ The tabs come from [`panels.py`](../../bajutsu/common/report/panels.py).
 | Device Log | The device log for the scenario | The scenario captured `deviceLog` |
 | App Trace | The app's timed spans | The scenario captured `appTrace` |
 
+A multi-target scenario splits the Network, Device Log, and App Trace tabs by target. Each tab carries its target's name. The Result tab places every target's exchanges among the steps in the order they happened. Every row's time counts from its own target's recording, so two targets' times do not compare. A device group shares one Network tab. It carries no name and counts from the primary's recording ([`panels.py`](../../bajutsu/common/report/panels.py)).
+
 ## Regenerate a report
 
 [`bajutsu report`](../reference/generated/cli.md#bajutsu-report) rebuilds `report.html`, `junit.xml`, and `ctrf.json` from the stored `manifest.json`. Use it when a report is missing or out of date.

@@ -10,9 +10,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-from bajutsu.common.evidence import Artifact
-from bajutsu.common.orchestrator import RunResult
-
 # How many trailing log lines / body chars to embed inline (the full file is linked).
 _LOG_MAX_LINES = 2000
 _BODY_MAX = 4000
@@ -22,10 +19,6 @@ Part = tuple[str, str]
 
 
 # --- shared helpers (artifacts, files, formatting) ---
-
-
-def _artifact(r: RunResult, kind: str) -> Artifact | None:
-    return next((a for a in r.artifacts if a.kind == kind), None)
 
 
 def _read_lines(run_dir: Path, name: str, max_lines: int) -> tuple[list[str] | None, int]:

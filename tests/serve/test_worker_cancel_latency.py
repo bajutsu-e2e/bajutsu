@@ -50,7 +50,7 @@ def test_a_quiet_run_still_asks_about_cancel(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(worker_mod, "_LOG_IDLE_POLL", 0.02)
     asked = threading.Event()
 
-    def post(lines: list[str]) -> int:
+    def post(lines: list[str], **_kwargs: object) -> int:
         if not lines:
             asked.set()
         return 200
@@ -67,7 +67,7 @@ def test_a_409_on_the_idle_poll_marks_the_lease_lost(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(worker_mod, "_LOG_IDLE_POLL", 0.02)
     asked = threading.Event()
 
-    def post(lines: list[str]) -> int:
+    def post(lines: list[str], **_kwargs: object) -> int:
         asked.set()
         return 409
 
@@ -88,7 +88,7 @@ def test_the_idle_poll_turns_the_streamer_off_without_a_log_route(
     asked = threading.Event()
     posts: list[list[str]] = []
 
-    def post(lines: list[str]) -> int:
+    def post(lines: list[str], **_kwargs: object) -> int:
         posts.append(lines)
         asked.set()
         return code

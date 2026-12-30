@@ -3,7 +3,7 @@
 // largest section — the ~400-line graph lives here, kept together with its panel. Its body only
 // defines; every top-level listener (the form, the graph interaction, the lightbox) is wired by
 // initCrawl(), which the entry module (serve.author.mjs) calls after all sections evaluate.
-import {$, esc, getJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob, openModal, closeModal, loadSims, showView, registerHooks} from './serve.core.mjs';
+import {$, esc, getJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, showJobError, startJob, openModal, closeModal, loadSims, showView, registerHooks} from './serve.core.mjs';
 import {component} from './serve.components.mjs';
 
 // ---- Crawl: explore the app and watch the screen map grow live ----
@@ -104,6 +104,7 @@ function openPastCrawl(r,{cont=false}={}){
 
 async function crawlDone(j){
   crawlPoll=null;crawlJobId=null;setBusy($('#crawl-go'),$('#crawl-stop'),false);
+  showJobError(j,$('#crawl-out'));
   if(crawlRunId)await loadGraph(crawlRunId);  // final redraw
   if(j.cancelled){setStatus($('#crawl-status'),'stopped','ng');return}
   setStatus($('#crawl-status'),j.ok?'done ✓':'failed', j.ok?'ok':'ng');

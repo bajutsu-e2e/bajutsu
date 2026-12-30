@@ -179,7 +179,9 @@ def _run_backend(results: list[RunResult]) -> str:
 # "copied_from", the artifact whose bytes it copies, or null.
 # v35: the scenario's own steps carry "declared_index", their position in its step list. Null on a
 # nested, `setup`, or `cleanup` step, and absent on older runs, which a reader treats as unknown.
-SCHEMA_VERSION = 35
+# v36 (BE-0447): each artifact carries "shared", true for a file holding more than one declared
+# target's evidence. Absent on older runs, which a reader treats as false.
+SCHEMA_VERSION = 36
 
 REDACTION_RULES_KEY = "redactionRules"
 
