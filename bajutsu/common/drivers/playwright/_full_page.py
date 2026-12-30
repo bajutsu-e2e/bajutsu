@@ -128,10 +128,11 @@ def read_frames(page: Any, *, strict: bool = True) -> list[FrameRead]:
                 host = child.frame_element()
                 try:
                     box = host.evaluate(_IFRAME_CONTENT_BOX_JS)
-                    faded = host.evaluate(_FADED_JS) if box else False
+                    faded = host.evaluate(_FADED_JS) if isinstance(box, list) else False
                 finally:
                     host.dispose()
-                if not box or box[2] <= 0 or box[3] <= 0:
+                # A full-page capture compares pixels, so a frame it cannot place is left out here.
+                if not isinstance(box, list) or box[2] <= 0 or box[3] <= 0:
                     continue
                 child_origin = (origin[0] + box[0], origin[1] + box[1])
                 child_clip = _intersect((*child_origin, box[2], box[3]), clip)

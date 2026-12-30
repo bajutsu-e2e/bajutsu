@@ -213,10 +213,13 @@ def _playwright_error_types() -> tuple[type[BaseException], ...]:
     return _PW_ERRORS
 
 
+# What `_IFRAME_CONTENT_BOX_JS` answers for an iframe that is drawn but cannot be placed.
+_UNTRANSLATABLE = "untranslatable"
+
 # An `<iframe>`'s content box — where its document's (0, 0) sits — in its owner document's viewport,
 # or null when the iframe is not rendered. Border and padding are inside the bounding rect but outside
 # the child viewport, so both are stepped over. Any transform but a pure translation on the iframe or an
-# ancestor (a zoomed device preview, a mirrored or rotated frame) also yields null: the child's rects
+# ancestor (a zoomed device preview, a mirrored or rotated frame) yields `_UNTRANSLATABLE`: the child's rects
 # are untransformed, so offsetting them by the iframe's origin would aim a click somewhere else with no
 # error. Not reading it fails loudly. A size-preserving one (`rotate(180deg)`, `scaleX(-1)`) leaves the
 # bounding rect's size unchanged, so the transform itself is read up the ancestor chain, across shadow
@@ -225,27 +228,33 @@ _IFRAME_CONTENT_BOX_JS = """
 (el) => {
   const style = getComputedStyle(el);
   if (style.display === 'none' || style.visibility === 'hidden') return null;
+  // Nothing of it is drawn (a `display: none` ancestor, a zero size, `scale(0)`), so nothing is lost
+  // by not reading it; a transform on a drawn iframe is a different answer, checked below.
+  const r = el.getBoundingClientRect();
+  const pl = parseFloat(style.paddingLeft) || 0, pt = parseFloat(style.paddingTop) || 0;
+  const pr = parseFloat(style.paddingRight) || 0, pb = parseFloat(style.paddingBottom) || 0;
+  if (r.width <= 0 || r.height <= 0
+      || el.clientWidth - pl - pr <= 0 || el.clientHeight - pt - pb <= 0) return null;
   const up = (n) => n.parentElement
     || (n.getRootNode() instanceof ShadowRoot ? n.getRootNode().host : null);
   for (let n = el; n; n = up(n)) {
     const s = getComputedStyle(n);
     // An identity `scale: 1` / `rotate: 0deg` (what Tailwind's `scale-100` / `rotate-0` compile to)
     // computes to a string other than 'none' yet moves nothing, so the value itself is checked.
-    if (s.rotate && s.rotate !== 'none' && parseFloat(s.rotate.split(' ').pop()) !== 0) return null;
+    if (s.rotate && s.rotate !== 'none' && parseFloat(s.rotate.split(' ').pop()) !== 0) {
+      return 'untranslatable';
+    }
     if (s.scale && s.scale !== 'none' && s.scale.split(' ').some((v) => parseFloat(v) !== 1)) {
-      return null;
+      return 'untranslatable';
     }
     if (s.transform && s.transform !== 'none') {
       const m = new DOMMatrixReadOnly(s.transform);
-      if (m.a !== 1 || m.b !== 0 || m.c !== 0 || m.d !== 1 || !m.is2D) return null;
+      if (m.a !== 1 || m.b !== 0 || m.c !== 0 || m.d !== 1 || !m.is2D) return 'untranslatable';
     }
   }
-  const r = el.getBoundingClientRect();
   if (Math.abs(r.width - el.offsetWidth) > 0.5 || Math.abs(r.height - el.offsetHeight) > 0.5) {
-    return null;
+    return 'untranslatable';
   }
-  const pl = parseFloat(style.paddingLeft) || 0, pt = parseFloat(style.paddingTop) || 0;
-  const pr = parseFloat(style.paddingRight) || 0, pb = parseFloat(style.paddingBottom) || 0;
   return [r.x + el.clientLeft + pl, r.y + el.clientTop + pt,
           el.clientWidth - pl - pr, el.clientHeight - pt - pb];
 }
@@ -424,11 +433,29 @@ def _iframe_elements(
     id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
     on_skip: Callable[[], None] | None = None,
     tagged: bool = False,
+    on_untranslatable: Callable[[], None] | None = None,
 ) -> list[tuple[base.Element, _FrameScope]]:
     """Every iframe's elements (nested ones included), framed in main-page CSS pixels."""
-    return [
-        (el, scope) for el, scope, _ in _iframe_records(page, None, id_attributes, on_skip, tagged)
-    ]
+    records = _iframe_records(page, None, id_attributes, on_skip, tagged, on_untranslatable)
+    return [(el, scope) for el, scope, _ in records]
+
+
+def _content_box(
+    frame: Any, on_untranslatable: Callable[[], None] | None = None
+) -> list[float] | None:
+    """`frame`'s content box in its owner's viewport, or None when there is nothing to read.
+
+    A handle pins its DOM node until disposed, and `query()` is what condition waits poll, so the
+    box is read and the handle released at once.
+    """
+    host = frame.frame_element()
+    try:
+        box = host.evaluate(_IFRAME_CONTENT_BOX_JS)
+    finally:
+        host.dispose()
+    if box == _UNTRANSLATABLE and on_untranslatable is not None:
+        on_untranslatable()
+    return box if isinstance(box, list) else None
 
 
 def _iframe_records(
@@ -437,6 +464,7 @@ def _iframe_records(
     id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
     on_skip: Callable[[], None] | None = None,
     tagged: bool = False,
+    on_untranslatable: Callable[[], None] | None = None,
 ) -> list[tuple[base.Element, _FrameScope, list[str | None]]]:
     """Every iframe's elements, each with its frame and the `attributes` read for it (BE-0466).
 
@@ -451,8 +479,10 @@ def _iframe_records(
     page has no content to read, so it is left out without a word. A frame that detaches or
     navigates mid-read is skipped: its content is not observable in this snapshot. `on_skip` is
     called once per such detached or navigated frame, so the caller can refuse or re-read a tree that
-    left one unread (BE-0536); `query()` re-reads and then fails rather than return it. An injected
-    page without a frame tree yields nothing.
+    left one unread (BE-0536); `query()` re-reads and then fails rather than return it.
+    `on_untranslatable` is called once per visible iframe a transform keeps from being placed, which
+    no re-read can fix; `query()` marks the snapshot incomplete. An injected page without a frame
+    tree yields nothing.
     """
     main = getattr(page, "main_frame", None)
     if main is None:
@@ -468,13 +498,7 @@ def _iframe_records(
     ) -> None:
         for child in _attached_children(frame):
             try:
-                # A handle pins its DOM node until disposed, and query() is what condition waits
-                # poll, so the box is read and the handle released at once.
-                host = child.frame_element()
-                try:
-                    box = host.evaluate(_IFRAME_CONTENT_BOX_JS)
-                finally:
-                    host.dispose()
+                box = _content_box(child, on_untranslatable)
                 if not box or box[2] <= 0 or box[3] <= 0:
                     continue
                 child_origin = (origin[0] + box[0], origin[1] + box[1])
