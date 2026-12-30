@@ -92,7 +92,7 @@ def test_a_failing_close_in_the_constructor_is_logged(caplog: pytest.LogCaptureF
     with pytest.raises(RuntimeError, match="cannot bind"):
         PlaywrightDriver(
             "http://app.test/",
-            starter=lambda _headless: _Started(_Broken(), _Closable(), _Closable(), _Page()),
+            starter=lambda _h: _Started(_Broken(), _Closable(), _Closable(), _Page()),  # type: ignore[arg-type]
         )
 
     assert "closing the browser after a failed start failed" in caplog.text
