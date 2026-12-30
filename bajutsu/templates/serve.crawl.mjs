@@ -3,7 +3,7 @@
 // largest section — the ~400-line graph lives here, kept together with its panel. Its body only
 // defines; every top-level listener (the form, the graph interaction, the lightbox) is wired by
 // initCrawl(), which the entry module (serve.author.mjs) calls after all sections evaluate.
-import {$, esc, getJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, showJobError, startJob, openModal, closeModal, loadSims, showView, registerHooks} from './serve.core.mjs';
+import {$, esc, getJSON, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, openModal, closeModal, loadSims, showView, registerHooks} from './serve.core.mjs';
 import {component} from './serve.components.mjs';
 
 // ---- Crawl: explore the app and watch the screen map grow live ----
@@ -19,7 +19,7 @@ function onCrawlSimChange(){const n=crawlPickedUdids().length;if(n>0)$('#crawl-w
 let crawlHistoryRun=null,crawlLiveRun=null;  // crawlLiveRun parks a running crawl's id while history borrows the graph
 let crawlContinueId=null;  // the past run the Continue control would continue, for the delegated click in initCrawl
 function setCrawlFormDisabled(on){
-  $('#panel-crawl').querySelectorAll('input,select,button').forEach(el=>{el.disabled=on});
+  $('#panel-crawl').querySelectorAll('input,select,button').forEach(el=>{el.disabled=on||el.classList.contains('running')});
 }
 // Link the crash/flow scenario files a run produced — plain links into the existing /runs/<id>/ mount,
 // each opening the raw runnable YAML. Empty groups are omitted; the whole strip hides when there's none.
@@ -64,21 +64,15 @@ function armPastRun(runId){
 // continue:true — the engine reconstructs every screen with untried ops from its saved map and keeps
 // exploring, appending to it. --workers/--udid make the continuation parallel, unlike a resume.
 async function continuePastRun(runId){
+  if(refuseSecondCrawl())return;
   armPastRun(runId);
-  if(crawlPoll)crawlPoll.close();
-  setBusy($('#crawl-go'),$('#crawl-stop'),true,'Continuing…');
   $('#crawl-out').textContent='';
-  setStatus($('#crawl-status'),'','run');
-  const r=await fetch('/api/crawl',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+  await launchCrawl('Continuing…',{
     target:$('#crawl-target').value,udid:crawlPickedUdids().join(',')||'booted',
     workers:parseInt($('#crawl-workers').value,10)||1,
     maxScreens:parseInt($('#crawl-maxscreens').value,10)||50,maxSteps:parseInt($('#crawl-maxsteps').value,10)||200,
     systemAlertHandling:$('#crawl-nodismiss').checked?false:undefined,headed:$('#crawl-headed').checked||undefined,
-    runId:runId,continue:true})});
-  const {jobId,runId:started,error}=await r.json();
-  if(error){setStatus($('#crawl-status'),error,'ng');setBusy($('#crawl-go'),$('#crawl-stop'),false);return;}
-  crawlJobId=jobId;crawlRunId=started;
-  crawlPoll=streamCrawl(jobId);
+    runId:runId,continue:true});
 }
 // Leave history mode: re-enable the live form and reset the map/plan/links to their pre-crawl state,
 // the same clean slate crawlDone leaves for the next run.
@@ -130,14 +124,24 @@ function onCrawlArtifact(a){
   crawlPollFile=false;
   if(crawlRunId)showGraph(a.data,crawlRunId);
 }
-// Stream a continued or resumed crawl the way the Crawl button's startJob streams a fresh one.
-function streamCrawl(jobId){
-  crawlPollFile=true;
-  return streamJob(jobId,line=>{
-    appendLine($('#crawl-out'),line);
-    if(crawlPollFile&&crawlRunId)loadGraph(crawlRunId);  // no live snapshot yet, or past the budget
-  },crawlDone,null,n=>setStatus($('#crawl-status'),n||'',n?'ng':'run'),onCrawlArtifact,
-    ()=>{crawlJobId=null;setBusy($('#crawl-go'),$('#crawl-stop'),false)});
+// Start, continue, or resume a crawl on the Crawl button: one button, one live job.
+async function launchCrawl(busyLabel,body){
+  crawlPoll=await startJob({
+    prev:crawlPoll,btn:$('#crawl-go'),stop:$('#crawl-stop'),busyLabel,status:$('#crawl-status'),
+    url:'/api/crawl',body,
+    onStart:d=>{crawlJobId=d.jobId;crawlRunId=d.runId;crawlPollFile=true;},
+    onEnd:()=>{crawlPoll=null;crawlJobId=null;},
+    onLog:line=>{
+      appendLine($('#crawl-out'),line);
+      if(crawlPollFile&&crawlRunId)loadGraph(crawlRunId);  // no live snapshot yet, or past the budget
+    },onArtifact:onCrawlArtifact,onDone:crawlDone});
+}
+// Continue and resume start from outside the button (a plan row, the evidence library), so they
+// check it themselves, before they change the view.
+function refuseSecondCrawl(){
+  if(!$('#crawl-go').classList.contains('running'))return false;
+  setStatus($('#crawl-status'),'a crawl is already running — stop it first','ng');
+  return true;
 }
 // The exploration-plan tree (right column), a separate view from the transition graph: each screen
 // branches into its operations, marked explored (✅, already traversed) or pending (⏳, the frontier
@@ -467,19 +471,13 @@ async function resumePruned(src,key){
   // (BE-0181). Live crawl → crawlRunId is already set; a fresh Crawl tab with neither → nothing to do.
   const runId=crawlRunId||crawlHistoryRun;
   if(!runId){setStatus($('#crawl-status'),'no active run to resume','ng');return}
+  if(refuseSecondCrawl())return;
   if(crawlHistoryRun)armPastRun(runId);
-  if(crawlPoll)crawlPoll.close();
-  setBusy($('#crawl-go'),$('#crawl-stop'),true,'Resuming…');
-  setStatus($('#crawl-status'),'','run');
-  const r=await fetch('/api/crawl',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+  await launchCrawl('Resuming…',{
     target:$('#crawl-target').value,udid:crawlPickedUdids()[0]||'booted',  // a resume is a single-branch walk
     maxScreens:parseInt($('#crawl-maxscreens').value,10)||50,maxSteps:parseInt($('#crawl-maxsteps').value,10)||200,
     systemAlertHandling:$('#crawl-nodismiss').checked?false:undefined,headed:$('#crawl-headed').checked||undefined,
-    runId:runId,resumeSrc:src,resumeKey:key})});
-  const {jobId,runId:started,error}=await r.json();
-  if(error){setStatus($('#crawl-status'),error,'ng');setBusy($('#crawl-go'),$('#crawl-stop'),false);return}
-  crawlJobId=jobId;crawlRunId=started;
-  crawlPoll=streamCrawl(jobId);
+    runId:runId,resumeSrc:src,resumeKey:key});
 }
 
 // ---- lightbox: enlarge a screen's shot and step through the transitions (before / after) ----
@@ -551,22 +549,16 @@ function closeShot(){closeModal($('#shotmodal'),()=>{$('#shotimg').removeAttribu
 
 // The Start-crawl handler, named so initCrawl's delegated listener can dispatch to it.
 async function startCrawl(){
+    if($('#crawl-go').classList.contains('running'))return;
     // Crawl's own pane clearing (the shared start skeleton lives in startJob).
     $('#crawl-out').textContent='';$('#crawl-counts').textContent='';
     $('#crawl-graph').innerHTML=component('empty-state').render('normal',{text:'Launching the app and reaching the first screen…'});
-    crawlPoll=await startJob({
-      prev:crawlPoll,btn:$('#crawl-go'),stop:$('#crawl-stop'),busyLabel:'Crawling…',status:$('#crawl-status'),
-      url:'/api/crawl',body:{
-        target:$('#crawl-target').value,udid:crawlPickedUdids().join(',')||'booted',
-        workers:parseInt($('#crawl-workers').value,10)||1,
-        maxScreens:parseInt($('#crawl-maxscreens').value,10)||50,maxSteps:parseInt($('#crawl-maxsteps').value,10)||200,
-        erase:$('#crawl-erase').checked,
-        systemAlertHandling:$('#crawl-nodismiss').checked?false:undefined,headed:$('#crawl-headed').checked||undefined},
-      onStart:d=>{crawlJobId=d.jobId;crawlRunId=d.runId;crawlPollFile=true;},
-      onLog:line=>{
-        appendLine($('#crawl-out'),line);
-        if(crawlPollFile&&crawlRunId)loadGraph(crawlRunId);  // no live snapshot yet, or past the budget
-      },onArtifact:onCrawlArtifact,onDone:crawlDone});
+    await launchCrawl('Crawling…',{
+      target:$('#crawl-target').value,udid:crawlPickedUdids().join(',')||'booted',
+      workers:parseInt($('#crawl-workers').value,10)||1,
+      maxScreens:parseInt($('#crawl-maxscreens').value,10)||50,maxSteps:parseInt($('#crawl-maxsteps').value,10)||200,
+      erase:$('#crawl-erase').checked,
+      systemAlertHandling:$('#crawl-nodismiss').checked?false:undefined,headed:$('#crawl-headed').checked||undefined});
 }
 // Wire the panel, the graph interaction, and the lightbox. Called once by the entry module's
 // boot after all sections evaluate (so the shared helpers are defined).

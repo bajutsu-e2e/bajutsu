@@ -681,6 +681,10 @@ class ServeState:
         """Remove a held *job* from its queue (a cancel), or False once it was admitted."""
         return self.job_registry.withdraw(job)
 
+    def unfinished_jobs(self) -> list[Job]:
+        """This process's queued and running jobs. Delegates to the registry."""
+        return self.job_registry.unfinished()
+
     def pending_by_org(self) -> dict[str, int]:
         """Held jobs per org, for the ``/metrics`` endpoint (BE-0170). Delegates to the registry."""
         return self.job_registry.pending_by_org()

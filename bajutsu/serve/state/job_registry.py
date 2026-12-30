@@ -72,6 +72,12 @@ class JobRegistry:
         with self._lock:
             return len(self._running()) + sum(leased.values())
 
+    def unfinished(self) -> list[Job]:
+        """The jobs that may still be working: held, dispatched, or running."""
+        self._release_finished()
+        with self._lock:
+            return [j for j in self.jobs.values() if j.status != "done" and not j.released]
+
     def in_flight_by_org(self) -> dict[str, int]:
         """Running jobs grouped by org, for the ``/metrics`` endpoint (BE-0169). Counted under the
         lock, like `active_jobs`, so a concurrent register/finish can't corrupt the snapshot."""

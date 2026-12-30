@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import uuid
 import zipfile
 import zlib
@@ -1829,6 +1830,39 @@ def start_record(
     return {"jobId": job.id, "path": authored.save[1] if authored.save else authored.out}, 200
 
 
+# Held from the "is this run already being crawled?" read to the job's registration, so two requests
+# for one run cannot both pass the read.
+_CRAWL_REUSE_LOCK = threading.Lock()
+
+
+def _crawl_in_progress(state: ServeState, org: str, run_id: str) -> bool:
+    """Whether an unfinished crawl job of *org* is writing into run *run_id*.
+
+    Reads this process's registry and, where jobs are queued in a database, the jobs table, which
+    also holds another replica's jobs and the ones queued before a restart.
+    """
+    commands = [job.cmd for job in state.unfinished_jobs() if job.org == org]
+    if state.repository is not None:
+        commands += state.repository.unfinished_job_commands(org)
+    return any(
+        "crawl" in cmd and "--out" in cmd[:-1] and Path(cmd[cmd.index("--out") + 1]).name == run_id
+        for cmd in commands
+    )
+
+
+def _register_crawl(
+    state: ServeState, job: Job, *, binding: ConfigBinding, reused_run: str | None
+) -> tuple[Job | None, tuple[Any, int] | None]:
+    """`_register_or_refuse`, answering 409 while another job still writes into *reused_run*."""
+    if reused_run is None:
+        return _register_or_refuse(state, job, binding=binding)
+    with _CRAWL_REUSE_LOCK:
+        if _crawl_in_progress(state, job.org, reused_run):
+            error = "a crawl of this run has not finished; stop it or wait for it"
+            return None, ({"error": error}, 409)
+        return _register_or_refuse(state, job, binding=binding)
+
+
 def start_crawl(
     state: ServeState, body: dict[str, Any], *, actor: str | None = None, session: str | None = None
 ) -> tuple[Any, int]:
@@ -1899,7 +1933,7 @@ def start_crawl(
     )
     app_path, build = target_build_info(cfg, target)
     # Cap concurrency like run/record: crawl is long and device-heavy (BE-0051 slice 5).
-    job, full = _register_or_refuse(
+    job, full = _register_crawl(
         state,
         Job(
             cmd=cmd,
@@ -1918,6 +1952,7 @@ def start_crawl(
             ),
         ),
         binding=binding,
+        reused_run=run_id if reuse_run else None,
     )
     if full:
         return full

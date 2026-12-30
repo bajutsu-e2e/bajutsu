@@ -1799,6 +1799,18 @@ class SqlRepository:
             )
         ]
 
+    def unfinished_job_commands(self, org_id: str) -> list[list[str]]:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobRecord
+
+        stmt = select(JobRecord.spec).where(
+            JobRecord.org_id == org_id, JobRecord.status.not_in(TERMINAL_JOB_STATUSES)
+        )
+        with Session(self._engine) as session:
+            return [list(spec.get("cmd") or []) for spec in session.scalars(stmt)]
+
     def quota_snapshot(self, caps: ConcurrencyCaps) -> QuotaSnapshot:
         from sqlalchemy import func, or_, select
         from sqlalchemy.orm import Session

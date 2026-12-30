@@ -5,7 +5,7 @@
 // (the record/replay job ids, the selected run, the Run-result show/hide hooks) lives on the shared
 // `state` object rather than module-level lets, since more than one module writes it.
 import {
-  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, showJobError, startJob,
+  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, showJobError, startJob, once,
   openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable, hook, registerHooks,
   restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, loadLabels, setLabelChoice, copyShareLink,
@@ -16,7 +16,7 @@ import {holdLines, isHeld} from './serve.compare.mjs';
 
 // ---- Record: author a scenario from a goal ----
 async function recDone(j){
-  state.recPoll=null;state.recJobId=null;setBusy($('#rec-go'),$('#rec-stop'),false);hideHandoffPanel();
+  state.recPoll=null;state.recJobId=null;setBusy($('#rec-go'),$('#rec-stop'),false);hideHandoffPanel();syncRecActions();
   showJobError(j,$('#rec-out'));
   if(j.cancelled){setStatus($('#rec-status'),'cancelled','ng');return}
   setStatus($('#rec-status'),j.ok?'authored ✓':'failed', j.ok?'ok':'ng');
@@ -41,7 +41,8 @@ function recRunRef(){
 // Enable Save / Run whenever the Generated-scenario box holds YAML to save or run (idle only — a
 // record or run in progress owns the buttons' disabled state).
 function syncRecActions(){
-  if(state.recPoll||state.recRunPoll)return;
+  // The buttons' busy class, not the stream refs: a start is busy before its stream exists.
+  if(['#rec-go','#rec-run'].some(s=>$(s).classList.contains('running')))return;
   const has=!!$('#rec-yaml').value.trim();
   $('#rec-save').disabled=!has;$('#rec-run').disabled=!has||!!$('#rec-run').dataset.legBlocked;
 }
@@ -847,7 +848,9 @@ function initPanels(){
     // null until a run has shown the pane.
     $('#rec-out').textContent='';
     $('#rec-yaml').value='';$('#rec-save').disabled=true;$('#rec-yamlinfo').textContent='';state.recPath=null;
-    if(state.recRunPoll)state.recRunPoll.close();
+    // Record abandons an in-place run's stream, so its button and refs go back to idle with it.
+    if(state.recRunPoll){state.recRunPoll.close();state.recRunPoll=null;state.recRunJobId=null;
+      setBusy($('#rec-run'),$('#rec-runstop'),false);}
     $('#rec-run').disabled=true;
     const rep0=$('#rec-report');if(rep0)rep0.innerHTML='';
     const rs0=$('#rec-runstatus');if(rs0)setStatus(rs0,'','');
@@ -860,6 +863,7 @@ function initPanels(){
         erase:$('#rec-erase').checked,systemAlertHandling:$('#rec-nodismiss').checked?false:undefined,
         headed:$('#rec-headed').checked||undefined},
       onStart:d=>{state.recPath=d.path;state.recJobId=d.jobId;},
+      onEnd:()=>{state.recPoll=null;state.recJobId=null;hideHandoffPanel();syncRecActions();},
       onLog:line=>appendLine($('#rec-out'),line),onDone:recDone,onHuman:onHandoffRequest});
   };
   // Run the current scenario in place, without switching to Replay. Persist the YAML first (creating
@@ -869,39 +873,40 @@ function initPanels(){
   const startRecRun=async()=>{
     const yaml=$('#rec-yaml').value;
     if(!yaml.trim())return;
-    if(state.recRunPoll)state.recRunPoll.close();
     const target=$('#rec-target').value;
-    // Re-evaluate the scenario on every Run: clear a prior syntax error first, so a since-fixed
-    // scenario shows no stale error and only a still-broken one re-surfaces below.
-    setStatus($('#rec-status'),'','');
-    const sd=await postJSON('/api/scenario',{target,path:recRunRef(),yaml},{error:'request failed'});
-    if(sd.error){setStatus($('#rec-status'),sd.error,'ng');return}
-    state.recPath=sd.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();loadScenarios();
-    setBusy($('#rec-run'),$('#rec-runstop'),true,'Running…');
-    $('#rec-out').textContent='';  // the live run log shares the Progress console, like Generate
-    showReportPanel();  // attaches the pane, so the report / status lookups below resolve
-    const rep=$('#rec-report');if(rep)rep.innerHTML='';
-    const rs=$('#rec-runstatus');if(rs)setStatus(rs,'','run');
-    const r=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      scenario:state.recPath,target,udid:$('#rec-device').value||'booted',
-      erase:$('#rec-erase').checked||undefined,systemAlertHandling:$('#rec-nodismiss').checked?false:undefined})});
-    const {jobId,error}=await r.json();
-    if(error){setStatus($('#rec-runstatus'),error,'ng');setBusy($('#rec-run'),$('#rec-runstop'),false);return;}
-    state.recRunJobId=jobId;
-    state.recRunPoll=streamJob(jobId,line=>appendLine($('#rec-out'),line),recRunDone,null,
-      n=>{const el=$('#rec-runstatus');if(el)setStatus(el,n||'',n?'ng':'run')},
-      undefined,()=>setBusy($('#rec-run'),$('#rec-runstop'),false));
+    const rs=()=>$('#rec-runstatus');
+    state.recRunPoll=await startJob({
+      prev:state.recRunPoll,btn:$('#rec-run'),stop:$('#rec-runstop'),busyLabel:'Running…',status:rs,
+      url:'/api/run',body:async()=>{
+        // Re-evaluate the scenario on every Run: clear a prior syntax error first, so a since-fixed
+        // scenario shows no stale error and only a still-broken one re-surfaces below.
+        setStatus($('#rec-status'),'','');
+        const sd=await postJSON('/api/scenario',{target,path:recRunRef(),yaml},{error:'request failed'});
+        if(sd.error){setStatus($('#rec-status'),sd.error,'ng');return null}
+        state.recPath=sd.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();loadScenarios();
+        $('#rec-out').textContent='';  // the live run log shares the Progress console, like Generate
+        showReportPanel();  // attaches the pane, so the report / status lookups resolve
+        const rep=$('#rec-report');if(rep)rep.innerHTML='';
+        return {scenario:state.recPath,target,udid:$('#rec-device').value||'booted',
+          erase:$('#rec-erase').checked||undefined,systemAlertHandling:$('#rec-nodismiss').checked?false:undefined};
+      },
+      onStart:d=>{state.recRunJobId=d.jobId;},
+      onEnd:()=>{state.recRunPoll=null;state.recRunJobId=null;},
+      onLog:line=>appendLine($('#rec-out'),line),onDone:recRunDone});
   };
-  const saveRecYaml=async()=>{
+  const saveRecYaml=()=>once('rec-save',$('#rec-save'),async()=>{
     if(!$('#rec-yaml').value.trim())return;
-    $('#rec-save').disabled=true;$('#rec-save').textContent='Saving…';
-    const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({target:$('#rec-target').value,path:recRunRef(),yaml:$('#rec-yaml').value})});
-    const d=await r.json();
-    $('#rec-save').textContent='Save';$('#rec-save').disabled=false;
+    $('#rec-save').textContent='Saving…';
+    let d;
+    try{
+      const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({target:$('#rec-target').value,path:recRunRef(),yaml:$('#rec-yaml').value})});
+      d=await r.json();
+    }catch(e){d={error:'save failed'};}
+    $('#rec-save').textContent='Save';
     if(d.error){setStatus($('#rec-status'),d.error,'ng')}
     else{state.recPath=d.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();setStatus($('#rec-status'),'saved ✓','ok');loadScenarios();refreshLegGate()}
-  };
+  });
   // Replay.
   wireFileZone($('#replay-upload-pick'),$('#replay-upload-file'),$('#replay-upload-drop'),chooseReplayUpload);
   initRunBinary();
@@ -920,6 +925,7 @@ function initPanels(){
         erase:$('#erasedev').checked||undefined,rebuild:$('#rebuild').checked||undefined,
         systemAlertHandling:$('#nodismiss').checked?false:undefined,...runBinaryOverride()},
       onStart:d=>{state.runJobId=d.jobId;clearRunBinary();},
+      onEnd:()=>{state.poll=null;state.runJobId=null;},
       onLog:line=>appendLine($('#out'),line),onDone:runDone});
   };
   // Record and Replay (BE-0560 unit 3, rule 4): one delegated listener per event type on each
