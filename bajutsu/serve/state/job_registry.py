@@ -53,8 +53,8 @@ class JobRegistry:
     jobs: dict[str, Job] = field(default_factory=dict)
     # Each live worker's tokens, or None where there is no queue for workers to serve.
     live_capabilities: Callable[[], list[list[str]] | None] | None = None
-    # Which of the given job ids still wait in the queue for a worker.
-    queued_ids: Callable[[list[str]], set[str]] | None = None
+    # Which of the given job ids wait in the queue with no live worker to serve them.
+    unroutable_ids: Callable[[list[str]], set[str]] | None = None
     # Finished jobs kept resident, oldest evicted first (<= 0 keeps none beyond the one registering).
     finished_retention: int = DEFAULT_FINISHED_RETENTION
     # The jobs `submit` holds until the caps admit them, one FIFO per org (BE-0170). Insertion order
@@ -208,7 +208,8 @@ class JobRegistry:
 
         A job queued for tokens no live worker advertises holds no slot against a job some worker
         can serve, as at lease time, but still counts against another such job, so the caps keep
-        bounding what waits for a worker that is not there.
+        bounding what waits for a worker that is not there. Once that worker joins, the admissions
+        can total more than a cap, so the lease checks the caps again (`lease_jobs`).
 
         Args:
             weights: Each org's share of the rounds; an org not named, or named with a weight below
@@ -221,10 +222,11 @@ class JobRegistry:
         leased = self._leased_groups()
         live = self.live_capabilities() if self.live_capabilities is not None else None
 
+        # A held job has no row for the store to judge, so its own tokens stand in.
         def servable(job: Job) -> bool:
             return live is None or any(can_serve(job.capabilities, tokens) for tokens in live)
 
-        stranded = self._stranded(servable)
+        stranded = self._stranded()
         admitted: list[Job] = []
         with self._lock:
             every = Counter((j.org, j.actor) for j in self._running()) + Counter(leased)
@@ -268,13 +270,13 @@ class JobRegistry:
                 admitted.append(job)
         return admitted
 
-    def _stranded(self, servable: Callable[[Job], bool]) -> set[str]:
+    def _stranded(self) -> set[str]:
         """The queued jobs no live worker serves, read outside the lock like the finish probe."""
-        if self.queued_ids is None:
+        if self.unroutable_ids is None:
             return set()
         with self._lock:
-            unservable = [j.id for j in self._running() if not servable(j)]
-        return self.queued_ids(unservable) if unservable else set()
+            running = [j.id for j in self._running()]
+        return self.unroutable_ids(running) if running else set()
 
     def withdraw(self, job: Job) -> bool:
         """Take a held *job* out of its queue, or return False once it was admitted.

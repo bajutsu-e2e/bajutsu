@@ -44,8 +44,8 @@ def _state(engine: Engine, tmp_path: Path, **kwargs: Any) -> srv.ServeState:
     )
 
 
-def _submit(state: srv.ServeState, *capabilities: str) -> srv.Job:
-    job = srv.Job(cmd=list(_CMD), org="acme", capabilities=list(capabilities))
+def _submit(state: srv.ServeState, *capabilities: str, actor: str | None = None) -> srv.Job:
+    job = srv.Job(cmd=list(_CMD), org="acme", actor=actor, capabilities=list(capabilities))
     return dispatch._register_and_dispatch(state, job)
 
 
@@ -151,6 +151,56 @@ def test_a_servable_job_still_holds_its_slot(engine: Engine, tmp_path: Path) -> 
     state.repository.register_worker("web", ["web"])
     _submit(state, "web")
     assert _submit(state, "web").status == "queued"
+
+
+@pytest.mark.parametrize(
+    ("cap", "actor"), [("max_concurrent_per_org", None), ("max_concurrent_per_user", "alice")]
+)
+def test_a_stranded_job_blocks_no_servable_job_under_a_scoped_cap(
+    engine: Engine, tmp_path: Path, cap: str, actor: str | None
+) -> None:
+    state = _state(engine, tmp_path, **{cap: 1})
+    assert state.repository is not None
+    state.repository.register_worker("web", ["web"])
+    ios = _submit(state, "ios", actor=actor)
+    web = _submit(state, "web", actor=actor)
+    assert (ios.status, web.status) == ("running", "running")
+
+
+@pytest.mark.parametrize(
+    ("cap", "actor"), [("max_concurrent_per_org", None), ("max_concurrent_per_user", "alice")]
+)
+def test_stranded_jobs_stay_bounded_by_a_scoped_cap(
+    engine: Engine, tmp_path: Path, cap: str, actor: str | None
+) -> None:
+    state = _state(engine, tmp_path, **{cap: 1})
+    assert state.repository is not None
+    state.repository.register_worker("web", ["web"])
+    first = _submit(state, "ios", actor=actor)
+    second = _submit(state, "ios", actor=actor)
+    assert (first.status, second.status) == ("running", "queued")
+
+
+@pytest.mark.parametrize(
+    ("cap", "actor"),
+    [
+        ("max_concurrent", None),
+        ("max_concurrent_per_org", None),
+        ("max_concurrent_per_user", "alice"),
+    ],
+)
+def test_a_late_worker_leases_no_job_beyond_a_cap(
+    engine: Engine, tmp_path: Path, cap: str, actor: str | None
+) -> None:
+    state = _state(engine, tmp_path, **{cap: 1})
+    assert state.repository is not None
+    state.repository.register_worker("web", ["web"])
+    ios = _submit(state, "ios", actor=actor)
+    web = _submit(state, "web", actor=actor)
+    assert (_status(state, ios.id), _status(state, web.id)) == ("queued", "queued")
+    assert _lease(state, "web") == web.id
+    assert ops.worker_lease(state, "mac", ["ios"], relay_secrets=False)[1] == 204
+    assert _status(state, ios.id) == "queued"
 
 
 def test_a_failed_sweep_does_not_end_the_reaper(

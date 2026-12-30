@@ -158,17 +158,20 @@ def test_a_cap_counts_only_its_own_org_and_actor(serve_engine: Callable[..., Eng
     assert [j.id for j in leased] == ["1", "2"]
 
 
-def test_a_plain_job_still_leases_at_the_cap(serve_engine: Callable[..., Engine]) -> None:
-    """Plain jobs keep their registration-time caps, so the lease does not count them again."""
+def test_a_plain_job_waits_at_the_lease_while_the_cap_is_full(
+    serve_engine: Callable[..., Engine],
+) -> None:
+    """A registration-time cap does not excuse the lease-time one: an admission can overshoot."""
     repo = _repo(serve_engine)
     caps = ConcurrencyCaps(total=1)
     _group(repo, "g1", ["1"])
     assert [j.id for j in repo.lease_jobs("w1", _WORKER, max_jobs=5, caps=caps)] == ["1"]
     repo.enqueue_job("p", org_id="o", spec={}, capabilities=_CAPS)
 
-    leased = repo.lease_jobs("w1", _WORKER, max_jobs=5, caps=caps)
+    assert repo.lease_jobs("w1", _WORKER, max_jobs=5, caps=caps) == []
+    repo.complete_job("1", {}, worker_id="w1")
 
-    assert [j.id for j in leased] == ["p"]
+    assert [j.id for j in repo.lease_jobs("w1", _WORKER, max_jobs=5, caps=caps)] == ["p"]
 
 
 def test_a_queued_plain_job_holds_a_slot_only_while_a_live_worker_serves_it(

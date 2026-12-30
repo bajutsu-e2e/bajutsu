@@ -126,7 +126,7 @@ The worker checks the job's tokens against its own routes again at claim time. I
 
 ## When a worker stops
 
-A stopped worker sends no more Heartbeats. The server calls [`reclaim_expired_leases`](../../bajutsu/serve/server/db/repository.py) every half lease timeout ([`lease_reaper.py`](../../bajutsu/serve/lease_reaper.py)). Each lease poll calls it too ([`lease_jobs`](../../bajutsu/serve/server/db/sql_repository.py)).
+A stopped worker sends no more Heartbeats. The server calls [`sweep_expired_leases`](../../bajutsu/serve/server/db/repository.py) every half lease timeout ([`lease_reaper.py`](../../bajutsu/serve/lease_reaper.py)). Each lease poll calls it too ([`lease_jobs`](../../bajutsu/serve/server/db/sql_repository.py)).
 
 1. A lease with no Heartbeat for the timeout returns to `queued`, and another worker can take it.
 2. A job past the attempt cap becomes `failed`, so a job that keeps stopping its worker cannot loop.

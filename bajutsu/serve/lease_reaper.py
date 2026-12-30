@@ -23,11 +23,7 @@ def sweep(state: ServeState) -> None:
     repository = state.repository
     if repository is None:
         return
-    repository.reclaim_expired_leases(
-        repository.lease_timeout,
-        max_attempts=repository.lease_max_attempts,
-        on_stopped=lambda ids: close_cancelled(state, ids),
-    )
+    repository.sweep_expired_leases(on_stopped=lambda ids: close_cancelled(state, ids))
 
 
 def start_lease_reaper(
