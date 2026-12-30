@@ -614,7 +614,11 @@ def _expand_file(
     unsubstituted template — showing none of them what actually ran.
     """
     text = path.read_text(encoding="utf-8") if text is None else text
-    scenario_file = load_scenario_file(text)
+    try:
+        scenario_file = load_scenario_file(text)
+    except ValueError as e:
+        typer.echo(f"scenario の読み込みに失敗 ({path}): {e}")
+        raise typer.Exit(2) from None
     scenarios = scenario_file.scenarios
     raw_sources = scenario_sources(text)
 

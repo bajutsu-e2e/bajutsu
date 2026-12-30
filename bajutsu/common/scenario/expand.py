@@ -330,6 +330,8 @@ def expand_components(
     scenarios: list[Scenario],
     resolve: Callable[[str], Component],
     max_depth: int = 25,
+    *,
+    check_nonempty: bool = True,
 ) -> None:
     """Replace every `use` step with the referenced component's steps, recursively and in place.
 
@@ -346,12 +348,15 @@ def expand_components(
             also satisfies `ScopedResolve` re-scopes each ref's nested expansion, and owns whatever
             caching it needs — this function itself resolves every occurrence.
         max_depth: The deepest `use` nesting allowed before giving up on a runaway chain.
+        check_nonempty: Refuse a scenario left with no steps and no expect. A caller that probes a
+            partial copy, which is never run, passes False.
 
     Raises:
         ValueError: A required param is missing, an unknown param is passed, a `${params.*}` token
             references an undeclared param, a reference cycle is detected, nesting exceeds
-            `max_depth`, an expanded step names a target other than its caller's, or a `group`
-            lands inside a body or another `group`.
+            `max_depth`, an expanded step names a target other than its caller's, a `group`
+            lands inside a body or another `group`, or (with `check_nonempty`) a scenario is
+            left with no steps and no expect.
     """
     expand = _step_expander(max_depth)
     for scenario in scenarios:
@@ -376,7 +381,7 @@ def expand_components(
         _check_open_urls(scenario)
         _check_stream_names(scenario)
         # A component with no steps can leave nothing behind; the loader saw only the `use`.
-        if not scenario.steps and not scenario.expect:
+        if check_nonempty and not scenario.steps and not scenario.expect:
             raise ValueError(
                 f"scenario {scenario.name!r} has no steps and no expect after its components "
                 "expand, so it would pass without checking anything"

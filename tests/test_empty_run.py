@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 
 from bajutsu.cli import app
 from bajutsu.common.report.manifest import run_ok
-from bajutsu.common.scenario import load_scenarios
+from bajutsu.common.scenario import load_scenarios, load_stored_scenario_file
 from bajutsu.common.scenario.load_expanded import load_expanded_scenarios
 
 
@@ -68,3 +68,25 @@ def test_a_component_that_expands_to_nothing_leaves_no_scenario_to_run(tmp_path:
     )
     with pytest.raises(ValueError, match="'hollow' has no steps and no expect"):
         load_expanded_scenarios(scn, root=tmp_path, config_dir=tmp_path)
+
+
+def test_the_stored_run_reader_accepts_an_empty_scenario() -> None:
+    # A run directory records what already ran, so re-reading it judges nothing.
+    assert load_stored_scenario_file("- name: s\n  steps: []\n").scenarios[0].steps == []
+
+
+def test_run_reports_an_empty_scenario_as_a_load_error(tmp_path: Path) -> None:
+    # With --target given, the self-declaring pre-read is skipped, so the ordinary load reports it.
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        "targets:\n  demo:\n    platform: ios\n    subject: {id: com.example.demo}\n",
+        encoding="utf-8",
+    )
+    scenario = tmp_path / "s.yaml"
+    scenario.write_text("- name: s\n  steps: []\n", encoding="utf-8")
+    args = ["run", "--target", "demo", "--scenario", str(scenario), "--backend", "fake"]
+    result = invoke(
+        CliRunner(), app, [*args, "--config", str(cfg), "--runs-dir", str(tmp_path / "runs")]
+    )
+    assert result.exit_code == 2, result.output
+    assert "has no steps and no expect" in result.output

@@ -70,10 +70,7 @@ def test_an_offline_rebake_keeps_the_rerun_verdict(tmp_path: Path) -> None:
     run_dir = tmp_path / "r2"
     run_dir.mkdir()
     write_report(run_dir, "r2", [_pass()], rerun=RerunRecord("r1", MISSING[:1]))
-    (run_dir / "scenario.yaml").write_text(
-        "- name: a\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
-        encoding="utf-8",
-    )
+    (run_dir / "scenario.yaml").write_text("- name: a\n  steps: []\n", encoding="utf-8")
 
     rebake(run_dir)
 

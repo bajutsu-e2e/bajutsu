@@ -522,3 +522,11 @@ def test_start_enrich_ignores_an_upload_the_replay_never_runs(tmp_path: Path) ->
         **_factories(FakeDriver(_screen()), agent),
     )
     assert status == 200 and agent.called, payload
+
+
+def test_start_enrich_reports_an_unloadable_scenario_as_a_bad_request(tmp_path: Path) -> None:
+    state = _state_with_config(tmp_path)
+    (tmp_path / "scenarios" / "empty.yaml").write_text("- name: s\n  steps: []\n", encoding="utf-8")
+    payload, status = ops.start_enrich(state, {"target": "demo", "scenario": "empty.yaml"})
+    assert status == 400
+    assert "no steps and no expect" in payload["error"]

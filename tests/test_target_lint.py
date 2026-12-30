@@ -227,3 +227,18 @@ targets:
     assert [f.target for f in findings] == ["old"]
     assert "needs iOS 16.4 or later" in findings[0].message
     assert findings[0].line == 3
+
+
+def test_a_component_that_expands_to_nothing_keeps_the_other_line_numbers(tmp_path: Path) -> None:
+    text = """\
+components:
+  nothing:
+    steps: []
+scenarios:
+  - name: via empty component
+    steps:
+      - use: { component: nothing }
+      - setLocation: { lat: 1, lon: 2 }
+"""
+    findings = lint_against_targets(text, _write(tmp_path, text), _effective, "site")
+    assert [f.line for f in findings] == [8]

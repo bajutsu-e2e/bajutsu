@@ -246,7 +246,7 @@ def snapshot_hashes(snapshot: str | None) -> dict[str, str] | None:
     if snapshot is None:
         return None
     try:
-        scenarios = load_scenario_file(snapshot).scenarios
+        scenarios = load_scenario_file(snapshot, check_nonempty=False).scenarios
         return {s.name: definition_hash(s) for s in scenarios}
     except (ValueError, TypeError, yaml.YAMLError):
         return None
