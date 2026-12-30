@@ -566,6 +566,58 @@ def test_each_dispatched_rule_gets_its_own_step_numbering() -> None:
 # --- cancellation (Unit 3) -------------------------------------------------------------------
 
 
+def _tap_c_crashes() -> FakeDriver:
+    class _Crashing(FakeDriver):
+        def tap(self, sel: base.Selector, *, timeout: float | None = None) -> None:
+            if sel.get("id") == "c":
+                raise base.BackendCrashError("runner crashed (test)")
+            super().tap(sel, timeout=timeout)
+
+    return _Crashing(screen=list(_SCREEN))
+
+
+@pytest.mark.parametrize(
+    ("step", "first_rule"),
+    [
+        ({"tap": {"id": "missing"}}, []),
+        # A passing run whose own cleanup already failed has a verdict to keep as well.
+        ({"tap": {"id": "a"}}, [{"on": "always", "steps": [{"tap": {"id": "missing"}}]}]),
+    ],
+)
+def test_a_cleanup_crash_keeps_an_earlier_failure(
+    step: dict[str, object], first_rule: list[dict[str, object]]
+) -> None:
+    scenario = _scenario(
+        {
+            "name": "s",
+            "steps": [step],
+            "cleanup": [
+                *first_rule,
+                {"on": "always", "steps": [{"tap": {"id": "c"}}]},
+                {"on": "always", "steps": [{"tap": {"id": "a"}}]},
+            ],
+        }
+    )
+    result = run_scenario(_tap_c_crashes(), scenario, FakeClock())
+    assert not result.ok
+    assert result.failure is not None
+    assert result.failure.endswith("; cleanup: backend crashed")
+    # The backend is gone, so no rule after the crash runs.
+    assert [o.target for o in result.after_outcomes if "a" in o.target] == []
+
+
+def test_a_cleanup_crash_on_a_passing_run_still_propagates() -> None:
+    scenario = _scenario(
+        {
+            "name": "s",
+            "steps": [{"tap": {"id": "a"}}],
+            "cleanup": [{"on": "always", "steps": [{"tap": {"id": "c"}}]}],
+        }
+    )
+    with pytest.raises(base.BackendCrashError):
+        run_scenario(_tap_c_crashes(), scenario, FakeClock())
+
+
 def test_a_cancelled_run_still_runs_its_cleanup() -> None:
     # The latched source: once set it never clears, so reading it inside the phase would abandon
     # every entry before the first one ran.

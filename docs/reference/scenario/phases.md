@@ -139,6 +139,9 @@ every entry, and one entry that does not pass fails the scenario.
 
 - The runner fixes the verdict before the first rule runs. A rule that does not pass never changes
   which later rules run.
+- A `BackendCrashError` in `cleanup` after an error keeps the reason and adds `cleanup: backend crashed`.
+  The runner then skips the remaining rules.
+- On a passing run, the same error re-runs the scenario ([recovery](../../internals/run-pipeline.md#crash-recovery)).
 - Rules run in declaration order and share the scenario's variables. A rule can use a value `steps`
   captured, such as a record id.
 - `when` on a rule uses the same fields as a setup block. A `null` `when` is an error at load.

@@ -948,7 +948,8 @@ def _dispatch_cleanup(
     merge order holds across the whole phase rather than only within one outcome group. The verdict
     is fixed before the first entry runs: an entry's own failure never re-dispatches the ones after
     it. A failing entry does not stop the phase either, since skipping the remaining cleanup is the
-    outcome teardown exists to avoid.
+    outcome teardown exists to avoid. A backend crash is the exception: once there is a failure,
+    the remaining entries are abandoned and the failure is returned.
 
     Args:
         failure: The run's failure so far, or None if it was passing. A failing entry becomes the
@@ -962,6 +963,9 @@ def _dispatch_cleanup(
         The run's failure after the phase, and the verdict it dispatched on — the report needs the
         latter to know which rules ran, which `failure` alone can no longer say once a cleanup
         step's own reason has been folded into it.
+
+    Raises:
+        base.BackendCrashError: The backend crashed and the run had no failure yet.
     """
     verdict = "success" if failure is None else "failure"
     # A run that is shutting down cannot be bounded by `cancelled`: that source is latched, so its
@@ -997,6 +1001,13 @@ def _dispatch_cleanup(
             if failure is None:
                 return CANCELLED_FAILURE, verdict
             return f"{failure}; cleanup: {CANCELLED_FAILURE}", verdict
+        except base.BackendCrashError as crash:
+            # A crash normally propagates so the pipeline re-runs the scenario on a fresh lease, but
+            # that re-run could come back green and discard a failure already observed.
+            if failure is None:
+                raise
+            _logger.warning("cleanup: backend crashed; keeping the run's failure: %s", crash)
+            return f"{failure}; cleanup: backend crashed", verdict
         if reason is not None:
             failure = f"cleanup: {reason}" if failure is None else f"{failure}; cleanup: {reason}"
     return failure, verdict
@@ -1200,7 +1211,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     the same wait (BE-0374).
 
     Unlike every other exception this catches, `base.BackendCrashError` is never turned into a
-    `failure` here — it propagates, so the run pipeline's own crash-retry loop can see it. The
+    `failure` here (`cleanup` after an existing failure aside) — it propagates, so the run pipeline's own crash-retry loop can see it. The
     interval finalize still runs first (this function's own `finally`), so a recording that was in
     flight when the backend died may already be finalized on disk; that result is attached to the
     exception itself (`crash.partial_artifacts`) before it propagates, so the pipeline's
