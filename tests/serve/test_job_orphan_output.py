@@ -140,6 +140,19 @@ def test_an_error_while_taking_a_build_line_ends_the_job_and_keeps_the_record(
     assert len(job.command_records) == 1
 
 
+def test_an_error_while_a_build_is_still_running_stops_it_and_keeps_no_record(
+    tmp_path: Path,
+) -> None:
+    state, job = _register(
+        tmp_path, "true", rebuild=True, build="sh -c 'echo built; exec sleep 60'"
+    )
+    job.bus = _Bus("built")
+    with pytest.raises(RuntimeError, match="bus down"):
+        srv.run_job(state, job)
+    assert (job.status, job.proc, job.exit_code) == ("done", None, -signal.SIGTERM)
+    assert not job.command_records
+
+
 def test_a_run_id_in_a_blocked_publish_is_recorded_before_the_job_ends(tmp_path: Path) -> None:
     line = "PASS  runs/r1/manifest.json"
     state, job = _register(tmp_path, f"echo '{line}'")
