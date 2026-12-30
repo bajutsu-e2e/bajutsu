@@ -16,7 +16,7 @@ import signal
 import subprocess
 import threading
 import time
-from collections.abc import Generator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from pathlib import Path
 
 from bajutsu.common.cancellation import CancelSource, RunCancelled, active_cancel_source
@@ -35,20 +35,33 @@ def _kill_tree(proc: subprocess.Popen[str]) -> None:
 
 
 @contextlib.contextmanager
-def _stopping_with_caller(proc: subprocess.Popen[str]) -> Generator[None]:
-    """Kill *proc*'s group when a `SIGTERM` or `SIGHUP` is about to end this process.
+def _stopping_with_caller() -> Generator[Callable[[subprocess.Popen[str]], None]]:
+    """Kill the child's group when a `SIGTERM` or `SIGHUP` is about to end this process.
 
-    Only a default disposition is replaced: a caller that handles the signal stays in charge. Only
-    the main thread may install a handler, and Windows has no process group to strand.
+    Entered before the child is spawned, and handed it through the yielded callback: a signal that
+    lands in between is held until there is a group to kill. Only a default disposition is
+    replaced: a caller that handles the signal stays in charge. Only the main thread may install a
+    handler, and Windows has no process group to strand.
     """
     if is_native_windows() or threading.current_thread() is not threading.main_thread():
-        yield
+        yield lambda _proc: None
         return
 
+    children: list[subprocess.Popen[str]] = []
+    pending: list[int] = []
+
     def _stop(signum: int, _frame: object) -> None:
-        _kill_tree(proc)
+        if not children:
+            pending.append(signum)
+            return
+        _kill_tree(children[0])
         signal.signal(signum, signal.SIG_DFL)
         signal.raise_signal(signum)
+
+    def _spawned(proc: subprocess.Popen[str]) -> None:
+        children.append(proc)
+        if pending:
+            _stop(pending[0], None)
 
     replaced = [
         signum
@@ -58,10 +71,13 @@ def _stopping_with_caller(proc: subprocess.Popen[str]) -> Generator[None]:
     for signum in replaced:
         signal.signal(signum, _stop)
     try:
-        yield
+        yield _spawned
     finally:
         for signum in replaced:
             signal.signal(signum, signal.SIG_DFL)
+        # The spawn failed with a stop still held: let it end this process now.
+        if pending and not children:
+            signal.raise_signal(pending[0])
 
 
 def _communicate(
@@ -101,10 +117,11 @@ def run_bounded(
     if cancelled():
         raise RunCancelled
     pipe = subprocess.PIPE if capture else None
-    proc = subprocess.Popen(
-        argv, cwd=cwd, env=env, stdout=pipe, stderr=pipe, text=True, start_new_session=True
-    )
-    with _stopping_with_caller(proc):
+    with _stopping_with_caller() as spawned:
+        proc = subprocess.Popen(
+            argv, cwd=cwd, env=env, stdout=pipe, stderr=pipe, text=True, start_new_session=True
+        )
+        spawned(proc)
         try:
             out, err = _communicate(proc, timeout, cancelled)
         except BaseException:
