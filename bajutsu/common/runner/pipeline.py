@@ -2819,6 +2819,11 @@ def _run_parallel(
                 break
         for f in futures:
             f.cancel()
+        # A scenario already running cannot be cancelled, so drain it in slices too: `exception()`
+        # below would otherwise block on it with a pending handler unrun.
+        draining = {f for f in futures if not f.done()}
+        while draining:
+            _, draining = wait(draining, timeout=_SIGNAL_POLL_SECONDS)
         # Surface the real fault, not the `CancelledError` of a scenario that sits earlier in order.
         for f in futures:
             exc = None if f.cancelled() else f.exception()
