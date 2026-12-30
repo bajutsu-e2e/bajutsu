@@ -114,11 +114,26 @@ class _Bus(srv.InMemoryLogBus):
         super().publish(job_id, line)
 
 
+class _BusAfterExit(_Bus):
+    """Raises only once the job's process has exited, so stopping it cannot change its exit code."""
+
+    def __init__(self, job: srv.Job, line: str) -> None:
+        super().__init__(line)
+        self.job = job
+
+    def publish(self, job_id: str, line: str) -> None:
+        if line == self.line:
+            proc = self.job.proc
+            assert proc is not None
+            proc.wait(30)
+        super().publish(job_id, line)
+
+
 def test_an_error_while_taking_a_build_line_ends_the_job_and_keeps_the_record(
     tmp_path: Path,
 ) -> None:
     state, job = _register(tmp_path, "true", rebuild=True, build="echo built")
-    job.bus = _Bus("built")
+    job.bus = _BusAfterExit(job, "built")
     with pytest.raises(RuntimeError, match="bus down"):
         srv.run_job(state, job)
     assert (job.status, job.proc, job.exit_code) == ("done", None, 1)
