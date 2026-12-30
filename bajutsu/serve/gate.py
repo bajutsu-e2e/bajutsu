@@ -22,8 +22,8 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import re
 from dataclasses import dataclass
+from html.parser import HTMLParser
 from typing import Literal
 from urllib.parse import urlparse
 
@@ -37,13 +37,42 @@ def _script_hash(script: str) -> str:
     return f"'sha256-{base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()}'"
 
 
+class _InlineScripts(HTMLParser):
+    """Collects the body of every `<script>` that has no attributes, the way a browser reads it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.bodies: list[str] = []
+        self._open = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "script" and not attrs:
+            self._open = True
+            self.bodies.append("")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script":
+            self._open = False
+
+    def handle_data(self, data: str) -> None:
+        if self._open:
+            self.bodies[-1] += data
+
+
+def _inline_scripts(page: str) -> list[str]:
+    parser = _InlineScripts()
+    parser.feed(page)
+    parser.close()
+    return parser.bodies
+
+
 def _content_security_policy() -> str:
     """Scripts run only from this origin, plus the two bundled scripts that are inline by design:
     the index page's pre-paint theme script and the run report's own, which the report view also
     re-runs inside the index page. Hashed from the shipped files, so an edit cannot drift from it.
     """
     index = (_TEMPLATE_DIR / "serve.html.j2").read_text(encoding="utf-8")
-    inline = re.findall(r"<script>(.*?)</script>", index, re.DOTALL)
+    inline = _inline_scripts(index)
     report = (_TEMPLATE_DIR / "report.js").read_text(encoding="utf-8")
     scripts = " ".join(["'self'", *map(_script_hash, [*inline, report])])
     return f"script-src {scripts}; frame-ancestors 'self'; object-src 'none'"

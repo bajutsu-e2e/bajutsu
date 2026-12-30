@@ -108,7 +108,7 @@ def test_csp_allows_only_the_bundled_scripts(request_: Request) -> None:
     assert policy["frame-ancestors"] == "'self'"
     assert policy["object-src"] == "'none'"
     index = (_TEMPLATES / "serve.html.j2").read_text(encoding="utf-8")
-    inline = re.findall(r"<script>(.*?)</script>", index, re.DOTALL)
+    inline = [part.split("</script>")[0] for part in index.split("<script>")[1:]]
     report = (_TEMPLATES / "report.js").read_text(encoding="utf-8")
     assert policy["script-src"].split() == ["'self'", *map(_hash, [*inline, report])]
 
