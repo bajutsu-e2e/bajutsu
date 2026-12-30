@@ -183,6 +183,22 @@ def _dispose_connected_engines(_track_connected_engines: None) -> Iterator[None]
 
 
 @pytest.fixture(autouse=True)
+def _reset_oplog_context() -> Iterator[None]:
+    """Clear the oplog correlation bindings around every test.
+
+    `bind_actor` / `bind_request` bind without scoping, which is sound for a server that gives each
+    request its own context but not for a test that calls them on the worker's own context.
+    """
+    from bajutsu.serve.oplog import _shared
+
+    for _name, var in _shared._CONTEXT_KEYS:
+        var.set(None)
+    yield
+    for _name, var in _shared._CONTEXT_KEYS:
+        var.set(None)
+
+
+@pytest.fixture(autouse=True)
 def _reset_command_gate() -> Iterator[None]:
     """Drop the process-wide command gate a CLI-command test installed (BE-0492).
 
