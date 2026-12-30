@@ -566,7 +566,6 @@ The following stays:
 - `BajutsuKit` keeps iOS 15 as its floor and takes no Hummingbird or SwiftNIO dependency.
 - Fixed expectations pin the wire contract, in `APIHandlerReplyTests` and in the request half of
   `ContractConformanceTests`.
-- `Router.swift` and the parity suites did not stay (see the 2026-12-30 log line).
 
 The plan below stays as the record of what the project did not do.
 

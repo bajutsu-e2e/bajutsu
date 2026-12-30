@@ -467,7 +467,7 @@ SwiftとPythonの食い違いを防ぐOpenAPI契約は、切り替えがなく�
 
 - `HTTPServer.swift`と`LegacyBackedTransport`：暫定ではない、本番のトランスポート
 - `BajutsuKit`の下限：iOS 15のまま。HummingbirdとSwiftNIOへの依存はなし
-- `APIHandlerReplyTests`と`ContractConformanceTests`のリクエスト側：通信の契約を固定の期待値で固定する。`Router.swift`とパリティのテスト群は残っていない（2026年12月30日のログを参照）
+- `APIHandlerReplyTests`と`ContractConformanceTests`のリクエスト側：通信の契約を固定の期待値で固定する
 
 以下の計画は、実施しなかった内容の記録として残します。
 
