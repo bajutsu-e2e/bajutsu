@@ -9,6 +9,7 @@ import json
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -35,21 +36,21 @@ def _state(tmp_path: Path) -> ServeState:
     )
 
 
-Request = Callable[..., tuple[int, dict[str, str]]]
+Request = Callable[..., tuple[int, dict[str, str], str]]
 
 
 @contextmanager
 def _backend(name: str, state: ServeState) -> Iterator[Request]:
-    """A `request(method, path, body=None, headers=None) -> (status, headers)` over one backend."""
+    """A `request(method, path, body=None, headers=None) -> (status, headers, body)` over one backend."""
     if name == "app":
         client = TestClient(make_app(state), follow_redirects=False)
 
         def send(
             method: str, path: str, body: Any = None, headers: dict[str, str] | None = None
-        ) -> tuple[int, dict[str, str]]:
+        ) -> tuple[int, dict[str, str], str]:
             resp = client.request(method, path, json=body, headers=headers)
             client.cookies.clear()
-            return resp.status_code, {k.lower(): v for k, v in resp.headers.items()}
+            return resp.status_code, {k.lower(): v for k, v in resp.headers.items()}, resp.text
 
         yield send
         return
@@ -57,14 +58,14 @@ def _backend(name: str, state: ServeState) -> Iterator[Request]:
 
     def send_stdlib(
         method: str, path: str, body: Any = None, headers: dict[str, str] | None = None
-    ) -> tuple[int, dict[str, str]]:
+    ) -> tuple[int, dict[str, str], str]:
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
         try:
             data = None if body is None else json.dumps(body)
             conn.request(method, path, body=data, headers=headers or {})
             resp = conn.getresponse()
-            resp.read()
-            return resp.status, {k.lower(): v for k, v in resp.getheaders()}
+            text = resp.read().decode("utf-8")
+            return resp.status, {k.lower(): v for k, v in resp.getheaders()}, text
         finally:
             conn.close()
 
@@ -82,14 +83,14 @@ def request_(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Request
 
 
 def test_https_login_sets_a_secure_cookie_and_hsts(request_: Request) -> None:
-    status, headers = request_("POST", "/api/login", {"token": "s3cret"}, _HTTPS)
+    status, headers, _ = request_("POST", "/api/login", {"token": "s3cret"}, _HTTPS)
     assert status == 200
     assert "secure" in headers["set-cookie"].lower()
     assert headers["strict-transport-security"] == "max-age=31536000"
 
 
 def test_plain_http_keeps_the_cookie_usable(request_: Request) -> None:
-    status, headers = request_("POST", "/api/login", {"token": "s3cret"})
+    status, headers, _ = request_("POST", "/api/login", {"token": "s3cret"})
     assert status == 200
     assert "secure" not in headers["set-cookie"].lower()
     assert "strict-transport-security" not in headers
@@ -99,23 +100,47 @@ def _hash(script: str) -> str:
     return f"'sha256-{base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()}'"
 
 
+class _InlineScripts(HTMLParser):
+    """The text of every `<script>` without a `src`, whatever other attributes it carries."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.scripts: list[str] = []
+        self._open = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "script" and "src" not in dict(attrs):
+            self._open = True
+            self.scripts.append("")
+
+    def handle_data(self, data: str) -> None:
+        if self._open:
+            self.scripts[-1] += data
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script":
+            self._open = False
+
+
 def test_csp_allows_only_the_bundled_scripts(request_: Request) -> None:
-    status, headers = request_("GET", "/")
+    status, headers, body = request_("GET", "/")
     assert status == 200
     policy = dict(
         part.strip().split(" ", 1) for part in headers["content-security-policy"].split(";")
     )
     assert policy["frame-ancestors"] == "'self'"
     assert policy["object-src"] == "'none'"
-    index = (_TEMPLATES / "serve.html.j2").read_text(encoding="utf-8")
-    inline = [part.split("</script>")[0] for part in index.split("<script>")[1:]]
+    # Hashed from the served page, not the template: the browser checks what it receives.
+    served = _InlineScripts()
+    served.feed(body)
+    assert served.scripts
     report = (_TEMPLATES / "report.js").read_text(encoding="utf-8")
-    assert policy["script-src"].split() == ["'self'", *map(_hash, [*inline, report])]
+    assert policy["script-src"].split() == ["'self'", *map(_hash, [*served.scripts, report])]
 
 
 def test_the_frontend_has_no_inline_event_handler() -> None:
     # `script-src` without 'unsafe-inline' drops these silently.
-    for path in [*_TEMPLATES.glob("serve.*"), *_TEMPLATES.glob("*.j2")]:
+    for path in [*_TEMPLATES.glob("serve.*"), *_TEMPLATES.glob("*.j2"), _TEMPLATES / "report.js"]:
         assert not re.search(r"\son[a-z]+=[\"']", path.read_text(encoding="utf-8")), path.name
 
 

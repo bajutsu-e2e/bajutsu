@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import os
 import stat
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -64,6 +65,17 @@ def _local(tmp_path: Path, **kwargs: Any) -> srv.ServeState:
 
 
 # --- the state a local start builds ---
+
+
+def test_a_local_start_applies_the_session_lifetime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BAJUTSU_SESSION_TTL", "1")
+    state = _local(tmp_path)
+    sid = state.auth.issue_session("alice")
+    assert state.auth.valid_session(sid)
+    time.sleep(1.1)
+    assert not state.auth.valid_session(sid)
 
 
 def test_a_server_backend_starts_with_no_environment(tmp_path: Path) -> None:

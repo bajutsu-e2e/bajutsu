@@ -4,5 +4,5 @@
 import replicas.caddy
 
 {$BAJUTSU_PUBLIC_HOST} {
-	import replicas
+	import replicas {scheme}
 }

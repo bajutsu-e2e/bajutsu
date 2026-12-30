@@ -60,7 +60,7 @@ Actions by a signed-in user are also written to the `audit_log` table ([`model`]
 
 ## Sign-in transport
 
-Over HTTPS the server marks its cookies `Secure` and sends the `Strict-Transport-Security` header. A proxy that terminates TLS must send `X-Forwarded-Proto: https`. The server answers a wrong login token after one second ([`gate.py`](../../../bajutsu/serve/gate.py), [`authz.py`](../../../bajutsu/serve/authz.py)).
+Over HTTPS the server marks its cookies `Secure` and sends the `Strict-Transport-Security` header. A proxy that terminates TLS must send `X-Forwarded-Proto: https`. In the self-host stack, `tailscale serve` sends it to `lb`. Then `lb` passes it to the replicas ([`Caddyfile.lb`](../../../deploy/self-host/Caddyfile.lb)). The server answers a wrong login token after one second ([`gate.py`](../../../bajutsu/serve/gate.py), [`authz.py`](../../../bajutsu/serve/authz.py)).
 
 ## Metrics
 

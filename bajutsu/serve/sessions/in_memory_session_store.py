@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 from .principal import HUMAN, MACHINE, Principal, PrincipalKind, same_machine_identity
 
-# The same seven days the database-backed store defaults to.
+# Seconds a session lives (7 days). The server's session stores import it from here.
 _DEFAULT_TTL = 604800
 
 

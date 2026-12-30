@@ -32,10 +32,18 @@ def test_the_load_balancer_publishes_the_port_and_no_replica_does() -> None:
 @pytest.mark.parametrize(("name", "service"), [("Caddyfile", "caddy"), ("Caddyfile.lb", "lb")])
 def test_both_load_balancers_share_the_replica_set(name: str, service: str) -> None:
     assert "import replicas.caddy" in _read(name)
-    assert "import replicas\n" in _read(name)
+    assert "import replicas {" in _read(name)
     assert "lb_policy least_conn" in _read("replicas.caddy")
     # Without the snippet beside the Caddyfile the import fails and the container exits at startup.
     assert "./replicas.caddy:/etc/caddy/replicas.caddy:ro" in _services()[service]["volumes"]
+
+
+def test_the_load_balancer_keeps_the_https_a_tls_terminator_reports() -> None:
+    lb = _read("Caddyfile.lb")
+
+    assert "map {header.X-Forwarded-Proto} {client_proto}" in lb
+    assert "import replicas {client_proto}" in lb
+    assert "header_up X-Forwarded-Proto {args[0]}" in _read("replicas.caddy")
 
 
 def test_the_replicas_share_a_live_log_their_image_can_read() -> None:

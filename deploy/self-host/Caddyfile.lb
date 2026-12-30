@@ -7,5 +7,12 @@
 import replicas.caddy
 
 :8765 {
-	import replicas
+	# TLS ends in front of this listener (`tailscale serve`), and Caddy replaces the incoming
+	# X-Forwarded-Proto with its own "http". Keep an "https"; every other forwarded header stays
+	# untrusted. serve takes this header from any peer, so a forged one reaches no further.
+	map {header.X-Forwarded-Proto} {client_proto} {
+		https https
+		default http
+	}
+	import replicas {client_proto}
 }

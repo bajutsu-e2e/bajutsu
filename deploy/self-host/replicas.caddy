@@ -1,6 +1,8 @@
-# How both Caddy services balance across the app replicas (BE-0521).
+# How both Caddy services balance across the app replicas (BE-0521). The import's argument is the
+# scheme the client used, which serve reads to mark cookies `Secure` and send HSTS.
 (replicas) {
 	reverse_proxy {
+		header_up X-Forwarded-Proto {args[0]}
 		# Compose resolves the service name to every replica's address, so scaling needs no edit here.
 		dynamic a {
 			name bajutsu
