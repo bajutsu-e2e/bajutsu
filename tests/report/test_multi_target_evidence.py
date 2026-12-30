@@ -89,3 +89,34 @@ def test_the_timeline_orders_both_targets_by_the_instant_things_happened(tmp_pat
 
 def test_an_http_steps_jump_names_the_panel_holding_its_exchange(tmp_path: Path) -> None:
     assert 'data-nxpanel="net-1" data-nx="1"' in _report(tmp_path)
+
+
+def test_each_targets_times_count_from_its_own_recording(tmp_path: Path) -> None:
+    out = _report(tmp_path)
+    web = out[out.index('data-panel="net-1"') : out.index('data-panel="log"')]
+    # `web`'s own recording starts after this exchange, so its offset clamps to zero; measured
+    # against the primary's anchor instead, the same exchange would read 4.0s.
+    assert ">0.0s<" in web
+    assert ">4.0s<" not in web
+    row = next(r for r in out.split("<tr ") if "nrow" in r and "web.example/second" in r)
+    assert ">0.0s<" in row
+    assert "this exchange belongs to the &#39;web&#39; target" in row
+
+
+def test_a_shared_collectors_file_is_credited_to_no_single_target(tmp_path: Path) -> None:
+    name = f"{_SID}/app/network.json"
+    _write(tmp_path, name, json.dumps([_exchange("https://app.example/first", 2.0)]))
+    result = RunResult(
+        scenario="cross",
+        sid=_SID,
+        ok=True,
+        video_anchor_s=_EPOCH,
+        steps=[],
+        artifacts=[Artifact(name, "network", "collector", shared=True)],
+    )
+    out = html_report("run1", [result], tmp_path)
+    assert ">Network</button>" in out
+    assert "Network (app)" not in out
+    row = next(r for r in out.split("<tr ") if "nrow" in r and "app.example/first" in r)
+    assert "data-target=''" in row
+    assert 'class="tgt"' not in row

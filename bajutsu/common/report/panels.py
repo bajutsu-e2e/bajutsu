@@ -200,11 +200,15 @@ def _attach_http(
 
 
 def _evidence_target(r: RunResult, art: Artifact) -> str:
-    """Which declared target's evidence *art* is, or "" when the run keeps only one of its kind.
+    """Which declared target's evidence *art* is, or "" when it names no single target.
 
-    A multi-target run nests each target's files under `<sid>/<name>/`, which is the only record a
-    `network.json` carries of its target.
+    A run that declares a second target nests every target's files under `<sid>/<name>/`, which is
+    the only record a `network.json` carries of its target; a run that declares at most one keeps
+    them at bare `<sid>/`, where the artifact's own `target` is the only answer. A `shared` file
+    holds several targets' evidence, so its directory credits none of them.
     """
+    if art.shared:
+        return ""
     parts = art.name.split("/")
     nested = parts[parts.index(r.sid) + 1 : -1] if r.sid and r.sid in parts else []
     return "/".join(nested) or art.target

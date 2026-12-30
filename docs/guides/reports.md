@@ -18,7 +18,7 @@ The tabs come from [`panels.py`](../../bajutsu/common/report/panels.py).
 | Device Log | The device log for the scenario | The scenario captured `deviceLog` |
 | App Trace | The app's timed spans | The scenario captured `appTrace` |
 
-A multi-target scenario splits the Network, Device Log, and App Trace tabs by target. Each tab carries its target's name. The Result tab places every target's exchanges among the steps in the order they happened. Each time counts from that target's own recording ([`panels.py`](../../bajutsu/common/report/panels.py)).
+A multi-target scenario splits the Network, Device Log, and App Trace tabs by target. Each tab carries its target's name. The Result tab places every target's exchanges among the steps in the order they happened. Every row's time counts from its own target's recording, so two targets' times do not compare. A device group shares one Network tab. It carries no name and counts from the primary's recording ([`panels.py`](../../bajutsu/common/report/panels.py)).
 
 ## Regenerate a report
 
