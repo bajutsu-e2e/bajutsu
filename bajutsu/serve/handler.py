@@ -12,6 +12,7 @@ import contextlib
 import functools
 import json
 import logging
+import time
 from collections.abc import Callable, Generator
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,7 +21,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from jinja2 import Environment, FileSystemLoader
 
-from bajutsu.serve import api_keys, gate, oplog
+from bajutsu.serve import api_keys, authz, gate, oplog
 from bajutsu.serve import operations as ops
 from bajutsu.serve._paths import TEMPLATES_DIR as _TEMPLATE_DIR
 from bajutsu.serve.artifacts import SANDBOX_POLICY, Artifact
@@ -88,13 +89,19 @@ def _parse_content_length(values: list[str]) -> int | None:
     return int(raw)
 
 
-def _session_cookie(sid: str | None) -> str | None:
+def _secure(https: bool) -> str:
+    return "; Secure" if https else ""
+
+
+def _session_cookie(sid: str | None, *, https: bool) -> str | None:
     """The `Set-Cookie` a session-minting endpoint writes, or None when it minted none.
 
     Shared by the shared-token login and the OIDC exchange (BE-0414): both hand the browser — or
     the pipeline's cookie jar — an opaque id, never the credential it was exchanged for.
     """
-    return None if sid is None else f"{_SESSION_COOKIE}={sid}; HttpOnly; SameSite=Strict; Path=/"
+    if sid is None:
+        return None
+    return f"{_SESSION_COOKIE}={sid}; HttpOnly; SameSite=Strict; Path=/{_secure(https)}"
 
 
 # Both Max-Age and Expires, for a browser that ignores one of them.
@@ -188,7 +195,15 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             # both backends emit the identical set (BE-0253).
             for name, value in gate.HARDENING_HEADERS.items():
                 self.send_header(name, value)
+            if self._https():
+                self.send_header(*gate.HSTS_HEADER)
             super().end_headers()
+
+        def _https(self) -> bool:
+            # A request too malformed to parse is answered before `headers` exists.
+            headers = getattr(self, "headers", None)
+            forwarded = None if headers is None else headers.get("X-Forwarded-Proto")
+            return gate.served_over_https("http", forwarded)
 
         def _send_body(
             self, body: bytes, code: int, content_type: str, cookie: str | None = None
@@ -835,14 +850,16 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
         def _post_logout(self) -> None:
             """End this request's own session and expire its cookie (BE-0571)."""
             payload, status = ops.logout(state, self._session_value(), actor=self._actor())
-            self._json(payload, status, cookie=_CLEARED_SESSION_COOKIE if status == 200 else None)
+            cleared = _CLEARED_SESSION_COOKIE + _secure(self._https())
+            self._json(payload, status, cookie=cleared if status == 200 else None)
 
         def _post_login(self, body: dict[str, Any]) -> None:
             """Exchange the shared token for a session cookie (BE-0051). The token is sent in the
             POST body (never a URL); on success the response sets an HttpOnly, SameSite cookie
             holding an opaque session id — so the token itself is never stored in the browser."""
             payload, status, sid = ops.login(state, str(body.get("token", "") or ""))
-            self._json(payload, status, cookie=_session_cookie(sid))
+            time.sleep(authz.login_delay(status))
+            self._json(payload, status, cookie=_session_cookie(sid, https=self._https()))
 
         def _post_oidc_exchange(self, body: dict[str, Any]) -> None:
             """Exchange a CI job's OIDC token for a machine session cookie (BE-0414 unit 1).
@@ -853,7 +870,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             payload, status, sid = ops.oidc_exchange(
                 state, str(body.get("token", "") or ""), str(body.get("org", "") or "")
             )
-            self._json(payload, status, cookie=_session_cookie(sid))
+            self._json(payload, status, cookie=_session_cookie(sid, https=self._https()))
 
         def _oauth_login(self) -> None:
             """Begin GitHub OAuth (BE-0015 7b-2): redirect to GitHub's authorize URL and stash the
@@ -866,7 +883,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             self.send_header("Location", payload["redirect"])
             self.send_header(
                 "Set-Cookie",
-                f"{_OAUTH_STATE_COOKIE}={csrf}; HttpOnly; SameSite=Lax; Path=/; Max-Age=600",
+                f"{_OAUTH_STATE_COOKIE}={csrf}; HttpOnly; SameSite=Lax; Path=/; Max-Age=600"
+                + _secure(self._https()),
             )
             self.end_headers()
 
@@ -885,11 +903,11 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 return
             self.send_response(302)
             self.send_header("Location", "/")
+            self.send_header("Set-Cookie", _session_cookie(sid, https=self._https()) or "")
             self.send_header(
-                "Set-Cookie", f"{_SESSION_COOKIE}={sid}; HttpOnly; SameSite=Strict; Path=/"
-            )
-            self.send_header(
-                "Set-Cookie", f"{_OAUTH_STATE_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"
+                "Set-Cookie",
+                f"{_OAUTH_STATE_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"
+                + _secure(self._https()),
             )
             self.end_headers()
 

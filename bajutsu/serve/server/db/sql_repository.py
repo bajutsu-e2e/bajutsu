@@ -721,6 +721,17 @@ class SqlRepository:
         with Session(self._engine) as session:
             return list(session.scalars(stmt))
 
+    def list_org_member_ids(self, org_id: str) -> list[str]:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import User, UserOrg
+
+        stmt = select(User.id).where(User.org_id == org_id)
+        eligible = select(UserOrg.user_id).where(UserOrg.org_id == org_id)
+        with Session(self._engine) as session:
+            return sorted({*session.scalars(stmt), *session.scalars(eligible)})
+
     def upsert_user(
         self, user_id: str, *, org_id: str, github_login: str, email: str, role: str = "editor"
     ) -> None:

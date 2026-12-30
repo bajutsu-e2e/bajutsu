@@ -6,9 +6,12 @@ import secrets
 import threading
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from .principal import HUMAN, MACHINE, Principal, PrincipalKind, same_machine_identity
+
+# The same seven days the database-backed store defaults to.
+_DEFAULT_TTL = 604800
 
 
 @dataclass(frozen=True)
@@ -16,7 +19,7 @@ class _Entry:
     """One live session: who it belongs to, and when it stops counting."""
 
     principal: Principal
-    expires_at: datetime | None
+    expires_at: datetime
 
 
 class InMemorySessionStore:
@@ -24,14 +27,13 @@ class InMemorySessionStore:
     simply logs in again. Maps each id to the principal it belongs to (an identity of None for a
     shared-token login).
 
-    A session expires only when one was asked for at `issue`. A human session passes none and so
-    lives until the process does, exactly as before; a machine session (BE-0414 unit 1) passes the
-    cap its OIDC token's own `exp` imposes, and this store enforces it — a credential whose whole
-    point is being short-lived must not outlive its bound just because a deployment has no
-    database.
+    Every session expires, after *ttl* seconds or earlier when `issue` is given an earlier time: a
+    machine session (BE-0414 unit 1) passes the cap its OIDC token's own `exp` imposes, and this
+    store enforces it even in a deployment with no database.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, ttl: int = _DEFAULT_TTL) -> None:
+        self._ttl = ttl
         self._sessions: dict[str, _Entry] = {}
         self._lock = threading.Lock()
 
@@ -45,7 +47,9 @@ class InMemorySessionStore:
         ci_job: dict[str, str] | None = None,
     ) -> str:
         sid = secrets.token_urlsafe(32)
-        entry = _Entry(Principal(identity=identity, org=org, kind=kind, ci_job=ci_job), expires_at)
+        longest = datetime.now(UTC) + timedelta(seconds=self._ttl)
+        expires = longest if expires_at is None else min(expires_at, longest)
+        entry = _Entry(Principal(identity=identity, org=org, kind=kind, ci_job=ci_job), expires)
         with self._lock:
             self._sessions[sid] = entry
         return sid
@@ -68,7 +72,7 @@ class InMemorySessionStore:
             entry = self._sessions.get(sid)
             if entry is None:
                 return None
-            if entry.expires_at is not None and entry.expires_at <= datetime.now(UTC):
+            if entry.expires_at <= datetime.now(UTC):
                 del self._sessions[sid]
                 return None
             return entry

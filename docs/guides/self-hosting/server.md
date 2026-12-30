@@ -51,7 +51,7 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
 
    | Variable | Meaning |
    |---|---|
-   | `BAJUTSU_SERVE_TOKEN` | Operator token. Workers use it, and are refused without it. With OAuth off, every request needs it. |
+   | `BAJUTSU_SERVE_TOKEN` | Operator token, 16 characters or more. Workers use it, and are refused without it. With OAuth off, every request needs it. |
    | `POSTGRES_PASSWORD` | Database password. Compose derives `BAJUTSU_DATABASE_URL` from it. |
    | `BAJUTSU_SECRETS_KEY` | Fernet key that encrypts stored secrets. Without it they cannot be recovered. |
    | `BAJUTSU_SERVER_STORE` | Bucket URI, either `s3://bucket` or `gs://bucket`, with an optional `/prefix`. |
@@ -130,7 +130,7 @@ An organization is a tenant with its own runs, artifacts, secrets, and members (
 
 Run ids are one namespace for the whole server. A run whose id another org's run already holds gets no history row. The server logs an error that names the run and the org whose write it refused ([`jobs.py`](../../../bajutsu/serve/jobs.py)).
 
-Membership starts in the launch config's `orgs:` block. On the first start with an empty orgs table the server copies it into the database. After that the database owns membership, and `orgs:` entries keep `targets` alone. Manage membership in Admin, Orgs, or through the API. Changes apply at each member's next sign-in.
+Membership starts in the launch config's `orgs:` block. On the first start with an empty orgs table the server copies it into the database. After that the database owns membership, and `orgs:` entries keep `targets` alone. Manage membership in Admin, Orgs, or through the API. A roster change signs out everyone who can act in the org. The admin who made it stays signed in.
 
 ```yaml
 orgs:

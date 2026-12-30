@@ -314,7 +314,7 @@ def test_signed_get_serves_the_object(tmp_path: Path) -> None:
     # The shared hardening headers still apply to an open route.
     assert resp.headers["x-content-type-options"] == "nosniff"
     # Worker-written content is sandboxed so it cannot act as this origin.
-    assert resp.headers["content-security-policy"] == "sandbox"
+    assert "sandbox" in resp.headers.get_list("content-security-policy")
 
 
 def test_signed_get_of_an_absent_object_is_404(tmp_path: Path) -> None:

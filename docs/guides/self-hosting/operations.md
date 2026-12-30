@@ -58,6 +58,10 @@ The `check` values of `server.startup_warning` ([`serve`](../../../bajutsu/serve
 
 Actions by a signed-in user are also written to the `audit_log` table ([`model`](../../../bajutsu/serve/server/models/audit_log.py)), with the user and org. A shared-token request has no identity and writes no audit entry.
 
+## Sign-in transport
+
+Over HTTPS the server marks its cookies `Secure` and sends the `Strict-Transport-Security` header. A proxy that terminates TLS must send `X-Forwarded-Proto: https`. The server answers a wrong login token after one second ([`gate.py`](../../../bajutsu/serve/gate.py), [`authz.py`](../../../bajutsu/serve/authz.py)).
+
 ## Metrics
 
 `GET /metrics` serves Prometheus text ([`bajutsu/serve/operations/metrics.py`](../../../bajutsu/serve/operations/metrics.py)). It sits behind the same authentication as the rest of the server. A scraper needs the operator token as a bearer credential. The output holds counts, ages, and org or worker names. It never holds a job spec or a secret.

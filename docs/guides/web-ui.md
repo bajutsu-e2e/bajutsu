@@ -27,7 +27,7 @@ Launch the browser app that runs scenarios, shows their reports, and authors new
 | `--root` | Directory the UI's file browser may explore. Default: the current directory. |
 | `--scenarios`, `--baselines` | Override the scenarios directory and the visual baselines directory. |
 | `--runs` | Runs root the reports are read from. Default: `runs`. |
-| `--host`, `--port` | Bind address. A non-loopback address requires a token ([`serve.py`](../../bajutsu/serve/cli/serve.py)). |
+| `--host`, `--port` | Bind address. A non-loopback address requires a token of 16 characters or more ([`serve.py`](../../bajutsu/serve/cli/serve.py)). |
 | `--token` | Shared token for every request. Also read from `BAJUTSU_SERVE_TOKEN`. |
 | `--max-concurrent-runs` | Cap on concurrent jobs. Default: 4. A job over the cap waits as `queued` until a slot frees ([`dispatch.py`](../../bajutsu/serve/operations/dispatch.py)). |
 

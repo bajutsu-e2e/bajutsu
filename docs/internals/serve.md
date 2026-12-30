@@ -10,7 +10,7 @@ This page describes the control plane behind `bajutsu serve` and `bajutsu worker
 | Worker | [`bajutsu worker`](../../bajutsu/serve/cli/worker.py) | Leases a job, runs it on a device, uploads results. |
 
 - Every job waits in the queue for a worker. `make serve` starts a worker beside the server.
-- A non-loopback `--host` requires a token ([`serve.py`](../../bajutsu/serve/cli/serve.py)).
+- A non-loopback `--host` requires a token of 16 characters or more ([`serve.py`](../../bajutsu/serve/cli/serve.py)).
 - Server defaults: `--port` 8765 and `--max-concurrent-runs` 4 ([`serve.py`](../../bajutsu/serve/cli/serve.py)).
 - Worker defaults: `--poll-interval` 2.0 seconds and `--heartbeat-interval` 30.0 seconds ([`worker.py`](../../bajutsu/serve/cli/worker.py)).
 - `bajutsu worker --once <spec>` runs one job spec with no server. The public `bajutsu run` uses the same path ([`one_shot.py`](../../bajutsu/serve/server/one_shot.py), called from [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)).
@@ -121,7 +121,7 @@ Other seams:
 
 Checks run in this order for each request ([`gate.py`](../../bajutsu/serve/gate.py), [`authz.py`](../../bajutsu/serve/authz.py)). Steps 2 to 5 apply when the deployment has a token or GitHub OAuth. With neither, every endpoint is open.
 
-1. **Transport hardening.** A `Host` allowlist (off on a wildcard bind). A CSRF check that `Origin` equals `Host`. Security headers. See [`gate.py`](../../bajutsu/serve/gate.py).
+1. **Transport hardening.** A `Host` allowlist (off on a wildcard bind). A CSRF check that `Origin` equals `Host`. Security headers, with a script policy that admits serve's own scripts alone. See [`gate.py`](../../bajutsu/serve/gate.py).
 2. **Open routes.** The index, `/api/login`, and frontend modules. Also OAuth login and callback. Also `/api/oidc/exchange` when OIDC settings exist ([`gate.py`](../../bajutsu/serve/gate.py)).
 3. **Bearer token.** `BAJUTSU_SERVE_TOKEN` reaches everything. With GitHub OAuth configured it reaches worker routes alone. Those routes then take nothing else. A signed-in user of any role gets 403 on `/api/worker/*` and `/api/runs/{id}/upload-urls`.
 4. **`_SESSION_COOKIE`.** The identity kind is `human`, `machine`, or `api-key` ([`principal.py`](../../bajutsu/serve/sessions/principal.py)). With GitHub OAuth configured, one that names no user gets 401.

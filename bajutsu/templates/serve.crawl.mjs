@@ -238,6 +238,14 @@ function plannedOps(u,plan){
     ?u.members.reduce((a,m)=>a.concat(plan[m.fingerprint]||[]),[])
     :(plan[u.node.fingerprint]||[]).slice();
 }
+// Hide a shot that fails to load. Delegated in the capture phase (`error` does not bubble), because
+// the page's script policy refuses inline handlers.
+document.addEventListener('error',e=>{
+  const img=e.target;
+  if(!img||img.tagName!=='IMG')return;
+  if(img.classList.contains('gshot'))img.classList.add('missing');
+  else if(img.closest('.nextrow'))img.style.visibility='hidden';
+},true);
 // One unit box: a collapsed group (▸, click to expand), an expanded member (▾ to collapse), or a
 // lone screen — each showing a short id label, an info line, a plan badge, and a thumbnail.
 function unitHTML(u,p,plan,runId,NW,NH){
@@ -249,7 +257,7 @@ function unitHTML(u,p,plan,runId,NW,NH){
   const front=planned?' frontier':'';
   const style=`left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px`;
   // A real <img> (auto-hiding on error) so the screenshot loads reliably and reads at a glance.
-  const shotImg=fp=>`<img class="gshot" src="${shotURL(runId,fp)}" alt="" loading="lazy" onerror="this.classList.add('missing')">`;
+  const shotImg=fp=>`<img class="gshot" src="${shotURL(runId,fp)}" alt="" loading="lazy">`;
   if(u.kind==='group'){
     const ids=u.members[0].ids||[];
     const label=ids.length?ids[0]+(ids.length>1?' +'+(ids.length-1):''):'screen';
@@ -490,7 +498,7 @@ function transitionRows(list,field,targets){
   return list.map(e=>{const fp=e[field],alert=(e.alert||[]).length?' 🛡️':'';
     const rect=targets&&targets[e.action],rd=rect?` data-rect="${rect.join(',')}"`:'';
     return `<button class="nextrow" data-fp="${esc(fp)}"${rd}>`+
-      `<img src="${shotURL(crawlGraphRunId,fp)}" alt="" onerror="this.style.visibility='hidden'">`+
+      `<img src="${shotURL(crawlGraphRunId,fp)}" alt="">`+
       `<span class="nxtxt"><span class="nxa">${esc(e.action)}${alert}</span>`+
       `<span class="nxf">${field==='dst'?'→':'←'} ${esc(fp.slice(0,7))}${fp===shotFp?' (self)':''}${alert?' · via OS alert':''}</span></span></button>`;
   }).join('');

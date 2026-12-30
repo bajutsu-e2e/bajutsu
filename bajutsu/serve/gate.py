@@ -20,22 +20,60 @@ path stays lean (`tests/serve/test_import_guard.py`).
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import re
 from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlparse
 
+from bajutsu.serve._paths import TEMPLATES_DIR as _TEMPLATE_DIR
 from bajutsu.serve.authz import required_role, role_allows
 from bajutsu.serve.sessions import MACHINE, Principal
 from bajutsu.serve.state import SessionManager
 
+
+def _script_hash(script: str) -> str:
+    return f"'sha256-{base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()}'"
+
+
+def _content_security_policy() -> str:
+    """Scripts run only from this origin, plus the two bundled scripts that are inline by design:
+    the index page's pre-paint theme script and the run report's own, which the report view also
+    re-runs inside the index page. Hashed from the shipped files, so an edit cannot drift from it.
+    """
+    index = (_TEMPLATE_DIR / "serve.html.j2").read_text(encoding="utf-8")
+    inline = re.findall(r"<script>(.*?)</script>", index, re.DOTALL)
+    report = (_TEMPLATE_DIR / "report.js").read_text(encoding="utf-8")
+    scripts = " ".join(["'self'", *map(_script_hash, [*inline, report])])
+    return f"script-src {scripts}; frame-ancestors 'self'; object-src 'none'"
+
+
 # Standard hardening headers on every response (BE-0051): block MIME sniffing and cross-origin
 # framing (clickjacking), and don't leak the URL via Referer. SAMEORIGIN (not DENY) so the Replay
 # view can frame its own run report (/runs/<id>/report.html); cross-origin framing stays blocked.
+# A response may carry a second, stricter `Content-Security-Policy` (a sandboxed artifact), so a
+# backend adds this one beside it rather than replacing it.
 HARDENING_HEADERS: dict[str, str] = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "SAMEORIGIN",
     "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": _content_security_policy(),
 }
+
+# Sent only over HTTPS; a browser ignores it on plain HTTP anyway.
+HSTS_HEADER = ("Strict-Transport-Security", "max-age=31536000")
+
+
+def served_over_https(scheme: str, forwarded_proto: str | None) -> bool:
+    """Whether the client reached serve over HTTPS, directly or through a TLS-terminating proxy.
+
+    The forwarded header is taken from any peer: a caller who forges it only marks the cookie in
+    their own response `Secure`.
+    """
+    forwarded = (forwarded_proto or "").split(",")[0].strip().lower()
+    return scheme == "https" or forwarded == "https"
+
 
 # Host-header values that always name this machine (BE-0121 DNS-rebinding defense).
 _LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
