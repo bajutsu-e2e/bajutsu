@@ -123,3 +123,25 @@ def test_only_a_dispatched_run_set_clears_the_report(base_url: str, dispatched: 
             page.get_by_text("pick at least one scenario").wait_for()
             assert page.locator("#marker").count() == 1
         browser.close()
+
+
+def test_a_started_run_clears_the_earlier_report_before_its_own_arrives(base_url: str) -> None:
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.route(
+            "**/runs/r1/report.html",
+            lambda r: r.fulfill(content_type="text/html", body="<p id='marker'>OLD REPORT</p>"),
+        )
+        page.goto(base_url + "/?tab=run&section=replay")
+        page.locator("#scn option").first.wait_for(state="attached")
+        _run(page, {"ok": True, "runId": "r1"})
+        page.locator("#marker").wait_for()
+
+        page.unroute("**/api/jobs/*/events")
+        page.route("**/api/jobs/*/events", lambda r: None)  # the stream never delivers `done`
+        page.click('[data-testid="replay.run"]')
+        page.locator('[data-testid="replay.report-empty"]').wait_for()
+        assert page.locator("#marker").count() == 0
+        assert page.locator("#run-open-evidence").is_hidden()
+        browser.close()
