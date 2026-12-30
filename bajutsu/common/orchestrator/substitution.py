@@ -141,17 +141,22 @@ def _prune_self_substituting(value: object) -> object:
     return pruned
 
 
+def _unbound_names(authored: object, bindings: Mapping[str, str]) -> list[str]:
+    """The runtime tokens in *authored* with no value, sorted. Names only, never values."""
+    return sorted(
+        t
+        for t in interp.find_tokens(authored) - bindings.keys()
+        if t.startswith(_RUNTIME_NAMESPACES)
+    )
+
+
 def _unbound_problem(authored: object, bindings: Mapping[str, str]) -> str | None:
     """Why *authored* cannot run for want of a value, or None.
 
     Reads the written form, never the substituted one, so token-like text inside a bound value is
     not taken for a token.
     """
-    missing = sorted(
-        t
-        for t in interp.find_tokens(authored) - bindings.keys()
-        if t.startswith(_RUNTIME_NAMESPACES)
-    )
+    missing = _unbound_names(authored, bindings)
     if not missing:
         return None
     return f"no value is bound for {', '.join('${' + m + '}' for m in missing)}"
@@ -176,12 +181,19 @@ def _require_bound_step(step: Step, bindings: Mapping[str, str]) -> None:
 
 def _unbound_asserts(asserts: list[Assertion], bindings: Mapping[str, str]) -> str | None:
     """Why one of *asserts* cannot be judged for want of a value, or None."""
-    return _unbound_problem(
-        _prune_self_substituting(
-            [a.model_dump(by_alias=True, exclude_unset=True) for a in asserts]
-        ),
-        bindings,
+    return _unbound_problem(_substituted_fields(asserts), bindings)
+
+
+def _substituted_fields(asserts: list[Assertion]) -> object:
+    """The written form of *asserts*, less the fields their own evaluation substitutes."""
+    return _prune_self_substituting(
+        [a.model_dump(by_alias=True, exclude_unset=True) for a in asserts]
     )
+
+
+def _unbound_assert_names(asserts: list[Assertion], bindings: Mapping[str, str]) -> list[str]:
+    """The runtime tokens in *asserts* with no value, for a diagnostic that names them."""
+    return _unbound_names(_substituted_fields(asserts), bindings)
 
 
 def _resolve_system_alert(step: Step, locale: str | None) -> Step:

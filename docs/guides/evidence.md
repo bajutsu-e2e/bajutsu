@@ -137,7 +137,7 @@ Files land in the run directory, one folder per scenario and step. [outputs](../
 
 ### Where before.png comes from
 
-A step's `before.png` is fresh, or copies the previous `after.png`. The report names which ([`before_capture.py`](../../bajutsu/common/orchestrator/loop/before_capture.py)). A recovery step and a `handleSystemAlert` step always capture a fresh one.
+A step's `before.png` is fresh, or copies the previous `after.png`. The report names which ([`before_capture.py`](../../bajutsu/common/orchestrator/loop/before_capture.py)). A recovery step, a `handleSystemAlert` step, and a step holding an unbound token capture a fresh one.
 
 | Run | Under `reuseBeforeScreenshot: auto`, a step copies the previous image when |
 |---|---|

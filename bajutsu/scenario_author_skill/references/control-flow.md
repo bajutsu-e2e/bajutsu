@@ -162,7 +162,11 @@ A token is `${namespace.key}` ([`interp.py`](../../../bajutsu/common/scenario/in
 holding a token among other text splices the value in. An unbound `row` token fails at load, and so
 does an unbound `params` token in a component's steps. An unbound token of a run-time namespace
 (`secrets`, `vars`, `hooks`) fails its step or `expect` block. The reason names
-the token. An `interrupts` condition holding one never matches. Any other `${...}` text stays literal.
+the token. An `interrupts` condition holding one never matches.
+A warning names a variable of such a condition that the scenario never bound.
+Any other `${...}` text stays literal, with these exceptions. A `navigate` or `openUrl` URL refuses
+any token left unsubstituted. So do a `var` assertion, `eval`, `parseJson`, and the wait conditions
+of `http` and `websocket`.
 
 | Namespace | Bound by | When |
 |---|---|---|

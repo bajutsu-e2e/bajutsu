@@ -50,6 +50,7 @@ from bajutsu.common.orchestrator.evidence_rules import (
 )
 from bajutsu.common.orchestrator.substitution import (
     _interp_asserts,
+    _unbound_assert_names,
     _unbound_asserts,
     _unbound_problem,
 )
@@ -1065,6 +1066,32 @@ def _wants_full_page(assertions: Sequence[Assertion]) -> bool:
 # same reasoning `pool.py`'s own `lease()` exemption gives (BE-0386). BE-0428's own-target interval
 # start/finish loop pushed the plain statement count over the line for the first time, and BE-0466's
 # `UnsupportedAction` handler the branch count.
+def _warn_unbound_interrupts(
+    scenario: Scenario,
+    target_runtimes: Mapping[str, TargetRuntime] | None,
+    interrupts: list[Interrupt] | None,
+    bindings: Mapping[str, str],
+) -> None:
+    """Name the variables that left an `interrupts` condition unable to match all scenario long.
+
+    Such an entry is inert rather than a failure, since a later step may bind its variable, so a
+    mistyped name would otherwise leave no trace. Bindings only accumulate, so a name still missing
+    at the end had no value on any step.
+    """
+    declared = [
+        *scenario.interrupts,
+        *(interrupts or []),
+        *(entry for rt in (target_runtimes or {}).values() for entry in rt.interrupts),
+    ]
+    conditions = [e.condition for e in declared if isinstance(e, Interrupt)]
+    if names := _unbound_assert_names(conditions, bindings):
+        _logger.warning(
+            "scenario %r: an interrupts condition never matched, no value was bound for %s",
+            scenario.name,
+            ", ".join("${" + n + "}" for n in names),
+        )
+
+
 def _uses_render_settled(
     scenario: Scenario,
     target_runtimes: Mapping[str, TargetRuntime] | None,
@@ -1596,6 +1623,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         crash.partial_artifacts = artifacts
         raise
 
+    _warn_unbound_interrupts(scenario, target_runtimes, interrupts, live_bindings)
     # An operator who actuated the app during a `--step` pause has made this a hand-driven run: it
     # fails whatever the assertions said, so it cannot be mistaken for evidence the scenario passes.
     manual_action = step_gate.manual_action if step_gate is not None else None

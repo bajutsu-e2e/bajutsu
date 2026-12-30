@@ -10,6 +10,7 @@ from bajutsu.common.orchestrator.types import BeforeScreenshot, StepOutcome
 
 # The declined reasons a report shows. Fixed strings, so a consumer can count them.
 DECLINED_EXCLUDED_STEP = "a recovery or handleSystemAlert step always shoots fresh"
+DECLINED_UNRUNNABLE = "a step that cannot run always shoots fresh"
 DECLINED_DISABLED = "evidence.reuseBeforeScreenshot is never"
 DECLINED_UNGUARDED_INTERRUPTS = "screen interrupts with no alert guard"
 DECLINED_NO_REPORT = "the backend's reads carry no interruption report"

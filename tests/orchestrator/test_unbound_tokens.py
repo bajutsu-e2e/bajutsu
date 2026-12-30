@@ -125,3 +125,27 @@ def test_a_block_with_an_unbound_token_of_its_own_is_not_entered(
     )
     assert f"{kind}: no value is bound for ${{vars.typo}}" in (result.failure or "")
     assert driver.actions == []
+
+
+@pytest.mark.parametrize(
+    ("extract", "warned"),
+    [({}, True), ({"typo": {"sel": {"id": "row.1"}, "prop": "label"}}, False)],
+    ids=["never-bound", "bound-later"],
+)
+def test_an_interrupt_variable_never_bound_is_named_once(
+    caplog: pytest.LogCaptureFixture, extract: dict[str, Any], warned: bool
+) -> None:
+    step: dict[str, Any] = {"tap": {"id": "field"}}
+    if extract:
+        step["extract"] = extract
+    result, _ = _run(
+        {
+            "steps": [step, {"tap": {"id": "field"}}],
+            "interrupts": [{"condition": _GONE, "steps": [{"tap": {"id": "row.1"}}]}],
+        },
+        {"secrets.pw": "hunter2"},
+    )
+    assert result.ok, result.failure
+    messages = [r.getMessage() for r in caplog.records if "interrupts condition" in r.getMessage()]
+    assert len(messages) == (1 if warned else 0)
+    assert all("${vars.typo}" in m and "hunter2" not in m for m in messages)
