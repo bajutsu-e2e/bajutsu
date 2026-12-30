@@ -456,7 +456,7 @@ details.pre[open]>summary::before{transform:rotate(90deg)}
 .grouptoggle[aria-expanded="true"]::before{transform:rotate(90deg)}
 .groupname{font-weight:600}
 /* A folded group holding the playing step (report.js): its heading stands in for the hidden row. */
-.sttbl tr.grouphead[class*="playing-p"]{background:#fff3c4;box-shadow:inset 3px 0 0 #f0a500}
+.sttbl tr.grouphead[class*="playing-p"]{--lane:#f0a500;--lane-bg:#fff3c4;background:var(--lane-bg);box-shadow:inset 3px 0 0 var(--lane)}
 .groupcount{color:var(--mut,#59636e);font-size:.78rem;font-weight:400}
 .sttbl>tbody>tr:not(.nxdetail):not(.alertrow):not(.actrow):not(.genrow):not(.grouphead)>td{
   display:block;width:auto;white-space:normal;border-bottom:0;padding:0}
@@ -679,6 +679,7 @@ tr.visrow>td{background:var(--bg2,#f6f8fa)}
  tr.xrow:hover{background:#2a2f3a}
  .tvtbl tr.tvrow:hover td{background:#2a2f3a}
  tr.srow{--lane-bg:#3a3520}
+ .sttbl tr.grouphead[class*="playing-p"]{--lane-bg:#3a3520}
  :is(tr.srow.lane-0,.lane-0 .tgtlbl){--lane-bg:#3a3520} :is(tr.srow.lane-1,.lane-1 .tgtlbl){--lane-bg:#1f2c44} :is(tr.srow.lane-2,.lane-2 .tgtlbl){--lane-bg:#3f2230} :is(tr.srow.lane-3,.lane-3 .tgtlbl){--lane-bg:#1f3526}
  tr.nrow{background:#1d2230}
  .stepjump:hover{color:#5b9cff;border-bottom-color:#5b9cff}
