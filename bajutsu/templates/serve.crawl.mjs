@@ -469,9 +469,10 @@ async function resumePruned(src,key){
   // A pruned branch tapped while viewing a past run (BE-0180 read-only history) is an explicit
   // request to explore it: adopt that run and un-lock, the same deliberate transition continue makes
   // (BE-0181). Live crawl → crawlRunId is already set; a fresh Crawl tab with neither → nothing to do.
+  // Refuse first: a crawl that is still starting has no run id yet.
+  if(refuseSecondCrawl())return;
   const runId=crawlRunId||crawlHistoryRun;
   if(!runId){setStatus($('#crawl-status'),'no active run to resume','ng');return}
-  if(refuseSecondCrawl())return;
   if(crawlHistoryRun)armPastRun(runId);
   await launchCrawl('Resuming…',{
     target:$('#crawl-target').value,udid:crawlPickedUdids()[0]||'booted',  // a resume is a single-branch walk

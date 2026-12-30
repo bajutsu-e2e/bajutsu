@@ -77,8 +77,25 @@ def test_a_double_click_on_run_starts_one_job(page: Page, base_url: str) -> None
     page.route("**/api/jobs/1/events", lambda r: None)  # the job never finishes
     _open_record(page, base_url)
     page.fill("#rec-yaml", "- name: a\n  steps: []\n")
-    page.dblclick("#rec-run")
-    page.wait_for_timeout(500)
+    with page.expect_request("**/api/run"):
+        page.dblclick("#rec-run")
+    page.wait_for_timeout(200)  # room for a second POST to show up
+    assert len(runs) == 1
+
+
+def test_a_start_while_busy_is_refused_even_on_an_enabled_button(page: Page, base_url: str) -> None:
+    _posts(page, "**/api/scenario", {"path": "a.yaml"})
+    runs = _posts(page, "**/api/run", {"jobId": "1"})
+    page.route("**/api/jobs/1/events", lambda r: None)
+    _open_record(page, base_url)
+    page.fill("#rec-yaml", "- name: a\n  steps: []\n")
+    # A disabled button swallows the click, so re-enable it to reach the start path's own guard.
+    with page.expect_request("**/api/run"):
+        page.evaluate(
+            "() => { const b = document.querySelector('#rec-run');"
+            " b.click(); b.disabled = false; b.click(); }"
+        )
+    page.wait_for_timeout(200)
     assert len(runs) == 1
 
 
@@ -109,24 +126,29 @@ def test_a_repeated_config_load_binds_once(page: Page, base_url: str) -> None:
         lambda r: held.append(r) if r.request.method == "POST" else r.fallback(),
     )
     page.goto(base_url + "/")
-    page.evaluate(
-        "() => { document.querySelector('#gitspec').value = 'github:o/r';"
-        " for (let i = 0; i < 2; i++) document.querySelector('#gitspec')"
-        ".dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'})); }"
-    )
-    page.wait_for_timeout(500)
+    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/api/config")):
+        page.evaluate(
+            "() => { document.querySelector('#gitspec').value = 'github:o/r';"
+            " for (let i = 0; i < 2; i++) document.querySelector('#gitspec')"
+            ".dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'})); }"
+        )
+    page.wait_for_timeout(200)
     assert len(held) == 1
     _json(held[0], {"error": "nope"})
     page.locator("#gitload:enabled").wait_for(state="attached")
 
 
 def test_a_pruned_branch_tapped_during_a_crawl_is_refused(page: Page, base_url: str) -> None:
-    crawls = _posts(page, "**/api/crawl", {"jobId": "1", "runId": "r1"})
-    page.route("**/api/jobs/1/events", lambda r: None)
+    held: list[Route] = []  # unanswered, so the page has no run id yet
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    page.route("**/api/crawl", hold)
     page.goto(base_url + "/?tab=run&section=crawl")
     page.locator("#crawl-target option").first.wait_for(state="attached")
-    page.click("#crawl-go")
-    page.locator("#crawl-go.running").wait_for()
+    with page.expect_request("**/api/crawl"):
+        page.click("#crawl-go")
     page.evaluate(
         "() => { const row = document.createElement('div');"
         " row.className = 'plrow op pruned'; row.dataset.src = 's'; row.dataset.key = 'k';"
@@ -134,4 +156,4 @@ def test_a_pruned_branch_tapped_during_a_crawl_is_refused(page: Page, base_url: 
         " row.click(); }"
     )
     page.get_by_text("a crawl is already running").wait_for()
-    assert len(crawls) == 1
+    assert len(held) == 1

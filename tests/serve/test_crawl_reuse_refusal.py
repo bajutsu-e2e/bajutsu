@@ -52,7 +52,8 @@ def test_an_unfinished_crawl_of_the_run_refuses_a_second_one(
 
 def test_another_run_is_not_refused(tmp_path: Path) -> None:
     state = _state(tmp_path)
-    ops.start_crawl(state, {"target": "demo"})
+    first, status = ops.start_crawl(state, {"target": "demo"})
+    assert status == 200, first
     payload, status = ops.start_crawl(state, {**_CONTINUE, "runId": "20260101-000000"})
     assert status == 200, payload
 

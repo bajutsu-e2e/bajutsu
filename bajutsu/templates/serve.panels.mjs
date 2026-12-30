@@ -882,7 +882,7 @@ function initPanels(){
         // scenario shows no stale error and only a still-broken one re-surfaces below.
         setStatus($('#rec-status'),'','');
         const sd=await postJSON('/api/scenario',{target,path:recRunRef(),yaml},{error:'request failed'});
-        if(sd.error){setStatus($('#rec-status'),sd.error,'ng');return null}
+        if(sd.error){setStatus($('#rec-status'),sd.error,'ng');return null;}
         state.recPath=sd.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();loadScenarios();
         $('#rec-out').textContent='';  // the live run log shares the Progress console, like Generate
         showReportPanel();  // attaches the pane, so the report / status lookups resolve

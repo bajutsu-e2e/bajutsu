@@ -73,7 +73,7 @@ from bajutsu.serve.scenarios import Runnable, ScenarioScope
 from bajutsu.serve.server.db_executor import DbQueueExecutor
 from bajutsu.serve.server.object_store import upload_store_key
 from bajutsu.serve.state import ConfigBinding, HoldQueueFull, Job, ServeState
-from bajutsu.serve.state.job import RunIntent
+from bajutsu.serve.state.job import RunIntent, cmd_kind
 from bajutsu.serve.upload_artifacts import ArtifactKind, ArtifactOverrides, artifact_store_key
 
 _logger = logging.getLogger("bajutsu.serve.operations")
@@ -1831,7 +1831,8 @@ def start_record(
 
 
 # Held from the "is this run already being crawled?" read to the job's registration, so two requests
-# for one run cannot both pass the read.
+# for one run cannot both pass the read in this process. Two replicas still can: the read sees the
+# other's queued rows, but nothing stops them reading at the same time.
 _CRAWL_REUSE_LOCK = threading.Lock()
 
 
@@ -1845,7 +1846,9 @@ def _crawl_in_progress(state: ServeState, org: str, run_id: str) -> bool:
     if state.repository is not None:
         commands += state.repository.unfinished_job_commands(org)
     return any(
-        "crawl" in cmd and "--out" in cmd[:-1] and Path(cmd[cmd.index("--out") + 1]).name == run_id
+        cmd_kind(cmd) == "crawl"
+        and "--out" in cmd[:-1]
+        and Path(cmd[cmd.index("--out") + 1]).name == run_id
         for cmd in commands
     )
 

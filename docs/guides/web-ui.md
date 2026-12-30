@@ -73,7 +73,7 @@ The tab views live in [`bajutsu/templates/`](../../bajutsu/templates/), and each
 | Settings | Config binding, AI provider, scenario secrets, layout outlines. | none |
 | Admin | Server, Design, Orgs, and Workers sections. Admin role. | none |
 
-A crawl run takes one unfinished job at a time. While that job runs, `POST /api/crawl` answers 409 to a continue or a resume of the run.
+One crawl job writes into a run at a time. Until that job finishes, `POST /api/crawl` answers 409 to a continue or a resume of the run.
 
 Triage shows a proposed fix as a diff. **Apply fix** and **Apply & re-run** write it. A fix that would weaken or break the scenario shows its warnings and has no apply button. The panel decides this in [`serve.pure.mjs`](../../bajutsu/templates/serve.pure.mjs). [`triage --apply --write`](../reference/cli.md#triage) follows the same rule.
 
