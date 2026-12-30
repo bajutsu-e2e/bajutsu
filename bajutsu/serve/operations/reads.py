@@ -699,7 +699,9 @@ def _names_step(recorded_id: str, name: str | None) -> bool:
     if not name:
         return tail.startswith("step") and tail.removeprefix("step").isdigit()
     at = tail.partition("-")[0]
-    return at.isascii() and at.isdigit() and tail == step_dir_name(name, int(at))
+    # Bounded before `int`, which raises past `sys.get_int_max_str_digits()` and would turn a
+    # malformed manifest into a 500; no run writes a step index this wide.
+    return at.isascii() and at.isdigit() and len(at) <= 9 and tail == step_dir_name(name, int(at))
 
 
 def _declared_outcome(

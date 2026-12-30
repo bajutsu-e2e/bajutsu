@@ -491,7 +491,9 @@ def test_read_scenario_offers_no_nested_image_for_a_step_that_never_ran(tmp_path
     assert steps[1]["elementsUrl"] is None
 
 
-@pytest.mark.parametrize("recorded", ["00-login/000-login", "00-login/step0"])
+@pytest.mark.parametrize(
+    "recorded", ["00-login/000-login", "00-login/step0", f"00-login/{'1' * 4301}-rows"]
+)
 def test_read_scenario_offers_a_moved_step_no_other_steps_image(
     tmp_path: Path, recorded: str
 ) -> None:
