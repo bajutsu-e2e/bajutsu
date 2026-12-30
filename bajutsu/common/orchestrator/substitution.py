@@ -29,7 +29,15 @@ def validate_substituted[M: BaseModel](model: type[M], data: Any) -> M:
     try:
         return model.model_validate(data, context=SUBSTITUTED)
     except ValidationError as e:
-        fields = sorted({".".join(str(part) for part in err["loc"]) for err in e.errors()})
+        # An after-validator on the root model reports no location, so the error itself names the
+        # field where it can.
+        fields = sorted(
+            {
+                ".".join(str(part) for part in err["loc"])
+                or getattr(err.get("ctx", {}).get("error"), "field", model.__name__)
+                for err in e.errors()
+            }
+        )
         raise SubstitutedValueError(
             f"invalid value after ${{...}} substitution at: {', '.join(fields)}"
         ) from None
@@ -132,10 +140,6 @@ def _restore_authored(interpolated: object, authored: object) -> None:
             _restore_authored(item, original)
 
 
-# The namespaces bound only at run time. Any other `${...}` text is the author's literal.
-_RUNTIME_NAMESPACES = ("vars.", "secrets.", "hooks.")
-
-
 class UnresolvedToken(ValueError):
     """A runtime token has no value; the message names the token and quotes no value."""
 
@@ -169,7 +173,7 @@ def _unbound_names(authored: object, bindings: Mapping[str, str]) -> list[str]:
     return sorted(
         t
         for t in interp.find_tokens(authored) - bindings.keys()
-        if t.startswith(_RUNTIME_NAMESPACES)
+        if t.startswith(interp.RUNTIME_NAMESPACES)
     )
 
 

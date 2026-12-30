@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -41,6 +41,22 @@ def test_a_bad_regex_fails_at_load(make: Any, pattern: str) -> None:
 @pytest.mark.parametrize("make", _BAD_REGEX_ASSERTIONS)
 def test_a_pattern_holding_a_token_loads(make: Any) -> None:
     Assertion.model_validate(make("(${vars.x}"))
+
+
+@pytest.mark.parametrize("pattern", ["(${env.user}", "(${var.x}"])
+def test_a_token_no_layer_substitutes_does_not_defer_the_check(pattern: str) -> None:
+    with pytest.raises(ValueError, match="regex"):
+        Assertion.model_validate(_text(matches=pattern))
+
+
+@pytest.mark.parametrize("namespace", ["params", "row", "vars", "secrets", "hooks"])
+def test_a_substituted_namespace_defers_the_check(namespace: str) -> None:
+    Assertion.model_validate(_text(matches=f"(${{{namespace}.x}}"))
+
+
+def test_a_visual_threshold_that_passes_every_screen_fails_at_load() -> None:
+    with pytest.raises(ValueError, match="less than 100"):
+        Assertion.model_validate({"visual": {"baseline": "b.png", "threshold": 100}})
 
 
 @pytest.mark.parametrize(
@@ -107,6 +123,34 @@ def test_an_invalid_substituted_value_fails_the_scenario(body: dict[str, Any]) -
 
     assert not result.ok
     assert "substitution" in (result.failure or "")
+    assert "at: " in (result.failure or "")
+    assert not (result.failure or "").endswith("at: ")
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        {"forEach": {"sel": {"labelMatches": "${vars.x}"}, "as": "i", "steps": []}},
+        {"web": {"within": {"labelMatches": "${vars.x}"}, "steps": [{"tap": _SEL}]}},
+    ],
+    ids=["forEach", "web-within"],
+)
+def test_an_invalid_substituted_selector_names_its_field_and_no_value(step: dict[str, Any]) -> None:
+    # A selector validated as the root model, whose after-validator error carries no location.
+    driver = FakeDriver([])
+
+    result = run_scenario(
+        driver,
+        Scenario.model_validate({"name": "s", "steps": [step]}),
+        bindings={"vars.x": "(hunter2"},
+        webview_bridge=cast(Any, object()),  # never reached: `within` fails first
+    )
+
+    assert not result.ok
+    assert "substitution at: labelMatches" in (result.failure or "")
+    assert "substitution at: labelMatches" in result.steps[0].reason
+    assert "hunter2" not in (result.failure or "") + result.steps[0].reason
+    assert driver.actions == []
 
 
 def test_an_invalid_substituted_interrupt_condition_fails_the_step() -> None:

@@ -95,7 +95,7 @@ Write a single operator from `equals`, `contains`, and `matches`. An empty `cont
 
 The loader refuses a regex that does not compile, in selectors and assertions alike. It also refuses an empty `labelMatches` or `$matches`. A negative count and an infinite or NaN number fail to load too.
 
-A regex that holds a `${...}` token loads as written. The runner checks it after substitution. A rejected result fails the step or the `expect` phase. The reason names the field and omits the value.
+Some tokens get substituted: `params`, `row`, `vars`, `secrets` and `hooks`. A regex that holds one loads as written. The runner checks it after substitution. Any other `${...}` text is literal, so the loader checks it as written. A rejected result fails the step or the `expect` phase. The reason names the field and omits the value.
 
 ### `count`
 
@@ -210,7 +210,7 @@ The model is [`visual_match.py`](../../../bajutsu/common/scenario/models/asserti
 | `element` | whole screen | A selector. The screenshot and baseline are cropped to that element's frame. It never takes `css`. |
 | `fullPage` | `false` | Compare the whole scrollable page. Web only. |
 | `compare` | the target's `evidence.visualCompare`, else `exact` | Engine: `exact` or `pixelmatch`. |
-| `threshold` | `0.0` | Allowed difference, in percent of pixels. |
+| `threshold` | `0.0` | Allowed difference, in percent of pixels. It must be below 100, which would pass every screen. |
 | `colorTolerance` | `0.1` | Per-pixel tolerance from 0 to 1. `pixelmatch` only. |
 | `antialiasing` | `true` | Discount anti-aliased pixels. `pixelmatch` only. |
 | `exclude` | none | Regions to ignore: `{ x, y, w, h }` in screenshot pixels, or `{ selector: <selector> }`. |

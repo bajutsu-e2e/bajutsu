@@ -142,7 +142,7 @@ Visual regression assertion — compare a screenshot to a baseline image.
 | `element` | [Selector](#selector) |  |  | Scopes the comparison to this element's frame, with the baseline being that crop. |
 | `fullPage` | boolean |  | `false` | Compares the whole scrollable page instead of the viewport; a web capability. |
 | `compare` | `"exact"` or `"pixelmatch"` |  |  | Comparison engine: `exact` or `pixelmatch`. |
-| `threshold` | number |  | `0.0` | Allowed percentage of changed pixels; 0.0 requires an exact match. |
+| `threshold` | number |  | `0.0` | Allowed percentage of changed pixels, below 100; 0.0 requires an exact match. |
 | `colorTolerance` | number |  | `0.1` | Per-pixel perceptual tolerance from 0 to 1; pixelmatch only. |
 | `antialiasing` | boolean |  | `true` | Discounts anti-aliased pixels from the diff; pixelmatch only. |
 | `exclude` | list of [ExcludeRegion](#excluderegion) or [SelectorRegion](#selectorregion) |  |  | Regions ignored in both images before comparison, as pixel boxes or element selectors. |

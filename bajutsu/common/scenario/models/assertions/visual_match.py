@@ -6,7 +6,7 @@ from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
-from bajutsu.common.scenario.models._base import NonNegativeFloat, _Model
+from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.selector import Selector
 
 from .exclude_region import ExcludeRegion
@@ -44,9 +44,11 @@ class VisualMatch(_Model):
             "`evidence.visualCompare` decides, itself `exact` unless configured."
         ),
     )
-    threshold: NonNegativeFloat = Field(
+    threshold: float = Field(
         default=0.0,
-        description="Allowed percentage of changed pixels; 0.0 requires an exact match.",
+        ge=0,
+        lt=100,
+        description="Allowed percentage of changed pixels, below 100; 0.0 requires an exact match.",
     )
     color_tolerance: float = Field(
         default=0.1,
