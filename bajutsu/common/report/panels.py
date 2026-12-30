@@ -15,7 +15,6 @@ from bajutsu.common.evidence import Artifact
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.report.format import (
     _LOG_MAX_LINES,
-    _artifact,
     _fmt_duration,
     _read_json,
     _read_lines,
@@ -24,6 +23,7 @@ from bajutsu.common.report.format import (
     video_seconds,
 )
 from bajutsu.common.report.rows import (
+    _anchor_for,
     _cleanup_rows,
     _expects_data,
     _merged_rows,
@@ -199,11 +199,36 @@ def _attach_http(
             row["http"] = items[(phase, index)]
 
 
+def _evidence_target(r: RunResult, art: Artifact) -> str:
+    """Which declared target's evidence *art* is, or "" when the run keeps only one of its kind.
+
+    A multi-target run nests each target's files under `<sid>/<name>/`, which is the only record a
+    `network.json` carries of its target.
+    """
+    parts = art.name.split("/")
+    nested = parts[parts.index(r.sid) + 1 : -1] if r.sid and r.sid in parts else []
+    return "/".join(nested) or art.target
+
+
+def _per_target(r: RunResult, kind: str) -> list[tuple[str, Artifact]]:
+    """Every artifact of *kind*, each with its target, in the order the run recorded them."""
+    return [(_evidence_target(r, a), a) for a in r.artifacts if a.kind == kind]
+
+
+def _labeled(panel: dict[str, Any], target: str, position: int) -> dict[str, Any]:
+    """Name *panel*'s target on its tab, and keep a later panel's key apart from the first's."""
+    if position:
+        panel["key"] = f"{panel['key']}-{position}"
+    if target:
+        panel["label"] = f"{panel['label']} ({target})"
+    return panel
+
+
 def _result_panel(
     r: RunResult,
     definition: dict[str, Any] | None,
     source: str | None,
-    exchanges: list[dict[str, Any]],
+    exchanges: list[tuple[str, dict[str, Any]]],
     run_dir: Path | None,
     step_lines: list[int] | None,
     http_items: dict[tuple[str, int], dict[str, Any]] | None = None,
@@ -446,41 +471,39 @@ def _scenario_data(
     step_lines: list[int] | None = None,
 ) -> dict[str, Any]:
     videos = _videos(r)
-    net = _artifact(r, "network")
-    net_data = _read_json(run_dir, net.name) if (net is not None and run_dir is not None) else None
-    all_exchanges = (
-        [d for d in net_data if isinstance(d, dict)] if isinstance(net_data, list) else []
-    )
     net_filter = ((definition or {}).get("network") or {}).get("filter") or {}
     domains = net_filter.get("domains") or []
-    # An `http` step's own exchange stays off the interleaved timeline: its step row already
-    # summarizes it, and a setup or cleanup one does not belong among the main steps (BE-0524).
-    step_exchanges = [
-        d
-        for d in all_exchanges
-        if d.get("source") != "step"
-        and _domain_allowed(_exchange_host(str(d.get("url") or "")), domains)
-    ]
+    step_exchanges: list[tuple[str, dict[str, Any]]] = []
+    http_items: dict[tuple[str, int], dict[str, Any]] = {}
+    network_panels: list[dict[str, Any]] = []
+    for position, (target, net) in enumerate(_per_target(r, "network")):
+        net_data = _read_json(run_dir, net.name) if run_dir is not None else None
+        all_exchanges = (
+            [d for d in net_data if isinstance(d, dict)] if isinstance(net_data, list) else []
+        )
+        # The target's own recording is what its times are shown against, as its steps' are.
+        anchor = _anchor_for(r, target)
+        panel = _labeled(_network_panel(net, net_data, anchor), target, position)
+        network_panels.append(panel)
+        # An `http` step's own exchange stays off the interleaved timeline: its step row already
+        # summarizes it, and a setup or cleanup one does not belong among the main steps (BE-0524).
+        step_exchanges += [
+            (target, d)
+            for d in all_exchanges
+            if d.get("source") != "step"
+            and _domain_allowed(_exchange_host(str(d.get("url") or "")), domains)
+        ]
+        for key, item in _http_items(all_exchanges, anchor).items():
+            http_items[key] = {**item, "panel": panel["key"]}
     panels: list[dict[str, Any]] = [
-        _result_panel(
-            r,
-            definition,
-            source,
-            step_exchanges,
-            run_dir,
-            step_lines,
-            _http_items(all_exchanges, r.video_anchor_s),
-        ),
+        _result_panel(r, definition, source, step_exchanges, run_dir, step_lines, http_items),
         _environment_panel(r),
+        *network_panels,
     ]
-    if net is not None:
-        panels.append(_network_panel(net, net_data, r.video_anchor_s))
-    dev = _artifact(r, "deviceLog")
-    if dev is not None:
-        panels.append(_log_panel(run_dir, dev))
-    trace = _artifact(r, "appTrace")
-    if trace is not None:
-        panels.append(_trace_panel(run_dir, trace))
+    for position, (target, dev) in enumerate(_per_target(r, "deviceLog")):
+        panels.append(_labeled(_log_panel(run_dir, dev), target, position))
+    for position, (target, trace) in enumerate(_per_target(r, "appTrace")):
+        panels.append(_labeled(_trace_panel(run_dir, trace), target, position))
     return {
         "name": r.scenario,
         "evidence_dir": evidence_dir(r),

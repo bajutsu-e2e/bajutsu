@@ -538,14 +538,18 @@ def _fold_groups(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _merged_rows(
     r: RunResult,
     plan: list[dict[str, Any]],
-    exchanges: list[dict[str, Any]],
+    exchanges: list[tuple[str, dict[str, Any]]],
     run_dir: Path | None,
     step_lines: list[int] | None = None,
 ) -> list[dict[str, Any]]:
-    """Step rows plus the observed exchanges (split request/response) interleaved by time offset.
+    """Step rows plus the observed exchanges (split request/response) interleaved in time order.
 
-    Steps and exchanges both record absolute wall-clock instants, so the recording-relative seconds
-    the timeline sorts and displays on are derived here, once, against `r.video_anchor_s` (BE-0348).
+    Steps and exchanges both record absolute wall-clock instants, and the timeline sorts on those.
+    The recording-relative seconds it displays are derived here, once, against each target's own
+    video (BE-0348, BE-0428), so they are not comparable across targets.
+
+    `exchanges` pairs each observed exchange with the target whose collector saw it, "" when the
+    run has only one.
 
     `step_lines[i]`, when given, is step *i*'s original line number in the scenario file; it is
     looked up positionally, same as `plan[i]`.
@@ -583,7 +587,7 @@ def _merged_rows(
             at = video_seconds(out.started_at, video_anchor_s=anchor)
             timed.append(
                 (
-                    at,
+                    out.started_at,
                     0,
                     _step_run_row(
                         i,
@@ -599,11 +603,16 @@ def _merged_rows(
                     ),
                 )
             )
-    for d in exchanges:
-        t0 = video_seconds(_as_float(d.get("startedAt")), video_anchor_s=r.video_anchor_s)
+    for target, d in exchanges:
+        started = _as_float(d.get("startedAt"))
+        anchor = _anchor_for(r, target)
+        t0 = video_seconds(started, video_anchor_s=anchor)
         dur_s = _as_float(d.get("durationMs")) / 1000.0
-        timed.append((t0, 1, _request_row(d, t0)))
-        timed.append((t0 + dur_s, 2, _response_row(d, t0 + dur_s)))
+        request, response = _request_row(d, t0), _response_row(d, t0 + dur_s)
+        if target:
+            request["target"] = response["target"] = target
+        timed.append((started, 1, request))
+        timed.append((started + dur_s, 2, response))
     timed.sort(key=lambda x: (x[0], x[1]))
     return _fold_groups([row for _, _, row in timed] + skipped)
 

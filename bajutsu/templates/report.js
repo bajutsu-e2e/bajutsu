@@ -25,8 +25,10 @@
   ROOT.addEventListener('click', (e) => {
     let b = e.target.closest('.nxjump'); if(!b) return;
     let scn = b.closest('.scn'); if(!scn) return;
-    let tab = scn.querySelector('.tab[data-tab=net]'); if(tab) tab.click();
-    let nx = scn.querySelector(`.nx[data-nx="${b.getAttribute('data-nx')}"]`); if(!nx) return;
+    // One Network panel per target, each numbering its exchanges from zero.
+    const panel = b.getAttribute('data-nxpanel');
+    let tab = scn.querySelector(`.tab[data-tab="${panel}"]`); if(tab) tab.click();
+    let nx = scn.querySelector(`.panel[data-panel="${panel}"] .nx[data-nx="${b.getAttribute('data-nx')}"]`); if(!nx) return;
     nx.open = true; nx.scrollIntoView({block: 'nearest'});
   });
   // A network request/response row expands its full settings table in the row below.
