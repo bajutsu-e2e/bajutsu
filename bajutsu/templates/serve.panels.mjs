@@ -302,7 +302,18 @@ function runDone(j){
     setReport(j.runId,j.ok);
     const open=$('#run-open-evidence');
     if(open){open.hidden=false;open.dataset.run=j.runId;}
-  }
+  }else clearReport(NO_REPORT);
+}
+const NO_REPORT='No report for this run.';
+const NO_REPORT_YET='Run a scenario to see its report here.';
+// Empty the Replay report panel so one run's report is never read as the next one's. The panel is
+// tiled, so the tiler's own children (grip, size readout) stay.
+function clearReport(text){
+  state.selectedRun=null;
+  const rep=$('#report');
+  const gripped=[...rep.querySelectorAll(':scope>.tile-grip,:scope>.tile-size')];
+  rep.innerHTML=`<div class="empty">${esc(text)}</div>`;
+  gripped.forEach(el=>rep.appendChild(el));
 }
 // The Run screen's link into the library (BE-0555): the same report the run just rendered inline,
 // with the library's steps, filters, and comparison around it.
@@ -906,12 +917,14 @@ function initPanels(){
   wireFileZone($('#replay-upload-pick'),$('#replay-upload-file'),$('#replay-upload-drop'),chooseReplayUpload);
   initRunBinary();
   const startReplayRun=async()=>{
+    if(hook('fanOut')())clearReport(NO_REPORT_YET);  // a run set opens its reports row by row
     if(hook('fanOut')())return hook('dispatchRunSet')();  // the server routes each job by platform (BE-0484)
     // A binary still hashing or uploading is not yet named by the run, so starting now would run
     // against the bound build without saying so.
     if(runBinaryBusy){setStatus($('#status'),'the binary is still uploading — try again once it finishes','ng');return;}
     $('#run-open-evidence').hidden=true;
     $('#out').textContent='';  // Replay's own pane clearing (the shared start skeleton lives in startJob)
+    clearReport(NO_REPORT_YET);
     state.poll=await startJob({
       prev:state.poll,btn:$('#go'),stop:$('#stop'),busyLabel:'Running…',status:$('#status'),
       url:'/api/run',body:{
@@ -921,6 +934,7 @@ function initPanels(){
         systemAlertHandling:$('#nodismiss').checked?false:undefined,...runBinaryOverride()},
       onStart:d=>{state.runJobId=d.jobId;clearRunBinary();},
       onLog:line=>appendLine($('#out'),line),onDone:runDone});
+    if(!state.poll)clearReport(NO_REPORT);  // the run never started
   };
   // Record and Replay (BE-0560 unit 3, rule 4): one delegated listener per event type on each
   // screen root, dispatching on the control's id, instead of a binding per control. The two
