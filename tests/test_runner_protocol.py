@@ -52,8 +52,9 @@ _ANDROID_SERVER = (
 # it back. No measured device flings at either. The
 # bearer token every operation but `health` requires is not additive: a runner from before it would
 # serve an open channel, and a Bajutsu from before it would be refused on every call, so the number
-# rose to 2.
-_PINNED_CONTRACT_DIGEST = "5cff4b03484fefd170591694db9f4f71c4fd161f307628062b16704b918be55c"
+# rose to 2. Wording in `info.description` defines no request or reply, so an edit confined to it
+# leaves the number.
+_PINNED_CONTRACT_DIGEST = "2c698ab5b26639a20ce433d414e9ec17ad80abe77a2274e25ea28892b132abd5"
 
 
 def _number(path: Path, pattern: str) -> int:
