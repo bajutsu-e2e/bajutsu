@@ -917,7 +917,6 @@ function initPanels(){
   wireFileZone($('#replay-upload-pick'),$('#replay-upload-file'),$('#replay-upload-drop'),chooseReplayUpload);
   initRunBinary();
   const startReplayRun=async()=>{
-    if(hook('fanOut')())clearReport(NO_REPORT_YET);  // a run set opens its reports row by row
     if(hook('fanOut')())return hook('dispatchRunSet')();  // the server routes each job by platform (BE-0484)
     // A binary still hashing or uploading is not yet named by the run, so starting now would run
     // against the bound build without saying so.
@@ -1047,7 +1046,8 @@ async function onLabelChange(value){
   if(!$('#view-flaky').hidden)loadFlaky();
 }
 
-registerHooks({loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange, loadTrash, seedComposeFromCurrent, renderRunReport, openTriage, setReport});
+registerHooks({loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange, loadTrash, seedComposeFromCurrent, renderRunReport, openTriage, setReport,
+  clearRunSetReport:()=>clearReport(NO_REPORT_YET)});
 
 export {
   loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange,

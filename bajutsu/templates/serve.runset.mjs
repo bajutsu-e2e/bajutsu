@@ -48,6 +48,7 @@ async function dispatchRunSet(){
   // The server queues every scenario, in request order, or none (BE-0484), so the ids pair with the
   // names by position.
   openRunSet(d.jobIds.map((id,i)=>({id:String(id),name:scenarios[i]})));
+  hook('clearRunSetReport')();  // a run set opens its reports row by row
 }
 
 function rowHtml(r){

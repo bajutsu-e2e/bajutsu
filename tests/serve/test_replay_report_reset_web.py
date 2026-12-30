@@ -84,3 +84,42 @@ def test_a_failure_with_no_run_leaves_no_earlier_report(
         report.get_by_text("No report for this run.").wait_for()
         assert page.locator("#marker").count() == 0
         browser.close()
+
+
+@pytest.mark.parametrize("dispatched", [False, True], ids=["nothing-picked", "dispatched"])
+def test_only_a_dispatched_run_set_clears_the_report(base_url: str, dispatched: bool) -> None:
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.route(
+            "**/runs/r1/report.html",
+            lambda r: r.fulfill(content_type="text/html", body="<p id='marker'>OLD REPORT</p>"),
+        )
+        page.route(
+            "**/api/run-set",
+            lambda r: r.fulfill(content_type="application/json", body='{"jobIds": ["2"]}'),
+        )
+        page.goto(base_url + "/?tab=run&section=replay")
+        page.locator("#scn option").first.wait_for(state="attached")
+        _run(page, {"ok": True, "runId": "r1"})
+        page.locator("#marker").wait_for()
+
+        page.evaluate(
+            """(all) => {
+                const set = (id, on) => {
+                    const box = document.querySelector(id);
+                    box.checked = on;
+                    box.dispatchEvent(new Event("change", {bubbles: true}));
+                };
+                set("#fanout", true);
+                set("#all-scns", all);
+            }""",
+            dispatched,
+        )
+        page.click('[data-testid="replay.run"]')
+        if dispatched:
+            page.locator("#marker").wait_for(state="detached")
+        else:
+            page.get_by_text("pick at least one scenario").wait_for()
+            assert page.locator("#marker").count() == 1
+        browser.close()
