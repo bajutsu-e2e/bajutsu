@@ -209,6 +209,21 @@ def test_mock_honors_delay_ms_before_fulfilling() -> None:
     assert waits == [(50.0, True)]
 
 
+def test_a_delayed_mock_response_is_dropped_when_the_page_closes(monkeypatch: Any) -> None:
+    monkeypatch.setattr("bajutsu.common.drivers.playwright._functions._PW_ERRORS", (_FakePwError,))
+    page = _FakePage()
+
+    def closed(ms: float) -> None:
+        raise _FakePwError("Page.wait_for_timeout: Target page has been closed")
+
+    page.wait_for_timeout = closed  # type: ignore[attr-defined]
+    mock = Mock(match=RequestMatch(path="/slow"), respond=MockResponse(delayMs=50.0))
+    route = _FakeRoute(_FakeRequest("GET", "https://api.test/slow"))
+    WebNetworkCollector(page, mocks=[mock])
+    page.route_request(route)  # must not raise on Playwright's event loop
+    assert route.fulfilled is None
+
+
 def test_request_assertion_passes_over_web_collected_exchanges() -> None:
     # The deterministic `request` assertion runs unchanged over the web collector's snapshot.
     page = _FakePage()
