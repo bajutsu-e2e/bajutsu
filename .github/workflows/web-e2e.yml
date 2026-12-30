@@ -290,9 +290,10 @@ jobs:
       - name: QUERY_JS id attributes (Playwright)
         run: uv run --no-sync pytest tests/test_dom_id_attributes_web.py -m web -n0
 
-      # Selector ambiguity (two visible matches fail at once) and the serve UI's key pages are only
-      # observable in a real browser; same `-m web -n0` reasoning as the steps above.
-      - name: Selectors, report webcam and API-key pages (Playwright)
+      # Selector ambiguity (two visible matches fail at once), the serve UI's key pages, and a start
+      # that fails part way releasing its browser are only observable in a real browser; same
+      # `-m web -n0` reasoning as the steps above.
+      - name: Selectors, serve pages and web start cleanup (Playwright)
         run: |
           uv run --no-sync pytest tests/test_css_selector_web.py tests/test_tag_selector_web.py \
             tests/report/test_report_webcam.py tests/serve/test_account_keys_web.py \

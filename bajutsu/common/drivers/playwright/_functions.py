@@ -179,8 +179,8 @@ def _start_browser(
             # it isn't (so it can't satisfy both environments — the cast does).
             return _Started(pw, browser, context, cast(_Page, page))
         except BaseException:
-            # Stopping Playwright also ends the browser it launched. A live one would leave an event
-            # loop on this thread and make every later start fail.
+            # Stopping Playwright also ends the browser it launched; a live Playwright would leave
+            # an event loop on this thread and make every later start fail.
             with contextlib.suppress(Exception):
                 pw.stop()
             raise
