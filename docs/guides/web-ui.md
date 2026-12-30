@@ -75,6 +75,8 @@ The tab views live in [`bajutsu/templates/`](../../bajutsu/templates/), and each
 
 Triage shows a proposed fix as a diff. **Apply fix** and **Apply & re-run** write it. A fix that would weaken or break the scenario shows its warnings and has no apply button. The panel decides this in [`serve.pure.mjs`](../../bajutsu/templates/serve.pure.mjs). [`triage --apply --write`](../reference/cli.md#triage) follows the same rule.
 
+A job whose result names an error ends its panel's log with an `error:` line.
+
 Admin sections:
 
 | Section | Shows |
