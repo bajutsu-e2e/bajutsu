@@ -1776,8 +1776,10 @@ class _LogStreamer:
     def flush(self, *, deadline: float | None = None) -> None:
         """Post every queued line, in batches the server accepts, until *deadline* on the clock.
 
-        Without a deadline a failed post ends the flush and the next one carries on; with one, a
-        5xx is retried until the deadline and the rest is then reported as omitted.
+        A post refused for what it holds counts its lines as omitted and the flush carries on.
+        Without a deadline a 5xx or an unanswered post ends the flush, and the next one carries
+        on. With one, an unanswered post (a 504 or 524 too) is not resent, any other 5xx is
+        retried until the deadline, and what is then left is reported as omitted.
         """
         with self._flushing:
             with self._lock:
