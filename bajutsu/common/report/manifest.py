@@ -177,7 +177,9 @@ def _run_backend(results: list[RunResult]) -> str:
 # `before.png`, and "declined", why a previous step's `after.png` was not copied. Null on a step that
 # wrote none, and absent on older runs, which a reader treats as unknown. Each artifact also carries
 # "copied_from", the artifact whose bytes it copies, or null.
-SCHEMA_VERSION = 34
+# v35: the scenario's own steps carry "declared_index", their position in its step list. Null on a
+# nested, `setup`, or `cleanup` step, and absent on older runs, which a reader treats as unknown.
+SCHEMA_VERSION = 35
 
 REDACTION_RULES_KEY = "redactionRules"
 

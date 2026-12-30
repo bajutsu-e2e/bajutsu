@@ -2205,7 +2205,7 @@ def _run_steps(
         }
         for runner in by_target.values():
             runner.by_target = by_target
-    result = primary.exec_steps(steps, driver)
+    result = primary.exec_steps(steps, driver, declared=not phase)
     _logger.debug("%s: %d runner-issued screen reads (BE-0234)", sid, state.total_reads)
     # No end-of-run safety capture here: every step that acts shoots its own `after.png` in
     # `_handle_action`, so the net only reached the step that returns before acting at all, where it

@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from _shared import FakeObjectStore, project
 
 from bajutsu.serve import operations as ops
+from bajutsu.serve.operations.reads import _names_step
 from bajutsu.serve.server.artifacts import ObjectStorageArtifactStore
 from bajutsu.serve.state import ServeState
 
@@ -442,6 +444,73 @@ def test_read_scenario_with_run_returns_steps(tmp_path: Path) -> None:
     assert steps[0]["stepId"] == "00-login/step0"
     assert steps[0]["screenshotUrl"].endswith("/before.png")
     assert steps[0]["elementsUrl"].endswith("/elements.json")
+
+
+NAMED_STEPS_YAML = """\
+- name: login
+  steps:
+    - name: rows
+      forEach: { sel: { idMatches: "row.*" }, as: rowId, steps: [{ name: save, tap: { id: a } }] }
+    - name: save
+      tap: { id: auth.submit }
+"""
+
+
+def _read_named_steps(tmp_path: Path, recorded: list[tuple[str, int | None]]) -> list[Any]:
+    """The picker's steps for a run holding *recorded* `(step id, declared index)` outcomes."""
+    state, runs = _state(tmp_path)
+    scn = tmp_path / "scenarios" / "login.yaml"
+    scn.write_text(NAMED_STEPS_YAML, encoding="utf-8")
+    _write_run_with_steps(runs, "run1", "00-login", [step_id for step_id, _ in recorded])
+    path = runs / "run1" / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    for outcome, (_, declared) in zip(manifest["scenarios"][0]["steps"], recorded, strict=True):
+        if declared is not None:
+            outcome["declared_index"] = declared
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    payload, status = ops.read_scenario(
+        state, "demo", str(scn), run_id="run1", scenario_name="login"
+    )
+    assert status == 200
+    return list(payload["steps"])
+
+
+def test_read_scenario_skips_a_nested_step_of_the_same_name(tmp_path: Path) -> None:
+    steps = _read_named_steps(
+        tmp_path,
+        [("00-login/001-save", None), ("00-login/000-rows", 0), ("00-login/002-save", 1)],
+    )
+    assert steps[1]["stepId"] == "00-login/002-save"
+    assert steps[1]["screenshotUrl"].endswith("/002-save/before.png")
+
+
+def test_read_scenario_offers_no_nested_image_for_a_step_that_never_ran(tmp_path: Path) -> None:
+    # The loop failed, so the declared `save` recorded nothing of its own.
+    steps = _read_named_steps(tmp_path, [("00-login/001-save", None), ("00-login/000-rows", 0)])
+    assert steps[1]["screenshotUrl"] is None
+    assert steps[1]["elementsUrl"] is None
+
+
+@pytest.mark.parametrize("recorded", ["00-login/000-login", "00-login/step0"])
+def test_read_scenario_offers_a_moved_step_no_other_steps_image(
+    tmp_path: Path, recorded: str
+) -> None:
+    # The run was recorded before the YAML put a different step at position 0.
+    steps = _read_named_steps(tmp_path, [(recorded, 0), ("00-login/001-save", 1)])
+    assert steps[0]["screenshotUrl"] is None
+    assert steps[1]["stepId"] == "00-login/001-save"
+
+
+def test_a_manifests_overlong_step_index_names_no_step() -> None:
+    # Too long to exist on disk, but a manifest can still say it, and `int()` would raise.
+    assert not _names_step(f"00-login/{'1' * 4301}-rows", "rows")
+
+
+def test_read_scenario_reads_a_run_recorded_under_bare_names(tmp_path: Path) -> None:
+    steps = _read_named_steps(tmp_path, [("00-login/rows", None), ("00-login/save", None)])
+    assert [s["stepId"] for s in steps] == ["00-login/rows", "00-login/save"]
+    assert all(s["screenshotUrl"] for s in steps)
 
 
 MULTI_TARGET_SCENARIO_YAML = """\

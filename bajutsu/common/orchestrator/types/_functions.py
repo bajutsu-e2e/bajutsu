@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
@@ -362,6 +363,27 @@ def scenario_slug(name: str) -> str:
     """
     slug = re.sub(r"[^0-9a-zA-Z]+", "-", name).strip("-").lower()
     return _cap_chars(slug).rstrip("-") or "scenario"
+
+
+# A path component holds 255 bytes on the filesystems a run is written to, and a Japanese
+# character takes three, so a step name is capped in bytes.
+_MAX_STEP_NAME_BYTES = 100
+
+
+def step_dir_name(name: str | None, index: int) -> str:
+    """A step's evidence directory name, unique within its phase.
+
+    A named step leads with its index, because two steps may share a name. A name past the byte cap
+    is cut and tagged with a hash of the whole name.
+    """
+    if not name:
+        return f"step{index}"
+    encoded = name.encode("utf-8", "surrogatepass")
+    if len(encoded) > _MAX_STEP_NAME_BYTES:
+        # `ignore` drops the partial character a byte cut can leave at the end.
+        head = encoded[:_MAX_STEP_NAME_BYTES].decode("utf-8", "ignore")
+        name = f"{head}-{hashlib.sha256(encoded).hexdigest()[:8]}"
+    return f"{index:03d}-{name}"
 
 
 def sanitize_source_stem(stem: str) -> str:

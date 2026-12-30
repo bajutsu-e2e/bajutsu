@@ -60,6 +60,7 @@ from bajutsu.common.orchestrator.types import (
     drain_interruptions,
     prompt_title_check,
     push_interruption_policy,
+    step_dir_name,
     undeclared_interruption_note,
 )
 from bajutsu.common.orchestrator.waits import (
@@ -388,8 +389,11 @@ class _StepRunner:
                 self.state.prev_after_screenshot = None
                 self.state.last_target = self.target
 
-    def exec_steps(self, steps: list[Step], active_driver: base.Driver) -> str | None:
-        for step in steps:
+    def exec_steps(
+        self, steps: list[Step], active_driver: base.Driver, *, declared: bool = False
+    ) -> str | None:
+        """Run *steps* in order; *declared* marks them as the scenario's own step list."""
+        for position, step in enumerate(steps):
             # The step boundary is the cheapest safe point to stop a cancelled run (BE-0370): this
             # step has not acted yet, so nothing is left half-actuated and no artifact is half-written.
             if self.cfg.cancelled():
@@ -397,11 +401,17 @@ class _StepRunner:
             try:
                 runner, step_driver = self._route(step, active_driver)
             except _TargetUnavailable as exc:
-                return self._fail_unrouted(step, str(exc))
+                reason = self._fail_unrouted(step, str(exc))
+                if declared:
+                    self.state.outcomes[-1].declared_index = position
+                return reason
             # Another instance of this same class, not another type's internals — SLF001's own
             # rationale (reaching into a foreign object) does not apply to a sibling runner.
             pause = runner._pause_before(step, step_driver)  # noqa: SLF001
             failure = runner._run_one(step, step_driver)  # noqa: SLF001
+            if declared:
+                # The last outcome is this step's own: a container records after its body.
+                self.state.outcomes[-1].declared_index = position
             if failure is not None:
                 runner._pause_after_failure(pause, failure)  # noqa: SLF001
                 return failure
@@ -1117,7 +1127,7 @@ class _StepRunner:
         roster = self.state.roster
         multi = len(self.by_target) >= 2 or (roster is not None and bool(roster.status))
         target_dir = f"{self.target}/" if multi else ""
-        step_id = f"{self.cfg.sid}/{target_dir}{prefix}{step.name or f'step{idx}'}"
+        step_id = f"{self.cfg.sid}/{target_dir}{prefix}{step_dir_name(step.name, idx)}"
         # The report's baseline: the screen this step is about to act on, captured before it acts
         # (BE-0341). It requests only the screenshot, never a tree (BE-0407 Units 3-4): the
         # post-step call below always re-reads and rewrites `elements.json` unconditionally

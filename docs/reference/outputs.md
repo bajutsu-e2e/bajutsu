@@ -25,7 +25,8 @@ runs/20261208-124150/
 |---|---|
 | `<runId>` | UTC start time as `YYYYmmdd-HHMMSS`. `bajutsu audit` prefixes it with `audit-`. See [`new_run_id`](../../bajutsu/common/run_meta/id.py). |
 | `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a URL path become `_`. A scenario with no source file uses a slug of its name instead: lowercase `ASCII` letters and digits with `-` between runs. The stem or slug is capped at 60 characters. See [`scenario_slug`](../../bajutsu/common/orchestrator/types/_functions.py), [`_evidence_sid`](../../bajutsu/common/runner/pipeline.py). |
-| `<sid>/step<N>/` | Evidence of step `N`, counted from 0. |
+| `<sid>/step<N>/` | Evidence of an unnamed step `N`, counted from 0. |
+| `<sid>/<NNN>-<name>/` | Evidence of a step with a `name`: `NNN` is the same count, zero-padded to three digits. A name over 100 UTF-8 bytes is cut and ends with a short hash. See [`step_dir_name`](../../bajutsu/common/orchestrator/types/_functions.py). |
 | `<engine>/<sid>/` | A `--browsers` pass nests every scenario under its engine. A `runsOn` matrix nests under `run-NN`. The scenario's `evidence_prefix` records which. |
 | `result.json` | `{ "schemaVersion": N, "scenario": {...} }`: the scenario entry of the manifest. A run stopped midway still leaves one per finished scenario. See [`_write_result`](../../bajutsu/common/runner/pipeline.py). |
 
@@ -33,13 +34,13 @@ The runs root is a plain directory ([`runs_root`](../../bajutsu/common/run_meta/
 
 ## Evidence files
 
-Which of these exist depends on the `capture` tokens in force ([`evidence_rules.py`](../../bajutsu/common/orchestrator/evidence_rules.py)). A step records `before.png` and `after.png` for `screenshot.before` and `screenshot.after`.
+Which of these exist depends on the `capture` tokens in force ([`evidence_rules.py`](../../bajutsu/common/orchestrator/evidence_rules.py)). A step records `before.png` and `after.png` for `screenshot.before` and `screenshot.after`. `<step dir>` below is the step's own directory, named as the [directory tree](#directory-tree) table shows.
 
 | Kind | File | Scope |
 |---|---|---|
-| `screenshot` | `step<N>/before.png`, `step<N>/after.png`. See [where `before.png` comes from](../guides/evidence.md#where-beforepng-comes-from) | Step |
-| `elements` | `step<N>/elements.json`: the element tree, masked | Step |
-| `rawTree` | `step<N>/hierarchy.raw.<ext>`, `hierarchy.parsed-input.<ext>` | Step |
+| `screenshot` | `<step dir>/before.png`, `<step dir>/after.png`. See [where `before.png` comes from](../guides/evidence.md#where-beforepng-comes-from) | Step |
+| `elements` | `<step dir>/elements.json`: the element tree, masked | Step |
+| `rawTree` | `<step dir>/hierarchy.raw.<ext>`, `hierarchy.parsed-input.<ext>` | Step |
 | `actionLog` | No file: the `actuations` of each step in `manifest.json` | Step |
 | `video` | `scenario.mp4` on iOS and Android, `scenario.webm` on web | Scenario |
 | `webcam` | `webcam.mp4`, recorded on the Mac with `ffmpeg` | Scenario |
@@ -91,7 +92,7 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 ## manifest.json
 
-`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 34. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 35. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|
@@ -182,6 +183,7 @@ The keys are the fields of [`StepOutcome`](../../bajutsu/common/orchestrator/typ
 | Key | Meaning |
 |---|---|
 | `index`, `action`, `target` | Position, action name, and the declared target that ran it |
+| `declared_index` | Position in the scenario's own step list, which `index` stops matching once a nested step runs. Null on a nested, `setup`, or `cleanup` step |
 | `ok`, `reason` | Verdict and reason it did not pass |
 | `duration_s`, `started_at` | Seconds taken; absolute epoch start |
 | `assertion_results` | Results of an inline `assert` |
