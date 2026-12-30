@@ -21,7 +21,7 @@
 
 :is(.bj-btn,.bj-iconbtn,.bj-link,.bj-chip,.bj-tab,.bj-navitem,.bj-input,.bj-check,.bj-secret):is(:disabled,.is-inactive){opacity:.5;cursor:default;pointer-events:none}
 
-.bj-btn{font:inherit;font-size:var(--fs-md);font-weight:500;height:32px;padding:0 var(--sp-4);border-radius:var(--radius-md);border:1px solid var(--line);background:var(--bg2);color:var(--fg);cursor:pointer}
+.bj-btn{font:inherit;font-size:var(--fs-md);font-weight:500;min-height:32px;padding:2px var(--sp-4);overflow-wrap:anywhere;border-radius:var(--radius-md);border:1px solid var(--line);background:var(--bg2);color:var(--fg);cursor:pointer}
 
 .bj-btn:hover,.bj-btn.is-hover{background:var(--card);border-color:var(--mut)}
 

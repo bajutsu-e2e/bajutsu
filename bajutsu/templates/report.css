@@ -49,7 +49,7 @@ header h1{font-size:1rem;margin:0;font-weight:600}
 main{padding:1.1rem;max-width:1100px;margin:0 auto}
 /* The border-radius clips the card's own background/border; children stay inside it via
    .body's padding, and wide network tables are bounded by .detail{min-width:0}. */
-details.scn{background:var(--card,#ffffff);border:1px solid var(--line,#d0d7de);border-radius:10px;margin:0 0 .9rem}
+details.scn{container-type:inline-size;background:var(--card,#ffffff);border:1px solid var(--line,#d0d7de);border-radius:10px;margin:0 0 .9rem}
 details.scn[data-ok=false]{border-color:#f1c4bf}
 /* `flex-start`, not `center`: once the title wraps across several lines on a narrow screen,
    centering would park the dot and badges at the wrapped block's vertical middle instead of
@@ -62,6 +62,8 @@ summary::-webkit-details-marker{display:none}
    once they and the title can no longer both fit it — `min-width:0` alone lets the title shrink
    to a sliver instead, wrapping one word per line beside them. */
 .smeta{flex:1 1 12rem;min-width:0;display:flex;flex-direction:column;gap:.1rem}
+.sname{overflow-wrap:anywhere}
+.elnk{white-space:nowrap}
 .sdesc{font-weight:400;font-size:.82rem;color:var(--mut,#59636e)}
 .scnfile{font:400 .78rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut,#59636e)}
 .linehint{font-size:.72rem;color:var(--mut,#59636e);font-weight:400}
@@ -71,7 +73,10 @@ summary::-webkit-details-marker{display:none}
 .dot{width:.6rem;height:.6rem;margin-top:.32rem;border-radius:50%;background:var(--ok,#1a7f37);flex:none}
 .dot.ng{background:var(--ng,#d1242f)}
 .body{padding:0 1rem 1rem;display:grid;grid-template-columns:300px 1fr;gap:1.1rem;align-items:start}
-@media(max-width:760px){.body{grid-template-columns:1fr}}
+.body.norec{grid-template-columns:1fr}
+/* The card's own width, not the viewport's: embedded in the Web UI's centre pane, the report is
+   narrow on a wide screen. */
+@container (max-width:760px){.body{grid-template-columns:1fr}}
 /* Let the 1fr detail column shrink to its track (grid items default to min-width:auto,
    which would let a wide network table push the screenshot/reason columns off-screen). */
 .detail{min-width:0}
@@ -266,8 +271,8 @@ img.shot{height:52px;border:1px solid var(--line,#d0d7de);border-radius:4px;vert
    later column instead of just leaving a blank one. */
 .vz-sttbl{width:100%}
 /* A fixed 340px step column leaves the video a sliver on a phone-width `.vz-box` (which itself
-   shrinks to `96vw`) — stack video-then-steps instead, the same fallback the `.body` grid above
-   already uses at this breakpoint. */
+   shrinks to `96vw`) — stack video-then-steps instead: the same one-column fallback the `.body`
+   grid above takes, there against the card's own width rather than the viewport's. */
 @media(max-width:760px){
  .vz-box{flex-direction:column}
  .vz-steps{width:auto;flex:1;min-height:0;border-left:0;border-top:1px solid var(--line,#d0d7de)}
@@ -450,6 +455,8 @@ details.pre[open]>summary::before{transform:rotate(90deg)}
 .grouptoggle::before{content:"▸";display:inline-block;color:var(--mut,#59636e);transition:transform .1s}
 .grouptoggle[aria-expanded="true"]::before{transform:rotate(90deg)}
 .groupname{font-weight:600}
+/* A folded group holding the playing step (report.js): its heading stands in for the hidden row. */
+.sttbl tr.grouphead[class*="playing-p"]{--lane:#f0a500;--lane-bg:#fff3c4;background:var(--lane-bg);box-shadow:inset 3px 0 0 var(--lane)}
 .groupcount{color:var(--mut,#59636e);font-size:.78rem;font-weight:400}
 .sttbl>tbody>tr:not(.nxdetail):not(.alertrow):not(.actrow):not(.genrow):not(.grouphead)>td{
   display:block;width:auto;white-space:normal;border-bottom:0;padding:0}
@@ -672,6 +679,7 @@ tr.visrow>td{background:var(--bg2,#f6f8fa)}
  tr.xrow:hover{background:#2a2f3a}
  .tvtbl tr.tvrow:hover td{background:#2a2f3a}
  tr.srow{--lane-bg:#3a3520}
+ .sttbl tr.grouphead[class*="playing-p"]{--lane-bg:#3a3520}
  :is(tr.srow.lane-0,.lane-0 .tgtlbl){--lane-bg:#3a3520} :is(tr.srow.lane-1,.lane-1 .tgtlbl){--lane-bg:#1f2c44} :is(tr.srow.lane-2,.lane-2 .tgtlbl){--lane-bg:#3f2230} :is(tr.srow.lane-3,.lane-3 .tgtlbl){--lane-bg:#1f3526}
  tr.nrow{background:#1d2230}
  .stepjump:hover{color:#5b9cff;border-bottom-color:#5b9cff}

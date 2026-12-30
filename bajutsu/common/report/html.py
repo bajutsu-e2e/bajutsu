@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from jinja2 import Environment, FileSystemLoader
 
@@ -146,9 +147,16 @@ def _run_matrix_view(
 # --- Jinja rendering ---
 
 
+def _url_path(path: str) -> str:
+    """A run-relative evidence path as a URL: a `#`, `?`, or `%` in a step's name is not syntax."""
+    return "/".join(quote(part, safe="", errors="surrogatepass") for part in path.split("/"))
+
+
 @functools.lru_cache(maxsize=1)
 def _env() -> Environment:
-    return Environment(loader=FileSystemLoader(str(_TEMPLATE_DIR)), autoescape=True)
+    env = Environment(loader=FileSystemLoader(str(_TEMPLATE_DIR)), autoescape=True)
+    env.filters["urlpath"] = _url_path
+    return env
 
 
 @functools.lru_cache(maxsize=2)
