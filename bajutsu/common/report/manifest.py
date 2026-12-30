@@ -75,7 +75,7 @@ def _run_backend(results: list[RunResult]) -> str:
 # The render model's version. Bump it when a field the report needs is added, so an older run can be
 # detected and its newer-only sections shown as "not captured" rather than failing (BE-0068), and add
 # the row to docs/reference/manifest-versions.md.
-SCHEMA_VERSION = 35
+SCHEMA_VERSION = 36
 
 REDACTION_RULES_KEY = "redactionRules"
 

@@ -187,7 +187,7 @@ The keys are the fields of [`StepOutcome`](../../bajutsu/common/orchestrator/typ
 | `ok`, `reason` | Verdict and reason it did not pass |
 | `duration_s`, `started_at` | Seconds taken; absolute epoch start |
 | `assertion_results` | Results of an inline `assert` |
-| `artifacts` | Entries of `name`, `kind`, `provider`, `depicts`, `target`, and `copied_from`. `depicts` is `<driver>:<moment>`; equal values mean the same screen. `copied_from` names the artifact whose bytes this file copies, or is null. |
+| `artifacts` | Entries of `name`, `kind`, `provider`, `depicts`, `target`, `copied_from`, and `shared`. `depicts` is `<driver>:<moment>`; equal values mean the same screen. `copied_from` names the artifact whose bytes this file copies, or is null. `shared` marks a file holding several targets' evidence, as a device group's `network.json` does. |
 | `alerts`, `system_alert` | Prompts the guard cleared, and the button a `handleSystemAlert` step tapped |
 | `actuations`, `dropped_actuations` | What the driver did: gesture, channel, coordinates, and their unit |
 | `before_screenshot` | Where `before.png` came from: `source` (`fresh` or `reused`), and `declined`, why a previous image was not copied |

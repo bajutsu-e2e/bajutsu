@@ -394,7 +394,7 @@ def test_coverage_skips_step_entries(tmp_path: Path) -> None:
 def test_a_failed_step_row_shows_its_status_and_the_body_start(tmp_path: Path) -> None:
     html = (_failed_http_run(tmp_path) / "report.html").read_text(encoding="utf-8")
     # The jump button: only a step row emits it, unlike the CSS class or a Network entry's index.
-    assert 'class="nxjump" type="button" data-nx="0"' in html
+    assert 'class="nxjump" type="button" data-nxpanel="net" data-nx="0"' in html
     assert "first line\nsecond line\nthird line…" in html
     # The Result table does not interleave the step's own exchange as an app request row.
     assert "nrow xrow" not in html
