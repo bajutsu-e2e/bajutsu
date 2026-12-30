@@ -80,6 +80,24 @@ def test_a_failed_constructor_releases_the_started_browser() -> None:
 
 
 @pytest.mark.skipif(importlib.util.find_spec("playwright") is None, reason="needs the web extra")
+def test_a_failing_close_in_the_constructor_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    class _Broken(_Closable):
+        def stop(self) -> None:
+            raise RuntimeError("stop failed")
+
+    class _Page:
+        def on(self, _event: str, _handler: Any) -> None:
+            raise RuntimeError("cannot bind")
+
+    with pytest.raises(RuntimeError, match="cannot bind"):
+        PlaywrightDriver(
+            "http://app.test/",
+            starter=lambda _headless: _Started(_Broken(), _Closable(), _Closable(), _Page()),
+        )
+
+    assert "closing the browser after a failed start failed" in caplog.text
+
+
 def test_a_failed_launch_stops_playwright(monkeypatch: pytest.MonkeyPatch) -> None:
     pw = _Closable()
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import shutil
 import time
 from collections.abc import Callable, Sequence
@@ -63,6 +64,8 @@ from ._hit_result import _HitResult
 from ._page import _HandlePage, _Page
 from ._request_headers import RequestHeaderInjector
 from ._shared import Starter
+
+_logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from bajutsu.common.drivers.web_network import WebNetworkCollector
@@ -334,8 +337,10 @@ class PlaywrightDriver:
             self._bind(page)
         except BaseException:
             # A half-built driver is unreachable by the caller, so release what it acquired here.
-            with contextlib.suppress(Exception):
+            try:
                 self.close()
+            except Exception:  # noqa: BLE001  # the start error must stay the one raised
+                _logger.warning("closing the browser after a failed start failed", exc_info=True)
             raise
 
     def _attach_headers(self, page: _Page) -> _Page:
