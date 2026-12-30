@@ -66,6 +66,8 @@ def test_an_unparsable_body_still_gets_the_text_rules() -> None:
 def test_form_bodies_and_urls_are_masked_per_pair(body: str) -> None:
     form = _mask(body, "application/x-www-form-urlencoded", "request")
     assert "den" not in form
+    # No `Content-Type`: `is_form` falls back to the body's shape.
+    assert "den" not in _mask(body, None, "request")
     url = Redactor(Redact(fields=["token"])).redact_exchange(
         {
             "url": f"https://h.example/p?{body}#{body}",
@@ -112,3 +114,25 @@ def test_lowercase_percent_and_base64_forms_of_a_value_are_masked() -> None:
 
 def test_a_short_value_gets_no_base64_form() -> None:
     assert Redactor(Redact(), ["ab"]).redact_text("YWI=") == "YWI="
+
+
+@pytest.mark.parametrize(
+    ("content_type", "body"),
+    [
+        ("application/json", '{"token":"x","abc123":{"role":"admin"}}'),
+        ("application/json", '{"token":"x","id":987654}'),
+        ("application/x-www-form-urlencoded", "token=x&abc123=admin&987654=1"),
+        ("application/xml", '<r><token>x</token><abc123 a987654="1"/></r>'),
+    ],
+)
+def test_a_derived_value_outside_a_string_value_is_masked(content_type: str, body: str) -> None:
+    redactor = Redactor(Redact(fields=["token"])).with_values(["abc123", "987654"])
+    out = redactor.redact_exchange(
+        {
+            "url": "https://h.example/p?token=x&abc123=987654",
+            "responseBody": body,
+            "responseHeaders": {"Content-Type": content_type},
+        }
+    )
+    assert "abc123" not in json.dumps(out)
+    assert "987654" not in json.dumps(out)

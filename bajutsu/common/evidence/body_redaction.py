@@ -90,9 +90,10 @@ def mask_urls_in(text: str, names: Set[str], placeholder: str) -> str:
 
 
 def mask_xml(body: str, names: Set[str], placeholder: str) -> str:
-    """Mask the content of each element, and the value of each attribute, named in *names*.
+    """Mask the content of each element named in *names*, with every attribute it carries.
 
-    A name matches with or without its namespace prefix. The body is scanned rather than parsed, so
+    An element not named in *names* keeps its content, and loses only the value of an attribute
+    whose own name is in *names*. A name matches with or without its namespace prefix. The body is scanned rather than parsed, so
     the rest keeps its bytes, no entity is ever expanded, and a truncated element is masked to the
     end.
     """

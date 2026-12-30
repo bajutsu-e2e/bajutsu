@@ -642,9 +642,9 @@ class Redactor:
 
         A header value is masked whole when its name is a sensitive header — the built-in
         default set plus any the scenario named (BE-0130), so header masking runs even when
-        the redactor is otherwise inactive — else scrubbed as free text, and the url / bodies
-        are scrubbed as free text so query params and body fields (token / password) are
-        caught — which a whole-JSON text pass misses, since bodies are escaped strings.
+        the redactor is otherwise inactive. Any other header value, and the url, have their query
+        masked by name, then are scrubbed as free text. A body is read by its format
+        (`_redact_body`) so a named key's whole value goes, with the text patterns as the fallback.
         """
         # Default sensitive headers mask regardless of `active`, so this is only a no-op
         # when the built-in set has been fully unmasked and nothing else is configured.
@@ -698,7 +698,9 @@ class Redactor:
             masked = json.dumps(
                 self.redact_structure(data), ensure_ascii=False, separators=(",", ":")
             )
-            return self.redact_values(masked)
+            # The structural walk leaves key names and numbers alone, and `masked` is still only the
+            # body string, so masking derived values across it cannot break the artifact.
+            return self.redact_derived(self.redact_values(masked))
         if data is None:
             if "xml" in content_type or body.lstrip().startswith("<"):
                 body = mask_xml(body, self._key_names, PLACEHOLDER)
