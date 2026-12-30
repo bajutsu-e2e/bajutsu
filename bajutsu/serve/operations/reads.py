@@ -702,6 +702,18 @@ def _names_step(recorded_id: str, name: str | None) -> bool:
     return at.isascii() and at.isdigit() and tail == step_dir_name(name, int(at))
 
 
+def _declared_outcome(
+    declared: dict[int, tuple[str | None, list[dict[str, Any]]]], idx: int, name: str | None
+) -> tuple[str | None, list[dict[str, Any]]]:
+    """The recorded step id and artifacts of the declared step *idx*, or nothing to show for it."""
+    # A step that never ran, or recorded nothing, takes no other step's artifacts, and neither
+    # does a position the YAML has since given to a moved or renamed step.
+    recorded_id, step_artifacts = declared.get(idx, (None, []))
+    if recorded_id is not None and not _names_step(recorded_id, name):
+        return None, []
+    return recorded_id, step_artifacts
+
+
 def read_scenario(
     state: ServeState,
     target: str | None,
@@ -886,12 +898,7 @@ def _step_artifacts(
     for idx, step in enumerate(matched.steps):
         target_dir = f"{step.resolved_target}/" if multi_target and step.resolved_target else ""
         if declared:
-            # A step that never ran, or recorded nothing, takes no other step's artifacts.
-            recorded_id, step_artifacts = declared.get(idx, (None, []))
-            if recorded_id is not None and not _names_step(recorded_id, step.name):
-                # The YAML moved or renamed steps since the run, so this position now holds a
-                # different step's evidence.
-                recorded_id, step_artifacts = None, []
+            recorded_id, step_artifacts = _declared_outcome(declared, idx, step.name)
             step_id = recorded_id or f"{sid}/{target_dir}{step_dir_name(step.name, idx)}"
         else:
             # A run recorded before `declared_index` holds a named step under the bare name. A
