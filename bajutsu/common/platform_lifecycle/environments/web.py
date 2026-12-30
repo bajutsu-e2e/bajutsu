@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, cast
@@ -23,6 +24,8 @@ from bajutsu.common.platform_lifecycle.webview_source import NO_WEBVIEW_SOURCE, 
 from bajutsu.common.scenario import Scenario
 from bajutsu.common.scenario.models.web_context import HEADER_BROWSERS, WebContext
 from bajutsu.crawl import AliveCheck, ClearBlocking, Recover, Reset
+
+_logger = logging.getLogger(__name__)
 
 
 class WebEnvironment:
@@ -77,7 +80,17 @@ class WebEnvironment:
             # Passed only when set, so a driver built for a target with no block is built as before.
             **context_kwargs,
         )
-        cast(base.BackendLifecycle, driver).navigate()  # web-only lifecycle, confined to this env
+        lifecycle = cast(base.BackendLifecycle, driver)  # web-only lifecycle, confined to this env
+        try:
+            lifecycle.navigate()
+        except BaseException:
+            # The caller never receives this driver, so nothing else can close it, and a live sync
+            # Playwright makes every later start on this thread fail.
+            try:
+                lifecycle.close()
+            except Exception:  # noqa: BLE001  # the start error must stay the one raised
+                _logger.warning("closing the browser after a failed start failed", exc_info=True)
+            raise
         return driver
 
     def device_catalog(self) -> dict[str, dict[str, str]]:

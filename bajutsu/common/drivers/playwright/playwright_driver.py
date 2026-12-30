@@ -319,18 +319,24 @@ class PlaywrightDriver:
         self._input_since_read: bool
         self._navigation_pending: bool
         self._page: _Page
-        if page is None:  # not a test injection: start a real browser process
-            self._pw, self._browser, self._context, page = self._starter(headless)
-            page = self._attach_headers(page)
-            # The starter's context has no recording; if a video dir is configured, swap it for a
-            # recording context so the very first scenario is filmed too.
-            if self._record_video_dir is not None and self._browser is not None:
-                with contextlib.suppress(*_playwright_error_types()):
-                    self._context.close()
-                self._context = self._new_context()
-                page = self._context.new_page()
-                self._video_true_start = time.monotonic()
-        self._bind(page)
+        try:
+            if page is None:  # not a test injection: start a real browser process
+                self._pw, self._browser, self._context, page = self._starter(headless)
+                page = self._attach_headers(page)
+                # The starter's context has no recording; if a video dir is configured, swap it for a
+                # recording context so the very first scenario is filmed too.
+                if self._record_video_dir is not None and self._browser is not None:
+                    with contextlib.suppress(*_playwright_error_types()):
+                        self._context.close()
+                    self._context = self._new_context()
+                    page = self._context.new_page()
+                    self._video_true_start = time.monotonic()
+            self._bind(page)
+        except BaseException:
+            # A half-built driver is unreachable by the caller, so release what it acquired here.
+            with contextlib.suppress(Exception):
+                self.close()
+            raise
 
     def _attach_headers(self, page: _Page) -> _Page:
         """Connect the header handler to the browser just started, before its first page loads.

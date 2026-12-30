@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import math
@@ -151,31 +152,38 @@ def _start_browser(
         from playwright.sync_api import sync_playwright
 
         pw = sync_playwright().start()
-        # A headed run adds a small slow-motion so a human can actually follow each action; headless
-        # (the default / CI) stays at full speed.
-        browser = getattr(pw, engine).launch(
-            headless=headless,
-            slow_mo=0 if headless else 250,
-            **_channel(channel),
-            **_bidi(bidi_port),
-        )
-        # reduced_motion="reduce" is the determinism lever (BE-0191 unit 5): CSS transitions the app
-        # under test may run (e.g. the serve UI's own themable motion, dogfooded in demos/serve-ui/)
-        # collapse to instant, so condition-wait assertions never race an animation and an element is
-        # never briefly duplicated mid-transition. Motion is a look, never part of the verdict. The
-        # device descriptor (BE-0228) rides alongside it, empty for the desktop default.
-        context = browser.new_context(
-            reduced_motion="reduce",
-            **_device_context_kwargs(pw, device_mode),
-            **_size_context_kwargs(viewport, device_scale_factor),
-            **_storage_state_kwargs(web_context),
-        )
-        _add_cookies(context, web_context)
-        page = context.new_page()
-        # cast bridges playwright's real Page to our structural _Page: mypy only sees the real type
-        # when the web extra is installed, and a bare type-ignore comment would be flagged unused when
-        # it isn't (so it can't satisfy both environments — the cast does).
-        return _Started(pw, browser, context, cast(_Page, page))
+        try:
+            # A headed run adds a small slow-motion so a human can actually follow each action; headless
+            # (the default / CI) stays at full speed.
+            browser = getattr(pw, engine).launch(
+                headless=headless,
+                slow_mo=0 if headless else 250,
+                **_channel(channel),
+                **_bidi(bidi_port),
+            )
+            # reduced_motion="reduce" is the determinism lever (BE-0191 unit 5): CSS transitions the app
+            # under test may run (e.g. the serve UI's own themable motion, dogfooded in demos/serve-ui/)
+            # collapse to instant, so condition-wait assertions never race an animation and an element is
+            # never briefly duplicated mid-transition. Motion is a look, never part of the verdict. The
+            # device descriptor (BE-0228) rides alongside it, empty for the desktop default.
+            context = browser.new_context(
+                reduced_motion="reduce",
+                **_device_context_kwargs(pw, device_mode),
+                **_size_context_kwargs(viewport, device_scale_factor),
+                **_storage_state_kwargs(web_context),
+            )
+            _add_cookies(context, web_context)
+            page = context.new_page()
+            # cast bridges playwright's real Page to our structural _Page: mypy only sees the real type
+            # when the web extra is installed, and a bare type-ignore comment would be flagged unused when
+            # it isn't (so it can't satisfy both environments — the cast does).
+            return _Started(pw, browser, context, cast(_Page, page))
+        except BaseException:
+            # Stopping Playwright also ends the browser it launched. A live one would leave an event
+            # loop on this thread and make every later start fail.
+            with contextlib.suppress(Exception):
+                pw.stop()
+            raise
 
     return start
 

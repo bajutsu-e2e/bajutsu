@@ -296,7 +296,7 @@ jobs:
         run: |
           uv run --no-sync pytest tests/test_css_selector_web.py tests/test_tag_selector_web.py \
             tests/report/test_report_webcam.py tests/serve/test_account_keys_web.py \
-            tests/serve/test_orgs_api_keys_web.py -m web -n0
+            tests/serve/test_orgs_api_keys_web.py tests/test_web_start_cleanup.py -m web -n0
 
       # The full-page capture (BE-0536): the relayout / lazy-load / placement fixture that decides
       # which browser kinds keep `fullPageScreenshot`, and the page reads the verdict is built from.
