@@ -109,6 +109,81 @@ def _restore_authored(interpolated: object, authored: object) -> None:
             _restore_authored(item, original)
 
 
+# The namespaces bound only at run time. Any other `${...}` text is the author's literal.
+_RUNTIME_NAMESPACES = ("vars.", "secrets.", "hooks.")
+
+
+class UnresolvedToken(ValueError):
+    """A runtime token has no value; the message names the token and quotes no value."""
+
+
+def _prune_self_substituting(value: object) -> object:
+    """*value* without the fields `_restore_authored` keeps as authored, except `push`.
+
+    Their own handlers refuse an unbound token when they run. `push` is substituted here.
+    """
+    if isinstance(value, list):
+        return [_prune_self_substituting(v) for v in value]
+    if not isinstance(value, dict):
+        return value
+    pruned: dict[object, object] = {}
+    for key, child in value.items():
+        if key == "parseJson" and isinstance(child, dict) and child.keys() == {"from", "extract"}:
+            continue
+        if key == "var" and _is_var_assertion(child):
+            continue
+        kept = child
+        if key == "http" and isinstance(child, dict):
+            kept = {k: v for k, v in child.items() if k not in _HTTP_CONDITIONS}
+        elif key == "websocket" and isinstance(child, dict):
+            kept = {k: v for k, v in child.items() if k != "until"}
+        pruned[key] = _prune_self_substituting(kept)
+    return pruned
+
+
+def _unbound_problem(authored: object, bindings: Mapping[str, str]) -> str | None:
+    """Why *authored* cannot run for want of a value, or None.
+
+    Reads the written form, never the substituted one, so token-like text inside a bound value is
+    not taken for a token.
+    """
+    missing = sorted(
+        t
+        for t in interp.find_tokens(authored) - bindings.keys()
+        if t.startswith(_RUNTIME_NAMESPACES)
+    )
+    if not missing:
+        return None
+    return f"no value is bound for {', '.join('${' + m + '}' for m in missing)}"
+
+
+def _require_bound_step(step: Step, bindings: Mapping[str, str]) -> None:
+    """Refuse an action step that would run with a literal runtime token.
+
+    Raises:
+        UnresolvedToken: A token the step substitutes before acting has no value.
+    """
+    if "${" not in step.model_dump_json(by_alias=True, exclude_unset=True):
+        return
+    dumped = step.model_dump(by_alias=True, exclude_unset=True)
+    # `name` and `from` label the step and never reach the device; `eval` checks its own tokens.
+    for key in ("eval", "name", "from"):
+        dumped.pop(key, None)
+    problem = _unbound_problem(_prune_self_substituting(dumped), bindings)
+    if problem is not None:
+        raise UnresolvedToken(problem)
+
+
+def _unbound_asserts(asserts: list[Assertion], bindings: Mapping[str, str]) -> str | None:
+    """Why one of *asserts* cannot be judged for want of a value, or None."""
+    return _unbound_problem(
+        _prune_self_substituting(
+            [a.model_dump(by_alias=True, exclude_unset=True) for a in asserts]
+        ),
+        bindings,
+    )
+
+
 def _resolve_system_alert(step: Step, locale: str | None) -> Step:
     """A copy of the step with `handleSystemAlert`'s `prompt`/`choice` turned into a `sel` (BE-0320).
 

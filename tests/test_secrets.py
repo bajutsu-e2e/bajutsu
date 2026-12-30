@@ -107,7 +107,9 @@ def test_interp_step_substitutes_when_tokens_match() -> None:
     assert result.type is not None and result.type.text == "hunter2"
 
 
-def test_no_bindings_passes_token_through_unchanged() -> None:
+def test_an_unbound_secret_fails_the_step_without_typing_the_token() -> None:
     drv = FakeDriver()
-    run_scenario(drv, _secret_scenario())
-    assert ("type", "${secrets.pw}") in drv.actions
+    result = run_scenario(drv, _secret_scenario())
+    assert not result.ok
+    assert "no value is bound for ${secrets.pw}" in (result.failure or "")
+    assert drv.actions == []

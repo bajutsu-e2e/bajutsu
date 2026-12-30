@@ -231,6 +231,13 @@ def test_unresolved_token_fails_the_step() -> None:
     driver = FakeDriver(screen=[])
     result = run_scenario(driver, load_scenarios(_one("navigate: '${vars.missing}'"))[0])
     assert not result.ok
+    assert "no value is bound for ${vars.missing}" in (result.failure or "")
+    assert driver.actions == []
+
+
+def test_a_literal_token_left_in_the_url_fails_the_step() -> None:
+    driver = FakeDriver(screen=[])
+    result = run_scenario(driver, load_scenarios(_one("navigate: '/${HOME}'"))[0])
     assert "unresolved token" in (result.failure or "")
     assert driver.actions == []
 

@@ -48,7 +48,11 @@ from bajutsu.common.orchestrator.evidence_rules import (
     _extract_stable_key,
     requested_intervals,
 )
-from bajutsu.common.orchestrator.substitution import _interp_asserts
+from bajutsu.common.orchestrator.substitution import (
+    _interp_asserts,
+    _unbound_asserts,
+    _unbound_problem,
+)
 from bajutsu.common.orchestrator.types import (
     DEFAULT_ALERT_POLL_INTERVAL,
     AlertEvent,
@@ -1411,6 +1415,10 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                     # build's replacement or another app's tree (BE-0447).
                     blocked = _expect_blocked(roster, scenario.expect)
                     failure = f"expect: {blocked}" if blocked is not None else None
+                if failure is None and (
+                    problem := _unbound_asserts(scenario.expect, live_bindings)
+                ):
+                    failure = f"expect: {problem}"
                 if failure is None and scenario.expect:
                     expect = _interp_asserts(scenario.expect, live_bindings)
                     # The banner clear, visual capture, and clipboard read all run inside
@@ -1859,6 +1867,8 @@ def _condition_holds(
     its `else`. A read that cannot run at all (an invalid `css` string, a member whose app is not
     in front) is the second shape, never a false condition.
     """
+    if problem := _unbound_asserts([condition], bindings):
+        return None, f"{label}: {problem}"
     interp_condition = _interp_asserts([condition], bindings)[0]
     # Every read belongs inside, not `raise_on_invalid_css` alone. `query()` raises `AppNotInFront`
     # on a device-group member whose app is behind another, and the attribute and `css` reads
@@ -1942,7 +1952,10 @@ def _run_for_each(
     exec_steps: _ExecSteps,
 ) -> tuple[bool, str]:
     """Iterate over elements matching the (interpolated) selector."""
-    sel_dict = interp.interpolate(loop.sel.model_dump(by_alias=True), bindings)
+    authored_sel = loop.sel.model_dump(by_alias=True)
+    if problem := _unbound_problem(authored_sel, bindings):
+        return False, f"forEach: {problem}"
+    sel_dict = interp.interpolate(authored_sel, bindings)
     sel = ElementSelector.model_validate(sel_dict).as_selector()
     # Resolved once, before the first iteration (BE-0542): a `css` match comes from the page, and a
     # body that re-renders must not change which elements the loop visits.

@@ -161,7 +161,8 @@ order and never changes a scenario. A `hooks` entry's `when.tags` uses the same 
 A token is `${namespace.key}` ([`interp.py`](../../../bajutsu/common/scenario/interp.py), [`substitution.py`](../../../bajutsu/common/orchestrator/substitution.py)). A string holding a single token and nothing else takes the bound value. A string
 holding a token among other text splices the value in. An unbound `row` token fails at load, and so
 does an unbound `params` token in a component's steps. An unbound token of a run-time namespace
-stays as literal text. A typo in its name shows up as the token in the failing step.
+(`secrets`, `vars`, `hooks`) fails its step or `expect` block. The reason names
+the token. An `interrupts` condition holding one never matches. Any other `${...}` text stays literal.
 
 | Namespace | Bound by | When |
 |---|---|---|
