@@ -88,6 +88,7 @@ from bajutsu.common.scenario import (
     Interrupt,
     Scenario,
     Step,
+    WaitRequest,
     find_css,
     find_tag,
 )
@@ -166,6 +167,45 @@ def _assertions_with_path(scenario: Scenario) -> Iterator[tuple[str, Assertion]]
             yield f"{step_path} > if > condition", step.if_.condition
         if step.while_ is not None:
             yield f"{step_path} > while > condition", step.while_.condition
+
+
+# The assertion kinds judged against the observed exchanges rather than the screen.
+_NETWORK_KINDS = (
+    ("request", "request"),
+    ("event", "event"),
+    ("request_sequence", "requestSequence"),
+    ("response_schema", "responseSchema"),
+)
+
+
+def _network_kinds(path: str, a: Assertion) -> Iterator[str]:
+    yield from (
+        f"{path} ({label})" for field, label in _NETWORK_KINDS if getattr(a, field) is not None
+    )
+
+
+def network_read_locations(sc: Scenario) -> list[str]:
+    """Where *sc* reads the observed network: a network assertion or `wait: { until: { request } }`.
+
+    Not a capability requirement, since no backend token says whether a run collects traffic. With
+    collection off the exchange list is empty, so a check such as `count: 0` passes unobserved.
+    """
+    paths = [p for i, a in enumerate(sc.expect or []) for p in _network_kinds(f"expect[{i}]", a)]
+    for i, entry in enumerate(sc.interrupts):
+        if isinstance(entry, Interrupt):
+            paths.extend(_network_kinds(f"interrupts[{i}] condition", entry.condition))
+    for path, step, _ in _scoped_steps(sc):
+        if step.wait is not None and isinstance(step.wait.until, WaitRequest):
+            paths.append(f"{path} (wait until request)")
+        for j, a in enumerate(step.assert_ or []):
+            paths.extend(_network_kinds(f"{path} > assert[{j}]", a))
+        for block, condition in (
+            ("if", step.if_.condition if step.if_ is not None else None),
+            ("while", step.while_.condition if step.while_ is not None else None),
+        ):
+            if condition is not None:
+                paths.extend(_network_kinds(f"{path} > {block} > condition", condition))
+    return paths
 
 
 def _multi_touch_locations(sc: Scenario) -> list[str]:

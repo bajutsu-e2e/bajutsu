@@ -3693,3 +3693,62 @@ def test_doctor_prints_the_real_device_host_addresses(
     )
     doctor_cmd._print_disclosures(_device_target(), ["xcuitest"], "UDID-1", "xcuitest")
     assert "collector host addresses: x" in capsys.readouterr().out
+
+
+def _unobserved_run(tmp_path: Path, *, scenario: str, target_extra: str = "") -> tuple[Path, Path]:
+    cfg, scn = _fake_run(tmp_path)
+    scn.write_text(scenario, encoding="utf-8")
+    cfg.write_text(cfg.read_text(encoding="utf-8") + target_extra, encoding="utf-8")
+    return cfg, scn
+
+
+_NO_REQUEST_SENT = """
+- name: nothing sent
+  steps: []
+  expect:
+    - request: { path: /track, count: 0 }
+"""
+
+
+@pytest.mark.parametrize(
+    ("flags", "target_extra"),
+    [
+        (("--no-network",), ""),
+        ((), "    evidence:\n      collectNetwork: false\n"),
+    ],
+)
+def test_run_refuses_a_network_assertion_with_collection_off(
+    tmp_path: Path, flags: tuple[str, ...], target_extra: str
+) -> None:
+    # With no collector the exchange list is empty, so `count: 0` would pass having observed nothing.
+    cfg, scn = _unobserved_run(tmp_path, scenario=_NO_REQUEST_SENT, target_extra=target_extra)
+    r = invoke(runner, app, _run_argv(cfg, scn, tmp_path, *flags))
+    assert r.exit_code == 2, r.output
+    assert "nothing sent: expect[0] (request)" in r.output
+    assert "--network" in r.output
+    assert not list((tmp_path / "runs").glob("*/manifest.json"))
+
+
+def test_run_refuses_a_target_hook_that_reads_the_network_with_collection_off(
+    tmp_path: Path,
+) -> None:
+    cfg, scn = _unobserved_run(
+        tmp_path,
+        scenario="- name: demo\n  steps: []\n",
+        target_extra=(
+            "    hooks:\n"
+            "      cleanup:\n"
+            "        - on: always\n"
+            "          steps:\n"
+            "            - assert: [{ request: { path: /track, count: 0 } }]\n"
+        ),
+    )
+    r = invoke(runner, app, _run_argv(cfg, scn, tmp_path, "--no-network"))
+    assert r.exit_code == 2, r.output
+    assert "cleanup[0]" in r.output
+
+
+def test_run_accepts_a_network_assertion_with_collection_on(tmp_path: Path) -> None:
+    cfg, scn = _unobserved_run(tmp_path, scenario=_NO_REQUEST_SENT)
+    r = invoke(runner, app, _run_argv(cfg, scn, tmp_path))
+    assert r.exit_code == 0, r.output

@@ -102,7 +102,7 @@ A variable already set to a non-empty value in the real environment always wins.
   - the runner refuses a `hooks` command, or a `beforeRun` command does not pass.
 - Exits 2 after the verdict when `afterRun` fails. Exits 1 when every run record is not applicable.
 - `--erase` and `--no-erase` override the scenario's and the target's `subject.reinstall`.
-- `--no-network` stops collecting network exchanges. `--no-system-alert-handling` turns the alert guard off.
+- `--no-network` stops collecting network exchanges ([network checks](scenario/network.md) then exit 2). `--no-system-alert-handling` turns the alert guard off.
 - `--rerun-failed <run>` reruns what an earlier run left unconfirmed. See [rerun](cli-rerun-skill.md#run---rerun-failed).
 - `--step`, `--break`, and `--break-on-fail` open a terminal prompt. `notify` webhooks never change the verdict.
 
