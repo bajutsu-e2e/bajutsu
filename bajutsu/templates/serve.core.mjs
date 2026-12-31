@@ -1093,9 +1093,9 @@ async function loadShared(){
   hook('syncPlatform')('#panel-record','#rec-target');
   hook('syncPlatform')('#panel-crawl','#crawl-target');
   hook('syncPlatform')('#panel-author','#au-target');
+  hook('authorRefresh')();  // even while hidden: the open file belongs to the previous config
   hook('replayCodegen').sync();  // offer the emit valid for the (re)loaded Replay target
   await loadScenarios();
-  if(!$('#view-authoring').hidden)hook('authorRefresh')();
   refreshAiAvailability();  // a newly-bound config's ai.keyEnv can change reachability
   hook('loadScenarioSecrets')();  // a newly-bound config declares its own `secrets:` — refresh the panel (BE-0274)
 }
