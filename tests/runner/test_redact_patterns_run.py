@@ -201,10 +201,9 @@ def test_element_identifiers_and_the_run_id_keep_their_values(tmp_path: Path) ->
     assert manifest["runId"] == "run1"
     assert manifest["scenarios"][0]["sid"].startswith("00-")
     assert manifest["scenarios"][0]["scenario"] == "sign in"
-    for artifact in manifest["scenarios"][0]["artifacts"]:
-        assert (run_dir / artifact["name"]).exists()
-    for step in manifest["scenarios"][0]["steps"]:
-        for artifact in step["artifacts"]:
+    scenario = manifest["scenarios"][0]
+    for owner in (scenario, *scenario["steps"]):
+        for artifact in owner["artifacts"]:
             if Path(artifact["name"]).suffix not in _OPAQUE:  # the fake driver writes no pixels
                 assert (run_dir / artifact["name"]).exists()
     tree = next(run_dir.rglob("elements.json"))
@@ -217,8 +216,9 @@ def test_a_serve_import_still_reads_a_masked_run(tmp_path: Path) -> None:
     run_dir, _ = _run(tmp_path, [digits], run_id)
     # The fake driver names screenshots it never writes, which an import refuses.
     stored = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
-    for step in stored["scenarios"][0]["steps"]:
-        for artifact in step["artifacts"]:
+    scenario = stored["scenarios"][0]
+    for owner in (scenario, *scenario["steps"]):
+        for artifact in owner["artifacts"]:
             if not (run_dir / artifact["name"]).exists():
                 (run_dir / artifact["name"]).write_bytes(b"pixels")
     archive = shutil.make_archive(str(tmp_path / "run"), "zip", tmp_path / "runs", run_id)

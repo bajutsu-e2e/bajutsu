@@ -73,11 +73,14 @@ class RecordingSink:
         # Named the way a `FileSink` names them — `evidence.capture` returns the bare filename
         # (`after.png`) and `FileSink.capture` re-roots it under the step id — so a caller reading
         # the returned artifacts sees what a real run's manifest would carry.
-        return [
+        shots = [
             Artifact(f"{step_id}/{token.partition('.')[2] or 'after'}.png", "screenshot", "driver")
             for token in kinds
             if token.partition(".")[0] == "screenshot"
         ]
+        trees = [Artifact(f"{step_id}/elements.json", "elements", "driver")]
+        reads_tree = any(token.partition(".")[0] == "elements" for token in kinds)
+        return [*shots, *(trees if reads_tree else [])]
 
     def start_scenario_intervals(
         self, scenario_id: str, kinds: list[str]
