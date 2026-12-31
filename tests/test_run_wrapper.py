@@ -504,7 +504,12 @@ def test_a_stop_with_no_child_yet_is_taken_once_the_wait_ends(
     default_signal(signal.SIGTSTP)
     again = threading.Event()
     sent: list[tuple[str, int]] = []
-    monkeypatch.setattr(os, "kill", lambda _pid, sig: (sent.append(("self", sig)), again.set()))
+
+    def self_signal(_pid: int, sig: int) -> None:
+        sent.append(("self", sig))
+        again.set()
+
+    monkeypatch.setattr(os, "kill", self_signal)
     monkeypatch.setattr(os, "killpg", lambda _pgid, sig: sent.append(("group", sig)))
     if not registers:
         monkeypatch.setattr(one_shot, "_SPAWN_WAIT_S", 0.05)
