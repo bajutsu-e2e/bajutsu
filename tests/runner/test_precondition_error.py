@@ -20,6 +20,8 @@ def test_a_refused_precondition_fails_only_its_own_scenario() -> None:
             raise PreconditionError("the browser refused cookie 'a=b'")
         return _lease(e, s)  # type: ignore[arg-type]
 
-    bad, good = run_all(_eff(), scenarios, lease)  # type: ignore[arg-type]
+    lines: list[str] = []
+    bad, good = run_all(_eff(), scenarios, lease, progress=lines.append)  # type: ignore[arg-type]
     assert not bad.ok and bad.failure == "the browser refused cookie 'a=b'"
     assert good.ok, good.failure
+    assert any("refused cookie" in line for line in lines)
