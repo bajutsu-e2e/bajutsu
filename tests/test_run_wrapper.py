@@ -18,6 +18,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -30,6 +31,7 @@ pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals a
 _SITECUSTOMIZE = """\
 from bajutsu.common.platform_lifecycle import readiness
 from bajutsu.common.runner import launch
+from bajutsu.serve.server import one_shot
 
 _real = readiness.await_ready
 
@@ -434,7 +436,10 @@ def test_a_second_ctrl_c_stops_the_child_at_once(
 
 
 @_needs_pgrep
-def test_ctrl_z_stops_and_continues_the_child_with_the_wrapper(workspace: Path) -> None:
+def test_ctrl_z_stops_and_continues_the_child_with_the_wrapper(
+    workspace: Path, default_signal: Callable[[signal.Signals], None]
+) -> None:
+    default_signal(signal.SIGTSTP)  # a `$(...)` in the caller's shell hands down an ignored one
     proc = _once(workspace)
     try:
         assert proc.stdout is not None and proc.stdout.readline() == b"ready\n"
@@ -454,7 +459,10 @@ def test_ctrl_z_stops_and_continues_the_child_with_the_wrapper(workspace: Path) 
 
 
 @_needs_pgrep
-def test_ctrl_z_before_the_child_is_registered_still_reaches_it(workspace: Path) -> None:
+def test_ctrl_z_before_the_child_is_registered_still_reaches_it(
+    workspace: Path, default_signal: Callable[[signal.Signals], None]
+) -> None:
+    default_signal(signal.SIGTSTP)  # a `$(...)` in the caller's shell hands down an ignored one
     # A delay ahead of the registration holds open the window a loaded machine opens by itself.
     with (workspace / "site" / "sitecustomize.py").open("a", encoding="utf-8") as site:
         site.write(_SLOW_REGISTRATION)
@@ -473,10 +481,49 @@ def test_ctrl_z_before_the_child_is_registered_still_reaches_it(workspace: Path)
             os.kill(child, signal.SIGKILL)
 
 
+class _LateChild:
+    """A job whose child has no process group until the test gives it one."""
+
+    group: int | None = None
+
+    def pgid(self) -> int | None:
+        return self.group
+
+    def request(self) -> None: ...
+
+    def kill(self) -> None: ...
+
+
+@pytest.mark.parametrize("registers", [True, False])
+def test_a_stop_with_no_child_yet_is_taken_once_the_wait_ends(
+    registers: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    default_signal: Callable[[signal.Signals], None],
+) -> None:
+    default_signal(signal.SIGTSTP)
+    again = threading.Event()
+    sent: list[tuple[str, int]] = []
+    monkeypatch.setattr(os, "kill", lambda _pid, sig: (sent.append(("self", sig)), again.set()))
+    monkeypatch.setattr(os, "killpg", lambda _pgid, sig: sent.append(("group", sig)))
+    if not registers:
+        monkeypatch.setattr(one_shot, "_SPAWN_WAIT_S", 0.05)
+    child = _LateChild()
+    with one_shot.cancel_on_signals(child):
+        signal.raise_signal(signal.SIGTSTP)
+        assert not sent  # nothing is stopped while the child may still be on its way
+        child.group = 4242 if registers else None
+        assert again.wait(10)
+        sent.clear()
+        signal.raise_signal(signal.SIGTSTP)  # what the redelivery does to the real process
+    group = [("group", signal.SIGSTOP), ("self", signal.SIGTSTP), ("group", signal.SIGCONT)]
+    assert sent == (group if registers else [("self", signal.SIGTSTP)])
+
+
 # Only the wrapper is slowed: its child reads this file too, and would otherwise print too late.
 _SLOW_REGISTRATION = """
 import pathlib
 import sys
+import threading
 import time
 
 if "--once" in sys.orig_argv:
