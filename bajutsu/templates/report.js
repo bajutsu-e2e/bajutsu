@@ -146,7 +146,8 @@
   });
   function onlyFailures(cb){
     ROOT.querySelectorAll('details.scn').forEach((d) => {
-      d.style.display = (cb.checked && d.getAttribute('data-ok')==='true') ? 'none' : '';
+      const failed = d.getAttribute('data-ok')!=='true' && !d.hasAttribute('data-cancelled');
+      d.style.display = (cb.checked && !failed) ? 'none' : '';
     });
   }
   function toggleAll(open){

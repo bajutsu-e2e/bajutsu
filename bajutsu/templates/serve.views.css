@@ -735,6 +735,8 @@ pre.out:empty::before{content:attr(data-empty);color:var(--mut)}
 
 .dot.ng{background:var(--ng)}
 
+.dot.cancel{background:var(--mut)}
+
 .hid{font-variant-numeric:tabular-nums}
 
 .hsum{color:var(--mut);font-size:var(--fs-xs);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

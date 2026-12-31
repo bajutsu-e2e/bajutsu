@@ -39,6 +39,16 @@ CancelSource = Callable[[], bool]
 CANCELLED_FAILURE = "cancelled"
 
 
+def is_cancelled_failure(failure: object) -> bool:
+    """Whether a scenario's recorded `failure` says a cancel stopped it, not a check.
+
+    The one test every display and history view uses, on a live result or a stored manifest, so a
+    manifest written before those views existed reads the same way. A real failure followed by a
+    cancel during `cleanup` leads with that failure, so it stays a failure.
+    """
+    return isinstance(failure, str) and failure.startswith(CANCELLED_FAILURE)
+
+
 class RunCancelled(Exception):
     """Raised inside a scenario's step loop or a condition wait once cancellation is requested.
 

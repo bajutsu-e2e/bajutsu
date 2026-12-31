@@ -152,3 +152,9 @@ function sequence(){
 function jobErrorLine(j){return j&&j.error&&!j.cancelled?'error: '+j.error:''}
 
 export {latest, sequence, jobErrorLine, triageFixState, capabilityRows, sectionAxes, parseCapabilities, esc, FETCH_ERROR, isFetchError, failedJSON, GRADE_CLASS, GRADE_RANK, gradeSummary, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass};
+
+// A run's verdict in the lists that show one. A run that is red only because it was cancelled reads
+// as neither passed nor failed.
+export function runVerdict(r){return r.ok?'passed':r.cancelled?'cancelled':'failed';}
+export function runDot(r){return {passed:'ok',cancelled:'cancel',failed:'ng'}[runVerdict(r)];}
+export function runCancelNote(r){return runVerdict(r)==='cancelled'?' · cancelled':'';}

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from bajutsu.common.cancellation import is_cancelled_failure
 from bajutsu.common.evidence import Artifact
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.report.format import (
@@ -515,6 +516,10 @@ def _scenario_data(
         # so one scenario's runs read apart; empty for a run no condition formed.
         "coordinates": r.coordinates,
         "ok": r.ok,
+        # Shown in the header: a failure that no step or assertion row carries (a crash, an
+        # unsupported step, a cancel) would otherwise be nowhere on the page.
+        "failure": None if r.ok else r.failure,
+        "cancelled": not r.ok and is_cancelled_failure(r.failure),
         # A multi-target scenario's chips name every declared target's backend and device rather
         # than one of them (BE-0428); the singular fields are empty there.
         "backend": r.backend

@@ -9,7 +9,7 @@ import {$, esc, getJSON, isFetchError, FETCH_ERROR, wireHistoryList, labelParam,
   canRelease, lockBadge, placeHold, releaseHold, pollWhileVisible} from './serve.core.mjs';
 import {collectionQuery, shareQuery} from './serve.share.mjs';
 import {component} from './serve.components.mjs';
-import {sequence} from './serve.pure.mjs';
+import {sequence, runDot, runVerdict, runCancelNote} from './serve.pure.mjs';
 import {compareRuns, filterRuns, holdLines, holdNote, isHeld, runTime, sharedScenarios} from './serve.compare.mjs';
 
 const lib={
@@ -122,11 +122,11 @@ function runRow(r){
   const fs=r.failingStep;
   const thumb=r.thumbnail?`<img loading="lazy" alt="" src="${esc(thumbURL(r.id,r.thumbnail))}">`:'';
   const badges=(r.evidence||[]).map(k=>component('evidence-badge').render(k,{label:BADGE[k]||k,testid:'evidence.badge-'+(BADGE[k]||k)})).join('');
-  const sum=`${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}`;
+  const sum=`${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${runCancelNote(r)}${r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}`;
   return `<li data-id="${esc(r.id)}" data-ok="${r.ok?1:0}" class="evrow${r.id===lib.selected||r.id===lib.compare?' sel':''}">`
     +`<input type="checkbox" class="rowck" aria-label="select run" data-testid="evidence.history-select" value="${esc(r.id)}">`
     +`<span class="bj-thumb evthumb">${thumb}</span>`
-    +`<span class="evmain"><span class="evline"><span class="dot ${r.ok?'ok':'ng'}"></span><span class="hid">${esc(r.id)}</span>`
+    +`<span class="evmain"><span class="evline"><span class="dot ${runDot(r)}"></span><span class="hid">${esc(r.id)}</span>`
     +(r.platform?`<span class="evplat">${esc(r.platform)}</span>`:'')
     +lockBadge(holdLines(r).join('\n'),'evidence.held')
     +`<span class="evexec" data-testid="evidence.executor">${r.executor?esc(r.executor.label)+' ':''}${execMark(r.executor)}${boundMark(r)}</span></span>`
@@ -364,7 +364,7 @@ function renderActions(){
   const fs=r&&r.failingStep;
   const spot=lib.spot||(fs&&fs.dir?{scenario:fs.dir,step:fs.step,ok:false}:null);
   let h=`<div class="evact-head">Run</div>`+kv([
-    ['run',lib.selected],['verdict',r?(r.ok?'passed':'failed'):''],['platform',r&&r.platform],
+    ['run',lib.selected],['verdict',r?runVerdict(r):''],['platform',r&&r.platform],
     ['label',r&&r.label],['target',r&&r.target],['time',fmtTime(lib.selected)],
     ['executor',r&&r.executor?execText(r.executor):'unknown'],
     // The key's holder wrote this one, so it is shown as their claim even on a signed run.
