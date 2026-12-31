@@ -126,6 +126,21 @@ The server reads the variables in [`_functions.py`](../../../bajutsu/serve/serve
 - A `leased` worker that cannot borrow a device declines the job. The job returns to the queue until the decline window closes, then it ends in error.
 - A cancel reaches the worker as a flag on its next log post or Heartbeat. See [cancel semantics](../web-ui.md#cancel-semantics).
 
+## Run ids
+
+The server decides which run id a job may name ([`run_assignment.py`](../../../bajutsu/serve/run_assignment.py)).
+
+| Job | Run id it may name |
+|---|---|
+| A run on the worker | The id the server assigns at each lease. A new lease gets a new id. |
+| A crawl | The run directory its `--out` names. |
+| Any other, a cloud batch included | An id that no recorded run and no unfinished job holds. |
+
+- The upload-URL routes answer 409 for any other id.
+- A result that names another id also gets 409. The job ends as `failed`, or stays `cancelled`. The history gets no run.
+- The run stops with exit 2 when its runs directory already holds the assigned id.
+- Update workers together with the server. An older worker mints its own id for a run, so its run jobs fail.
+
 ## Evidence upload
 
 The endpoints live in [`worker_uploads.py`](../../../bajutsu/serve/operations/worker_uploads.py) and [`worker.py`](../../../bajutsu/serve/operations/worker.py).

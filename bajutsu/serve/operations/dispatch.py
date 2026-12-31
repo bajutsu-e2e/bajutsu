@@ -31,7 +31,7 @@ from bajutsu.common.config import load_config_file, resolve
 from bajutsu.common.packaging import build_package, is_package_excluded
 from bajutsu.common.project_bundle import BUNDLE_CONFIG, confinement_error, excluded_component
 from bajutsu.common.report.manifest import MAX_LABEL_LENGTH
-from bajutsu.common.run_meta.id import new_run_id
+from bajutsu.common.run_meta.id import new_run_id, unused_run_id
 from bajutsu.common.scenario import load_scenario_file
 from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit
@@ -1853,6 +1853,12 @@ def _crawl_in_progress(state: ServeState, org: str, run_id: str) -> bool:
     )
 
 
+def _fresh_crawl_id(state: ServeState) -> str:
+    """A new crawl's run id, apart from every recorded run and every id a job holds."""
+    repository = state.repository
+    return new_run_id() if repository is None else unused_run_id(repository.run_id_taken)
+
+
 def _register_crawl(
     state: ServeState, job: Job, *, binding: ConfigBinding, reused_run: str | None
 ) -> tuple[Job | None, tuple[Any, int] | None]:
@@ -1906,7 +1912,7 @@ def start_crawl(
     if resuming and continuing:
         return {"error": "resume and continue are mutually exclusive"}, 400
     reuse_run = resuming or continuing
-    run_id = str(body["runId"]) if reuse_run else new_run_id()
+    run_id = str(body["runId"]) if reuse_run else _fresh_crawl_id(state)
     # A reused run takes runId from the client; reject anything but a safe path segment so
     # `runs_dir / run_id` (the crawl's --out) can't escape runs_dir (BE-0051).
     if reuse_run and not valid_run_id(run_id):

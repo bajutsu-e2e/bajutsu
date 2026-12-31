@@ -52,7 +52,7 @@ def _repo(tmp_path: Path) -> SqlRepository:
 def _state(
     tmp_path: Path, repo: SqlRepository, files: dict[str, bytes] | None = None
 ) -> srv.ServeState:
-    artifacts = _Artifacts(files or {})
+    artifacts = _Artifacts({} if files is None else files)
     return srv.ServeState(
         runs_dir=tmp_path / "runs",
         executor=DbQueueExecutor(repo),
@@ -176,7 +176,8 @@ def test_posted_lines_stream_live_and_the_result_closes_the_stream(tmp_path: Pat
     assert next(frames) == "event: log\ndata: step 2 ok\n\n"
     assert repo.get_job("j1")["status"] == "leased"  # type: ignore[index]
 
-    result = {"ok": True, "runId": "20260101-000000"}
+    run_id = leased.json()["spec"]["assigned_run_id"]
+    result = {"ok": True, "runId": run_id}
     done = worker.post(
         "/api/worker/result", json={"worker_id": "w1", "job_id": "j1", "result": result}
     )
@@ -185,7 +186,7 @@ def test_posted_lines_stream_live_and_the_result_closes_the_stream(tmp_path: Pat
     # The result closed the stream: the generator ends with the worker's terminal view.
     rest = list(frames)
     assert rest[-1].startswith("event: done\n")
-    assert '"runId": "20260101-000000"' in rest[-1]
+    assert f'"runId": "{run_id}"' in rest[-1]
     browser.join(timeout=5.0)
     assert not browser.is_alive()
     assert "data: step 1 ok" in seen[0] and "data: step 2 ok" in seen[0]
@@ -210,10 +211,14 @@ def test_a_stale_worker_cannot_post_into_the_next_attempts_stream(tmp_path: Path
 def test_with_no_live_line_the_stream_replays_the_uploaded_log(tmp_path: Path) -> None:
     # An older worker posts no lines, so the stream serves the durable copy as before (BE-0106).
     repo = _repo(tmp_path)
-    state = _state(tmp_path, repo, {"r1/console.log": b"line 1\nline 2\n"})
+    files: dict[str, bytes] = {}
+    state = _state(tmp_path, repo, files)
     _queued(state)
-    assert repo.lease_job("w1") is not None
-    result = {"ok": True, "runId": "r1"}
+    leased = repo.lease_job("w1")
+    assert leased is not None
+    run_id = leased.spec["assigned_run_id"]
+    files[f"{run_id}/console.log"] = b"line 1\nline 2\n"
+    result = {"ok": True, "runId": run_id}
     assert ops.worker_result(state, {"job_id": "j1", "worker_id": "w1", "result": result})[1] == 200
     assert list(state.logbus.stream("j1")) == ["line 1\n", "line 2\n"]
 
@@ -740,11 +745,15 @@ def test_in_memory_discard_forgets_a_channel() -> None:
 
 def test_a_late_viewer_reads_console_log_not_the_live_backlog(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
-    state = _state(tmp_path, repo, {"r1/console.log": b"full 1\nfull 2\nfull 3\n"})
+    files: dict[str, bytes] = {}
+    state = _state(tmp_path, repo, files)
     _queued(state)
-    assert repo.lease_job("w1") is not None
+    leased = repo.lease_job("w1")
+    assert leased is not None
+    run_id = leased.spec["assigned_run_id"]
+    files[f"{run_id}/console.log"] = b"full 1\nfull 2\nfull 3\n"
     assert _log(state, "w1", ["full 1\n", "full 3\n"])[1] == 200  # a batch went missing
-    result = {"ok": True, "runId": "r1"}
+    result = {"ok": True, "runId": run_id}
     assert ops.worker_result(state, {"job_id": "j1", "worker_id": "w1", "result": result})[1] == 200
     assert list(state.logbus.stream("j1")) == ["full 1\n", "full 2\n", "full 3\n"]
 

@@ -17,7 +17,9 @@ path-safety check that intentionally accepts client-supplied ids that aren't tim
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from itertools import count
 from pathlib import Path
 
 from bajutsu.common.run_meta.artifact_perms import RUN_DIR_MODE, make_run_dir
@@ -60,17 +62,42 @@ def reserve_run_id(runs_dir: str | Path, prefix: str = "") -> str:
     # accounts): create it but leave its mode alone. The owner-only rule is per run dir (BE-0131).
     root = Path(runs_dir)
     root.mkdir(parents=True, exist_ok=True)
-    base = new_run_id(prefix)
-    attempt = 1
+    candidates = _candidates(prefix)
     while True:
-        run_id = base if attempt == 1 else f"{base}-{attempt:02d}"
+        run_id = next(candidates)
         try:
-            (root / run_id).mkdir(mode=RUN_DIR_MODE)
+            claim_run_id(root, run_id)
         except FileExistsError:
-            attempt += 1
             continue
-        make_run_dir(root / run_id)  # mkdir's mode is umask-masked; re-pin it owner-only
         return run_id
+
+
+def claim_run_id(runs_dir: str | Path, run_id: str) -> None:
+    """Claim the directory of an id chosen elsewhere, such as the one a server assigned to a job.
+
+    Args:
+        runs_dir: The runs root; created if absent.
+        run_id: The id to claim; a single safe path segment (`valid_run_id`).
+
+    Raises:
+        FileExistsError: A run already holds the id under *runs_dir*.
+    """
+    root = Path(runs_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / run_id).mkdir(mode=RUN_DIR_MODE)
+    make_run_dir(root / run_id)  # mkdir's mode is umask-masked; re-pin it owner-only
+
+
+def unused_run_id(taken: Callable[[str], bool]) -> str:
+    """The first id for the current second that *taken* does not hold, suffixed as needed."""
+    return next(run_id for run_id in _candidates("") if not taken(run_id))
+
+
+def _candidates(prefix: str) -> Iterator[str]:
+    """`new_run_id`, then the same stamp with ``-02``, ``-03``… (ids still sort in mint order)."""
+    base = new_run_id(prefix)
+    yield base
+    yield from (f"{base}-{attempt:02d}" for attempt in count(2))
 
 
 def parse_run_id_timestamp(run_id: str) -> datetime | None:

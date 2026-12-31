@@ -12,11 +12,15 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
+import pytest
+
 from bajutsu.common.run_meta.id import (
     RUN_ID_FORMAT,
+    claim_run_id,
     new_run_id,
     parse_run_id_timestamp,
     reserve_run_id,
+    unused_run_id,
 )
 
 
@@ -89,3 +93,13 @@ def test_reserve_run_id_follows_a_symlinked_runs_root_and_keeps_its_mode(tmp_pat
     run_id = reserve_run_id(link)
     assert (real / run_id).stat().st_mode & 0o777 == 0o700
     assert real.stat().st_mode & 0o777 == 0o755  # the shared root is not tightened
+
+
+def test_claim_run_id_refuses_a_taken_directory(tmp_path: Path) -> None:
+    claim_run_id(tmp_path / "runs", "20300101-000000")
+    with pytest.raises(FileExistsError):
+        claim_run_id(tmp_path / "runs", "20300101-000000")
+
+
+def test_unused_run_id_suffixes_past_taken_ids() -> None:
+    assert unused_run_id(lambda run_id: not run_id.endswith("-03")).endswith("-03")

@@ -686,6 +686,7 @@
     "bajutsu/serve/routes/_functions.py": 96.0,
     "bajutsu/serve/routes/request_ctx.py": 100.0,
     "bajutsu/serve/routes/route.py": 100.0,
+    "bajutsu/serve/run_assignment.py": 100.0,
     "bajutsu/serve/scenarios/local_scenario_scope.py": 100.0,
     "bajutsu/serve/scenarios/local_scenario_store.py": 100.0,
     "bajutsu/serve/scenarios/scenario_scope.py": 100.0,

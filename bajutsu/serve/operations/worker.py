@@ -23,6 +23,7 @@ from bajutsu.serve.operations.run_chain import (
     prune_unlinked_chain,
 )
 from bajutsu.serve.orgs import DEFAULT_ORG
+from bajutsu.serve.run_assignment import run_id_refusal
 from bajutsu.serve.server.object_store import baseline_prefix, org_prefix, upload_store_key
 from bajutsu.serve.state import Job, ServeState
 from bajutsu.serve.upload_artifacts import ARTIFACT_KINDS, OVERRIDE_KINDS, artifact_store_key
@@ -470,6 +471,10 @@ def worker_result(state: ServeState, body: dict[str, Any]) -> tuple[dict[str, An
 
     A result whose ``cancelled`` is true records the job as ``cancelled`` rather than done or
     failed (BE-0449). Like every outcome, it is accepted only from the worker holding the lease.
+
+    A result naming a run id the job may not use (`run_id_refusal`) answers 409. The job still
+    ends, so it never waits out its lease: the ``runId`` is dropped, nothing is recorded as a run,
+    and unless the result was a cancel, the job is ``failed`` with the refusal as its error.
     """
     if state.repository is None:
         return {"error": "server backend has no database configured"}, 503
@@ -487,6 +492,7 @@ def worker_result(state: ServeState, body: dict[str, Any]) -> tuple[dict[str, An
     info = state.repository.get_job(job_id)
     if info is None:
         return {"error": f"job {job_id} not found"}, 404
+    result, refused = _checked_result(state, info, result, job_id=job_id, worker_id=worker_id)
     # A run that exited nonzero still ran: it completes with its result (runId, exitCode) kept, and
     # job_failed reads the verdict from exitCode. Only a result with no run behind it is a crash.
     exit_code = result.get("exitCode")
@@ -514,12 +520,44 @@ def worker_result(state: ServeState, body: dict[str, Any]) -> tuple[dict[str, An
         # worker's result, so drop it rather than clobber the winning run, and leave its log stream be.
         return {"error": "job is no longer leased by this worker; result ignored"}, 409
     _persist_worker_run(state, info, result, ok=not failed, job_id=job_id)
+    if refused is not None:
+        state.logbus.publish(job_id, f"error: {refused}")
     state.logbus.close(job_id, json.dumps(result))
     close_cancelled(state, stopped)
     state.live_log_budget.forget(job_id)
     state.live_artifact_budget.forget(job_id)
     state.live_handoff_budget.forget(job_id)
+    if refused is not None:
+        return {"error": refused}, 409
     return {"ok": True}, 200
+
+
+def _checked_result(
+    state: ServeState,
+    info: dict[str, Any],
+    result: dict[str, Any],
+    *,
+    job_id: str,
+    worker_id: str,
+) -> tuple[dict[str, Any], str | None]:
+    """*result* as it may be recorded, and why its run id was refused, or None when it was not.
+
+    Judged only for the lease holder: a stale post is refused by the finishing write itself, so it
+    must not change how this attempt ends.
+    """
+    run_id = result.get("runId")
+    if not isinstance(run_id, str) or state.repository is None:
+        return result, None
+    if info.get("status") != "leased" or info.get("leased_by") != worker_id:
+        return result, None
+    refused = run_id_refusal(state.repository, job_id, info.get("spec") or {}, run_id)
+    if refused is None:
+        return result, None
+    _logger.warning("refused the result of job %s from worker %s: %s", job_id, worker_id, refused)
+    result = {k: v for k, v in result.items() if k != "runId"}
+    if result.get("cancelled") is not True:
+        result.update(ok=False, error=refused)
+    return result, refused
 
 
 def _lease_owner(
@@ -706,8 +744,8 @@ def _persist_worker_run(
     holds no `BAJUTSU_DATABASE_URL` (docs/guides/self-hosting/workers.md) and its install closure omits the `db`
     extra, so a run's history row had no writer at all and the History list stayed empty on a hosted
     deployment. The identity and label come from the job's own spec, resolved at enqueue — never from
-    the worker's payload — and the run id is re-validated because it is worker-supplied and becomes
-    both a database id and a storage key. A no-op for a job that produced no run (record/crawl, or a
+    the worker's payload — and the run id, which `worker_result` has checked against the job
+    (`run_id_refusal`), is re-validated because it becomes both a database id and a storage key. A no-op for a job that produced no run (record/crawl, or a
     build failure).
     """
     run_id = result.get("runId")

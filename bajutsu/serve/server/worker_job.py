@@ -42,6 +42,7 @@ from bajutsu.serve.commands import run_command
 from bajutsu.serve.jobs import _kill, _pgid_of, _still_running, cancel_job, run_job
 from bajutsu.serve.logbus import InMemoryLogBus, LogBus
 from bajutsu.serve.orgs import DEFAULT_ORG as _DEFAULT_ORG
+from bajutsu.serve.run_assignment import ASSIGNED_RUN_ID_KEY
 from bajutsu.serve.state import Job, ServeState
 
 if TYPE_CHECKING:
@@ -599,6 +600,9 @@ def execute_job_spec(
         io.download_baselines(work)
     # A repository (worker BAJUTSU_DATABASE_URL) lets run_job's `_persist_run` record the finished
     # run under its org — the run executes here, so this is the only place it can be recorded.
+    # A cloud-batch run's id is minted on the device, so only the control plane, which checks it
+    # against other runs, records that run: a row written here first would refuse its own upload.
+    batch_leased = spec.get("batch") is not None and not one_shot
     state = ServeState(
         runs_dir=work / DEFAULT_RUNS_DIR,
         cwd=work,
@@ -606,7 +610,11 @@ def execute_job_spec(
         simctl=simctl,
         logbus=log_bus,
         repository=(
-            repository if repository is not None or one_shot else _repository_from_env_or_none()
+            None
+            if batch_leased
+            else repository
+            if repository is not None or one_shot
+            else _repository_from_env_or_none()
         ),
     )
     argv = (
@@ -659,6 +667,7 @@ def execute_job_spec(
         # A worker that relays the log relays the run's step hashes too. A one-shot run
         # inherits the caller's terminal, where a printed hash would be noise and nobody posts it.
         report_chain=not one_shot,
+        assigned_run_id=str(spec.get(ASSIGNED_RUN_ID_KEY) or "") or None,
         batch_checkpoint=batch_checkpoint,
         lease_lost=lease_lost,
         batch_dir=batch_dir,
