@@ -132,16 +132,13 @@ class _Matcher:
             return self.contains in text
         try:
             data = json.loads(text)
-        except ValueError:
+            return all(
+                json_text(resolve_path(data, segments, "websocket: a condition path")) in allowed
+                for segments, allowed in self.conditions
+            )
+        except (ValueError, PathUnresolved, RecursionError):
+            # RecursionError: the peer chooses the nesting depth, and such a frame is just no match.
             return False
-        for segments, allowed in self.conditions:
-            try:
-                value = resolve_path(data, segments, "websocket: a condition path")
-            except PathUnresolved:
-                return False
-            if json_text(value) not in allowed:
-                return False
-        return True
 
 
 def _compile(until: WebsocketUntil, bindings: Mapping[str, str]) -> _Matcher:
@@ -197,13 +194,29 @@ def _check_headers(headers: Mapping[str, str] | None) -> dict[str, str]:
     return dict(headers or {})
 
 
+def _sendable(text: str, number: int) -> str:
+    """Refuse a lone surrogate before connecting.
+
+    The client would close its own connection over it, which the send loop reads as a peer close, so
+    a frame the peer had already sent could pass the step with this one never sent.
+    """
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise _WebsocketError(
+            f"websocket: send entry {number} holds text that is not valid Unicode"
+        ) from None
+    return text
+
+
 def _payloads(ws: Websocket) -> list[str | bytes]:
     out: list[str | bytes] = []
-    for entry in ws.send or []:
+    for number, entry in enumerate(ws.send or [], start=1):
         if entry.text is not None:
-            out.append(entry.text)
+            out.append(_sendable(entry.text, number))
         elif entry.json_ is not None:
-            out.append(json.dumps(entry.json_, separators=(",", ":"), ensure_ascii=False))
+            text = json.dumps(entry.json_, separators=(",", ":"), ensure_ascii=False)
+            out.append(_sendable(text, number))
         else:
             path = entry.resolved_file
             if path is None:
@@ -291,6 +304,9 @@ def _connect_failure(error: Exception) -> Exception:
         return _WebsocketError("websocket: the handshake failed")
     if isinstance(error, TimeoutError):
         return _WebsocketError("websocket: the connection did not open before the deadline")
+    if isinstance(error, ValueError):
+        # A port or host the client cannot parse or encode, raised outside `InvalidURI`.
+        return _WebsocketError("websocket: the url or a header is not valid for a handshake")
     if isinstance(error, (OSError, EOFError)):
         return _WebsocketError(f"websocket: cannot connect ({type(error).__name__})")
     return error
@@ -307,12 +323,15 @@ def _send_all(
     exchange: _Exchange,
     left: Callable[[], float],
     cancelled: CancelSource,
-) -> None:
+) -> Exception | None:
     """Send each frame on a daemon thread, awaited in slices that read the deadline and cancel source.
 
     `Connection.send` takes no timeout, so a peer that stops reading would hold a large frame in a
     full send buffer past `timeout` and past cancellation. The wait here bounds the sends as it
     bounds the handshake and the receive loop.
+
+    Returns:
+        `None` when every frame went out, else the close that ended the sends short.
 
     Raises:
         _WebsocketError: The sends did not finish by the deadline.
@@ -321,19 +340,20 @@ def _send_all(
     from websockets import exceptions
 
     if not sends:
-        return
+        return None
 
     box: dict[str, BaseException] = {}
+    closed: list[Exception] = []
 
     def work() -> None:
         try:
             for payload in sends:
                 conn.send(payload)
                 exchange.add("sent", payload)
-        except exceptions.ConnectionClosed:
-            # Frames the peer sent before closing are still read next and tested against `until`;
-            # the read then ends on the close, which names its code.
-            return
+        except exceptions.ConnectionClosed as e:
+            # Frames the peer sent before closing are still read next, so a failure can quote them;
+            # the returned close stops any of them from passing the step.
+            closed.append(e)
         except Exception as e:  # noqa: BLE001  # handed to the waiting step, which re-raises it
             box["error"] = e
 
@@ -349,6 +369,7 @@ def _send_all(
         thread.join(min(_SLICE, max(left(), 0.001)))
     if "error" in box:
         raise box["error"]
+    return closed[0] if closed else None
 
 
 def _unblock(conn: Any) -> None:
@@ -357,14 +378,24 @@ def _unblock(conn: Any) -> None:
         conn.socket.shutdown(socket.SHUT_RDWR)
 
 
-def _closed_failure(conn: Any, error: Exception, kept: list[_Frame]) -> _WebsocketError:
+def _closed_failure(
+    conn: Any, error: Exception, kept: list[_Frame], before: str = "a frame matched"
+) -> _WebsocketError:
     if _is_too_big(error):
         return _WebsocketError(
             f"websocket: a frame is larger than the {MAX_FRAME_BYTES}-byte limit"
         )
+    # A 1002/1007 this side sent first says the peer's bytes were at fault, whether or not the peer
+    # answered the close frame.
+    code = getattr(getattr(error, "sent", None), "code", None)
+    if getattr(error, "rcvd_then_sent", None) is not True and code in (1002, 1007):
+        return _WebsocketError(
+            f"websocket: the server broke the WebSocket protocol (closed with code {code}) "
+            f"before {before}; {_frames_of(kept)}"
+        )
     return _WebsocketError(
-        f"websocket: the peer closed the connection (code {_close_code(conn)}) before a "
-        f"frame matched; {_frames_of(kept)}"
+        f"websocket: the peer closed the connection (code {_close_code(conn)}) before "
+        f"{before}; {_frames_of(kept)}"
     )
 
 
@@ -377,11 +408,14 @@ def _receive(
     cancelled: CancelSource,
     timeout: float,
 ) -> tuple[list[_Frame], _Frame]:
-    """Send every frame, then receive until one matches; returns the kept frames and the match."""
+    """Send every frame, then receive until one matches; returns the kept frames and the match.
+
+    A match after a short send fails: the step's condition holds for the whole exchange only.
+    """
     from websockets import exceptions
 
     kept: list[_Frame] = []
-    _send_all(conn, sends, exchange, left, cancelled)
+    cut_short = _send_all(conn, sends, exchange, left, cancelled)
     while True:
         if cancelled():
             raise RunCancelled
@@ -404,6 +438,8 @@ def _receive(
             frame = _Frame(None, len(raw), hashlib.sha256(raw).hexdigest())
             matched = False
         if matched:
+            if cut_short is not None:
+                raise _closed_failure(conn, cut_short, [*kept, frame], "every frame was sent")
             return kept, frame
         # Tested against `until` first, so the cap never fails a frame that would have matched.
         if len(kept) >= MAX_UNMATCHED_FRAMES:
