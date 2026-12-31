@@ -132,16 +132,13 @@ class _Matcher:
             return self.contains in text
         try:
             data = json.loads(text)
-        except ValueError:
+            return all(
+                json_text(resolve_path(data, segments, "websocket: a condition path")) in allowed
+                for segments, allowed in self.conditions
+            )
+        except (ValueError, PathUnresolved, RecursionError):
+            # RecursionError: the peer chooses the nesting depth, and such a frame is just no match.
             return False
-        for segments, allowed in self.conditions:
-            try:
-                value = resolve_path(data, segments, "websocket: a condition path")
-            except PathUnresolved:
-                return False
-            if json_text(value) not in allowed:
-                return False
-        return True
 
 
 def _compile(until: WebsocketUntil, bindings: Mapping[str, str]) -> _Matcher:
@@ -197,13 +194,29 @@ def _check_headers(headers: Mapping[str, str] | None) -> dict[str, str]:
     return dict(headers or {})
 
 
+def _sendable(text: str, number: int) -> str:
+    """Refuse a lone surrogate before connecting.
+
+    The client would close its own connection over it, which the send loop reads as a peer close, so
+    a frame the peer had already sent could pass the step with this one never sent.
+    """
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise _WebsocketError(
+            f"websocket: send entry {number} holds text that is not valid Unicode"
+        ) from None
+    return text
+
+
 def _payloads(ws: Websocket) -> list[str | bytes]:
     out: list[str | bytes] = []
-    for entry in ws.send or []:
+    for number, entry in enumerate(ws.send or [], start=1):
         if entry.text is not None:
-            out.append(entry.text)
+            out.append(_sendable(entry.text, number))
         elif entry.json_ is not None:
-            out.append(json.dumps(entry.json_, separators=(",", ":"), ensure_ascii=False))
+            text = json.dumps(entry.json_, separators=(",", ":"), ensure_ascii=False)
+            out.append(_sendable(text, number))
         else:
             path = entry.resolved_file
             if path is None:
@@ -291,6 +304,9 @@ def _connect_failure(error: Exception) -> Exception:
         return _WebsocketError("websocket: the handshake failed")
     if isinstance(error, TimeoutError):
         return _WebsocketError("websocket: the connection did not open before the deadline")
+    if isinstance(error, ValueError):
+        # A port or host the client cannot parse or encode, raised outside `InvalidURI`.
+        return _WebsocketError("websocket: the url or a header is not valid for a handshake")
     if isinstance(error, (OSError, EOFError)):
         return _WebsocketError(f"websocket: cannot connect ({type(error).__name__})")
     return error
@@ -361,6 +377,14 @@ def _closed_failure(conn: Any, error: Exception, kept: list[_Frame]) -> _Websock
     if _is_too_big(error):
         return _WebsocketError(
             f"websocket: a frame is larger than the {MAX_FRAME_BYTES}-byte limit"
+        )
+    received, sent = getattr(error, "rcvd", None), getattr(error, "sent", None)
+    # With no close frame from the peer, a code this side sent says the peer's bytes were at fault.
+    code = getattr(sent, "code", None)
+    if received is None and code in (1002, 1007):
+        return _WebsocketError(
+            f"websocket: the server broke the WebSocket protocol (closed with code {code}) "
+            f"before a frame matched; {_frames_of(kept)}"
         )
     return _WebsocketError(
         f"websocket: the peer closed the connection (code {_close_code(conn)}) before a "

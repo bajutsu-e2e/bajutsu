@@ -406,6 +406,14 @@ def test_a_malformed_address_fails_by_kind() -> None:
         _run(_step("ws://"))
 
 
+@pytest.mark.parametrize(
+    "url", ["ws://127.0.0.1:99999", "ws://127.0.0.1:abc", "ws://[::1", f"ws://{'a' * 70}.é.invalid"]
+)
+def test_an_address_the_client_cannot_parse_fails_as_the_step(url: str) -> None:
+    with pytest.raises(base.SelectorError, match="not valid for a handshake"):
+        _run(_step(url))
+
+
 def test_the_evidence_cut_leaves_a_masked_prefix_alone() -> None:
     entries = [
         {"direction": "received", "kind": "text", "payload": "a" * (EVIDENCE_CAP + 10)},
@@ -681,6 +689,40 @@ def test_a_frame_without_the_path_or_not_json_does_not_match() -> None:
     with _serve(handler) as url:
         _run(_step(url, saveMessages="all"), bindings)
     assert len(json.loads(bindings["vars.all"])) == 4
+
+
+def test_a_frame_nested_too_deeply_to_decode_is_only_a_frame_that_does_not_match() -> None:
+    def handler(conn: Any) -> None:
+        conn.send("[" * 200_000)
+        conn.send(json.dumps({"type": "ready"}))
+
+    with _serve(handler) as url:
+        _run(_step(url))
+
+
+@pytest.mark.parametrize("entry", [{"text": "a\ud800"}, {"json": {"a": "\ud800"}}])
+def test_a_frame_that_cannot_be_encoded_fails_even_when_a_reply_would_match(
+    entry: dict[str, Any],
+) -> None:
+    with (
+        _serve(lambda c: c.send(json.dumps({"type": "ready"}))) as url,
+        pytest.raises(base.SelectorError, match="send entry 2 holds text that is not valid"),
+    ):
+        _run(_step(url, send=[{"text": "ok"}, entry]))
+
+
+def test_a_text_frame_that_is_not_utf8_is_not_reported_as_a_peer_close() -> None:
+    from websockets.frames import Frame, Opcode
+
+    def handler(conn: Any) -> None:
+        conn.socket.sendall(Frame(Opcode.TEXT, b"\xff\xfe").serialize(mask=False))
+        threading.Event().wait(3)
+
+    with (
+        _serve(handler) as url,
+        pytest.raises(base.SelectorError, match=r"broke the WebSocket protocol .*code 1007"),
+    ):
+        _run(_step(url))
 
 
 def test_a_deadline_with_only_binary_frames_names_none() -> None:
