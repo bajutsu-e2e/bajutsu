@@ -195,3 +195,21 @@ def test_a_condition_never_judges_a_cut_body() -> None:
 def test_the_opener_refuses_another_scheme_on_the_first_request(url: str) -> None:
     with pytest.raises(ValueError, match="not an http or https URL"):
         http_open.open_url(urllib.request.Request(url), timeout=1.0)
+
+
+def test_a_url_that_cannot_be_sent_still_records_the_multipart_parts() -> None:
+    box = http_handler._SentBox()
+    http_handler._BOX.box = box
+    try:
+        request = HttpRequest.model_validate(
+            {
+                "url": "http://" + "a" * 70 + ".é/",
+                "method": "POST",
+                "multipart": [{"name": "f", "value": "hello"}],
+            }
+        )
+        with pytest.raises(http_handler._HttpError):
+            http_handler._prepare(request)
+    finally:
+        del http_handler._BOX.box
+    assert box.sent is not None

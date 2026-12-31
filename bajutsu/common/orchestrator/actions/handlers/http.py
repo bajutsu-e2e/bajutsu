@@ -294,6 +294,10 @@ def _prepare(request: HttpRequest) -> Request:
         )
     try:
         data, headers, sent = _body(request)
+        # Stored before the URL is built, so a URL that cannot be sent still records the parts.
+        box = getattr(_BOX, "box", None)
+        if box is not None:
+            box.sent = sent
         req = Request(  # noqa: S310 (scheme restricted to http/https above)
             http_open.to_uri(request.url),
             data=data,
@@ -302,9 +306,6 @@ def _prepare(request: HttpRequest) -> Request:
         )
     except http_open.INVALID_REQUEST as e:
         raise _invalid_request(e) from None
-    box = getattr(_BOX, "box", None)
-    if box is not None:
-        box.sent = sent
     return req
 
 
