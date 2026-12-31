@@ -305,6 +305,12 @@ class _StepRunner:
             # A member that cannot start fails its own `foreground` step, with the cause, rather
             # than aborting the run and every verdict already earned in it.
             raise _TargetUnavailable(f"target {target!r} could not start: {exc}") from exc
+        # A sink that starts mid-run missed the values derived before it: hand it those, and keep
+        # it told of later ones, as every sink present at the start is (BE-0472).
+        derived = self.state.derived
+        if derived.values:
+            runtime.sink.add_secret_values(derived.values)
+        derived.listeners.append(runtime.sink.add_secret_values)
         roster.runtimes[target] = runtime
         runner = _StepRunner(self.state, _config_for(self.cfg, runtime), target)
         runner.by_target = self.by_target
