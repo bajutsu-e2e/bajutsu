@@ -20,8 +20,10 @@ from typer.testing import CliRunner
 from bajutsu.cli import app
 from bajutsu.common.config import load_config, resolve
 from bajutsu.common.config.schema import DeviceProvider
+from bajutsu.common.devices.errors import DeviceError
 from bajutsu.common.devices.facts import DeviceFacts
 from bajutsu.common.orchestrator import RunResult
+from bajutsu.common.report.manifest import scenario_result_dict
 from bajutsu.common.scenario import Scenario
 from bajutsu.run.device_matrix import (
     TargetLanes,
@@ -891,3 +893,37 @@ def test_a_cell_the_device_pool_no_longer_forms_is_not_found(
     assert manifest["ok"] is False
     assert manifest["notFound"] == [{"scenario": "login", "coordinates": "retired phone / iOS 12"}]
     assert [s["ok"] for s in manifest["scenarios"]] == [True]
+
+
+def test_an_abort_between_cells_fails_the_cells_that_never_ran(
+    tmp_path: Path, harness: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def run_all(eff: Any, scenarios: list[Scenario], _lease: object, **kw: Any) -> list[RunResult]:
+        if kw["evidence_prefix"] != "run-01":
+            raise DeviceError("the device is gone")
+        entry = kw["run_dir"] / "00-s" / "result.json"
+        entry.parent.mkdir(parents=True)
+        done = RunResult(scenario="login", ok=True, steps=[], sid="00-s")
+        entry.write_text(json.dumps(scenario_result_dict(done)), encoding="utf-8")
+        return [done]
+
+    monkeypatch.setattr("bajutsu.run.cli.run_all", run_all)
+    result = invoke(
+        runner,
+        app,
+        _args(
+            tmp_path,
+            f"{{ios: {{model: ['{SE}', '{IPAD}'], os: '>=17 <19'}}}}",
+            "- name: login\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        ),
+    )
+    assert result.exit_code == 2, result.output
+    manifest = _manifest(tmp_path)
+    assert manifest["ok"] is False
+    assert manifest["aborted"] == "DeviceError: the device is gone"
+    by_cell = {s["coordinates"]: s for s in manifest["scenarios"]}
+    finished = [s for s in by_cell.values() if s["ok"]]
+    assert [s["evidence_prefix"] for s in finished] == ["run-01"]
+    # Two cells never ran, and the fourth has no device at all.
+    assert len(by_cell) == 4 and len(finished) == 1
+    assert sum("no device fits" in (s["failure"] or "") for s in by_cell.values()) == 1

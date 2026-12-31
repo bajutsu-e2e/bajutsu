@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import logging
 import os
 import select
 import sys
@@ -137,6 +138,7 @@ from bajutsu.common.runner.web_context_tokens import context_hook_names
 from bajutsu.common.scenario import (
     ComponentResolver,
     RawScenario,
+    RedactPattern,
     Scenario,
     Step,
     SystemAlertInterrupt,
@@ -164,6 +166,7 @@ from bajutsu.common.scenario.system_alerts import (
     covered_languages,
     system_alert_shapes,
 )
+from bajutsu.run import abort
 from bajutsu.run.device_matrix import (
     Cell,
     DeviceMatrix,
@@ -196,6 +199,8 @@ from bajutsu.run.rerun import (
     select as select_rerun,
 )
 from bajutsu.run.step_gate import PromptStepGate
+
+_logger = logging.getLogger(__name__)
 
 
 def _parse_browsers(browsers: str) -> list[str]:
@@ -474,6 +479,13 @@ def _prepare_rerun(
     except RerunError as e:
         typer.echo(f"--rerun-failed: {e}")
         raise typer.Exit(2) from None
+    if not earlier.cells and earlier.aborted:
+        # Exit 0 would read as that run having passed.
+        typer.echo(
+            f"--rerun-failed: run {earlier.run_id} aborted after every scenario passed, so no "
+            "scenario marks what failed; run the suite again"
+        )
+        raise typer.Exit(2)
     if not earlier.cells:
         typer.echo(
             f"run {earlier.run_id}: every scenario passed and none was not applicable; "
@@ -3066,6 +3078,17 @@ def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str
             endpoints=plan.eff.notify,
             bindings=plan.secret_bindings,
         )
+    abort.write_run_start(
+        plan.runs_dir / plan.run_id,
+        run_id=plan.run_id,
+        scenarios=plan.scenarios,
+        target=plan.target_name,
+        source_name=plan.source_name,
+        label=plan.label,
+        config_source=plan.config_source,
+        secret_values=plan.secret_values,
+        patterns=_union_patterns(plan),
+    )
     # Run every target's `beforeRun` entries, in declared order, before the pool leases: a script
     # that brings a server up has to have exited before the web driver navigates to it, and the pool
     # leases lazily, so the bring-up needs to precede the run rather than the pool (BE-0491).
@@ -3111,13 +3134,137 @@ def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str
         if len(plan.engines) > 1:
             return (*_dispatch_matrix(plan, progress_fn), [])
         return (*_dispatch_single(plan, progress_fn), [])
-    except device_errors.DeviceError as e:
+    except BaseException as e:
         # A device error can quote the launch arguments or environment it was sent.
         effs = {name: setup.eff for name, setup in plan.targets.items()}
-        typer.echo(_outbound_text(effs, plan.secret_values)(str(e)))
-        raise typer.Exit(2) from None
+        mask = _outbound_text(effs, plan.secret_values)
+        device_fault = isinstance(e, device_errors.DeviceError)
+        if device_fault:
+            typer.echo(mask(str(e)))
+        manifest = _report_abort(plan, abort.abort_reason(e, mask))
+        if manifest is not None:
+            typer.echo(f"FAIL  {manifest}")
+        if device_fault:
+            raise typer.Exit(2) from None
+        raise
     finally:
         _finish_hooks(plan)
+
+
+def _union_patterns(plan: _RunPlan) -> list[RedactPattern]:
+    """Every declared target's `redact.patterns`, as the run's report applies them."""
+    from bajutsu.common.runner.pipeline import union_redact_patterns
+
+    effs = {plan.target_name: plan.eff, **{n: s.eff for n, s in plan.targets.items()}}
+    return union_redact_patterns(effs.values())
+
+
+def _report_abort(plan: _RunPlan, reason: str) -> Path | None:
+    """Write the failing report of a run that stopped before writing its own.
+
+    Returns the `manifest.json` path, or None when none was written here: the run had already
+    reported, or the report could not be written. Nothing raised here replaces the abort itself.
+    """
+    manifest = plan.runs_dir / plan.run_id / "manifest.json"
+    if manifest.exists():
+        return None
+    try:
+        # Before the report, so it shows the `afterRun` block, as a finished run's does (BE-0491).
+        _finish_hooks(plan)
+    except Exception as e:  # noqa: BLE001  # the report matters more than a second teardown fault
+        _logger.warning("afterRun raised while the run was aborting (%s)", type(e).__name__)
+    try:
+        slots, not_applicable = _abort_slots(plan)
+        results = abort.recover_results(manifest.parent, slots, reason)
+        report_run_matrix(
+            plan.eff,
+            plan.scenarios,
+            results,
+            [slot.index for slot in slots],
+            plan.runs_dir,
+            plan.run_id,
+            target_effs={name: setup.eff for name, setup in plan.targets.items()},
+            not_applicable=not_applicable,
+            source_name=plan.source_name,
+            description=plan.description,
+            plan_sources=plan.plan_sources,
+            secret_values=plan.secret_values,
+            pattern_counter=plan.pattern_counter,
+            config_source=plan.config_source,
+            identity=plan.identity,
+            command_executions=plan.command_gate.records,
+            unbound_secrets=plan.unbound_secrets,
+            label=plan.label or None,
+            worker_failures=plan.worker_failures,
+            hooks=plan.hooks,
+            conditions=plan.conditions,
+            cancelled=plan.cancelled,
+            rerun=plan.rerun,
+            aborted=reason,
+        )
+    except Exception as e:  # noqa: BLE001  # the abort being reported must stay the error raised
+        _logger.warning("could not write the aborted run's report (%s)", type(e).__name__)
+    return manifest if manifest.exists() else None
+
+
+def _abort_slots(plan: _RunPlan) -> tuple[list[abort.Slot], list[dict[str, str]]]:
+    """Every result this run was to produce, in its report's order, and the not-applicable records.
+
+    Each slot names where its scenario's `result.json` lands: the same directory and position the
+    dispatch path for this plan's shape gives it.
+    """
+    failures = plan.worker_failures
+    if plan.matrix is None:
+        if len(plan.engines) <= 1:
+            return [
+                abort.Slot(i, s, position=i, failure=failures.get(i))
+                for i, s in enumerate(plan.scenarios)
+            ], []
+        slots: list[abort.Slot] = []
+        for engine in plan.engines:
+            chosen = (
+                range(len(plan.scenarios))
+                if plan.engine_scenarios is None
+                else plan.engine_scenarios[engine]
+            )
+            slots.extend(
+                abort.Slot(
+                    i,
+                    plan.scenarios[i],
+                    prefix=engine,
+                    position=n,
+                    engine=engine,
+                    failure=failures.get(i),
+                )
+                for n, i in enumerate(chosen)
+            )
+        return slots, []
+    ran: dict[int, tuple[str, int]] = {}  # keyed by id() of the record
+    for number, cell in enumerate(plan.matrix.cells, start=1):
+        for position, record in enumerate(cell.runs):
+            ran[id(record)] = (f"run-{number:02d}", position)
+    slots = [
+        abort.Slot(i, s, failure=failures[i]) for i, s in enumerate(plan.scenarios) if i in failures
+    ]
+    not_applicable: list[dict[str, str]] = []
+    for record in plan.matrix.records:
+        s, combo = plan.scenarios[record.scenario], record.combination
+        if combo.outcome == "not-applicable":
+            not_applicable.append(not_applicable_record(s, plan.target_name, combo))
+            continue
+        where = ran.get(id(record))
+        slots.append(
+            abort.Slot(
+                record.scenario,
+                s,
+                prefix=where[0] if where else "",
+                position=where[1] if where else None,
+                coordinates=combo.label,
+                run_coordinates=combo.coordinates,
+                failure=None if where else f"no device fits this run: {combo.reason}",
+            )
+        )
+    return slots, not_applicable
 
 
 @dataclass(frozen=True)

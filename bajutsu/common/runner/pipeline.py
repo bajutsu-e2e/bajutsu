@@ -246,7 +246,7 @@ def _launch_unconfirmed(readiness: ReadinessResult | None) -> bool:
     return readiness is None or not readiness.ready or readiness.signal == "count"
 
 
-def _evidence_sid(i: int, s: Scenario) -> str:
+def evidence_sid(i: int, s: Scenario) -> str:
     """The `NN-slug` evidence-dir id for scenario `s` at run-order index `i` (BE-0417).
 
     The slug is `s`'s own source file's stem, sanitized for safe use in an unescaped HTML
@@ -821,7 +821,7 @@ class _ScenarioRunner:
             i: The scenario's zero-based index, used for its ordered `NN-slug` evidence dir.
             s: The scenario to run.
         """
-        sid = _evidence_sid(i, s)
+        sid = evidence_sid(i, s)
         # What this scenario's `eval` steps derive from a secret (BE-0472). Created here, once per
         # scenario rather than per attempt, so a crash retry and every writer after a raise still
         # mask what an earlier attempt derived; never stored on the shared runner.
@@ -1213,7 +1213,7 @@ class _ScenarioRunner:
     def _write_result(self, s: Scenario, sid: str, result: RunResult) -> None:
         """Persist the finished scenario's verdict to `<sid>/result.json` before the next one starts.
 
-        `manifest.json` is written only after the whole run, so this is what survives a run killed
+        `manifest.json` is written only once the run ends, so this is what survives a run killed
         midway. Each worker writes its own `<sid>`, so parallel workers never share a file.
         """
         if self.run_dir is None:
@@ -3503,6 +3503,7 @@ def report_run_matrix(
     cancelled: CancelSource = not_cancelled,
     pattern_counter: PatternCounter | None = None,
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> Path:
     """Write ONE report for the runs `runsOn` conditions formed across *scenarios* (BE-0452).
 
@@ -3510,6 +3511,7 @@ def report_run_matrix(
     with its coordinates; this only assembles the report. *plan_order* names the scenario each result
     ran, since a scenario contributes one result per run. *not_applicable* records the runs no
     available device fell in an open range for, which the manifest lists apart from the results.
+    *aborted* is the reason a run stopped early; an aborted run of any shape is reported here.
 
     Returns:
         The path to the written `manifest.json`.
@@ -3556,6 +3558,7 @@ def report_run_matrix(
         patterns=union_redact_patterns([eff, *(target_effs or {}).values()]),
         pattern_counter=pattern_counter,
         rerun=rerun,
+        aborted=aborted,
     )
 
 
@@ -3591,7 +3594,7 @@ def _cancelled_pass(
             steps=[],
             backend="",
             engine=engine,
-            sid=_evidence_sid(position, scenarios[i]),
+            sid=evidence_sid(position, scenarios[i]),
             failure=(worker_failures or {}).get(i, CANCELLED_FAILURE),
         )
         for position, i in enumerate(chosen)
@@ -3656,6 +3659,7 @@ def _assemble_report(
     pattern_counter: PatternCounter | None = None,
     request_headers: list[dict[str, object]] | None = None,
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> Path:
     """Write the run's report artifacts under `run_dir` from its (possibly engine-tagged) results.
 
@@ -3743,4 +3747,5 @@ def _assemble_report(
         not_applicable=not_applicable,
         request_headers=request_headers,
         rerun=rerun,
+        aborted=aborted,
     )

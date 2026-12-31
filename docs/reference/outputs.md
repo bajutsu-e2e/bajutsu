@@ -8,7 +8,8 @@ A run of `ok.yaml` (two scenarios) on the `fake` backend, with `--runs-dir runs`
 
 ```text
 runs/20261208-124150/
-  manifest.json          the run's single source of truth
+  run.json               the plan, written as the run starts
+  manifest.json          the run's single source of truth, written when the run ends
   report.html            self-contained report
   junit.xml
   ctrf.json
@@ -24,7 +25,8 @@ runs/20261208-124150/
 | Path | Meaning |
 |---|---|
 | `<runId>` | UTC start time as `YYYYmmdd-HHMMSS`. `bajutsu audit` prefixes it with `audit-`. See [`new_run_id`](../../bajutsu/common/run_meta/id.py). |
-| `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a URL path become `_`. A scenario with no source file uses a slug of its name instead: lowercase `ASCII` letters and digits with `-` between runs. The stem or slug is capped at 60 characters. See [`scenario_slug`](../../bajutsu/common/orchestrator/types/_functions.py), [`_evidence_sid`](../../bajutsu/common/runner/pipeline.py). |
+| `run.json` | `runId`, `target`, `sourceName`, `label`, the planned `scenarios` names, and `provenance` (tool, Git, and config source). It holds no verdict. See [`abort.py`](../../bajutsu/run/abort.py). |
+| `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a URL path become `_`. A scenario with no source file uses a slug of its name instead: lowercase `ASCII` letters and digits with `-` between runs. The stem or slug is capped at 60 characters. See [`scenario_slug`](../../bajutsu/common/orchestrator/types/_functions.py), [`evidence_sid`](../../bajutsu/common/runner/pipeline.py). |
 | `<sid>/step<N>/` | Evidence of an unnamed step `N`, counted from 0. |
 | `<sid>/<NNN>-<name>/` | Evidence of a step with a `name`: `NNN` is the same count, zero-padded to three digits. A name over 100 UTF-8 bytes is cut and ends with a short hash. See [`step_dir_name`](../../bajutsu/common/orchestrator/types/_functions.py). |
 | `<sid>/expect/` | The screen when `expect` does not pass, with one `<target>/` folder per target in a multi-target scenario. See [what a run always captures](../guides/evidence.md#what-a-run-always-captures). |
@@ -99,7 +101,8 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 |---|---|
 | `schemaVersion` | Render-model version |
 | `runId` | The run directory name |
-| `ok` | `true` when every scenario passed. A run whose every run was not applicable is `false`. |
+| `ok` | `true` when every scenario passed. A run whose every run was not applicable, and an aborted run, are `false`. |
+| `aborted` | Only on an [aborted run](#aborted-runs): why it stopped |
 | `backend` | The actuators that drove the run, joined by `, ` |
 | `sourceName` | The label the report's YAML toggle shows |
 | `target` | The target the run ran |
@@ -232,6 +235,10 @@ One function, [`run_ok`](../../bajutsu/common/report/manifest.py), computes the 
 | `serve` run history | The run row keeps `rerun_of`. The stats and flakiness panels skip a rerun. |
 
 The history views of the command line skip a rerun by default. `stats`, `flakiness`, and `audit --history` take `--include-reruns` to count it ([`bajutsu stats`](generated/cli.md#bajutsu-stats)).
+
+## Aborted runs
+
+`manifest.json` exists once a run has ended. A device error or an unexpected exception can abort a run. `run` then writes a manifest and reports that do not pass ([`run/cli.py`](../../bajutsu/run/cli.py)). `ok` is `false`, and `aborted` holds the reason. A finished scenario keeps the verdict in its `result.json`, and every other scenario does not pass. JUnit and CTRF add a `run aborted` case. `SIGKILL` and an out-of-memory stop leave no time to write these. The directory keeps `run.json` and each finished `result.json`.
 
 ## report.html and regeneration
 
