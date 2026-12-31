@@ -1041,6 +1041,23 @@ class _ScenarioRunner:
         result.failure = f"{result.failure}; {after.reason}" if result.failure else after.reason
         result.ok = False
 
+    def _finish_hooks(
+        self,
+        s: Scenario,
+        sid: str,
+        result: RunResult,
+        before: HookPhaseResult | None,
+        scratch_dir: Path | None,
+        derived: DerivedSecrets,
+    ) -> None:
+        """`_after_scenario` for a scenario with a verdict, which a teardown fault must not discard."""
+        try:
+            self._after_scenario(s, sid, result, before, scratch_dir)
+        except Exception as teardown:  # noqa: BLE001  # it joins the verdict instead
+            reason = f"afterScenario raised: {self._masked_fault(teardown, derived)}"
+            result.failure = f"{result.failure}; {reason}" if result.failure else reason
+            result.ok = False
+
     def _run_one_recorded(
         self, i: int, s: Scenario, sid: str, derived: DerivedSecrets
     ) -> RunResult:
@@ -1099,6 +1116,15 @@ class _ScenarioRunner:
         if before is not None:
             assert self.hooks is not None  # `_before_scenario` returns None without a session
             self.hooks.records += before.records
+        outputs = (before.outputs if before is not None else None) or (
+            self.hooks.outputs if self.hooks is not None else None
+        )
+        if outputs is not None:
+            # A `mask: true` hook value is a secret of this scenario's evidence too: registering it
+            # here masks it in every artifact the scenario writes from now on, and in the finished
+            # result, not only in the hook's own log (BE-0472's seam). Ahead of the early returns,
+            # whose teardown fault can quote it.
+            derived.register(outputs.secret_values())
         if before is not None and not before.ok:
             result = RunResult(
                 scenario=s.name,
@@ -1108,12 +1134,9 @@ class _ScenarioRunner:
                 sid=sid,
                 failure=before.reason,
             )
-            self._after_scenario(s, sid, result, before, scratch_dir)
+            self._finish_hooks(s, sid, result, before, scratch_dir, derived)
             self._write_result(s, sid, result)
             return result
-        outputs = (before.outputs if before is not None else None) or (
-            self.hooks.outputs if self.hooks is not None else None
-        )
         scratch = self._scratch_view(scratch_dir)
         if (
             outputs is not None
@@ -1129,16 +1152,12 @@ class _ScenarioRunner:
                 sid=sid,
                 failure=why,
             )
-            self._after_scenario(s, sid, result, before, scratch_dir)
+            self._finish_hooks(s, sid, result, before, scratch_dir, derived)
             self._write_result(s, sid, result)
             return result
         if outputs is not None:
-            # A `mask: true` hook value is a secret of this scenario's evidence too: registering it
-            # here masks it in every artifact the scenario writes from now on, and in the finished
-            # result, not only in the hook's own log (BE-0472's seam).
-            derived.register(outputs.secret_values())
-            # So is a header value that reads a hook's output, whether or not the entry set `mask`
-            # (BE-0565): the page's own view never shows it, and no artifact should either.
+            # A header value that reads a hook's output is a secret too, whether or not the entry set
+            # `mask` (BE-0565): the page's own view never shows it, and no artifact should either.
             derived.register(
                 hook_header_values(
                     [t.eff for t in self.targets.values()] if self.targets else [self.eff],
@@ -1152,22 +1171,29 @@ class _ScenarioRunner:
             # A `DeviceError` is re-raised on purpose deeper in, and a crash can escape too. The two
             # scenario lists are a pair, so a `beforeScenario` that already seeded must be undone
             # even when the scenario never reached a verdict of its own (BE-0491).
-            self._after_scenario(
-                s,
-                sid,
-                RunResult(
-                    scenario=s.name,
-                    ok=False,
-                    steps=[],
-                    backend=self.actuator or "",
-                    sid=sid,
-                    failure=f"the scenario raised before it produced a verdict: {exc}",
-                ),
-                before,
-                scratch_dir,
-            )
+            try:
+                self._after_scenario(
+                    s,
+                    sid,
+                    RunResult(
+                        scenario=s.name,
+                        ok=False,
+                        steps=[],
+                        backend=self.actuator or "",
+                        sid=sid,
+                        failure=f"the scenario raised before it produced a verdict: {exc}",
+                    ),
+                    before,
+                    scratch_dir,
+                )
+            except Exception as teardown:  # noqa: BLE001  # it must not replace `exc`
+                _logger.warning(
+                    "scenario %s: afterScenario also raised: %s",
+                    s.name,
+                    self.redactor.mask_printed(self._masked_fault(teardown, derived)),
+                )
             raise
-        self._after_scenario(s, sid, result, before, scratch_dir)
+        self._finish_hooks(s, sid, result, before, scratch_dir, derived)
         # Every consumer from here on — result.json, the manifest and reports, CI annotations, a
         # webhook — reads these fields, so masking them once here covers each (BE-0472).
         mask_derived_text(result, Redactor(None).with_values(derived.values))
