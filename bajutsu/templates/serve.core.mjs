@@ -140,9 +140,10 @@ function appendLine(el,line){
   if(!pane){
     pane={follow:true,node:null,lines:[]};logPanes.set(el,pane);
     // The pane follows the newest line until the reader scrolls up, and again once back at the bottom.
-    el.addEventListener('scroll',()=>{pane.follow=el.scrollHeight-el.scrollTop-el.clientHeight<8});
+    // A scroll event can arrive after the pane is hidden, and a box with no layout reads as at the bottom.
+    el.addEventListener('scroll',()=>{if(el.clientHeight)pane.follow=el.scrollHeight-el.scrollTop-el.clientHeight<8});
   }
-  if(pane.node&&pane.node.parentNode===el){pane.lines.push(line);return}
+  if(pane.node&&pane.node.parentNode===el){pane.lines.push(line);return;}
   const first=!el.hasChildNodes();
   if(first)pane.follow=true;  // an empty pane is a new log
   const node=el.appendChild(document.createTextNode(''));

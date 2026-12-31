@@ -116,6 +116,22 @@ def test_a_pane_hidden_while_following_still_follows_when_shown(page: Page) -> N
     assert got is True
 
 
+def test_hiding_a_pane_with_a_scroll_event_pending_does_not_resume_following(page: Page) -> None:
+    got = _run(
+        page,
+        """await add(0, 100);
+        el.scrollTop = 40;
+        await frames();
+        el.scrollTop = 30;
+        el.style.display = 'none';
+        await frames();
+        el.style.display = 'block';
+        await add(100, 200);
+        return atBottom(); }""",
+    )
+    assert got is False
+
+
 def test_a_cleared_pane_follows_again(page: Page) -> None:
     got = _run(
         page,
@@ -127,6 +143,28 @@ def test_a_cleared_pane_follows_again(page: Page) -> None:
         return atBottom(); }""",
     )
     assert got is True
+
+
+def test_a_crawl_whose_stream_died_reads_the_map_when_the_tab_returns(page: Page) -> None:
+    page.route("**/api/crawl", lambda r: r.fulfill(json={"jobId": "gone", "runId": "r1"}))
+    page.route("**/api/jobs/gone/events", lambda r: r.fulfill(status=404))
+    reads: list[str] = []
+    page.on("request", lambda r: reads.append(r.url) if "/r1/screenmap" in r.url else None)
+    page.evaluate(
+        """async () => {
+            const crawl = await import('/serve.crawl.mjs');
+            crawl.openPastCrawl({id: 'r1', frontier: 1}, {cont: true});
+        }"""
+    )
+    page.wait_for_function(
+        "document.querySelector('#crawl-status').textContent.includes('not reachable') ||"
+        " !document.querySelector('#crawl-go').classList.contains('running')"
+    )
+    page.wait_for_load_state("networkidle")
+    before = len(reads)
+    with page.expect_request("**/r1/screenmap.json", timeout=5000):
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    assert len(reads) == before + 1
 
 
 def test_a_hidden_tab_reads_nothing_and_refreshes_when_shown(page: Page) -> None:

@@ -605,7 +605,8 @@ function initCrawl(){
   });
   initGraphInteraction();
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden&&crawlPoll&&crawlPollFile&&crawlRunId)loadGraph(crawlRunId);
+    // Not gated on a live job: a stream that died while hidden left the map behind.
+    if(!document.hidden&&crawlPollFile&&crawlRunId)loadGraph(crawlRunId);
   });
   // A screen row in the plan tree opens that screen's lightbox, same as a graph node.
   $('#crawl-plan').addEventListener('click',e=>{
