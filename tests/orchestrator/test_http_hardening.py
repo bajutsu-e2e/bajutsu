@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import urllib.request
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -10,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
+from bajutsu.common.orchestrator.actions.handlers.http_open import open_url
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import NetworkExchange
 from bajutsu.common.orchestrator.actions.handlers import http as http_handler
@@ -188,3 +190,9 @@ def test_a_condition_never_judges_a_cut_body() -> None:
         server.bodies["/big"] = b"a" * (_CAP + 1)
         reason = _reason(url=server.url + "/big", timeout=0.1, until={"bodyMatches": "a"})
     assert "exceeded the 1048576-byte cap" in reason
+
+
+@pytest.mark.parametrize("url", ["ftp://example.invalid/x", "file:///etc/hostname"])
+def test_the_opener_refuses_another_scheme_on_the_first_request(url: str) -> None:
+    with pytest.raises(ValueError, match="not an http or https URL"):
+        open_url(urllib.request.Request(url), timeout=1.0)
