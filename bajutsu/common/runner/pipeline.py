@@ -777,6 +777,10 @@ class _ScenarioRunner:
             return None
         return RunArtifactWriter(self.run_dir, self.redactor.with_values(derived))
 
+    def _masked_fault(self, fault: Exception | None, derived: DerivedSecrets) -> str:
+        """An infrastructure fault's text, masked: it can quote what the backend was sent."""
+        return self.redactor.with_values(derived.values).redact_text(str(fault))
+
     def _now(self) -> float:
         """Monotonic seconds from the injected clock, or the real clock when none is wired.
 
@@ -1512,7 +1516,7 @@ class _ScenarioRunner:
                                 "scenario %s: forced-erase prep timed out (%s); "
                                 "failing the scenario and latching the run",
                                 s.name,
-                                exc,
+                                self.redactor.mask_printed(self._masked_fault(exc, derived)),
                             )
                             # Leaves the retry loop, so the `finally` below still bills this
                             # scenario's own recovery time and the failure block still reports it.
@@ -1523,7 +1527,7 @@ class _ScenarioRunner:
                             "scenario %s: forced-erase prep failed (%s); "
                             "degrading to a bare respawn",
                             s.name,
-                            exc,
+                            self.redactor.mask_printed(self._masked_fault(exc, derived)),
                         )
                         lz, others = self._lease_set(s, s, hook_outputs, scratch)
                     if self.trace_driver:
@@ -1637,7 +1641,7 @@ class _ScenarioRunner:
                         attempt,
                         budget.total_attempts,
                         ", respawning and retrying" if will_retry else "",
-                        crash,
+                        self.redactor.mask_printed(self._masked_fault(crash, derived)),
                     )
                     if self.progress is not None and will_retry:
                         self.progress(
@@ -1656,6 +1660,7 @@ class _ScenarioRunner:
         # Recovery is over and the scenario never passed: the crash is not a one-off, so surface it as
         # an honest failure — distinguishing "ran out of attempts" from either budget running out, and
         # a host that stopped answering from a backend that crashed.
+        crash_text = self._masked_fault(last_crash, derived)
         if self.progress is not None:
             reason = (
                 "device preparation timed out"
@@ -1679,7 +1684,8 @@ class _ScenarioRunner:
             failure = (
                 "the device preparation for a backend-crash retry timed out, so this scenario was "
                 f"failed rather than retried onto a wedged host ({attempt} attempt(s) into this "
-                f"scenario; recovering from: {last_crash}): {device_timeout}"
+                f"scenario; recovering from: {crash_text}): "
+                f"{self._masked_fault(device_timeout, derived)}"
             )
         elif cancelled_recovery:
             # Led by the exact `CANCELLED_FAILURE` spelling, so a consumer that groups cancelled
@@ -1687,7 +1693,7 @@ class _ScenarioRunner:
             # from, which is evidence no other exit path can supply.
             failure = (
                 f"{CANCELLED_FAILURE}: the backend crashed mid-run and the run was cancelled before "
-                f"it could recover ({attempt} attempt(s) into this scenario): {last_crash}"
+                f"it could recover ({attempt} attempt(s) into this scenario): {crash_text}"
             )
         elif run_budget_spent:
             # This scenario failed *because* the run-level budget was the binding constraint — the
@@ -1702,18 +1708,18 @@ class _ScenarioRunner:
             failure = (
                 "backend crashed mid-run and the run-level crash-recovery budget of "
                 f"{self.run_crash_budget.budget:g}s is exhausted ({attempt} attempt(s) into this "
-                f"scenario; the budget is shared across every scenario in this run): {last_crash}"
+                f"scenario; the budget is shared across every scenario in this run): {crash_text}"
             )
         elif budget_spent:
             failure = (
                 f"backend crashed mid-run and did not recover within the "
                 f"{self.crash_recovery_budget:g}s crash-recovery budget "
-                f"(spent respawning across {attempt} attempt(s)): {last_crash}"
+                f"(spent respawning across {attempt} attempt(s)): {crash_text}"
             )
         else:
             failure = (
                 f"backend crashed mid-run and did not recover across "
-                f"{budget.total_attempts} attempts: {last_crash}"
+                f"{budget.total_attempts} attempts: {crash_text}"
             )
         # Every branch above (the `if`/`elif` chain and this trailing `else`) is reached only after a
         # crash: every path that leaves the loop without returning (a `break`, or running out of
