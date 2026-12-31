@@ -80,8 +80,10 @@ Form: `websocket: { url, until, timeout, send?, headers?, saveMessages?, saveMat
   frame.
 - The step fails on a handshake error, a close code, or the deadline. It also fails on a frame over
   1 MiB or more than 1000 unmatched frames. Every outcome writes `websocket-<n>.json` as evidence.
-- A `send` text that is not valid Unicode (a lone surrogate) fails the step before it connects. A
-  frame that breaks the protocol, such as text that is not UTF-8, fails it too.
+- A `send` text that is not valid Unicode (a lone surrogate) fails the step before it connects.
+- A server that closes before every `send` frame went out fails the step, even after a match.
+- A frame from the server that breaks the protocol also fails the step, which names the close code.
+  Text that is not UTF-8 is one example.
 - A frame nested too deeply to read as JSON never satisfies `until.json`.
 - It needs the `websocket` extra: `pip install 'bajutsu[websocket]'`.
 

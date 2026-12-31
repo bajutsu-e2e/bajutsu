@@ -317,13 +317,29 @@ def test_a_frame_received_before_the_close_still_matches() -> None:
         _run(_step(url))
 
 
-def test_a_send_into_a_closed_connection_tests_the_frames_already_received() -> None:
-    def handler(conn: Any) -> None:
-        conn.send(json.dumps({"type": "ready"}))
-        conn.close()
+def test_a_match_after_the_peer_closed_mid_send_fails() -> None:
+    from websockets import exceptions
 
-    with _serve(handler) as url:
-        _run(_step(url, send=[{"text": "x" * 10} for _ in range(200)]))
+    from bajutsu.common.orchestrator.actions.handlers.websocket import (
+        _Exchange,
+        _Matcher,
+        _receive,
+    )
+
+    class _Closed:
+        protocol = None
+
+        def send(self, payload: Any) -> None:
+            if payload == "b":
+                raise exceptions.ConnectionClosedOK(None, None)
+
+        def recv(self, timeout: float) -> str:
+            return "ready"  # sent by the peer before it closed
+
+    matcher = _Matcher()
+    matcher.contains = "ready"
+    with pytest.raises(base.SelectorError, match="before every frame was sent"):
+        _receive(_Closed(), matcher, ["a", "b"], _Exchange(), lambda: 5.0, lambda: False, 5.0)
 
 
 def test_the_thousand_and_first_unmatched_frame_fails() -> None:
@@ -723,6 +739,26 @@ def test_a_text_frame_that_is_not_utf8_is_not_reported_as_a_peer_close() -> None
         pytest.raises(base.SelectorError, match=r"broke the WebSocket protocol .*code 1007"),
     ):
         _run(_step(url))
+
+
+@pytest.mark.parametrize(
+    ("rcvd_then_sent", "expected"),
+    [(False, "broke the WebSocket protocol"), (True, "the peer closed the connection")],
+)
+def test_a_1007_close_is_attributed_to_the_side_that_started_it(
+    rcvd_then_sent: bool, expected: str
+) -> None:
+    from websockets import exceptions
+    from websockets.frames import Close
+
+    from bajutsu.common.orchestrator.actions.handlers.websocket import _closed_failure
+
+    class _Conn:
+        protocol = None
+
+    # Both close frames are present in each case: only the order tells who was at fault.
+    error = exceptions.ConnectionClosedError(Close(1007, ""), Close(1007, ""), rcvd_then_sent)
+    assert expected in str(_closed_failure(_Conn(), error, []))
 
 
 def test_a_deadline_with_only_binary_frames_names_none() -> None:
