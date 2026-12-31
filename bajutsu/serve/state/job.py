@@ -26,7 +26,7 @@ JobKind = Literal["run", "run-set", "record", "crawl", "triage"]
 JOB_KINDS: frozenset[JobKind] = frozenset(get_args(JobKind))
 
 
-def _cmd_kind(cmd: list[str]) -> JobKind | None:
+def cmd_kind(cmd: list[str]) -> JobKind | None:
     """The `bajutsu` subcommand *cmd* spawns, when it is one of the job kinds.
 
     The internal run module (`-m bajutsu.run.internal`, BE-0449) is a `run`, as is the
@@ -250,7 +250,7 @@ class Job:
         """
         if self.batch is not None or self.intent is not None:
             return "run-set"
-        return _cmd_kind(self.cmd)
+        return cmd_kind(self.cmd)
 
     def view(self, *, include_lines: bool = True) -> dict[str, Any]:
         """The job's state for the UI. `include_lines=False` omits the log buffer — used for the

@@ -291,27 +291,47 @@ function wireHistoryList(o){
 }
 // Shared skeleton for the run / record / crawl "start" buttons (BE-0202): close any live stream,
 // flip the button busy, POST the request, and on a clean {jobId} hand the stream to streamJob. The
-// per-panel pane clearing stays at each call site (done before calling this — it varies by panel).
-// On any failure — a network drop, a non-JSON body, an {error} response, or a missing jobId — it
-// resets the button, reports via setStatus, and returns null (failing loudly rather than leaving the
-// button stuck spinning, since it now fronts all three start buttons). On success it runs
-// onStart(data) (so the caller can stash its jobId/runId/path) and returns the EventSource for the
-// caller to hold for a later restart/cancel.
-//   o: {prev, btn, stop, busyLabel, status, url, body, onStart, onLog, onDone, onHuman, onArtifact}
+// button goes busy before anything is awaited and a call made while it is busy changes nothing, so
+// one button never owns two jobs. The per-panel pane clearing stays at each call site (done before
+// calling this — it varies by panel). On any failure — a network drop, a non-JSON body, an {error}
+// response, or a missing jobId — it resets the button, reports via setStatus, and returns null
+// (failing loudly rather than leaving the button stuck spinning). On success it runs onStart(data)
+// (so the caller can stash its jobId/runId/path) and returns the EventSource for the caller to hold
+// for a later restart/cancel. onEnd runs when no `done` frame will come — a failed start, or a
+// stream the browser gave up on — so the caller can drop its job refs there.
+// `body` may be an async function, for work that must precede the POST while the button is already
+// busy; it resolves to null (having reported why) to abandon the start. `status` may be a function
+// returning the element, for a status line that body() brings onto the page.
+//   o: {prev, btn, stop, busyLabel, status, url, body, onStart, onEnd, onLog, onDone, onHuman, onArtifact}
 async function startJob(o){
+  if(o.btn.classList.contains('running'))return o.prev;
   if(o.prev)o.prev.close();
   setBusy(o.btn,o.stop,true,o.busyLabel);
-  setStatus(o.status,'','run');
-  const fail=msg=>{setStatus(o.status,msg,'ng');setBusy(o.btn,o.stop,false);return null;};
+  const say=(text,cls)=>{const el=typeof o.status==='function'?o.status():o.status;if(el)setStatus(el,text,cls)};
+  const end=()=>{setBusy(o.btn,o.stop,false);if(o.onEnd)o.onEnd();};
+  const fail=msg=>{say(msg,'ng');end();return null;};
+  say('','run');
   let data;
   try{
-    const r=await fetch(o.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o.body)});
+    const body=typeof o.body==='function'?await o.body():o.body;
+    if(!body){end();return null;}
+    say('','run');
+    const r=await fetch(o.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     data=await r.json();
   }catch(e){return fail('request failed');}  // network drop or non-JSON body
   if(data.error)return fail(data.error);
   if(!data.jobId)return fail('no job started');  // a non-2xx without an {error} field still can't stream
   if(o.onStart)o.onStart(data);
-  return streamJob(data.jobId,o.onLog,o.onDone,o.onHuman,n=>setStatus(o.status,n||'',n?'ng':'run'),o.onArtifact,()=>setBusy(o.btn,o.stop,false));
+  return streamJob(data.jobId,o.onLog,o.onDone,o.onHuman,n=>say(n||'',n?'ng':'run'),o.onArtifact,end);
+}
+// Run `fn` once at a time per `key`: a repeat while it is in flight is dropped, and `btn` (when the
+// action has one) is disabled meanwhile and comes back however `fn` ends.
+const inFlight=new Set();
+async function once(key,btn,fn){
+  if(inFlight.has(key))return;
+  inFlight.add(key);if(btn)btn.disabled=true;
+  try{return await fn();}
+  finally{inFlight.delete(key);if(btn)btn.disabled=false;}
 }
 
 // ---- determinism audit badge (BE-0145): shared by the Author editor and the Replay views ----
@@ -1018,28 +1038,38 @@ async function refreshAiAvailability(){
   [['#rec-aigate','#rec-go'],['#crawl-aigate','#crawl-go']].forEach(([gate,btn])=>{
     const g=$(gate);
     if(g){g.hidden=ok;if(!ok)g.innerHTML='<b>This needs Claude.</b> '+esc(hint)+' <button class="link" type="button" data-open-settings>Open Settings</button>';}
-    const b=$(btn);if(b)b.disabled=!ok||!!b.dataset.legBlocked;
+    const b=$(btn);if(b)b.disabled=!ok||!!b.dataset.legBlocked||b.classList.contains('running');
   });
 }
-async function chooseConfig(path){
-  const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})});
-  const d=await r.json();
-  if(d.error){$('#fslist').innerHTML='<li class="muted">'+esc(d.error)+'</li>';return}
-  setCfgName(d.config,true);closeSheet();closeFs();await loadShared();
+// Bind a config. A failure to answer reads as an {error}, so both pickers report it the same way.
+async function postConfig(body){
+  try{
+    const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    return await r.json();
+  }catch(e){return {error:'request failed'};}
+}
+// Both pickers share one `once` key: a second pick must not rebind while the first is loading.
+function chooseConfig(path){
+  return once('config',null,async()=>{
+    const d=await postConfig({path});
+    if(d.error){$('#fslist').innerHTML='<li class="muted">'+esc(d.error)+'</li>';return}
+    setCfgName(d.config,true);closeSheet();closeFs();await loadShared();
+  });
 }
 // From-Git picker (BE-0063): POST the github:… spec; the server materializes the checkout, binds
 // its config, and repoints its cwd there. Errors (a bad spec, a fetch/auth failure) show inline.
-async function chooseGitConfig(){
-  const git=$('#gitspec').value.trim();
-  const err=$('#gitsrcerr');err.hidden=true;
-  if(!git){err.textContent='Enter a github:owner/repo[@ref][:path] spec.';err.hidden=false;return}
-  // Store any freshly-entered credential first (BE-0224), so the in-process fetch below can read it.
-  const cred=$('#gitcred').value.trim();
-  if(cred && !await storeGitCred(cred,err))return;
-  const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({git})});
-  const d=await r.json();
-  if(d.error){err.textContent=d.error;err.hidden=false;return}
-  setCfgName(d.config,true);closeFs();await loadShared();
+function chooseGitConfig(){
+  return once('config',$('#gitload'),async()=>{
+    const git=$('#gitspec').value.trim();
+    const err=$('#gitsrcerr');err.hidden=true;
+    if(!git){err.textContent='Enter a github:owner/repo[@ref][:path] spec.';err.hidden=false;return}
+    // Store any freshly-entered credential first (BE-0224), so the in-process fetch below can read it.
+    const cred=$('#gitcred').value.trim();
+    if(cred && !await storeGitCred(cred,err))return;
+    const d=await postConfig({git});
+    if(d.error){err.textContent=d.error;err.hidden=false;return}
+    setCfgName(d.config,true);closeFs();await loadShared();
+  });
 }
 $('#gitload').addEventListener('click',chooseGitConfig);
 $('#gitspec').addEventListener('keydown',e=>{if(e.key==='Enter')chooseGitConfig()});
@@ -1141,7 +1171,7 @@ async function loadSims(){
 // exported at their declarations above; everything here is a plain shared helper or orchestrator.
 export {
   copyShareLink, switchOrg,
-  $, setBusy, cancelJob, streamJob, appendLine, showJobError, esc, setStatus, getJSON, postJSON, startJob,
+  $, setBusy, cancelJob, streamJob, appendLine, showJobError, esc, setStatus, getJSON, postJSON, startJob, once,
   FETCH_ERROR, isFetchError, unavailableReason,
   renderGradeBadge, wireDoctor,
   openModal, closeModal, openSheet, closeSheet, showView, loadConfig, loadVersion, setCfgName, closeFs,

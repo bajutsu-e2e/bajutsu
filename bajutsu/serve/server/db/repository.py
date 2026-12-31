@@ -478,6 +478,9 @@ class Repository(Protocol):
             moves on to the next servable job; empty when no servable job fits within the caps.
         """
 
+    def unfinished_job_commands(self, org_id: str) -> list[list[str]]:
+        """The ``cmd`` of each of the org's jobs that is still queued or leased."""
+
     def quota_snapshot(self, caps: ConcurrencyCaps) -> QuotaSnapshot:
         """Which queued plain jobs *caps* hold, and who holds the slots (BE-0521)."""
 
