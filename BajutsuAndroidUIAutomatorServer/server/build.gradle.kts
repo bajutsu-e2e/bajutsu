@@ -1,8 +1,8 @@
 // The resident server ships as an androidTest instrumentation: `am instrument -w` keeps a blocking
 // @Test alive, and that live UiAutomation session is exactly what answers reads cheaply (no
-// per-invocation startup, unlike `uiautomator dump`). The main sourceset is a near-empty host app —
-// instrumentation needs a target package, but the server drives whatever app is under test, so this
-// app has no UI of its own.
+// per-invocation startup, unlike `uiautomator dump`). The main sourceset carries the host app that
+// instrumentation needs a target package for, which has no UI of its own, plus the logic of the
+// server that touches no device API, so the JVM tests can reach it.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")

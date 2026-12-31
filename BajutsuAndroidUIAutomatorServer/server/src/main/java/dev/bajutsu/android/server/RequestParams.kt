@@ -1,10 +1,11 @@
 package dev.bajutsu.android.server
 
-// What one request may wait when the host names no budget. `adb_resident/budgets.py` is where
-// these numbers are chosen and why they fit the host's timeouts, and a host test holds this
-// file to it (`tests/test_adb_resident_budgets.py`).
-
-/** The wait budget of a request that names none, and the ceiling on one that does. */
+/**
+ * The wait budget of a request that names none, and the ceiling on one that does.
+ *
+ * `adb_resident/budgets.py` is where this and [IDLE_WAIT_MS] are chosen and why they fit the
+ * host's timeouts, and a host test holds this file to it (`tests/test_adb_resident_budgets.py`).
+ */
 const val DEFAULT_WAIT_BUDGET_MS = 3_500L
 
 /**

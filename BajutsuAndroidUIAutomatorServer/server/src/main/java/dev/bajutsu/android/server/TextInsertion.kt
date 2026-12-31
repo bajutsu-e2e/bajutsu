@@ -13,8 +13,9 @@ data class TextInsertion(
 
 /**
  * What typing `text` into `current` would leave: the selection replaced, or the text inserted at
- * the caret. A selection edge outside the text (-1 is the platform's "no selection known") makes
- * such a field append.
+ * the caret. An edge the field did not report (-1 is the platform's "no selection known") falls
+ * back: an unknown start to the end of the text, so such a field appends; an unknown end to the
+ * anchor, so the text goes in there.
  */
 fun insertAtSelection(
     current: String,
