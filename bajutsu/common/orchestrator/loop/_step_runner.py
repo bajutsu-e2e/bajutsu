@@ -409,13 +409,15 @@ class _StepRunner:
             # Another instance of this same class, not another type's internals — SLF001's own
             # rationale (reaching into a foreign object) does not apply to a sibling runner.
             pause = runner._pause_before(step, step_driver)  # noqa: SLF001
-            recorded = len(self.state.outcomes)
+            own_index = self.state.counter.peek()
             try:
                 failure = runner._run_one(step, step_driver)  # noqa: SLF001
             finally:
-                # The last outcome is this step's own: a container records after its body.
-                if declared and len(self.state.outcomes) > recorded:
-                    self.state.outcomes[-1].declared_index = position
+                # This step's own outcome, not a body step's: a container records after its body,
+                # and a raise out of that body leaves the body's own outcome on top.
+                outcomes = self.state.outcomes
+                if declared and outcomes and outcomes[-1].index == own_index:
+                    outcomes[-1].declared_index = position
             if failure is not None:
                 runner._pause_after_failure(pause, failure)  # noqa: SLF001
                 return failure

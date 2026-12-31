@@ -224,3 +224,21 @@ def test_a_drain_that_fails_after_an_expect_capture_changes_nothing(
     assert len(calls) == 2
     assert result.failure is not None and result.failure.startswith("expect: ")
     assert _files(result) == ["s/expect/after.png", "s/expect/elements.json"]
+
+
+def test_a_cancel_inside_a_block_gives_no_body_step_a_declared_position(tmp_path: Path) -> None:
+    driver = _Screen()
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "s",
+                "steps": [{"if": {"condition": {"exists": {"id": "ok"}}, "then": [_OK, _OK]}}],
+            }
+        ),
+        clock=FakeClock(),
+        sink=FileSink(tmp_path),
+        cancelled=lambda: any(a[0] == "tap" for a in driver.actions),
+    )
+    assert not result.ok
+    assert [(o.action, o.declared_index) for o in result.steps] == [("tap", None)]
