@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from _shared import StubArtifactStore
@@ -20,6 +20,7 @@ from bajutsu import serve as srv
 from bajutsu.serve.helpers import ServeStartupError
 from bajutsu.serve.server.db import (
     QueuedJob,
+    Repository,
     RunOrgConflictError,
     RunRecord,
     SqlRepository,
@@ -783,3 +784,22 @@ def test_post_completion_logbus_discard_forgets_the_final(
     assert bus.final("j1") == '{"status": "done"}'
     bus.discard("j1")
     assert bus.final("j1") is None
+
+
+def test_a_log_bus_answers_nothing_for_a_row_gone_after_its_status_was_read() -> None:
+    """The status and the row are two reads, so the row can be gone by the second."""
+    statuses = iter(["done"])
+
+    class Gone:
+        def job_status(self, job_id: str) -> str | None:
+            return next(statuses, None)
+
+        def get_job(self, job_id: str) -> None:
+            return None
+
+    repo = cast(Repository, Gone())
+    assert PostCompletionLogBus(repo).final("j") is None
+
+    statuses = iter(["done"])
+    stream = PostCompletionLogBus(repo, poll_interval=0.01).stream("j", timeout=0.01)
+    assert next(stream) is None
