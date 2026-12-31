@@ -29,6 +29,7 @@ import pytest
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals and sessions")
 
 _SITECUSTOMIZE = """\
+from bajutsu.serve.server import one_shot
 from bajutsu.common.platform_lifecycle import readiness
 from bajutsu.common.runner import launch
 from bajutsu.serve.server import one_shot
