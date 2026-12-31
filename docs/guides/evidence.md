@@ -207,7 +207,7 @@ A scenario's `redact:` adds its `labels`, `headers`, and `fields` to the config'
   - A GitHub token or a JWT
   - A Privacy Enhanced Mail (PEM) private key
 
-The run also masks a secret value's percent-encoded, HTML-escaped, JSON-escaped, and base64 forms. It masks a Basic auth token that carries one too. A value under six bytes gets no base64 form.
+The run also masks a secret value's percent-encoded, HTML-escaped, JSON-escaped, and base64 forms. It masks a Basic auth token that carries one too. A value under six bytes gets no base64 form. In a JSON artifact, a number that holds a secret value becomes the string `[REDACTED]`. The file still parses.
 
 In a network body, a name in `headers` or `fields` masks the whole value. Names match JSON keys, form and query pairs, and XML elements and attributes ([`body_redaction.py`](../../bajutsu/common/evidence/body_redaction.py)). Any other body, including one that does not parse, falls back to a text pattern. That pattern reaches one scalar after the name.
 
