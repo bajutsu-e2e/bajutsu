@@ -33,7 +33,7 @@ def test_unread_empty_mock_is_recorded(page: Any) -> None:
     page.goto("http://app.test/")
     page.evaluate("async () => { await fetch('/empty'); await fetch('/none') }")
     deadline = 50
-    while len(collector.snapshot()) < 2 and deadline:
+    while not {"/empty", "/none"} <= {ex.path for ex in collector.snapshot()} and deadline:
         page.wait_for_timeout(100)  # delivers events; a condition poll, not a settle pause
         deadline -= 1
     got = {ex.path: (ex.status, ex.mocked) for ex in collector.snapshot()}
