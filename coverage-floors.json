@@ -317,6 +317,7 @@
     "bajutsu/common/orchestrator/loop/_step_counter.py": 100.0,
     "bajutsu/common/orchestrator/loop/_step_runner.py": 99.16,
     "bajutsu/common/orchestrator/loop/before_capture.py": 95.58,
+    "bajutsu/common/orchestrator/loop/internal_errors.py": 100.0,
     "bajutsu/common/orchestrator/loop/step_loop_state.py": 100.0,
     "bajutsu/common/orchestrator/loop/target_roster.py": 100.0,
     "bajutsu/common/orchestrator/step_exchanges.py": 100.0,

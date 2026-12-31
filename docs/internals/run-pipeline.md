@@ -123,6 +123,12 @@ The rules:
   A `DeviceError` while leasing a device ends the run with exit 2 and no report.
   A forced-erase retry differs. A refused lease falls back to a plain respawn.
   A lease that times out fails that scenario and every later one.
+- **Internal error.** A step, `setup`, `cleanup`, or `expect` can raise an exception nothing handles.
+  Its own scenario fails, `cleanup` still runs, and the other scenarios keep their results.
+  The reason reads `internal error: <type>: <message>`, masked by the run's redaction.
+  A `cleanup` entry's reason reads `cleanup: internal error: <type>: <message>`.
+  The masked traceback is in `<sid>/internal_error.log` under the run directory.
+  `KeyboardInterrupt`, `BackendCrashError`, and `DeviceError` are not internal errors.
 - **Cancel.** A cancel request raises `RunCancelled` ([`cancellation.py`](../../bajutsu/common/cancellation.py)) at a step boundary or inside a poll.
   The scenario ends with `failure: "cancelled"`.
 - **`--step` gate.** A scenario driven by hand under `--step`
@@ -171,7 +177,7 @@ The scenario keeps that verdict.
 | Field | Meaning |
 |---|---|
 | `scenario`, `ok` | Name and verdict. `ok` is true when `failure` is `None`. |
-| `failure` | First error reason, or `None`. Prefixes: `setup:`, `expect:`, `unsupported:`, `control channel:`. `cancelled` for a cancel. A device fault carries `device fault:`, which leads outside a step and follows `step N (kind):` inside one. |
+| `failure` | First error reason, or `None`. Prefixes: `setup:`, `expect:`, `unsupported:`, `control channel:`, `internal error:`. `cancelled` for a cancel. A device fault carries `device fault:`, which leads outside a step and follows `step N (kind):` inside one. |
 | `steps`, `before_outcomes`, `after_outcomes` | `StepOutcome` lists for the scenario steps, `setup`, and `cleanup`. |
 | `expect_results` | `AssertionResult` list from the scenario-level `expect`. |
 | `after_verdict` | `success` or `failure`, the verdict `cleanup` dispatched on. Empty with no `cleanup`. |
