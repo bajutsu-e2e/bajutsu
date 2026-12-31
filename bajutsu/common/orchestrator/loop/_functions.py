@@ -31,6 +31,7 @@ from bajutsu.common.evidence.network import (
     TransitionSource,
     _no_transitions,
 )
+from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.mailbox import UnknownNewestError, extract_value, select
 from bajutsu.common.orchestrator.actions import _do_action, handle_system_alert_selector
 from bajutsu.common.orchestrator.actions.handlers.http import _do_http
@@ -130,6 +131,7 @@ from ._loop_config import _LoopConfig
 from ._shared import _ExecSteps, _logger, _with_attributes, raise_on_invalid_css
 from ._step_counter import _StepCounter
 from .app_crash_latches import AppCrashLatches
+from .internal_errors import InternalErrors
 from .step_loop_state import StepLoopState
 from .target_roster import TargetRoster
 
@@ -1187,6 +1189,8 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     cycle_settle: CycleSettle | None = None,
     chain: ScenarioChainEmitter | None = None,
     reuse_before_screenshot: bool = True,
+    redactor: Redactor | None = None,
+    write_error_log: Callable[[str], object] | None = None,
 ) -> RunResult:
     """Run one scenario deterministically, firing capturePolicy rules into `sink`.
 
@@ -1250,6 +1254,10 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     `on_device_timeout` is called when a device command ran out its deadline. The scenario fails like
     on any other device fault, but the host stopped answering, so the caller can spare later scenarios
     the same wait (BE-0374).
+
+    An exception nothing here expects, from a step or `expect`, fails this scenario alone as
+    `internal error: …`, so the run keeps every other result. The message is masked by `redactor`
+    (the run's own), and `write_error_log` receives the masked traceback.
 
     Unlike every other exception this catches, `base.BackendCrashError` is never turned into a
     `failure` here (`cleanup` after an existing failure aside) — it propagates, so the run pipeline's own crash-retry loop can see it. The
@@ -1394,6 +1402,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         if derived.values:
             each_sink.add_secret_values(derived.values)
         derived.listeners.append(each_sink.add_secret_values)
+    internal_error = InternalErrors(redactor or Redactor(None), derived, write_error_log)
 
     def run_phase(
         steps: list[Step],
@@ -1585,6 +1594,10 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 # report and the manifest are written exactly as they are for any other failure
                 # (BE-0370).
                 failure = CANCELLED_FAILURE
+            except base.BackendCrashError:
+                raise  # the run pipeline's crash retry owns this
+            except Exception as exc:  # noqa: BLE001  # one scenario's fault must not end the run
+                failure = internal_error(exc)
             if chain is not None:
                 # After `expect` settles, so a retry's earlier results are not chained, and before
                 # `cleanup`, the order the manifest's chain walks the phases in.
@@ -1593,12 +1606,19 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             if scenario.cleanup:
                 # Reached on every path out of `steps`/`expect`, the cancelled one included — the same
                 # reason the `finally` below finalizes unconditionally.
+
+                def run_cleanup_entry(steps: list[Step], src: CancelSource) -> str | None:
+                    try:
+                        return run_phase(steps, after_outcomes, "cleanup", src, after_counter)
+                    except (RunCancelled, base.BackendCrashError, device_errors.DeviceError):
+                        raise  # `_dispatch_cleanup` and the pipeline own these
+                    except Exception as exc:  # noqa: BLE001  # the remaining entries still run
+                        return internal_error(exc)
+
                 failure, after_verdict = _dispatch_cleanup(
                     list(scenario.cleanup),
                     failure,
-                    lambda steps, src: run_phase(
-                        steps, after_outcomes, "cleanup", src, after_counter
-                    ),
+                    run_cleanup_entry,
                     clock,
                     cancelled,
                 )

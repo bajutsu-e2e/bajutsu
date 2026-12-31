@@ -94,13 +94,13 @@ def test_a_step_that_raises_still_joins_its_pending_shot(tmp_path: Path) -> None
     # keeps the shot's bytes on the failure path — the synchronous shutter got that for free.
     driver = _OverlappingDriver([el("go", "Go", ["button"])])
     driver.fail_query_after = 0  # the post-step read is the first `query()` a plain tap issues
-    with pytest.raises(RuntimeError):
-        run_scenario(
-            driver,
-            _scenario({"name": "x", "steps": [{"tap": {"id": "go"}}]}),
-            clock=FakeClock(),
-            sink=FileSink(tmp_path / "run1"),
-        )
+    result = run_scenario(
+        driver,
+        _scenario({"name": "x", "steps": [{"tap": {"id": "go"}}]}),
+        clock=FakeClock(),
+        sink=FileSink(tmp_path / "run1"),
+    )
+    assert (result.failure or "").startswith("internal error: RuntimeError")
     assert driver.joins == 1
     assert (tmp_path / "run1" / "x" / "step0" / "after.png").exists()
 
@@ -110,13 +110,13 @@ def test_a_failing_shot_is_the_steps_failure_when_nothing_else_failed(tmp_path: 
     # fault is its own capture still fails loudly, exactly as the synchronous shutter made it.
     driver = _OverlappingDriver([el("go", "Go", ["button"])])
     driver.shot_fails = True
-    with pytest.raises(OSError, match="could not reach the device"):
-        run_scenario(
-            driver,
-            _scenario({"name": "x", "steps": [{"tap": {"id": "go"}}]}),
-            clock=FakeClock(),
-            sink=FileSink(tmp_path / "run1"),
-        )
+    result = run_scenario(
+        driver,
+        _scenario({"name": "x", "steps": [{"tap": {"id": "go"}}]}),
+        clock=FakeClock(),
+        sink=FileSink(tmp_path / "run1"),
+    )
+    assert "OSError: screencap could not reach the device" in (result.failure or "")
 
 
 def test_a_failing_shot_never_replaces_the_steps_own_failure(
@@ -128,16 +128,14 @@ def test_a_failing_shot_never_replaces_the_steps_own_failure(
     driver = _OverlappingDriver([el("go", "Go", ["button"])])
     driver.fail_query_after = 0
     driver.shot_fails = True
-    with (
-        caplog.at_level("WARNING"),
-        pytest.raises(RuntimeError, match="stopped answering mid-step"),
-    ):
-        run_scenario(
+    with caplog.at_level("WARNING"):
+        result = run_scenario(
             driver,
             _scenario({"name": "x", "steps": [{"tap": {"id": "go"}}]}),
             clock=FakeClock(),
             sink=FileSink(tmp_path / "run1"),
         )
+    assert "stopped answering mid-step" in (result.failure or "")
     assert "dropping this step's after.png" in caplog.text
     # And it leaves no husk behind. The reservation creates the file before the recorder writes, so
     # a shot that never wrote would otherwise strand a zero-byte `after.png` that no manifest names

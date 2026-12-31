@@ -439,6 +439,18 @@ class Redactor:
             text = pattern.sub(_masked, text)
         return self.redact_derived(self.redact_values(text))
 
+    def redact_quoted(self, text: str) -> str:
+        """Mask the known values as `repr` spells them, the way an exception message quotes input."""
+        spellings: set[str] = set()
+        for value in (*self._raw_values, *self._derived):
+            raw = value.encode("utf-8", "replace")
+            # The appended pair of quotes forces the spelling that escapes `'`.
+            spellings |= {repr(value)[1:-1], repr(value + "'\"")[1:-4]}
+            spellings |= {repr(raw)[2:-1], repr(raw + b"'\"")[2:-4]}
+        for spelling in sorted(spellings, key=len, reverse=True):
+            text = text.replace(spelling, PLACEHOLDER)
+        return text
+
     def redact_derived(self, text: str) -> str:
         """Mask the values derived mid-scenario (BE-0472) in free text or one string value.
 
