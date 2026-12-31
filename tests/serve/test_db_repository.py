@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 from _shared import StubArtifactStore
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, event, select
 from sqlalchemy.orm import Session
 
 from bajutsu import serve as srv
@@ -486,6 +486,20 @@ def test_db_executor_inserts_a_queued_job(serve_engine: Callable[..., Engine]) -
     assert info["status"] == "queued"
     leased = repo.lease_job("w1")
     assert leased is not None and leased.id == job.id
+
+
+def test_job_status_reads_only_the_status(serve_engine: Callable[..., Engine]) -> None:
+    engine, repo = _engine_repo(serve_engine)
+    repo.enqueue_job("j1", org_id="o1", spec={"cmd": []})
+    emitted: list[str] = []
+
+    @event.listens_for(engine, "before_cursor_execute")
+    def capture(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        emitted.append(statement)
+
+    assert repo.job_status("j1") == "queued"
+    assert " ".join(emitted[-1].split()).startswith("SELECT jobs.status FROM jobs WHERE")
+    assert repo.job_status("missing") is None
 
 
 # ---------------------------------------------------------------------------

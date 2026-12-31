@@ -66,10 +66,11 @@ class PostCompletionLogBus:
     def final(self, job_id: str) -> str | None:
         if job_id in self._finals:
             return self._finals[job_id]
-        info = self._repo.get_job(job_id)
-        if info is None:
+        # Polled while a job runs, so the whole row is read only once it has something to answer.
+        if self._repo.job_status(job_id) not in TERMINAL_JOB_STATUSES:
             return None
-        if info["status"] in TERMINAL_JOB_STATUSES:
+        info = self._repo.get_job(job_id)
+        if info is not None:
             result: dict[str, Any] = info["result"]
             import json
 
@@ -81,10 +82,11 @@ class PostCompletionLogBus:
     def stream(self, job_id: str, *, timeout: float | None = None) -> Iterator[str | None]:
         idle = 0.0
         while True:
-            info = self._repo.get_job(job_id)
-            if info is not None and info["status"] in TERMINAL_JOB_STATUSES:
-                yield from self._console_log_of(info, job_id)
-                return
+            if self._repo.job_status(job_id) in TERMINAL_JOB_STATUSES:
+                info = self._repo.get_job(job_id)
+                if info is not None:
+                    yield from self._console_log_of(info, job_id)
+                    return
             time.sleep(self._poll)
             if timeout is not None:
                 idle += self._poll

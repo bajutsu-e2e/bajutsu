@@ -712,6 +712,12 @@ class Repository(Protocol):
         control plane resolved at enqueue. The row is loaded whole either way, so it costs a dict
         copy — unlike a per-id `get_job` in a loop, which `finished_job_ids` exists to avoid."""
 
+    def job_status(self, job_id: str) -> str | None:
+        """Return only the job's status, or None if it does not exist.
+
+        For a loop that polls until a job ends: `get_job` loads the whole row, spec and result
+        included."""
+
     def finished_job_ids(self, job_ids: Iterable[str]) -> set[str]:
         """Which of *job_ids* have reached a terminal state (``done`` / ``failed`` / ``cancelled``).
 
