@@ -610,14 +610,19 @@ class PlaywrightDriver:
         One file at a time: the staging directory is shared with the run's other lanes.
         """
         pages, self._recorded_pages = self._recorded_pages, []
+        errors: tuple[type[BaseException], ...] = (OSError, *_playwright_error_types())
         for page in pages:
             video = getattr(page, "video", None)
-            if video is None or (path := video.path()) == keep:
+            if video is None:
                 continue
             try:
+                # A page torn down before its first frame raises from `path()`.
+                if (path := video.path()) == keep:
+                    continue
                 Path(path).unlink(missing_ok=True)
-            except OSError as exc:  # the scenario's own recording still has to be collected
-                _logger.warning("could not delete the stray recording %s: %s", path, exc)
+            except errors as exc:
+                # The scenario's own recording still has to be collected.
+                _logger.warning("could not delete the stray recording: %s", exc)
 
     def _console_interval(self, path: Path) -> intervals.Interval:
         """Stream the live page's console messages and uncaught errors to `path` until stopped."""

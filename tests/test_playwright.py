@@ -1869,6 +1869,10 @@ class _VideoContext:
         self.record_video_dir = record_video_dir
         self._page = page
         self.closed = False
+        self.handlers: dict[str, Any] = {}
+
+    def on(self, event: str, handler: Any) -> None:
+        self.handlers[event] = handler
 
     def new_page(self) -> Any:
         return self._page
@@ -2022,11 +2026,10 @@ def test_video_finalize_deletes_popup_recordings(tmp_path: Any) -> None:
     other_lane = tmp_path / "other-lane.webm"
     for f in (src, popup, other_lane):
         f.write_bytes(b"vid")
-    drv, _ = _video_driver(tmp_path, src)
-    drv._recorded_pages = [
-        _FakeVideoPage([], _FakeVideo(src)),
-        _FakeVideoPage([], _FakeVideo(popup)),
-    ]
+    drv, browser = _video_driver(tmp_path, src)
+    opened = browser.contexts[-1].handlers["page"]  # what Playwright calls for each new page
+    opened(_FakeVideoPage([], _FakeVideo(src)))
+    opened(_FakeVideoPage([], _FakeVideo(popup)))
     interval = drv.driver_interval("video", tmp_path / "out" / "scenario.webm")
     assert interval is not None
     interval.stop()
@@ -2044,6 +2047,31 @@ def test_a_popup_recording_that_cannot_be_deleted_keeps_the_scenarios_video(
     stuck.mkdir()  # `unlink` refuses a directory, as a locked file would be refused
     drv, _ = _video_driver(tmp_path, src)
     drv._recorded_pages = [_FakeVideoPage([], _FakeVideo(stuck))]
+    interval = drv.driver_interval("video", tmp_path / "out" / "scenario.webm")
+    assert interval is not None
+    interval.stop()
+    assert (tmp_path / "out" / "scenario.webm").exists()
+    assert "could not delete the stray recording" in caplog.text
+
+
+def test_a_popup_whose_recording_never_arrived_keeps_the_scenarios_video(
+    tmp_path: Any, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bajutsu.common.drivers.playwright import playwright_driver
+
+    class _PageClosed(Exception):
+        pass
+
+    class _NoFrames:
+        def path(self) -> str:
+            raise _PageClosed("Page closed")
+
+    monkeypatch.setattr(playwright_driver, "_playwright_error_types", lambda: (_PageClosed,))
+
+    src = tmp_path / "raw.webm"
+    src.write_bytes(b"vid")
+    drv, browser = _video_driver(tmp_path, src)
+    browser.contexts[-1].handlers["page"](_FakeVideoPage([], _NoFrames()))  # type: ignore[arg-type]
     interval = drv.driver_interval("video", tmp_path / "out" / "scenario.webm")
     assert interval is not None
     interval.stop()
