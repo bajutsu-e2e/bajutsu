@@ -188,7 +188,6 @@
     "bajutsu/common/config_source/_git_hub_transport.py": 86.36,
     "bajutsu/common/deprecations.py": 100.0,
     "bajutsu/common/devices/emulator_floor.py": 92.3,
-    "bajutsu/common/devices/errors/precondition_error.py": 100.0,
     "bajutsu/common/devices/facts.py": 94.87,
     "bajutsu/common/devices/os.py": 100.0,
     "bajutsu/common/devices/runs.py": 99.11,
