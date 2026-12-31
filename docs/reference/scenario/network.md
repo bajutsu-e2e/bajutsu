@@ -10,7 +10,7 @@ iOS or Android app must contain for that to work. The scenario keys that use it 
 
 | Platform | Observation | The app must |
 |---|---|---|
-| Web | The run subscribes to the page's `requestfinished` event in Playwright ([`web_network.py`](../../../bajutsu/common/drivers/web_network.py)). | Nothing. |
+| Web | The run subscribes to the page's `requestfinished` and `requestfailed` events in Playwright ([`web_network.py`](../../../bajutsu/common/drivers/web_network.py)). | Nothing. |
 | iOS Simulator | The app sends each exchange by `POST` to a [collector](../../../bajutsu/common/evidence/network/collector.py) bajutsu runs on `127.0.0.1`. | Link BajutsuKit and call `BajutsuNet.startIfEnabled()`. |
 | iOS device | The same, with the collector bound to every interface. Requests are signed ([`_hmac_auth.py`](../../../bajutsu/common/evidence/network/_hmac_auth.py)). | The same. |
 | Android | An OkHttp interceptor sends a `POST` to the collector, tunneled with `adb reverse` ([`pool.py`](../../../bajutsu/common/runner/pool.py)). | Add the BajutsuAndroid interceptor. |
@@ -92,7 +92,7 @@ bajutsu never pairs a request with a response afterwards.
 | `requestBody`, `responseBody` | Text. Absent when empty or not text. |
 | `durationMs` | How long the exchange took. |
 | `mocked` | `true` when a mock served it. |
-| `error` | Why no response arrived. Set only without a `status`. |
+| `error` | Why the exchange did not complete, for example a refused connection. The exchange keeps its `status` when the response arrived before the transfer broke off (web and iOS). |
 
 - **Order.** The collector keeps exchanges in arrival order. `BajutsuKit` and `BajutsuAndroid` each
   send one report at a time. Arrival then follows the order in which the app reports. On iOS that is
@@ -105,8 +105,9 @@ bajutsu never pairs a request with a response afterwards.
   condition wait.
 - **Timing.** The collector stamps the receive time. `network.json` stores `startedAt` on the same wall
   clock as a step's start. The value is the receive time minus `durationMs`.
-- **Web.** Playwright reports the request finished, and bajutsu records the exchange then. A body that is
-  binary or unavailable is absent.
+- **Web.** bajutsu records the exchange once Playwright reports that the request ended, complete or not. A body that is
+  binary or unavailable is absent. An incomplete exchange has no `responseBody` and carries `error`. A
+  request the page itself aborts is not recorded, so no `request` assertion counts it.
 - **Step traffic.** An `http` step's request goes to `network.json` ([`step_exchanges.py`](../../../bajutsu/common/orchestrator/step_exchanges.py)). It carries `source: step`, a
   step index, and a phase. A `request` assertion never matches it. It reads the app's traffic.
 

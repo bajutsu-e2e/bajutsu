@@ -37,7 +37,9 @@ class _FakeRequest:
         post_data: str | None = None,
         headers: dict[str, str] | None = None,
         response: _FakeResponse | None = None,
+        failure: str | None = None,
     ) -> None:
+        self.failure = failure
         self.method = method
         self.url = url
         self.post_data = post_data
@@ -78,6 +80,10 @@ class _FakePage:
         for handler in self._handlers.get("requestfinished", []):
             handler(request)
 
+    def fail(self, request: _FakeRequest) -> None:
+        for handler in self._handlers.get("requestfailed", []):
+            handler(request)
+
     def route_request(self, route: _FakeRoute) -> None:
         for handler in self._routes:
             handler(route)
@@ -100,6 +106,41 @@ def test_records_a_completed_request_as_an_exchange() -> None:
     assert ex.path == "/items"  # query stripped, for matching
     assert ex.status == 200
     assert ex.mocked is False
+
+
+def test_records_a_failed_request_with_its_error() -> None:
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+    page.fail(_FakeRequest("GET", "https://api.test/down", failure="net::ERR_CONNECTION_REFUSED"))
+    [ex] = collector.snapshot()
+    assert ex.status is None
+    assert ex.path == "/down"
+    assert ex.error == "net::ERR_CONNECTION_REFUSED"
+
+
+@pytest.mark.parametrize(
+    "failure", ["net::ERR_ABORTED", "NS_BINDING_ABORTED", "Load request cancelled"]
+)
+def test_a_request_the_page_aborted_is_not_recorded(failure: str) -> None:
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+    page.fail(_FakeRequest("GET", "https://api.test/items", failure=failure))
+    assert collector.snapshot() == []
+
+
+def test_a_transfer_failing_after_its_response_keeps_the_status_and_reads_no_body() -> None:
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+    page.fail(
+        _FakeRequest(
+            "GET",
+            "https://api.test/cut",
+            response=_FakeResponse(200, body="partial"),
+            failure="net::ERR_CONNECTION_RESET",
+        )
+    )
+    [ex] = collector.snapshot()
+    assert (ex.status, ex.response_body, ex.error) == (200, None, "net::ERR_CONNECTION_RESET")
 
 
 class _FakePwError(Exception):
