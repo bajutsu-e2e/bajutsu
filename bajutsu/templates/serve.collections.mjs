@@ -5,7 +5,7 @@
 // this module renders them and computes no verdict. The server enforces the editor role on each
 // write, so hiding a control here is a convenience and not the check.
 import {$, esc, getJSON, isFetchError, FETCH_ERROR, switchOrg, activeOrg, orgChoices,
-  canEdit, canRelease, lockBadge, askReason, releaseWarning, hook, registerHooks} from './serve.core.mjs';
+  canEdit, canRelease, lockBadge, askReason, releaseWarning, hook, registerHooks, pollWhileVisible} from './serve.core.mjs';
 import {collectionQuery, collectionUrl, shareQuery} from './serve.share.mjs';
 import {filterCollections, heldNote, holdLines} from './serve.compare.mjs';
 
@@ -348,7 +348,7 @@ function initCollections(){
   },true);
   renderList();
   loadCollections();
-  setInterval(()=>{if(!$('#view-evidence').hidden)loadCollections()},8000);
+  pollWhileVisible(()=>{if(!$('#view-evidence').hidden)loadCollections()},8000);
 }
 
 export {initCollections, loadCollections, followCollectionLink, closeCollectionPage};

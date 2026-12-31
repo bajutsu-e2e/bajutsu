@@ -141,7 +141,8 @@ async function launchCrawl(busyLabel,body){
     onEnd:()=>{crawlPoll=null;crawlJobId=null;},
     onLog:line=>{
       appendLine($('#crawl-out'),line);
-      if(crawlPollFile&&crawlRunId)loadGraph(crawlRunId);  // no live snapshot yet, or past the budget
+      // No live snapshot yet, or past the budget. A hidden tab reads nothing; initCrawl catches it up.
+      if(crawlPollFile&&crawlRunId&&!document.hidden)loadGraph(crawlRunId);
     },onArtifact:onCrawlArtifact,onDone:crawlDone});
 }
 // Continue and resume start from outside the button (a plan row, the evidence library), so they
@@ -603,6 +604,9 @@ function initCrawl(){
     if(e.target.closest('#crawl-prune')){prunePlan=e.target.checked;if(crawlGraphData)renderPlan(crawlGraphData)}
   });
   initGraphInteraction();
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&crawlPoll&&crawlPollFile&&crawlRunId)loadGraph(crawlRunId);
+  });
   // A screen row in the plan tree opens that screen's lightbox, same as a graph node.
   $('#crawl-plan').addEventListener('click',e=>{
     // A struck-through pruned op: resume exploring that branch (re-crawl from its screen).

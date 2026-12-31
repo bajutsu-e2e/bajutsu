@@ -6,7 +6,7 @@
 // device, no AI, and no verdict. The comparison and the filters are pure (serve.compare.mjs).
 import {$, esc, getJSON, isFetchError, FETCH_ERROR, wireHistoryList, labelParam,
   copyShareLink, switchOrg, activeOrg, orgChoices, ALL_LABELS, canEdit, hook, registerHooks,
-  canRelease, lockBadge, placeHold, releaseHold} from './serve.core.mjs';
+  canRelease, lockBadge, placeHold, releaseHold, pollWhileVisible} from './serve.core.mjs';
 import {collectionQuery, shareQuery} from './serve.share.mjs';
 import {component} from './serve.components.mjs';
 import {sequence} from './serve.pure.mjs';
@@ -651,7 +651,7 @@ function initEvidence(){
   });
   root.addEventListener('bajutsu:step-select',onStepSelect);
   // Polled like the other history lists, but only while this screen is on.
-  setInterval(()=>{if(!$('#view-evidence').hidden)loadEvidence()},4000);
+  pollWhileVisible(()=>{if(!$('#view-evidence').hidden)loadEvidence()},4000);
 }
 
 // Open the list a ?kind= link names (before any run is chosen).

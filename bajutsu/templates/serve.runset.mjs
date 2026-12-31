@@ -3,7 +3,7 @@
 // chosen scenarios to /api/run-set, the server routes each job to any worker serving the target's
 // platform, and the panel tracks one row per dispatched job. Off leaves the single-run form untouched.
 import {
-  $, esc, postJSON, setStatus, setBusy, streamJob, appendLine, showJobError, scnFiles, hook, registerHooks,
+  $, esc, postJSON, setStatus, setBusy, streamJob, appendLine, whenVisible, showJobError, scnFiles, hook, registerHooks,
 } from './serve.core.mjs';
 import {component} from './serve.components.mjs';
 
@@ -125,7 +125,7 @@ async function tick(set){
   if(set!==runSet)return;
   // A lost row may still run somewhere, so Stop all stays clickable while one is listed.
   if(set.rows.every(r=>r.terminal)){const stop=$('#runset-stop');stop.textContent=stop.dataset.idle;if(!set.rows.some(r=>r.lost))stop.disabled=true;return;}
-  set.timer=setTimeout(()=>tick(set),POLL_MS);
+  set.timer=setTimeout(()=>whenVisible(()=>{if(set===runSet)tick(set)}),POLL_MS);
 }
 function closeStream(set){
   if(!set.open)return;
