@@ -18,7 +18,8 @@ def test_popup_recording_is_not_left_behind(tmp_path: Path) -> None:
     drv = PlaywrightDriver(url, record_video_dir=staging)
     try:
         drv.navigate()
-        with drv._page.context.expect_page():  # the new tab must exist before the context closes
+        # The new tab must exist before the context closes.
+        with drv._page.context.expect_page():  # type: ignore[attr-defined]
             drv.tap({"id": "go"})
         interval = drv.driver_interval("video", target)
         assert interval is not None
