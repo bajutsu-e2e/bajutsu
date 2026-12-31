@@ -134,7 +134,23 @@ function triageFixState(d){
   return {kind:warnings.length?'refused':'apply',warnings};
 }
 
+// Guards against a slow earlier response overwriting what a newer request drew. `latest(key)` takes
+// a generation for `key` and returns a check that stays true until the next one is taken.
+const generations=new Map();
+function latest(key){
+  const mine=(generations.get(key)||0)+1;
+  generations.set(key,mine);
+  return ()=>generations.get(key)===mine;
+}
+// The same guard for a read that repeats on a timer or on every log line, where keeping only the
+// newest request would draw nothing while answers lag behind. Each call takes a ticket; the ticket's
+// claim succeeds unless a later one has already claimed.
+function sequence(){
+  let taken=0,shown=0;
+  return ()=>{const mine=++taken;return ()=>{if(mine<shown)return false;shown=mine;return true}};
+}
+
 // The log line for why a finished job failed, or '' when its result names no reason.
 function jobErrorLine(j){return j&&j.error&&!j.cancelled?'error: '+j.error:''}
 
-export {jobErrorLine, triageFixState, capabilityRows, sectionAxes, parseCapabilities, esc, FETCH_ERROR, isFetchError, failedJSON, GRADE_CLASS, GRADE_RANK, gradeSummary, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass};
+export {latest, sequence, jobErrorLine, triageFixState, capabilityRows, sectionAxes, parseCapabilities, esc, FETCH_ERROR, isFetchError, failedJSON, GRADE_CLASS, GRADE_RANK, gradeSummary, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass};

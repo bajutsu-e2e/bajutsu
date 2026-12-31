@@ -11,7 +11,7 @@ import {
   restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, loadLabels, setLabelChoice, copyShareLink,
 } from './serve.core.mjs';
 import {component} from './serve.components.mjs';
-import {triageFixState} from './serve.pure.mjs';
+import {triageFixState, latest} from './serve.pure.mjs';
 import {holdLines, isHeld} from './serve.compare.mjs';
 
 // ---- Record: author a scenario from a goal ----
@@ -362,6 +362,7 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
   let html;
   try{
     const res=await fetch(`/runs/${encodeURIComponent(id)}/report.html`);
+    if(rep.querySelector('.rephost')!==host)return null;  // a later report took this pane
     if(!res.ok){
       // One message for a missing run and another org's run, so a URL reveals neither (BE-0544).
       const gone=res.status===404||res.status===403;
@@ -370,6 +371,7 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
       return null;
     }
     html=await res.text();
+    if(rep.querySelector('.rephost')!==host)return null;
   }
   catch(e){host.textContent='report unavailable';return null;}
   // No <base> inside a shadow root, so resolve the report's relative asset URLs against its run dir.
@@ -449,7 +451,12 @@ function renderReportInShadow(host,html){
 // draws the panel in its action pane. One triage job runs at a time, so one context is enough.
 let tri={root:document,target:null,scenario:null};
 const tq=sel=>tri.root.querySelector(sel);
+// The stream feeding the panel. A new Triage closes it, so an earlier run's log and diagnosis never
+// land in the new panel; the job itself runs on.
+let triStream=null;
 function openTriage(id,ctx={}){
+  if(triStream)triStream.close();
+  triStream=null;state.triageJobId=null;latest('triage');
   tri={root:ctx.root||document,target:ctx.target||null,scenario:ctx.scenario||null};
   const panel=tq('#triagepanel');panel.hidden=false;
   panel.innerHTML=`<div class="triagebar"><span class="triagetitle">Triage</span>`
@@ -463,6 +470,7 @@ function openTriage(id,ctx={}){
 }
 async function runTriage(id){
   const go=tq('#triage-go'),stop=tq('#triage-stop'),log=tq('#triage-log'),res=tq('#triage-result');
+  const current=latest('triage');
   res.innerHTML='';log.textContent='';log.hidden=false;
   setBusy(go,stop,true,'Diagnosing…');
   // Capture the scenario source now (target + path) so Apply writes to the file that was
@@ -474,10 +482,11 @@ async function runTriage(id){
   let r;try{r=await fetch('/api/triage',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({runId:id,target,scenario,ai})})}catch(e){r=null}
   const d=r&&r.ok?await r.json():{error:r?('HTTP '+r.status):'request failed'};
+  if(!current())return;
   if(!r||!r.ok||d.error){setBusy(go,stop,false);res.innerHTML=`<div class="triageerr">${esc(d.error||'triage failed')}</div>`;return}
   state.triageJobId=d.jobId;
   // A triage job waits in the queue for a worker (BE-0449), so the panel says why while none can take it.
-  streamJob(d.jobId,line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},j=>triageDone(id,target,scenario,j),null,
+  triStream=streamJob(d.jobId,line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},j=>triageDone(id,target,scenario,j),null,
     n=>{const el=tq('#triage-result');if(el)el.innerHTML=n?`<div class="triagefix muted" data-testid="replay.triage-notice">${esc(n)}</div>`:''},
     undefined,()=>{
       // A later Diagnose owns the panel now, or it was torn down (the user selected another run).
@@ -500,8 +509,9 @@ function triageDone(id,target,scenario,j){
 // triage with no diagnosable failure writes no triage.json (exit 0), so a miss is not an error —
 // say so rather than leaving the panel blank.
 async function loadTriageResult(id,target,scenario){
+  const current=latest('triage');
   let d;try{const r=await fetch(`/runs/${encodeURIComponent(id)}/triage.json`);d=r.ok?await r.json():null}catch(e){d=null}
-  const res=tq('#triage-result');if(!res)return;
+  const res=tq('#triage-result');if(!res||!current())return;
   if(d)renderTriage(id,target,scenario,d);
   else res.innerHTML='<div class="triagefix muted">No diagnosis was produced for this run — see the log above.</div>';
 }

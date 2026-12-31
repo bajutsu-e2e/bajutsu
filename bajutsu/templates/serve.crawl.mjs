@@ -5,9 +5,14 @@
 // initCrawl(), which the entry module (serve.author.mjs) calls after all sections evaluate.
 import {$, esc, getJSON, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, openModal, closeModal, loadSims, showView, registerHooks} from './serve.core.mjs';
 import {component} from './serve.components.mjs';
+import {sequence} from './serve.pure.mjs';
 
 // ---- Crawl: explore the app and watch the screen map grow live ----
 let crawlPoll=null,crawlJobId=null,crawlRunId=null;
+// Orders the graph's draws. A live snapshot, or a switch of the map on show, claims at once, so no
+// read asked for before it can draw over it.
+const graphTurn=sequence();
+function dropGraphReads(){graphTurn()()}
 function crawlPickedUdids(){return [...$('#crawl-sims').querySelectorAll('.crawl-simck:checked')].map(c=>c.value)}
 function onCrawlSimChange(){const n=crawlPickedUdids().length;if(n>0)$('#crawl-workers').value=n}
 
@@ -47,6 +52,7 @@ function viewCrawlRun(r){
   const art=$('#crawl-artifacts');
   const html=crawlArtifactLinks(r.id,'crashes','crashes',r.crashFiles)+crawlArtifactLinks(r.id,'flows','flows',r.flowFiles);
   art.innerHTML=html;art.hidden=!html;
+  dropGraphReads();
   loadGraph(r.id);
 }
 // BE-0181: leave read-only history framing to actively explore an open past run — its whole
@@ -78,6 +84,7 @@ async function continuePastRun(runId){
 // the same clean slate crawlDone leaves for the next run.
 function exitCrawlHistory(){
   if(crawlHistoryRun===null)return;
+  dropGraphReads();
   crawlHistoryRun=null;crawlContinueId=null;
   crawlRunId=crawlLiveRun;crawlLiveRun=null;  // hand the graph back to the live crawl, if one was running
   setCrawlFormDisabled(false);
@@ -104,7 +111,8 @@ async function crawlDone(j){
   setStatus($('#crawl-status'),j.ok?'done ✓':'failed', j.ok?'ok':'ng');
 }
 async function loadGraph(runId){
-  const data=await getJSON('/runs/'+runId+'/screenmap.json',null);if(!data)return;
+  const claim=graphTurn();
+  const data=await getJSON('/runs/'+runId+'/screenmap.json',null);if(!data||!claim())return;
   showGraph(data,runId);
 }
 function showGraph(data,runId){
@@ -122,14 +130,14 @@ function onCrawlArtifact(a){
   if(a.truncated){crawlPollFile=true;return}
   if(!a.data)return;
   crawlPollFile=false;
-  if(crawlRunId)showGraph(a.data,crawlRunId);
+  if(crawlRunId){dropGraphReads();showGraph(a.data,crawlRunId);}
 }
 // Start, continue, or resume a crawl on the Crawl button: one button, one live job.
 async function launchCrawl(busyLabel,body){
   crawlPoll=await startJob({
     prev:crawlPoll,btn:$('#crawl-go'),stop:$('#crawl-stop'),busyLabel,status:$('#crawl-status'),
     url:'/api/crawl',body,
-    onStart:d=>{crawlJobId=d.jobId;crawlRunId=d.runId;crawlPollFile=true;},
+    onStart:d=>{dropGraphReads();crawlJobId=d.jobId;crawlRunId=d.runId;crawlPollFile=true;},
     onEnd:()=>{crawlPoll=null;crawlJobId=null;},
     onLog:line=>{
       appendLine($('#crawl-out'),line);
