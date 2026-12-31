@@ -779,7 +779,8 @@ class _ScenarioRunner:
 
     def _masked_fault(self, fault: Exception | None, derived: DerivedSecrets) -> str:
         """An infrastructure fault's text, masked: it can quote what the backend was sent."""
-        return self.redactor.with_values(derived.values).redact_text(str(fault))
+        # Result-bound, so no `redact.fields` rules: one would cut the message off at a key (BE-0331).
+        return self.result_redactor.with_values(derived.values).redact_text(str(fault))
 
     def _now(self) -> float:
         """Monotonic seconds from the injected clock, or the real clock when none is wired.
