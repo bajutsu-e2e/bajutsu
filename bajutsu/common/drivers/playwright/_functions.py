@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.devices.browsers import browser_launch
+from bajutsu.common.devices.errors import PreconditionError
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.dom import (
     ATTRIBUTE_QUERY_JS,
@@ -101,15 +102,14 @@ def _add_cookies(context: Any, web_context: WebContext | None) -> None:
     """Overlay the block's cookies on a fresh context, after any storage state it started from.
 
     A value that still holds a `${...}` token was never resolved (the token names nothing the run
-    provides), so the run fails here rather than sending the literal token to the app as a session.
-    The message names the cookie and never its value.
+    provides), so the scenario fails here rather than sending the literal token to the app as a
+    session. So does a cookie the browser refuses. The message names the cookie and never its value.
     """
     if web_context is None or not web_context.cookies:
         return
-    cookies: list[dict[str, Any]] = []
     for c in web_context.cookies:
         if "${" in c.value or "${" in (c.domain or ""):
-            raise ValueError(
+            raise PreconditionError(
                 f"cookie {c.name!r} still holds an unresolved ${{...}} token: "
                 "its value is not a secret or hook output this run provides"
             )
@@ -126,8 +126,15 @@ def _add_cookies(context: Any, web_context: WebContext | None) -> None:
             cookie["sameSite"] = c.same_site
         if c.expires is not None:
             cookie["expires"] = c.expires
-        cookies.append(cookie)
-    context.add_cookies(cookies)
+        # One at a time, so a refusal names its cookie.
+        try:
+            context.add_cookies([cookie])
+        except _playwright_error_types():
+            # The browser's own message is dropped: nothing bounds what it quotes.
+            raise PreconditionError(
+                f"the browser refused cookie {c.name!r}: check its name, value, domain, path, "
+                "expires, secure, and sameSite"
+            ) from None
 
 
 def _start_browser(

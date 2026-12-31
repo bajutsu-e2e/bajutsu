@@ -1611,6 +1611,23 @@ class _ScenarioRunner:
                         ),
                         lz,
                     )
+                except device_errors.PreconditionError as exc:
+                    reason = self.redactor.with_values(derived.values).redact_text(str(exc))
+                    if self.progress is not None:
+                        self.progress(
+                            f"✘ scenario {i + 1}/{self.total}: {s.name} "
+                            f"({app_text(self.progress, reason)})"
+                        )
+                    return RunResult(
+                        scenario=s.name,
+                        ok=False,
+                        steps=[],
+                        backend=actuator or "",
+                        sid=sid,
+                        failure=reason,
+                        derived_secrets=list(derived.values),
+                        injected_contexts=self._injected_contexts(s),
+                    )
                 except RunCancelled:
                     # A cancel stopped this attempt's bring-up (a runner build). Without a result
                     # here it would end the run with no manifest (BE-0370).
