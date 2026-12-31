@@ -7,6 +7,7 @@ from collections import Counter, deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
+from bajutsu.serve.capabilities import can_serve
 from bajutsu.serve.logbus import LogBus
 
 from .job import Job
@@ -50,6 +51,10 @@ class JobRegistry:
     # (BE-0521), or None where there is no store, which leaves the counter below in charge.
     draw_ids: Callable[[int], int | None] | None = None
     jobs: dict[str, Job] = field(default_factory=dict)
+    # Each live worker's tokens, or None where there is no queue for workers to serve.
+    live_capabilities: Callable[[], list[list[str]] | None] | None = None
+    # Which of the given job ids wait in the queue with no live worker to serve them.
+    unroutable_ids: Callable[[list[str]], set[str]] | None = None
     # Finished jobs kept resident, oldest evicted first (<= 0 keeps none beyond the one registering).
     finished_retention: int = DEFAULT_FINISHED_RETENTION
     # The jobs `submit` holds until the caps admit them, one FIFO per org (BE-0170). Insertion order
@@ -201,6 +206,11 @@ class JobRegistry:
         admitting share one hold of the lock, as `submit` does, so concurrent drains cannot
         overshoot a cap. Returns the admitted jobs, now ``running``, in admission order.
 
+        A job queued for tokens no live worker advertises holds no slot against a job some worker
+        can serve, as at lease time, but still counts against another such job, so the caps keep
+        bounding what waits for a worker that is not there. Once that worker joins, the admissions
+        can total more than a cap, so the lease checks the caps again (`lease_jobs`).
+
         Args:
             weights: Each org's share of the rounds; an org not named, or named with a weight below
                 1, has weight 1.
@@ -210,10 +220,20 @@ class JobRegistry:
                 return []
         self._release_finished()
         leased = self._leased_groups()
+        live = self.live_capabilities() if self.live_capabilities is not None else None
+
+        # A held job has no row for the store to judge, so its own tokens stand in.
+        def servable(job: Job) -> bool:
+            return live is None or any(can_serve(job.capabilities, tokens) for tokens in live)
+
+        stranded = self._stranded()
         admitted: list[Job] = []
         with self._lock:
-            holding = Counter((j.org, j.actor) for j in self._running()) + Counter(leased)
-            while not (max_concurrent > 0 and holding.total() >= max_concurrent):
+            every = Counter((j.org, j.actor) for j in self._running()) + Counter(leased)
+            served = Counter(
+                (j.org, j.actor) for j in self._running() if j.id not in stranded
+            ) + Counter(leased)
+            while True:
                 # Each org offers its oldest job no cap blocks, so a user at their own cap does not
                 # keep a colleague's job behind it; FIFO holds among the jobs that can run.
                 offers = {
@@ -226,7 +246,8 @@ class JobRegistry:
                                 for j in queue
                                 if not _blocked(
                                     j,
-                                    holding,
+                                    served if servable(j) else every,
+                                    total=max_concurrent,
                                     per_user=max_concurrent_per_user,
                                     per_org=max_concurrent_per_org,
                                 )
@@ -243,9 +264,19 @@ class JobRegistry:
                 self._pending[org].remove(job)
                 self._forget_if_empty(org)
                 job.status = "running"
-                holding[job.org, job.actor] += 1
+                every[job.org, job.actor] += 1
+                if servable(job):
+                    served[job.org, job.actor] += 1
                 admitted.append(job)
         return admitted
+
+    def _stranded(self) -> set[str]:
+        """The queued jobs no live worker serves, read outside the lock like the finish probe."""
+        if self.unroutable_ids is None:
+            return set()
+        with self._lock:
+            running = [j.id for j in self._running()]
+        return self.unroutable_ids(running) if running else set()
 
     def withdraw(self, job: Job) -> bool:
         """Take a held *job* out of its queue, or return False once it was admitted.
@@ -367,12 +398,14 @@ class JobRegistry:
 
 
 def _blocked(
-    job: Job, holding: Counter[tuple[str, str | None]], *, per_user: int, per_org: int
+    job: Job, holding: Counter[tuple[str, str | None]], *, total: int, per_user: int, per_org: int
 ) -> bool:
-    """Whether the per-user or per-org cap keeps *job* from a slot, given who holds slots now.
+    """Whether a cap keeps *job* from a slot, given who holds slots now.
 
     The per-user cap binds only a job with an actor (BE-0015 7c-3); each cap ``<= 0`` is unlimited.
     """
+    if total > 0 and holding.total() >= total:
+        return True
     mine = sum(n for (_, actor), n in holding.items() if actor == job.actor)
     if job.actor and per_user > 0 and mine >= per_user:
         return True

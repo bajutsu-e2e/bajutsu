@@ -68,7 +68,7 @@ The paths come from [`routes/_shared.py`](../../bajutsu/serve/routes/_shared.py)
 | `enqueue_job` | [`DbQueueExecutor`](../../bajutsu/serve/server/db_executor.py) inserts a `queued` row. |
 | `lease_jobs` | Atomic. Returns the oldest servable job, plus its run-set group's followers. Applies concurrency caps. |
 | `heartbeat_job` | Extends the lease. A 409 reply tells the worker to stop. |
-| `reclaim_expired_leases` | Returns jobs of silent workers to the queue. |
+| `sweep_expired_leases`, `reclaim_expired_leases` | Returns jobs of silent workers to the queue. |
 | `complete_job`, `fail_job`, `cancel_job`, `decline_job` | Terminal and release transitions. |
 | `register_worker`, `touch_worker`, `lacks_live_worker`, `retire_stale_route_jobs` | Worker liveness. A queued job no live worker can serve is retired. |
 

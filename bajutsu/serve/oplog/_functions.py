@@ -101,6 +101,7 @@ EVENTS: frozenset[str] = frozenset(
         "group_event.abandoned",
         # A whole delivery pass failed, most likely on the store; the loop runs the next pass.
         "group_event.pass_failed",
+        "lease.sweep_failed",
         # A delivery yielded its claim to another process's, so the yielded row stays due for a later
         # pass. Its own name, since the retry and abandonment events count failures.
         "group_event.contended",
