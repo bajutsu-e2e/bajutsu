@@ -27,6 +27,9 @@ MANUAL_ONLY: dict[str, str] = {
     "test_playwright_popup_video_web.py": (
         "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
     ),
+    "test_web_network_empty_body_web.py": (
+        "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
+    ),
     "test_report_layout_web.py": (
         "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
     ),

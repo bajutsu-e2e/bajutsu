@@ -10,7 +10,7 @@ iOS or Android app must contain for that to work. The scenario keys that use it 
 
 | Platform | Observation | The app must |
 |---|---|---|
-| Web | The run subscribes to the page's `requestfinished` and `requestfailed` events in Playwright ([`web_network.py`](../../../bajutsu/common/drivers/web_network.py)). | Nothing. |
+| Web | The run subscribes to the page's `requestfinished` and `requestfailed` events in Playwright ([`web_network.py`](../../../bajutsu/common/drivers/web_network.py)). Chromium reports a bodiless response the page never reads as `requestfailed`, and the run records that exchange too. | Nothing. |
 | iOS Simulator | The app sends each exchange by `POST` to a [collector](../../../bajutsu/common/evidence/network/collector.py) bajutsu runs on `127.0.0.1`. | Link BajutsuKit and call `BajutsuNet.startIfEnabled()`. |
 | iOS device | The same, with the collector bound to every interface. Requests are signed ([`_hmac_auth.py`](../../../bajutsu/common/evidence/network/_hmac_auth.py)). | The same. |
 | Android | An OkHttp interceptor sends a `POST` to the collector, tunneled with `adb reverse` ([`pool.py`](../../../bajutsu/common/runner/pool.py)). | Add the BajutsuAndroid interceptor. |
