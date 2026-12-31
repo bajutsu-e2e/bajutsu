@@ -333,8 +333,7 @@ class RunArtifactWriter:
             return False
         except (ValueError, RecursionError):
             return self.scrub_reserved(name)
-        data = self._redactor.redact_derived_tree(data)
-        self._write_json(name, data, scrub_text=True, scope=APP_TRACE)
+        self._write_json(name, data, scrub_text=True, scope=APP_TRACE, derived_tree=True)
         return True
 
     def _write_json(
@@ -345,6 +344,7 @@ class RunArtifactWriter:
         scrub_text: bool = False,
         scrub_keys: bool = True,
         scope: Scope | None = None,
+        derived_tree: bool = False,
     ) -> Path:
         # A shape-specific rule already ran over the structure; `scrub_text` additionally runs the
         # key/known-value pass for content that had no such rule. It runs in two halves, on either
@@ -357,6 +357,9 @@ class RunArtifactWriter:
         # Last on the structure, so the rules see what the passes above already masked (BE-0539).
         if scope is not None:
             data = self._redactor.mask_tree(data, scope)
+        # After the key and rule matching: a short derived value can rewrite the names they match on.
+        if derived_tree:
+            data = self._redactor.redact_derived_tree(data)
         # `ensure_ascii=False`: a run's evidence is read by people, and an app under test in
         # Japanese would otherwise land as a wall of \uXXXX escapes.
         body = json.dumps(data, ensure_ascii=False, indent=2)

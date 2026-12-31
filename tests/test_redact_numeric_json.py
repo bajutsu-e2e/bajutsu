@@ -67,3 +67,12 @@ def test_a_rebuilt_body_stays_compact_when_a_number_holds_a_secret() -> None:
     body = redactor.redact_exchange(exchange)["requestBody"]
 
     assert body == f'{{"id":"{PLACEHOLDER}","token":"{PLACEHOLDER}"}}'
+
+
+def test_a_derived_value_inside_a_field_name_does_not_unmask_its_value(tmp_path: Path) -> None:
+    (tmp_path / "appTrace.json").write_text('{"token": "s3cr3t-session"}', encoding="utf-8")
+    redactor = Redactor(Redact(fields=["token"])).with_values(["o"])
+
+    assert RunArtifactWriter(tmp_path, redactor).scrub_reserved_json("appTrace.json")
+
+    assert "s3cr3t" not in (tmp_path / "appTrace.json").read_text(encoding="utf-8")
