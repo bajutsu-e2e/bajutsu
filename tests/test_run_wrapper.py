@@ -26,13 +26,13 @@ from typing import Any
 
 import pytest
 
+from bajutsu.serve.server import one_shot
+
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals and sessions")
 
 _SITECUSTOMIZE = """\
-from bajutsu.serve.server import one_shot
 from bajutsu.common.platform_lifecycle import readiness
 from bajutsu.common.runner import launch
-from bajutsu.serve.server import one_shot
 
 _real = readiness.await_ready
 
@@ -524,7 +524,6 @@ def test_a_stop_with_no_child_yet_is_taken_once_the_wait_ends(
 _SLOW_REGISTRATION = """
 import pathlib
 import sys
-import threading
 import time
 
 if "--once" in sys.orig_argv:
