@@ -17,6 +17,7 @@ from run_cli import invoke
 from typer.testing import CliRunner, Result
 
 from bajutsu.cli import app
+from bajutsu.cli._shared import close_pools
 from bajutsu.common.devices.errors import DeviceError
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.platform_lifecycle import ReadinessResult
