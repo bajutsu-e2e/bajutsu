@@ -79,7 +79,8 @@ class RecordingSink:
             if token.partition(".")[0] == "screenshot"
         ]
         trees = [Artifact(f"{step_id}/elements.json", "elements", "driver")]
-        return [*shots, *(trees if "elements" in kinds else [])]
+        reads_tree = any(token.partition(".")[0] == "elements" for token in kinds)
+        return [*shots, *(trees if reads_tree else [])]
 
     def start_scenario_intervals(
         self, scenario_id: str, kinds: list[str]

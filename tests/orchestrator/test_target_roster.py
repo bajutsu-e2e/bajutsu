@@ -437,6 +437,6 @@ def test_a_step_that_never_reaches_a_driver_keeps_the_screen_last_acted_on(tmp_p
         roster=TargetRoster(primary="old", status={"new": MemberStatus.NOT_INSTALLED}),
     )
     assert [a.name for a in r.steps[0].artifacts] == [
-        "group/new/step0/after.png",
-        "group/new/step0/elements.json",
+        "group/old/step0/after.png",
+        "group/old/step0/elements.json",
     ]

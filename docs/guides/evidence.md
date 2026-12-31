@@ -130,7 +130,7 @@ The step loop ([`_step_runner.py`](../../bajutsu/common/orchestrator/loop/_step_
 
 - Every action step writes `before.png`, `after.png`, and `elements.json`, passing or failing.
 - When a step fails without a screenshot or a tree, the run adds `after.png` and `elements.json`. Examples are an `if` block and a device fault ([`failure_evidence.py`](../../bajutsu/common/orchestrator/loop/failure_evidence.py)).
-- When `expect` fails, the run writes both files under `<sid>/expect/` before `cleanup`. A multi-target scenario gets one `<sid>/expect/<target>/` per target that `expect` names.
+- When `expect` fails, the run writes both files under `<sid>/expect/` before `cleanup`. A multi-target scenario gets one `<sid>/expect/<target>/` per running target that `expect` names. The primary's folder stands for a target that is not running.
 - This capture is best-effort. A device that cannot answer leaves the file out, and the verdict stays the same.
 - A `wait` with `for:` that times out writes `wait-timeout.json`. It holds the element tree, readiness, and poll counts.
 - An abnormal exit of the app under test writes the platform's report under `app-crash/`.

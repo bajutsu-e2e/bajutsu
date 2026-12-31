@@ -474,7 +474,10 @@ class _StepRunner:
         # The step's own target has no driver to ask, so the screen last acted on stands for it.
         shown = self.by_target.get(self.state.last_target, self)
         shown._keep_evidence(  # noqa: SLF001  # a sibling runner, as in `exec_steps`
-            step, active_driver if shown is self else shown.cfg.driver, outcome
+            step,
+            active_driver if shown is self else shown.cfg.driver,
+            outcome,
+            shown_target=shown.target,
         )
         self.state.outcomes.append(outcome)
         return reason
@@ -500,13 +503,19 @@ class _StepRunner:
         outcome: StepOutcome,
         *,
         after_only: bool = False,
+        shown_target: str | None = None,
     ) -> None:
-        """Give a failed outcome the screenshot and tree it does not have yet."""
+        """Give a failed outcome the screenshot and tree it does not have yet.
+
+        *shown_target* names whose screen it is, when that is not the step's own target.
+        """
         reads = keep_failure_evidence(
             self.cfg.sink,
             self.cfg.driver,
             screen_driver,
-            self._step_id(step, outcome.index, outcome.target),
+            self._step_id(
+                step, outcome.index, outcome.target if shown_target is None else shown_target
+            ),
             outcome.artifacts,
             after_only=after_only,
         )
