@@ -11,7 +11,7 @@ from bajutsu.analysis.stats import aggregate_runs, render, render_html
 from bajutsu.common.cancellation import is_cancelled_failure
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.report.html import html_report
-from bajutsu.common.report.manifest import history_summary, manifest_dict
+from bajutsu.common.report.manifest import history_summary, manifest_cancelled, manifest_dict
 
 
 def _result(name: str, failure: str | None = None) -> RunResult:
@@ -94,3 +94,11 @@ def test_the_engine_matrix_marks_a_cancelled_cell() -> None:
     ]
 
     assert "mx-cancel" in html_report("r1", results)
+
+
+def test_a_rerun_with_an_unconfirmed_cell_stays_a_failed_run() -> None:
+    manifest = _manifest("r1", _result("a", "cancelled"))
+    manifest["rerunOf"] = "r0"
+    manifest["notApplicable"] = [{"scenario": "b", "engine": "webkit"}]
+
+    assert not manifest_cancelled(manifest)
