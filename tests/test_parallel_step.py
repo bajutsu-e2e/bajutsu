@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import time
-import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -24,6 +23,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.orchestrator import ParallelExchange, RunResult, run_scenario
 from bajutsu.common.orchestrator.actions.handlers import http as http_handler
+from bajutsu.common.orchestrator.actions.handlers import http_open
 from bajutsu.common.orchestrator.actions.handlers import parallel as parallel_handler
 from bajutsu.common.orchestrator.actions.handlers.parallel import _do_parallel
 from bajutsu.common.orchestrator.evidence_rules import requested_intervals
@@ -224,7 +224,7 @@ def test_a_timed_out_request_is_reported_as_a_timeout(monkeypatch: pytest.Monkey
     def slow(*_: object, **__: object) -> None:
         raise TimeoutError("timed out")
 
-    monkeypatch.setattr(urllib.request, "urlopen", slow)
+    monkeypatch.setattr(http_open, "open_url", slow)
     step = Step.model_validate(_parallel(_http(), _http()))
     assert step.parallel is not None
     failure = _do_parallel(step.parallel, {}, _Clock(), not_cancelled, [])
@@ -489,6 +489,21 @@ def test_a_header_the_client_refuses_is_reported_without_its_value(
     assert "secret" not in failure
     assert "child 1 raised ValueError" in caplog.text
     assert "secret" not in caplog.text
+
+
+def test_an_unexpected_error_is_reported_by_class_alone(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr(http_open, "open_url", broken)
+    step = Step.model_validate(_parallel(_http(), _http()))
+    assert step.parallel is not None
+    failure = _do_parallel(step.parallel, {}, _Clock(), not_cancelled, [])
+    assert "child 1: request error" in failure
+    assert "child 1 raised RuntimeError" in caplog.text
+    assert "secret" not in failure + caplog.text
 
 
 def test_any_status_passes_without_status_counts() -> None:

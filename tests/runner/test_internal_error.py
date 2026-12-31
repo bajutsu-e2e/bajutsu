@@ -13,6 +13,7 @@ from bajutsu.common.config import Effective
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence import FileSink
+from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.orchestrator import run_scenario
 from bajutsu.common.runner import Lease, run_and_report
 from bajutsu.common.scenario import Scenario
@@ -88,10 +89,10 @@ def test_a_header_with_a_newline_fails_only_its_scenario(
     results, _ = _run(tmp_path, {"steps": [http], "cleanup": cleanup})
     a, b = results
     assert not a.ok and b.ok
-    assert a.failure.startswith("internal error: ValueError: ")
+    # The `http` step handles this one itself, naming the error's class and no value.
+    assert "cannot be sent over HTTP (ValueError)" in a.failure
     assert [o.ok for o in a.after_outcomes] == [True]
-    log = tmp_path / "runs" / "run1" / "00-a" / "internal_error.log"
-    assert "Traceback" in log.read_text()
+    assert not (tmp_path / "runs" / "run1" / "00-a" / "internal_error.log").exists()
     out = capsys.readouterr()
     _assert_no_secret(tmp_path, a.failure + caplog.text + out.out + out.err)
 
@@ -156,3 +157,9 @@ def test_a_log_write_failing_with_any_error_keeps_the_failure(
     result = run_scenario(_Boom(ValueError("x")), scenario, write_error_log=refuse)
     assert result.failure == "internal error: ValueError: x"
     assert "surrogates not allowed" in caplog.text
+
+
+def test_an_exchange_error_quoting_a_secret_is_masked() -> None:
+    error = f"Invalid header value {(_SECRET + chr(10)).encode()!r}"
+    masked = Redactor(None, values=[_SECRET]).redact_exchange({"error": error})["error"]
+    assert "tok-123456" not in masked and "Invalid header value" in masked

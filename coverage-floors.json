@@ -296,6 +296,7 @@
     "bajutsu/common/orchestrator/actions/handlers/generate.py": 100.0,
     "bajutsu/common/orchestrator/actions/handlers/gestures.py": 99.54,
     "bajutsu/common/orchestrator/actions/handlers/http.py": 100.0,
+    "bajutsu/common/orchestrator/actions/handlers/http_open.py": 100.0,
     "bajutsu/common/orchestrator/actions/handlers/http_sse.py": 99.69,
     "bajutsu/common/orchestrator/actions/handlers/manual.py": 100.0,
     "bajutsu/common/orchestrator/actions/handlers/navigation.py": 100.0,

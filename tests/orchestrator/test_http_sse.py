@@ -449,9 +449,9 @@ def _read_with_a_raising_response(
     import queue
     import urllib.request
 
-    from bajutsu.common.orchestrator.actions.handlers import http_sse
+    from bajutsu.common.orchestrator.actions.handlers import http_open, http_sse
 
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: _RaisingResponse())
+    monkeypatch.setattr(http_open, "open_url", lambda *a, **k: _RaisingResponse())
     out: queue.Queue[tuple[str, Any]] = queue.Queue()
     stop = threading.Event()
     if stopped:
