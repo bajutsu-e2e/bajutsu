@@ -10,7 +10,7 @@ with.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import cast
 
 import pytest
@@ -28,6 +28,7 @@ from bajutsu.common.orchestrator import (
     _do_action,
     run_scenario,
 )
+from bajutsu.common.orchestrator.types import DerivedSecrets
 from bajutsu.common.scenario import Interrupt, Step
 
 
@@ -415,3 +416,42 @@ def test_a_backend_crash_during_a_bring_up_reaches_the_crash_retry() -> None:
                 activate=cast(Callable[[str], TargetRuntime], _crash),
             ),
         )
+
+
+class _MaskRecorder(NullSink):
+    """A sink that keeps the secret values it was told to mask."""
+
+    def __init__(self) -> None:
+        self.masked: list[str] = []
+
+    def add_secret_values(self, values: Sequence[str]) -> None:
+        self.masked.extend(values)
+
+
+def test_a_member_brought_up_mid_run_masks_the_values_derived_so_far() -> None:
+    old, new = FakeDriver(screen=list(_OLD)), FakeDriver(screen=list(_NEW))
+    control, sink = _Foreground(), _MaskRecorder()
+
+    def activate(name: str) -> TargetRuntime:
+        return TargetRuntime(driver=new, sink=sink, control=cast(DeviceControl, control))
+
+    r = run_scenario(
+        old,
+        _scenario(
+            {
+                "name": "group",
+                "targets": [["old", "new"]],
+                "primaryTarget": "old",
+                "steps": [{"target": "new", "foreground": {}}],
+            }
+        ),
+        FakeClock(),
+        target_runtimes={"old": TargetRuntime(driver=old, sink=NullSink())},
+        primary_target="old",
+        roster=TargetRoster(
+            primary="old", status={"new": MemberStatus.INSTALLED}, activate=activate
+        ),
+        derived_secrets=DerivedSecrets(values=["derived-earlier"]),
+    )
+    assert r.ok, r.failure
+    assert sink.masked == ["derived-earlier"]
