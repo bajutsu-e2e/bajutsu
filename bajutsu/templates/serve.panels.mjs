@@ -580,7 +580,7 @@ async function applyTriage(target,scenario,d,rerun){
   $('#fanout').checked=false;$('#fanout').dispatchEvent(new Event('change'));
   $('#go').click();
 }
-const statsTurn=latest(),flakyTurn=latest();
+const statsTurn=latest(),flakyTurn=latest(),usageTurn=latest(),coverageTurn=latest();
 async function loadStats(){
   const host=$('#stats-host'),current=statsTurn();
   let html;
@@ -604,11 +604,11 @@ async function loadFlaky(){
 // the same isolation as loadStats. Aggregation stays server-side (/usage over the ledger); the view
 // only displays. A network error or non-2xx replaces the stale dashboard with an unavailable notice.
 async function loadUsage(){
-  const host=$('#usage-host');
+  const host=$('#usage-host'),current=usageTurn();
   let html;
   try{const r=await fetch('/usage');if(!r.ok)throw 0;html=await r.text();}
-  catch(e){setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">usage unavailable</div>');return;}
-  renderReportInShadow(host,html);
+  catch(e){if(current())setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">usage unavailable</div>');return;}
+  if(current())renderReportInShadow(host,html);
 }
 // ---- Trash view (BE-0239): soft-deleted runs (regular + crawl share the trash), each restorable or,
 // for an admin, permanently deletable. Restore/purge key on the id alone, so one /api/runs route
@@ -691,7 +691,7 @@ async function loadCoverageRuns(){
   $('#cov-runs').innerHTML=runs.map(r=>`<option value="${esc(r.id)}">${esc(r.id)}${r.scenarios&&r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}</option>`).join('');
 }
 async function loadCoverage(){
-  const host=$('#cov-host');
+  const host=$('#cov-host'),current=coverageTurn();
   // Render errors through setShadowContent too, so a failed recompute replaces the stale map and
   // clears the light-DOM placeholder — the same reasoning (and helper) as loadStats.
   const fail=msg=>{setShadowContent(host,`<div style="color:#6e6e73;font-style:italic">${esc(msg)}</div>`)};
@@ -702,8 +702,8 @@ async function loadCoverage(){
   let resp;
   try{const r=await fetch('/api/coverage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target,runs,crawl})});
     resp=await r.json();if(!r.ok)throw new Error(resp.error||'coverage failed');}
-  catch(e){fail(e.message||'coverage unavailable');return}
-  renderReportInShadow(host,resp.html);
+  catch(e){if(current())fail(e.message||'coverage unavailable');return}
+  if(current())renderReportInShadow(host,resp.html);
 }
 // ---- Upload a bundle as the active config (BE-0073) ----
 // A self-contained .zip (config + scenarios + the built app binary its appPath names) is POSTed as a

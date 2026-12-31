@@ -74,11 +74,16 @@ def _json(route: Route, body: Any) -> None:
     route.fulfill(content_type="application/json", body=json.dumps(body))
 
 
-def _late(page: Page, route: Route, body: Any) -> None:
+def _settle(page: Page, route: Route, **answer: Any) -> None:
     """Answer a superseded request, and return once the page has had the chance to draw it."""
     with page.expect_request_finished(lambda r: r == route.request):
-        _json(route, body)
+        route.fulfill(**answer)
     page.evaluate("() => new Promise(done => setTimeout(done, 500))")
+
+
+def _late(page: Page, route: Route, body: Any) -> None:
+    """Answer a superseded request with a JSON body."""
+    _settle(page, route, content_type="application/json", body=json.dumps(body))
 
 
 def _hook(page: Page, name: str, argument: Any) -> None:
@@ -181,7 +186,9 @@ def test_a_new_triage_drops_the_earlier_runs_diagnosis(base_url: str, page: Page
     expect(page.locator("#box #triage-result")).not_to_contain_text("OLD DIAGNOSIS")
 
 
-@pytest.mark.parametrize(("view", "path"), [("stats", "stats"), ("flaky", "flakiness")])
+@pytest.mark.parametrize(
+    ("view", "path"), [("stats", "stats"), ("flaky", "flakiness"), ("usage", "usage")]
+)
 @pytest.mark.parametrize("old_status", [200, 500])
 def test_a_slow_dashboard_does_not_replace_a_newer_one(
     base_url: str, page: Page, view: str, path: str, old_status: int
@@ -199,10 +206,36 @@ def test_a_slow_dashboard_does_not_replace_a_newer_one(
     host = page.locator(f"#{view}-host")
     held[1].fulfill(**report("newer"))
     expect(host).to_contain_text("newer")
-    with page.expect_request_finished(lambda r: r == held[0].request):
-        held[0].fulfill(**report("older", old_status))
-    page.evaluate("() => new Promise(done => setTimeout(done, 500))")
+    _settle(page, held[0], **report("older", old_status))
     expect(host).to_contain_text("newer")
+
+
+@pytest.mark.parametrize("old_status", [200, 500])
+def test_a_slow_coverage_map_does_not_replace_a_newer_one(
+    base_url: str, page: Page, old_status: int
+) -> None:
+    page.goto(base_url + "/?tab=evidence")
+    page.get_by_test_id("evidence.history-empty").wait_for()
+    held = _hold(page, r"/api/coverage$")
+    compute = (
+        "() => { const t = document.querySelector('#cov-target');"
+        " t.innerHTML = '<option>app</option>'; document.querySelector('#cov-go').click(); }"
+    )
+    page.evaluate(compute)
+    page.evaluate(compute)
+    _await(page, held, 2)
+    host = page.locator("#cov-host")
+    _json(held[1], {"html": "<body>newer</body>"})
+    expect(host).to_contain_text("newer")
+    _settle(
+        page,
+        held[0],
+        status=old_status,
+        content_type="application/json",
+        body=json.dumps({"html": "<body>older</body>", "error": "older"}),
+    )
+    expect(host).to_contain_text("newer")
+    expect(host).not_to_contain_text("older")
 
 
 def _png(side: int) -> bytes:
@@ -289,7 +322,5 @@ def test_a_superseded_report_read_leaves_the_newer_reports_bar(base_url: str, pa
     held[1].fulfill(content_type="text/html", body="<main>newer report</main>")
     download = page.get_by_test_id("report.download")
     download.wait_for(state="attached")
-    with page.expect_request_finished(lambda r: r == held[0].request):
-        held[0].fulfill(status=404, body="gone")
-    page.evaluate("() => new Promise(done => setTimeout(done, 500))")
+    _settle(page, held[0], status=404, body="gone")
     expect(download).to_be_attached()
