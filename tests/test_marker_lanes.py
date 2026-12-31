@@ -24,6 +24,9 @@ MANUAL_ONLY: dict[str, str] = {
     "test_report_layout_web.py": (
         "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
     ),
+    "test_report_listeners_web.py": (
+        "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
+    ),
 }
 
 # Where a lane can name a test file: CI workflows and the Makefiles/scripts they call.
