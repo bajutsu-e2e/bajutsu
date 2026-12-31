@@ -1564,7 +1564,9 @@ class _ScenarioRunner:
                             # Leaves the retry loop, so the `finally` below still bills this
                             # scenario's own recovery time and the failure block still reports it.
                             break
-                        if not forced_erase:
+                        # A refused precondition is the scenario's own starting state, which no
+                        # respawn can change.
+                        if not forced_erase or isinstance(exc, device_errors.PreconditionError):
                             raise
                         _logger.warning(
                             "scenario %s: forced-erase prep failed (%s); "

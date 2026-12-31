@@ -43,7 +43,8 @@ The phase code is in [`run_scenario`](../../../bajutsu/common/orchestrator/loop/
 | Phase with an error | Verdict | Later phases |
 |---|---|---|
 | `beforeScenario` command | `failure` with the command's reason. | No launch, no steps. `afterScenario` still runs. |
-| A `subject.context` entry that the browser turns down | `failure` names the entry. It quotes no value. | No steps. Other scenarios still run. |
+| A `subject.context.cookies` entry that the browser refuses | `failure` names the entry. It quotes no value. | No steps. Other scenarios still run. |
+| A `subject.context.cookies` entry with an unresolved `${...}` token | `failure` names the entry. It quotes no value. | No steps. Other scenarios still run. |
 | Unsupported construct or setting | `failure`: `unsupported on backend ...`. | Nothing runs on the device. |
 | `setup` step | `failure: setup: <reason>`. | `steps` and `expect` are skipped. `cleanup` runs. |
 | `steps` step | `failure` with the step's reason. | `expect` is skipped. `cleanup` runs. |

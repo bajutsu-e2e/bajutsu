@@ -295,6 +295,27 @@ def test_a_cookie_the_browser_refuses_is_named_without_its_value(
     assert "s3cret" not in str(exc.value)
 
 
+@pytest.mark.parametrize("name", ["TargetClosedError", "TimeoutError"])
+def test_a_browser_that_died_or_hung_is_not_reported_as_a_bad_cookie(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    from playwright.sync_api import Error
+
+    fault = type(name, (Error,), {})
+
+    def fail(_self: _Context, _cookies: list[dict[str, Any]]) -> None:
+        raise fault("Target page, context or browser has been closed")
+
+    monkeypatch.setattr(_functions, "_PW_ERRORS", None)
+    monkeypatch.setattr(_Context, "add_cookies", fail)
+    drv = _driver(
+        _Browser(), WebContext(cookies=[WebCookie(name="a", value="v", domain="app.test")])
+    )
+    with pytest.raises(Exception) as exc:  # noqa: PT011  # whatever the wedge guard makes of it
+        drv.reset_context()
+    assert not isinstance(exc.value, PreconditionError)
+
+
 def test_a_context_with_no_block_adds_nothing() -> None:
     browser = _Browser()
     drv = _driver(browser, WebContext())

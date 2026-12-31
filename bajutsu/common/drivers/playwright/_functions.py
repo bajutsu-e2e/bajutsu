@@ -103,7 +103,8 @@ def _add_cookies(context: Any, web_context: WebContext | None) -> None:
 
     A value that still holds a `${...}` token was never resolved (the token names nothing the run
     provides), so the scenario fails here rather than sending the literal token to the app as a
-    session. So does a cookie the browser refuses. The message names the cookie and never its value.
+    session. A cookie the browser itself refuses fails the same way. The message names the cookie
+    and never its value.
     """
     if web_context is None or not web_context.cookies:
         return
@@ -129,7 +130,10 @@ def _add_cookies(context: Any, web_context: WebContext | None) -> None:
         # One at a time, so a refusal names its cookie.
         try:
             context.add_cookies([cookie])
-        except _playwright_error_types():
+        except _playwright_error_types() as exc:
+            # A closed, crashed, or hung browser judged nothing: leave it to be reported as that.
+            if _is_browser_fault(exc, "") or type(exc).__name__ == "TimeoutError":
+                raise
             # The browser's own message is dropped: nothing bounds what it quotes.
             raise PreconditionError(
                 f"the browser refused cookie {c.name!r}: check its name, value, domain, path, "
