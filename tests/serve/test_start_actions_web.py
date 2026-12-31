@@ -157,3 +157,38 @@ def test_a_pruned_branch_tapped_during_a_crawl_is_refused(page: Page, base_url: 
     )
     page.get_by_text("a crawl is already running").wait_for()
     assert len(held) == 1
+
+
+def _diagnose(page: Page, base_url: str) -> None:
+    """Open the triage panel on a host element the test adds, so no failed run is needed."""
+    page.goto(base_url + "/")
+    page.evaluate(
+        """async () => {
+            const host = document.body.appendChild(document.createElement('div'));
+            host.id = 'box';
+            host.innerHTML = '<div id="triagepanel"></div>';
+            (await import('/serve.core.mjs')).hook('openTriage')('r1', {root: host});
+            host.querySelector('#triage-go').click();
+        }"""
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "message"),
+    [
+        (400, '{"error": "open a config first"}', "open a config first"),
+        (200, "<html>proxy error</html>", "request failed"),
+        (200, "{}", "no job started"),
+    ],
+)
+def test_a_failed_triage_start_says_why_and_frees_the_button(
+    page: Page, base_url: str, status: int, body: str, message: str
+) -> None:
+    page.route(
+        "**/api/triage",
+        lambda r: r.fulfill(status=status, content_type="application/json", body=body),
+    )
+    _diagnose(page, base_url)
+    page.locator("#box #triage-status").get_by_text(message).wait_for(state="attached")
+    page.locator("#box #triage-go:not(.running):enabled").wait_for(state="attached")
+    page.locator("#box #triage-stop").wait_for(state="hidden")
