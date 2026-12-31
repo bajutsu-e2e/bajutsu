@@ -16,6 +16,9 @@ MARKER = re.compile(r"pytest\.mark\.(?:web|ondevice|live|postgres|mcp_wire)\b")
 
 # Files that no lane names, and why. A lane picking one up makes its entry stale (and fails below).
 MANUAL_ONLY: dict[str, str] = {
+    "test_live_log_web.py": (
+        "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
+    ),
     "test_alert_fixtures_ondevice.py": "captures the committed BE-0308 alert fixtures by hand on a Mac",
     "test_real_model_smoke.py": "billable live model call; opt in with `-m live`",
     "test_real_model_fixtures.py": "billable live model call; opt in with `-m live`",

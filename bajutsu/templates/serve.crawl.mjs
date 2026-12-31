@@ -9,6 +9,7 @@ import {sequence} from './serve.pure.mjs';
 
 // ---- Crawl: explore the app and watch the screen map grow live ----
 let crawlPoll=null,crawlJobId=null,crawlRunId=null;
+let crawlReadOwed=false;  // the stream died in a hidden tab, so the map is one read behind
 // Orders the graph's draws. A live snapshot, or a switch of the map on show, claims at once, so no
 // read asked for before it can draw over it.
 const graphTurn=sequence();
@@ -137,11 +138,12 @@ async function launchCrawl(busyLabel,body){
   crawlPoll=await startJob({
     prev:crawlPoll,btn:$('#crawl-go'),stop:$('#crawl-stop'),busyLabel,status:$('#crawl-status'),
     url:'/api/crawl',body,
-    onStart:d=>{dropGraphReads();crawlJobId=d.jobId;crawlRunId=d.runId;crawlPollFile=true;},
-    onEnd:()=>{crawlPoll=null;crawlJobId=null;},
+    onStart:d=>{dropGraphReads();crawlJobId=d.jobId;crawlRunId=d.runId;crawlPollFile=true;crawlReadOwed=false;},
+    onEnd:()=>{crawlPoll=null;crawlJobId=null;crawlReadOwed=document.hidden;},
     onLog:line=>{
       appendLine($('#crawl-out'),line);
-      if(crawlPollFile&&crawlRunId)loadGraph(crawlRunId);  // no live snapshot yet, or past the budget
+      // No live snapshot yet, or past the budget. A hidden tab reads nothing; initCrawl catches it up.
+      if(crawlPollFile&&crawlRunId&&!document.hidden)loadGraph(crawlRunId);
     },onArtifact:onCrawlArtifact,onDone:crawlDone});
 }
 // Continue and resume start from outside the button (a plan row, the evidence library), so they
@@ -603,6 +605,13 @@ function initCrawl(){
     if(e.target.closest('#crawl-prune')){prunePlan=e.target.checked;if(crawlGraphData)renderPlan(crawlGraphData)}
   });
   initGraphInteraction();
+  document.addEventListener('visibilitychange',()=>{
+    // Only while a job is live or owes a read: a finished run's id stays set after its map is cleared.
+    if(document.hidden)return;
+    const owed=crawlReadOwed;crawlReadOwed=false;  // owed to this return, not to the first that can read
+    if(!(crawlPoll||owed)||!crawlPollFile||!crawlRunId)return;
+    loadGraph(crawlRunId);
+  });
   // A screen row in the plan tree opens that screen's lightbox, same as a graph node.
   $('#crawl-plan').addEventListener('click',e=>{
     // A struck-through pruned op: resume exploring that branch (re-crawl from its screen).
