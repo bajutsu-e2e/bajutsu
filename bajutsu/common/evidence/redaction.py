@@ -482,7 +482,7 @@ class Redactor:
 
         Replacing text in the document would turn a number holding a numeric secret into a bare
         placeholder, so the values are masked on the parsed tree and a matching number becomes a
-        string. A document holding no value is returned as it came.
+        string. A document that masking leaves unchanged is returned as it came.
 
         Args:
             body: The document `json.dumps` wrote.
@@ -496,6 +496,16 @@ class Redactor:
             return body
         separators = (",", ":") if indent is None else None
         return json.dumps(masked, ensure_ascii=False, indent=indent, separators=separators)
+
+    def redact_derived_tree(self, data: Any) -> Any:
+        """`redact_derived` over a parsed document's key names, strings, and numbers.
+
+        For a document a recorder wrote: `redact_structure` leaves its key names and numbers alone,
+        and `redact_json` masks the configured values only.
+        """
+        if not self._derived_terms:
+            return data
+        return self._mask_names_and_numbers(data, self.redact_derived)
 
     def redact_structure(self, data: Any, *, keys: bool = True) -> Any:
         """Mask secrets in a JSON-shaped structure, before anything serializes it.

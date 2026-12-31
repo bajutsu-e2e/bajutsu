@@ -333,6 +333,7 @@ class RunArtifactWriter:
             return False
         except (ValueError, RecursionError):
             return self.scrub_reserved(name)
+        data = self._redactor.redact_derived_tree(data)
         self._write_json(name, data, scrub_text=True, scope=APP_TRACE)
         return True
 

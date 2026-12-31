@@ -360,7 +360,14 @@ def test_a_missing_app_trace_is_safe_and_an_unreadable_one_is_not(tmp_path: Path
     assert not writer.scrub_reserved_json("folder.json")
 
 
-def test_a_run_without_rules_scrubs_its_app_trace_as_free_text(tmp_path: Path) -> None:
+def test_a_redactor_with_nothing_to_mask_leaves_the_app_trace_as_written(tmp_path: Path) -> None:
+    writer = RunArtifactWriter(tmp_path / "run", Redactor(None))
+    writer.reserve("appTrace.json").write_text('[{"name": "hunter2"}]', encoding="utf-8")
+    assert writer.scrub_reserved_json("appTrace.json")
+    assert writer.reserve("appTrace.json").read_text(encoding="utf-8") == '[{"name": "hunter2"}]'
+
+
+def test_a_secret_value_masks_the_app_trace_without_rules(tmp_path: Path) -> None:
     writer = RunArtifactWriter(tmp_path / "run", Redactor(None, values=["hunter2"]))
     writer.reserve("appTrace.json").write_text('[{"name": "hunter2"}]', encoding="utf-8")
     assert writer.scrub_reserved_json("appTrace.json")
