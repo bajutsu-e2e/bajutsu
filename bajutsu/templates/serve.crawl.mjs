@@ -607,8 +607,9 @@ function initCrawl(){
   initGraphInteraction();
   document.addEventListener('visibilitychange',()=>{
     // Only while a job is live or owes a read: a finished run's id stays set after its map is cleared.
-    if(document.hidden||!(crawlPoll||crawlReadOwed)||!crawlPollFile||!crawlRunId)return;
-    crawlReadOwed=false;
+    if(document.hidden)return;
+    const owed=crawlReadOwed;crawlReadOwed=false;  // owed to this return, not to the first that can read
+    if(!(crawlPoll||owed)||!crawlPollFile||!crawlRunId)return;
     loadGraph(crawlRunId);
   });
   // A screen row in the plan tree opens that screen's lightbox, same as a graph node.

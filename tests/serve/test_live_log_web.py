@@ -18,7 +18,7 @@ from bajutsu import serve as srv
 if importlib.util.find_spec("playwright") is None:
     pytest.skip("Playwright (the web extra) is not installed", allow_module_level=True)
 
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Page, Route, sync_playwright
 
 pytestmark = pytest.mark.web
 
@@ -191,3 +191,38 @@ def test_a_hidden_tab_reads_nothing_and_refreshes_when_shown(page: Page) -> None
         return [paused, resumed, once]; }""",
     )
     assert got == [[0, 0], [1, 1], 1]
+
+
+def _keep(held: list[Route], route: Route) -> None:
+    """Hold a request unanswered for the test to answer later."""
+    held.append(route)
+
+
+def test_an_owed_read_is_dropped_by_a_return_that_cannot_make_it(page: Page) -> None:
+    page.route("**/api/crawl", lambda r: r.fulfill(json={"jobId": "gone", "runId": "r1"}))
+    events: list[Route] = []
+    page.route("**/api/jobs/gone/events", lambda route: _keep(events, route))
+    reads: list[str] = []
+    page.on("request", lambda r: reads.append(r.url) if "/r1/screenmap" in r.url else None)
+    with page.expect_request("**/api/jobs/gone/events"):
+        page.evaluate(
+            """async () => {
+                window.tabHidden = false;
+                Object.defineProperty(document, 'hidden', {configurable: true, get: () => window.tabHidden});
+                window.crawl = await import('/serve.crawl.mjs');
+                window.crawl.openPastCrawl({id: 'r1', frontier: 1}, {cont: true});
+            }"""
+        )
+    # A past crawl borrows the graph, then the stream dies behind a hidden tab.
+    page.evaluate("window.crawl.openPastCrawl({id: 'r2', frontier: 0}); window.tabHidden = true")
+    events[0].fulfill(status=404)
+    page.wait_for_function("!document.querySelector('#crawl-go').classList.contains('running')")
+    page.wait_for_load_state("networkidle")
+    back = "window.tabHidden = false; document.dispatchEvent(new Event('visibilitychange'))"
+    page.evaluate(back)  # the history view holds the graph, so this return reads nothing
+    page.evaluate("document.querySelector('#crawl-pastbadge').click()")
+    page.wait_for_load_state("networkidle")
+    before = len(reads)
+    page.evaluate(back)
+    page.wait_for_timeout(500)  # nothing should follow, so there is no condition to wait for
+    assert len(reads) == before
