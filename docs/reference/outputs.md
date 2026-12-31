@@ -27,6 +27,7 @@ runs/20261208-124150/
 | `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a URL path become `_`. A scenario with no source file uses a slug of its name instead: lowercase `ASCII` letters and digits with `-` between runs. The stem or slug is capped at 60 characters. See [`scenario_slug`](../../bajutsu/common/orchestrator/types/_functions.py), [`_evidence_sid`](../../bajutsu/common/runner/pipeline.py). |
 | `<sid>/step<N>/` | Evidence of an unnamed step `N`, counted from 0. |
 | `<sid>/<NNN>-<name>/` | Evidence of a step with a `name`: `NNN` is the same count, zero-padded to three digits. A name over 100 UTF-8 bytes is cut and ends with a short hash. See [`step_dir_name`](../../bajutsu/common/orchestrator/types/_functions.py). |
+| `<sid>/expect/` | The screen when `expect` does not pass, with one `<target>/` folder per target in a multi-target scenario. See [what a run always captures](../guides/evidence.md#what-a-run-always-captures). |
 | `<engine>/<sid>/` | A `--browsers` pass nests every scenario under its engine. A `runsOn` matrix nests under `run-NN`. The scenario's `evidence_prefix` records which. |
 | `result.json` | `{ "schemaVersion": N, "scenario": {...} }`: the scenario entry of the manifest. A run stopped midway still leaves one per finished scenario. See [`_write_result`](../../bajutsu/common/runner/pipeline.py). |
 
