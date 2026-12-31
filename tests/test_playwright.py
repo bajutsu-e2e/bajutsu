@@ -2016,6 +2016,25 @@ def test_failed_video_move_deletes_the_staged_recording(
     ]
 
 
+def test_video_finalize_deletes_popup_recordings(tmp_path: Any) -> None:
+    src = tmp_path / "raw.webm"
+    popup = tmp_path / "popup.webm"
+    other_lane = tmp_path / "other-lane.webm"
+    for f in (src, popup, other_lane):
+        f.write_bytes(b"vid")
+    drv, _ = _video_driver(tmp_path, src)
+    drv._recorded_pages = [
+        _FakeVideoPage([], _FakeVideo(src)),
+        _FakeVideoPage([], _FakeVideo(popup)),
+    ]
+    interval = drv.driver_interval("video", tmp_path / "out" / "scenario.webm")
+    assert interval is not None
+    interval.stop()
+    assert (tmp_path / "out" / "scenario.webm").exists()
+    assert not popup.exists()
+    assert other_lane.exists()  # another lane's recording in the shared staging directory
+
+
 def test_enter_app_and_leave_app_unsupported() -> None:
     # app: rests on a native backend's own app switching; a browser has no bundle ids.
     drv, _ = _driver([])
