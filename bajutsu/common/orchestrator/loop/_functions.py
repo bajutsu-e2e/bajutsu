@@ -1255,9 +1255,9 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     on any other device fault, but the host stopped answering, so the caller can spare later scenarios
     the same wait (BE-0374).
 
-    An exception nothing here expects, from a step or `expect`, fails this scenario alone as
-    `internal error: …`, so the run keeps every other result. The message is masked by `redactor`
-    (the run's own), and `write_error_log` receives the masked traceback.
+    An exception nothing here expects, from a step, `setup`, `cleanup`, or `expect`, fails this
+    scenario alone as `internal error: …`, so the run keeps every other result. The message is
+    masked by `redactor` (the run's own), and `write_error_log` receives the masked traceback.
 
     Unlike every other exception this catches, `base.BackendCrashError` is never turned into a
     `failure` here (`cleanup` after an existing failure aside) — it propagates, so the run pipeline's own crash-retry loop can see it. The

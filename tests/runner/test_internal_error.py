@@ -17,8 +17,8 @@ from bajutsu.common.orchestrator import run_scenario
 from bajutsu.common.runner import Lease, run_and_report
 from bajutsu.common.scenario import Scenario
 
-# A quote and a backslash, so an exception message that quotes the value with `repr` escapes it.
-_SECRET = "tok-123456\\abc'def"
+# Both quote kinds and a backslash, so `repr` escapes the `'` as well as the backslash.
+_SECRET = "tok-123456\\abc'de\"f"
 _OK = {"tap": {"id": "ok"}}
 
 
@@ -144,3 +144,15 @@ def test_a_log_that_cannot_be_written_keeps_the_failure(caplog: pytest.LogCaptur
     result = run_scenario(_Boom(ValueError("x")), scenario, write_error_log=refuse)
     assert result.failure == "internal error: ValueError: x"
     assert "disk full" in caplog.text
+
+
+def test_a_log_write_failing_with_any_error_keeps_the_failure(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def refuse(text: str) -> None:
+        "\udcff".encode()  # what a surrogate-escaped path in a traceback does to the writer
+
+    scenario = Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "boom"}}]})
+    result = run_scenario(_Boom(ValueError("x")), scenario, write_error_log=refuse)
+    assert result.failure == "internal error: ValueError: x"
+    assert "surrogates not allowed" in caplog.text

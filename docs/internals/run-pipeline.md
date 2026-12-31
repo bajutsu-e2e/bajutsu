@@ -126,6 +126,7 @@ The rules:
 - **Internal error.** A step, `setup`, `cleanup`, or `expect` can raise an exception nothing handles.
   Its own scenario fails, `cleanup` still runs, and the other scenarios keep their results.
   The reason reads `internal error: <type>: <message>`, masked by the run's redaction.
+  A `cleanup` entry's reason reads `cleanup: internal error: <type>: <message>`.
   The masked traceback is in `<sid>/internal_error.log` under the run directory.
   `KeyboardInterrupt`, `BackendCrashError`, and `DeviceError` are not internal errors.
 - **Cancel.** A cancel request raises `RunCancelled` ([`cancellation.py`](../../bajutsu/common/cancellation.py)) at a step boundary or inside a poll.

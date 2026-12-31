@@ -38,6 +38,6 @@ class InternalErrors:
         if self._write_log is not None:
             try:
                 self._write_log("\n".join(self._tracebacks))
-            except OSError as write_error:
+            except Exception as write_error:  # noqa: BLE001  # a log write must never end the run
                 _logger.warning("writing the internal-error log failed (%s)", write_error)
         return f"internal error: {type(exc).__name__}: {mask(str(exc))}"
