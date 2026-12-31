@@ -238,3 +238,21 @@ def test_a_browsers_run_expects_one_slot_per_engine_and_scenario() -> None:
         ("webkit", 1, 1),
     ]
     assert not_applicable == []
+
+
+@pytest.mark.parametrize("content", ["{", "[]"])
+def test_a_manifest_that_cannot_be_rewritten_is_reported_as_such(
+    tmp_path: Path, content: str
+) -> None:
+    (tmp_path / "manifest.json").write_text(content, encoding="utf-8")
+
+    assert abort.fail_written_report(tmp_path, "DeviceError: gone") is False
+
+
+def test_a_report_that_cannot_be_re_rendered_still_fails_the_manifest(tmp_path: Path) -> None:
+    # No `scenario.yaml` beside it, so the re-render has nothing to load.
+    path = tmp_path / "manifest.json"
+    path.write_text('{"ok": true}', encoding="utf-8")
+
+    assert abort.fail_written_report(tmp_path, "DeviceError: gone") is True
+    assert json.loads(path.read_text(encoding="utf-8"))["ok"] is False
