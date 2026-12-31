@@ -230,3 +230,21 @@ def test_a_slow_selector_resolve_is_dropped(base_url: str, page: Page) -> None:
     _late(page, held[2], answer("first-step"))
     expect(page.locator("#au-sel")).to_have_text("#newer")
     expect(page.locator("#au-status")).to_have_text("")
+
+
+def test_a_slow_run_set_read_does_not_narrow_a_newer_one(base_url: str, page: Page) -> None:
+    def run(run_id: str) -> dict[str, Any]:
+        return {"id": run_id, "ok": True, "passed": 1, "total": 1, "scenarios": []}
+
+    page.route(re.compile(r"/api/runs(\?[^/]*)?$"), lambda r: _json(r, [run("one"), run("two")]))
+    held = _hold(page, r"/api/run-set/")
+    page.goto(base_url + "/?tab=history&group=g1")
+    _await(page, held, 1)
+
+    page.click("#ev-refresh")
+    _await(page, held, 2)
+    _json(held[1], {"jobs": [{"runId": "one"}, {"runId": "two"}]})
+    expect(page.locator("#ev-list .hid")).to_have_text(["one", "two"])
+    _late(page, held[0], {"jobs": [{"runId": "one"}]})
+    page.fill("#ev-search", "o")  # redraws from the drilldown the late read may have narrowed
+    expect(page.locator("#ev-list .hid")).to_have_text(["one", "two"])
