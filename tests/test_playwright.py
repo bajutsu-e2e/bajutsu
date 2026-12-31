@@ -2035,6 +2035,22 @@ def test_video_finalize_deletes_popup_recordings(tmp_path: Any) -> None:
     assert other_lane.exists()  # another lane's recording in the shared staging directory
 
 
+def test_a_popup_recording_that_cannot_be_deleted_keeps_the_scenarios_video(
+    tmp_path: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    src = tmp_path / "raw.webm"
+    src.write_bytes(b"vid")
+    stuck = tmp_path / "stuck.webm"
+    stuck.mkdir()  # `unlink` refuses a directory, as a locked file would be refused
+    drv, _ = _video_driver(tmp_path, src)
+    drv._recorded_pages = [_FakeVideoPage([], _FakeVideo(stuck))]
+    interval = drv.driver_interval("video", tmp_path / "out" / "scenario.webm")
+    assert interval is not None
+    interval.stop()
+    assert (tmp_path / "out" / "scenario.webm").exists()
+    assert "could not delete the stray recording" in caplog.text
+
+
 def test_enter_app_and_leave_app_unsupported() -> None:
     # app: rests on a native backend's own app switching; a browser has no bundle ids.
     drv, _ = _driver([])
