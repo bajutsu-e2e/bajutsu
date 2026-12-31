@@ -323,7 +323,7 @@ def _send_all(
     exchange: _Exchange,
     left: Callable[[], float],
     cancelled: CancelSource,
-) -> bool:
+) -> Exception | None:
     """Send each frame on a daemon thread, awaited in slices that read the deadline and cancel source.
 
     `Connection.send` takes no timeout, so a peer that stops reading would hold a large frame in a
@@ -331,7 +331,7 @@ def _send_all(
     bounds the handshake and the receive loop.
 
     Returns:
-        Whether every frame went out; a closed connection ends the sends short.
+        `None` when every frame went out, else the close that ended the sends short.
 
     Raises:
         _WebsocketError: The sends did not finish by the deadline.
@@ -340,22 +340,20 @@ def _send_all(
     from websockets import exceptions
 
     if not sends:
-        return True
+        return None
 
     box: dict[str, BaseException] = {}
-    sent = 0
+    closed: list[Exception] = []
 
     def work() -> None:
-        nonlocal sent
         try:
             for payload in sends:
                 conn.send(payload)
                 exchange.add("sent", payload)
-                sent += 1
-        except exceptions.ConnectionClosed:
+        except exceptions.ConnectionClosed as e:
             # Frames the peer sent before closing are still read next, so a failure can quote them;
-            # the shortfall stops any of them from passing the step.
-            return
+            # the returned close stops any of them from passing the step.
+            closed.append(e)
         except Exception as e:  # noqa: BLE001  # handed to the waiting step, which re-raises it
             box["error"] = e
 
@@ -371,7 +369,7 @@ def _send_all(
         thread.join(min(_SLICE, max(left(), 0.001)))
     if "error" in box:
         raise box["error"]
-    return sent == len(sends)
+    return closed[0] if closed else None
 
 
 def _unblock(conn: Any) -> None:
@@ -380,7 +378,9 @@ def _unblock(conn: Any) -> None:
         conn.socket.shutdown(socket.SHUT_RDWR)
 
 
-def _closed_failure(conn: Any, error: Exception, kept: list[_Frame]) -> _WebsocketError:
+def _closed_failure(
+    conn: Any, error: Exception, kept: list[_Frame], before: str = "a frame matched"
+) -> _WebsocketError:
     if _is_too_big(error):
         return _WebsocketError(
             f"websocket: a frame is larger than the {MAX_FRAME_BYTES}-byte limit"
@@ -391,11 +391,11 @@ def _closed_failure(conn: Any, error: Exception, kept: list[_Frame]) -> _Websock
     if getattr(error, "rcvd_then_sent", None) is not True and code in (1002, 1007):
         return _WebsocketError(
             f"websocket: the server broke the WebSocket protocol (closed with code {code}) "
-            f"before a frame matched; {_frames_of(kept)}"
+            f"before {before}; {_frames_of(kept)}"
         )
     return _WebsocketError(
-        f"websocket: the peer closed the connection (code {_close_code(conn)}) before a "
-        f"frame matched; {_frames_of(kept)}"
+        f"websocket: the peer closed the connection (code {_close_code(conn)}) before "
+        f"{before}; {_frames_of(kept)}"
     )
 
 
@@ -415,7 +415,7 @@ def _receive(
     from websockets import exceptions
 
     kept: list[_Frame] = []
-    all_sent = _send_all(conn, sends, exchange, left, cancelled)
+    cut_short = _send_all(conn, sends, exchange, left, cancelled)
     while True:
         if cancelled():
             raise RunCancelled
@@ -438,11 +438,8 @@ def _receive(
             frame = _Frame(None, len(raw), hashlib.sha256(raw).hexdigest())
             matched = False
         if matched:
-            if not all_sent:
-                raise _WebsocketError(
-                    f"websocket: the peer closed the connection (code {_close_code(conn)}) "
-                    "before every frame was sent"
-                )
+            if cut_short is not None:
+                raise _closed_failure(conn, cut_short, [*kept, frame], "every frame was sent")
             return kept, frame
         # Tested against `until` first, so the cap never fails a frame that would have matched.
         if len(kept) >= MAX_UNMATCHED_FRAMES:

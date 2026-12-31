@@ -80,7 +80,8 @@ def test_a_peer_that_closes_mid_send_ends_the_sends_without_an_error() -> None:
             if payload == "b":
                 raise exceptions.ConnectionClosedOK(None, None)
 
-    assert not ws._send_all(_Closing(), ["a", "b", "c"], exchange, lambda: 5.0, lambda: False)
+    closed = ws._send_all(_Closing(), ["a", "b", "c"], exchange, lambda: 5.0, lambda: False)
+    assert isinstance(closed, exceptions.ConnectionClosedOK)
 
     # The frame sent before the close is recorded; the one that met it, and the rest, are not.
     assert [e["payload"] for e in exchange.entries] == ["a"]

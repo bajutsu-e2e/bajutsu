@@ -342,6 +342,43 @@ def test_a_match_after_the_peer_closed_mid_send_fails() -> None:
         _receive(_Closed(), matcher, ["a", "b"], _Exchange(), lambda: 5.0, lambda: False, 5.0)
 
 
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        (1009, "a frame is larger than the 1048576-byte limit"),
+        (
+            1007,
+            r"broke the WebSocket protocol \(closed with code 1007\) before every frame was sent",
+        ),
+        (1011, r"peer closed the connection .*before every frame was sent; 1 frame\(s\) received"),
+    ],
+)
+def test_a_short_send_keeps_the_diagnosis_of_the_close(code: int, expected: str) -> None:
+    from websockets import exceptions
+    from websockets.frames import Close
+
+    from bajutsu.common.orchestrator.actions.handlers.websocket import (
+        _Exchange,
+        _Matcher,
+        _receive,
+    )
+
+    class _Closed:
+        protocol = None
+
+        def send(self, _payload: Any) -> None:
+            # This side started the close, as the client library does over a bad frame.
+            raise exceptions.ConnectionClosedError(None, Close(code, ""), None)
+
+        def recv(self, timeout: float) -> str:
+            return "ready"  # buffered before the frame that closed the connection
+
+    matcher = _Matcher()
+    matcher.contains = "ready"
+    with pytest.raises(base.SelectorError, match=expected):
+        _receive(_Closed(), matcher, ["a"], _Exchange(), lambda: 5.0, lambda: False, 5.0)
+
+
 def test_the_thousand_and_first_unmatched_frame_fails() -> None:
     def handler(conn: Any) -> None:
         for i in range(MAX_UNMATCHED_FRAMES + 1):
