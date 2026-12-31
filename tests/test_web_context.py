@@ -12,7 +12,7 @@ from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import Effective, WebConfig, load_config, resolve
 from bajutsu.common.config.preconditions import resolve_preconditions
 from bajutsu.common.devices.errors import PreconditionError
-from bajutsu.common.drivers.playwright import PlaywrightDriver, _Started
+from bajutsu.common.drivers.playwright import PlaywrightDriver, _functions, _Started
 from bajutsu.common.platform_lifecycle.environments.web import _resolved_context
 from bajutsu.common.runner.web_context_tokens import context_hook_names, resolve_context_tokens
 from bajutsu.common.scenario import Scenario, load_scenarios
@@ -284,6 +284,8 @@ def test_a_cookie_the_browser_refuses_is_named_without_its_value(
     def refuse(_self: _Context, _cookies: list[dict[str, Any]]) -> None:
         raise Error("Invalid cookie fields: s3cret")
 
+    # The error types are memoized for the process, and another test's fake Playwright can fill them.
+    monkeypatch.setattr(_functions, "_PW_ERRORS", None)
     monkeypatch.setattr(_Context, "add_cookies", refuse)
     drv = _driver(
         _Browser(), WebContext(cookies=[WebCookie(name="a=b", value="s3cret", domain="app.test")])
