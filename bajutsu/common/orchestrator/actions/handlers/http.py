@@ -68,6 +68,7 @@ _MIN_DERIVED_BODY = 8
 # well inside the format's 70-character limit (RFC 2046).
 _BOUNDARY_PREFIX = "bajutsu-"
 _OCTET_STREAM = "application/octet-stream"
+_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*")  # RFC 3986
 # Stands for a file part's bytes in the recorded `multipart` body; the number is the part's
 # `requestFiles` index, so a reader (and the redactor) can pair the two records.
 _FILE_PLACEHOLDER = "[file:{index}]"
@@ -289,8 +290,16 @@ def _body(request: HttpRequest) -> tuple[bytes | None, dict[str, str], _Sent | N
 def _prepare(request: HttpRequest) -> Request:
     """Build the request, refusing any protocol but http/https."""
     if not request.url.startswith(("http://", "https://")):
+        # The scheme alone: the rest of a URL can carry values that do not belong in a report.
+        # `://` is required, so the user name in `user:password@host` is not taken for one.
+        scheme, sep, _ = request.url.partition("://")
+        got = (
+            f"scheme {scheme!r}"
+            if sep and _SCHEME.fullmatch(scheme)
+            else "a URL with no `scheme://`"
+        )
         raise _HttpError(
-            f"http: only http/https URLs are allowed, got {request.url!r}", "disallowed protocol"
+            f"http: only http/https URLs are allowed, got {got}", "disallowed protocol"
         )
     try:
         data, headers, sent = _body(request)

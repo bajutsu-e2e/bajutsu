@@ -450,3 +450,19 @@ def test_a_multi_target_scenario_writes_step_entries_to_the_primary_target(
     assert not (tmp_path / "00-s" / "site" / "network.json").exists()
     data = json.loads((tmp_path / "00-s" / "app" / "network.json").read_text(encoding="utf-8"))
     assert [d["path"] for d in data] == ["/step"]
+
+
+@pytest.mark.parametrize(
+    ("url", "got"),
+    [
+        ("ftp://host/x?token=s3cret", "got scheme 'ftp'"),
+        ("host/x?token=s3cret", "got a URL with no `scheme://`"),
+        ("user:s3cret@host", "got a URL with no `scheme://`"),
+        ("s3cret x://host", "got a URL with no `scheme://`"),
+    ],
+)
+def test_a_rejected_url_is_named_by_its_scheme_alone(url: str, got: str) -> None:
+    with pytest.raises(base.SelectorError) as error:
+        http_handler._do_http(HttpRequest.model_validate({"url": url}), {})
+    message = str(error.value)
+    assert message.endswith(got) and "s3cret" not in message
