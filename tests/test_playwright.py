@@ -7,6 +7,7 @@ launching Chromium.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -29,6 +30,7 @@ from bajutsu.common.drivers.playwright._functions import (
     _FRAME_QUERY_JS,
     _call_script,
 )
+from bajutsu.common.evidence import FileSink
 
 
 def _one(driver: base.Driver, sel: base.Selector, name: str) -> str | None:
@@ -1989,6 +1991,29 @@ def test_finalized_video_keeps_its_real_webm_magic_bytes(tmp_path: Any) -> None:
     assert target.suffix == ".webm"
     assert target.read_bytes()[:4] == ebml_magic  # the genuine WebM signature, byte for byte
     assert not src.exists()
+
+
+def test_failed_video_move_deletes_the_staged_recording(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_dir = tmp_path / "run"
+    src = run_dir / "_video_tmp" / "raw.webm"
+    src.parent.mkdir(parents=True)
+    src.write_bytes(b"vid")
+    drv, _ = _video_driver(src.parent, src)
+    sink = FileSink(run_dir, driver_interval=drv.driver_interval, video_extension="webm")
+    recordings = sink.start_scenario_intervals("s1", ["video"])
+
+    def fail(*_args: Any) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(shutil, "move", fail)
+
+    assert sink.finish_scenario_intervals("s1", recordings) == []
+    assert not src.exists()
+    assert sink.take_dropped_captures() == [
+        ("video", "the recording could not be finalized (OSError); its files were deleted")
+    ]
 
 
 def test_enter_app_and_leave_app_unsupported() -> None:

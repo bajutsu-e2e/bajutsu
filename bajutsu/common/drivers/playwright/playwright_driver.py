@@ -533,6 +533,10 @@ class PlaywrightDriver:
             return None  # this lane was not asked to record (video not in the capture policy)
         driver = self
 
+        def note_source(source: Path) -> None:
+            # A failed move leaves the recording there, so the sink has to know where to delete it.
+            interval.source_path = source
+
         class _VideoCapture:
             def signal(self, sig: int) -> None:  # noqa: ARG002  # Driver shape
                 return None
@@ -540,7 +544,7 @@ class PlaywrightDriver:
             def wait(self, timeout: float) -> None:  # noqa: ARG002  # Driver shape
                 # timeout is unused: Playwright finalizes the context's video synchronously here,
                 # with no child process to wait on; the signature matches the intervals.Proc protocol.
-                driver._finalize_video(path)
+                driver._finalize_video(path, note_source)
 
             def await_stderr(self, needle: str, timeout: float) -> float | None:  # noqa: ARG002  # Driver shape
                 # No child process, so no stderr to wait on: this lane stamps `true_start` from
@@ -550,7 +554,7 @@ class PlaywrightDriver:
             def await_stdout(self, timeout: float) -> float | None:  # noqa: ARG002  # Driver shape
                 return None
 
-        return intervals.Interval(
+        interval = intervals.Interval(
             kind="video",
             path=path,
             provider=self.name,
@@ -564,8 +568,9 @@ class PlaywrightDriver:
             stops_when_stop_returns=True,
             _proc=_VideoCapture(),
         )
+        return interval
 
-    def _finalize_video(self, target: Path) -> None:
+    def _finalize_video(self, target: Path, note_source: Callable[[Path], None]) -> None:
         """Close the context (Playwright writes the file on close), then move the video to `target`.
 
         Called when the scenario's steps are done, so closing the context early is safe; the later
@@ -584,8 +589,10 @@ class PlaywrightDriver:
             return
         # Let a failed move surface (like the iOS interval providers): swallowing it would record a
         # video artifact path that doesn't exist, turning a real problem into a silent one.
+        source = video.path()
+        note_source(Path(source))
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(video.path(), str(target))
+        shutil.move(source, str(target))
 
     def _console_interval(self, path: Path) -> intervals.Interval:
         """Stream the live page's console messages and uncaught errors to `path` until stopped."""
