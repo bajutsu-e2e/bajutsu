@@ -3135,6 +3135,10 @@ def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str
             return (*_dispatch_matrix(plan, progress_fn), [])
         return (*_dispatch_single(plan, progress_fn), [])
     except BaseException as e:
+        # A `typer.Exit` raised below has already echoed what went wrong; an exit code alone would
+        # replace that reason with nothing, so it carries no abort report of its own.
+        if isinstance(e, typer.Exit):
+            raise
         # A device error can quote the launch arguments or environment it was sent.
         effs = {name: setup.eff for name, setup in plan.targets.items()}
         mask = _outbound_text(effs, plan.secret_values)
@@ -3160,14 +3164,14 @@ def _union_patterns(plan: _RunPlan) -> list[RedactPattern]:
 
 
 def _report_abort(plan: _RunPlan, reason: str) -> Path | None:
-    """Write the failing report of a run that stopped before writing its own.
+    """Make the report of an aborted run a failing one, writing it if the run had not.
 
-    Returns the `manifest.json` path, or None when none was written here: the run had already
-    reported, or the report could not be written. Nothing raised here replaces the abort itself.
+    Returns the `manifest.json` path, or None when it could not be written. Nothing raised here
+    replaces the abort itself.
     """
     manifest = plan.runs_dir / plan.run_id / "manifest.json"
     if manifest.exists():
-        return None
+        return manifest if abort.fail_written_report(manifest.parent, reason) else None
     try:
         # Before the report, so it shows the `afterRun` block, as a finished run's does (BE-0491).
         _finish_hooks(plan)

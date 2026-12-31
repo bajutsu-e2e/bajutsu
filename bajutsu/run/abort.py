@@ -14,13 +14,11 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-import typer
-
 from bajutsu import __version__
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.orchestrator import RunResult
-from bajutsu.common.report.load import result_from_entry
+from bajutsu.common.report.load import rebake, result_from_entry
 from bajutsu.common.report.manifest import SCHEMA_VERSION, git_revision
 from bajutsu.common.runner import evidence_sid, reroot_evidence
 from bajutsu.common.scenario import Redact, RedactPattern, Scenario
@@ -87,10 +85,29 @@ def write_run_start(
 
 def abort_reason(error: BaseException, mask: Callable[[str], str]) -> str:
     """The run-level reason an abort records: the error's type, and its message masked."""
-    if isinstance(error, typer.Exit):
-        return f"the run stopped with exit code {error.exit_code}"
     message = mask(str(error))
     return f"{type(error).__name__}: {message}" if message else type(error).__name__
+
+
+def fail_written_report(run_dir: Path, reason: str) -> bool:
+    """Turn a report written before the abort, such as before a failing teardown, into a failed one.
+
+    Returns False when the manifest could not be rewritten.
+    """
+    path = run_dir / "manifest.json"
+    try:
+        # Its content was redacted when written, and *reason* arrives masked.
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest.update(ok=False, aborted=reason)
+        path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    except (OSError, ValueError, AttributeError) as e:
+        _logger.warning("could not mark the written report as aborted (%s)", type(e).__name__)
+        return False
+    try:
+        rebake(run_dir)
+    except (OSError, ValueError) as e:
+        _logger.warning("could not re-render the aborted run's report (%s)", type(e).__name__)
+    return True
 
 
 def recover_results(run_dir: Path, slots: Sequence[Slot], reason: str) -> list[RunResult]:

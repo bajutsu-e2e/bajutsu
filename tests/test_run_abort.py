@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import typer
 from run_cli import invoke
 from typer.testing import CliRunner, Result
 
@@ -23,7 +24,7 @@ from bajutsu.common.report.load import load_run, rebake
 from bajutsu.common.report.manifest import manifest_cancelled, scenario_result_dict
 from bajutsu.common.runner import pipeline
 from bajutsu.common.scenario import Scenario
-from bajutsu.run import abort
+from bajutsu.run import abort, cli
 from bajutsu.run.cli import _abort_slots
 
 PASSING = "  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
@@ -140,6 +141,38 @@ def test_an_abort_after_every_scenario_passed_is_still_a_failed_run(
     rerun = _run(tmp_path, "--rerun-failed", run_dir.name)
     assert rerun.exit_code == 2, rerun.output
     assert "aborted after every scenario passed" in rerun.output
+
+
+def test_a_teardown_that_fails_after_the_report_turns_it_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    def faulty(*args: Any, **kwargs: Any) -> None:
+        close_pools(*args, **kwargs)
+        raise DeviceError("lease teardown failed")
+
+    monkeypatch.setattr("bajutsu.run.cli.close_pools", faulty)
+
+    result = _run(tmp_path)
+
+    assert result.exit_code == 2, result.output
+    assert "FAIL  " in result.output
+    manifest = _manifest(tmp_path)
+    assert manifest["ok"] is False
+    assert manifest["aborted"] == "DeviceError: lease teardown failed"
+    assert 'name="run aborted"' in (_run_dir(tmp_path) / "junit.xml").read_text(encoding="utf-8")
+
+
+def test_a_usage_exit_writes_no_abort_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def usage(*_a: object, **_k: object) -> None:
+        raise typer.Exit(2)
+
+    monkeypatch.setattr(cli, "run_and_report", usage)
+
+    assert _run(tmp_path).exit_code == 2
+    assert not (_run_dir(tmp_path) / "manifest.json").exists()
 
 
 def test_a_report_that_cannot_be_written_leaves_the_abort_as_the_error(
