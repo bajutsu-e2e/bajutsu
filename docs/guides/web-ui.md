@@ -75,7 +75,16 @@ The tab views live in [`bajutsu/templates/`](../../bajutsu/templates/), and each
 
 One crawl job writes into a run at a time. Until that job finishes, `POST /api/crawl` answers 409 to a continue or a resume of the run.
 
-Authoring drops the open file when you change the target or the config. **Save** writes to the target that the file came from. The page asks before it discards unsaved YAML edits. It asks before a target change or a page reload. It also asks before **Load**, **Open in Authoring**, **Finish**, and an organization switch. After a config change, you can decline and keep the text to copy. The page does not save that text.
+Authoring drops the open file when you change the target or the config. **Save** writes to the target that the file came from. The page asks before these actions discard unsaved YAML edits:
+
+- a target change
+- a page reload
+- **Load**
+- **Open in Authoring**
+- **Finish**
+- an organization switch
+
+After a config change, you can decline and keep the text to copy. The page does not save that text.
 
 Triage shows a proposed fix as a diff. **Apply fix** and **Apply & re-run** write it. A fix that would weaken or break the scenario shows its warnings and has no apply button. The panel decides this in [`serve.pure.mjs`](../../bajutsu/templates/serve.pure.mjs). [`triage --apply --write`](../reference/cli.md#triage) follows the same rule.
 

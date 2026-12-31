@@ -772,7 +772,7 @@ async function switchOrg(slug){
   // its tail opens the "Open config" modal when no config is bound, so a refused switch would pop a
   // dialog over whatever the user was doing.
   if(d.error){alert(d.error);await resync();return false}
-  hook('authorDiscard')();  // agreed to above, so the reload does not ask again
+  await hook('authorDiscard')();  // agreed to above, so the reload does not ask again
   location.reload();
   return true;
 }

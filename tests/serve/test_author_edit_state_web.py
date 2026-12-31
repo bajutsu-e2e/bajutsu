@@ -277,3 +277,35 @@ def test_a_link_to_another_org_keeps_the_edits_when_declined(
     assert posts == []
     assert editor.page.input_value("#au-yaml") == text
     assert 'organization "beta"' in (editor.page.text_content(host) or "")
+
+
+def test_a_load_that_lands_after_a_target_change_is_dropped(editor: _Editor) -> None:
+    held: list[Route] = []
+
+    def keep(route: Route) -> None:  # Playwright cannot take `held.append` itself
+        held.append(route)
+
+    editor.page.route("**/api/scenario?**", keep)
+    with editor.page.expect_request("**/api/scenario?**"):
+        editor.page.click("#au-load")
+    _switch_target(editor, "other", "other.yaml")
+    with editor.page.expect_request_finished(lambda r: r == held[0].request):
+        held[0].continue_()
+    editor.page.evaluate("() => new Promise(done => setTimeout(done, 500))")
+    editor.assert_reset()
+
+
+def test_a_confirmed_org_switch_ends_the_live_session_first(editor: _Editor) -> None:
+    calls: list[str] = []
+
+    def answer(route: Route) -> None:
+        calls.append(route.request.url.split("/api/")[1])
+        route.fulfill(content_type="application/json", body="{}")
+
+    editor.page.route("**/api/capture/*", answer)
+    editor.page.route("**/api/org", answer)
+    editor.page.click("#au-live-start")
+    editor.page.locator("#au-live-stop").wait_for()
+    with editor.page.expect_navigation():
+        editor.page.evaluate(f"() => {{ ({_SWITCH})(); }}")
+    assert [c for c in calls if c in ("org", "capture/close")] == ["org", "capture/close"]

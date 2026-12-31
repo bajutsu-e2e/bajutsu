@@ -639,7 +639,8 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   });
 
   authorConfirmDiscard=auConfirmDiscard;
-  authorDiscard=()=>auDetach(false);
+  // The live session goes first: a reload that leaves it open holds the server's one capture slot.
+authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
 
   // ---- Edit mode (BE-0013): screenshot picker + structured YAML editing ----
   async function auLoadScenarios(){
