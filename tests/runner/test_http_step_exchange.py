@@ -219,6 +219,14 @@ def test_a_refused_url_with_no_scheme_records_nothing_of_it() -> None:
     assert (ex.url, ex.path) == ("", "")
 
 
+def test_a_url_urlsplit_rejects_is_recorded_with_no_path() -> None:
+    recorder = StepExchangeRecorder()
+    with recording(recorder), pytest.raises(base.SelectorError):
+        http_handler._do_http(HttpRequest.model_validate({"url": "http://[host/x"}), {})
+    [(ex, _)] = recorder.snapshot_timed()
+    assert (ex.url, ex.path) == ("http://[host/x", "")
+
+
 # --- Unit 3: the sink and the pipeline ---------------------------------------------------------
 
 
