@@ -451,3 +451,43 @@ def test_ctrl_z_stops_and_continues_the_child_with_the_wrapper(workspace: Path) 
         proc.wait(timeout=10)
         with contextlib.suppress(ProcessLookupError, UnboundLocalError):
             os.kill(child, signal.SIGKILL)
+
+
+@_needs_pgrep
+def test_ctrl_z_before_the_child_is_registered_still_reaches_it(workspace: Path) -> None:
+    # A delay ahead of the registration holds open the window a loaded machine opens by itself.
+    with (workspace / "site" / "sitecustomize.py").open("a", encoding="utf-8") as site:
+        site.write(_SLOW_REGISTRATION)
+    proc = _once(workspace)
+    try:
+        assert proc.stdout is not None and proc.stdout.readline() == b"ready\n"
+        child = _child_of(proc.pid, time.monotonic() + 30)
+        assert _wait_until((workspace / "slowed.marker").exists)  # the registration is held
+        proc.send_signal(signal.SIGTSTP)
+        assert _wait_until(
+            lambda: _state(child).startswith("T") and _state(proc.pid).startswith("T")
+        )
+    finally:
+        proc.kill()
+        with contextlib.suppress(OSError):
+            os.kill(child, signal.SIGKILL)
+
+
+# Only the wrapper is slowed: its child reads this file too, and would otherwise print too late.
+_SLOW_REGISTRATION = """
+import pathlib
+import sys
+import time
+
+if "--once" in sys.orig_argv:
+    from bajutsu.serve import jobs
+
+    _register = jobs._register_proc
+
+    def _slow_register(*args, **kwargs):
+        (pathlib.Path.cwd() / "slowed.marker").touch()
+        time.sleep(1)
+        return _register(*args, **kwargs)
+
+    jobs._register_proc = _slow_register
+"""

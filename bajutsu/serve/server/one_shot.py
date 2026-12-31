@@ -22,6 +22,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -386,6 +387,11 @@ class _Child(Protocol):
         raise NotImplementedError
 
 
+# How long a Ctrl-Z waits for a child that is still being spawned, and how often it looks.
+_SPAWN_WAIT_S = 2.0
+_SPAWN_POLL_S = 0.02
+
+
 class _SignalRelay:
     """The signal handlers of `cancel_on_signals`, with the helper threads they wake."""
 
@@ -395,10 +401,12 @@ class _SignalRelay:
         self._wake = threading.Event()
         self._kill_now = threading.Event()
         self._done = threading.Event()
+        self._stop_waiting = threading.Event()
         self._previous: dict[signal.Signals, Any] = {}
         self._helpers = [
             threading.Thread(target=self._relay, args=(self._wake, child.request), daemon=True),
             threading.Thread(target=self._relay, args=(self._kill_now, child.kill), daemon=True),
+            threading.Thread(target=self._redeliver_stop, daemon=True),
         ]
 
     def install(self) -> None:
@@ -428,6 +436,7 @@ class _SignalRelay:
         self._done.set()
         self._wake.set()
         self._kill_now.set()
+        self._stop_waiting.set()
         for helper in self._helpers:
             helper.join(timeout=1.0)
 
@@ -454,7 +463,26 @@ class _SignalRelay:
             with contextlib.suppress(OSError):
                 os.killpg(pgid, sig)
 
+    def _redeliver_stop(self) -> None:
+        while True:
+            self._stop_waiting.wait()
+            deadline = time.monotonic() + _SPAWN_WAIT_S
+            while self._child.pgid() is None and time.monotonic() < deadline:
+                if self._done.wait(_SPAWN_POLL_S):
+                    break
+            if self._done.is_set():
+                return
+            os.kill(os.getpid(), signal.SIGTSTP)
+            while self._stop_waiting.is_set() and not self._done.wait(_SPAWN_POLL_S):
+                pass
+
     def _stop(self, _signum: int, _frame: object) -> None:
+        # A child can be running before this process has registered it, and a stop taken then
+        # would leave it running. So the first stop with no child waits for one.
+        if self._child.pgid() is None and not self._stop_waiting.is_set():
+            self._stop_waiting.set()
+            return
+        self._stop_waiting.clear()
         self._signal_group(signal.SIGSTOP)
         # Stop this process the way the default disposition would, then pick up where it left off.
         signal.signal(signal.SIGTSTP, signal.SIG_DFL)
