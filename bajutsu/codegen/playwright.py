@@ -177,6 +177,8 @@ _RECORDER_SETUP = [
     + "status: res ? res.status() : null, body: req.postData() });",
     "});",
     "page.on('requestfailed', async req => {",
+    "  // A request the page cancelled is not counted: whether the cancel lands in time is a race.",
+    "  if (/ERR_ABORTED|NS_BINDING_ABORTED|cancelled/.test(req.failure()?.errorText ?? '')) return;",
     "  const res = await req.response();",
     "  exchanges.push({ method: req.method(), url: req.url(), "
     + "status: res ? res.status() : null, body: req.postData() });",

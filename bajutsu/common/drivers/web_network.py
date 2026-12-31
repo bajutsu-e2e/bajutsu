@@ -15,6 +15,7 @@ a `request` assertion would. No model is consulted anywhere — prime directive 
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
@@ -29,6 +30,9 @@ if TYPE_CHECKING:
     from bajutsu.common.scenario.models.mocks import Mock, MockResponse
 
 _logger = logging.getLogger(__name__)
+
+# The failure texts of a request the page itself cancelled: Chromium, Firefox, WebKit.
+ABORTED_FAILURE_PATTERN = "ERR_ABORTED|NS_BINDING_ABORTED|cancelled"
 
 
 class WebNetworkCollector:
@@ -88,8 +92,14 @@ class WebNetworkCollector:
         self._record(request)
 
     def _on_failed(self, request: Any) -> None:
-        """Keep a request that got no complete response (refused, reset, aborted), as iOS does."""
-        self._record(request, error=request.failure or "request failed")
+        """Keep a request that got no complete response (refused, reset).
+
+        A request the page aborted is dropped: whether the cancel beats the transport is a race, so
+        counting it would let a `request` assertion's verdict change between runs.
+        """
+        error = request.failure or "request failed"
+        if re.search(ABORTED_FAILURE_PATTERN, error) is None:
+            self._record(request, error=error)
 
     def _record(self, request: Any, error: str | None = None) -> None:
         try:

@@ -118,6 +118,16 @@ def test_records_a_failed_request_with_its_error() -> None:
     assert ex.error == "net::ERR_CONNECTION_REFUSED"
 
 
+@pytest.mark.parametrize(
+    "failure", ["net::ERR_ABORTED", "NS_BINDING_ABORTED", "Load request cancelled"]
+)
+def test_a_request_the_page_aborted_is_not_recorded(failure: str) -> None:
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+    page.fail(_FakeRequest("GET", "https://api.test/items", failure=failure))
+    assert collector.snapshot() == []
+
+
 def test_a_transfer_failing_after_its_response_keeps_the_status_and_reads_no_body() -> None:
     page = _FakePage()
     collector = WebNetworkCollector(page)
