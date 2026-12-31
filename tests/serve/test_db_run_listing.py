@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from _shared import fake_popen, project, write_run
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, event
 
 from bajutsu import serve as srv
 from bajutsu.serve.artifacts import ArtifactStore
@@ -503,3 +503,26 @@ def test_purging_a_run_drops_its_versions(serve_engine: Callable[..., Engine]) -
     assert repo.purge_run("a", org_id="default")
     with repo._engine.connect() as conn:
         assert conn.execute(text("SELECT count(*) FROM run_app_versions")).scalar_one() == 0
+
+
+def test_list_runs_reads_one_orgs_history_through_its_index() -> None:
+    # SQLite-only: EXPLAIN QUERY PLAN is its own dialect. The statement explained is the one
+    # `list_runs` emits, so the query and the index cannot drift apart unnoticed.
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    emitted: list[tuple[str, Any]] = []
+
+    @event.listens_for(engine, "before_cursor_execute")
+    def capture(_conn: Any, _cursor: Any, statement: str, parameters: Any, *_: Any) -> None:
+        emitted.append((statement, parameters))
+
+    SqlRepository(engine).list_runs(org_id="default")
+    statement, parameters = emitted[-1]
+
+    with engine.connect() as conn:
+        rows = conn.exec_driver_sql(f"EXPLAIN QUERY PLAN {statement}", parameters)
+        plan = " ".join(str(row[-1]) for row in rows)
+    engine.dispose()
+
+    assert "USING INDEX ix_runs_org_id_created_at (org_id=?)" in plan
+    assert "TEMP B-TREE" not in plan  # the index gives the order too, so nothing is sorted

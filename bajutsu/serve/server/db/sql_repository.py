@@ -2551,6 +2551,15 @@ class SqlRepository:
                 "cancel_requested": bool(row.cancel_requested),
             }
 
+    def job_status(self, job_id: str) -> str | None:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobRecord
+
+        with Session(self._engine) as session:
+            return session.scalar(select(JobRecord.status).where(JobRecord.id == job_id))
+
     def finished_job_ids(self, job_ids: Iterable[str]) -> set[str]:
         from sqlalchemy import select
         from sqlalchemy.orm import Session

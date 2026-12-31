@@ -9,17 +9,18 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from _shared import StubArtifactStore
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, event, select
 from sqlalchemy.orm import Session
 
 from bajutsu import serve as srv
 from bajutsu.serve.helpers import ServeStartupError
 from bajutsu.serve.server.db import (
     QueuedJob,
+    Repository,
     RunOrgConflictError,
     RunRecord,
     SqlRepository,
@@ -488,6 +489,20 @@ def test_db_executor_inserts_a_queued_job(serve_engine: Callable[..., Engine]) -
     assert leased is not None and leased.id == job.id
 
 
+def test_job_status_reads_only_the_status(serve_engine: Callable[..., Engine]) -> None:
+    engine, repo = _engine_repo(serve_engine)
+    repo.enqueue_job("j1", org_id="o1", spec={"cmd": []})
+    emitted: list[str] = []
+
+    @event.listens_for(engine, "before_cursor_execute")
+    def capture(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        emitted.append(statement)
+
+    assert repo.job_status("j1") == "queued"
+    assert " ".join(emitted[-1].split()).startswith("SELECT jobs.status FROM jobs WHERE")
+    assert repo.job_status("missing") is None
+
+
 # ---------------------------------------------------------------------------
 # PostCompletionLogBus (BE-0106)
 # ---------------------------------------------------------------------------
@@ -769,3 +784,39 @@ def test_post_completion_logbus_discard_forgets_the_final(
     assert bus.final("j1") == '{"status": "done"}'
     bus.discard("j1")
     assert bus.final("j1") is None
+
+
+def test_a_log_bus_answers_nothing_for_a_row_gone_after_its_status_was_read() -> None:
+    """The status and the row are two reads, so the row can be gone by the second."""
+    statuses = iter(["done"])
+
+    class Gone:
+        def job_status(self, job_id: str) -> str | None:
+            return next(statuses, None)
+
+        def get_job(self, job_id: str) -> None:
+            return None
+
+    repo = cast(Repository, Gone())
+    assert PostCompletionLogBus(repo).final("j") is None
+
+    statuses = iter(["done"])
+    stream = PostCompletionLogBus(repo, poll_interval=0.01).stream("j", timeout=0.01)
+    assert list(stream) == []
+
+
+def test_a_log_bus_polls_a_running_job_without_loading_its_row() -> None:
+    loads = 0
+
+    class Running:
+        def job_status(self, job_id: str) -> str | None:
+            return "leased"
+
+        def get_job(self, job_id: str) -> None:
+            nonlocal loads
+            loads += 1
+
+    repo = cast(Repository, Running())
+    assert PostCompletionLogBus(repo).final("j") is None
+    assert next(PostCompletionLogBus(repo, poll_interval=0.01).stream("j", timeout=0.01)) is None
+    assert loads == 0
