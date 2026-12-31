@@ -684,7 +684,9 @@ class Redactor:
             out["url"] = self.redact_text(mask_url(url, self._key_names, PLACEHOLDER))
         # `error` too: an `http` step's failure text can quote the url it sent (BE-0524).
         if isinstance(error := out.get("error"), str):
-            out["error"] = self.redact_text(mask_urls_in(error, self._key_names, PLACEHOLDER))
+            # A transport error quotes a rejected value the way `repr` spells it.
+            quoted = self.redact_quoted(error)
+            out["error"] = self.redact_text(mask_urls_in(quoted, self._key_names, PLACEHOLDER))
         for key in ("request", "response"):
             body = out.get(f"{key}Body")
             if isinstance(body, str):
