@@ -192,3 +192,37 @@ def test_a_failed_triage_start_says_why_and_frees_the_button(
     page.locator("#box #triage-status").get_by_text(message).wait_for(state="attached")
     page.locator("#box #triage-go:not(.running):enabled").wait_for(state="attached")
     page.locator("#box #triage-stop").wait_for(state="hidden")
+
+
+def test_a_superseded_triage_start_closes_its_stream_and_frees_the_button(
+    page: Page, base_url: str
+) -> None:
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    page.route("**/api/triage", hold)
+    page.route("**/api/jobs/7/events", lambda r: None)
+    # The page keeps no handle on a superseded stream, so record each one as it opens.
+    page.add_init_script(
+        "window.streams = []; window.EventSource = class extends EventSource {"
+        " constructor(url) { super(url); window.streams.push(this); } };"
+    )
+    with page.expect_request("**/api/triage"):
+        _diagnose(page, base_url)
+    # A Triage under another root leaves the first panel on the page, unlike a re-render in place.
+    page.evaluate(
+        """async () => {
+            const host = document.body.appendChild(document.createElement('div'));
+            host.innerHTML = '<div id="triagepanel"></div>';
+            (await import('/serve.core.mjs')).hook('openTriage')('r2', {root: host});
+        }"""
+    )
+    _json(held[0], {"jobId": "7"})
+    page.wait_for_function(
+        "() => window.streams.some(s => s.url.endsWith('/api/jobs/7/events')"
+        " && s.readyState === EventSource.CLOSED)"
+    )
+    page.locator("#box #triage-go:not(.running):enabled").wait_for(state="attached")
+    page.locator("#box #triage-stop").wait_for(state="hidden")

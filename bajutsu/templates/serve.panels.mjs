@@ -500,7 +500,8 @@ async function runTriage(id){
     onEnd:()=>{if(current())state.triageJobId=null;},
     onLog:line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},onDone:j=>triageDone(id,target,scenario,j)});
   // A later Triage owns the panel now, so this run's stream must not write into it.
-  if(!current()){if(stream)stream.close();return;}
+  // That Triage may sit under the other root, leaving this panel on the page, so free its button too.
+  if(!current()){if(stream){stream.close();setBusy(go,stop,false);}return;}
   triStream=stream;
 }
 function triageDone(id,target,scenario,j){
