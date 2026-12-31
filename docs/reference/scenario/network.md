@@ -69,13 +69,13 @@ To check how a server answers a header on a socket, use the [`websocket` step](s
 - bajutsu sees OkHttp traffic alone, not `HttpURLConnection`, other clients, or a `WebView`.
 - The library (same file) copies up to 64 KiB of a response body as the app reads it. It reports the
   exchange when the body ends or reaches that limit. A read error or the app closing the body also
-  sends the report.
+  sends the report. A read error adds `error` beside the `status`.
 - A body the app closes unread has no `responseBody`. A `responseSchema` assertion on it fails.
 - The app may read less than 64 KiB and leave the body open. That exchange never arrives.
 - Some exchanges skip that wait and carry no `responseBody`. These are `text/event-stream`, `101`,
   `204`, and `304` responses. A `HEAD` response and a zero-length one skip it too.
 - The library skips a request body that is one-shot, duplex, of unknown length, or over 64 KiB.
-- The app reports a transport error with no `status`, as iOS does.
+- The app reports a transport error with `error` and no `status`, as iOS does.
 - The library reads no `BAJUTSU_MOCKS` and has no control channel. `mocks` and `setMocks` stub no
   Android traffic.
 
@@ -92,7 +92,7 @@ bajutsu never pairs a request with a response afterwards.
 | `requestBody`, `responseBody` | Text. Absent when empty or not text. |
 | `durationMs` | How long the exchange took. |
 | `mocked` | `true` when a mock served it. |
-| `error` | Why the exchange did not complete, for example a refused connection. The exchange keeps its `status` when the response arrived before the transfer broke off (web and iOS). |
+| `error` | Why the exchange did not complete, for example a refused connection. The exchange keeps its `status` when the response arrived before the transfer broke off (web, iOS, and Android). |
 
 - **Order.** The collector keeps exchanges in arrival order. `BajutsuKit` and `BajutsuAndroid` each
   send one report at a time. Arrival then follows the order in which the app reports. On iOS that is
