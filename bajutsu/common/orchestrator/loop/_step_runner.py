@@ -58,6 +58,7 @@ from bajutsu.common.orchestrator.types import (
     drain_banner_dismissals,
     drain_channel_notes,
     drain_interruptions,
+    drain_page_events,
     prompt_title_check,
     push_interruption_policy,
     step_dir_name,
@@ -625,6 +626,8 @@ class _StepRunner:
         (BE-0447).
         """
         self._classify_app_crash(active_driver, outcome)
+        # Here, so every step kind carries the dialogs and page errors seen while it ran.
+        outcome.warnings = (*outcome.warnings, *drain_page_events(active_driver))
         if not outcome.ok:
             self._keep_evidence(step, active_driver, outcome)
         self.state.outcomes.append(outcome)

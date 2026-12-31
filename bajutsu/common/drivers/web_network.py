@@ -2,9 +2,9 @@
 
 The iOS path ([`network.py`](network.py)) observes traffic out-of-process: the app POSTs each
 exchange to an HTTP receiver. The web has it natively — Playwright sees every request the page
-makes — so this collector hooks the page's `requestfinished` event into the *same*
-`NetworkExchange` model and satisfies the same `Collector` protocol, so the `request` assertion,
-evidence writer, and run loop drive web traffic unchanged.
+makes — so this collector hooks the page's `requestfinished` and `requestfailed` events into the
+*same* `NetworkExchange` model and satisfies the same `Collector` protocol, so the `request`
+assertion, evidence writer, and run loop drive web traffic unchanged.
 
 Mocks (`scenario.mocks`) are fulfilled in-process via `page.route`: a matching outgoing request
 gets the canned response (no live server) instead of going out, and is recorded with
@@ -56,6 +56,7 @@ class WebNetworkCollector:
         # Requests fulfilled from a mock, by identity, so `requestfinished` records them as mocked.
         self._mocked: set[int] = set()
         page.on("requestfinished", self._on_finished)
+        page.on("requestfailed", self._on_failed)
         if self._mocks:
             page.route("**/*", self._on_route)
 
@@ -84,10 +85,17 @@ class WebNetworkCollector:
     # --- Playwright event handlers ---
 
     def _on_finished(self, request: Any) -> None:
+        self._record(request)
+
+    def _on_failed(self, request: Any) -> None:
+        """Keep a request that got no complete response (refused, reset, aborted), as iOS does."""
+        self._record(request, error=request.failure or "request failed")
+
+    def _record(self, request: Any, error: str | None = None) -> None:
         try:
             response = request.response()
         except Exception as exc:
-            # A `requestfinished` can still fire while the page is navigating or after the
+            # A `requestfinished` / `requestfailed` can still fire while the page is navigating or after the
             # context/browser has closed; `response()` then raises a Playwright error (e.g.
             # TargetClosedError). The target is gone, so there is no exchange to observe — drop the
             # late event rather than let it surface as an unhandled error on Playwright's event loop.
@@ -115,8 +123,10 @@ class WebNetworkCollector:
             **fields,
             status=response.status if response is not None else None,
             responseHeaders=dict(response.headers or {}) if response is not None else {},
-            responseBody=_body(response),
+            # A failed transfer has no complete body to read.
+            responseBody=None if error is not None else _body(response),
             mocked=mocked,
+            error=error,
         )
         self._items.append((exchange, self._now()))
 

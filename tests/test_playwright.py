@@ -1153,6 +1153,28 @@ def test_dialog_is_auto_dismissed_and_recorded() -> None:
     assert drv.pop_dialogs() == []  # consumed
 
 
+def test_page_events_drain_apart_from_the_crawl_buffers() -> None:
+    drv, page = _driver([])
+    page.fire("dialog", _FakeDialog("Sure?", type="confirm"))
+    page.fire("pageerror", "TypeError: boom")
+    assert drv.drain_page_events() == [
+        "JavaScript confirm dialog dismissed: Sure?",
+        "uncaught page error: TypeError: boom",
+    ]
+    assert drv.drain_page_events() == []
+    assert drv.pop_dialogs() == ["Sure?"]
+    assert drv.pop_page_errors() == ["TypeError: boom"]
+
+
+def test_page_events_are_capped_and_the_rest_counted() -> None:
+    drv, page = _driver([])
+    for i in range(23):
+        page.fire("pageerror", f"e{i}")
+    events = drv.drain_page_events()
+    assert len(events) == 21
+    assert events[-1] == "3 more page event(s) omitted"
+
+
 def test_web_is_alive_flags_each_crash_signal() -> None:
     from bajutsu.common.drivers.playwright import web_is_alive
 

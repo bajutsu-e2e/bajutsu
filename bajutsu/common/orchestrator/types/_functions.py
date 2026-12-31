@@ -331,6 +331,11 @@ def drain_channel_notes(driver: base.Driver) -> list[str]:
     return driver.drain_channel_notes() if isinstance(driver, base.ChannelHealthReporter) else []
 
 
+def drain_page_events(driver: base.Driver) -> list[str]:
+    """What `driver`'s page raised since the last drain; nothing for a backend without one."""
+    return driver.drain_page_events() if isinstance(driver, base.PageEventReporter) else []
+
+
 def channel_degraded(driver: base.Driver) -> str:
     """Why `driver`'s read channel is degraded right now, empty while it is healthy."""
     if not isinstance(driver, base.ChannelHealthReporter):
