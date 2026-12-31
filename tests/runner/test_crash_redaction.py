@@ -15,6 +15,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.runner import Lease, run_all
 from bajutsu.common.runner.hook_commands import HookRunner, raw_root
 from bajutsu.common.runner.hook_session import HookSession, phases_of
+from bajutsu.common.runner.pipeline import _ScenarioRunner
 from bajutsu.common.scenario import Scenario
 
 _SECRET = "s3cret-token-value"
@@ -134,3 +135,39 @@ def test_a_secret_in_a_teardown_warning_is_masked(
         run_all(eff, [scenario], lease, hooks=session, secret_values=[_SECRET])
     assert "afterScenario also raised: cannot write" in caplog.text
     assert _SECRET not in caplog.text
+
+
+def test_a_masked_hook_value_is_masked_in_a_teardown_fault_before_any_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed = tmp_path / "seed.sh"
+    seed.write_text('#!/bin/sh\necho "pw=sekret99" > $BAJUTSU_OUTPUT\n', encoding="utf-8")
+    fail = tmp_path / "fail.sh"
+    fail.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    for script in (seed, fail):
+        script.chmod(0o755)
+    phases = HookPhases(
+        before_scenario=[
+            HookCommand(name="seed", mask=True, cmd=str(seed)),
+            HookCommand(cmd=str(fail)),
+        ]
+    )
+    eff = replace(_eff(), hooks=phases, base_dir=tmp_path)
+    session = HookSession(
+        runner=HookRunner(raw_dir=raw_root(tmp_path / "runs", "r1"), base_dir=tmp_path),
+        phases=phases_of({"demo": eff}),
+        run_id="r1",
+    )
+
+    def teardown(*_: object) -> None:
+        raise OSError("cannot delete the user with sekret99")
+
+    monkeypatch.setattr(_ScenarioRunner, "_after_scenario", teardown)
+
+    def lease(e: Effective, s: Scenario) -> Lease:
+        raise AssertionError("a failed beforeScenario leases nothing")
+
+    scenario = Scenario.model_validate({"name": "demo", "steps": [{"tap": {"id": "ok"}}]})
+    (result,) = run_all(eff, [scenario], lease, hooks=session)
+    assert "cannot delete the user" in (result.failure or "")
+    assert "sekret99" not in (result.failure or "")
