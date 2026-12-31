@@ -96,7 +96,7 @@ runner は、ハンドルのひとつひとつを、1 つのスナップショ�
 
 より厳しい変種も、`implement-be` の選択肢として残します。セレクターだけの一致が緩すぎるとわかった場合に備えるものです。この変種は、再解決した要素が、もとの要素の識別属性にも合うときに限って、操作をやり直します。
 
-**Unit 2 — 決定論を保ち、操作を二重にしない。** `stale` という返事のあとで tap をやり直すことは、*時間切れ*のあとでやり直すこととは違い、安全です。[BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation-ja.md) も、同じ区別を拠り所にしました。runner は、要素に触れる前に `stale` を返します。[`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) では、`store.lookup(handle:)` が `.stale` を報告し、ハンドラは操作せずに戻ります。したがって、`stale` という返事は、操作が起きなかったことの確かな証拠です。もう一度送っても、ジェスチャを二重に適用することはありません。対して時間切れは、届いたかどうかが不明のままです。[BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation-ja.md) が、期限を過ぎた書き込みのリトライを拒んだのは、そのためです。
+**Unit 2 — 決定論を保ち、操作を二重にしない。** `stale` という返事のあとで tap をやり直すことは、*時間切れ*のあとでやり直すこととは違い、安全です。[BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation-ja.md) も、同じ区別を拠り所にしました。runner は、要素に触れる前に `stale` を返します。`BajutsuKit/Sources/BajutsuRunner/Router.swift` では、`store.lookup(handle:)` が `.stale` を報告し、ハンドラは操作せずに戻ります。したがって、`stale` という返事は、操作が起きなかったことの確かな証拠です。もう一度送っても、ジェスチャを二重に適用することはありません。対して時間切れは、届いたかどうかが不明のままです。[BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation-ja.md) が、期限を過ぎた書き込みのリトライを拒んだのは、そのためです。
 
 決定論は、そのほかの点でも損なわれません。
 
@@ -160,7 +160,7 @@ runner は、ハンドルのひとつひとつを、1 つのスナップショ�
   「Python 側で解決し、ハンドルで操作する」指定のしかたが、2 回のやり取りのすき間を生むバックエンド
 - [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)：本項目が強化する、解決と操作の
   継ぎ目（`_resolve_handle`、`_actuate`、`_with_retry`、`await_ready`）
-- [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift)：
+- `BajutsuKit/Sources/BajutsuRunner/Router.swift`：
   操作する前に `stale` を返す `handleTap` と `handleGesture`。`pinch` と `rotate` を含む、操作を
   二重にしない論拠の拠り所
 - [`demos/showcase/scenarios/permission.yaml`](../../demos/showcase/scenarios/permission.yaml)：

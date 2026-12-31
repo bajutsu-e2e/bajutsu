@@ -307,7 +307,7 @@ for the same reason.
   changing only how a handle is derived.
 - [`BajutsuKit/Sources/BajutsuRunner/SnapshotStore.swift`](../../BajutsuKit/Sources/BajutsuRunner/SnapshotStore.swift):
   `refreshSnapshot` and `lookup` — the sole surface this item changes.
-- [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift):
+- `BajutsuKit/Sources/BajutsuRunner/Router.swift`:
   the three-way branch over `lookup`'s result that this item keeps unchanged.
 - [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest): `_resolve_handle`, `_actuate`,
   and `_is_retry_eligible` — the resolve/actuate seam and the idempotent-read retry whose interaction

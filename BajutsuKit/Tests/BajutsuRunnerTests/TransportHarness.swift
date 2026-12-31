@@ -3,10 +3,7 @@ import XCTest
 
 @testable import BajutsuRunner
 
-/// The live server and its reference stack.
-///
-/// A second provider is scripted identically behind the legacy router. It is separate from the live
-/// server's because each mints handles into its own `SnapshotStore`.
+/// The live server over a scripted provider, and the helpers that read its replies.
 internal final class TransportHarness {
     internal struct Reply {
         internal let statusCode: Int
@@ -29,11 +26,17 @@ internal final class TransportHarness {
     private static let height: Double = 44
     private static let replyTimeout: TimeInterval = 5
 
+    /// The keys a tap reply folds in from the interruption drain (BE-0407 Unit 6).
+    ///
+    /// `TapDrainFoldTests` pins the fold itself, so the reply fixtures leave these out.
+    internal static let drainFoldKeys: Set<String> = [
+        "labels", "unmatched", "banners", "tappedAlerts", "tappedSurfaces", "unidentified",
+        "gaveUp", "tappedSynthesisIds", "bannerSynthesisIds",
+    ]
+
     internal let provider: FakeElementProvider = .init()
-    private let legacyProvider: FakeElementProvider = .init()
     internal private(set) var port: UInt16 = 0
     private lazy var server: RunnerServer = .init(provider: self.provider, token: HTTPTestClient.token)
-    private lazy var legacyRouter: Router = .init(provider: self.legacyProvider)
 
     internal func start() throws {
         self.port = try self.server.start()
@@ -41,12 +44,6 @@ internal final class TransportHarness {
 
     internal func stop() {
         self.server.stop()
-    }
-
-    /// Script both stacks alike, so the request's path through the runner is the only difference.
-    internal func script(_ apply: (FakeElementProvider) -> Void) {
-        apply(self.provider)
-        apply(self.legacyProvider)
     }
 
     internal func wire(_ method: String, _ path: String, json: JSONObject?) throws -> Reply {
@@ -83,86 +80,73 @@ internal final class TransportHarness {
         return try XCTUnwrap(reply, "the runner returned no HTTP response")
     }
 
-    internal func reference(_ method: String, _ path: String, json: JSONObject?) throws -> Reply {
-        let body: Data? = try json.map { try JSONSerialization.data(withJSONObject: $0) }
-        let response: HTTPResponse = self.legacyRouter.handle(HTTPRequest(method: method, path: path, body: body))
-        return Reply(
-            statusCode: response.statusCode,
-            contentType: response.contentType,
-            body: response.body
-        )
+    internal func json(_ reply: Reply) throws -> JSONObject {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? JSONObject)
     }
 
-    internal func reference(_ method: String, _ path: String) throws -> Reply {
-        try self.reference(method, path, json: nil)
-    }
-
-    internal func assertSame(_ live: Reply, _ legacy: Reply, _ what: String) throws {
-        try self.assertSame(live, legacy, what, ignoringKeys: [])
-    }
-
-    /// Compare a live reply against the legacy one on everything the driver can observe.
+    /// Compare a JSON reply with its fixed fixture on everything the driver can observe.
     ///
-    /// The body is compared as decoded JSON rather than as bytes, because `JSONSerialization` and
-    /// `JSONEncoder` do not agree on key order and order is not part of the contract. The content
-    /// type is compared on its media type alone, for the reason
-    /// `testJSONRepliesGainACharsetParameter` records.
-    internal func assertSame(
-        _ live: Reply,
-        _ legacy: Reply,
-        _ what: String,
-        ignoringKeys: Set<String>,
+    /// The body is compared as decoded JSON rather than as bytes, because key order is not part of
+    /// the contract. Which keys exist, and what they hold, is compared exactly.
+    internal func assertReply(
+        _ reply: Reply,
+        _ statusCode: Int,
+        _ expected: JSONObject,
+        // The default arguments capture the caller's location, so a failure points at it.
+        ignoringKeys: Set<String> = [],  // swiftlint:disable:this discouraged_default_parameter
+        file: StaticString = #filePath,  // swiftlint:disable:this discouraged_default_parameter
+        line: UInt = #line  // swiftlint:disable:this discouraged_default_parameter
+    ) throws {
+        XCTAssertEqual(reply.statusCode, statusCode, "status code", file: file, line: line)
+        XCTAssertEqual(self.mediaType(reply.contentType), "application/json", file: file, line: line)
+        var body: JSONObject = try self.json(reply)
+        for key in ignoringKeys {
+            body[key] = nil
+        }
+        // `[String: Any]` is not `Equatable`; the bridged dictionary compares decoded JSON by value.
+        // swiftlint:disable:next legacy_objc_type
+        XCTAssertEqual(body as NSDictionary, expected as NSDictionary, "reply body", file: file, line: line)
+    }
+
+    /// Compare an element-list reply, whose handles are asserted present and then set aside.
+    internal func assertElements(
+        _ reply: Reply,
+        _ expected: [JSONObject],
         // The default arguments capture the caller's location, so a failure points at it.
         file: StaticString = #filePath,  // swiftlint:disable:this discouraged_default_parameter
         line: UInt = #line  // swiftlint:disable:this discouraged_default_parameter
     ) throws {
-        XCTAssertEqual(live.statusCode, legacy.statusCode, "\(what): status code", file: file, line: line)
-        XCTAssertEqual(
-            self.mediaType(live.contentType),
-            self.mediaType(legacy.contentType),
-            "\(what): content type",
-            file: file,
-            line: line
-        )
-        let liveBody: NSMutableDictionary? =
-            try JSONSerialization.jsonObject(
-                with: live.body,
-                options: [.mutableContainers]
-            ) as? NSMutableDictionary
-        let legacyBody: NSMutableDictionary? =
-            try JSONSerialization.jsonObject(
-                with: legacy.body,
-                options: [.mutableContainers]
-            ) as? NSMutableDictionary
-        for key in ignoringKeys {
-            liveBody?.removeObject(forKey: key)
-            legacyBody?.removeObject(forKey: key)
+        let success: Int = 200
+        XCTAssertEqual(reply.statusCode, success, "status code", file: file, line: line)
+        var body: JSONObject = try self.json(reply)
+        var elements: [JSONObject] = try XCTUnwrap(body["elements"] as? [JSONObject], file: file, line: line)
+        for index in elements.indices {
+            let handle: Any? = elements[index].removeValue(forKey: "handle")
+            XCTAssertFalse((handle as? String ?? "").isEmpty, "handle", file: file, line: line)
         }
-        XCTAssertEqual(liveBody, legacyBody, "\(what): reply body", file: file, line: line)
+        body["elements"] = elements
+        let fixture: JSONObject = ["status": "ok", "elements": expected]
+        // `[String: Any]` is not `Equatable`; the bridged dictionary compares decoded JSON by value.
+        // swiftlint:disable:next legacy_objc_type
+        XCTAssertEqual(body as NSDictionary, fixture as NSDictionary, "reply body", file: file, line: line)
     }
 
     internal func mediaType(_ header: String?) -> String? {
         header?.split(separator: ";").first.map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
     }
 
-    /// A handle minted by each stack's own `/elements`, since each keys into its own store.
-    internal func handles() throws -> (live: String, legacy: String) {
-        (
-            try self.firstHandle(of: try self.wire("GET", "/elements")),
-            try self.firstHandle(of: try self.reference("GET", "/elements"))
-        )
+    /// A handle minted by `/elements`.
+    internal func handle() throws -> String {
+        try self.firstHandle(of: try self.wire("GET", "/elements"))
     }
 
-    internal func alertHandles() throws -> (live: String, legacy: String) {
-        (
-            try self.firstHandle(of: try self.wire("POST", "/systemAlert/query", json: [:])),
-            try self.firstHandle(of: try self.reference("POST", "/systemAlert/query", json: [:]))
-        )
+    /// A handle minted by `/systemAlert/query`.
+    internal func alertHandle() throws -> String {
+        try self.firstHandle(of: try self.wire("POST", "/systemAlert/query", json: [:]))
     }
 
-    internal func firstHandle(of reply: Reply) throws -> String {
-        let json: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? JSONObject)
-        let elements: [[String: Any]] = try XCTUnwrap(json["elements"] as? [JSONObject])
+    private func firstHandle(of reply: Reply) throws -> String {
+        let elements: [JSONObject] = try XCTUnwrap(try self.json(reply)["elements"] as? [JSONObject])
         return try XCTUnwrap(elements.first?["handle"] as? String)
     }
 

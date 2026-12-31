@@ -4,10 +4,6 @@ import XCTest
 
 /// `/tap` folds the interruption monitor's drain into its own reply (BE-0407 Unit 6), so a step whose last driver call
 /// was a tap can skip the separate `/interruptionPolicy/drain` round trip.
-///
-/// This is deliberately `APIHandler`-only — `Router` (legacy, kept only for
-/// `APIHandlerParityTests`) never gains it, so those parity assertions stay meaningful for
-/// everything they still compare.
 internal final class TapDrainFoldTests: XCTestCase {
     private static let sample = ElementSnapshot(
         identifier: "ok",
@@ -90,8 +86,7 @@ internal final class TapDrainFoldTests: XCTestCase {
         // *present*, empty arrays and all, so a driver on this contract can tell "drained and found
         // nothing" apart from "this runner never folds a drain into `/tap` at all" (BE-0407 Unit 6).
         // Collapsing the two would let a step's real interruption go unreported to a caller who
-        // believed an absent pair meant the same as an empty one. `APIHandlerParityTests`'
-        // `/tap` assertions account for this deliberate difference from the undrained `Router`.
+        // believed an absent pair meant the same as an empty one.
         _ = InterruptionPolicyStore.shared.drain()  // clear anything a prior test left behind
 
         let provider = FakeElementProvider()

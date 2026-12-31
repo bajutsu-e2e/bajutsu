@@ -117,7 +117,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
 ### xcuitest (iOS Simulator and device)
 
 - **Transport.** HTTP over loopback to a resident XCUITest runner ([`xcuitest/`](../../bajutsu/common/drivers/xcuitest/)). `xcodebuild test-without-building` starts it. Each spawn mints a secret and passes it to the runner as `BAJUTSU_RUNNER_TOKEN`. Without that secret, the runner refuses every route but `/health` ([`RunnerAuth.swift`](../../BajutsuKit/Sources/BajutsuRunner/RunnerAuth.swift)). A usbmuxd tunnel reaches a real device ([`_usbmux.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_usbmux.py)).
-- **On-device part.** Every route is a handler generated from [`openapi.yaml`](../../BajutsuKit/Sources/BajutsuRunner/openapi.yaml). The handlers are `APIHandler`, over `LegacyBackedTransport`. [`Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) is a hand-rolled implementation of some of these routes. It serves no traffic. Parity tests check the generated path against it. The routes:
+- **On-device part.** Every route is a handler generated from [`openapi.yaml`](../../BajutsuKit/Sources/BajutsuRunner/openapi.yaml). The handlers are `APIHandler`, over `LegacyBackedTransport`. The routes:
   - `/health`, `/elements`, `/screen`, `/tap`
   - `/isHittable`, `/gesture`, `/swipe`, `/scroll`
   - `/type`, `/deleteText`, `/pressKey`, `/setPickerValue`

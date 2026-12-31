@@ -4,9 +4,8 @@ import XCTest
 
 /// The app activation routes, checked directly against a fake provider.
 ///
-/// `/app/enter` and `/app/leave` are new — there is no legacy `Router` twin to keep in parity, the way
-/// `TapDrainFoldTests` explains for `/tap`'s interruption-drain fold — so these assertions exercise `APIHandler`
-/// directly against a fake `ElementProviding` conformer, no XCUITest or Simulator involved.
+/// `/app/enter` and `/app/leave` have no fixture in `APIHandlerReplyTests`, so these assertions exercise
+/// `APIHandler` directly against a fake `ElementProviding` conformer, no XCUITest or Simulator involved.
 internal final class AppActivationTests: XCTestCase {
     private enum UnexpectedShape: Error { case output }
 
