@@ -54,7 +54,7 @@ class NetworkExchange(BaseModel):
     # Absent means none, so an app's ordinary traffic keeps its shape under `exclude_none`.
     injected_headers: list[str] | None = Field(default=None, alias="injectedHeaders")
     attempts: int | None = None  # set only when a `timeout` wait sent more than one request
-    error: str | None = None  # why the request got no response; set only without a `status`
+    error: str | None = None  # why it did not complete; may sit beside a `status`
     # The fixture files an `http` step sent (BE-0535), in the order they were sent.
     request_files: list[RequestFile] | None = Field(default=None, alias="requestFiles")
     body_truncated: bool | None = Field(default=None, alias="bodyTruncated")

@@ -131,7 +131,42 @@ function streamJob(id,onLog,onDone,onHuman,onNotice,onArtifact,onFatal){
   });
   return es;
 }
-function appendLine(el,line){el.textContent+=(el.textContent?'\n':'')+line;el.scrollTop=el.scrollHeight}
+// A log pane grows by one text node per animation frame: rewriting `textContent` per line costs more
+// the longer the run is. Each batch's node joins the pane empty, at once, so a caller that clears
+// the pane also detaches the lines still waiting for it.
+const logPanes=new WeakMap();  // pane -> {follow, node, lines}
+function appendLine(el,line){
+  let pane=logPanes.get(el);
+  if(!pane){
+    pane={follow:true,node:null,lines:[]};logPanes.set(el,pane);
+    // The pane follows the newest line until the reader scrolls up, and again once back at the bottom.
+    // A scroll event can arrive after the pane is hidden, and a box with no layout reads as at the bottom.
+    el.addEventListener('scroll',()=>{if(el.clientHeight)pane.follow=el.scrollHeight-el.scrollTop-el.clientHeight<8});
+  }
+  if(pane.node&&pane.node.parentNode===el){pane.lines.push(line);return;}
+  const first=!el.hasChildNodes();
+  if(first)pane.follow=true;  // an empty pane is a new log
+  const node=el.appendChild(document.createTextNode(''));
+  const lines=[first?line:'\n'+line];
+  pane.node=node;pane.lines=lines;
+  requestAnimationFrame(()=>{
+    if(pane.node===node)pane.node=null;
+    if(node.parentNode!==el)return;
+    node.data=lines.join('\n');
+    if(pane.follow)el.scrollTop=el.scrollHeight;
+  });
+}
+// A hidden tab polls nothing: `fn` waits until the tab is shown again, then runs at once.
+function whenVisible(fn){
+  if(!document.hidden){fn();return}
+  const shown=()=>{if(document.hidden)return;document.removeEventListener('visibilitychange',shown);fn()};
+  document.addEventListener('visibilitychange',shown);
+}
+// `setInterval` for a read nobody sees while the tab is hidden, with a refresh as it comes back.
+function pollWhileVisible(fn,ms){
+  setInterval(()=>{if(!document.hidden)fn()},ms);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)fn()});
+}
 function setStatus(el,t,c){el.textContent=t;el.className='status '+c}
 // A job that never produced a run (a missing environment, a lost worker) says why only in its result.
 function showJobError(j,el){const line=jobErrorLine(j);if(line&&el)appendLine(el,line)}
@@ -1193,7 +1228,7 @@ async function loadSims(){
 // exported at their declarations above; everything here is a plain shared helper or orchestrator.
 export {
   copyShareLink, switchOrg,
-  $, setBusy, cancelJob, streamJob, appendLine, showJobError, esc, setStatus, getJSON, postJSON, startJob, once,
+  $, setBusy, cancelJob, streamJob, appendLine, whenVisible, pollWhileVisible, showJobError, esc, setStatus, getJSON, postJSON, startJob, once,
   FETCH_ERROR, isFetchError, unavailableReason,
   renderGradeBadge, wireDoctor,
   openModal, closeModal, openSheet, closeSheet, showView, loadConfig, loadVersion, setCfgName, closeFs,

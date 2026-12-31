@@ -2,9 +2,9 @@
 
 The iOS path ([`network.py`](network.py)) observes traffic out-of-process: the app POSTs each
 exchange to an HTTP receiver. The web has it natively — Playwright sees every request the page
-makes — so this collector hooks the page's `requestfinished` event into the *same*
-`NetworkExchange` model and satisfies the same `Collector` protocol, so the `request` assertion,
-evidence writer, and run loop drive web traffic unchanged.
+makes — so this collector hooks the page's `requestfinished` and `requestfailed` events into the
+*same* `NetworkExchange` model and satisfies the same `Collector` protocol, so the `request`
+assertion, evidence writer, and run loop drive web traffic unchanged.
 
 Mocks (`scenario.mocks`) are fulfilled in-process via `page.route`: a matching outgoing request
 gets the canned response (no live server) instead of going out, and is recorded with
@@ -15,6 +15,7 @@ a `request` assertion would. No model is consulted anywhere — prime directive 
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
@@ -29,6 +30,9 @@ if TYPE_CHECKING:
     from bajutsu.common.scenario.models.mocks import Mock, MockResponse
 
 _logger = logging.getLogger(__name__)
+
+# The failure texts of a request the page itself cancelled: Chromium, Firefox, WebKit.
+ABORTED_FAILURE_PATTERN = "ERR_ABORTED|NS_BINDING_ABORTED|cancelled"
 
 
 class WebNetworkCollector:
@@ -88,10 +92,46 @@ class WebNetworkCollector:
     # --- Playwright event handlers ---
 
     def _on_finished(self, request: Any) -> None:
+        self._record(request)
+
+    def _on_failed(self, request: Any) -> None:
+        """Keep a request that got no complete response (refused, reset).
+
+        A request the page aborted is dropped: whether the cancel beats the transport is a race, so
+        counting it would let a `request` assertion's verdict change between runs. A bodiless
+        response the page never reads ends the same way in Chromium, and that one is complete.
+        """
+        error = request.failure or "request failed"
+        if re.search(ABORTED_FAILURE_PATTERN, error) is None:
+            self._record(request, error=error)
+        elif error == "net::ERR_ABORTED" and self._is_bodiless(request):
+            self._record(request)
+
+    def _is_bodiless(self, request: Any) -> bool:
+        """Whether a response arrived with nothing left to transfer."""
         try:
             response = request.response()
         except Exception as exc:
-            # A `requestfinished` can still fire while the page is navigating or after the
+            from bajutsu.common.drivers.playwright import _playwright_error_types
+
+            if not isinstance(exc, _playwright_error_types()):
+                raise
+            _logger.debug(
+                "request.response() unavailable (target closing?): %s", exc, exc_info=True
+            )
+            return False
+        return response is not None and (
+            request.method == "HEAD"
+            or response.status in (204, 205, 304)
+            or dict(response.headers or {}).get("content-length") == "0"
+            or id(request) in self._mocked_empty
+        )
+
+    def _record(self, request: Any, error: str | None = None) -> None:
+        try:
+            response = request.response()
+        except Exception as exc:
+            # A `requestfinished` / `requestfailed` can still fire while the page is navigating or after the
             # context/browser has closed; `response()` then raises a Playwright error (e.g.
             # TargetClosedError). The target is gone, so there is no exchange to observe — drop the
             # late event rather than let it surface as an unhandled error on Playwright's event loop.
@@ -119,37 +159,12 @@ class WebNetworkCollector:
             **fields,
             status=response.status if response is not None else None,
             responseHeaders=dict(response.headers or {}) if response is not None else {},
-            responseBody=_body(response),
+            # A failed transfer has no complete body to read.
+            responseBody=None if error is not None else _body(response),
             mocked=mocked,
+            error=error,
         )
         self._items.append((exchange, self._now()))
-
-    def _on_failed(self, request: Any) -> None:
-        """Record a complete exchange that Chromium reports as failed.
-
-        Chromium ends a bodiless response the page never reads with `requestfailed`
-        (`net::ERR_ABORTED`) instead of `requestfinished`. Nothing was left to transfer.
-        """
-        if request.failure != "net::ERR_ABORTED":
-            return
-        try:
-            response = request.response()
-        except Exception as exc:
-            from bajutsu.common.drivers.playwright import _playwright_error_types
-
-            if not isinstance(exc, _playwright_error_types()):
-                raise
-            _logger.debug(
-                "request.response() unavailable (target closing?): %s", exc, exc_info=True
-            )
-            return
-        if response is not None and (
-            request.method == "HEAD"
-            or response.status in (204, 205, 304)
-            or dict(response.headers or {}).get("content-length") == "0"
-            or id(request) in self._mocked_empty
-        ):
-            self._on_finished(request)
 
     def _on_route(self, route: Any) -> None:
         request = route.request

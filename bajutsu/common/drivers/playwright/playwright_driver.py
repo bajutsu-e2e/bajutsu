@@ -75,6 +75,9 @@ if TYPE_CHECKING:
 # records — a coordinate only means something alongside its unit.
 _UNIT = "cssPixel"
 
+# Page events kept per step for evidence.
+_PAGE_EVENT_LIMIT = 20
+
 # Issue #2432: a screenshot or a page script issued between a navigating click and the navigation's
 # commit never returns or loses its document, while the same call against the new page succeeds. The
 # first screenshot attempt is cut short so the race costs seconds, not the 30 s default; the last
@@ -437,6 +440,8 @@ class PlaywrightDriver:
         self._page_errors = []
         self._last_nav_status = None
         self._dialogs = []
+        self._page_events: list[str] = []
+        self._page_events_omitted = 0
         self._input_since_read = False
         self._navigation_pending = False
         self._cdp = None  # the old CDP session belonged to the previous context; re-open lazily
@@ -455,6 +460,15 @@ class PlaywrightDriver:
 
     def _on_pageerror(self, error: Any) -> None:
         self._page_errors.append(str(error))
+        self._note_page_event(f"uncaught page error: {error}")
+
+    def _note_page_event(self, note: str) -> None:
+        # Capped by count, so a page throwing in a loop cannot swell the manifest. A message is
+        # never cut: half a secret would slip past the masking.
+        if len(self._page_events) < _PAGE_EVENT_LIMIT:
+            self._page_events.append(note)
+        else:
+            self._page_events_omitted += 1
 
     def _on_response(self, response: Any) -> None:
         # Only the top-level (main-frame) navigation's status signals a "navigated to an error";
@@ -486,7 +500,20 @@ class PlaywrightDriver:
 
     def _on_dialog(self, dialog: Any) -> None:
         self._dialogs.append(str(dialog.message))
+        kind = getattr(dialog, "type", "dialog")
+        self._note_page_event(f"JavaScript {kind} dialog dismissed: {dialog.message}")
         dialog.dismiss()  # fixed, non-destructive policy (alert→close, confirm→cancel, stay)
+
+    def drain_page_events(self) -> list[str]:
+        """Dialogs and uncaught errors since the last call, for the step's evidence.
+
+        Separate from `pop_dialogs` / `pop_page_errors`, which the crawl consumes.
+        """
+        events, self._page_events = self._page_events, []
+        omitted, self._page_events_omitted = self._page_events_omitted, 0
+        if omitted:
+            events.append(f"{omitted} more page event(s) omitted")
+        return events
 
     def pop_page_errors(self) -> list[str]:
         """Uncaught JS exceptions seen since the last read (consuming)."""

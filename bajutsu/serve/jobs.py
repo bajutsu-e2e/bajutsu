@@ -349,6 +349,22 @@ def _request_graceful_stop(proc: Any) -> None:
     timer.start()
 
 
+@contextlib.contextmanager
+def _spawn_announced(job: Job) -> Generator[None]:
+    """Mark *job*'s child as on its way while `popen` runs; `_register_proc` takes the mark off.
+
+    A Ctrl-Z landing between the two would otherwise stop the caller and leave the child running.
+    """
+    with job.lock:
+        job.spawning = True
+    try:
+        yield
+    except BaseException:
+        with job.lock:
+            job.spawning = False
+        raise
+
+
 def _register_proc(job: Job, proc: Any, *, graceful: bool = False) -> bool:
     """Attach *proc* as the job's live subprocess so a cancel request can reach it.  If a cancel
     already arrived, stop *proc* at once and return False so the caller stops before streaming; a
@@ -366,6 +382,7 @@ def _register_proc(job: Job, proc: Any, *, graceful: bool = False) -> bool:
         # waits for it to exit still reaches it.
         job.proc = proc
         job.proc_graceful = graceful and not kill
+        job.spawning = False
     if kill:
         if hard:
             _kill(proc)
@@ -620,18 +637,19 @@ def _build_app(state: ServeState, job: Job) -> bool:
         _log(job, f"app binary missing ({job.app_path}) — building: {job.build}")
     expired = threading.Event()
     try:
-        proc = state.popen(
-            shlex.split(job.build),
-            cwd=str(cwd),
-            env=_spawn_env(job),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            bufsize=1,
-            start_new_session=True,  # own process group, so a cancel can stop its children too
-        )
+        with _spawn_announced(job):
+            proc = state.popen(
+                shlex.split(job.build),
+                cwd=str(cwd),
+                env=_spawn_env(job),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                bufsize=1,
+                start_new_session=True,  # own process group, so a cancel can stop its children too
+            )
         output = None
         with _build_deadline(proc, job.build_timeout, expired):
             if _register_proc(job, proc):
@@ -1248,9 +1266,10 @@ def _spawned(state: ServeState, job: Job, cwd: str, **streams: Any) -> Generator
             env[PARENT_FD_ENV] = str(alive_r)
             extra["pass_fds"] = (alive_r,)
         try:
-            proc = state.popen(
-                job.cmd, cwd=cwd, env=env, start_new_session=True, **streams, **extra
-            )
+            with _spawn_announced(job):
+                proc = state.popen(
+                    job.cmd, cwd=cwd, env=env, start_new_session=True, **streams, **extra
+                )
         finally:
             if alive_r is not None:
                 os.close(alive_r)

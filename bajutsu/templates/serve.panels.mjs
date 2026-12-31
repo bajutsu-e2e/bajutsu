@@ -321,6 +321,7 @@ function clearReport(text){
   const open=$('#run-open-evidence');
   if(open){open.hidden=true;delete open.dataset.run;}
   rewriteTiled($('#report'),`<div class="empty" data-testid="replay.report-empty">${esc(text)}</div>`);
+  disposeReplacedReports();
 }
 // The Run screen's link into the library (BE-0555): the same report the run just rendered inline,
 // with the library's steps, filters, and comparison around it.
@@ -354,6 +355,7 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
   // The triage panel's ids are singletons, so a read-only copy must not duplicate them.
   const triagePanel=offerTriage?'<div class="triagepanel" id="triagepanel" data-testid="replay.triage-panel" hidden></div>':'';
   rewriteTiled(rep,`<div class="repbar"><a class="repdl" data-testid="report.download" href="/runs/${esc(id)}/archive.zip" download>⬇ download .zip</a><a class="repopen" href="/runs/${esc(id)}/report.html" target="_blank" rel="noopener">open full report ↗</a>${component('button-default').render('normal',{label:'Copy link',testid:'report.copy-link',cls:'repbtn repcopy'})}${triageBtn}</div>${triagePanel}<div class="rephost"></div>`);
+  disposeReplacedReports();
   if(offerTriage)$('#triagebtn').addEventListener('click',()=>openTriage(id));
   rep.querySelector('.repcopy').addEventListener('click',e=>copyShareLink(e.currentTarget,{run:id}));
   const host=rep.querySelector('.rephost');
@@ -369,7 +371,8 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
       return null;
     }
     html=await res.text();
-    if(rep.querySelector('.rephost')!==host)return null;
+    // A detached pane counts too: report.js could not find its host and would bind to the app's document.
+    if(rep.querySelector('.rephost')!==host||!host.isConnected)return null;
   }
   catch(e){host.textContent='report unavailable';return null;}
   // No <base> inside a shadow root, so resolve the report's relative asset URLs against its run dir.
@@ -391,6 +394,9 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
   // where report.js finds this shadow root, so two reports on one page share no global; inline
   // scripts run synchronously, so remove it after.
   const s=document.createElement('script');s.dataset.reportRoot=host.id;s.textContent=js;
+  const abort=new AbortController();
+  reportAborts.set(host,abort);
+  host.bajutsuReportSignal=abort.signal;
   // A report.html stored before BE-0554 still finds its root through this global; the current
   // report.js ignores it. The script runs synchronously, so the global lives for that run alone.
   window.__bajutsuReportRoot=sh;
@@ -400,6 +406,14 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
 }
 // Each rendered report's host gets its own id, which its script names (BE-0554).
 let reportHosts=0;
+// report.js also listens on document and window, which keep its handlers after the pane is redrawn.
+// Aborting by disconnection covers every way a pane is replaced and leaves side-by-side reports live.
+const reportAborts=new Map();
+function disposeReplacedReports(){
+  for(const [host,abort] of reportAborts){
+    if(!host.isConnected){abort.abort();reportAborts.delete(host);}
+  }
+}
 // The report's dark accents sit in one OS media query. An embedded copy swaps it for `all` or
 // `not all` by the appearance mode on <html data-theme>, and swaps again when the mode changes.
 const SCHEME_MQ=/@media \(prefers-color-scheme: dark\)/g;

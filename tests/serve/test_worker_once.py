@@ -159,6 +159,9 @@ class _Child:
     def pgid(self) -> int | None:
         return None
 
+    def spawning(self) -> bool:
+        return False
+
     def kill(self) -> None:
         self.calls.append("kill")
         self.killed.set()

@@ -52,6 +52,10 @@ The phase code is in [`run_scenario`](../../../bajutsu/common/orchestrator/loop/
 
 - An error from a later phase joins an earlier one with `; `. The reason a reader sees first stays
   the original cause.
+- `afterScenario` still runs after a fault that stops the scenario before a verdict. If
+  `afterScenario` then raises too, the runner logs a warning and reports the first fault.
+- An `afterScenario` that raises after a verdict keeps that verdict's reason and adds its own. The
+  scenario does not pass, and the run goes on to the next one.
 - A system prompt can interrupt `expect`. If no `interrupts` entry answers it, the scenario does not
   pass, even when every assertion held.
 - A cancelled run lands as a scenario that did not pass. `cleanup` then gets a bounded time to run ([`cancellation.py`](../../../bajutsu/common/cancellation.py)).

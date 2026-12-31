@@ -90,6 +90,10 @@ Triage shows a proposed fix as a diff. **Apply fix** and **Apply & re-run** writ
 
 A job whose result names an error ends its panel's log with an `error:` line.
 
+A log follows its newest line while you are at its bottom, and stays put once you scroll up.
+
+A hidden browser tab pauses the lists and job statuses the page re-reads on a timer. The page reads them again when you return to the tab.
+
 Admin sections:
 
 | Section | Shows |

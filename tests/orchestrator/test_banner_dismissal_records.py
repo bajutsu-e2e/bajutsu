@@ -268,3 +268,17 @@ def test_a_flick_the_backend_refuses_leaves_the_banner_and_the_run_alive() -> No
     )
     assert result.ok, result.failure
     assert result.steps[0].alerts == []
+
+
+def test_page_events_reach_the_step_warnings() -> None:
+    class _Noisy(FakeDriver):
+        def drain_page_events(self) -> list[str]:
+            return ["uncaught page error: boom"]
+
+    result = run_scenario(
+        _Noisy([_home()]),
+        _scenario({"name": "j", "steps": [{"assert": [{"exists": {"id": "home"}}]}]}),
+        clock=FakeClock(),
+    )
+    assert result.ok, result.failure
+    assert result.steps[0].warnings == ("uncaught page error: boom",)

@@ -405,6 +405,7 @@ def test_masking_a_result_reaches_every_value_bearing_field_and_no_path() -> Non
         action="assert",
         reason=f"expected {code}",
         generated=code,
+        warnings=(f"uncaught page error: token {code} rejected",),
         assertion_results=[AssertionResult(True, "value", detail=code, reason=code)],
         alerts=[AlertEvent(label=f"Your code is {code}")],
         artifacts=[Artifact(f"00-s/{code}/elements.json", "elements", "fake")],
