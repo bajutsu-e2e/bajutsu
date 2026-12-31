@@ -123,6 +123,12 @@ class CancelRelay:
         proc = job.proc if job is not None else None
         return None if proc is None else _pgid_of(proc)
 
+    def spawning(self) -> bool:
+        """Whether a job is bound whose child is not registered yet."""
+        with self._lock:
+            job = self._job
+        return job is not None and job.proc is None
+
     def kill(self) -> None:
         """End the bound job's live child and its group at once, past any grace window.
 

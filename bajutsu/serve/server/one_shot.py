@@ -382,6 +382,10 @@ class _Child(Protocol):
         """The child's process group, or None before it exists."""
         raise NotImplementedError
 
+    def spawning(self) -> bool:
+        """Whether a child is on its way and has no group yet."""
+        raise NotImplementedError
+
     def kill(self) -> None:
         """End the child's group at once."""
         raise NotImplementedError
@@ -401,6 +405,7 @@ class _SignalRelay:
         self._wake = threading.Event()
         self._kill_now = threading.Event()
         self._done = threading.Event()
+        self._closing = threading.Event()
         self._stop_waiting = threading.Event()
         self._previous: dict[signal.Signals, Any] = {}
         self._helpers = [
@@ -430,6 +435,7 @@ class _SignalRelay:
 
     def uninstall(self) -> None:
         """Put the previous handlers back and end the helpers, letting a pending cancel finish."""
+        self._closing.set()  # first: a redelivery after the restore would take the default stop
         self._restore()
         if self._wake.is_set():
             self._helpers[0].join(timeout=1.0)
@@ -467,11 +473,13 @@ class _SignalRelay:
         while True:
             self._stop_waiting.wait()
             deadline = time.monotonic() + _SPAWN_WAIT_S
-            while self._child.pgid() is None and time.monotonic() < deadline:
+            while self._child.spawning() and time.monotonic() < deadline:
                 if self._done.wait(_SPAWN_POLL_S):
                     break
             if self._done.is_set():
                 return
+            if self._closing.is_set():
+                continue
             if not self._stop_waiting.is_set():
                 continue  # a later Ctrl-Z already took the stop, so nothing is pending
             os.kill(os.getpid(), signal.SIGTSTP)
@@ -480,8 +488,8 @@ class _SignalRelay:
 
     def _stop(self, _signum: int, _frame: object) -> None:
         # A child can be running before this process has registered it, and a stop taken then
-        # would leave it running. So the first stop with no child waits for one.
-        if self._child.pgid() is None and not self._stop_waiting.is_set():
+        # would leave it running. So the first stop in that window waits for it.
+        if self._child.spawning() and not self._stop_waiting.is_set():
             self._stop_waiting.set()
             return
         self._stop_waiting.clear()
@@ -506,6 +514,7 @@ def cancel_on_signals(child: _Child) -> Generator[Callable[[], int | None]]:
       again does not want to wait out the grace window.
     - SIGTSTP (Ctrl-Z) stops the child's group, then this process; SIGCONT continues both. The child
       runs in a session of its own, so the terminal's job control would not otherwise reach it.
+      While the child is still being spawned, the first stop waits up to two seconds for it.
 
     Yields a reader for the first cancelling signal received, or None. The cancel and the kill run
     on helper threads: a cancel takes the job's lock, which the main thread may hold at the moment

@@ -478,7 +478,8 @@ def test_ctrl_z_before_the_child_is_registered_still_reaches_it(
         )
     finally:
         proc.kill()
-        with contextlib.suppress(OSError):
+        proc.wait(timeout=10)
+        with contextlib.suppress(ProcessLookupError, UnboundLocalError):
             os.kill(child, signal.SIGKILL)
 
 
@@ -486,9 +487,13 @@ class _LateChild:
     """A job whose child has no process group until the test gives it one."""
 
     group: int | None = None
+    on_its_way = True
 
     def pgid(self) -> int | None:
         return self.group
+
+    def spawning(self) -> bool:
+        return self.on_its_way and self.group is None
 
     def request(self) -> None:
         """No test here cancels."""
@@ -514,7 +519,7 @@ def test_a_stop_with_no_child_yet_is_taken_once_the_wait_ends(
     monkeypatch.setattr(os, "kill", self_signal)
     monkeypatch.setattr(os, "killpg", lambda _pgid, sig: sent.append(("group", sig)))
     if not registers:
-        monkeypatch.setattr(one_shot, "_SPAWN_WAIT_S", 0.05)
+        monkeypatch.setattr(one_shot, "_SPAWN_WAIT_S", 0.5)
     child = _LateChild()
     with one_shot.cancel_on_signals(child):
         signal.raise_signal(signal.SIGTSTP)
@@ -549,6 +554,48 @@ def test_a_second_ctrl_z_takes_the_pending_stop_only_once(
         child.group = 4242 if registers else None
         time.sleep(0.5)  # past the wait, when a stale redelivery would have been sent
     assert sent == [signal.SIGTSTP]
+
+
+def test_a_stop_with_no_child_on_its_way_is_taken_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+    default_signal: Callable[[signal.Signals], None],
+) -> None:
+    default_signal(signal.SIGTSTP)
+    sent: list[int] = []
+
+    def self_signal(_pid: int, sig: int) -> None:
+        sent.append(sig)
+
+    monkeypatch.setattr(os, "kill", self_signal)
+    child = _LateChild()
+    child.on_its_way = False  # an idle worker: no job is leased, so no group is coming
+    with one_shot.cancel_on_signals(child):
+        signal.raise_signal(signal.SIGTSTP)
+        assert sent == [signal.SIGTSTP]
+
+
+def test_a_redelivery_due_while_the_block_ends_is_dropped(
+    monkeypatch: pytest.MonkeyPatch,
+    default_signal: Callable[[signal.Signals], None],
+) -> None:
+    default_signal(signal.SIGTSTP)
+    sent: list[int] = []
+
+    def self_signal(_pid: int, sig: int) -> None:
+        sent.append(sig)
+
+    monkeypatch.setattr(os, "kill", self_signal)
+    monkeypatch.setattr(one_shot, "_SPAWN_WAIT_S", 0.2)
+    restore = one_shot._SignalRelay._restore
+
+    def slow_restore(relay: one_shot._SignalRelay) -> None:
+        restore(relay)
+        time.sleep(0.5)  # the deadline passes while the default disposition is already back
+
+    monkeypatch.setattr(one_shot._SignalRelay, "_restore", slow_restore)
+    with one_shot.cancel_on_signals(_LateChild()):
+        signal.raise_signal(signal.SIGTSTP)
+    assert sent == []
 
 
 # Only the wrapper is slowed: its child reads this file too, and would otherwise print too late.

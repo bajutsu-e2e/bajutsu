@@ -1341,6 +1341,10 @@ class _SlotShutdown:
         """No process group: a slot submits to a device cloud and spawns no run of its own."""
         return None
 
+    def spawning(self) -> bool:
+        """Never: no child is on its way."""
+        return False
+
     def kill(self) -> None:
         """Stop waiting for the slots."""
         self._now.set()
@@ -1564,6 +1568,12 @@ class _CurrentJob:
         with self._lock:
             relay = self._relay
         return None if relay is None else relay.pgid()
+
+    def spawning(self) -> bool:
+        """Whether the current job's child is still on its way."""
+        with self._lock:
+            relay = self._relay
+        return relay is not None and relay.spawning()
 
     def kill(self) -> None:
         """End the current job's group at once."""
