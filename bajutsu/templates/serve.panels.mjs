@@ -5,7 +5,7 @@
 // (the record/replay job ids, the selected run, the Run-result show/hide hooks) lives on the shared
 // `state` object rather than module-level lets, since more than one module writes it.
 import {
-  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, showJobError, startJob, once,
+  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, once,
   openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable, hook, registerHooks,
   restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, setLabelChoice, copyShareLink,
@@ -476,6 +476,7 @@ function openTriage(id,ctx={}){
     +`<label class="triage-aiopt" title="Diagnose with Claude instead of the built-in rules"><input type="checkbox" id="triage-ai" data-testid="replay.triage-ai"${aiAvailable?'':' disabled'}> Claude</label>`
     +component('button-primary').render('normal',{label:'Diagnose',id:'triage-go',idle:'Diagnose',testid:'replay.triage-go',cls:'repbtn'})
     +`<button class="stop" id="triage-stop" data-testid="replay.triage-stop" hidden>Stop</button></div>`
+    +`<div class="status" id="triage-status" data-testid="replay.triage-status"></div>`
     +`<pre class="triagelog" id="triage-log" data-testid="replay.triage-log" hidden></pre>`
     +`<div class="triageresult" id="triage-result" data-testid="replay.triage-result"></div>`;
   tq('#triage-go').addEventListener('click',()=>runTriage(id));
@@ -485,29 +486,23 @@ async function runTriage(id){
   const go=tq('#triage-go'),stop=tq('#triage-stop'),log=tq('#triage-log'),res=tq('#triage-result');
   const current=triageTurn();
   res.innerHTML='';log.textContent='';log.hidden=false;
-  setBusy(go,stop,true,'Diagnosing…');
   // Capture the scenario source now (target + path) so Apply writes to the file that was
   // diagnosed, even if the user changes the Run-tab selectors while triage is streaming.
   // The form's selectors are Replay's own. A library triage carries the run's own pair and must not
   // borrow them, or Apply would patch whichever scenario the form happens to hold (BE-0554).
   const fromForm=tri.root===document;
   const target=tri.target||(fromForm?$('#target').value:''),scenario=tri.scenario||(fromForm?$('#scn').value:''),ai=tq('#triage-ai').checked||undefined;
-  let r;try{r=await fetch('/api/triage',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({runId:id,target,scenario,ai})})}catch(e){r=null}
-  const d=r&&r.ok?await r.json():{error:r?('HTTP '+r.status):'request failed'};
-  if(!current())return;
-  if(!r||!r.ok||d.error){setBusy(go,stop,false);res.innerHTML=`<div class="triageerr">${esc(d.error||'triage failed')}</div>`;return}
-  state.triageJobId=d.jobId;
-  // A triage job waits in the queue for a worker (BE-0449), so the panel says why while none can take it.
-  triStream=streamJob(d.jobId,line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},j=>triageDone(id,target,scenario,j),null,
-    n=>{const el=tq('#triage-result');if(el)el.innerHTML=n?`<div class="triagefix muted" data-testid="replay.triage-notice">${esc(n)}</div>`:''},
-    undefined,()=>{
-      // A later Diagnose owns the panel now, or it was torn down (the user selected another run).
-      if(state.triageJobId!==d.jobId)return;
-      state.triageJobId=null;
-      const go=tq('#triage-go'),stop=tq('#triage-stop');
-      if(go&&stop)setBusy(go,stop,false);
-    });
+  // A triage job waits in the queue for a worker (BE-0449), so the status line says why while none can take it.
+  const stream=await startJob({
+    prev:triStream,btn:go,stop,busyLabel:'Diagnosing…',status:tq('#triage-status'),
+    url:'/api/triage',body:{runId:id,target,scenario,ai},
+    onStart:d=>{if(current())state.triageJobId=d.jobId;},
+    onEnd:()=>{if(current())state.triageJobId=null;},
+    onLog:line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},onDone:j=>triageDone(id,target,scenario,j)});
+  // A later Triage owns the panel now, so this run's stream must not write into it.
+  // That Triage may sit under the other root, leaving this panel on the page, so free its button too.
+  if(!current()){if(stream){stream.close();setBusy(go,stop,false);}return;}
+  triStream=stream;
 }
 function triageDone(id,target,scenario,j){
   state.triageJobId=null;
