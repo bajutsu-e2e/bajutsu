@@ -181,6 +181,30 @@ def test_a_new_triage_drops_the_earlier_runs_diagnosis(base_url: str, page: Page
     expect(page.locator("#box #triage-result")).not_to_contain_text("OLD DIAGNOSIS")
 
 
+@pytest.mark.parametrize(("view", "path"), [("stats", "stats"), ("flaky", "flakiness")])
+@pytest.mark.parametrize("old_status", [200, 500])
+def test_a_slow_dashboard_does_not_replace_a_newer_one(
+    base_url: str, page: Page, view: str, path: str, old_status: int
+) -> None:
+    def report(text: str, status: int = 200) -> dict[str, Any]:
+        return {"status": status, "content_type": "text/html", "body": f"<body>{text}</body>"}
+
+    page.goto(base_url + "/?tab=evidence")
+    page.get_by_test_id("evidence.history-empty").wait_for()
+    held = _hold(page, rf"/{path}$")
+
+    _hook(page, f"load{view.title()}", None)
+    _hook(page, f"load{view.title()}", None)
+    _await(page, held, 2)
+    host = page.locator(f"#{view}-host")
+    held[1].fulfill(**report("newer"))
+    expect(host).to_contain_text("newer")
+    with page.expect_request_finished(lambda r: r == held[0].request):
+        held[0].fulfill(**report("older", old_status))
+    page.evaluate("() => new Promise(done => setTimeout(done, 500))")
+    expect(host).to_contain_text("newer")
+
+
 def _png(side: int) -> bytes:
     def chunk(kind: bytes, data: bytes) -> bytes:
         return (
