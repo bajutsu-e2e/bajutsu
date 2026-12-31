@@ -14,7 +14,6 @@ import socket
 import threading
 import time
 import urllib.error
-import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from http.client import HTTPException
@@ -23,6 +22,7 @@ from urllib.request import Request
 
 from bajutsu.common.cancellation import CancelSource, RunCancelled
 from bajutsu.common.evidence.stream_events import SavedStream, StreamEvent
+from bajutsu.common.orchestrator.actions.handlers import http_open
 from bajutsu.common.scenario.models.actions.http_stream import HttpStream, StreamUntil
 
 _MEDIA_TYPE = "text/event-stream"
@@ -215,7 +215,7 @@ def _reader(
     resp: Any = None
     try:
         try:
-            resp = urllib.request.urlopen(req, timeout=socket_timeout)  # noqa: S310 (http/https only)
+            resp = http_open.open_url(req, socket_timeout)
         except urllib.error.HTTPError as e:
             resp = e
         out.put(("open", resp))
@@ -227,7 +227,11 @@ def _reader(
             out.put(("chunk", chunk))
     except urllib.error.URLError as e:
         out.put(("error", e.reason))
-    except (OSError, HTTPException, ValueError) as e:
+    except http_open.RefusedRedirect:
+        out.put(("refused", http_open.REFUSED_REDIRECT))
+    except http_open.INVALID_REQUEST as e:
+        out.put(("refused", http_open.invalid_request(e)))
+    except (OSError, HTTPException) as e:
         out.put(("error", e))
     except Exception as e:  # noqa: BLE001  # a close from the step races `read1` inside http.client
         if not stop.is_set():
@@ -270,6 +274,8 @@ class _Read:
 
     def handle(self, kind: str, value: Any) -> bool:
         """Apply one message from the read thread; True once the read has ended as it should."""
+        if kind == "refused":
+            raise StreamFailed(value, "request error")
         if kind == "error":
             raise StreamFailed(f"http: stream failed: {value!r}", "request error")
         if kind == "open":

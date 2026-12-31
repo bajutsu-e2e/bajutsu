@@ -207,7 +207,7 @@ def test_status_and_until_must_both_hold() -> None:
         (_state("running"), {"json": {"path": "state", "equals": "done"}}, "held another value"),
         (_state("running"), {"json": {"path": "state", "matches": "^do"}}, "held another value"),
         ("running", {"bodyMatches": "done"}, "found no match"),
-        ("x" * (MAX_CHARS + 1), {"bodyMatches": "x"}, "exceeded the 1048576-character cap"),
+        ("x" * (MAX_CHARS + 1), {"bodyMatches": "x"}, "exceeded the 1048576-byte cap"),
         ("x" * (MAX_CHARS + 1), {"json": {"path": "a", "equals": 1}}, "exceeded"),
     ],
 )

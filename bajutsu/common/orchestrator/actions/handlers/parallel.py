@@ -32,7 +32,8 @@ _JOIN_SLICE = 0.1
 def _log_failure(position: int, cause: BaseException) -> None:
     # The class alone: it tells a refused connection from a runner bug, while the message and the
     # traceback can quote a URL or a header value.
-    _logger.warning("parallel: child %d raised %s", position, type(cause).__name__)
+    name = getattr(cause, "cause_name", "") or type(cause).__name__
+    _logger.warning("parallel: child %d raised %s", position, name)
 
 
 @dataclass
@@ -120,9 +121,6 @@ def _do_parallel(
         except _HttpError as e:
             _log_failure(result.exchange.position, e)
             result.exchange.error = e.kind
-        except ValueError as e:  # urllib rejects a malformed URL while building the request
-            _log_failure(result.exchange.position, e)
-            result.exchange.error = "request error"
     released: list[float] = []  # filled just before the gate opens, so no child reads it early
     # Daemon threads, so neither a cancel nor the interpreter's exit waits out a request.
     threads = [
