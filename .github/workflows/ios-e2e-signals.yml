@@ -184,7 +184,7 @@ env:
   BAJUTSU_XCUITEST_MAX_WARM_REUSES: "1"
   # Raise the scenario-level backend-crash retry budget from the default 1 for the metered on-device
   # lane (`_default_crash_retries`, bajutsu/common/runner/pipeline.py). The resident XCTest host still crashes
-  # more here than on a real Mac even with the runner's re-entrancy serialization (Router.actuationLock)
+  # more here than on a real Mac even with the runner's re-entrancy serialization (APIHandler.operations)
   # removing the concurrent-snapshot abort; 2 (three attempts) rides out the residual one-off crash so a
   # single unlucky scenario does not redden the fourteen-scenario `run` job. A crash on *every* attempt still
   # fails loudly once the budget is spent (BE-0049) — this only absorbs a genuine one-off, never a

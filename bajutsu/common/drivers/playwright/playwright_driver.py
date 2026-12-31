@@ -228,6 +228,13 @@ def _as_tagged_inputs(elements: list[base.Element], sel: base.Selector) -> list[
     return base.TaggedElements(elements)
 
 
+# Why a scroll is refused on a mobile WebKit target, at preflight and as the driver's backstop.
+SCROLL_UNSUPPORTED = (
+    "a mobile WebKit context cannot scroll (Playwright refuses the wheel there, and touch "
+    "synthesis needs Chromium); use a Chromium-based browser kind or a desktop emulate"
+)
+
+
 class PlaywrightDriver:
     """Driver implementation for the web via Playwright."""
 
@@ -281,6 +288,8 @@ class PlaywrightDriver:
         # Whether `query()` also reads the tagged layer (BE-0577). Set once per scenario by the
         # runner and kept across a page rebind, so a relaunch mid-scenario keeps reading it.
         self._tagged_reads = False
+        # Whether the last read left a visible iframe out; `query()` marks the snapshot with it.
+        self._unread_iframe = False
         # The device mode (BE-0228) every context is created with; resolved against the live pw's
         # `devices` registry, cached so reset/relaunch re-apply the identical descriptor.
         self._device_mode = device_mode
@@ -309,6 +318,7 @@ class PlaywrightDriver:
         # What this driver actually actuated, drained per step by the run loop.
         self._actuations = ActuationLog()
         self._cdp: Any = None  # lazily-opened CDP session for multi-touch synthesis
+        self._delays_mocks = False  # whether the scenario's mocks hold a response back
         # Deterministic web health / dialog signals the crawl reads (BE-0066): an uncaught JS
         # exception, a 4xx/5xx main-frame navigation, and a JS dialog are all machine facts — no
         # model is consulted. A JS dialog blocks the page until handled, so it is auto-dismissed by
@@ -366,8 +376,11 @@ class PlaywrightDriver:
             raise RuntimeError(f"could not add subject.context.headers to {failed[0]}")
 
     def pumps_events(self) -> bool:
-        """Whether a pause must go through `idle`: a paused request waits on this thread's events."""
-        return self._headers is not None
+        """Whether a pause must go through `idle`: a held request waits on this thread's events.
+
+        Held by the header interceptor, or by a mock still waiting out its `delayMs`.
+        """
+        return self._headers is not None or self._delays_mocks
 
     @_wedge_guard
     def idle(self, seconds: float) -> None:
@@ -520,6 +533,10 @@ class PlaywrightDriver:
             return None  # this lane was not asked to record (video not in the capture policy)
         driver = self
 
+        def note_source(source: Path) -> None:
+            # A failed move leaves the recording there, so the sink has to know where to delete it.
+            interval.source_path = source
+
         class _VideoCapture:
             def signal(self, sig: int) -> None:  # noqa: ARG002  # Driver shape
                 return None
@@ -527,7 +544,7 @@ class PlaywrightDriver:
             def wait(self, timeout: float) -> None:  # noqa: ARG002  # Driver shape
                 # timeout is unused: Playwright finalizes the context's video synchronously here,
                 # with no child process to wait on; the signature matches the intervals.Proc protocol.
-                driver._finalize_video(path)
+                driver._finalize_video(path, note_source)
 
             def await_stderr(self, needle: str, timeout: float) -> float | None:  # noqa: ARG002  # Driver shape
                 # No child process, so no stderr to wait on: this lane stamps `true_start` from
@@ -537,7 +554,7 @@ class PlaywrightDriver:
             def await_stdout(self, timeout: float) -> float | None:  # noqa: ARG002  # Driver shape
                 return None
 
-        return intervals.Interval(
+        interval = intervals.Interval(
             kind="video",
             path=path,
             provider=self.name,
@@ -551,8 +568,9 @@ class PlaywrightDriver:
             stops_when_stop_returns=True,
             _proc=_VideoCapture(),
         )
+        return interval
 
-    def _finalize_video(self, target: Path) -> None:
+    def _finalize_video(self, target: Path, note_source: Callable[[Path], None]) -> None:
         """Close the context (Playwright writes the file on close), then move the video to `target`.
 
         Called when the scenario's steps are done, so closing the context early is safe; the later
@@ -571,8 +589,10 @@ class PlaywrightDriver:
             return
         # Let a failed move surface (like the iOS interval providers): swallowing it would record a
         # video artifact path that doesn't exist, turning a real problem into a silent one.
+        source = video.path()
+        note_source(Path(source))
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(video.path(), str(target))
+        shutil.move(source, str(target))
 
     def _console_interval(self, path: Path) -> intervals.Interval:
         """Stream the live page's console messages and uncaught errors to `path` until stopped."""
@@ -704,7 +724,8 @@ class PlaywrightDriver:
     @_wedge_guard
     def query(self) -> list[base.Element]:
         self._raise_header_failures()
-        return self._snapshot(self._scoped_query(), self._tagged_reads)
+        scoped = self._scoped_query()
+        return self._snapshot(scoped, self._tagged_reads, incomplete=self._unread_iframe)
 
     def set_tagged_reads(self, on: bool) -> bool:
         previous, self._tagged_reads = self._tagged_reads, on
@@ -712,10 +733,15 @@ class PlaywrightDriver:
 
     @staticmethod
     def _snapshot(
-        scoped: list[tuple[base.Element, _FrameScope | None]], tagged: bool
+        scoped: list[tuple[base.Element, _FrameScope | None]],
+        tagged: bool,
+        incomplete: bool = False,
     ) -> list[base.Element]:
-        """The elements of `scoped`, marked as a tagged snapshot when the tagged layer was read."""
+        """The elements of `scoped`, marked when the tagged layer was read or an iframe was not."""
         elements = [el for el, _ in scoped]
+        if incomplete:
+            marked = base.IncompleteTaggedElements if tagged else base.IncompleteElements
+            return marked(elements)
         return base.TaggedElements(elements) if tagged else elements
 
     def _main_elements(self, tagged: bool) -> list[tuple[base.Element, _FrameScope | None]]:
@@ -742,10 +768,15 @@ class PlaywrightDriver:
         `on_skip` is called when an iframe went unread, or left the page during the read. The latter
         matters even though a removed frame holds nothing: the main document was read while the frame
         was still there, so an element that moved out of it as it closed would be in neither half.
+        `_unread_iframe` records whether this read left a visible iframe a transform hides from it.
         """
         present = _attached_frames(self._page)
         main = self._main_elements(tagged)
-        frames = _iframe_elements(self._page, self._id_attributes, on_skip, tagged)
+        unplaced: list[None] = []
+        frames = _iframe_elements(
+            self._page, self._id_attributes, on_skip, tagged, partial(unplaced.append, None)
+        )
+        self._unread_iframe = bool(unplaced)
         if any(frame.is_detached() for frame in present):
             on_skip()
         return [*main, *frames]
@@ -1271,11 +1302,13 @@ class PlaywrightDriver:
         # A directional scroll (see base.Driver.scroll). A mouse drag leaves the page inert, so
         # dispatch the primitive that actually scrolls, keyed on the context's input mode (BE-0228): a
         # touch context uses a real single-finger touch drag (the pinch/rotate path, so touch/scroll
-        # listeners fire); a desktop context wheels at the gesture's start, the delta being the
+        # listeners fire); any other context, a touch one outside Chromium included, wheels at the gesture's start, the delta being the
         # reverse of the travel (frm - to) so the page scrolls the way the gesture points.
         if self._has_touch():
             self._touch_drag([frm], [to])
         else:
+            if not self.can_scroll(self._browser_kind, self._device_mode):
+                raise base.UnsupportedAction(SCROLL_UNSUPPORTED)
             self._page.mouse.move(frm[0], frm[1])
             self._page.mouse.wheel(frm[0] - to[0], frm[1] - to[1])
         # `wheel` / touch dispatch returns before the compositor applies the scroll, so a `query()`
@@ -1310,13 +1343,27 @@ class PlaywrightDriver:
         return (float(size[0]), float(size[1]))
 
     def _has_touch(self) -> bool:
-        """Whether the active context takes touch input, deciding a gesture's primitive (BE-0227).
+        """Whether a gesture goes out as touch input, deciding its primitive (BE-0227).
+
+        Only a Chromium-based kind qualifies: touch is synthesized over a CDP session, which WebKit
+        and Firefox do not offer, so their device presets get the wheel and mouse primitives.
 
         Read from the memoized device descriptor (BE-0228), which is derived from the target's fixed
         `deviceMode` and re-applied identically at every context creation — so it never goes stale
         across a `reset_context` or `relaunch`, unlike a value read back from a live context.
         """
-        return bool(self._resolved_device_kwargs().get("has_touch", False))
+        return self._browser_kind in self.MULTI_TOUCH_KINDS and bool(
+            self._resolved_device_kwargs().get("has_touch", False)
+        )
+
+    @staticmethod
+    def can_scroll(browser: str, device_mode: str) -> bool:
+        """Whether a web target can perform a directional scroll at all.
+
+        A mobile WebKit context takes neither primitive: Playwright refuses the wheel there, and
+        touch needs a CDP session. Device presets named `Desktop ...` are not mobile.
+        """
+        return browser != "webkit" or device_mode == "desktop" or device_mode.startswith("Desktop ")
 
     @_wedge_guard
     def back(self) -> None:
@@ -1539,8 +1586,14 @@ class PlaywrightDriver:
             f"const tie = {json.dumps(via_label)} && el && el.closest('label');"
             "const select = tie ? tie.control : el && el.closest('select');"
             "if (!select || select.tagName !== 'SELECT') return 'no-select';"
-            f"if (![...select.options].some(o => o.value === {opt})) return 'no-option';"
+            "if (select.matches(':disabled')) return 'disabled-select';"
+            f"const option = [...select.options].find(o => o.value === {opt});"
+            "if (!option) return 'no-option';"
+            # `:disabled` also covers an option under a disabled `<optgroup>`.
+            "if (option.matches(':disabled')) return 'disabled-option';"
             f"select.value = {opt};"
+            # The pair, in the order a user's selection fires them.
+            "select.dispatchEvent(new Event('input', {bubbles: true, composed: true}));"
             "select.dispatchEvent(new Event('change', {bubbles: true}));"
             "return 'ok';"
             "})()"
@@ -1549,6 +1602,12 @@ class PlaywrightDriver:
             raise base.ElementNotFound(f"selectOption: resolved element is not a <select>: {sel!r}")
         if result == "no-option":
             raise base.ElementNotFound(f"selectOption: no option with value {option!r}: {sel!r}")
+        if result == "disabled-select":
+            raise base.ElementNotFound(f"selectOption: the <select> is disabled: {sel!r}")
+        if result == "disabled-option":
+            raise base.ElementNotFound(
+                f"selectOption: the option with value {option!r} is disabled: {sel!r}"
+            )
 
     @_wedge_guard
     def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:
@@ -1801,6 +1860,7 @@ class PlaywrightDriver:
         """
         from bajutsu.common.drivers.web_network import WebNetworkCollector
 
+        self._delays_mocks = any(m.respond.delay_ms for m in mocks or [])
         return WebNetworkCollector(self._page, mocks, injected=self.injected_header_names)
 
     # Runs anywhere Bajutsu runs (BE-0450): None means no host restriction.

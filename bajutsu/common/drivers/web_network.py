@@ -26,7 +26,7 @@ from bajutsu.common.evidence.redaction import PLACEHOLDER
 
 if TYPE_CHECKING:
     from bajutsu.common.scenario.models.assertions import RequestMatch
-    from bajutsu.common.scenario.models.mocks import Mock
+    from bajutsu.common.scenario.models.mocks import Mock, MockResponse
 
 _logger = logging.getLogger(__name__)
 
@@ -45,12 +45,11 @@ class WebNetworkCollector:
         page: Any,
         mocks: list[Mock] | None = None,
         now: Callable[[], float] = time.monotonic,
-        sleep: Callable[[float], None] = time.sleep,
         injected: Callable[[str, str], list[str]] | None = None,
     ) -> None:
         self._items: list[tuple[NetworkExchange, float]] = []
         self._now = now
-        self._sleep = sleep
+        self._page = page
         self._mocks = mocks or []
         # The header names the driver added to a request, by method and address (BE-0565).
         self._injected = injected
@@ -128,16 +127,34 @@ class WebNetworkCollector:
             if _mock_matches(probe, mock.match):
                 self._mocked.add(id(request))
                 if mock.respond.delay_ms:
-                    # An author-requested latency injection (part of the mock DSL, like iOS), not a
-                    # synchronization wait — so this fixed sleep does not violate determinism-first.
-                    self._sleep(mock.respond.delay_ms / 1000.0)
-                route.fulfill(
-                    status=mock.respond.status,
-                    headers=mock.respond.headers,
-                    body=mock.respond.body or "",
-                )
+                    self._fulfill_later(route, mock.respond)
+                else:
+                    _fulfill(route, mock.respond)
                 return
         route.continue_()
+
+    def _fulfill_later(self, route: Any, respond: MockResponse) -> None:
+        """Answer *route* once its `delayMs` has passed, without holding up other events.
+
+        An author-requested latency (part of the mock DSL), not a synchronization wait.
+        `wait_for_timeout` yields to Playwright's event loop, where a `time.sleep` would stall it:
+        the page keeps running and each delayed response has its own deadline. Events arrive only
+        inside a Playwright call, so the driver reports `pumps_events` while a mock has a delay.
+        """
+        from bajutsu.common.drivers.playwright import _playwright_error_types
+
+        try:
+            self._page.wait_for_timeout(respond.delay_ms)
+        except _playwright_error_types() as exc:
+            # The page closed before the response was due.
+            _logger.debug("delayed mock response not delivered: %s", exc, exc_info=True)
+            return
+        # Outside the `try`: a fulfil fault leaves the page waiting, so it must surface.
+        _fulfill(route, respond)
+
+
+def _fulfill(route: Any, respond: MockResponse) -> None:
+    route.fulfill(status=respond.status, headers=respond.headers, body=respond.body or "")
 
 
 def _mock_matches(probe: NetworkExchange, match: RequestMatch) -> bool:

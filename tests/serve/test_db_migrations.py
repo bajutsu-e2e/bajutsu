@@ -771,3 +771,22 @@ def test_0043_adds_shared_bindings_and_the_provider_language(migration_db_url: s
         }
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0044_indexes_runs_by_org_and_age(migration_db_url: str) -> None:
+    """0044 adds the run history index only; the downgrade drops it."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0044")
+    engine = create_engine(migration_db_url)
+    try:
+        indexes = {i["name"]: i["column_names"] for i in inspect(engine).get_indexes("runs")}
+        assert indexes["ix_runs_org_id_created_at"] == ["org_id", "created_at"]
+        command.downgrade(cfg, "0043")
+        assert "ix_runs_org_id_created_at" not in {
+            i["name"] for i in inspect(engine).get_indexes("runs")
+        }
+    finally:
+        engine.dispose()

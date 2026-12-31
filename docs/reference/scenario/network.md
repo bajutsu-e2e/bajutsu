@@ -129,7 +129,7 @@ example, `example.com` covers `api.example.com`. An empty list shows all. The Ne
 | `respond.status` | Default `200` ([`MockResponse`](../../../bajutsu/common/scenario/models/mocks/mock_response.py)). |
 | `respond.headers` | A map of strings. |
 | `respond.body` | A string. |
-| `respond.delayMs` | An artificial latency, applied by the stub. |
+| `respond.delayMs` | An artificial latency, applied by the stub. On the web, the page and other requests keep running while a response is held, so wait for its effect before asserting. |
 
 - `match` is the request matcher of the assertions, minus `status` and `count`, which a mock ignores.
   A mock refuses `query` and `body` dictionaries, and a `match` needs at least one of `method`, `url`,

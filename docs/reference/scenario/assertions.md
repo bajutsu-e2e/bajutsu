@@ -64,7 +64,7 @@ A scenario that needs a capability its backend lacks stops at preflight, before 
 | `value`, `label`, `attribute` | Under `sel` | Exactly one, by the [uniqueness rule](selectors.md#resolution). |
 | `enabled`, `disabled`, `selected` | The selector itself | Exactly one. |
 
-A kind that needs one element fails with the resolution error on no match or an ambiguous match. See [`_common.py`](../../../bajutsu/common/assertions/_common.py). A `css` selector follows the same rules over visible matches. A `css` string the browser refuses fails even a negated `exists`.
+A kind that needs one element fails with the resolution error on no match or an ambiguous match. See [`_common.py`](../../../bajutsu/common/assertions/_common.py). A `css` selector follows the same rules over visible matches. A `css` string the browser refuses fails even a negated `exists`. Without `css`, a negated `exists` also fails over [an iframe the driver cannot place](selectors.md#web-iframes).
 
 ### `exists`
 

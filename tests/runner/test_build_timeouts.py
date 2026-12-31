@@ -87,7 +87,8 @@ def test_a_stop_kills_the_group_and_is_then_raised_again(monkeypatch: pytest.Mon
     previous = signal.signal(signal.SIGHUP, signal.SIG_DFL)
     proc = subprocess.Popen(["sleep", "30"], text=True, start_new_session=True)
     try:
-        with bounded_process._stopping_with_caller(proc):
+        with bounded_process._stopping_with_caller() as spawned:
+            spawned(proc)
             handler = signal.getsignal(signal.SIGHUP)
             assert callable(handler)
             handler(signal.SIGHUP, None)

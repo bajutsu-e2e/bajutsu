@@ -3,7 +3,7 @@
 // chosen scenarios to /api/run-set, the server routes each job to any worker serving the target's
 // platform, and the panel tracks one row per dispatched job. Off leaves the single-run form untouched.
 import {
-  $, esc, postJSON, setStatus, setBusy, streamJob, appendLine, scnFiles, hook, registerHooks,
+  $, esc, postJSON, setStatus, setBusy, streamJob, appendLine, showJobError, scnFiles, hook, registerHooks,
 } from './serve.core.mjs';
 import {component} from './serve.components.mjs';
 
@@ -48,6 +48,7 @@ async function dispatchRunSet(){
   // The server queues every scenario, in request order, or none (BE-0484), so the ids pair with the
   // names by position.
   openRunSet(d.jobIds.map((id,i)=>({id:String(id),name:scenarios[i]})));
+  hook('clearRunSetReport')();  // a run set opens its reports row by row
 }
 
 function rowHtml(r){
@@ -140,7 +141,7 @@ function toggleRow(set,row){
   if(wasOpen)return;
   const log=row.el.querySelector('.rs-log');log.textContent='';log.hidden=false;
   row.el.querySelector('.rs-toggle').setAttribute('aria-expanded','true');
-  const es=streamJob(row.id,line=>appendLine(log,line),v=>{if(set===runSet)applyView(row,v);});
+  const es=streamJob(row.id,line=>appendLine(log,line),v=>{showJobError(v,log);if(set===runSet)applyView(row,v);});
   // Every (re)connect replays the log from its first line, so a reconnect starts the pane over.
   es.addEventListener('open',()=>{log.textContent='';});
   set.open={row,es};

@@ -7,6 +7,7 @@ launching Chromium.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -29,6 +30,7 @@ from bajutsu.common.drivers.playwright._functions import (
     _FRAME_QUERY_JS,
     _call_script,
 )
+from bajutsu.common.evidence import FileSink
 
 
 def _one(driver: base.Driver, sel: base.Selector, name: str) -> str | None:
@@ -1991,6 +1993,29 @@ def test_finalized_video_keeps_its_real_webm_magic_bytes(tmp_path: Any) -> None:
     assert not src.exists()
 
 
+def test_failed_video_move_deletes_the_staged_recording(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_dir = tmp_path / "run"
+    src = run_dir / "_video_tmp" / "raw.webm"
+    src.parent.mkdir(parents=True)
+    src.write_bytes(b"vid")
+    drv, _ = _video_driver(src.parent, src)
+    sink = FileSink(run_dir, driver_interval=drv.driver_interval, video_extension="webm")
+    recordings = sink.start_scenario_intervals("s1", ["video"])
+
+    def fail(*_args: Any) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(shutil, "move", fail)
+
+    assert sink.finish_scenario_intervals("s1", recordings) == []
+    assert not src.exists()
+    assert sink.take_dropped_captures() == [
+        ("video", "the recording could not be finalized (OSError); its files were deleted")
+    ]
+
+
 def test_enter_app_and_leave_app_unsupported() -> None:
     # app: rests on a native backend's own app switching; a browser has no bundle ids.
     drv, _ = _driver([])
@@ -2008,7 +2033,7 @@ _HIT = {"ok": True, "cover": None, "rect": None, "viaLabel": False}
 class _FakeIframeHost:
     """An `<iframe>` element handle: its content box, and the hit verdict at a point on it."""
 
-    def __init__(self, box: list[float] | None, hit: dict[str, Any] | None = None) -> None:
+    def __init__(self, box: list[float] | str | None, hit: dict[str, Any] | None = None) -> None:
         self._box = box
         self._hit = hit if hit is not None else _HIT
         self.hit_points: list[list[float]] = []
@@ -2207,6 +2232,22 @@ def test_query_fails_when_a_frame_never_reads(monkeypatch: pytest.MonkeyPatch) -
 
     with pytest.raises(simctl.DeviceError, match="iframe detached or navigated"):
         drv.query()
+
+
+@pytest.mark.parametrize(("box", "incomplete"), [("untranslatable", True), (None, False)])
+def test_query_marks_a_snapshot_that_left_a_drawn_iframe_out(
+    box: str | None, incomplete: bool
+) -> None:
+    child = _FakeChildFrame([_rec(identifier="inner", frame=[0, 0, 10, 10])], _FakeIframeHost(box))
+    drv, _ = _framed_driver([_rec(identifier="outer", frame=[0, 0, 10, 10])], [child])
+    elements = drv.query()
+    assert [el["identifier"] for el in elements] == ["outer"]
+    assert isinstance(elements, base.IncompleteElements) is incomplete
+    # A tagged read keeps both marks; dropping the tagged one makes a `tag` selector raise.
+    scoped: list[tuple[base.Element, Any]] = [(el, None) for el in elements]
+    tagged = PlaywrightDriver._snapshot(scoped, True, incomplete=incomplete)
+    assert isinstance(tagged, base.TaggedElements)
+    assert isinstance(tagged, base.IncompleteElements) is incomplete
 
 
 def test_query_ignores_an_iframe_already_removed_from_the_page(

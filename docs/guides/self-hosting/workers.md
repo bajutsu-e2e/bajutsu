@@ -124,7 +124,7 @@ The server reads the variables in [`_functions.py`](../../../bajutsu/serve/serve
 - The server drops a worker not seen within the timeout from the routing pool.
 - The server ignores a result from a worker that lost the lease (409). A stale worker cannot overwrite the winning run.
 - A `leased` worker that cannot borrow a device declines the job. The job returns to the queue until the decline window closes, then it ends in error.
-- A cancel reaches the worker as a flag on its next Heartbeat. See [cancel semantics](../web-ui.md#cancel-semantics).
+- A cancel reaches the worker as a flag on its next log post or Heartbeat. See [cancel semantics](../web-ui.md#cancel-semantics).
 
 ## Evidence upload
 

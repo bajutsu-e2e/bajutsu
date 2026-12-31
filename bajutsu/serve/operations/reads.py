@@ -1198,8 +1198,8 @@ def cancel_job(
 
     A job in the jobs table is cancelled there (BE-0449), so a job queued before a restart can still
     be cancelled: a queued job is marked ``cancelled`` and never leased, and a leased job is flagged
-    for its worker, which stops the run on its next heartbeat and reports the cancel. A job with no
-    row is stopped through its own `Job`, which holds no process on the server. A cancel that arrives
+    for its worker, which stops the run on its next log post or heartbeat and reports the cancel. A
+    job with no row is stopped through its own `Job`, which holds no process on the server. A cancel that arrives
     after the job finished changes nothing and reports the job's terminal status.
 
     The cancel reaches jobs this process never registered (queued before a restart, or by another

@@ -1,0 +1,159 @@
+"""The Web UI's start, save, and config-load actions under repeats and failures, in a real browser.
+
+The job and save routes are answered from the page's network layer, so the test drives only the
+page's own behaviour. The `web` marker keeps it out of `make check`.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from _shared import _serve, project
+
+from bajutsu import serve as srv
+
+if importlib.util.find_spec("playwright") is None:
+    pytest.skip("Playwright (the web extra) is not installed", allow_module_level=True)
+
+from playwright.sync_api import Page, Route, sync_playwright
+
+pytestmark = pytest.mark.web
+
+
+@pytest.fixture
+def base_url(tmp_path: Path) -> Iterator[str]:
+    scn_dir, cfg, runs = project(tmp_path)
+    server, port = _serve(
+        srv.ServeState(scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path)
+    )
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture
+def page(base_url: str) -> Iterator[Page]:
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.route("**/api/provider", lambda r: _json(r, {"claudeAvailable": True}))
+        yield page
+        browser.close()
+
+
+def _json(route: Route, body: Any) -> None:
+    route.fulfill(content_type="application/json", body=json.dumps(body))
+
+
+def _posts(page: Page, pattern: str, body: Any) -> list[dict[str, Any]]:
+    seen: list[dict[str, Any]] = []
+
+    def handle(route: Route) -> None:
+        if route.request.method != "POST":
+            route.fallback()
+            return
+        seen.append(route.request.post_data_json or {})
+        _json(route, body)
+
+    page.route(pattern, handle)
+    return seen
+
+
+def _open_record(page: Page, base_url: str) -> None:
+    page.goto(base_url + "/?tab=run&section=record")
+    page.locator("#rec-target option").first.wait_for(state="attached")
+
+
+def test_a_double_click_on_run_starts_one_job(page: Page, base_url: str) -> None:
+    _posts(page, "**/api/scenario", {"path": "a.yaml"})
+    runs = _posts(page, "**/api/run", {"jobId": "1"})
+    page.route("**/api/jobs/1/events", lambda r: None)  # the job never finishes
+    _open_record(page, base_url)
+    page.fill("#rec-yaml", "- name: a\n  steps: []\n")
+    with page.expect_request("**/api/run"):
+        page.dblclick("#rec-run")
+    page.wait_for_timeout(200)  # room for a second POST to show up
+    assert len(runs) == 1
+
+
+def test_a_start_while_busy_is_refused_even_on_an_enabled_button(page: Page, base_url: str) -> None:
+    _posts(page, "**/api/scenario", {"path": "a.yaml"})
+    runs = _posts(page, "**/api/run", {"jobId": "1"})
+    page.route("**/api/jobs/1/events", lambda r: None)
+    _open_record(page, base_url)
+    page.fill("#rec-yaml", "- name: a\n  steps: []\n")
+    # A disabled button swallows the click, so re-enable it to reach the start path's own guard.
+    with page.expect_request("**/api/run"):
+        page.evaluate(
+            "() => { const b = document.querySelector('#rec-run');"
+            " b.click(); b.disabled = false; b.click(); }"
+        )
+    page.wait_for_timeout(200)
+    assert len(runs) == 1
+
+
+def test_a_lost_stream_returns_the_buttons(page: Page, base_url: str) -> None:
+    _posts(page, "**/api/record", {"jobId": "1", "path": "a.yaml"})
+    page.route("**/api/jobs/1/events", lambda r: r.fulfill(status=404))
+    _open_record(page, base_url)
+    page.fill("#rec-goal", "log in")
+    page.click("#rec-go")
+    page.locator("#rec-go:not(.running):enabled").wait_for()
+    page.fill("#rec-yaml", "- name: a\n  steps: []\n")
+    page.locator("#rec-run:enabled").wait_for()
+
+
+def test_a_save_with_no_answer_returns_the_button(page: Page, base_url: str) -> None:
+    page.route("**/api/scenario", lambda r: r.abort())
+    _open_record(page, base_url)
+    page.fill("#rec-yaml", "- name: a\n  steps: []\n")
+    page.click("#rec-save")
+    page.get_by_text("save failed").wait_for()
+    page.locator("#rec-save:enabled").wait_for()
+
+
+def test_a_repeated_config_load_binds_once(page: Page, base_url: str) -> None:
+    held: list[Route] = []
+    page.route(
+        "**/api/config",
+        lambda r: held.append(r) if r.request.method == "POST" else r.fallback(),
+    )
+    page.goto(base_url + "/")
+    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/api/config")):
+        page.evaluate(
+            "() => { document.querySelector('#gitspec').value = 'github:o/r';"
+            " for (let i = 0; i < 2; i++) document.querySelector('#gitspec')"
+            ".dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'})); }"
+        )
+    page.wait_for_timeout(200)
+    assert len(held) == 1
+    _json(held[0], {"error": "nope"})
+    page.locator("#gitload:enabled").wait_for(state="attached")
+
+
+def test_a_pruned_branch_tapped_during_a_crawl_is_refused(page: Page, base_url: str) -> None:
+    held: list[Route] = []  # unanswered, so the page has no run id yet
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    page.route("**/api/crawl", hold)
+    page.goto(base_url + "/?tab=run&section=crawl")
+    page.locator("#crawl-target option").first.wait_for(state="attached")
+    with page.expect_request("**/api/crawl"):
+        page.click("#crawl-go")
+    page.evaluate(
+        "() => { const row = document.createElement('div');"
+        " row.className = 'plrow op pruned'; row.dataset.src = 's'; row.dataset.key = 'k';"
+        " row.textContent = 'pruned'; document.querySelector('#crawl-plan').replaceChildren(row);"
+        " row.click(); }"
+    )
+    page.get_by_text("a crawl is already running").wait_for()
+    assert len(held) == 1

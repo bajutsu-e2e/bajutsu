@@ -4,7 +4,7 @@ import XCTest
 @testable import BajutsuRunner
 
 /// The interruption-policy routes over the live server (BE-0406).
-internal final class TransportPolicyParityTests: XCTestCase {
+internal final class APIHandlerPolicyTests: XCTestCase {
     private let harness: TransportHarness = .init()
 
     override internal func setUpWithError() throws {
@@ -17,25 +17,39 @@ internal final class TransportPolicyParityTests: XCTestCase {
         super.tearDown()
     }
 
-    internal func testInterruptionPolicyPairServesIdenticallyOverTheWire() throws {
-        // The `Router` half of this pair is hand-written rather than generated, so nothing else
-        // holds the two stacks to the same answer for it. The policy the driver pushes decides
-        // which button an interrupting alert receives, and a stack that quietly disagreed would
-        // hand the next prompt back to XCUITest's own default handler.
-        let policy: [String: Any] = [
+    /// The policy the driver pushes decides which button an interrupting alert receives.
+    internal func testInterruptionPolicyPairReplies() throws {
+        let policy: JSONObject = [
             "rules": [["identify": ["Allow", "Don't Allow"], "tap": "Don't Allow"]],
             "governs": true,
         ]
-        try self.harness.assertSame(
+        try self.harness.assertReply(
             try self.harness.wire("POST", "/interruptionPolicy", json: policy),
-            try self.harness.reference("POST", "/interruptionPolicy", json: policy),
-            "/interruptionPolicy"
+            200,
+            ["status": "ok"]
         )
-        try self.harness.assertSame(
+        // The push leaves earlier records in place, so drain once before reading the empty reply.
+        _ = try self.harness.wire("POST", "/interruptionPolicy/drain", json: [:])
+        let empty: [String] = []
+        try self.harness.assertReply(
             try self.harness.wire("POST", "/interruptionPolicy/drain", json: [:]),
-            try self.harness.reference("POST", "/interruptionPolicy/drain", json: [:]),
-            "/interruptionPolicy/drain"
+            200,
+            [
+                "labels": empty, "unmatched": empty, "banners": empty, "tappedAlerts": empty,
+                "tappedSurfaces": empty, "unidentified": empty, "tappedSynthesisIds": empty,
+                "bannerSynthesisIds": empty, "gaveUp": empty,
+            ]
         )
+    }
+
+    /// `governs` decides whether a declined alert gets reported at all (BE-0406 Unit 2b), so a missing or mistyped
+    /// value is rejected rather than defaulting to `false`.
+    internal func testInterruptionPolicyWithoutABooleanGovernsIsRejected() throws {
+        let rules: [JSONObject] = []
+        for policy in [["rules": rules], ["rules": rules, "governs": "yes"]] as [JSONObject] {
+            let reply: TransportHarness.Reply = try self.harness.wire("POST", "/interruptionPolicy", json: policy)
+            XCTAssertEqual(reply.statusCode, 400)
+        }
     }
 
     internal func testInterruptionPolicyDrainReportsWhatTheMonitorTapped() throws {
@@ -93,7 +107,7 @@ internal final class TransportPolicyParityTests: XCTestCase {
     }
 
     internal func testInterruptionPolicyDrainReportsTheAlertEachTapAnswered() throws {
-        // Both transports carry each tap's matched alert beside its label, in the same order.
+        // Each tap's matched alert travels beside its label, in the same order.
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(governs: true))
         let alert: [String] = ["Don’t Allow", "Allow", "title: Allow “%@” to find devices on local networks?"]
         InterruptionPolicyStore.shared.record("Allow", alert: alert)

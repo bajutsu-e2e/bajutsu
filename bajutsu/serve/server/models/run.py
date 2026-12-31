@@ -21,6 +21,9 @@ class Run(Base):
     # bajutsu/analysis/flakiness/_functions.py — the coarser counterpart to audit --history's
     # per-(fingerprint, scenario, OS) grouping.
     __table_args__ = (
+        # The history listing reads one org's runs newest first; this gives both the filter and the
+        # order, so the LIMIT stops early instead of sorting the whole table.
+        Index("ix_runs_org_id_created_at", "org_id", "created_at"),
         Index("ix_runs_scenario_hash", "scenario_hash"),
         Index("ix_runs_executor_id", "executor_id"),
         Index("ix_runs_original_executor_id", "original_executor_id"),

@@ -722,6 +722,19 @@ def requirements(scenario: Scenario) -> dict[str, list[str]]:
     return needs
 
 
+def scroll_step_locations(scenario: Scenario) -> list[str]:
+    """The paths of every step that scrolls: `scroll`, and `swipe` in its directional form.
+
+    For a target that cannot scroll, which no capability token names: every backend scrolls, and
+    one web browser and device mode pair does not.
+    """
+    return [
+        path
+        for path, step, _ in _scoped_steps(scenario)
+        if step.scroll is not None or (step.swipe is not None and step.swipe.direction is not None)
+    ]
+
+
 def android_status_bar_problems(scenario: Scenario) -> list[str]:
     """Each `overrideStatusBar` value the Android demo mode cannot pin, with its step path (BE-0478).
 

@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -481,15 +481,15 @@ def _job_source(job: Job) -> ConfigSource:
     return source if source in CONFIG_SOURCES else "uploaded"
 
 
-# How long a build's output may stay open once nothing is left to wait for, before the job kills the
-# build's group and, failing that, stops reading.
-_BUILD_DRAIN_SECONDS = 5.0
+# How long a child's output may stay open once its process has exited, before the job kills the
+# child's group and, failing that, stops reading.
+_DRAIN_SECONDS = 5.0
 
 
-def _kill_build(proc: Any) -> None:
-    """SIGKILL the build's whole process group, even after its leader has exited.
+def _kill_session(proc: Any) -> None:
+    """SIGKILL a spawned job's whole process group, even after its leader has exited.
 
-    The build leads its own session, so its group id is its pid; asking the kernel instead fails on
+    The child leads its own session, so its group id is its pid; asking the kernel instead fails on
     macOS once the leader has exited, while a child in the group may still be running.
     """
     pid = getattr(proc, "pid", None)
@@ -507,7 +507,7 @@ def _build_deadline(proc: Any, timeout: float, expired: threading.Event) -> Gene
 
     def _expire() -> None:
         expired.set()
-        _kill_build(proc)
+        _kill_session(proc)
 
     timer = threading.Timer(min(timeout, threading.TIMEOUT_MAX), _expire)
     timer.daemon = True
@@ -518,16 +518,27 @@ def _build_deadline(proc: Any, timeout: float, expired: threading.Event) -> Gene
         timer.cancel()
 
 
-class _BuildOutput:
-    """The build's output, streamed into the job's log on a thread of its own.
+class _PipedOutput:
+    """A child's piped output, handed line by line to *take* on a thread of its own.
 
-    Neither the exit code nor the deadline may wait for end of file: a child that left the build's
-    group (`setsid`) survives the group kill and holds the pipe open for as long as it lives.
+    Neither the exit code nor a deadline may wait for end of file: a process the child left behind
+    holds the pipe open for as long as it lives, and one that left the group (`setsid`) survives
+    the group kill too.
+
+    A reader still inside *take* after both drain windows is abandoned, so the job can end while a
+    blocked `bus.publish` waits. The line in hand is already recorded (`_take_line` sets the
+    transcript and run id before it publishes), but it may miss the closed live stream, and lines
+    still queued behind it are dropped, a run id among them.
     """
 
-    def __init__(self, job: Job, proc: Any) -> None:
+    def __init__(
+        self, job: Job, proc: Any, take: Callable[[str], None], *, subject: str = "job"
+    ) -> None:
         self._job = job
         self._proc = proc
+        self._take = take
+        self._subject = subject
+        self._error: Exception | None = None
         self._abandoned = threading.Event()
         self._thread = threading.Thread(target=self._read, daemon=True)
         self._thread.start()
@@ -537,21 +548,35 @@ class _BuildOutput:
             for raw in self._proc.stdout or []:
                 if self._abandoned.is_set():
                     return
-                _log(self._job, raw.rstrip("\n"))
+                self._take(raw.rstrip("\n"))
         except (OSError, UnicodeDecodeError) as e:
-            _log(self._job, f"reading the build's output failed ({e}) — stopping the process")
+            _log(
+                self._job,
+                f"reading the {self._subject}'s output failed ({e}) — stopping the process",
+            )
+            _terminate(self._proc)
+        except Exception as e:  # noqa: BLE001  # raised again by `finish`, on the job's thread
+            self._error = e
             _terminate(self._proc)
 
     def finish(self) -> None:
-        """Wait briefly for the rest of the output, then stop whatever still holds it open."""
-        self._thread.join(_BUILD_DRAIN_SECONDS)
-        if not self._thread.is_alive():
-            return
-        _kill_build(self._proc)
-        self._thread.join(_BUILD_DRAIN_SECONDS)
+        """Wait briefly for the rest of the output, then stop whatever still holds it open.
+
+        Raises:
+            Exception: Whatever *take* raised while a line was handed to it.
+        """
+        self._thread.join(_DRAIN_SECONDS)
+        if self._thread.is_alive():
+            _kill_session(self._proc)
+            self._thread.join(_DRAIN_SECONDS)
         if self._thread.is_alive():
             self._abandoned.set()
-            _log(self._job, "stopped reading the build's output: a process it left holds it open")
+            _log(
+                self._job,
+                f"stopped reading the {self._subject}'s output: a process it left holds it open",
+            )
+        if self._error is not None:
+            raise self._error
 
 
 def _build_app(state: ServeState, job: Job) -> bool:
@@ -610,14 +635,14 @@ def _build_app(state: ServeState, job: Job) -> bool:
         output = None
         with _build_deadline(proc, job.build_timeout, expired):
             if _register_proc(job, proc):
-                output = _BuildOutput(job, proc)
+                output = _PipedOutput(job, proc, functools.partial(_log, job), subject="build")
             proc.wait()
         if output is None:  # cancelled before the build could be registered
             with job.lock:
                 job.exit_code, job.status, job.proc = proc.returncode or 1, "done", None
                 job.proc_graceful = False
             return False
-        output.finish()
+        _finish_build_output(job, output, proc, policy, cwd)
         code = proc.returncode
     except OSError as e:
         _log(job, f"build failed: {e}")
@@ -641,12 +666,33 @@ def _build_app(state: ServeState, job: Job) -> bool:
             job.status = "done"
         return False
     _log(job, "build ok")
+    _record_build(job, policy, cwd, job.build)
+    return True
+
+
+def _finish_build_output(
+    job: Job, output: _PipedOutput, proc: Any, policy: CommandPolicy, cwd: Path
+) -> None:
+    """Drain the build's output; if that raises, end *job* and keep the build's record first."""
+    try:
+        output.finish()
+    except Exception:
+        # No run is spawned after this, so nothing later would end the job.
+        with job.lock:
+            job.exit_code = proc.returncode or 1
+            job.status, job.proc, job.proc_graceful = "done", None, False
+        if proc.returncode == 0 and job.build:
+            _record_build(job, policy, cwd, job.build)
+        raise
+
+
+def _record_build(job: Job, policy: CommandPolicy, cwd: Path, command: str) -> None:
+    """Keep the record of a build that exited 0 on *job*."""
     # The spawned run then finds the binary in place and builds nothing, so the build's record
     # travels with the job and joins the run's own in its manifest (BE-0492).
     gate = CommandGate(policy=policy, config_dir=cwd)
-    gate.record(SUBJECT_BUILD_FIELD, job.build, exit_code=code, cwd=cwd)
+    gate.record(SUBJECT_BUILD_FIELD, command, exit_code=0, cwd=cwd)
     job.command_records.extend(gate.records)
-    return True
 
 
 def run_job(
@@ -1228,25 +1274,25 @@ def _follow_job(job: Job, proc: Any) -> None:
     # id, or the job's tail would re-record that run under triage's exit code and, on a worker,
     # write triage's console over the run's own `console.log` (BE-0449).
     produces_run = job.kind != "triage"
-    try:
-        for raw in proc.stdout or []:
-            _take_line(job, raw.rstrip("\n"), produces_run=produces_run)
-    except (OSError, UnicodeDecodeError) as e:
-        _log(job, f"reading the job's output failed ({e}) — stopping the process")
-        _terminate(proc)
+    output = _PipedOutput(job, proc, functools.partial(_take_line, job, produces_run=produces_run))
     proc.wait()
-    with job.lock:
-        swept = job.cancelled and job.proc_graceful
-        job.proc = None
-        job.proc_graceful = False
-        job.exit_code = proc.returncode
-        job.status = "done"
-        # A record that paused for a human but ended without a response (a StreamHandoff timeout →
-        # cancel, or a killed job) must not report awaiting-human on its terminal view — the process
-        # is gone and cannot be resumed (BE-0179).
-        job.awaiting_human = False
-    if swept:
-        _sweep_group(pgid)
+    try:
+        output.finish()
+    finally:
+        # Even when `finish` raises: the terminal view closes the live stream, and a later cancel
+        # must not signal a reaped pid.
+        with job.lock:
+            swept = job.cancelled and job.proc_graceful
+            job.proc = None
+            job.proc_graceful = False
+            job.exit_code = proc.returncode
+            job.status = "done"
+            # A record that paused for a human but ended without a response (a StreamHandoff
+            # timeout → cancel, or a killed job) must not report awaiting-human on its terminal
+            # view — the process is gone and cannot be resumed (BE-0179).
+            job.awaiting_human = False
+        if swept:
+            _sweep_group(pgid)
 
 
 def _take_line(job: Job, line: str, *, produces_run: bool) -> None:
@@ -1534,13 +1580,11 @@ def _batch_capability_reason(
 
 def _batch_interrupt(job: Job) -> Interrupt | None:
     """What a cloud-batch poll should do about *job* now: stop on a cancel, leave on a lost lease."""
-    with job.lock:
-        cancelled = job.cancelled
-    if cancelled:
-        return "stop"
+    # A lost lease outranks a cancel: the run may already be another worker's to stop or keep.
     if job.lease_lost is not None and job.lease_lost.is_set():
         return "leave"
-    return None
+    with job.lock:
+        return "stop" if job.cancelled else None
 
 
 def _end_interrupted_batch(job: Job, exc: RunInterrupted) -> None:

@@ -158,6 +158,30 @@ def test_heartbeat_returns_cancel_once_a_leased_job_is_cancelled(tmp_path: Path)
     assert ops.worker_heartbeat(state, "w2", "j1")[1] == 409
 
 
+def test_a_log_post_returns_cancel_once_a_leased_job_is_cancelled(tmp_path: Path) -> None:
+    repo = _file_repo(tmp_path)
+    state = _state(tmp_path, repo)
+    repo.enqueue_job("j1", org_id="default", spec={"cmd": []})
+    assert repo.lease_job("w1") is not None
+    body = {"worker_id": "w1", "job_id": "j1", "lines": []}
+    assert ops.worker_log(state, body) == ({"ok": True}, 200)
+    ops.cancel_job(state, "j1")
+    assert ops.worker_log(state, body) == ({"ok": True, "cancel": True}, 200)
+
+
+def test_a_handoff_answer_poll_returns_cancel_once_a_leased_job_is_cancelled(
+    tmp_path: Path,
+) -> None:
+    repo = _file_repo(tmp_path)
+    state = _state(tmp_path, repo)
+    repo.enqueue_job("j1", org_id="default", spec={"cmd": []})
+    assert repo.lease_job("w1") is not None
+    body = {"worker_id": "w1", "job_id": "j1"}
+    assert ops.worker_handoff_response(state, body) == ({"ok": True}, 200)
+    ops.cancel_job(state, "j1")
+    assert ops.worker_handoff_response(state, body) == ({"ok": True, "cancel": True}, 200)
+
+
 def test_a_cancelled_result_from_a_non_holder_is_refused(tmp_path: Path) -> None:
     repo = _file_repo(tmp_path)
     state = _state(tmp_path, repo)

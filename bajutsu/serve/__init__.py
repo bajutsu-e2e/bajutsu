@@ -937,6 +937,11 @@ def serve(
             launch=launch_digest(state.binding.config),
             capacity=MAX_SESSION_BINDINGS,
         )
+    # A poll sweeps lapsed leases too, but with every worker stopped none arrives.
+    if state.repository is not None:
+        from bajutsu.serve.lease_reaper import start_lease_reaper
+
+        start_lease_reaper(state)
     # Deliver group events to the operator's sinks (BE-0500), after the verdict and apart from it.
     if group_sinks:
         from bajutsu.serve.group_notify.runtime import start_group_notify

@@ -179,8 +179,7 @@ class QueueLogBus(PostCompletionLogBus):
                     yield None
 
     def _terminal(self, job_id: str) -> bool:
-        info = self._repo.get_job(job_id)
-        return info is not None and info["status"] in TERMINAL_JOB_STATUSES
+        return self._repo.job_status(job_id) in TERMINAL_JOB_STATUSES
 
     def _track(self, job_id: str) -> None:
         """Add *job_id* to the eviction order once, at its first lines, without reordering it."""
