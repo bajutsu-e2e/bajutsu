@@ -15,6 +15,9 @@ from urllib.request import HTTPRedirectHandler, Request
 INVALID_REQUEST: tuple[type[Exception], ...] = (ValueError, InvalidURL)
 REFUSED_REDIRECT = "http: request failed: refused a redirect to a URL that is not http or https"
 _DEFAULT_PORTS = {"http": 80, "https": 443}
+# The schemes a request may open. Kept apart from the port table, so adding a port there never
+# widens what a redirect reaches.
+_SCHEMES = frozenset({"http", "https"})
 
 
 class RefusedRedirect(Exception):
@@ -64,7 +67,7 @@ class _Redirects(HTTPRedirectHandler):
     ) -> Any:
         # Checked here: urllib itself follows `ftp`, and hands other schemes back as a response.
         target = headers.get("location") or headers.get("uri")
-        if target and urlsplit(urljoin(req.full_url, target)).scheme not in _DEFAULT_PORTS:
+        if target and urlsplit(urljoin(req.full_url, target)).scheme not in _SCHEMES:
             fp.close()
             raise RefusedRedirect
         return super().http_error_302(req, fp, code, msg, headers)
@@ -89,5 +92,7 @@ class _Redirects(HTTPRedirectHandler):
 
 
 def open_url(req: Request, timeout: float) -> Any:
-    """`urlopen` with the step's redirect rules."""
+    """`urlopen` with the step's scheme and redirect rules."""
+    if req.type not in _SCHEMES:
+        raise ValueError("not an http or https URL")
     return urllib.request.build_opener(_Redirects).open(req, timeout=timeout)

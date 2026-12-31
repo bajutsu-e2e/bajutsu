@@ -37,6 +37,7 @@ from bajutsu.common.orchestrator.types import Clock, DerivedSecrets, RealClock
 from bajutsu.common.scenario import HttpCondition, HttpRequest, MultipartPart, Step
 from bajutsu.common.scenario.interp import _TOKEN, find_tokens, interpolate
 from bajutsu.common.scenario.json_path import (
+    MAX_CHARS,
     JsonPathError,
     PathSeg,
     PathUnresolved,
@@ -55,8 +56,8 @@ _SLICE = 0.1
 _PAUSE_SLICE = 0.25
 _READ_CHUNK = 65536
 # How much of a response body the step keeps; the rest is read and counted, then dropped. It is the
-# size a body condition reads (1,048,576 characters), so a condition never judges a cut body.
-_MAX_BODY_BYTES = 1 << 20
+# cap a body condition reads to, so a condition never judges a cut body.
+_MAX_BODY_BYTES = MAX_CHARS
 # What `_judge` returns when only the status missed, so the deadline report names no `until` miss.
 _STATUS_DIFFERS = "the status differs"
 # The shortest response body a secret-bearing request registers for literal masking (BE-0524). A
