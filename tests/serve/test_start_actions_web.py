@@ -157,3 +157,72 @@ def test_a_pruned_branch_tapped_during_a_crawl_is_refused(page: Page, base_url: 
     )
     page.get_by_text("a crawl is already running").wait_for()
     assert len(held) == 1
+
+
+def _diagnose(page: Page, base_url: str) -> None:
+    """Open the triage panel on a host element the test adds, so no failed run is needed."""
+    page.goto(base_url + "/")
+    page.evaluate(
+        """async () => {
+            const host = document.body.appendChild(document.createElement('div'));
+            host.id = 'box';
+            host.innerHTML = '<div id="triagepanel"></div>';
+            (await import('/serve.core.mjs')).hook('openTriage')('r1', {root: host});
+            host.querySelector('#triage-go').click();
+        }"""
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "message"),
+    [
+        (400, '{"error": "open a config first"}', "open a config first"),
+        (200, "<html>proxy error</html>", "request failed"),
+        (200, "{}", "no job started"),
+    ],
+)
+def test_a_failed_triage_start_says_why_and_frees_the_button(
+    page: Page, base_url: str, status: int, body: str, message: str
+) -> None:
+    page.route(
+        "**/api/triage",
+        lambda r: r.fulfill(status=status, content_type="application/json", body=body),
+    )
+    _diagnose(page, base_url)
+    page.locator("#box #triage-status").get_by_text(message).wait_for(state="attached")
+    page.locator("#box #triage-go:not(.running):enabled").wait_for(state="attached")
+    page.locator("#box #triage-stop").wait_for(state="hidden")
+
+
+def test_a_superseded_triage_start_closes_its_stream_and_frees_the_button(
+    page: Page, base_url: str
+) -> None:
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    page.route("**/api/triage", hold)
+    page.route("**/api/jobs/7/events", lambda r: None)
+    # The page keeps no handle on a superseded stream, so record each one as it opens.
+    page.add_init_script(
+        "window.streams = []; window.EventSource = class extends EventSource {"
+        " constructor(url) { super(url); window.streams.push(this); } };"
+    )
+    with page.expect_request("**/api/triage"):
+        _diagnose(page, base_url)
+    # A Triage under another root leaves the first panel on the page, unlike a re-render in place.
+    page.evaluate(
+        """async () => {
+            const host = document.body.appendChild(document.createElement('div'));
+            host.innerHTML = '<div id="triagepanel"></div>';
+            (await import('/serve.core.mjs')).hook('openTriage')('r2', {root: host});
+        }"""
+    )
+    _json(held[0], {"jobId": "7"})
+    page.wait_for_function(
+        "() => window.streams.some(s => s.url.endsWith('/api/jobs/7/events')"
+        " && s.readyState === EventSource.CLOSED)"
+    )
+    page.locator("#box #triage-go:not(.running):enabled").wait_for(state="attached")
+    page.locator("#box #triage-stop").wait_for(state="hidden")

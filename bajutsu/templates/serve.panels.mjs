@@ -5,7 +5,7 @@
 // (the record/replay job ids, the selected run, the Run-result show/hide hooks) lives on the shared
 // `state` object rather than module-level lets, since more than one module writes it.
 import {
-  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, showJobError, startJob, once,
+  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, once,
   openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable, hook, registerHooks,
   restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, setLabelChoice, copyShareLink,
@@ -476,6 +476,7 @@ function openTriage(id,ctx={}){
     +`<label class="triage-aiopt" title="Diagnose with Claude instead of the built-in rules"><input type="checkbox" id="triage-ai" data-testid="replay.triage-ai"${aiAvailable?'':' disabled'}> Claude</label>`
     +component('button-primary').render('normal',{label:'Diagnose',id:'triage-go',idle:'Diagnose',testid:'replay.triage-go',cls:'repbtn'})
     +`<button class="stop" id="triage-stop" data-testid="replay.triage-stop" hidden>Stop</button></div>`
+    +`<div class="status" id="triage-status" data-testid="replay.triage-status"></div>`
     +`<pre class="triagelog" id="triage-log" data-testid="replay.triage-log" hidden></pre>`
     +`<div class="triageresult" id="triage-result" data-testid="replay.triage-result"></div>`;
   tq('#triage-go').addEventListener('click',()=>runTriage(id));
@@ -485,29 +486,23 @@ async function runTriage(id){
   const go=tq('#triage-go'),stop=tq('#triage-stop'),log=tq('#triage-log'),res=tq('#triage-result');
   const current=triageTurn();
   res.innerHTML='';log.textContent='';log.hidden=false;
-  setBusy(go,stop,true,'Diagnosing…');
   // Capture the scenario source now (target + path) so Apply writes to the file that was
   // diagnosed, even if the user changes the Run-tab selectors while triage is streaming.
   // The form's selectors are Replay's own. A library triage carries the run's own pair and must not
   // borrow them, or Apply would patch whichever scenario the form happens to hold (BE-0554).
   const fromForm=tri.root===document;
   const target=tri.target||(fromForm?$('#target').value:''),scenario=tri.scenario||(fromForm?$('#scn').value:''),ai=tq('#triage-ai').checked||undefined;
-  let r;try{r=await fetch('/api/triage',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({runId:id,target,scenario,ai})})}catch(e){r=null}
-  const d=r&&r.ok?await r.json():{error:r?('HTTP '+r.status):'request failed'};
-  if(!current())return;
-  if(!r||!r.ok||d.error){setBusy(go,stop,false);res.innerHTML=`<div class="triageerr">${esc(d.error||'triage failed')}</div>`;return}
-  state.triageJobId=d.jobId;
-  // A triage job waits in the queue for a worker (BE-0449), so the panel says why while none can take it.
-  triStream=streamJob(d.jobId,line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},j=>triageDone(id,target,scenario,j),null,
-    n=>{const el=tq('#triage-result');if(el)el.innerHTML=n?`<div class="triagefix muted" data-testid="replay.triage-notice">${esc(n)}</div>`:''},
-    undefined,()=>{
-      // A later Diagnose owns the panel now, or it was torn down (the user selected another run).
-      if(state.triageJobId!==d.jobId)return;
-      state.triageJobId=null;
-      const go=tq('#triage-go'),stop=tq('#triage-stop');
-      if(go&&stop)setBusy(go,stop,false);
-    });
+  // A triage job waits in the queue for a worker (BE-0449), so the status line says why while none can take it.
+  const stream=await startJob({
+    prev:triStream,btn:go,stop,busyLabel:'Diagnosing…',status:tq('#triage-status'),
+    url:'/api/triage',body:{runId:id,target,scenario,ai},
+    onStart:d=>{if(current())state.triageJobId=d.jobId;},
+    onEnd:()=>{if(current())state.triageJobId=null;},
+    onLog:line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},onDone:j=>triageDone(id,target,scenario,j)});
+  // A later Triage owns the panel now, so this run's stream must not write into it.
+  // That Triage may sit under the other root, leaving this panel on the page, so free its button too.
+  if(!current()){if(stream){stream.close();setBusy(go,stop,false);}return;}
+  triStream=stream;
 }
 function triageDone(id,target,scenario,j){
   state.triageJobId=null;
@@ -580,34 +575,35 @@ async function applyTriage(target,scenario,d,rerun){
   $('#fanout').checked=false;$('#fanout').dispatchEvent(new Event('change'));
   $('#go').click();
 }
+const statsTurn=latest(),flakyTurn=latest(),usageTurn=latest(),coverageTurn=latest();
 async function loadStats(){
-  const host=$('#stats-host');
+  const host=$('#stats-host'),current=statsTurn();
   let html;
   // Treat a network error or a non-2xx (e.g. 401/500) as unavailable, and render the error into the
   // shadow root so a failed refresh replaces the stale dashboard instead of leaving it on screen.
   try{const r=await fetch('/stats'+labelParam('?'));if(!r.ok)throw 0;html=await r.text();}
-  catch(e){setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">stats unavailable</div>');return;}
-  renderReportInShadow(host,html);
+  catch(e){if(current())setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">stats unavailable</div>');return;}
+  if(current())renderReportInShadow(host,html);
 }
 // Flaky (BE-0220): fetch the self-contained flaky-scenario panel and render it into a shadow root,
 // the same isolation as loadStats. The ranking stays server-side (/flakiness over the run history);
 // the view only displays. A network error or non-2xx replaces the stale panel with an unavailable notice.
 async function loadFlaky(){
-  const host=$('#flaky-host');
+  const host=$('#flaky-host'),current=flakyTurn();
   let html;
   try{const r=await fetch('/flakiness'+labelParam('?'));if(!r.ok)throw 0;html=await r.text();}
-  catch(e){setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">flaky scenarios unavailable</div>');return;}
-  renderReportInShadow(host,html);
+  catch(e){if(current())setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">flaky scenarios unavailable</div>');return;}
+  if(current())renderReportInShadow(host,html);
 }
 // Usage (BE-0195): fetch the self-contained AI usage/cost dashboard and render it into a shadow root,
 // the same isolation as loadStats. Aggregation stays server-side (/usage over the ledger); the view
 // only displays. A network error or non-2xx replaces the stale dashboard with an unavailable notice.
 async function loadUsage(){
-  const host=$('#usage-host');
+  const host=$('#usage-host'),current=usageTurn();
   let html;
   try{const r=await fetch('/usage');if(!r.ok)throw 0;html=await r.text();}
-  catch(e){setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">usage unavailable</div>');return;}
-  renderReportInShadow(host,html);
+  catch(e){if(current())setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">usage unavailable</div>');return;}
+  if(current())renderReportInShadow(host,html);
 }
 // ---- Trash view (BE-0239): soft-deleted runs (regular + crawl share the trash), each restorable or,
 // for an admin, permanently deletable. Restore/purge key on the id alone, so one /api/runs route
@@ -690,7 +686,7 @@ async function loadCoverageRuns(){
   $('#cov-runs').innerHTML=runs.map(r=>`<option value="${esc(r.id)}">${esc(r.id)}${r.scenarios&&r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}</option>`).join('');
 }
 async function loadCoverage(){
-  const host=$('#cov-host');
+  const host=$('#cov-host'),current=coverageTurn();
   // Render errors through setShadowContent too, so a failed recompute replaces the stale map and
   // clears the light-DOM placeholder — the same reasoning (and helper) as loadStats.
   const fail=msg=>{setShadowContent(host,`<div style="color:#6e6e73;font-style:italic">${esc(msg)}</div>`)};
@@ -701,8 +697,8 @@ async function loadCoverage(){
   let resp;
   try{const r=await fetch('/api/coverage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target,runs,crawl})});
     resp=await r.json();if(!r.ok)throw new Error(resp.error||'coverage failed');}
-  catch(e){fail(e.message||'coverage unavailable');return}
-  renderReportInShadow(host,resp.html);
+  catch(e){if(current())fail(e.message||'coverage unavailable');return}
+  if(current())renderReportInShadow(host,resp.html);
 }
 // ---- Upload a bundle as the active config (BE-0073) ----
 // A self-contained .zip (config + scenarios + the built app binary its appPath names) is POSTed as a

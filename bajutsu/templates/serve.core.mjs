@@ -324,7 +324,7 @@ function wireHistoryList(o){
   });
   return sel;
 }
-// Shared skeleton for the run / record / crawl "start" buttons (BE-0202): close any live stream,
+// Shared skeleton for the run / record / crawl / triage "start" buttons (BE-0202): close any live stream,
 // flip the button busy, POST the request, and on a clean {jobId} hand the stream to streamJob. The
 // button goes busy before anything is awaited and a call made while it is busy changes nothing, so
 // one button never owns two jobs. The per-panel pane clearing stays at each call site (done before
