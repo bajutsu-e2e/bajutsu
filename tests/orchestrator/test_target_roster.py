@@ -29,6 +29,7 @@ from bajutsu.common.orchestrator import (
     _do_action,
     run_scenario,
 )
+from bajutsu.common.orchestrator.types import DerivedSecrets
 from bajutsu.common.scenario import Interrupt, Step
 
 
