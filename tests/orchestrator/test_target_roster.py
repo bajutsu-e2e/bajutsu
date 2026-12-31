@@ -213,22 +213,22 @@ def test_an_omitted_target_interrupt_polls_on_the_rosters_primary() -> None:
 
 def test_an_installed_member_with_no_activation_wired_fails_loudly() -> None:
     old = FakeDriver(screen=list(_OLD))
-    with pytest.raises(RuntimeError, match="no activation was wired"):
-        run_scenario(
-            old,
-            _scenario(
-                {
-                    "name": "group",
-                    "targets": [["old", "new"]],
-                    "primaryTarget": "old",
-                    "steps": [{"target": "new", "foreground": {}}],
-                }
-            ),
-            FakeClock(),
-            target_runtimes={"old": TargetRuntime(driver=old, sink=NullSink())},
-            primary_target="old",
-            roster=TargetRoster(primary="old", status={"new": MemberStatus.INSTALLED}),
-        )
+    result = run_scenario(
+        old,
+        _scenario(
+            {
+                "name": "group",
+                "targets": [["old", "new"]],
+                "primaryTarget": "old",
+                "steps": [{"target": "new", "foreground": {}}],
+            }
+        ),
+        FakeClock(),
+        target_runtimes={"old": TargetRuntime(driver=old, sink=NullSink())},
+        primary_target="old",
+        roster=TargetRoster(primary="old", status={"new": MemberStatus.INSTALLED}),
+    )
+    assert "no activation was wired" in (result.failure or "")
 
 
 def test_a_member_brought_up_in_steps_stays_routable_from_after() -> None:
