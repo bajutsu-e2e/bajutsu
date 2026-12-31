@@ -1467,6 +1467,9 @@ class SqlRepository:
         # Scopes a count in this call found full: a later group in one stays queued without taking
         # the lock and counting again, which on SQLite would hold the database's write lock per group.
         full: set[tuple[int, str]] = set()
+        # A plain claim counts leased jobs alone, fewer than a group counts without *cap_plain*, so a
+        # group's verdict cannot bar it then; its own verdict holds for both.
+        plain_full: set[tuple[int, str]] = set()
         candidates = self._lease_candidates(pair, environment)
         if weights is not None and caps.total > 0:
             candidates = self._by_fair_share(candidates, weights)
@@ -1475,14 +1478,14 @@ class SqlRepository:
                 continue
             if candidate.group_id is None:
                 scopes = _capped_scopes(caps, candidate.org_id, candidate.actor)
-                if full.intersection(scopes):
+                if plain_full.intersection(scopes) or (cap_plain and full.intersection(scopes)):
                     continue
                 leased = self._claim_plain(
-                    worker_id, candidate.id, advertised, scopes=scopes, caps=caps, full=full
+                    worker_id, candidate.id, advertised, scopes=scopes, caps=caps, full=plain_full
                 )
             else:
                 scopes = _capped_scopes(caps, candidate.org_id, candidate.actor)
-                if full.intersection(scopes):
+                if (full | plain_full).intersection(scopes):
                     continue
                 leased = self._claim_bundle(
                     worker_id,

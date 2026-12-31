@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 from _shared import _admitted
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -170,6 +171,31 @@ def test_a_plain_job_waits_at_the_lease_while_the_cap_is_full(
 
     assert repo.lease_jobs("w1", _WORKER, max_jobs=5, caps=caps) == []
     repo.complete_job("1", {}, worker_id="w1")
+
+    assert [j.id for j in repo.lease_jobs("w1", _WORKER, max_jobs=5, caps=caps)] == ["p"]
+
+
+@pytest.mark.parametrize(
+    "caps",
+    [ConcurrencyCaps(total=1), ConcurrencyCaps(per_org=1)],
+    ids=["total", "per-org"],
+)
+def test_a_group_waiting_on_a_queued_plain_job_does_not_bar_that_job(
+    serve_engine: Callable[..., Engine], caps: ConcurrencyCaps
+) -> None:
+    """The group counts the queued plain job against the cap, so the plain job must still lease."""
+    repo = _repo(serve_engine)
+    repo.register_worker("w1", _WORKER)
+    _group(repo, "g1", ["1"])
+    repo.enqueue_job("p", org_id="o", spec={}, capabilities=_CAPS)
+    # Both rows can share a timestamp, where the plain one sorts ahead; the group must be older.
+    with Session(repo._engine) as session:
+        session.execute(
+            update(JobRecord)
+            .where(JobRecord.id == "1")
+            .values(created_at=datetime.now(UTC) - timedelta(minutes=1))
+        )
+        session.commit()
 
     assert [j.id for j in repo.lease_jobs("w1", _WORKER, max_jobs=5, caps=caps)] == ["p"]
 
