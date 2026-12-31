@@ -83,10 +83,12 @@ class PostCompletionLogBus:
         idle = 0.0
         while True:
             if self._repo.job_status(job_id) in TERMINAL_JOB_STATUSES:
+                # The row can be gone by this second read; the job has finished either way, so the
+                # stream ends rather than polling for a status that never comes back.
                 info = self._repo.get_job(job_id)
                 if info is not None:
                     yield from self._console_log_of(info, job_id)
-                    return
+                return
             time.sleep(self._poll)
             if timeout is not None:
                 idle += self._poll

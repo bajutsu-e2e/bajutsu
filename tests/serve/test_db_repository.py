@@ -802,4 +802,21 @@ def test_a_log_bus_answers_nothing_for_a_row_gone_after_its_status_was_read() ->
 
     statuses = iter(["done"])
     stream = PostCompletionLogBus(repo, poll_interval=0.01).stream("j", timeout=0.01)
-    assert next(stream) is None
+    assert list(stream) == []
+
+
+def test_a_log_bus_polls_a_running_job_without_loading_its_row() -> None:
+    loads = 0
+
+    class Running:
+        def job_status(self, job_id: str) -> str | None:
+            return "leased"
+
+        def get_job(self, job_id: str) -> None:
+            nonlocal loads
+            loads += 1
+
+    repo = cast(Repository, Running())
+    assert PostCompletionLogBus(repo).final("j") is None
+    assert next(PostCompletionLogBus(repo, poll_interval=0.01).stream("j", timeout=0.01)) is None
+    assert loads == 0
