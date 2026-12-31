@@ -1041,6 +1041,23 @@ class _ScenarioRunner:
         result.failure = f"{result.failure}; {after.reason}" if result.failure else after.reason
         result.ok = False
 
+    def _finish_hooks(
+        self,
+        s: Scenario,
+        sid: str,
+        result: RunResult,
+        before: HookPhaseResult | None,
+        scratch_dir: Path | None,
+        derived: DerivedSecrets,
+    ) -> None:
+        """`_after_scenario` for a scenario with a verdict, which a teardown fault must not discard."""
+        try:
+            self._after_scenario(s, sid, result, before, scratch_dir)
+        except Exception as teardown:  # noqa: BLE001  # it joins the verdict instead
+            reason = f"afterScenario raised: {self._masked_fault(teardown, derived)}"
+            result.failure = f"{result.failure}; {reason}" if result.failure else reason
+            result.ok = False
+
     def _run_one_recorded(
         self, i: int, s: Scenario, sid: str, derived: DerivedSecrets
     ) -> RunResult:
@@ -1108,7 +1125,7 @@ class _ScenarioRunner:
                 sid=sid,
                 failure=before.reason,
             )
-            self._after_scenario(s, sid, result, before, scratch_dir)
+            self._finish_hooks(s, sid, result, before, scratch_dir, derived)
             self._write_result(s, sid, result)
             return result
         outputs = (before.outputs if before is not None else None) or (
@@ -1129,7 +1146,7 @@ class _ScenarioRunner:
                 sid=sid,
                 failure=why,
             )
-            self._after_scenario(s, sid, result, before, scratch_dir)
+            self._finish_hooks(s, sid, result, before, scratch_dir, derived)
             self._write_result(s, sid, result)
             return result
         if outputs is not None:
@@ -1171,10 +1188,10 @@ class _ScenarioRunner:
                 _logger.warning(
                     "scenario %s: afterScenario also raised: %s",
                     s.name,
-                    self.redactor.with_values(derived.values).redact_text(str(teardown)),
+                    self.redactor.mask_printed(self._masked_fault(teardown, derived)),
                 )
             raise
-        self._after_scenario(s, sid, result, before, scratch_dir)
+        self._finish_hooks(s, sid, result, before, scratch_dir, derived)
         # Every consumer from here on — result.json, the manifest and reports, CI annotations, a
         # webhook — reads these fields, so masking them once here covers each (BE-0472).
         mask_derived_text(result, Redactor(None).with_values(derived.values))

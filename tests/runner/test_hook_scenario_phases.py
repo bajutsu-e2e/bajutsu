@@ -18,7 +18,7 @@ from bajutsu.common.config import Effective, HookCommand, HookPhases
 from bajutsu.common.devices.errors import DeviceError
 from bajutsu.common.runner.hook_commands import HookRunner, raw_root
 from bajutsu.common.runner.hook_session import HookSession, phases_of, start_session
-from bajutsu.common.runner.pipeline import run_all
+from bajutsu.common.runner.pipeline import _ScenarioRunner, run_all
 from bajutsu.common.scenario import Scenario
 
 
@@ -704,3 +704,25 @@ def test_a_teardown_that_raises_does_not_replace_the_scenarios_own_error(
     with pytest.raises(DeviceError, match="the device is gone"):
         run_all(eff, [_scenario()], lease, hooks=session)  # type: ignore[arg-type]
     assert "afterScenario also raised" in caplog.text and "no space left" in caplog.text
+
+
+def test_a_teardown_that_raises_keeps_the_verdict_and_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    phases = HookPhases(before_scenario=[HookCommand(cmd=_script(tmp_path, "b.sh", "exit 1"))])
+    session, eff = _session(tmp_path, phases)
+
+    def teardown(*_: object) -> None:
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(_ScenarioRunner, "_after_scenario", teardown)
+
+    def lease(e: object, s: object) -> object:
+        raise AssertionError("a failed beforeScenario leases nothing")
+
+    results = run_all(eff, [_scenario()], lease, hooks=session)  # type: ignore[arg-type]
+
+    assert [r.ok for r in results] == [False]
+    failure = results[0].failure or ""
+    assert "beforeScenario" in failure
+    assert "afterScenario raised: no space left on device" in failure
