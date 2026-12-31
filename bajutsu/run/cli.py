@@ -973,6 +973,20 @@ def _printed_masker(effs: Mapping[str, Effective]) -> PatternMasker:
     return PatternMasker(union_redact_patterns(effs.values()))
 
 
+def _outbound_text(effs: Mapping[str, Effective], secret_values: list[str]) -> Callable[[str], str]:
+    """The masking for text that leaves the run: the secret values, then `redact.patterns`."""
+    from bajutsu.common.evidence.redaction import Redactor
+
+    values = Redactor(None, values=secret_values)
+    rules = _printed_masker(effs)
+
+    def mask(text: str) -> str:
+        text = values.redact_values(values.redact_quoted(text))
+        return rules.mask(text) if rules else text
+
+    return mask
+
+
 def _reject_redact_pattern_conflict(target_effs: Mapping[str, Effective]) -> None:
     """Exit 2, before any device work, when two targets define one masking rule differently."""
     from bajutsu.common.runner.pipeline import RedactPatternConflict, union_redact_patterns
@@ -3098,7 +3112,9 @@ def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str
             return (*_dispatch_matrix(plan, progress_fn), [])
         return (*_dispatch_single(plan, progress_fn), [])
     except device_errors.DeviceError as e:
-        typer.echo(str(e))
+        # A device error can quote the launch arguments or environment it was sent.
+        effs = {name: setup.eff for name, setup in plan.targets.items()}
+        typer.echo(_outbound_text(effs, plan.secret_values)(str(e)))
         raise typer.Exit(2) from None
     finally:
         _finish_hooks(plan)
@@ -3658,11 +3674,11 @@ def _finish(
         typer.echo(render_not_applicable(record))
     for missing in plan.rerun.not_found if plan.rerun is not None else ():
         typer.echo(f"not found: {not_found_name(missing)}\n  {NOT_FOUND_MESSAGE}")
-    masker = _printed_masker({name: setup.eff for name, setup in plan.targets.items()})
+    mask = _outbound_text(
+        {name: setup.eff for name, setup in plan.targets.items()}, plan.secret_values
+    )
     # The webhook and the CI job summary read each failure text outside the run directory (BE-0539).
-    reported = [
-        replace(r, failure=masker.mask(r.failure)) if masker and r.failure else r for r in results
-    ]
+    reported = [replace(r, failure=mask(r.failure)) if r.failure else r for r in results]
     ok = run_ok(results, not_applicable, plan.rerun)
     if plan.matrix is not None:
         passed = sum(1 for r in results if r.ok)
@@ -3712,7 +3728,7 @@ def _finish(
     # teardown misbehaved is exactly the run someone wants the evidence of.
     teardown = plan.hooks.finished if plan.hooks is not None else None
     if teardown is not None and not teardown.ok:
-        typer.echo(f"afterRun failed: {masker.mask(teardown.reason)}")
+        typer.echo(f"afterRun failed: {mask(teardown.reason)}")
         raise typer.Exit(2)
     raise typer.Exit(0 if ok else 1)
 
