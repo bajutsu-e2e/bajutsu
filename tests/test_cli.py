@@ -368,7 +368,10 @@ def test_run_on_the_fake_backend_passes_on_any_target_platform(
         lambda *_a, **_k: ReadinessResult(True, "skipped", 0.0),
     )
     scn = tmp_path / "ok.yaml"
-    scn.write_text("- name: ok\n  steps: []\n", encoding="utf-8")
+    scn.write_text(
+        "- name: ok\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        encoding="utf-8",
+    )
     cfg = tmp_path / "bajutsu.config.yaml"
     cfg.write_text(
         f"targets:\n  demo:\n    platform: {platform}\n    subject: {{id: com.example.demo}}\n",
@@ -3734,7 +3737,7 @@ def test_run_refuses_a_target_hook_that_reads_the_network_with_collection_off(
 ) -> None:
     cfg, scn = _unobserved_run(
         tmp_path,
-        scenario="- name: demo\n  steps: []\n",
+        scenario="- name: demo\n  steps: []\n  expect:\n    - exists: { id: none, negate: true }\n",
         target_extra=(
             "    hooks:\n"
             "      cleanup:\n"
@@ -3753,7 +3756,7 @@ def test_run_refuses_a_target_interrupt_that_reads_the_network_with_collection_o
 ) -> None:
     cfg, scn = _unobserved_run(
         tmp_path,
-        scenario="- name: demo\n  steps: []\n",
+        scenario="- name: demo\n  steps: []\n  expect:\n    - exists: { id: none, negate: true }\n",
         target_extra=(
             "    hooks:\n"
             "      interrupts:\n"

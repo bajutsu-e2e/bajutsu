@@ -253,6 +253,16 @@ def test_a_changed_scenario_is_named_and_an_unchanged_one_is_not() -> None:
     assert changed == ["b"]
 
 
+def test_a_snapshot_holding_an_empty_scenario_is_still_compared() -> None:
+    from bajutsu.common.scenario import dump_scenario_file
+
+    empty = _s("old").model_copy(update={"steps": [], "expect": []})
+    earlier = snapshot_hashes(dump_scenario_file([empty, _s("a")]))
+    assert earlier is not None
+
+    assert changed_definitions([_s("a", step="other")], earlier) == ["a"]
+
+
 def test_a_missing_or_unreadable_snapshot_skips_the_comparison() -> None:
     assert snapshot_hashes(None) is None
     assert snapshot_hashes("::: not yaml [") is None

@@ -36,7 +36,9 @@ _CONFIG = (
     "    subject: {url: 'http://localhost'}\n"
     "    paths: {scenarios: ./web-scenarios}\n"
 )
-_SCENARIO = "- name: a\n  steps: []\n"
+_SCENARIO = (
+    "- name: a\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
+)
 
 
 def _digest(blob: bytes) -> str:

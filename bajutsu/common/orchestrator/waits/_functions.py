@@ -561,7 +561,19 @@ def _tapped_label(sel: base.Selector, seen: Sequence[str]) -> str:
 # Genuinely long: the wait state machine on the deterministic run path. Splitting it carries real
 # behavioral risk, so it waits for a refactor of its own rather than riding a lint ceiling
 # (BE-0386).
-def _wait(  # noqa: C901, PLR0911, PLR0912
+def _not_gone(
+    driver: base.Driver, elements: list[base.Element], target: base.Selector
+) -> str | None:
+    """None once `target` is shown gone, else what a timeout appends about why it is not."""
+    if _css_exists(driver, target) if "css" in target else _exists(elements, target):
+        return ""
+    # `css` reads the main document alone, so an unread iframe cannot hide its match.
+    if isinstance(elements, base.IncompleteElements) and "css" not in target:
+        return f": {base.INCOMPLETE_REASON}"
+    return None
+
+
+def _wait(  # noqa: C901, PLR0911, PLR0912, PLR0915
     driver: base.Driver,
     w: Wait,
     clock: Clock,
@@ -703,7 +715,8 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
         while True:
             t0 = clock.now()
             elements = driver.query()
-            if not (_css_exists(driver, target) if "css" in target else _exists(elements, target)):
+            blocked = _not_gone(driver, elements, target)
+            if blocked is None:
                 return True, "", elements
             # Guarded like `for` (see the docstring): a prompt the app draws in its own process does
             # not collapse the tree, it adds to it, so "gone" stays false until something clears the
@@ -716,7 +729,7 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
             if clock.now() >= deadline:
                 return (
                     False,
-                    _with_block_note(f"wait timeout: gone {target} ({timeout}s)", gate),
+                    _with_block_note(f"wait timeout: gone {target} ({timeout}s){blocked}", gate),
                     elements,
                 )
             if hb is not None:

@@ -27,3 +27,6 @@ class Artifact:
     # The artifact whose bytes this one copies instead of capturing its own, such as a `before.png`
     # taken from the previous step's `after.png` (BE-0588). `None` for every captured file.
     copied_from: str | None = None
+    # Whether this file holds more than one declared target's evidence, as the one collector of a
+    # device group does (BE-0447). The path still names one member, so a report must not credit it.
+    shared: bool = False

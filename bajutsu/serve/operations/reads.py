@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable, Iterable
 from dataclasses import replace
@@ -20,6 +21,7 @@ from bajutsu.common.config import Config, load_config_file, resolve, unknown_tar
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.drivers import base as driver_base
 from bajutsu.common.evidence import StepView, step_view
+from bajutsu.common.orchestrator.types import step_dir_name
 from bajutsu.common.report.manifest import is_rerun
 from bajutsu.common.run_identity.executor import TRUSTS
 from bajutsu.common.run_meta.hold import RunHold
@@ -691,6 +693,29 @@ def _absolute_ledger_paths(base: Path, configured: Iterable[str | None]) -> list
     return list(paths)
 
 
+def _names_step(recorded_id: str, name: str | None) -> bool:
+    """Whether a recorded step directory is one the writer would build for a step of this name."""
+    tail = recorded_id.rsplit("/", 1)[-1]
+    if not name:
+        return tail.startswith("step") and tail.removeprefix("step").isdigit()
+    at = tail.partition("-")[0]
+    # Bounded before `int`, which raises past `sys.get_int_max_str_digits()` and would turn a
+    # malformed manifest into a 500; no run writes a step index this wide.
+    return at.isascii() and at.isdigit() and len(at) <= 9 and tail == step_dir_name(name, int(at))
+
+
+def _declared_outcome(
+    declared: dict[int, tuple[str | None, list[dict[str, Any]]]], idx: int, name: str | None
+) -> tuple[str | None, list[dict[str, Any]]]:
+    """The recorded step id and artifacts of the declared step *idx*, or nothing to show for it."""
+    # A step that never ran, or recorded nothing, takes no other step's artifacts, and neither
+    # does a position the YAML has since given to a moved or renamed step.
+    recorded_id, step_artifacts = declared.get(idx, (None, []))
+    if recorded_id is not None and not _names_step(recorded_id, name):
+        return None, []
+    return recorded_id, step_artifacts
+
+
 def read_scenario(
     state: ServeState,
     target: str | None,
@@ -829,17 +854,19 @@ def _step_artifacts(
         return []
     # step id (parsed from each outcome's own recorded artifact paths) -> that step's artifacts, so
     # the loop below resolves the real names the run recorded (BE-0341) rather than assuming fixed
-    # `before.png`/`after.png`. Keyed by the runtime step id, not the outcome's `index`, which
-    # counts nested `if`/`forEach`/`web` steps the loop below does not. Skips a non-`dict` entry
-    # rather than raising, so a malformed manifest degrades to missing artifacts, not a 500.
+    # `before.png`/`after.png`. `declared` holds the same pair per declared position, for a run that
+    # records it: a nested step's directory can carry a top-level step's own name, so only the
+    # outcome itself says which is which. Skips a non-`dict` entry rather than raising, so a
+    # malformed manifest degrades to missing artifacts, not a 500.
     steps = (scenario or {}).get("steps")
     artifacts_by_step_id: dict[str, list[dict[str, Any]]] = {}
+    declared: dict[int, tuple[str | None, list[dict[str, Any]]]] = {}
     for out in steps if isinstance(steps, list) else []:
         if not isinstance(out, dict):
             continue
         step_artifacts = out.get("artifacts")
         if not isinstance(step_artifacts, list):
-            continue
+            step_artifacts = []
         # Filtered once, up front, to `dict` entries only: `_artifact_names` below calls `.get` on
         # each one, so a stray non-`dict` artifact must never reach it. The step id then comes from
         # the first artifact that is both a `dict` and has a usable, safe (`_valid_step_id`) `name`
@@ -857,8 +884,12 @@ def _step_artifacts(
             ),
             None,
         )
-        if name is not None:
-            artifacts_by_step_id[name.rsplit("/", 1)[0]] = dict_artifacts
+        recorded_id = name.rsplit("/", 1)[0] if name is not None else None
+        if recorded_id is not None:
+            artifacts_by_step_id[recorded_id] = dict_artifacts
+        position = out.get("declared_index")
+        if isinstance(position, int):
+            declared[position] = (recorded_id, dict_artifacts)
 
     # Reproduces the writer's own step-id convention: once the scenario declares two or more
     # targets, every step's evidence nests under its own resolved target's folder, so the lookup
@@ -867,16 +898,21 @@ def _step_artifacts(
     multi_target = len(matched.target_names) >= 2
     result: list[dict[str, Any]] = []
     for idx, step in enumerate(matched.steps):
-        flat_step_id = f"{sid}/{step.name or f'step{idx}'}"
         target_dir = f"{step.resolved_target}/" if multi_target and step.resolved_target else ""
-        nested_step_id = f"{sid}/{target_dir}{step.name or f'step{idx}'}"
-        # A multi-target run recorded before per-target nesting shipped still has its evidence at
-        # the flat id; the writer never produces a flat id for a multi-target run today, so falling
-        # back to it only when the nested lookup misses keeps such an older run's picker working.
-        step_id = nested_step_id if nested_step_id in artifacts_by_step_id else flat_step_id
+        if declared:
+            recorded_id, step_artifacts = _declared_outcome(declared, idx, step.name)
+            step_id = recorded_id or f"{sid}/{target_dir}{step_dir_name(step.name, idx)}"
+        else:
+            # A run recorded before `declared_index` holds a named step under the bare name. A
+            # multi-target run recorded before per-target nesting holds its evidence at the flat
+            # id, so fall back to it only when the nested lookup misses.
+            bare = step.name or f"step{idx}"
+            nested_step_id = f"{sid}/{target_dir}{bare}"
+            step_id = nested_step_id if nested_step_id in artifacts_by_step_id else f"{sid}/{bare}"
+            step_artifacts = artifacts_by_step_id.get(step_id, [])
         action, fields = _step_action_fields(step)
         view = _artifact_names(
-            artifacts_by_step_id.get(step_id, []),
+            step_artifacts,
             lambda name: _safe_exists(artifacts, f"{run_id}/{name}"),
         )
         # An unpaired step offers no image at all. The picker's whole job is to turn a click on
@@ -1126,12 +1162,28 @@ def approve_baseline(
     baseline = str(body.get("baseline") or "")
     if not run_id or not sid or not baseline:
         return {"error": "runId, sid and baseline are required"}, 400
-    bundle = state.for_org(state.org_of(actor))
+    org = state.org_of(actor)
+    bundle = state.for_org(org)
     data = bundle.artifacts.open_bytes(f"{run_id}/{sid}/visual-actual.png")
     if data is None:
         return {"error": "no captured screenshot for this run"}, 404
+    previous = bundle.baselines.open_bytes(baseline)
     if bundle.baselines.write(baseline, data) is None:
         return {"error": "invalid baseline name"}, 400
+    # The hashes say which image later runs were judged against, which the name alone cannot.
+    _record_audit(
+        state,
+        actor,
+        org,
+        "baseline.approve",
+        baseline,
+        {
+            "runId": run_id,
+            "sid": sid,
+            "oldSha256": None if previous is None else hashlib.sha256(previous).hexdigest(),
+            "newSha256": hashlib.sha256(data).hexdigest(),
+        },
+    )
     return {"ok": True, "baseline": baseline}, 200
 
 
@@ -1146,8 +1198,8 @@ def cancel_job(
 
     A job in the jobs table is cancelled there (BE-0449), so a job queued before a restart can still
     be cancelled: a queued job is marked ``cancelled`` and never leased, and a leased job is flagged
-    for its worker, which stops the run on its next heartbeat and reports the cancel. A job with no
-    row is stopped through its own `Job`, which holds no process on the server. A cancel that arrives
+    for its worker, which stops the run on its next log post or heartbeat and reports the cancel. A
+    job with no row is stopped through its own `Job`, which holds no process on the server. A cancel that arrives
     after the job finished changes nothing and reports the job's terminal status.
 
     The cancel reaches jobs this process never registered (queued before a restart, or by another

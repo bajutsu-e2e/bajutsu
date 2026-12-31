@@ -276,6 +276,14 @@ class RunArtifactWriter:
         path.touch()
         return restrict_file(path)
 
+    def discard(self, name: str) -> bool:
+        """Delete a reserved artifact that must not ship; return whether it is gone."""
+        try:
+            self._resolve(name).unlink(missing_ok=True)
+        except OSError:
+            return False
+        return True
+
     def record_unmasked(self, name: str) -> None:
         """Note that a reserved artifact holds content the sink could not inspect.
 

@@ -16,6 +16,7 @@ from bajutsu.common.scenario import (
     check_interrupt_entries,
     screen_entries,
 )
+from bajutsu.common.scenario.models._base import check_expanded
 from bajutsu.common.scenario.models.hook_component import HookUse
 from bajutsu.common.scenario.step_walk import nested_steps, reject_scenario_only
 
@@ -198,6 +199,12 @@ class Hooks(_Model):
         except OSError as e:
             raise ValueError(f"hooks: cannot read a component: {e}") from e
         reject_scenario_only(self._all_steps(), "hooks", " (through a component)")
+        return self
+
+    @model_validator(mode="after")
+    def _check_literal_regexes(self) -> Self:
+        # Nothing expands a `${params.*}` / `${row.*}` token written in the config itself.
+        check_expanded([*self.setup, *self.cleanup, *self.screens])
         return self
 
     @model_validator(mode="after")

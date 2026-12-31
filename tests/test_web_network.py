@@ -196,16 +196,49 @@ def test_mock_ignores_status_in_the_matcher_like_ios() -> None:
 
 
 def test_mock_honors_delay_ms_before_fulfilling() -> None:
-    # delayMs is an author-requested latency injection (implemented on iOS); web honors it too.
-    # The sleep is injected so the test asserts the delay without actually waiting.
-    sleeps: list[float] = []
+    # delayMs is an author-requested latency injection (implemented on iOS); web honors it too. The
+    # wait goes through the page, which keeps delivering events while the response is held.
+    waits: list[tuple[float, bool]] = []
     page = _FakePage()
     mock = Mock(match=RequestMatch(path="/slow"), respond=MockResponse(delayMs=50.0))
-    WebNetworkCollector(page, mocks=[mock], sleep=sleeps.append)
     route = _FakeRoute(_FakeRequest("GET", "https://api.test/slow"))
+    page.wait_for_timeout = lambda ms: waits.append((ms, route.fulfilled is None))  # type: ignore[attr-defined]
+    WebNetworkCollector(page, mocks=[mock])
     page.route_request(route)
     assert route.fulfilled is not None
-    assert sleeps == [0.05]  # 50 ms, not a synchronization wait
+    assert waits == [(50.0, True)]
+
+
+def test_a_delayed_mock_response_is_dropped_when_the_page_closes(monkeypatch: Any) -> None:
+    monkeypatch.setattr("bajutsu.common.drivers.playwright._functions._PW_ERRORS", (_FakePwError,))
+    page = _FakePage()
+
+    def closed(ms: float) -> None:
+        raise _FakePwError("Page.wait_for_timeout: Target page has been closed")
+
+    page.wait_for_timeout = closed  # type: ignore[attr-defined]
+    mock = Mock(match=RequestMatch(path="/slow"), respond=MockResponse(delayMs=50.0))
+    route = _FakeRoute(_FakeRequest("GET", "https://api.test/slow"))
+    WebNetworkCollector(page, mocks=[mock])
+    page.route_request(route)  # must not raise on Playwright's event loop
+    assert route.fulfilled is None
+
+
+def test_a_delayed_mock_fulfil_fault_is_not_swallowed(monkeypatch: Any) -> None:
+    # A response that never arrives leaves the page waiting, so the cause has to surface.
+    monkeypatch.setattr("bajutsu.common.drivers.playwright._functions._PW_ERRORS", (_FakePwError,))
+    page = _FakePage()
+    page.wait_for_timeout = lambda ms: None  # type: ignore[attr-defined]
+    mock = Mock(match=RequestMatch(path="/slow"), respond=MockResponse(delayMs=50.0))
+    route = _FakeRoute(_FakeRequest("GET", "https://api.test/slow"))
+
+    def rejected(**kwargs: Any) -> None:
+        raise _FakePwError("Route is already handled!")
+
+    route.fulfill = rejected  # type: ignore[method-assign]
+    WebNetworkCollector(page, mocks=[mock])
+    with pytest.raises(_FakePwError, match="already handled"):
+        page.route_request(route)
 
 
 def test_request_assertion_passes_over_web_collected_exchanges() -> None:

@@ -21,10 +21,18 @@ scenarios:
   - name: fast
     tags: [smoke]
     steps: []
+    expect:
+      - exists:
+          id: none
+          negate: true
   - name: offline ${row.mode}
     tags: ["${row.mode}"]
     data: [{mode: offline}]
     steps: []
+    expect:
+      - exists:
+          id: none
+          negate: true
 """
 
 
@@ -103,6 +111,10 @@ scenarios:
   - name: fast
     tags: [smoke]
     steps: []
+    expect:
+      - exists:
+          id: none
+          negate: true
   - name: ${row.mode}
     tags: ["${row.mode}"]
     data: [{mode: offline}, {mode: online}]
@@ -147,7 +159,10 @@ def test_audit_skips_a_condition_nothing_it_replays_meets(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    result = _audit(tmp_path, "scenarios: [{name: fast, tags: [smoke], steps: []}]\n")
+    result = _audit(
+        tmp_path,
+        "scenarios: [{name: fast, tags: [smoke], steps: [], expect: [{ exists: { id: none, negate: true } }]}]\n",
+    )
     assert result.exit_code == 0, result.output
     assert not (tmp_path / "ran.txt").exists()
 
@@ -193,6 +208,10 @@ scenarios:
   - name: fast
     tags: [smoke]
     steps: []
+    expect:
+      - exists:
+          id: none
+          negate: true
   - name: admin only
     tags: [{tag}]
     steps: [{{tap: {{id: "${{hooks.seed.id}}"}}}}]
@@ -225,7 +244,7 @@ def test_selecting_the_other_target_s_scenario_fails(tmp_path: Path) -> None:
 def test_a_reader_in_the_target_s_own_setup_is_checked(tmp_path: Path) -> None:
     _two_targets(
         tmp_path,
-        "scenarios: [{name: fast, tags: [smoke], steps: []}]\n",
+        "scenarios: [{name: fast, tags: [smoke], steps: [], expect: [{ exists: { id: none, negate: true } }]}]\n",
         web_hooks=(
             "{beforeScenario: [{name: user, cmd: 'true', when: {tags: [db]}}], "
             "setup: [{tap: {id: '${hooks.user.id}'}}]}"
@@ -244,7 +263,7 @@ def test_a_token_in_a_scenario_s_own_command_gets_the_command_error(tmp_path: Pa
         "scenarios:\n"
         "  - name: free\n"
         "    tags: [free]\n"
-        "    steps: []\n"
+        "    steps: []\n    expect:\n      - exists:\n          id: none\n          negate: true\n"
         "    hooks:\n"
         "      beforeScenario: [{name: sub, cmd: 'true', when: {tags: [premium]}}]\n"
         "      afterScenario: [{cmd: 'revoke ${hooks.sub.id}', when: {tags: [premium]}}]\n",

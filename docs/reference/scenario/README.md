@@ -62,6 +62,7 @@ Declare `patterns` and every `unmask*` release in the config under `evidence.red
 
 - Unknown keys fail at every level, with a path such as `scenarios.0.steps.0.tap.bogus`.
 - A step holds one action, and an assertion holds one kind. Modifiers such as `name`, `capture`, and `target` do not count as actions.
+- A scenario with no `steps` and no `expect` fails to load, since it would pass without checking anything. The same holds after components expand.
 - A file whose top level is neither a list nor a mapping fails to load.
 - A mapping that writes the same key twice fails to load, and the error names the key and both lines. A second `expect:` block is the usual case: put every assertion under one `expect:`. A key that overrides one merged in with `<<` is not a repeat.
 - A `permissions` entry with an unknown service or an action other than `grant` or `revoke` fails to load.

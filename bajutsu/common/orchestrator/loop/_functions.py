@@ -24,12 +24,14 @@ from bajutsu.common.drivers import base, tracing
 from bajutsu.common.drivers.actuation import Actuation
 from bajutsu.common.drivers.webview import DomSource
 from bajutsu.common.evidence import Artifact, EvidenceSink, NullSink, intervals
+from bajutsu.common.evidence.core import DroppedCaptureSink
 from bajutsu.common.evidence.network import (
     Collector,
     InAppCapability,
     TransitionSource,
     _no_transitions,
 )
+from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.mailbox import UnknownNewestError, extract_value, select
 from bajutsu.common.orchestrator.actions import _do_action, handle_system_alert_selector
 from bajutsu.common.orchestrator.actions.handlers.http import _do_http
@@ -48,7 +50,14 @@ from bajutsu.common.orchestrator.evidence_rules import (
     _extract_stable_key,
     requested_intervals,
 )
-from bajutsu.common.orchestrator.substitution import _interp_asserts
+from bajutsu.common.orchestrator.substitution import (
+    SubstitutedValueError,
+    _interp_asserts,
+    _unbound_assert_names,
+    _unbound_asserts,
+    _unbound_problem,
+    validate_substituted,
+)
 from bajutsu.common.orchestrator.types import (
     DEFAULT_ALERT_POLL_INTERVAL,
     AlertEvent,
@@ -122,6 +131,7 @@ from ._loop_config import _LoopConfig
 from ._shared import _ExecSteps, _logger, _with_attributes, raise_on_invalid_css
 from ._step_counter import _StepCounter
 from .app_crash_latches import AppCrashLatches
+from .internal_errors import InternalErrors
 from .step_loop_state import StepLoopState
 from .target_roster import TargetRoster
 
@@ -878,6 +888,13 @@ def _without_webcam(kinds: list[str]) -> list[str]:
     return [k for k in kinds if k.partition(".")[0] != "webcam"]
 
 
+def _dropped_captures(sink: EvidenceSink) -> list[SkippedCapture]:
+    """The recordings `sink` discarded while finalizing, as result disclosures."""
+    if not isinstance(sink, DroppedCaptureSink):
+        return []
+    return [SkippedCapture(kind, reason) for kind, reason in sink.take_dropped_captures()]
+
+
 def _resolve_video_start_offset(
     video_interval: intervals.Interval | None, scenario_start: float
 ) -> float:
@@ -1072,6 +1089,32 @@ def _wants_full_page(assertions: Sequence[Assertion]) -> bool:
 # same reasoning `pool.py`'s own `lease()` exemption gives (BE-0386). BE-0428's own-target interval
 # start/finish loop pushed the plain statement count over the line for the first time, and BE-0466's
 # `UnsupportedAction` handler the branch count.
+def _warn_unbound_interrupts(
+    scenario: Scenario,
+    target_runtimes: Mapping[str, TargetRuntime] | None,
+    interrupts: list[Interrupt] | None,
+    bindings: Mapping[str, str],
+) -> None:
+    """Name the variables that left an `interrupts` condition unable to match all scenario long.
+
+    Such an entry is inert rather than a failure, since a later step may bind its variable, so a
+    mistyped name would otherwise leave no trace. Bindings only accumulate, so a name still missing
+    at the end had no value on any step.
+    """
+    declared = [
+        *scenario.interrupts,
+        *(interrupts or []),
+        *(entry for rt in (target_runtimes or {}).values() for entry in rt.interrupts),
+    ]
+    conditions = [e.condition for e in declared if isinstance(e, Interrupt)]
+    if names := _unbound_assert_names(conditions, bindings):
+        _logger.warning(
+            "scenario %r: an interrupts condition never matched, no value was bound for %s",
+            scenario.name,
+            ", ".join("${" + n + "}" for n in names),
+        )
+
+
 def _uses_render_settled(
     scenario: Scenario,
     target_runtimes: Mapping[str, TargetRuntime] | None,
@@ -1146,6 +1189,8 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     cycle_settle: CycleSettle | None = None,
     chain: ScenarioChainEmitter | None = None,
     reuse_before_screenshot: bool = True,
+    redactor: Redactor | None = None,
+    write_error_log: Callable[[str], object] | None = None,
 ) -> RunResult:
     """Run one scenario deterministically, firing capturePolicy rules into `sink`.
 
@@ -1209,6 +1254,10 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     `on_device_timeout` is called when a device command ran out its deadline. The scenario fails like
     on any other device fault, but the host stopped answering, so the caller can spare later scenarios
     the same wait (BE-0374).
+
+    An exception nothing here expects, from a step, `setup`, `cleanup`, or `expect`, fails this
+    scenario alone as `internal error: …`, so the run keeps every other result. The message is
+    masked by `redactor` (the run's own), and `write_error_log` receives the masked traceback.
 
     Unlike every other exception this catches, `base.BackendCrashError` is never turned into a
     `failure` here (`cleanup` after an existing failure aside) — it propagates, so the run pipeline's own crash-retry loop can see it. The
@@ -1353,6 +1402,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         if derived.values:
             each_sink.add_secret_values(derived.values)
         derived.listeners.append(each_sink.add_secret_values)
+    internal_error = InternalErrors(redactor or Redactor(None), derived, write_error_log)
 
     def run_phase(
         steps: list[Step],
@@ -1422,6 +1472,10 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                     # build's replacement or another app's tree (BE-0447).
                     blocked = _expect_blocked(roster, scenario.expect)
                     failure = f"expect: {blocked}" if blocked is not None else None
+                if failure is None and (
+                    problem := _unbound_asserts(scenario.expect, live_bindings)
+                ):
+                    failure = f"expect: {problem}"
                 if failure is None and scenario.expect:
                     expect = _interp_asserts(scenario.expect, live_bindings)
                     # The banner clear, visual capture, and clipboard read all run inside
@@ -1519,6 +1573,8 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 # letting it proceed on an app state bajutsu never established (BE-0365). It lands as an
                 # ordinary failure, so the verdict stays machine-checkable and the cause is in the report.
                 failure = f"control channel: {exc}"
+            except SubstitutedValueError as exc:
+                failure = f"expect: {exc}"
             except base.UnsupportedAction as exc:
                 # A construct the backend refuses outside a step body (an `expect` entry, an `if`
                 # condition, an interrupt check before an act) — normally refused by the preflight
@@ -1538,6 +1594,10 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 # report and the manifest are written exactly as they are for any other failure
                 # (BE-0370).
                 failure = CANCELLED_FAILURE
+            except base.BackendCrashError:
+                raise  # the run pipeline's crash retry owns this
+            except Exception as exc:  # noqa: BLE001  # one scenario's fault must not end the run
+                failure = internal_error(exc)
             if chain is not None:
                 # After `expect` settles, so a retry's earlier results are not chained, and before
                 # `cleanup`, the order the manifest's chain walks the phases in.
@@ -1546,12 +1606,19 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             if scenario.cleanup:
                 # Reached on every path out of `steps`/`expect`, the cancelled one included — the same
                 # reason the `finally` below finalizes unconditionally.
+
+                def run_cleanup_entry(steps: list[Step], src: CancelSource) -> str | None:
+                    try:
+                        return run_phase(steps, after_outcomes, "cleanup", src, after_counter)
+                    except (RunCancelled, base.BackendCrashError, device_errors.DeviceError):
+                        raise  # `_dispatch_cleanup` and the pipeline own these
+                    except Exception as exc:  # noqa: BLE001  # the remaining entries still run
+                        return internal_error(exc)
+
                 failure, after_verdict = _dispatch_cleanup(
                     list(scenario.cleanup),
                     failure,
-                    lambda steps, src: run_phase(
-                        steps, after_outcomes, "cleanup", src, after_counter
-                    ),
+                    run_cleanup_entry,
                     clock,
                     cancelled,
                 )
@@ -1562,6 +1629,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             # place its origin, which is a measurement rather than the start-confirmation proxy a
             # scenario-start resolution would have to settle for (the correction BE-0346 introduced).
             video_start_offset = _resolve_video_start_offset(video_interval, scenario_start)
+            dropped_captures = _dropped_captures(sink)
             if webcam_interval is not None and any(a.kind == "webcam" for a in artifacts):
                 # Its own origin, not the screen recording's: the two start at different moments.
                 webcam_anchor_s = scenario_wall_start + _resolve_video_start_offset(
@@ -1570,9 +1638,12 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 webcam_anchor_approximate = (
                     webcam_interval.measured_start is None and webcam_interval.true_start is None
                 )
-            elif webcam_interval is not None:
-                # Started, yet no clip came out of the finalize (ffmpeg wrote nothing, or the file
-                # could not be redacted): disclosed on the result, never a run failure.
+            elif webcam_interval is not None and not any(
+                c.kind == "webcam" for c in dropped_captures
+            ):
+                # Started, yet no clip came out of the finalize and the sink reported no drop
+                # (ffmpeg wrote nothing): disclosed on the result, never a run failure. A clip the
+                # sink dropped carries its own, more specific reason.
                 webcam_skipped.append(
                     SkippedCapture("webcam", "the webcam recording could not be finalized")
                 )
@@ -1586,6 +1657,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                     f"{sid}/{name}", extra_recordings[name]
                 )
                 artifacts += [replace(a, target=name) for a in extra_artifacts]
+                dropped_captures += _dropped_captures(rt.sink)
                 if any(a.kind == "video" for a in extra_artifacts):
                     target_video_anchors[name] = scenario_wall_start + _resolve_video_start_offset(
                         extra_video_intervals[name], scenario_start
@@ -1599,6 +1671,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         crash.partial_artifacts = artifacts
         raise
 
+    _warn_unbound_interrupts(scenario, target_runtimes, interrupts, live_bindings)
     # An operator who actuated the app during a `--step` pause has made this a hand-driven run: it
     # fails whatever the assertions said, so it cannot be mistaken for evidence the scenario passes.
     manual_action = step_gate.manual_action if step_gate is not None else None
@@ -1617,7 +1690,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         target_video_anchors=target_video_anchors,
         webcam_anchor_s=webcam_anchor_s,
         webcam_anchor_approximate=webcam_anchor_approximate,
-        skipped_captures=webcam_skipped,
+        skipped_captures=webcam_skipped + dropped_captures,
         device_notes=(
             [STALLED_WEBCAM_NOTE]
             if failure is not None
@@ -1870,7 +1943,12 @@ def _condition_holds(
     its `else`. A read that cannot run at all (an invalid `css` string, a member whose app is not
     in front) is the second shape, never a false condition.
     """
-    interp_condition = _interp_asserts([condition], bindings)[0]
+    if problem := _unbound_asserts([condition], bindings):
+        return None, f"{label}: {problem}"
+    try:
+        interp_condition = _interp_asserts([condition], bindings)[0]
+    except SubstitutedValueError as e:
+        return None, f"{label}: {e}"
     # Every read belongs inside, not `raise_on_invalid_css` alone. `query()` raises `AppNotInFront`
     # on a device-group member whose app is behind another, and the attribute and `css` reads
     # `_with_attributes` makes stay in so a `SelectorError` from either fails the step the same
@@ -1953,8 +2031,14 @@ def _run_for_each(
     exec_steps: _ExecSteps,
 ) -> tuple[bool, str]:
     """Iterate over elements matching the (interpolated) selector."""
-    sel_dict = interp.interpolate(loop.sel.model_dump(by_alias=True), bindings)
-    sel = ElementSelector.model_validate(sel_dict).as_selector()
+    authored_sel = loop.sel.model_dump(by_alias=True)
+    if problem := _unbound_problem(authored_sel, bindings):
+        return False, f"forEach: {problem}"
+    sel_dict = interp.interpolate(authored_sel, bindings)
+    try:
+        sel = validate_substituted(ElementSelector, sel_dict).as_selector()
+    except SubstitutedValueError as e:
+        return False, f"forEach: {e}"
     # Resolved once, before the first iteration (BE-0542): a `css` match comes from the page, and a
     # body that re-renders must not change which elements the loop visits.
     # A failed read fails the step, as in `_condition_holds`: `css_matches` raises on a string the
@@ -2141,7 +2225,7 @@ def _run_steps(
         }
         for runner in by_target.values():
             runner.by_target = by_target
-    result = primary.exec_steps(steps, driver)
+    result = primary.exec_steps(steps, driver, declared=not phase)
     _logger.debug("%s: %d runner-issued screen reads (BE-0234)", sid, state.total_reads)
     # No end-of-run safety capture here: every step that acts shoots its own `after.png` in
     # `_handle_action`, so the net only reached the step that returns before acting at all, where it

@@ -6,10 +6,43 @@ manifest/report, so the recorded scenario shows the token, never the secret."""
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
+
+from pydantic import BaseModel, ValidationError
 
 from bajutsu.common.scenario import Assertion, Step, interp
 from bajutsu.common.scenario.fixture_refs import copy_fixture_state
+from bajutsu.common.scenario.models._base import expansion_done
 from bajutsu.common.scenario.models.assertions._non_empty import SUBSTITUTED
+
+
+class SubstitutedValueError(ValueError):
+    """A value is invalid once its `${...}` token is replaced; the message never quotes it."""
+
+
+def validate_substituted[M: BaseModel](model: type[M], data: Any) -> M:
+    """Re-validate *data*, a model's dump with its `${...}` tokens replaced.
+
+    Raises:
+        SubstitutedValueError: A value is invalid. The message names the fields only, because a
+            substituted value may be a secret and pydantic's own error quotes its input.
+    """
+    try:
+        with expansion_done():
+            return model.model_validate(data, context=SUBSTITUTED)
+    except ValidationError as e:
+        # An after-validator on the root model reports no location, so the error itself names the
+        # field where it can.
+        fields = sorted(
+            {
+                ".".join(str(part) for part in err["loc"])
+                or getattr(err.get("ctx", {}).get("error"), "field", model.__name__)
+                for err in e.errors()
+            }
+        )
+        raise SubstitutedValueError(
+            f"invalid value after ${{...}} substitution at: {', '.join(fields)}"
+        ) from None
 
 
 def _interp_step(step: Step, bindings: Mapping[str, str]) -> Step:
@@ -43,7 +76,7 @@ def _interp_step(step: Step, bindings: Mapping[str, str]) -> Step:
     # substituted then.
     pushed = interpolated.get("push")
     _restore_authored(interpolated, dumped)
-    result = Step.model_validate(interpolated, context=SUBSTITUTED)
+    result = validate_substituted(Step, interpolated)
     if pushed is not None:
         assert result.push is not None  # the authored `push` was put back above
         result = result.model_copy(
@@ -109,6 +142,89 @@ def _restore_authored(interpolated: object, authored: object) -> None:
             _restore_authored(item, original)
 
 
+class UnresolvedToken(ValueError):
+    """A runtime token has no value; the message names the token and quotes no value."""
+
+
+def _prune_self_substituting(value: object) -> object:
+    """*value* without the fields `_restore_authored` keeps as authored, except `push`.
+
+    Their own handlers refuse an unbound token when they run. `push` is substituted here.
+    """
+    if isinstance(value, list):
+        return [_prune_self_substituting(v) for v in value]
+    if not isinstance(value, dict):
+        return value
+    pruned: dict[object, object] = {}
+    for key, child in value.items():
+        if key == "parseJson" and isinstance(child, dict) and child.keys() == {"from", "extract"}:
+            continue
+        if key == "var" and _is_var_assertion(child):
+            continue
+        kept = child
+        if key == "http" and isinstance(child, dict):
+            kept = {k: v for k, v in child.items() if k not in _HTTP_CONDITIONS}
+        elif key == "websocket" and isinstance(child, dict):
+            kept = {k: v for k, v in child.items() if k != "until"}
+        pruned[key] = _prune_self_substituting(kept)
+    return pruned
+
+
+def _unbound_names(authored: object, bindings: Mapping[str, str]) -> list[str]:
+    """The runtime tokens in *authored* with no value, sorted. Names only, never values."""
+    return sorted(
+        t
+        for t in interp.find_tokens(authored) - bindings.keys()
+        if t.startswith(interp.RUNTIME_NAMESPACES)
+    )
+
+
+def _unbound_problem(authored: object, bindings: Mapping[str, str]) -> str | None:
+    """Why *authored* cannot run for want of a value, or None.
+
+    Reads the written form, never the substituted one, so token-like text inside a bound value is
+    not taken for a token.
+    """
+    missing = _unbound_names(authored, bindings)
+    if not missing:
+        return None
+    return f"no value is bound for {', '.join('${' + m + '}' for m in missing)}"
+
+
+def _require_bound_step(step: Step, bindings: Mapping[str, str]) -> None:
+    """Refuse an action step that would run with a literal runtime token.
+
+    Raises:
+        UnresolvedToken: A token the step substitutes before acting has no value.
+    """
+    if "${" not in step.model_dump_json(by_alias=True, exclude_unset=True):
+        return
+    dumped = step.model_dump(by_alias=True, exclude_unset=True)
+    # `name` and `from` label the step and never reach the device; `eval` checks its own tokens.
+    for key in ("eval", "name", "from"):
+        dumped.pop(key, None)
+    problem = _unbound_problem(_prune_self_substituting(dumped), bindings)
+    if problem is not None:
+        raise UnresolvedToken(problem)
+
+
+def _unbound_asserts(asserts: list[Assertion], bindings: Mapping[str, str]) -> str | None:
+    """Why one of *asserts* cannot be judged for want of a value, or None."""
+    return _unbound_problem(_substituted_fields(asserts), bindings)
+
+
+def _substituted_fields(asserts: list[Assertion]) -> object:
+    """The written form of *asserts*, less the fields their own evaluation substitutes."""
+    return _prune_self_substituting(
+        [a.model_dump(by_alias=True, exclude_unset=True) for a in asserts]
+    )
+
+
+def _unbound_assert_names(asserts: list[Assertion], bindings: Mapping[str, str]) -> list[str]:
+    """The runtime tokens in *asserts* with no value, for a diagnostic that names them."""
+    return _unbound_names(_substituted_fields(asserts), bindings)
+
+
 def _resolve_system_alert(step: Step, locale: str | None) -> Step:
     """A copy of the step with `handleSystemAlert`'s `prompt`/`choice` turned into a `sel` (BE-0320).
 
@@ -143,9 +259,9 @@ def _interp_asserts(asserts: list[Assertion], bindings: Mapping[str, str]) -> li
     return [
         a
         if a.var is not None
-        else Assertion.model_validate(
+        else validate_substituted(
+            Assertion,
             interp.interpolate(a.model_dump(by_alias=True, exclude_unset=True), bindings),
-            context=SUBSTITUTED,
         )
         for a in asserts
     ]

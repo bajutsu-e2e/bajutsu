@@ -48,22 +48,44 @@ def _check_schema_version(data: dict[str, object]) -> None:
         raise ValueError(f"scenario file declares schema {declared}; the earliest schema is 1")
 
 
-def load_scenario_file(text: str) -> ScenarioFile:
+def load_scenario_file(text: str, *, check_nonempty: bool = True) -> ScenarioFile:
     """Parse a scenario file: a list of scenarios, or a `{description, scenarios}` mapping.
 
+    Args:
+        text: The file's YAML.
+        check_nonempty: Refuse a scenario with no steps and no expect. A reader of what already ran
+            passes False, since it judges nothing.
+
     Raises:
-        ValueError: The top level is neither a list nor a mapping (§6.1), or the file declares a
-            schema version newer than this bajutsu supports (BE-0119).
+        ValueError: The top level is neither a list nor a mapping (§6.1), the file declares a
+            schema version newer than this bajutsu supports (BE-0119), or (with `check_nonempty`)
+            a scenario has no steps and no expect.
     """
     data = _yaml.safe_load(text)
     if isinstance(data, list):
-        return ScenarioFile.model_validate({"scenarios": data})
+        return _checked(ScenarioFile.model_validate({"scenarios": data}), check_nonempty)
     if isinstance(data, dict):
         _check_schema_version(data)
-        return ScenarioFile.model_validate(data)
+        return _checked(ScenarioFile.model_validate(data), check_nonempty)
     raise ValueError(
         "scenario file must be a list of scenarios or a {description, scenarios} mapping (§6.1)"
     )
+
+
+def _checked(scenario_file: ScenarioFile, check_nonempty: bool) -> ScenarioFile:
+    """*scenario_file*, refused when a scenario in it would pass without checking anything.
+
+    On the loader, not on the model: the runner and `record` build empty scenarios in memory, and
+    only a loaded one is run as a test. A Maestro flow's translation is loaded like any other
+    scenario text, so it is held to this too.
+    """
+    for s in scenario_file.scenarios:
+        if check_nonempty and not s.steps and not s.expect:
+            raise ValueError(
+                f"scenario {s.name!r} has no steps and no expect, so it would pass without "
+                "checking anything"
+            )
+    return scenario_file
 
 
 def raw_scenario_list(data: object) -> list[Any] | None:
@@ -286,4 +308,4 @@ def load_stored_scenario_file(text: str) -> ScenarioFile:
     Raises:
         ValueError: As `load_scenario_file`.
     """
-    return load_scenario_file(_upgraded_scenario_text(text))
+    return load_scenario_file(_upgraded_scenario_text(text), check_nonempty=False)

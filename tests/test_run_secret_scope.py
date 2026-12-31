@@ -85,6 +85,11 @@ def _run(tmp_path: Path, base: str, name: str, source: str, modes: str = "{}") -
     return result.exit_code, result.output
 
 
+def _manifest_text(tmp_path: Path) -> str:
+    [manifest] = (tmp_path / "runs").glob("*/manifest.json")
+    return manifest.read_text(encoding="utf-8")
+
+
 def _sent(seen: list[str], value: str) -> bool:
     return any(value in path for path in seen)
 
@@ -98,8 +103,9 @@ def test_a_config_from_another_source_does_not_read_the_workers_own_variable(
     monkeypatch.setenv(JOB_SECRET_NAMES_ENV, job_secret_names_value(["APP_PASSWORD"]))
     _, output = _run(tmp_path, base, "WORKER_OWN", source)
     assert "note: secrets left unbound: WORKER_OWN: " in output and f"the {source} source" in output
-    # The request still went out, with the token unbound as for any name absent from the environment.
-    assert seen and not _sent(seen, _WORKER_VALUE)
+    # As for any name absent from the environment, the step that reads it fails before sending.
+    assert "no value is bound for ${secrets.WORKER_OWN}" in _manifest_text(tmp_path)
+    assert seen == [] and _WORKER_VALUE not in output + _manifest_text(tmp_path)
     # The stored run keeps the same fact, names only: no value, nothing about the worker's env.
     [manifest] = (tmp_path / "runs").glob("*/manifest.json")
     provenance = json.loads(manifest.read_text(encoding="utf-8"))["provenance"]
@@ -127,8 +133,9 @@ def test_a_job_with_no_listed_secrets_reads_nothing(
     base, seen = listener
     monkeypatch.setenv("WORKER_OWN", _WORKER_VALUE)
     monkeypatch.delenv(JOB_SECRET_NAMES_ENV, raising=False)
-    _run(tmp_path, base, "WORKER_OWN", "uploaded")
-    assert seen and not _sent(seen, _WORKER_VALUE)
+    code, _ = _run(tmp_path, base, "WORKER_OWN", "uploaded")
+    assert code == 1 and "no value is bound for ${secrets.WORKER_OWN}" in _manifest_text(tmp_path)
+    assert seen == []
 
 
 def test_the_operators_own_config_reads_the_environment_as_before(

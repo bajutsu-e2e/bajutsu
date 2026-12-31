@@ -274,13 +274,9 @@ def test_step_level_assert_runs_a_real_visual_comparison(tmp_path: Path) -> None
 def test_step_level_assert_visual_scopes_capture_by_execution_index(tmp_path: Path) -> None:
     """Two executions of the same *named* step must not overwrite each other's capture.
 
-    A named step's evidence `step_id` does not vary with the run's step counter (only an unnamed
-    step's does, via its `step{idx}` fallback), so a `forEach` iterating a named step twice — each
-    iteration passing its own check, so the loop reaches the next one — would collide on one path
-    without the execution index this test locks in. Exercised by calling `_run_step_body` directly,
-    once per simulated execution, since a `FakeDriver` cannot produce a real pixel match that would
-    let a full `forEach` run past its first (necessarily failing, for want of a real baseline image)
-    iteration.
+    `_run_step_body` receives `step_id` from its caller and cannot assume it differs between
+    executions, so the capture path scopes by `step_index` itself. Exercised by calling it directly
+    with one fixed `step_id`, once per simulated execution.
     """
     from bajutsu.common.orchestrator.loop._functions import _run_step_body
     from bajutsu.common.orchestrator.types import _no_network
@@ -310,11 +306,11 @@ def test_step_level_assert_visual_scopes_capture_by_execution_index(tmp_path: Pa
 def test_step_level_assert_visual_scopes_capture_end_to_end_through_a_passing_for_each(
     tmp_path: Path,
 ) -> None:
-    """The same collision the test above proves at the `_run_step_body` level, end to end.
+    """Each execution of one named step captures under its own path, through the real call sites.
 
-    A `forEach` over two rows, each passing its own `visual` check against a shared baseline, must
-    actually run both iterations through the real `_StepRunner` call sites — not just prove the two
-    calls differ when driven directly.
+    A `forEach` over two rows, each passing its own `visual` check against a shared baseline. Here
+    the runner gives each iteration its own `step_id` and `step_index`, unlike the test above, which
+    holds `step_id` fixed to pin the scoping by `step_index`.
     """
     from PIL import Image
 

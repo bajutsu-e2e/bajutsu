@@ -1469,9 +1469,7 @@ class SqlRepository:
 
         # Sweep dead workers' leases back into the queue before serving, so a stuck job is picked up
         # on the next poll without a separate reaper process.
-        self.reclaim_expired_leases(
-            self._lease_timeout, max_attempts=self._max_attempts, on_stopped=on_stopped
-        )
+        self.sweep_expired_leases(on_stopped=on_stopped)
         advertised = set(capabilities)
         # A worker that checks no routes drops the route tokens from every verdict, so jobs that
         # differ in those tokens alone share its verdict and pair by base key (BE-0484).
@@ -1480,24 +1478,25 @@ class SqlRepository:
         # Scopes a count in this call found full: a later group in one stays queued without taking
         # the lock and counting again, which on SQLite would hold the database's write lock per group.
         full: set[tuple[int, str]] = set()
+        # A plain claim counts leased jobs alone, fewer than a group counts without *cap_plain*, so a
+        # group's verdict cannot bar it then; its own verdict holds for both.
+        plain_full: set[tuple[int, str]] = set()
         candidates = self._lease_candidates(pair, environment)
         if weights is not None and caps.total > 0:
             candidates = self._by_fair_share(candidates, weights)
         for candidate in candidates:
             if not can_serve(candidate.capabilities or [], advertised):
                 continue
-            if candidate.group_id is None and not cap_plain:
-                leased = self._claim_plain(worker_id, candidate.id, advertised)
-            elif candidate.group_id is None:
+            if candidate.group_id is None:
                 scopes = _capped_scopes(caps, candidate.org_id, candidate.actor)
-                if full.intersection(scopes):
+                if plain_full.intersection(scopes) or (cap_plain and full.intersection(scopes)):
                     continue
                 leased = self._claim_plain(
-                    worker_id, candidate.id, advertised, scopes=scopes, caps=caps, full=full
+                    worker_id, candidate.id, advertised, scopes=scopes, caps=caps, full=plain_full
                 )
             else:
                 scopes = _capped_scopes(caps, candidate.org_id, candidate.actor)
-                if full.intersection(scopes):
+                if (full | plain_full).intersection(scopes):
                     continue
                 leased = self._claim_bundle(
                     worker_id,
@@ -1724,7 +1723,7 @@ class SqlRepository:
         A slot is held by every leased job, and by every queued plain job some live worker can
         serve: the registry admitted it against the caps already, and a worker may take it next. A
         queued plain job no live worker serves holds none, or it would block its org indefinitely.
-        With *cap_plain* the lease applies the caps to plain jobs too, so only leased jobs count.
+        With *cap_plain* only leased jobs count, as for a plain job's own claim.
         """
         from sqlalchemy import or_, select
 
@@ -1809,6 +1808,18 @@ class SqlRepository:
                 compat_key=row.compat_key,
             )
         ]
+
+    def unfinished_job_commands(self, org_id: str) -> list[list[str]]:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobRecord
+
+        stmt = select(JobRecord.spec).where(
+            JobRecord.org_id == org_id, JobRecord.status.not_in(TERMINAL_JOB_STATUSES)
+        )
+        with Session(self._engine) as session:
+            return [list(spec.get("cmd") or []) for spec in session.scalars(stmt)]
 
     def quota_snapshot(self, caps: ConcurrencyCaps) -> QuotaSnapshot:
         from sqlalchemy import func, or_, select
@@ -1918,6 +1929,13 @@ class SqlRepository:
     def lease_timeout_seconds(self) -> float:
         return self._lease_timeout.total_seconds()
 
+    def sweep_expired_leases(
+        self, *, on_stopped: Callable[[list[str]], None] | None = None
+    ) -> None:
+        self.reclaim_expired_leases(
+            self._lease_timeout, max_attempts=self._max_attempts, on_stopped=on_stopped
+        )
+
     def list_live_workers(self) -> list[LiveWorker]:
         from sqlalchemy import select
         from sqlalchemy.orm import Session
@@ -2001,25 +2019,30 @@ class SqlRepository:
         return retired
 
     def lacks_live_worker(self, job_id: str) -> bool:
+        return job_id in self.unroutable_job_ids([job_id])
+
+    def unroutable_job_ids(self, job_ids: Iterable[str]) -> set[str]:
         from sqlalchemy import select
         from sqlalchemy.orm import Session
 
         from bajutsu.serve.capabilities import can_serve
-        from bajutsu.serve.server.models import JobRecord, WorkerRecord
+        from bajutsu.serve.server.models import JobRecord
 
-        cutoff = datetime.now(UTC) - self._lease_timeout
         with Session(self._engine) as session:
             # Only the routing key is read, never `spec`, which carries the run's materials.
-            row = session.execute(
-                select(JobRecord.status, JobRecord.capabilities).where(JobRecord.id == job_id)
-            ).first()
-            if row is None or row.status != "queued":
-                return False
-            required = list(row.capabilities or [])
-            live = session.scalars(
-                select(WorkerRecord.capabilities).where(WorkerRecord.last_seen >= cutoff)
+            rows = session.execute(
+                select(JobRecord.id, JobRecord.capabilities).where(
+                    JobRecord.id.in_(list(job_ids)), JobRecord.status == "queued"
+                )
             ).all()
-        return not any(can_serve(required, list(caps or [])) for caps in live)
+            if not rows:
+                return set()
+            live = self._live_capabilities(session)
+        return {
+            row.id
+            for row in rows
+            if not any(can_serve(list(row.capabilities or []), adv) for adv in live)
+        }
 
     def live_environments(self) -> dict[str, int]:
         from sqlalchemy import select
@@ -2475,6 +2498,28 @@ class SqlRepository:
                         _note_group_completion(session, locked[0])
                     session.commit()
                     return "cancelled", True
+                # A lapsed lease has no worker left to hear the flag, so it ends here.
+                lapsed = session.execute(
+                    update(JobRecord)
+                    .where(
+                        JobRecord.id == job_id,
+                        JobRecord.status == "leased",
+                        JobRecord.leased_at < datetime.now(UTC) - self._lease_timeout,
+                    )
+                    .values(
+                        status="cancelled",
+                        result=cancelled_job_result(job_id),
+                        cancel_requested=True,
+                        cancel_reason=func.coalesce(JobRecord.cancel_reason, _USER_CANCEL),
+                        handoff_pending=False,
+                        handoff_response=None,
+                    )
+                )
+                if _rowcount(lapsed) == 1:
+                    if locked is not None:
+                        _note_group_completion(session, locked[0])
+                    session.commit()
+                    return "cancelled", True
                 leased = session.execute(
                     update(JobRecord)
                     .where(JobRecord.id == job_id, JobRecord.status == "leased")
@@ -2516,6 +2561,15 @@ class SqlRepository:
                 "awaiting_human": bool(row.handoff_pending),
                 "cancel_requested": bool(row.cancel_requested),
             }
+
+    def job_status(self, job_id: str) -> str | None:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobRecord
+
+        with Session(self._engine) as session:
+            return session.scalar(select(JobRecord.status).where(JobRecord.id == job_id))
 
     def finished_job_ids(self, job_ids: Iterable[str]) -> set[str]:
         from sqlalchemy import select

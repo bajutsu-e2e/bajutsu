@@ -61,7 +61,7 @@ which actuators this machine may use. A target with no usable actuator exits 2 (
 |---|---|
 | 0 | Success. For `run`, every scenario passed. Analysis commands exit 0 even with findings. |
 | 1 | `run` verdict did not pass, no run was applicable, or a rerun has a not-found or not-applicable cell. `lint` found errors. `doctor` graded Blocked or an environment check did not pass. `approve` had nothing to approve. `record` ended before the agent finished with an assertion. |
-| 2 | Usage, config, or precondition error: missing file, unknown target, bad flag combination, refused command in `hooks`, device error, or an `afterRun` command that did not pass. |
+| 2 | Usage, config, or precondition error: missing file, no scenario selected to run, unknown target, bad flag combination, refused command in `hooks`, device error, or an `afterRun` command that did not pass. |
 | 3 | `record` needs a human and none is available. |
 | 128 + n | `run` was cancelled by signal n (`SIGINT` 130, `SIGTERM` 143, `SIGHUP` 129). |
 

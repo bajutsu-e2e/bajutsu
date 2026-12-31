@@ -464,15 +464,15 @@ class Repository(Protocol):
 
         Args:
             max_jobs: The worker's free slots, which bound the bundle.
-            caps: The server's concurrency caps, applied to a group's jobs here rather than at
-                registration; without *cap_plain*, a plain job was capped when it registered. None
-                is unlimited.
+            caps: The server's concurrency caps, counted here against leased jobs. A plain job is
+                checked even when it was capped at registration, since one admitted while no worker
+                served it took no slot from the others. None is unlimited.
             on_stopped: Called with the queued jobs the lease's sweep cancelled (see
                 `reclaim_expired_leases`).
             environment: The worker's `worker.yaml` environment; a job that environment declined
                 stays out of the scan until its `not_before` (BE-0511).
-            cap_plain: Apply *caps* to plain jobs here too, so a queued one holds no slot until
-                leased (BE-0521).
+            cap_plain: Plain jobs are capped here alone, so a queued one holds no slot against a
+                group until leased (BE-0521).
             weights: Each org's share of the deployment cap: the org running the fewest jobs per
                 unit of weight goes first. None keeps arrival order.
 
@@ -480,6 +480,9 @@ class Repository(Protocol):
             The leased jobs, oldest first. A group a cap holds back stays queued, and the lease
             moves on to the next servable job; empty when no servable job fits within the caps.
         """
+
+    def unfinished_job_commands(self, org_id: str) -> list[list[str]]:
+        """The ``cmd`` of each of the org's jobs that is still queued or leased."""
 
     def quota_snapshot(self, caps: ConcurrencyCaps) -> QuotaSnapshot:
         """Which queued plain jobs *caps* hold, and who holds the slots (BE-0521)."""
@@ -512,6 +515,20 @@ class Repository(Protocol):
     @property
     def lease_timeout_seconds(self) -> float:
         """How long after its last poll a worker still counts as live."""
+
+    def sweep_expired_leases(
+        self, *, on_stopped: Callable[[list[str]], None] | None = None
+    ) -> None:
+        """Reclaim every lapsed lease with this repository's own timeout and attempt cap.
+
+        The sweep `lease_jobs` runs on every poll, for a caller with no poll to ride on.
+        """
+
+    def unroutable_job_ids(self, job_ids: Iterable[str]) -> set[str]:
+        """Which of *job_ids* wait in the queue with no live worker to serve them.
+
+        The batch form of `lacks_live_worker`.
+        """
 
     def list_live_workers(self) -> list[LiveWorker]:
         """Every live worker with the ids of the jobs it holds, in no order (BE-0558).
@@ -567,8 +584,9 @@ class Repository(Protocol):
     def cancel_requested(self, job_id: str, worker_id: str) -> bool:
         """Whether a cancel has reached the job *worker_id* holds the lease on (BE-0449).
 
-        The heartbeat reads this after renewing the lease, so the worker learns of a cancel on its
-        next beat. False once the worker no longer holds the lease.
+        The heartbeat reads this after renewing the lease, and the log route reads it on every
+        batch, so the worker learns of a cancel within a few seconds rather than on its next beat.
+        False once the worker no longer holds the lease.
         """
 
     def open_handoff(self, job_id: str, worker_id: str) -> bool:
@@ -696,6 +714,12 @@ class Repository(Protocol):
         `worker_result` records the finished run under the identity and run-history partition the
         control plane resolved at enqueue. The row is loaded whole either way, so it costs a dict
         copy — unlike a per-id `get_job` in a loop, which `finished_job_ids` exists to avoid."""
+
+    def job_status(self, job_id: str) -> str | None:
+        """Return only the job's status, or None if it does not exist.
+
+        For a loop that polls until a job ends: `get_job` loads the whole row, spec and result
+        included."""
 
     def finished_job_ids(self, job_ids: Iterable[str]) -> set[str]:
         """Which of *job_ids* have reached a terminal state (``done`` / ``failed`` / ``cancelled``).

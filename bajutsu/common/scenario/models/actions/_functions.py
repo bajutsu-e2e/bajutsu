@@ -1,16 +1,10 @@
-"""The load-time validators an action's fields are checked by, so a typo fails before the run."""
+"""Helpers an action's fields are checked and described by."""
 
 from __future__ import annotations
 
-import re
+from bajutsu.common.scenario.models._base import check_regex as _check_regex
 
-
-def _check_regex(pattern: str, field: str) -> None:
-    """Reject an uncompilable regex at load time, so a typo is a scenario error, not a mid-run crash."""
-    try:
-        re.compile(pattern)
-    except re.error as e:
-        raise ValueError(f"{field} is not a valid regex: {e}") from e
+__all__ = ["_check_regex", "bypass_hint"]
 
 
 def bypass_hint(bypass: str | None) -> str:

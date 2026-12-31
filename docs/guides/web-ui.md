@@ -73,7 +73,11 @@ The tab views live in [`bajutsu/templates/`](../../bajutsu/templates/), and each
 | Settings | Config binding, AI provider, scenario secrets, layout outlines. | none |
 | Admin | Server, Design, Orgs, and Workers sections. Admin role. | none |
 
+One crawl job writes into a run at a time. Until that job finishes, `POST /api/crawl` answers 409 to a continue or a resume of the run.
+
 Triage shows a proposed fix as a diff. **Apply fix** and **Apply & re-run** write it. A fix that would weaken or break the scenario shows its warnings and has no apply button. The panel decides this in [`serve.pure.mjs`](../../bajutsu/templates/serve.pure.mjs). [`triage --apply --write`](../reference/cli.md#triage) follows the same rule.
+
+A job whose result names an error ends its panel's log with an `error:` line.
 
 Admin sections:
 
@@ -91,7 +95,7 @@ Cancel needs the editor role and acts on a job in any state ([`cancel_job`](../.
 | Job state | What cancel does |
 |---|---|
 | Queued | Marks it cancelled. No worker ever leases it. |
-| Leased | Flags it. The worker sees the flag on its next `heartbeat`, stops the run, and posts a cancelled result. |
+| Leased | Flags it. The worker sees the flag within a few seconds on a log post, stops the run, and posts a cancelled result. |
 | Finished | Changes nothing. The reply reports the final status. |
 
 A cancelled run gets a grace window ([`cancellation.py`](../../bajutsu/common/cancellation.py)) to write its manifest and report. After it, the worker stops the run forcibly. The window is 90 seconds by default. Set `BAJUTSU_CANCEL_GRACE` (seconds) in the worker's environment to change it. A leased job stays `leased` until the worker reports.

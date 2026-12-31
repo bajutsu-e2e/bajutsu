@@ -5,7 +5,7 @@
 // (the record/replay job ids, the selected run, the Run-result show/hide hooks) lives on the shared
 // `state` object rather than module-level lets, since more than one module writes it.
 import {
-  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob,
+  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, showJobError, startJob, once,
   openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable, hook, registerHooks,
   restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, loadLabels, setLabelChoice, copyShareLink,
@@ -16,7 +16,8 @@ import {holdLines, isHeld} from './serve.compare.mjs';
 
 // ---- Record: author a scenario from a goal ----
 async function recDone(j){
-  state.recPoll=null;state.recJobId=null;setBusy($('#rec-go'),$('#rec-stop'),false);hideHandoffPanel();
+  state.recPoll=null;state.recJobId=null;setBusy($('#rec-go'),$('#rec-stop'),false);hideHandoffPanel();syncRecActions();
+  showJobError(j,$('#rec-out'));
   if(j.cancelled){setStatus($('#rec-status'),'cancelled','ng');return}
   setStatus($('#rec-status'),j.ok?'authored ✓':'failed', j.ok?'ok':'ng');
   if(j.ok&&(j.outPath||state.recPath)){await refreshLegGate();await loadGenerated(j.outPath||state.recPath);loadScenarios();}
@@ -40,7 +41,8 @@ function recRunRef(){
 // Enable Save / Run whenever the Generated-scenario box holds YAML to save or run (idle only — a
 // record or run in progress owns the buttons' disabled state).
 function syncRecActions(){
-  if(state.recPoll||state.recRunPoll)return;
+  // The buttons' busy class, not the stream refs: a start is busy before its stream exists.
+  if(['#rec-go','#rec-run'].some(s=>$(s).classList.contains('running')))return;
   const has=!!$('#rec-yaml').value.trim();
   $('#rec-save').disabled=!has;$('#rec-run').disabled=!has||!!$('#rec-run').dataset.legBlocked;
 }
@@ -80,6 +82,7 @@ async function sendHandoff(body){
 }
 function recRunDone(j){
   state.recRunPoll=null;state.recRunJobId=null;setBusy($('#rec-run'),$('#rec-runstop'),false);
+  showJobError(j,$('#rec-out'));
   showReportPanel();  // re-show the pane (the user may have closed it mid-run) so the result lands
   const rs=$('#rec-runstatus');
   // Same as the Replay tab's runDone: a cancelled run has a report to show (BE-0370).
@@ -291,6 +294,7 @@ function pickedUdids(){return [...$('#sims').querySelectorAll('.simck:checked')]
 function onSimChange(){const n=pickedUdids().length;if(n>0)$('#workers').value=n}
 function runDone(j){
   state.poll=null;state.runJobId=null;setBusy($('#go'),$('#stop'),false);
+  showJobError(j,$('#out'));
   // A cancelled run keeps its own label but is no longer a dead end: it writes a manifest and a
   // report like any other failed run (BE-0370), so fall through to embed them.
   if(j.cancelled)setStatus($('#status'),'cancelled','ng');
@@ -299,7 +303,26 @@ function runDone(j){
     setReport(j.runId,j.ok);
     const open=$('#run-open-evidence');
     if(open){open.hidden=false;open.dataset.run=j.runId;}
-  }
+  }else clearReport(NO_REPORT);
+}
+const NO_REPORT='No report for this run.';
+const NO_REPORT_YET='Run a scenario to see its report here.';
+// A tiled panel's tiler-owned children (the once-created drag grip, the rebuild-healed size readout)
+// are direct children innerHTML would wipe, and the grip would never return. Detach and re-attach
+// them around any rewrite of such a panel. (Record's #rec-report is nested inside its gripped panel,
+// so it has none and this is a no-op there.)
+function rewriteTiled(rep,html){
+  const gripped=[...rep.querySelectorAll(':scope>.tile-grip,:scope>.tile-size')];
+  rep.innerHTML=html;
+  gripped.forEach(el=>rep.appendChild(el));
+}
+// Empty the Replay report panel so one run's report is never read as the next one's.
+function clearReport(text){
+  state.selectedRun=null;
+  // The Evidence link names the run the panel shows, so it goes with the report it pointed at.
+  const open=$('#run-open-evidence');
+  if(open){open.hidden=true;delete open.dataset.run;}
+  rewriteTiled($('#report'),`<div class="empty" data-testid="replay.report-empty">${esc(text)}</div>`);
 }
 // The Run screen's link into the library (BE-0555): the same report the run just rendered inline,
 // with the library's steps, filters, and comparison around it.
@@ -332,14 +355,7 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
   const triageBtn=offerTriage?component('button-primary').render('normal',{label:'🔧 Triage',id:'triagebtn',testid:'replay.triage',cls:'repbtn'}):'';
   // The triage panel's ids are singletons, so a read-only copy must not duplicate them.
   const triagePanel=offerTriage?'<div class="triagepanel" id="triagepanel" data-testid="replay.triage-panel" hidden></div>':'';
-  // Replay's #report IS its tiled panel, so the drag grip (.tile-grip) and size readout (.tile-size)
-  // are direct children the tiling engine owns. innerHTML would wipe them, and the grip — created
-  // once at init, unlike the rebuild-healed .tile-size — would never return, leaving the report panel
-  // un-draggable. Detach and re-attach them around the rewrite. (Record's #rec-report is nested inside
-  // its gripped panel, so it has none of these and this is a no-op there.)
-  const gripped=[...rep.querySelectorAll(':scope>.tile-grip,:scope>.tile-size')];
-  rep.innerHTML=`<div class="repbar"><a class="repdl" data-testid="report.download" href="/runs/${esc(id)}/archive.zip" download>⬇ download .zip</a><a class="repopen" href="/runs/${esc(id)}/report.html" target="_blank" rel="noopener">open full report ↗</a>${component('button-default').render('normal',{label:'Copy link',testid:'report.copy-link',cls:'repbtn repcopy'})}${triageBtn}</div>${triagePanel}<div class="rephost"></div>`;
-  gripped.forEach(el=>rep.appendChild(el));
+  rewriteTiled(rep,`<div class="repbar"><a class="repdl" data-testid="report.download" href="/runs/${esc(id)}/archive.zip" download>⬇ download .zip</a><a class="repopen" href="/runs/${esc(id)}/report.html" target="_blank" rel="noopener">open full report ↗</a>${component('button-default').render('normal',{label:'Copy link',testid:'report.copy-link',cls:'repbtn repcopy'})}${triageBtn}</div>${triagePanel}<div class="rephost"></div>`);
   if(offerTriage)$('#triagebtn').addEventListener('click',()=>openTriage(id));
   rep.querySelector('.repcopy').addEventListener('click',e=>copyShareLink(e.currentTarget,{run:id}));
   const host=rep.querySelector('.rephost');
@@ -475,6 +491,7 @@ function triageDone(id,target,scenario,j){
   state.triageJobId=null;
   const res=tq('#triage-result');if(!res)return;  // the panel was torn down (user navigated away)
   setBusy(tq('#triage-go'),tq('#triage-stop'),false);
+  showJobError(j,tq('#triage-log'));
   if(j.cancelled){res.innerHTML='<div class="triageerr">cancelled</div>';return}
   if(!j.ok){res.innerHTML='<div class="triageerr">triage failed — see the log above.</div>';return}
   loadTriageResult(id,target,scenario);
@@ -843,7 +860,9 @@ function initPanels(){
     // null until a run has shown the pane.
     $('#rec-out').textContent='';
     $('#rec-yaml').value='';$('#rec-save').disabled=true;$('#rec-yamlinfo').textContent='';state.recPath=null;
-    if(state.recRunPoll)state.recRunPoll.close();
+    // Record abandons an in-place run's stream, so its button and refs go back to idle with it.
+    if(state.recRunPoll){state.recRunPoll.close();state.recRunPoll=null;state.recRunJobId=null;
+      setBusy($('#rec-run'),$('#rec-runstop'),false);}
     $('#rec-run').disabled=true;
     const rep0=$('#rec-report');if(rep0)rep0.innerHTML='';
     const rs0=$('#rec-runstatus');if(rs0)setStatus(rs0,'','');
@@ -856,6 +875,7 @@ function initPanels(){
         erase:$('#rec-erase').checked,systemAlertHandling:$('#rec-nodismiss').checked?false:undefined,
         headed:$('#rec-headed').checked||undefined},
       onStart:d=>{state.recPath=d.path;state.recJobId=d.jobId;},
+      onEnd:()=>{state.recPoll=null;state.recJobId=null;hideHandoffPanel();syncRecActions();},
       onLog:line=>appendLine($('#rec-out'),line),onDone:recDone,onHuman:onHandoffRequest});
   };
   // Run the current scenario in place, without switching to Replay. Persist the YAML first (creating
@@ -865,39 +885,40 @@ function initPanels(){
   const startRecRun=async()=>{
     const yaml=$('#rec-yaml').value;
     if(!yaml.trim())return;
-    if(state.recRunPoll)state.recRunPoll.close();
     const target=$('#rec-target').value;
-    // Re-evaluate the scenario on every Run: clear a prior syntax error first, so a since-fixed
-    // scenario shows no stale error and only a still-broken one re-surfaces below.
-    setStatus($('#rec-status'),'','');
-    const sd=await postJSON('/api/scenario',{target,path:recRunRef(),yaml},{error:'request failed'});
-    if(sd.error){setStatus($('#rec-status'),sd.error,'ng');return}
-    state.recPath=sd.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();loadScenarios();
-    setBusy($('#rec-run'),$('#rec-runstop'),true,'Running…');
-    $('#rec-out').textContent='';  // the live run log shares the Progress console, like Generate
-    showReportPanel();  // attaches the pane, so the report / status lookups below resolve
-    const rep=$('#rec-report');if(rep)rep.innerHTML='';
-    const rs=$('#rec-runstatus');if(rs)setStatus(rs,'','run');
-    const r=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      scenario:state.recPath,target,udid:$('#rec-device').value||'booted',
-      erase:$('#rec-erase').checked||undefined,systemAlertHandling:$('#rec-nodismiss').checked?false:undefined})});
-    const {jobId,error}=await r.json();
-    if(error){setStatus($('#rec-runstatus'),error,'ng');setBusy($('#rec-run'),$('#rec-runstop'),false);return;}
-    state.recRunJobId=jobId;
-    state.recRunPoll=streamJob(jobId,line=>appendLine($('#rec-out'),line),recRunDone,null,
-      n=>{const el=$('#rec-runstatus');if(el)setStatus(el,n||'',n?'ng':'run')},
-      undefined,()=>setBusy($('#rec-run'),$('#rec-runstop'),false));
+    const rs=()=>$('#rec-runstatus');
+    state.recRunPoll=await startJob({
+      prev:state.recRunPoll,btn:$('#rec-run'),stop:$('#rec-runstop'),busyLabel:'Running…',status:rs,
+      url:'/api/run',body:async()=>{
+        // Re-evaluate the scenario on every Run: clear a prior syntax error first, so a since-fixed
+        // scenario shows no stale error and only a still-broken one re-surfaces below.
+        setStatus($('#rec-status'),'','');
+        const sd=await postJSON('/api/scenario',{target,path:recRunRef(),yaml},{error:'request failed'});
+        if(sd.error){setStatus($('#rec-status'),sd.error,'ng');return null;}
+        state.recPath=sd.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();loadScenarios();
+        $('#rec-out').textContent='';  // the live run log shares the Progress console, like Generate
+        showReportPanel();  // attaches the pane, so the report / status lookups resolve
+        const rep=$('#rec-report');if(rep)rep.innerHTML='';
+        return {scenario:state.recPath,target,udid:$('#rec-device').value||'booted',
+          erase:$('#rec-erase').checked||undefined,systemAlertHandling:$('#rec-nodismiss').checked?false:undefined};
+      },
+      onStart:d=>{state.recRunJobId=d.jobId;},
+      onEnd:()=>{state.recRunPoll=null;state.recRunJobId=null;},
+      onLog:line=>appendLine($('#rec-out'),line),onDone:recRunDone});
   };
-  const saveRecYaml=async()=>{
+  const saveRecYaml=()=>once('rec-save',$('#rec-save'),async()=>{
     if(!$('#rec-yaml').value.trim())return;
-    $('#rec-save').disabled=true;$('#rec-save').textContent='Saving…';
-    const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({target:$('#rec-target').value,path:recRunRef(),yaml:$('#rec-yaml').value})});
-    const d=await r.json();
-    $('#rec-save').textContent='Save';$('#rec-save').disabled=false;
+    $('#rec-save').textContent='Saving…';
+    let d;
+    try{
+      const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({target:$('#rec-target').value,path:recRunRef(),yaml:$('#rec-yaml').value})});
+      d=await r.json();
+    }catch(e){d={error:'save failed'};}
+    $('#rec-save').textContent='Save';
     if(d.error){setStatus($('#rec-status'),d.error,'ng')}
     else{state.recPath=d.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();setStatus($('#rec-status'),'saved ✓','ok');loadScenarios();refreshLegGate()}
-  };
+  });
   // Replay.
   wireFileZone($('#replay-upload-pick'),$('#replay-upload-file'),$('#replay-upload-drop'),chooseReplayUpload);
   initRunBinary();
@@ -906,8 +927,8 @@ function initPanels(){
     // A binary still hashing or uploading is not yet named by the run, so starting now would run
     // against the bound build without saying so.
     if(runBinaryBusy){setStatus($('#status'),'the binary is still uploading — try again once it finishes','ng');return;}
-    $('#run-open-evidence').hidden=true;
     $('#out').textContent='';  // Replay's own pane clearing (the shared start skeleton lives in startJob)
+    clearReport(NO_REPORT_YET);
     state.poll=await startJob({
       prev:state.poll,btn:$('#go'),stop:$('#stop'),busyLabel:'Running…',status:$('#status'),
       url:'/api/run',body:{
@@ -916,7 +937,9 @@ function initPanels(){
         erase:$('#erasedev').checked||undefined,rebuild:$('#rebuild').checked||undefined,
         systemAlertHandling:$('#nodismiss').checked?false:undefined,...runBinaryOverride()},
       onStart:d=>{state.runJobId=d.jobId;clearRunBinary();},
+      onEnd:()=>{state.poll=null;state.runJobId=null;},
       onLog:line=>appendLine($('#out'),line),onDone:runDone});
+    if(!state.poll)clearReport(NO_REPORT);  // the run never started
   };
   // Record and Replay (BE-0560 unit 3, rule 4): one delegated listener per event type on each
   // screen root, dispatching on the control's id, instead of a binding per control. The two
@@ -1029,7 +1052,8 @@ async function onLabelChange(value){
   if(!$('#view-flaky').hidden)loadFlaky();
 }
 
-registerHooks({loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange, loadTrash, seedComposeFromCurrent, renderRunReport, openTriage, setReport});
+registerHooks({loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange, loadTrash, seedComposeFromCurrent, renderRunReport, openTriage, setReport,
+  clearRunSetReport:()=>clearReport(NO_REPORT_YET)});
 
 export {
   loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange,

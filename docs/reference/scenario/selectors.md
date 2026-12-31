@@ -13,7 +13,7 @@ All fields written in one selector must all match. A selector needs at least one
 | `id` | The element identifier, exactly | A string, or a list of candidates (any one matches). |
 | `idMatches` | The identifier against a glob | Case-sensitive `fnmatch` glob. A string or a list of globs (any one matches). |
 | `label` | The label, exactly | |
-| `labelMatches` | The label against a regex | Regex search, so a plain substring also works. |
+| `labelMatches` | The label against a regex | Regex search, so a plain substring also works. See [rejected values](assertions.md#rejected-values). |
 | `traits` | The element's trait set | Every listed trait must be present (subset test). |
 | `value` | The value, exactly | |
 | `within` | A container scope | The element's frame must sit inside a matched container's frame. |
@@ -62,6 +62,18 @@ A list in `id` or `idMatches` matches an element whose identifier equals any can
 - It takes standard CSS alone. Playwright syntax such as `>>`, `:has-text(`, or a `text=` prefix fails to load ([`element_selector.py`](../../../bajutsu/common/scenario/models/element_selector.py)).
 - It resolves against the page, and visible elements alone count.
 - `within` and the `visual` `element` field refuse it.
+
+## Web iframes
+
+On the web backend, the tree holds the elements of every iframe, placed on the page. A hidden or zero-size iframe holds nothing to read.
+
+The driver cannot place a visible iframe under a zoom, or under any transform but a translation. Its elements then stay out of the tree. A check that passes on absence fails and says why:
+
+- `exists` with `negate: true`
+- `count` with `equals` or `atMost`
+- `wait` with `until: gone`, which keeps polling until the timeout
+
+A check that finds its element elsewhere on the page still passes. A `css` selector never looks into an iframe, so this rule skips it.
 
 ## Point selectors
 

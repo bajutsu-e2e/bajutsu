@@ -233,7 +233,10 @@ def definition_hash(s: Scenario) -> str:
     The run's own per-scenario hash also folds in fixture digests, which a snapshot has dropped
     (BE-0535), so both sides of the comparison hash the reloaded YAML alone.
     """
-    reloaded = load_scenario_file(dump_scenario_file([redact_totp_secrets(s)])).scenarios
+    # An earlier run's snapshot may hold a scenario today's loader would refuse to run.
+    reloaded = load_scenario_file(
+        dump_scenario_file([redact_totp_secrets(s)]), check_nonempty=False
+    ).scenarios
     return str(run_provenance(dump_scenario_file(reloaded), git_revision=None)["scenarioHash"])
 
 
@@ -246,7 +249,7 @@ def snapshot_hashes(snapshot: str | None) -> dict[str, str] | None:
     if snapshot is None:
         return None
     try:
-        scenarios = load_scenario_file(snapshot).scenarios
+        scenarios = load_scenario_file(snapshot, check_nonempty=False).scenarios
         return {s.name: definition_hash(s) for s in scenarios}
     except (ValueError, TypeError, yaml.YAMLError):
         return None

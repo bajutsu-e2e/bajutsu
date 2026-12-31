@@ -7,6 +7,7 @@ name guard, so a crafted name can't escape either.
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from _shared import FakeObjectStore
@@ -78,3 +79,43 @@ def test_approve_writes_to_the_baseline_store(tmp_path: Path) -> None:
         state, {"runId": "r1", "sid": "00-home", "baseline": "../escape.png"}
     )
     assert code == 400 and "invalid baseline name" in bad["error"]
+
+
+def test_approve_is_recorded_in_the_audit_log(tmp_path: Path) -> None:
+    # A baseline decides what later runs pass against, so the log names the images it swapped.
+    from sqlalchemy import create_engine, select
+    from sqlalchemy.orm import Session
+
+    from bajutsu import serve as srv
+    from bajutsu.serve import operations as ops
+    from bajutsu.serve.server.db import SqlRepository
+    from bajutsu.serve.server.models import AuditLog, Base
+
+    shot = tmp_path / "runs" / "r1" / "00-home" / "visual-actual.png"
+    shot.parent.mkdir(parents=True)
+    engine = create_engine(f"sqlite:///{tmp_path / 'serve.db'}")
+    Base.metadata.create_all(engine)
+    repo = SqlRepository(engine)
+    repo.ensure_org("default", slug="default", name="Default")
+    repo.upsert_user("alice", org_id="default", github_login="alice", email="a@x")
+    state = srv.ServeState(runs_dir=tmp_path / "runs", cwd=tmp_path, repository=repo)
+    state.baselines = ObjectBaselineStore(FakeObjectStore())
+    body = {"runId": "r1", "sid": "00-home", "baseline": "home.png"}
+    for image in (b"old", b"new"):
+        shot.write_bytes(image)
+        _, code = ops.approve_baseline(state, body, actor="alice")
+        assert code == 200
+    # A rejected approval swapped nothing, so it must not appear in the log.
+    _, code = ops.approve_baseline(state, {**body, "baseline": "../escape.png"}, actor="alice")
+    assert code == 400
+
+    with Session(engine) as session:
+        rows = list(session.scalars(select(AuditLog).order_by(AuditLog.id)))
+    old, new = hashlib.sha256(b"old").hexdigest(), hashlib.sha256(b"new").hexdigest()
+    assert [(r.action, r.actor_id, r.target) for r in rows] == [
+        ("baseline.approve", "alice", "home.png")
+    ] * 2
+    detail = {"runId": "r1", "sid": "00-home"}
+    logged = [dict(r.detail or {}) for r in rows]
+    assert {**detail, "oldSha256": None, "newSha256": old} in logged
+    assert {**detail, "oldSha256": old, "newSha256": new} in logged

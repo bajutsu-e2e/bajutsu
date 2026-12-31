@@ -347,7 +347,7 @@ class _Posts:
         self.batches: list[list[str]] = []
         self._codes = list(codes)
 
-    def __call__(self, lines: list[str]) -> int | None:
+    def __call__(self, lines: list[str], *, timeout: float) -> int | None:
         self.batches.append(list(lines))
         return self._codes.pop(0) if self._codes else 200
 
@@ -387,21 +387,94 @@ def test_a_409_marks_the_lease_lost_and_stops_posting() -> None:
     assert len(posts.batches) == 1
 
 
-def test_a_failed_post_drops_its_lines_and_the_next_flush_carries_on() -> None:
-    posts = _Posts(None)
+@pytest.mark.parametrize("code", [500, 503])
+def test_a_failed_post_keeps_its_lines_for_the_next_flush(code: int | None) -> None:
+    posts = _Posts(code)
     streamer = worker_mod._LogStreamer(posts)
-    streamer.add("lost\n")
+    streamer.add("first\n")
     streamer.flush()
-    streamer.add("kept\n")
+    streamer.add("second\n")
     streamer.flush()
-    assert posts.batches == [["lost\n"], ["kept\n"]]
+    assert posts.batches == [["first\n"], ["first\n", "second\n"]]
     assert streamer.lost is False
+
+
+@pytest.mark.parametrize("code", [None, 504, 524])
+def test_an_unanswered_batch_is_not_resent_and_the_backlog_waits(code: int | None) -> None:
+    posts = _Posts(code)
+    streamer = worker_mod._LogStreamer(posts)
+    for i in range(WORKER_LOG_MAX_LINES + 1):
+        streamer.add(f"{i}\n")
+    streamer.flush()
+    assert len(posts.batches) == 1  # the rest is not spent on a control plane that did not answer
+    streamer.flush()
+    assert posts.batches[1:] == [
+        [f"[{WORKER_LOG_MAX_LINES} lines omitted from the live log]"],
+        [f"{WORKER_LOG_MAX_LINES}\n"],
+    ]
+
+
+def test_a_refused_batch_is_not_resent_and_the_log_says_how_many_lines_it_lost() -> None:
+    posts = _Posts(413)
+    streamer = worker_mod._LogStreamer(posts)
+    streamer.add("a\n")
+    streamer.add("b\n")
+    streamer.flush()
+    streamer.add("c\n")
+    streamer.flush()
+    assert posts.batches[1:] == [["[2 lines omitted from the live log]"], ["c\n"]]
+
+
+def test_the_final_flush_retries_until_the_server_answers() -> None:
+    now = [0.0]
+    posts = _Posts(503, 502)
+    streamer = worker_mod._LogStreamer(
+        posts, clock=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s)
+    )
+    streamer.add("tail\n")
+    streamer.stop(flush=True, budget=5.0)
+    assert posts.batches == [["tail\n"]] * 3
+
+
+def test_a_final_flush_that_gives_up_reports_the_lines_it_left_out() -> None:
+    now = [0.0]
+    sent: list[list[str]] = []
+
+    def post(lines: list[str], *, timeout: float) -> int:
+        sent.append(list(lines))
+        # The server refuses the lines for as long as the budget lasts, then takes the notice.
+        return 200 if now[0] >= 5.0 else 503
+
+    streamer = worker_mod._LogStreamer(
+        post, clock=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s)
+    )
+    streamer.add("a\n")
+    streamer.add("b\n")
+    streamer.stop(flush=True, budget=5.0)
+    assert sent[-1] == ["[2 lines omitted from the live log]"]
+
+
+def test_the_final_flush_bounds_each_post_by_what_is_left_of_its_budget() -> None:
+    now = [0.0]
+    timeouts: list[float] = []
+
+    def post(lines: list[str], *, timeout: float) -> int:
+        timeouts.append(timeout)
+        now[0] += 3.0
+        return 200
+
+    streamer = worker_mod._LogStreamer(post, clock=lambda: now[0])
+    for i in range(WORKER_LOG_MAX_LINES * 3):
+        streamer.add(f"{i}\n")
+    streamer.stop(flush=True, budget=5.0)
+    # Two batches, then the omitted-lines notice after the budget is spent.
+    assert timeouts == [5.0, 2.0, worker_mod._LOG_MIN_POST_TIMEOUT]
 
 
 def test_the_background_flusher_posts_on_its_interval() -> None:
     posted = threading.Event()
 
-    def post(lines: list[str]) -> int:
+    def post(lines: list[str], *, timeout: float) -> int:
         posted.set()
         return 200
 
@@ -722,14 +795,14 @@ def test_the_pending_queue_keeps_the_newest_lines() -> None:
         streamer.add(f"{i}\n")
     assert streamer.dropped == 2
     streamer.flush()
-    assert posts.batches == [["2\n", "3\n", "4\n"]]
+    assert posts.batches == [["[2 lines omitted from the live log]"], ["2\n", "3\n", "4\n"]]
 
 
 def test_the_final_flush_stops_at_its_deadline() -> None:
     now = [0.0]
     sent: list[int] = []
 
-    def post(lines: list[str]) -> int:
+    def post(lines: list[str], *, timeout: float) -> int:
         sent.append(len(lines))
         now[0] += 3.0  # each batch takes three seconds on this clock
         return 200
@@ -738,7 +811,8 @@ def test_the_final_flush_stops_at_its_deadline() -> None:
     for i in range(WORKER_LOG_MAX_LINES * 3):
         streamer.add(f"{i}\n")
     streamer.stop(flush=True, budget=5.0)
-    assert sent == [WORKER_LOG_MAX_LINES, WORKER_LOG_MAX_LINES]  # the third batch is past 5 s
+    # The third batch is past 5 s, so one line reporting the omission goes in its place.
+    assert sent == [WORKER_LOG_MAX_LINES, WORKER_LOG_MAX_LINES, 1]
 
 
 def test_post_log_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -803,7 +877,7 @@ def test_a_background_flush_yields_its_backlog_to_stop() -> None:
     streamer: worker_mod._LogStreamer
     posts: list[list[str]] = []
 
-    def post(lines: list[str]) -> int:
+    def post(lines: list[str], *, timeout: float) -> int:
         posts.append(list(lines))
         streamer._stop.set()  # `stop` arrives while the first batch is in flight
         return 200

@@ -51,7 +51,7 @@ _CONFIG = (
 )
 
 _SCENARIOS = {
-    "pass.yaml": "- name: ok\n  steps: []\n",
+    "pass.yaml": "- name: ok\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
     # The fake screen is empty, so the tap fails at once: a deterministic FAIL.
     "fail.yaml": "- name: miss\n  steps:\n    - tap: { id: home.title }\n",
     # Long enough to signal mid-run; `sleep` answers a cancel at once (BE-0370).

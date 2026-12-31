@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-import pytest
 from _orch import FakeClock
 from conftest import el
 
@@ -709,7 +708,7 @@ def test_a_position_rule_step_re_runs_once_when_its_recovery_read_answers() -> N
 
 def test_a_tap_whose_outcome_is_unknown_takes_no_recovery_read() -> None:
     # A channel error after delivery means the tap may have landed: re-running it could actuate
-    # twice (BE-0207), so no recovery follows — the error ends the run loudly instead.
+    # twice (BE-0207), so no recovery follows — the error fails the scenario instead.
     from bajutsu.common.drivers.xcuitest import XcuitestChannelError
 
     guard = _guard(_NOTIFICATIONS)
@@ -726,8 +725,8 @@ def test_a_tap_whose_outcome_is_unknown_takes_no_recovery_read() -> None:
 
     driver = _Lost(screen=[el("go", "Go", traits=[base.Trait.BUTTON])])
     push_interruption_policy(driver, guard, scenario_start=True)
-    with pytest.raises(XcuitestChannelError):
-        _run(driver, _TAP_GO, guard)
+    result = _run(driver, _TAP_GO, guard)
+    assert "XcuitestChannelError: response lost" in (result.failure or "")
     assert _calls(driver, "tap") == [{"id": "go"}]
     assert _calls(driver, "query_resolving").count(("true", True)) == 1  # the entry read alone
 

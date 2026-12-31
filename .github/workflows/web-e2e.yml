@@ -285,18 +285,24 @@ jobs:
       - name: read_attributes (Playwright)
         run: uv run --no-sync pytest tests/test_playwright_read_attribute_web.py -m web -n0
 
+      # What an input op does to the page is only observable in a real DOM; same `-m web -n0`
+      # reasoning as above.
+      - name: Web input fidelity (Playwright)
+        run: uv run --no-sync pytest tests/test_web_input_fidelity_web.py -m web -n0
+
       # Which elements a custom `driver.idAttributes` list collects, and which of them keeps a
       # label (BE-0543), is only observable in a real DOM; same `-m web -n0` reasoning as above.
       - name: QUERY_JS id attributes (Playwright)
         run: uv run --no-sync pytest tests/test_dom_id_attributes_web.py -m web -n0
 
-      # Selector ambiguity (two visible matches fail at once) and the serve UI's key pages are only
-      # observable in a real browser; same `-m web -n0` reasoning as the steps above.
-      - name: Selectors, report webcam and API-key pages (Playwright)
+      # Selector ambiguity (two visible matches fail at once), the serve UI's key pages, and a start
+      # that fails part way releasing its browser are only observable in a real browser; same
+      # `-m web -n0` reasoning as the steps above.
+      - name: Selectors, serve pages and web start cleanup (Playwright)
         run: |
           uv run --no-sync pytest tests/test_css_selector_web.py tests/test_tag_selector_web.py \
             tests/report/test_report_webcam.py tests/serve/test_account_keys_web.py \
-            tests/serve/test_orgs_api_keys_web.py -m web -n0
+            tests/serve/test_orgs_api_keys_web.py tests/test_web_start_cleanup.py -m web -n0
 
       # The full-page capture (BE-0536): the relayout / lazy-load / placement fixture that decides
       # which browser kinds keep `fullPageScreenshot`, and the page reads the verdict is built from.
@@ -310,11 +316,21 @@ jobs:
       - name: removed iframe (Playwright)
         run: uv run --no-sync pytest tests/test_removed_iframe_web.py -m web -n0
 
+      # What the serve page does when a run fails to start lives in its own script; same
+      # `-m web -n0` reasoning as above.
+      - name: Serve start actions (Playwright)
+        run: uv run --no-sync pytest tests/serve/test_start_actions_web.py -m web -n0
+
       # Scoped request headers (BE-0565, BE-0568): the CDP `Fetch` handler on Chromium and the
       # WebDriver BiDi handler on Firefox only mean something against a browser that really pauses
       # requests; same `-m web -n0` reasoning as above.
       - name: scoped request headers (Playwright)
         run: uv run --no-sync pytest tests/test_web_headers_web.py -m web -n0
+
+      # Whether the Replay screen drops an earlier run's report when a new run starts lives in the
+      # page's own script; same `-m web -n0` reasoning as above.
+      - name: Replay report reset (Playwright)
+        run: uv run --no-sync pytest tests/serve/test_replay_report_reset_web.py -m web -n0
 
   # Web network smoke (BE-0282): the one job that drives the real network path — page.route
   # interception, requestfinished capture, the `mocked` provenance flag, and redaction of

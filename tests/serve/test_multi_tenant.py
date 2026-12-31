@@ -203,7 +203,11 @@ def test_save_scenario_records_an_audit_entry(
     state = srv.ServeState(runs_dir=tmp_path / "runs", config=cfg, cwd=tmp_path, repository=repo)
     payload, status = ops.save_scenario(
         state,
-        {"target": "demo", "path": "new.yaml", "yaml": "- name: s\n  steps: []\n"},
+        {
+            "target": "demo",
+            "path": "new.yaml",
+            "yaml": "- name: s\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        },
         actor="alice",
     )
     assert status == 200

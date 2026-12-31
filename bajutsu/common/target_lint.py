@@ -353,7 +353,7 @@ def _step_lines(
                     update={"steps": [step], "setup": [], "cleanup": [], "interrupts": []},
                     deep=True,
                 )
-                expand_components([probe], resolver)
+                expand_components([probe], resolver, check_nonempty=False)
                 lines += [line] * len(probe.steps)
         except (OSError, ValueError):
             continue

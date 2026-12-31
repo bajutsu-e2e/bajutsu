@@ -598,14 +598,14 @@ def test_a_step_naming_an_unbuilt_target_fails_loudly_rather_than_silently_misro
     )
     # Only "app" gets a live runtime, standing in for a caller that forgot to build one for "web"
     # even though the scenario declares it.
-    with pytest.raises(RuntimeError, match="no live runtime"):
-        run_scenario(
-            app,
-            scenario,
-            FakeClock(),
-            target_runtimes={"app": TargetRuntime(driver=app, sink=NullSink())},
-            primary_target="app",
-        )
+    result = run_scenario(
+        app,
+        scenario,
+        FakeClock(),
+        target_runtimes={"app": TargetRuntime(driver=app, sink=NullSink())},
+        primary_target="app",
+    )
+    assert "no live runtime" in (result.failure or "")
     assert _taps(web) == []  # never reached — the failure is loud, not a silent misroute
 
 

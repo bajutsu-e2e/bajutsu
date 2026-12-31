@@ -89,7 +89,9 @@ sequenceDiagram
 1. **Submit.** A dispatch route builds the job. [`DbQueueExecutor`](../../bajutsu/serve/server/db_executor.py) inserts a `queued` row with the tokens the job requires.
 2. **Lease.** A worker polls `/api/worker/lease` with the tokens it advertises. The server registers it, then leases the oldest job it can serve ([`worker_lease`](../../bajutsu/serve/operations/worker.py)). The reply carries the spec, download URLs, and the org's stored secrets ([`_lease_body`](../../bajutsu/serve/operations/worker.py)).
 3. **Run.** The worker stages a workspace. [`execute_job_spec`](../../bajutsu/serve/server/worker_job.py) then runs the job in its own process group ([`_run_slot`](../../bajutsu/serve/cli/worker.py)).
+   The job ends when that process exits, even if a process it left holds the output open ([`jobs.py`](../../bajutsu/serve/jobs.py)).
 4. **Heartbeat and log.** The worker renews the lease and streams log lines. The server publishes them to the job's event stream ([`worker_heartbeat`](../../bajutsu/serve/operations/worker.py), [`worker_log`](../../bajutsu/serve/operations/worker.py)).
+   The worker retries a log post that gets a 5xx. It does not resend one with no answer or a gateway timeout. The server can have published it. The stream states the number of lines the worker gave up on ([`worker.py`](../../bajutsu/serve/cli/worker.py)).
 5. **Artifact upload.** The worker uploads the run tree with presigned URLs while it holds the lease.
    See [`_upload_outputs`](../../bajutsu/serve/server/worker_job.py).
 6. **Result.** The worker posts the result with a 20-second timeout per try.
@@ -120,17 +122,17 @@ The worker checks the job's tokens against its own routes again at claim time. I
 
 - A lease binds a job to one worker. That worker alone may send a Heartbeat, a log, or a result for it ([`_lease_owner`](../../bajutsu/serve/operations/worker.py)).
 - Each Heartbeat renews the lease and the worker's liveness ([`worker_heartbeat`](../../bajutsu/serve/operations/worker.py)). The worker sends one per `--heartbeat-interval` ([`worker.py`](../../bajutsu/serve/cli/worker.py)).
-- On a 409 reply the server has reclaimed the lease. The worker abandons the run and posts nothing ([`_finish_job`](../../bajutsu/serve/cli/worker.py)).
-- A Heartbeat reply can carry `cancel: true`. The worker then stops the run and posts a cancelled result ([cancel semantics](../guides/web-ui.md#cancel-semantics)).
+- On a 409 reply the server has reclaimed the lease. The worker cancels the run and posts nothing ([`_finish_job`](../../bajutsu/serve/cli/worker.py)).
+- A Heartbeat or log reply can carry `cancel: true`. The worker then stops the run and posts a cancelled result ([cancel semantics](../guides/web-ui.md#cancel-semantics)).
 - The timeout, attempt cap, and decline window are in [leases](../guides/self-hosting/workers.md#leases).
 
 ## When a worker stops
 
-A stopped worker sends no more Heartbeats. The server needs no reaper. Each lease poll first calls [`reclaim_expired_leases`](../../bajutsu/serve/server/db/repository.py) ([`lease_jobs`](../../bajutsu/serve/server/db/sql_repository.py)).
+A stopped worker sends no more Heartbeats. The server calls [`sweep_expired_leases`](../../bajutsu/serve/server/db/repository.py) every half lease timeout ([`lease_reaper.py`](../../bajutsu/serve/lease_reaper.py)). Each lease poll calls it too ([`lease_jobs`](../../bajutsu/serve/server/db/sql_repository.py)).
 
 1. A lease with no Heartbeat for the timeout returns to `queued`, and another worker can take it.
 2. A job past the attempt cap becomes `failed`, so a job that keeps stopping its worker cannot loop.
-3. A job that a cancel already reached becomes `cancelled` and does not run again.
+3. A job that a cancel already reached becomes `cancelled` and does not run again. A cancel of a lapsed lease ends the job at once.
 4. The old worker's late result gets a 409 and cannot overwrite the new run ([`worker_result`](../../bajutsu/serve/operations/worker.py)).
 5. The server drops a silent worker from the routing pool. A queued job that no live worker can serve then shows the no-worker notice.
 
@@ -150,6 +152,7 @@ A transient bundle fetch error leaves the lease to lapse, so the retry runs the 
 - [`bajutsu/serve/server/one_shot.py`](../../bajutsu/serve/server/one_shot.py)
 - [`bajutsu/serve/capabilities.py`](../../bajutsu/serve/capabilities.py)
 - [`bajutsu/serve/jobs.py`](../../bajutsu/serve/jobs.py)
+- [`bajutsu/serve/lease_reaper.py`](../../bajutsu/serve/lease_reaper.py)
 - [`bajutsu/run/internal.py`](../../bajutsu/run/internal.py)
 - [`scripts/serve.sh`](../../scripts/serve.sh)
 - [Serve](serve.md)

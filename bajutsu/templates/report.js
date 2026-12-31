@@ -25,8 +25,10 @@
   ROOT.addEventListener('click', (e) => {
     let b = e.target.closest('.nxjump'); if(!b) return;
     let scn = b.closest('.scn'); if(!scn) return;
-    let tab = scn.querySelector('.tab[data-tab=net]'); if(tab) tab.click();
-    let nx = scn.querySelector(`.nx[data-nx="${b.getAttribute('data-nx')}"]`); if(!nx) return;
+    // One Network panel per target, each numbering its exchanges from zero.
+    const panel = b.getAttribute('data-nxpanel');
+    let tab = scn.querySelector(`.tab[data-tab="${panel}"]`); if(tab) tab.click();
+    let nx = scn.querySelector(`.panel[data-panel="${panel}"] .nx[data-nx="${b.getAttribute('data-nx')}"]`); if(!nx) return;
     nx.open = true; nx.scrollIntoView({block: 'nearest'});
   });
   // A network request/response row expands its full settings table in the row below.
@@ -998,12 +1000,31 @@
     // the iOS recording's playhead, only (via `syncSiblings` above) follows it there. `rowsFor`
     // (above) is what ties a row to the one player it belongs to, including the primary's own,
     // whose player carries no target name of its own to match against.
-    scn.querySelectorAll('.player').forEach((p) => {
+    scn.querySelectorAll('.player').forEach((p, playerIndex) => {
       let v = p.querySelector('video'); if(!v || isCam(p)) return;
       let target = p.getAttribute('data-target') || '';
       let rows = rowsFor(scn, target);
       if(!rows.length) return;
-      let lastCur = null;
+      let lastCur = null, head = null;
+      // One class per player: two recordings may sit inside the same folded group.
+      const headClass = `playing-p${playerIndex}`;
+      function markFoldedHead(){
+        const next = lastCur && lastCur.hidden
+          ? lastCur.closest('tbody').querySelector(`tr.grouphead[data-group-id="${lastCur.getAttribute('data-group-id')}"]`)
+          : null;
+        if(head) head.classList.remove(headClass);
+        head = next;
+        if(head) head.classList.add(headClass);
+      }
+      // Folding or unfolding while paused moves no playhead; the fold handlers above have already
+      // run by the time this one does.
+      ROOT.addEventListener('click', (e) => {
+        if(!e.target.closest('.grouptoggle, [data-act]')) return;
+        const wasFolded = head;
+        markFoldedHead();
+        // Only a fold that reveals the playing row scrolls; other toggles leave the box alone.
+        if(wasFolded && !head) scrollIntoBox(box, lastCur);
+      });
       rows.forEach((r) => {
         r.addEventListener('click', (e) => {
           // links / tree button / screenshot / the step's own jump buttons handled elsewhere
@@ -1032,7 +1053,10 @@
         let cur = pickPlayingRow(rows, t);
         if(cur === lastCur) return;
         rows.forEach((r) => { r.classList.toggle('playing', r===cur); });
-        lastCur = cur; if(cur) scrollIntoBox(box, cur);
+        lastCur = cur;
+        markFoldedHead();
+        // A hidden row measures as all zeros, which would read as above the box and scroll away.
+        if(cur && !cur.hidden) scrollIntoBox(box, cur);
       });
     });
   });

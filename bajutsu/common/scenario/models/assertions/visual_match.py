@@ -46,7 +46,9 @@ class VisualMatch(_Model):
     )
     threshold: float = Field(
         default=0.0,
-        description="Allowed percentage of changed pixels; 0.0 requires an exact match.",
+        ge=0,
+        lt=100,
+        description="Allowed percentage of changed pixels, below 100; 0.0 requires an exact match.",
     )
     color_tolerance: float = Field(
         default=0.1,

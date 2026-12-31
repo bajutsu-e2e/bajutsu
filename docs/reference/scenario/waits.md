@@ -28,7 +28,7 @@ The messages come from [`waits/_functions.py`](../../../bajutsu/common/orchestra
 | Form | Holds when | On timeout |
 |---|---|---|
 | `for: <selector>` | One or more elements match the selector. With `index`, the element at that position exists, so `index: 3` needs at least four matches. | Step fails: `wait timeout: for <selector> (Ns)`, followed by `— index I is out of range for N candidates` when the selector has `index` and too few elements match. |
-| `until: { gone: <selector> }` | No element matches. An empty screen counts. With `index`, the element at that position is absent, so `index: 1` holds while only one element matches. | Step fails: `wait timeout: gone <selector> (Ns)`. |
+| `until: { gone: <selector> }` | No element matches. An empty screen counts. With `index`, the element at that position is absent, so `index: 1` holds while only one element matches. It never holds over [an iframe the driver cannot place](selectors.md#web-iframes), unless the selector uses `css`. | Step fails: `wait timeout: gone <selector> (Ns)`, followed by `: absence cannot be confirmed: …` when such an iframe is all that blocks it. |
 | `until: { request: <matcher> }` | The matcher has matched `count` observed exchanges (default 1). | Step fails: `wait timeout: request <label> (Ns)`. |
 | `until: screenChanged` | The element tree differs from the one read when the wait began. | Step fails: `wait timeout: screenChanged (Ns)`. |
 | `until: settled` | The screen has stopped changing, or only repeats states it has shown. | The step passes and proceeds. |
@@ -38,7 +38,11 @@ The messages come from [`waits/_functions.py`](../../../bajutsu/common/orchestra
 
 ### `until: request`
 
-The matcher is the `request` assertion matcher, and it needs the run's network collector to be on. `count` is a lower bound here. See [network](network.md) for the matcher fields and the collector ([`wait_request.py`](../../../bajutsu/common/scenario/models/assertions/wait_request.py)).
+The matcher is the `request` assertion matcher, and it needs the run's network collector to be on. `count` is a lower bound here.
+
+The count covers every exchange observed since the scenario began, including earlier ones. A request that completed before the wait satisfies it at the first poll. To wait for a repeat of a request, raise `count`.
+
+See [network](network.md) for the matcher fields and the collector ([`wait_request.py`](../../../bajutsu/common/scenario/models/assertions/wait_request.py)).
 
 ### `until: settled`
 

@@ -6,7 +6,7 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from bajutsu.common.scenario.models._base import _Model
+from bajutsu.common.scenario.models._base import Count, _Model
 
 
 class CountOp(_Model):
@@ -16,11 +16,11 @@ class CountOp(_Model):
     `event`'s multiplicity) rather than over screen elements.
     """
 
-    equals: int | None = Field(default=None, description="The count must equal this.")
-    at_least: int | None = Field(
+    equals: Count | None = Field(default=None, description="The count must equal this.")
+    at_least: Count | None = Field(
         default=None, alias="atLeast", description="The count must be at least this."
     )
-    at_most: int | None = Field(
+    at_most: Count | None = Field(
         default=None, alias="atMost", description="The count must be at most this."
     )
 

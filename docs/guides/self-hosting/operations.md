@@ -49,6 +49,7 @@ Alert on the `event` field, not on message text. The names come from [`EVENTS`](
 | `quota.rejected` | A job turned away because its org's held queue is full. |
 | `worker.job.started`, `worker.job.finished` | A leased job began or ended on a worker. |
 | `artifact.upload.failed` | A worker upload ended in an error. |
+| `lease.sweep_failed` | A sweep of lapsed leases raised. The next sweep runs as usual. |
 | `group_event.retry`, `group_event.abandoned`, `group_event.pass_failed`, `group_event.contended` | Run-set notices. |
 
 The `check` values of `server.startup_warning` ([`serve`](../../../bajutsu/serve/__init__.py)) include:
@@ -56,7 +57,7 @@ The `check` values of `server.startup_warning` ([`serve`](../../../bajutsu/serve
 - `oauth_half_configured`, `admin_teams_empty`, `admin_teams_malformed`.
 - `admin_team_retired_name`, `oauth_without_token`, `oidc_without_token`, `oidc_without_joserfc`.
 
-Actions by a signed-in user are also written to the `audit_log` table ([`model`](../../../bajutsu/serve/server/models/audit_log.py)), with the user and org. A shared-token request has no identity and writes no audit entry.
+Actions by a signed-in user are also written to the `audit_log` table ([`model`](../../../bajutsu/serve/server/models/audit_log.py)), with the user and org. A shared-token request has no identity and writes no audit entry. A baseline approval records the run id, the scenario id, and the baseline name. It also records the SHA-256 of the new image and of the replaced one. A first approval has no old hash.
 
 ## Sign-in transport
 
@@ -97,6 +98,7 @@ A job over a cap waits as `queued` and logs `quota.held`. The job carries a noti
 - Within an org, jobs start in arrival order. A user at their own cap does not block a colleague. A later job of someone under their cap starts first.
 - `BAJUTSU_MAX_PENDING_PER_ORG` bounds the jobs one org may hold. The default is 100, and `0` lifts the bound. A job still held beyond the bound answers 429 and logs `quota.rejected`. A job that can start at once is never refused.
 - Held jobs live in the server's memory, and a restart drops them.
+- A queued job that no live worker can serve holds no slot against a job some worker can serve. It still counts against another job no worker can serve. A worker lease checks the caps again, so a worker that joins later starts no job beyond a cap.
 
 A hosted server keeps a held job in the jobs table. It applies the caps when a worker leases one ([`sql_repository.py`](../../../bajutsu/serve/server/db/sql_repository.py)). A cap then covers every replica, and any replica shows and cancels a held job. Two rules differ from the list above:
 

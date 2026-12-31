@@ -55,7 +55,7 @@ def test_a_scenario_that_skips_the_targets_setup_skips_its_component_too(tmp_pat
 
 def test_a_component_without_the_scenarios_location_is_refused(tmp_path: Path) -> None:
     cfg = _project(tmp_path, _STEPS)
-    text = "- name: s\n  hooks: { use: [{ hook: ./hooks/user.hook.yaml }] }\n  steps: []\n"
+    text = "- name: s\n  hooks: { use: [{ hook: ./hooks/user.hook.yaml }] }\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     with pytest.raises(CodegenError, match="without the scenario file's location"):
         _emit(cfg, text)
 
@@ -68,7 +68,7 @@ def test_a_components_command_is_refused(tmp_path: Path) -> None:
 
 def test_a_component_file_that_does_not_load_is_a_codegen_error(tmp_path: Path) -> None:
     cfg = _project(tmp_path, _STEPS)
-    text = "- name: s\n  hooks: { use: [{ hook: ./hooks/missing.hook.yaml }] }\n  steps: []\n"
+    text = "- name: s\n  hooks: { use: [{ hook: ./hooks/missing.hook.yaml }] }\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
     with pytest.raises(CodegenError):
         _emit(cfg, text, config_dir=tmp_path, base=tmp_path)
 

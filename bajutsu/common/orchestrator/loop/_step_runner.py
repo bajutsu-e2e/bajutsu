@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from functools import partial
 from typing import Any, Literal
@@ -35,7 +35,15 @@ from bajutsu.common.orchestrator.evidence_rules import (
     _run_extract,
 )
 from bajutsu.common.orchestrator.step_exchanges import current_recorder
-from bajutsu.common.orchestrator.substitution import _interp_step, _resolve_system_alert
+from bajutsu.common.orchestrator.substitution import (
+    SubstitutedValueError,
+    UnresolvedToken,
+    _interp_step,
+    _require_bound_step,
+    _resolve_system_alert,
+    _unbound_problem,
+    validate_substituted,
+)
 from bajutsu.common.orchestrator.types import (
     AlertEvent,
     AlertTitleCheck,
@@ -52,6 +60,7 @@ from bajutsu.common.orchestrator.types import (
     drain_interruptions,
     prompt_title_check,
     push_interruption_policy,
+    step_dir_name,
     undeclared_interruption_note,
 )
 from bajutsu.common.orchestrator.waits import (
@@ -93,6 +102,16 @@ from ._shared import _logger
 from .before_capture import BeforeCapture
 from .step_loop_state import StepLoopState
 from .target_roster import MemberStatus
+
+
+def _require_bound_block(authored: object, bindings: Mapping[str, str], kind: str) -> None:
+    """Fail a `web:` / `app:` block whose own selector or bundle id holds an unbound token.
+
+    Raises:
+        base.SelectorError: A runtime token has no value.
+    """
+    if problem := _unbound_problem(authored, bindings):
+        raise base.SelectorError(f"{kind}: {problem}")
 
 
 def _probe_app_crash(active_driver: base.Driver) -> str | None:
@@ -370,8 +389,11 @@ class _StepRunner:
                 self.state.prev_after_screenshot = None
                 self.state.last_target = self.target
 
-    def exec_steps(self, steps: list[Step], active_driver: base.Driver) -> str | None:
-        for step in steps:
+    def exec_steps(
+        self, steps: list[Step], active_driver: base.Driver, *, declared: bool = False
+    ) -> str | None:
+        """Run *steps* in order; *declared* marks them as the scenario's own step list."""
+        for position, step in enumerate(steps):
             # The step boundary is the cheapest safe point to stop a cancelled run (BE-0370): this
             # step has not acted yet, so nothing is left half-actuated and no artifact is half-written.
             if self.cfg.cancelled():
@@ -379,11 +401,17 @@ class _StepRunner:
             try:
                 runner, step_driver = self._route(step, active_driver)
             except _TargetUnavailable as exc:
-                return self._fail_unrouted(step, str(exc))
+                reason = self._fail_unrouted(step, str(exc))
+                if declared:
+                    self.state.outcomes[-1].declared_index = position
+                return reason
             # Another instance of this same class, not another type's internals — SLF001's own
             # rationale (reaching into a foreign object) does not apply to a sibling runner.
             pause = runner._pause_before(step, step_driver)  # noqa: SLF001
             failure = runner._run_one(step, step_driver)  # noqa: SLF001
+            if declared:
+                # The last outcome is this step's own: a container records after its body.
+                self.state.outcomes[-1].declared_index = position
             if failure is not None:
                 runner._pause_after_failure(pause, failure)  # noqa: SLF001
                 return failure
@@ -669,7 +697,13 @@ class _StepRunner:
         return True, drained.alerts, drained.undeclared
 
     def _before_capture(
-        self, step_id: str, kind: str, resolving: ResolvingReads | None, outcome: StepOutcome
+        self,
+        step_id: str,
+        kind: str,
+        resolving: ResolvingReads | None,
+        outcome: StepOutcome,
+        *,
+        unrunnable: bool,
     ) -> BeforeCapture:
         """This step's `before.png` holder, already taken unless a read has to decide (BE-0588)."""
         shot = BeforeCapture(
@@ -684,6 +718,8 @@ class _StepRunner:
         # that could predate it would hide the very thing they act on.
         if shot.previous_shot is None:
             shot.take()
+        elif unrunnable:
+            shot.take(declined=before_capture.DECLINED_UNRUNNABLE)
         elif self.state.running_recovery or kind == "handle_system_alert":
             shot.take(declined=before_capture.DECLINED_EXCLUDED_STEP)
         elif not self.cfg.reuse_before_screenshot:
@@ -921,10 +957,10 @@ class _StepRunner:
             if source is None:
                 ok, reason = False, "web: this run has no WebView source for its platform"
             else:
-                sel = interp.interpolate(
-                    step.web.within.model_dump(by_alias=True), self.state.bindings
-                )
-                host_sel = Selector.model_validate(sel).as_selector()
+                within = step.web.within.model_dump(by_alias=True)
+                _require_bound_block(within, self.state.bindings, "web")
+                sel = interp.interpolate(within, self.state.bindings)
+                host_sel = validate_substituted(Selector, sel).as_selector()
                 # Kept, not discarded: its frame is how a source with no native id (Android's
                 # CDP) tells which WebView the block means (BE-0482).
                 host_el = base.resolve_unique(active_driver.query(), host_sel)
@@ -949,7 +985,7 @@ class _StepRunner:
                         self.state.prev_after = None
                     ok = failure is None
                     reason = failure or ""
-        except base.SelectorError as e:
+        except (base.SelectorError, SubstitutedValueError) as e:
             ok, reason = False, str(e)
         except WebViewTransportError as e:
             # Caught here, because no layer below does: the inner handlers catch selector and
@@ -976,6 +1012,7 @@ class _StepRunner:
     ) -> str | None:
         assert step.app is not None
         try:
+            _require_bound_block(step.app.bundle_id, self.state.bindings, "app")
             bundle_id = interp.interpolate(step.app.bundle_id, self.state.bindings)
             active_driver.enter_app(bundle_id)
             # The inner steps read a different app's tree, so it must not seed a native step's
@@ -1090,7 +1127,7 @@ class _StepRunner:
         roster = self.state.roster
         multi = len(self.by_target) >= 2 or (roster is not None and bool(roster.status))
         target_dir = f"{self.target}/" if multi else ""
-        step_id = f"{self.cfg.sid}/{target_dir}{prefix}{step.name or f'step{idx}'}"
+        step_id = f"{self.cfg.sid}/{target_dir}{prefix}{step_dir_name(step.name, idx)}"
         # The report's baseline: the screen this step is about to act on, captured before it acts
         # (BE-0341). It requests only the screenshot, never a tree (BE-0407 Units 3-4): the
         # post-step call below always re-reads and rewrites `elements.json` unconditionally
@@ -1141,12 +1178,22 @@ class _StepRunner:
         # shot is deferred until that read, still ahead of any actuation.
         resolving = self._resolving_reads(active_driver)
         interrupts = self._interrupts()
-        before_shot = self._before_capture(step_id, kind, resolving, outcome)
+        # Decided ahead of the baseline: a refused step reads its tree now, so it shoots now too.
+        unrunnable: UnresolvedToken | SubstitutedValueError | None = None
+        substituted = step
+        try:
+            _require_bound_step(step, self.state.bindings)
+            substituted = _interp_step(step, self.state.bindings)
+        except (UnresolvedToken, SubstitutedValueError) as exc:
+            unrunnable = exc
+        before_shot = self._before_capture(
+            step_id, kind, resolving, outcome, unrunnable=unrunnable is not None
+        )
         proof = self._proof_read(step, kind, before_shot, resolving, interrupts)
         # Before anything else can act, such as an interrupt's recovery.
         if proof is None:
             before_shot.ensure()
-        # Interpolate ${...} tokens, then turn a `handleSystemAlert` naming a prompt and a
+        # With ${...} tokens interpolated above, turn a `handleSystemAlert` naming a prompt and a
         # choice into the concrete button label this run's locale renders (BE-0320). Resolving
         # here rather than per action kind means nested steps — `if` / `forEach` branches and an
         # interrupt's recovery — all arrive already resolved, since they come back through here.
@@ -1154,10 +1201,10 @@ class _StepRunner:
         # (BE-0445); for a prompt with none it fails this step loudly, like the blocks above,
         # rather than falling back to a guessed label.
         try:
-            interp_step = _resolve_system_alert(
-                _interp_step(step, self.state.bindings), self.cfg.locale
-            )
-        except UncoveredSystemAlertLocale as exc:
+            if unrunnable is not None:
+                raise unrunnable
+            interp_step = _resolve_system_alert(substituted, self.cfg.locale)
+        except (UncoveredSystemAlertLocale, UnresolvedToken, SubstitutedValueError) as exc:
             before_shot.ensure()
             outcome.ok, outcome.reason = False, str(exc)
             outcome.duration_s = self.cfg.clock.now() - start
@@ -1176,13 +1223,12 @@ class _StepRunner:
             # still write a tree itself (BE-0407 Unit 3 dropped it from the baseline above, on the
             # assumption that the post-step call always overwrites it). `elements.before`, matching
             # the baseline's own `screenshot.before`, so a viewer pairs the two rather than treating
-            # this as a mismatched `web`-block pair. This exception fires only for a
-            # `handleSystemAlert` step (only it resolves a locale-dependent label), which the
-            # screenshot gate above always shoots fresh for — so the tree here is always queried
-            # fresh too, never a carried-over `prev_after`, or a viewer could pair a just-captured
-            # screenshot with an older tree that predates an interstitial the screenshot already
-            # shows. A sink that reads nothing must still pay nothing, so this whole write is
-            # skipped under a `NullSink`.
+            # this as a mismatched `web`-block pair. The tree is queried fresh, never a carried-over
+            # `prev_after`, and `_before_capture` shoots fresh for every failure that lands here: a
+            # locale one (only a `handleSystemAlert` step resolves a label), an unbound token, and
+            # an invalid substituted value.
+            # Either way a viewer pairs a screenshot and a tree of the same screen. A sink that reads
+            # nothing must still pay nothing, so this whole write is skipped under a `NullSink`.
             # Unlike the pre-step seed above, nothing downstream re-reads for this path — the
             # post-step capture never runs — so a failed query here is the step's tree, lost for
             # good rather than merely deferred. Warn, matching the wait-timeout diagnostic's own

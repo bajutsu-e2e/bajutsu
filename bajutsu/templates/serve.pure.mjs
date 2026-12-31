@@ -134,4 +134,7 @@ function triageFixState(d){
   return {kind:warnings.length?'refused':'apply',warnings};
 }
 
-export {triageFixState, capabilityRows, sectionAxes, parseCapabilities, esc, FETCH_ERROR, isFetchError, failedJSON, GRADE_CLASS, GRADE_RANK, gradeSummary, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass};
+// The log line for why a finished job failed, or '' when its result names no reason.
+function jobErrorLine(j){return j&&j.error&&!j.cancelled?'error: '+j.error:''}
+
+export {jobErrorLine, triageFixState, capabilityRows, sectionAxes, parseCapabilities, esc, FETCH_ERROR, isFetchError, failedJSON, GRADE_CLASS, GRADE_RANK, gradeSummary, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass};
