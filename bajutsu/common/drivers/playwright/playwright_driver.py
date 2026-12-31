@@ -281,6 +281,8 @@ class PlaywrightDriver:
         # Whether `query()` also reads the tagged layer (BE-0577). Set once per scenario by the
         # runner and kept across a page rebind, so a relaunch mid-scenario keeps reading it.
         self._tagged_reads = False
+        # Whether the last read left a visible iframe out; `query()` marks the snapshot with it.
+        self._unread_iframe = False
         # The device mode (BE-0228) every context is created with; resolved against the live pw's
         # `devices` registry, cached so reset/relaunch re-apply the identical descriptor.
         self._device_mode = device_mode
@@ -704,7 +706,8 @@ class PlaywrightDriver:
     @_wedge_guard
     def query(self) -> list[base.Element]:
         self._raise_header_failures()
-        return self._snapshot(self._scoped_query(), self._tagged_reads)
+        scoped = self._scoped_query()
+        return self._snapshot(scoped, self._tagged_reads, incomplete=self._unread_iframe)
 
     def set_tagged_reads(self, on: bool) -> bool:
         previous, self._tagged_reads = self._tagged_reads, on
@@ -712,10 +715,15 @@ class PlaywrightDriver:
 
     @staticmethod
     def _snapshot(
-        scoped: list[tuple[base.Element, _FrameScope | None]], tagged: bool
+        scoped: list[tuple[base.Element, _FrameScope | None]],
+        tagged: bool,
+        incomplete: bool = False,
     ) -> list[base.Element]:
-        """The elements of `scoped`, marked as a tagged snapshot when the tagged layer was read."""
+        """The elements of `scoped`, marked when the tagged layer was read or an iframe was not."""
         elements = [el for el, _ in scoped]
+        if incomplete:
+            marked = base.IncompleteTaggedElements if tagged else base.IncompleteElements
+            return marked(elements)
         return base.TaggedElements(elements) if tagged else elements
 
     def _main_elements(self, tagged: bool) -> list[tuple[base.Element, _FrameScope | None]]:
@@ -742,10 +750,15 @@ class PlaywrightDriver:
         `on_skip` is called when an iframe went unread, or left the page during the read. The latter
         matters even though a removed frame holds nothing: the main document was read while the frame
         was still there, so an element that moved out of it as it closed would be in neither half.
+        `_unread_iframe` records whether this read left a visible iframe a transform hides from it.
         """
         present = _attached_frames(self._page)
         main = self._main_elements(tagged)
-        frames = _iframe_elements(self._page, self._id_attributes, on_skip, tagged)
+        unplaced: list[None] = []
+        frames = _iframe_elements(
+            self._page, self._id_attributes, on_skip, tagged, partial(unplaced.append, None)
+        )
+        self._unread_iframe = bool(unplaced)
         if any(frame.is_detached() for frame in present):
             on_skip()
         return [*main, *frames]

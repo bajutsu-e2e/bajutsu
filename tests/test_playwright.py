@@ -2008,7 +2008,7 @@ _HIT = {"ok": True, "cover": None, "rect": None, "viaLabel": False}
 class _FakeIframeHost:
     """An `<iframe>` element handle: its content box, and the hit verdict at a point on it."""
 
-    def __init__(self, box: list[float] | None, hit: dict[str, Any] | None = None) -> None:
+    def __init__(self, box: list[float] | str | None, hit: dict[str, Any] | None = None) -> None:
         self._box = box
         self._hit = hit if hit is not None else _HIT
         self.hit_points: list[list[float]] = []
@@ -2207,6 +2207,22 @@ def test_query_fails_when_a_frame_never_reads(monkeypatch: pytest.MonkeyPatch) -
 
     with pytest.raises(simctl.DeviceError, match="iframe detached or navigated"):
         drv.query()
+
+
+@pytest.mark.parametrize(("box", "incomplete"), [("untranslatable", True), (None, False)])
+def test_query_marks_a_snapshot_that_left_a_drawn_iframe_out(
+    box: str | None, incomplete: bool
+) -> None:
+    child = _FakeChildFrame([_rec(identifier="inner", frame=[0, 0, 10, 10])], _FakeIframeHost(box))
+    drv, _ = _framed_driver([_rec(identifier="outer", frame=[0, 0, 10, 10])], [child])
+    elements = drv.query()
+    assert [el["identifier"] for el in elements] == ["outer"]
+    assert isinstance(elements, base.IncompleteElements) is incomplete
+    # A tagged read keeps both marks; dropping the tagged one makes a `tag` selector raise.
+    scoped: list[tuple[base.Element, Any]] = [(el, None) for el in elements]
+    tagged = PlaywrightDriver._snapshot(scoped, True, incomplete=incomplete)
+    assert isinstance(tagged, base.TaggedElements)
+    assert isinstance(tagged, base.IncompleteElements) is incomplete
 
 
 def test_query_ignores_an_iframe_already_removed_from_the_page(

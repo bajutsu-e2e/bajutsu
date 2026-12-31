@@ -6,6 +6,7 @@ import contextlib
 import logging
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
 from concurrent.futures import FIRST_EXCEPTION, CancelledError, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field, replace
@@ -2458,9 +2459,10 @@ def _record_target_evidence(
     A device group's members share one collector (one device, one receiver — BE-0447), so its
     traffic is written once, under the first member that reaches it, rather than credited to every
     member; telling one member's requests from another's is left to the backends that can (BE-0447
-    units 5 and 6).
+    units 5 and 6). That artifact is marked `shared`, since its directory names only that member.
     """
     written: set[int] = set()
+    holders = Counter(id(lz.collector) for lz in leases.values() if lz.collector is not None)
     # The `http` steps' exchanges are bound to no target, so they go with the first — the primary —
     # and are written whether or not the run captures the app's traffic (BE-0524).
     pending = list(step_exchanges)
@@ -2495,6 +2497,8 @@ def _record_target_evidence(
             continue
         # The guard above leaves at least one entry, and `_write_network` skips only an empty list.
         assert art is not None
+        if collector is not None and holders[id(collector)] > 1:
+            art = replace(art, shared=True)
         result.artifacts.append(art)
 
 

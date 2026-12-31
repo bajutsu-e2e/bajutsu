@@ -578,8 +578,9 @@ class Repository(Protocol):
     def cancel_requested(self, job_id: str, worker_id: str) -> bool:
         """Whether a cancel has reached the job *worker_id* holds the lease on (BE-0449).
 
-        The heartbeat reads this after renewing the lease, so the worker learns of a cancel on its
-        next beat. False once the worker no longer holds the lease.
+        The heartbeat reads this after renewing the lease, and the log route reads it on every
+        batch, so the worker learns of a cancel within a few seconds rather than on its next beat.
+        False once the worker no longer holds the lease.
         """
 
     def open_handoff(self, job_id: str, worker_id: str) -> bool:
