@@ -337,3 +337,42 @@ def test_other_failed_requests_are_not_recorded(response: _FakeResponse | None) 
     collector = WebNetworkCollector(page)
     _fail(page, _FailedRequest("GET", "https://api.test/x", response=response))
     assert collector.snapshot() == []
+
+
+@pytest.mark.parametrize("raised", [_FakePwError("closed"), ValueError("a real driver bug")])
+def test_an_aborted_request_whose_response_is_unavailable(
+    monkeypatch: Any, raised: Exception
+) -> None:
+    # A closed target drops the event; anything else still fails loudly (prime directive 2).
+    monkeypatch.setattr("bajutsu.common.drivers.playwright._functions._PW_ERRORS", (_FakePwError,))
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+
+    class _Unavailable(_FailedRequest):
+        def response(self) -> _FakeResponse | None:
+            raise raised
+
+    request = _Unavailable("GET", "https://api.test/x")
+    if isinstance(raised, _FakePwError):
+        _fail(page, request)
+    else:
+        with pytest.raises(ValueError, match="real driver bug"):
+            _fail(page, request)
+    assert collector.snapshot() == []
+
+
+def test_a_body_that_cannot_be_read_is_recorded_as_absent() -> None:
+    class _Unreadable(_FakeResponse):
+        def text(self) -> str:
+            raise ValueError("binary body")
+
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+    page.finish(_FakeRequest("GET", "https://api.test/bin", response=_Unreadable(200)))
+    assert [ex.response_body for ex in collector.snapshot()] == [None]
+
+
+def test_the_web_collector_has_no_screen_transitions_and_nothing_to_stop() -> None:
+    collector = WebNetworkCollector(_FakePage())
+    collector.stop()
+    assert collector.transitions_snapshot_timed() == []
