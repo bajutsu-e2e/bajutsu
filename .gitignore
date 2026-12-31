@@ -86,7 +86,7 @@ DerivedData/
 worktree
 # Generated API reference output (BE-0065; `make docs`) — built, never committed.
 site/
-# Generated roadmap dashboard page (BE-XXXX; `make roadmap-dashboard`) — built from live BE
+# Generated roadmap dashboard page (BE-0094; `make roadmap-dashboard`) — built from live BE
 # metadata on every docs build, never committed (cannot drift, no CI-id-allocation coupling).
 docs/api/roadmap.md
 

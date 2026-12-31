@@ -6,7 +6,7 @@ and promote into a real Tier-2 test. Like crash repros, it is a pure, determinis
 function of the `ScreenMap`: no device, no LLM, never a verdict. The conversion is the shared
 `repro.scenario_from_actions`, so a flow reproduces exactly what the crawl walked.
 
-The output is a *proposal* for human review (DESIGN §6.5), never silently written into committed
+The output is a *proposal* for human review, never silently written into committed
 scenarios. A path that can't be faithfully replayed (it taps a normalized coordinate) or is empty
 (the entry screen itself) yields no scenario rather than a lossy one.
 """

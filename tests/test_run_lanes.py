@@ -727,7 +727,7 @@ def test_resolve_rules_raises_on_an_uncovered_locale() -> None:
     # need not use. BE-0406 removed `labels`, so it must not be offered as one of them either.
     message = str(exc.value)
     assert "interrupts systemAlert" in message
-    assert "system_alerts.py" in message
+    assert "system_alerts/_functions.py" in message
     assert "`labels`" not in message
     assert "sel.label" not in message
     # The covered languages, like the step's own message reports.

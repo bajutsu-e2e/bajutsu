@@ -25,7 +25,7 @@ _CHARSETS = {
 
 
 def _random_value(spec: RandomValue) -> str:
-    """The text one `random` generator kind produces (exactly one is set — §6.2)."""
+    """The text one `random` generator kind produces (exactly one is set — see docs/reference/scenario/steps-data.md)."""
     if spec.string is not None:
         alphabet = _CHARSETS[spec.string.charset]
         return "".join(_RNG.choice(alphabet) for _ in range(spec.string.length))

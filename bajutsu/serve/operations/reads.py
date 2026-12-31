@@ -1130,7 +1130,7 @@ def save_scenario(
         # A file that exists but can't be decoded (bad encoding, a permission error mid-read)
         # still proves *something* is there to overwrite — degrade to "overwritten" rather than
         # letting the probe itself 500 a save that would otherwise succeed (mirrors
-        # LocalTreeScenarioStorage.read's own leniency, bajutsu/serve/server/scenarios.py).
+        # LocalTreeScenarioStorage.read's own leniency, bajutsu/serve/server/scenarios/local_tree_scenario_storage.py).
         overwritten = scope.read(ref) is not None
     except (OSError, ValueError):
         overwritten = True

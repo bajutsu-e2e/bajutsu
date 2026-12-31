@@ -263,7 +263,7 @@ def test_dump_keeps_null_and_empty_list_inside_a_free_form_payload() -> None:
 def test_a_fieldless_step_action_round_trips() -> None:
     # `back` (and the other zero-argument actions) always dump to `{}` — a step's action key must
     # survive that even though its value is empty, or re-validation fails the one-action rule
-    # (§6.2) on reload. Regression for the `bajutsu report` re-render failure this was found from.
+    # on reload. Regression for the `bajutsu report` re-render failure this was found from.
     text = "- name: go back\n  steps:\n    - back: {}\n"
     dumped = dump_scenarios(load_scenarios(text))
     assert "back: {}" in dumped

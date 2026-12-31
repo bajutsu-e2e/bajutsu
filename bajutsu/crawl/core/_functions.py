@@ -37,7 +37,8 @@ ACTIONABLE_TRAITS = TAP_TRAITS | INPUT_TRAITS
 _STATE_TRAITS = frozenset({base.Trait.NOT_ENABLED, base.Trait.SELECTED})
 
 # Below this many id-bearing elements, the id set is too thin to identify a screen reliably,
-# so fall back to a structural fingerprint (flagged as less stable). See DESIGN §5.
+# so fall back to a structural fingerprint (flagged as less stable).
+# See docs/internals/recording-agent.md.
 _MIN_IDS_FOR_ID_FINGERPRINT = 2
 
 # Grid (in points) the structural fallback buckets element frames into, so tiny layout jitter

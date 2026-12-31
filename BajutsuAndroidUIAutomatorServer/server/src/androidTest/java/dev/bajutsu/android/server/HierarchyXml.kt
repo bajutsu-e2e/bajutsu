@@ -17,7 +17,7 @@ internal val IDENTITY_FIELDS =
 
 // SystemUI owns the status/navigation-bar windows that dumpWindowHierarchy's full tree carries
 // and the platform `uiautomator dump` (active window only) omits. The host drops these before
-// it counts matches (`bajutsu/common/backend_cli/adb_resident.py` narrowed_root, keyed off this same
+// it counts matches (`bajutsu/common/backend_cli/adb_resident/_functions.py` narrowed_root, keyed off this same
 // package name) — [matchingBounds] must drop them too, or a count taken over the full dump
 // disagrees with one taken over the host's narrowed copy.
 private val SYSTEM_DECOR_PACKAGES = setOf("com.android.systemui")

@@ -27,5 +27,7 @@ class CountOp(_Model):
     @model_validator(mode="after")
     def _one_op(self) -> Self:
         if sum(o is not None for o in (self.equals, self.at_least, self.at_most)) != 1:
-            raise ValueError("count requires exactly one of equals/atLeast/atMost (§6.4)")
+            raise ValueError(
+                "count requires exactly one of equals/atLeast/atMost (see docs/reference/scenario/assertions.md)"
+            )
         return self

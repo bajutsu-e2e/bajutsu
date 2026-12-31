@@ -1840,7 +1840,7 @@ def _resolve_rules(rules: list[SystemAlertRule], locale: str) -> list[ResolvedAl
                 f"interrupts systemAlert: {rule.prompt} has no known button labels for "
                 f"locale {locale!r}; covered: {covered}. Answer that prompt with a "
                 "handleSystemAlert step instead, which falls back to the button's position "
-                "(BE-0445), add the language to bajutsu/common/scenario/system_alerts.py, or pin a "
+                "(BE-0445), add the language to bajutsu/common/scenario/system_alerts/_functions.py, or pin a "
                 "locale the table covers"
             ) from exc
         surfaces = alert_surfaces(rule.prompt)

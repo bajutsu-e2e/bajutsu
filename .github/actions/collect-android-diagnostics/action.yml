@@ -61,8 +61,8 @@ runs:
           rm -f "$pidfile"
         fi
 
-    # One machine-readable record per job, written on green jobs too (docs/ci.md, "Measuring a flaky
-    # lane across runs"). It re-reads only what the job already wrote under `runs/`, so it costs well
+    # One machine-readable record per job, written on green jobs too (the
+    # module docstring of scripts/ci_telemetry.py says why). It re-reads only what the job already wrote under `runs/`, so it costs well
     # under a second and needs no device. System `python3`: the script is stdlib-only.
     - name: Write the CI telemetry record
       id: telemetry

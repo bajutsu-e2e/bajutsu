@@ -750,7 +750,7 @@ def fail_unrun_job(state: ServeState, job: Job, reason: str) -> None:
 def _record_provenance(state: ServeState, job: Job) -> None:
     """Record an uploaded bundle's provenance into its run's manifest.json (BE-0073). The run
     subprocess owns the manifest; serve, which alone knows the upload's filename + zip sha256, adds
-    a `provenance` block afterward so "what did this run execute?" is answerable (DESIGN §2). The
+    a `provenance` block afterward so "what did this run execute?" is answerable. The
     record of a build the worker ran before the run joins it too (BE-0492). A no-op for a run with
     neither, or one that produced no run id (a build/boot failure). Best-effort: a failure here is logged, never raised — it must not strand job
     finalization (this runs in run_job's `finally`)."""

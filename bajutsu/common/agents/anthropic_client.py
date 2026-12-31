@@ -20,7 +20,7 @@ in `bajutsu.common.ai` (BE-0246). The provider (`ai.provider` / ``BAJUTSU_AI_PRO
   profile (honored by ``ant`` itself), and ``ai.baseUrl`` points the SDK at a gateway as above.
 
 Keys never live in config: ``ai.keyEnv`` names the env var, the value is read here at call time
-(BE-0047). Nothing here runs in the deterministic ``run`` / CI gate (DESIGN §2 / §3.1). The SDK
+(BE-0047). Nothing here runs in the deterministic ``run`` / CI gate (see docs/concepts.md). The SDK
 itself is the optional ``ai`` extra (BE-0111) — imported lazily here, only when a model is actually
 called — and the Bedrock variant (``anthropic[bedrock]``, which pulls in boto3) layers on top for
 the Bedrock path. A base install without the extra raises an actionable error rather than crashing.

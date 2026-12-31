@@ -46,7 +46,7 @@ object Net {
     /**
      * POST the training-log entry to `<base>/post` as JSON. Carries a secret header
      * (`Authorization: Bearer …`) and a `password` body field so redaction has something to mask
-     * (SPEC §6 / DESIGN §9).
+     * (SPEC §6).
      */
     suspend fun postLog(base: String, note: String, count: Int, intense: Boolean): String =
         withContext(Dispatchers.IO) {

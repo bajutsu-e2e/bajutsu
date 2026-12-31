@@ -57,9 +57,10 @@ def load_scenario_file(text: str, *, check_nonempty: bool = True) -> ScenarioFil
             passes False, since it judges nothing.
 
     Raises:
-        ValueError: The top level is neither a list nor a mapping (§6.1), the file declares a
-            schema version newer than this bajutsu supports (BE-0119), or (with `check_nonempty`)
-            a scenario has no steps and no expect.
+        ValueError: The top level is neither a list nor a mapping (see
+            docs/reference/scenario/README.md), the file declares a schema version newer than this
+            bajutsu supports (BE-0119), or (with `check_nonempty`) a scenario has no steps and no
+            expect.
     """
     data = _yaml.safe_load(text)
     if isinstance(data, list):
@@ -68,7 +69,8 @@ def load_scenario_file(text: str, *, check_nonempty: bool = True) -> ScenarioFil
         _check_schema_version(data)
         return _checked(ScenarioFile.model_validate(data), check_nonempty)
     raise ValueError(
-        "scenario file must be a list of scenarios or a {description, scenarios} mapping (§6.1)"
+        "scenario file must be a list of scenarios or a {description, scenarios} mapping "
+        "(see docs/reference/scenario/README.md)"
     )
 
 

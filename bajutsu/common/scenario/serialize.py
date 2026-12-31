@@ -75,10 +75,11 @@ def scenario_dict(scenario: Scenario) -> dict[str, Any]:
     keeps the snapshot as terse as the author wrote it, which is what `dump_block` already does.
 
     Nothing here touches a value once `model_dump` has produced it: a step's own fieldless action
-    (`back: {}`) must survive verbatim or reloading fails the one-of-N-required invariant (§6.2 /
-    §6.4), and a free-form `dict[str, Any]` field (`push.payload`) is author data pydantic's own
-    `exclude_none`/`exclude_defaults` never look inside — a generic post-pass dropping `None` /
-    `[]` there would silently change what a re-run sends, which used to be this function's bug.
+    (`back: {}`) must survive verbatim or reloading fails the one-of-N-required invariant (see
+    docs/reference/scenario/steps-input.md and assertions.md), and a free-form `dict[str, Any]` field
+    (`push.payload`) is author data pydantic's own `exclude_none`/`exclude_defaults` never look
+    inside — a generic post-pass dropping `None` / `[]` there would silently change what a re-run
+    sends, which used to be this function's bug.
     """
     data = scenario.model_dump(mode="json", by_alias=True, exclude_none=True, exclude_defaults=True)
     return _keep_dropped_context(scenario, data)

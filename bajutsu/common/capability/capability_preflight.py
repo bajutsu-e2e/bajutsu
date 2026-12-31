@@ -37,7 +37,7 @@ The map gates only the **true hard requirements** the capability set cleanly dec
   `/setPickerValue`, which steps an `android.widget.NumberPicker` one row at a time) land a wheel on
   a named row deterministically, so a scenario setting a wheel's value is rejected up front on every
   other backend.
-- `selectPhotos` needs `selectPhotos` (roadmap item): the system photo picker is an OS control that
+- `selectPhotos` needs `selectPhotos` (BE-0433): the system photo picker is an OS control that
   only the resident-runner XCUITest backend (`PHPickerViewController`) and adb (Android's photo
   picker) can address, so a scenario using this step is rejected up front on every other backend.
 - `select` / `copy` / `paste` need `textSelection` (BE-0280): select-all + clipboard copy and paste

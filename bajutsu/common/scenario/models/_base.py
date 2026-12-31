@@ -131,9 +131,13 @@ def _validate_capture(tokens: list[str]) -> list[str]:
     for t in tokens:
         kind, _, mod = t.partition(".")
         if kind not in _CAPTURE_KINDS:
-            raise ValueError(f"unknown capture kind: {t!r} (§9)")
+            raise ValueError(
+                f"unknown capture kind: {t!r} (see docs/reference/scenario/evidence.md)"
+            )
         if mod and mod not in _CAPTURE_MODS:
-            raise ValueError(f"unknown capture modifier: {t!r} (§9)")
+            raise ValueError(
+                f"unknown capture modifier: {t!r} (see docs/reference/scenario/evidence.md)"
+            )
     return tokens
 
 

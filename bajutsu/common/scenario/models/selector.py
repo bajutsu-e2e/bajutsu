@@ -90,7 +90,9 @@ class Selector(_Model):
     def _non_empty(self) -> Self:
         # `timeout` bounds a `css` tap's wait; it addresses nothing, so it is not a condition.
         if not self.model_dump(exclude_none=True, by_alias=True, exclude={"timeout"}):
-            raise ValueError("selector requires at least one condition (§5)")
+            raise ValueError(
+                "selector requires at least one condition (see docs/reference/scenario/selectors.md)"
+            )
         # Reject a malformed candidate list (empty / blank / non-canonical-first) the same way a
         # config `startWhen` is checked — shared in `base` so the rule holds wherever a selector is
         # authored (BE-0221). See `base.validate_id_candidates` for why the order is enforced.

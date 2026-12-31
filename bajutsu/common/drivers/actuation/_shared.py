@@ -53,7 +53,7 @@ CHANNELS: tuple[str, ...] = (
 # unlisted value is opaque text to a reader rather than an error, so an older report stays loadable.
 SUBSTITUTIONS: tuple[str, ...] = (
     # The tap resolved uniquely but was refused, and exactly one named descendant inside its frame
-    # was reachable — a container inflated over the control it wraps (BE-XXXX).
+    # was reachable — a container inflated over the control it wraps (BE-0373).
     "soleHittableDescendant",
     # A web tap whose point landed on the target's own `<label>`, which the browser forwards to the
     # control: the label is what was clicked, the control what it actuates (BE-0523).

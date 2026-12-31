@@ -121,7 +121,7 @@ jobs:
   # both Android UI toolkits (Compose full set + Views Stable-tab subset, BE-0221). This is the "does
   # bajutsu drive Android?" check — the Android twin of ios-e2e.yml's `run (xcuitest)` and web-e2e.yml's
   # `smoke (playwright)`. Builds the shard's a11y APK and the resident UI Automator server (BE-0245) so
-  # the reads go over the resident channel by default (bajutsu/platform_lifecycle.py).
+  # the reads go over the resident channel by default (bajutsu/common/platform_lifecycle/environments/android/android_environment.py).
   #
   # Three parallel shards, each its own job id on the `E2E (android)` gate's `needs:` (BE-0561): the
   # two halves of the Compose set (`E2E_COMPOSE_A_SCENARIOS` / `E2E_COMPOSE_B_SCENARIOS` in the Android
@@ -152,7 +152,7 @@ jobs:
     # against a *bare* in-place respawn and, unlike ios-e2e.yml's own knobs (re-derived in 2115b10),
     # were not re-measured once a crash-triggered retry (attempt > 1) started forcing the same `erase`
     # precondition `reinstall: erase` already gets. The reason they still hold on this lane: `pre.erase` on
-    # adb (`bajutsu/platform_lifecycle/environments/android.py`) is an app-level clean state —
+    # adb (`bajutsu/common/platform_lifecycle/environments/android/android_environment.py`) is an app-level clean state —
     # `uninstall` + `install` + `pm clear` on an emulator that stays booted throughout — not the
     # `simctl shutdown → erase → boot` device restart iOS pays, so the erase-carrying attempt costs low
     # tens of seconds on top of a bare respawn, not the extra ≈360s (the full STARTUP_TIMEOUT ceiling
@@ -199,7 +199,7 @@ jobs:
         run: make -C demos/showcase/android "$SMOKE_TOOLKIT-build"
 
       # Build the resident UI Automator server APKs (BE-0245) so the adb backend's reads run over the
-      # resident channel by default (bajutsu/platform_lifecycle.py).
+      # resident channel by default (bajutsu/common/platform_lifecycle/environments/android/android_environment.py).
       - name: Build the resident UI Automator server APKs
         run: make -C BajutsuAndroidUIAutomatorServer build
 
@@ -505,7 +505,7 @@ jobs:
         run: make -C demos/showcase/android compose-build
 
       # Build the resident UI Automator server APKs (BE-0245) so the reads run over the resident channel
-      # by default (bajutsu/platform_lifecycle.py) — the adb-specific read path the contract now pins.
+      # by default (bajutsu/common/platform_lifecycle/environments/android/android_environment.py) — the adb-specific read path the contract now pins.
       - name: Build the resident UI Automator server APKs
         run: make -C BajutsuAndroidUIAutomatorServer build
 

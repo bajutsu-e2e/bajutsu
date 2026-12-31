@@ -104,7 +104,7 @@ class Assertion(_Model):
 
     @model_validator(mode="after")
     def _one_kind(self) -> Self:
-        _exactly_one(self, _ASSERTION_KINDS, "§6.4")
+        _exactly_one(self, _ASSERTION_KINDS, "see docs/reference/scenario/assertions.md")
         return self
 
 

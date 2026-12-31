@@ -217,7 +217,7 @@ def test_run_off_bundle_records_provenance_in_manifest(tmp_path: Path) -> None:
 
 
 def test_run_off_bundle_never_builds_from_uploaded_config(tmp_path: Path) -> None:
-    # An uploaded config that declares a `build` must never have it executed on the host (DESIGN §1):
+    # An uploaded config that declares a `build` must never have it executed on the host:
     # the bundle ships a prebuilt binary, and the worker's default `uploaded: sandbox` runs no build
     # (BE-0492), so a bundle missing its binary fails the job before anything is spawned.
     cfg = (
