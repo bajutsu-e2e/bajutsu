@@ -12,6 +12,7 @@ import {
   showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
   unavailableReason, openScreen, syncViewAddress, registerHooks,
 } from './serve.core.mjs';
+import {latest} from './serve.pure.mjs';
 import {NARROW_MQ, prefersReducedMotion, motionOff, initAppearance} from './serve.theme.mjs';
 import './serve.design.mjs';  // registers loadDesign in sectionHooks
 import './serve.settings.mjs';  // registers the Settings/Admin entry reads in sectionHooks
@@ -692,6 +693,8 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   function auShowStep(idx){
     if(idx<0||idx>=auSteps.length)return;
     auIdx=idx;
+    // A resolve still out belongs to the step being left, and may never answer.
+    if($('#au-status').textContent==='Resolving…'){$('#au-status').textContent='';$('#au-status').className='status';}
     const s=auSteps[idx];
     document.querySelectorAll('#au-steplist li').forEach((li,i)=>li.classList.toggle('active',i===idx));
     $('#au-prev').disabled=idx===0;
@@ -723,9 +726,19 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     auResolvedSel=null;
   }
 
+  const resolveTurn=latest();
   async function editResolve(nx,ny){
     if(auIdx<0||auIdx>=auSteps.length)return;
     $('#au-status').textContent='Resolving…';$('#au-status').className='status run';
+    // The answer belongs to this click, on this step, against this screen. A later click replaces
+    // it; a change of step or of live session leaves it with nothing to apply to.
+    const current=resolveTurn(),s=auSteps[auIdx],live=liveActive;
+    const stale=()=>{
+      if(!current())return true;
+      if(auSteps[auIdx]===s&&liveActive===live)return false;
+      if($('#au-status').textContent==='Resolving…'){$('#au-status').textContent='';$('#au-status').className='status';}
+      return true;
+    };
     try{
       let d;
       if(liveActive){
@@ -735,11 +748,11 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
         d=await r.json();
       }else{
         // Run-backed: resolve against the selected run's stored element tree for this step.
-        const s=auSteps[auIdx];
         const r=await fetch('/api/scenario/resolve',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({target:$('#au-target').value,runId:$('#au-run').value,stepId:s.stepId,point:[nx,ny]})});
         d=await r.json();
       }
+      if(stale())return;
       if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
       if(d.refused){$('#au-status').textContent=d.refused;$('#au-status').className='status ng';$('#au-feedback').hidden=true;auResolvedSel=null;return;}
       // The two resolvers report ambiguity differently: run-backed gives {ambiguous, candidates},
@@ -759,7 +772,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
       $('#au-feedback').hidden=false;
       $('#au-rung').textContent=d.rung;$('#au-rung').className='au-rung rung-'+d.rung;
       $('#au-sel').textContent=desc;
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+    }catch(e){if(!stale()){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}}
   }
 
   // ---- Edit live session (BE-0262): boot a driver to pick against the current screen ----

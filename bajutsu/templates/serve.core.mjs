@@ -11,7 +11,7 @@
 // core and the sections used to form a cycle that was safe only because every cross-module
 // binding was read at call time. serve.author.mjs is the entry module the page loads; it imports
 // every section, so the registry is complete before any dispatch happens.
-import {jobErrorLine, esc, FETCH_ERROR, isFetchError, failedJSON, gradeSummary, GRADE_CLASS, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass} from './serve.pure.mjs';
+import {latest, jobErrorLine, esc, FETCH_ERROR, isFetchError, failedJSON, gradeSummary, GRADE_CLASS, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass} from './serve.pure.mjs';
 import {parseScreenQuery, screenQuery, shareUrl, stashReturnQuery, viewQuery} from './serve.share.mjs';
 import {prefersReducedMotion, motionOff, playEnter} from './serve.theme.mjs';
 
@@ -1143,20 +1143,34 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-open-compose]')
 ['#target','#rec-target','#crawl-target'].forEach(sel=>{const el=$(sel);if(el)el.addEventListener('change',applyLegGate);});
 {const fo=$('#fanout');if(fo)fo.addEventListener('change',applyLegGate);}
 // Scenarios come from the selected target's configured dir, so reload when the Replay target changes.
-async function loadScenarios(){
+// A superseded load resolves with the newer one, so a caller that awaits it and then sets #scn finds
+// the options it asked for.
+let scnLoad=null;
+const scenarioTurn=latest(),simulatorTurn=latest();
+function loadScenarios(){return scnLoad=readScenarios()}
+async function readScenarios(){
+  const current=scenarioTurn();
   const target=$('#target').value;
-  scnFiles=target?await getJSON('/api/scenarios?target='+encodeURIComponent(target),[]):[];
+  const files=target?await getJSON('/api/scenarios?target='+encodeURIComponent(target),[]):[];
+  if(!current())return scnLoad;
+  scnFiles=files;
+  const picked=$('#scn').value;
   $('#scn').innerHTML=scnFiles.map(s=>`<option value="${esc(s.path)}">${esc(s.file)}</option>`).join('');
+  if(scnFiles.some(s=>s.path===picked))$('#scn').value=picked;
   hook('showInfo')();hook('replayAudit')();hook('syncFanOutForm')();
 }
 $('#target').addEventListener('change',()=>{loadScenarios();hook('replayCodegen').sync();hook('replayCodegen').reset();});
 async function loadSims(){
-  sims=await getJSON('/api/simulators',[]);
+  const current=simulatorTurn();
+  const list=await getJSON('/api/simulators',[]);
+  if(!current())return;
+  sims=list;
   // One checklist template for both multi-select pickers — Replay and Crawl differ only in the
   // checkbox class and change handler.
   const simChecklist=(el,cls,onChange)=>{
+    const picked=new Set([...el.querySelectorAll('.'+cls+':checked')].map(c=>c.value));
     el.innerHTML=sims.length?sims.map(s=>`<label><input type="checkbox" class="${cls}" value="${esc(s.udid)}"><span class="dot ${s.booted?'ok':'off'}" title="${s.booted?'booted':'shut down'}"></span><span>${esc(s.name)}</span><span class="rt">${esc(s.runtime)}${s.booted?'':' · off'}</span></label>`).join(''):'<div class="empty">no simulators found</div>';
-    el.querySelectorAll('.'+cls).forEach(c=>c.addEventListener('change',onChange));
+    el.querySelectorAll('.'+cls).forEach(c=>{c.checked=picked.has(c.value);c.addEventListener('change',onChange)});
   };
   // Replay: multi-select checkboxes (parallel pool).
   simChecklist($('#sims'),'simck',e=>hook('onSimChange')(e));
@@ -1164,7 +1178,9 @@ async function loadSims(){
   simChecklist($('#crawl-sims'),'crawl-simck',e=>hook('onCrawlSimChange')(e));
   // Record: single-device dropdown ("booted" = whatever is already up).
   const single='<option value="booted">booted (already up)</option>'+sims.map(s=>`<option value="${esc(s.udid)}">${esc(s.name)} · ${esc(s.runtime)}${s.booted?'':' · off'}</option>`).join('');
+  const device=$('#rec-device').value;
   $('#rec-device').innerHTML=single;
+  if(sims.some(s=>s.udid===device))$('#rec-device').value=device;
 }
 
 // Public surface the other section modules import. `state`, `scnFiles`, `aiAvailable` are already

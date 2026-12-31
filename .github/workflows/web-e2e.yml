@@ -321,6 +321,11 @@ jobs:
       - name: Serve start actions (Playwright)
         run: uv run --no-sync pytest tests/serve/test_start_actions_web.py -m web -n0
 
+      # Which of two answers arriving out of order the serve page draws is decided in its own
+      # scripts; same `-m web -n0` reasoning as above.
+      - name: Serve stale responses (Playwright)
+        run: uv run --no-sync pytest tests/serve/test_stale_responses_web.py -m web -n0
+
       # Scoped request headers (BE-0565, BE-0568): the CDP `Fetch` handler on Chromium and the
       # WebDriver BiDi handler on Firefox only mean something against a browser that really pauses
       # requests; same `-m web -n0` reasoning as above.

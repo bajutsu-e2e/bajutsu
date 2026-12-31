@@ -9,6 +9,7 @@ import {$, esc, getJSON, isFetchError, FETCH_ERROR, wireHistoryList, labelParam,
   canRelease, lockBadge, placeHold, releaseHold} from './serve.core.mjs';
 import {collectionQuery, shareQuery} from './serve.share.mjs';
 import {component} from './serve.components.mjs';
+import {sequence} from './serve.pure.mjs';
 import {compareRuns, filterRuns, holdLines, holdNote, isHeld, runTime, sharedScenarios} from './serve.compare.mjs';
 
 const lib={
@@ -45,10 +46,13 @@ function setAddress(spot){
 const runById=id=>lib.runs.find(r=>r.id===id);
 
 // ---- the list ----
+const listTurn=sequence();  // the poll, a refresh, and a narrowed list can all be reading at once
 async function loadEvidence(){
+  const claim=listTurn();
   // A run-set link re-reads its group on every load, so a group still running gains its runs. It
   // reads every label: a run-set may run under another label than the one the viewer has selected.
-  if(lib.drill&&lib.drill.group&&!await refreshGroup()){
+  if(lib.drill&&lib.drill.group&&!await refreshGroup(claim)){
+    if(!claim())return;
     drawnRuns='';
     $('#ev-list').innerHTML='<li class="muted" data-testid="evidence.history-error">Couldn’t load this run-set. Refresh to retry.</li>';
     $('#ev-drill').hidden=true;
@@ -57,6 +61,7 @@ async function loadEvidence(){
   }
   const labels=lib.drill&&lib.drill.group?'?label='+encodeURIComponent(ALL_LABELS):labelParam('?');
   const [runs,crawls]=await Promise.all([getJSON('/api/runs'+labels,FETCH_ERROR),getJSON('/api/crawl/runs',FETCH_ERROR)]);
+  if(!claim())return;  // a later read has already drawn the lists
   // A failed read says so, rather than reading as an empty history (#1716).
   if(isFetchError(runs)){drawnRuns='';$('#ev-list').innerHTML='<li class="muted" data-testid="evidence.history-error">Couldn’t load past runs. Refresh to retry.</li>'}
   else if(runs){const k=JSON.stringify(runs);if(k!==drawnRuns){
@@ -68,11 +73,11 @@ async function loadEvidence(){
   else if(crawls){const k=JSON.stringify(crawls);if(k!==drawnCrawls){drawnCrawls=k;lib.crawls=crawls;renderCrawls()}}
   syncReviewAccess();
 }
-async function refreshGroup(){
+async function refreshGroup(claim){
   const group=lib.drill.group;
   const read=await getJSON('/api/run-set/'+encodeURIComponent(group),FETCH_ERROR);
   if(isFetchError(read)||!read||!Array.isArray(read.jobs))return false;
-  if(lib.drill&&lib.drill.group===group){
+  if(lib.drill&&lib.drill.group===group&&claim()){  // never narrow to an older read's runs
     const ids=new Set(read.jobs.map(j=>j.runId).filter(Boolean));
     if([...ids].join()!==[...lib.drill.ids].join())drawnRuns='';  // the set grew: draw it again
     lib.drill.ids=ids;
