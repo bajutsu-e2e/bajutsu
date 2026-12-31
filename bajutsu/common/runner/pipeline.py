@@ -360,6 +360,14 @@ def _device_version(lease: Lease, eff: Effective) -> tuple[Axis | None, Version 
     return None, None
 
 
+def _hook_failure(phase: HookPhaseResult) -> str:
+    """A failed hook phase as a scenario's `failure`, led by the cancel spelling when one stopped it."""
+    failed = [r for r in phase.records if r.failure is not None]
+    if failed and all(r.cancelled for r in failed):
+        return f"{CANCELLED_FAILURE}: {phase.reason}"
+    return phase.reason
+
+
 @dataclass(frozen=True)
 class _ScenarioRunner:
     """One run's shared context, applied to each scenario in turn (BE-0172).
@@ -1038,7 +1046,9 @@ class _ScenarioRunner:
         self.hooks.records += after.records
         if after.ok:
             return
-        result.failure = f"{result.failure}; {after.reason}" if result.failure else after.reason
+        result.failure = (
+            f"{result.failure}; {after.reason}" if result.failure else _hook_failure(after)
+        )
         result.ok = False
 
     def _run_one_recorded(
@@ -1106,7 +1116,7 @@ class _ScenarioRunner:
                 steps=[],
                 backend=self.actuator or "",
                 sid=sid,
-                failure=before.reason,
+                failure=_hook_failure(before),
             )
             self._after_scenario(s, sid, result, before, scratch_dir)
             self._write_result(s, sid, result)

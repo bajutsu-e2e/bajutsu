@@ -661,7 +661,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     const url=scnName?'/api/runs?scenario='+encodeURIComponent(scnName):'/api/runs';
     const runs=await getJSON(url,[]);
     const opts=runs.map(r=>{
-      const label=r.id+' '+(r.ok?'✓':'✗');
+      const label=r.id+' '+(r.ok?'✓':r.cancelled?'⊘ cancelled':'✗');
       return `<option value="${esc(r.id)}">${esc(label)}</option>`;
     }).join('');
     $('#au-run').innerHTML=opts||'<option value="">—</option>';

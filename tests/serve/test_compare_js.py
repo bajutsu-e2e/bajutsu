@@ -192,3 +192,13 @@ def test_the_delete_confirmation_notes_the_held_runs() -> None:
         "\n\n1 of them is held, so it stays in the Trash until released.",
         "\n\n2 of them are held, so they stay in the Trash until released.",
     ]
+
+
+def test_the_failed_filter_leaves_a_cancelled_run_to_its_own_filter() -> None:
+    runs = [{"id": "a", "ok": False}, {"id": "b", "ok": False, "cancelled": True}]
+
+    def kept(verdict: str) -> Any:
+        return _node(f"m.filterRuns(d.runs, {{verdict: '{verdict}'}}, 0).map(r => r.id)", runs=runs)
+
+    assert kept("fail") == ["a"]
+    assert kept("cancelled") == ["b"]

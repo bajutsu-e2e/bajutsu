@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 from jinja2 import Environment, FileSystemLoader
 
+from bajutsu.common.cancellation import is_cancelled_failure
 from bajutsu.common.capability.route_tokens import (
     HOOKS_KEY,
     report_annotations,
@@ -38,6 +39,7 @@ from bajutsu.common.report.manifest import (
     manifest_dict,
     not_applicable_name,
     not_found_name,
+    run_cancelled,
     run_matrix,
     run_ok,
 )
@@ -110,6 +112,13 @@ def scenario_source_meta(
 _TEMPLATE_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
 
 
+def _marked_cell(cell: Mapping[str, object] | None) -> dict[str, object] | None:
+    """A matrix cell with its cancel mark, kept out of the manifest's own cell shape."""
+    if cell is None:
+        return None
+    return {**cell, "cancelled": is_cancelled_failure(cell.get("failure"))}
+
+
 def _matrix_view(results: list[RunResult]) -> dict[str, Any] | None:
     """The engine x scenario grid for the report, or None for a single-engine run (BE-0076).
 
@@ -122,7 +131,10 @@ def _matrix_view(results: list[RunResult]) -> dict[str, Any] | None:
     engines = matrix["engines"]
     scenarios = matrix["scenarios"]
     cells = matrix["cells"]
-    rows = [{"scenario": s, "cells": [cells[s].get(e) for e in engines]} for s in scenarios]
+    rows = [
+        {"scenario": s, "cells": [_marked_cell(cells[s].get(e)) for e in engines]}
+        for s in scenarios
+    ]
     return {"engines": engines, "rows": rows}
 
 
@@ -140,7 +152,10 @@ def _run_matrix_view(
     columns = grid["columns"]
     scenarios = grid["scenarios"]
     cells = grid["cells"]
-    rows = [{"scenario": s, "cells": [cells[s].get(c) for c in columns]} for s in scenarios]
+    rows = [
+        {"scenario": s, "cells": [_marked_cell(cells[s].get(c)) for c in columns]}
+        for s in scenarios
+    ]
     return {"columns": columns, "rows": rows}
 
 
@@ -204,6 +219,7 @@ def html_report(
     not find, and counts those and any not-applicable run as failures, as the manifest's `ok` does.
     """
     passed = sum(1 for r in results if r.ok)
+    cancelled = sum(1 for r in results if not r.ok and is_cancelled_failure(r.failure))
     # A rerun was asked to confirm every cell it collected, so a cell it did not run fails it.
     unconfirmed = (len(rerun.not_found) + len(not_applicable)) if rerun is not None else 0
 
@@ -256,7 +272,9 @@ def html_report(
         .render(
             run_id=run_id,
             passed=passed,
-            failed=len(results) - passed + unconfirmed,
+            failed=len(results) - passed - cancelled + unconfirmed,
+            cancelled=cancelled,
+            run_cancelled=run_cancelled(results, not_applicable, rerun),
             overall=run_ok(results, not_applicable, rerun),
             rerun_of=rerun.of if rerun is not None else "",
             not_found=[

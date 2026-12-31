@@ -128,9 +128,9 @@ async function openMetricsDetail(name){
   if(!ul)return;
   if(isFetchError(runs)){ul.innerHTML='<li class="muted" data-testid="metrics.detail-error">Couldn’t load this target’s runs. Go back and retry.</li>';return}
   if(!Array.isArray(runs)||!runs.length){ul.innerHTML='<li class="muted" data-testid="metrics.detail-empty">No runs recorded for this target yet.</li>';return}
-  ul.innerHTML=runs.map(r=>`<li data-testid="metrics.detail-run"><span class="dot ${r.ok?'ok':'ng'}"></span>`
+  ul.innerHTML=runs.map(r=>`<li data-testid="metrics.detail-run"><span class="dot ${r.ok?'ok':r.cancelled?'cancel':'ng'}"></span>`
     +`<span class="hid">${esc(r.id)}</span>`
-    +`<span class="hsum">${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${r.scenarios&&r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}</span></li>`).join('');
+    +`<span class="hsum">${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${r.cancelled?' · cancelled':''}${r.scenarios&&r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}</span></li>`).join('');
 }
 
 // One delegated listener on the screen's root (BE-0560 unit 3, rule 4): the refresh button by

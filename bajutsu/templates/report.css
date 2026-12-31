@@ -72,6 +72,9 @@ summary::-webkit-details-marker{display:none}
    title's line-height (not the wrapped block's), so it stays put whether the title wraps or not. */
 .dot{width:.6rem;height:.6rem;margin-top:.32rem;border-radius:50%;background:var(--ok,#1a7f37);flex:none}
 .dot.ng{background:var(--ng,#d1242f)}
+.dot.cancel{background:var(--mut,#59636e)}
+.sfail{font-weight:400;font-size:.82rem;color:var(--ng,#d1242f);white-space:pre-wrap;overflow-wrap:anywhere}
+.sfail.cancel{color:var(--mut,#59636e)}
 .body{padding:0 1rem 1rem;display:grid;grid-template-columns:300px 1fr;gap:1.1rem;align-items:start}
 .body.norec{grid-template-columns:1fr}
 /* The card's own width, not the viewport's: embedded in the Web UI's centre pane, the report is
@@ -331,6 +334,7 @@ img.shot{height:52px;border:1px solid var(--line,#d0d7de);border-radius:4px;vert
    columns end together; the steps list scrolls within that bound (see .rich-wrap). */
 .media{align-self:start}
 .pass{color:var(--ok,#1a7f37);font-weight:700} .fail{color:var(--ng,#d1242f);font-weight:700}
+.cancel{font-weight:700;color:var(--mut,#59636e)} .dot.cancel,.sfail.cancel{font-weight:400}
 .logbar{display:flex;gap:.5rem;align-items:center;margin:.1rem 0 .35rem}
 .logbar input{flex:1;padding:.32rem .55rem;border:1px solid var(--line,#d0d7de);border-radius:var(--radius-md,6px);font:inherit;font-size:.84rem}
 .log{background:#1c1c1e;color:#e6e6e6;border-radius:8px;padding:.5rem .65rem;max-height:360px;overflow:auto;
@@ -647,7 +651,7 @@ tr.visrow>td{background:var(--bg2,#f6f8fa)}
 .mxtbl th{color:var(--mut,#59636e);font-variant:small-caps}
 .mxs{text-align:left;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .mxc{font-weight:700;font-variant-numeric:tabular-nums}
-.mx-ok{color:var(--ok,#1a7f37)} .mx-ng{color:#fff;background:var(--ng,#d1242f)} .mx-na{color:var(--mut,#59636e)}
+.mx-ok{color:var(--ok,#1a7f37)} .mx-ng{color:#fff;background:var(--ng,#d1242f)} .mx-na,.mx-cancel{color:var(--mut,#59636e)}
 /* Run matrix (BE-0452): a not-applicable cell is neither a pass nor a failure, so it takes the muted
    ink with a dashed outline rather than either verdict color; the list below names each reason. */
 .mx-skip{color:var(--mut,#59636e);outline:1px dashed var(--line,#d0d7de);outline-offset:-3px}
@@ -659,7 +663,7 @@ tr.visrow>td{background:var(--bg2,#f6f8fa)}
 .annotations li>*{margin-right:.6rem}
 .scn>.annotations{margin:0 .9rem .9rem}
 .scoord{font:400 .78rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut,#59636e)}
-.chip.nachip{background:#5f6368;color:#fff}
+.chip.nachip,.chip.cchip{background:#5f6368;color:#fff}
 /* Dark mode — flip the palette variables, then the hardcoded light backgrounds and the
    token text colors that need lightening on a dark surface. */
 @media (prefers-color-scheme: dark){

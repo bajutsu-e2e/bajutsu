@@ -13,6 +13,7 @@ from xml.etree import ElementTree as ET
 
 from bajutsu import __version__
 from bajutsu.common.assertions import AssertionResult
+from bajutsu.common.cancellation import is_cancelled_failure
 from bajutsu.common.orchestrator import RunResult, StepOutcome, scenario_slug
 from bajutsu.common.run_identity.executor import (
     CHAIN_CHECK_KEY,
@@ -285,6 +286,43 @@ def run_ok(
     return passed
 
 
+def scenario_cancelled(entry: Mapping[str, object]) -> bool:
+    """Whether a manifest's scenario entry was stopped by a cancel (`is_cancelled_failure`)."""
+    return not entry.get("ok") and is_cancelled_failure(entry.get("failure"))
+
+
+def manifest_cancelled(manifest: Mapping[str, object]) -> bool:
+    """Whether a stored run is red only because it was cancelled.
+
+    Such a run keeps `ok: false` and its exit code. History views show it apart and leave it out of
+    pass rates. A run that also holds a failure of its own, or a rerun cell it could not confirm,
+    stays a failed run.
+    """
+    if manifest.get("ok") is True or manifest.get("notFound"):
+        return False
+    if is_rerun(manifest) and manifest.get("notApplicable"):
+        return False
+    raw = manifest.get("scenarios")
+    red = [
+        s
+        for s in (raw if isinstance(raw, list) else [])
+        if isinstance(s, Mapping) and not s.get("ok")
+    ]
+    return bool(red) and all(scenario_cancelled(s) for s in red)
+
+
+def run_cancelled(
+    results: Sequence[RunResult],
+    not_applicable: Sequence[Mapping[str, str]] = (),
+    rerun: RerunRecord | None = None,
+) -> bool:
+    """`manifest_cancelled` for a run still in memory, for the report's header."""
+    if rerun is not None and (rerun.not_found or not_applicable):
+        return False
+    red = [r for r in results if not r.ok]
+    return bool(red) and all(is_cancelled_failure(r.failure) for r in red)
+
+
 NOT_FOUND_MESSAGE = "not found in the current suite, so it did not run"
 
 
@@ -406,9 +444,13 @@ def history_summary(manifest: Mapping[str, object], *, vetted: bool = False) -> 
         # Each scenario's own verdict, so the flakiness ranking scores per scenario rather than
         # by the file's run-level verdict.
         "scenarioResults": [
-            {"name": str(s.get("scenario", "")), "ok": bool(s.get("ok"))} for s in scenarios
+            {"name": str(s.get("scenario", "")), "ok": bool(s.get("ok"))}
+            | ({"cancelled": True} if scenario_cancelled(s) else {})
+            for s in scenarios
         ],
     }
+    if manifest_cancelled(manifest):
+        summary["cancelled"] = True
     skipped = manifest.get("notApplicable")
     if isinstance(skipped, list) and skipped:
         summary["notApplicable"] = len(skipped)
