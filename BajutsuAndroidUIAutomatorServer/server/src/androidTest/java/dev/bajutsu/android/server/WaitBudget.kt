@@ -5,15 +5,6 @@ import android.util.Log
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 
-// What one request may wait when the host names no budget. `adb_resident/budgets.py` is where
-// these numbers are chosen and why they fit the host's timeouts, and a host test holds this
-// file to it (`tests/test_adb_resident_budgets.py`).
-internal const val DEFAULT_WAIT_BUDGET_MS = 3_500L
-
-// The most any one idle wait may take. A screen that is not idle after a second will not be
-// idle after ten for this request's purposes; the budget is better left for the mark.
-internal const val IDLE_WAIT_MS = 1_000L
-
 // `dumpWindowHierarchy` waits for idle this many times inside itself (measured: see
 // [WaitBudget]), so a dump's share of what is left is divided by it.
 private const val WAITS_PER_DUMP = 2L
@@ -36,7 +27,7 @@ internal class WaitBudget(
     private val device: UiDevice,
     private val budgetMs: Long,
     private val idleCapMs: Long,
-) {
+) : SettleBudget {
     private val startedAt = SystemClock.uptimeMillis()
     private val deadline = startedAt + budgetMs
     private var lapStart = startedAt
@@ -44,22 +35,22 @@ internal class WaitBudget(
 
     private fun remaining(): Long = (deadline - SystemClock.uptimeMillis()).coerceAtLeast(0L)
 
-    fun spent(): Boolean = remaining() == 0L
+    override fun spent(): Boolean = remaining() == 0L
 
     /** One bounded idle wait. A cap per wait keeps the first from spending the whole budget. */
-    fun awaitIdle() {
+    override fun awaitIdle() {
         Configurator.getInstance().waitForIdleTimeout = minOf(idleCapMs, remaining())
         device.waitForIdle()
         lap("idle")
     }
 
     /** Bound the waits inside the next dump, sharing what is left between them. */
-    fun capDumpWaits() {
+    override fun capDumpWaits() {
         Configurator.getInstance().waitForIdleTimeout =
             minOf(idleCapMs, remaining() / WAITS_PER_DUMP)
     }
 
-    fun lap(stage: String) {
+    override fun lap(stage: String) {
         val now = SystemClock.uptimeMillis()
         laps
             .append(stage)
@@ -68,6 +59,10 @@ internal class WaitBudget(
             .append("ms ")
         lapStart = now
     }
+
+    override fun dropCache(): Boolean = clearAccessibilityCache()
+
+    override fun note(message: String) = logDebug(message)
 
     /**
      * Say where this request's time went. Logged before the reply goes out, so a request the host

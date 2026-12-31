@@ -34,13 +34,8 @@ internal fun answerType(
     refuseUntypable(field)
     // An empty field can report its hint as its text; that hint must not end up in the value.
     val current = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
-    // -1 is the platform's "no selection known", so such a field appends.
-    val anchor = field.textSelectionStart.takeIf { it in 0..current.length } ?: current.length
-    val focus = field.textSelectionEnd.takeIf { it in 0..current.length } ?: anchor
-    val from = minOf(anchor, focus)
-    val updated = current.substring(0, from) + text + current.substring(maxOf(anchor, focus))
+    val (updated, caret) = insertAtSelection(current, field.textSelectionStart, field.textSelectionEnd, text)
     if (!setText(field, updated)) refuse(INJECT_FAILED_STATUS, "ACTION_SET_TEXT was rejected\n")
-    val caret = from + text.length
     // The action leaves the caret at the end, so only an insertion before the end needs moving it.
     // The text is in by now, so a refused move is logged rather than reported as a failed entry.
     if (caret != updated.length && !setCaret(field, caret)) {

@@ -54,13 +54,7 @@ internal fun answerKeys(
     budget.awaitIdle()
     budget.report()
     val changed = session.readMark.lastTextChange(field.windowId)
-    // A wait that ran out its budget never saw idle, so the newest change may cover a prefix only.
-    val header =
-        if (!budget.spent() && events.isNotEmpty() && changed > lastKeyDown) {
-            mapOf(ACT_PUBLISH_HEADER to changed.toString())
-        } else {
-            emptyMap()
-        }
+    val header = keysHeaders(budget.spent(), events.isNotEmpty(), changed, lastKeyDown)
     return textAnswer(OK_STATUS, "typed\n", header)
 }
 
