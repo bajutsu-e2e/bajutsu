@@ -131,9 +131,10 @@ from ._loop_config import _LoopConfig
 from ._shared import _ExecSteps, _logger, _with_attributes, raise_on_invalid_css
 from ._step_counter import _StepCounter
 from .app_crash_latches import AppCrashLatches
+from .failure_evidence import keep_failure_evidence
 from .internal_errors import InternalErrors
 from .step_loop_state import StepLoopState
-from .target_roster import TargetRoster
+from .target_roster import MemberStatus, TargetRoster
 
 # BE-0572: what a result that did not pass says about a webcam clip whose first frame never arrived,
 # the counterpart of the screen recording's stalled-start note (BE-0520). It states the observation
@@ -1353,6 +1354,9 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     expect_block_note = ""
     failure: str | None = None
     artifacts: list[Artifact] = []
+    # Whether the run got as far as `expect`, and what a failure there left on screen.
+    in_expect = False
+    expect_artifacts: list[Artifact] = []
     # Every other declared target's own video anchor (BE-0428), filled in the `finally` below once
     # its recording (if any) is finalized; absent for a target that recorded no video, the same
     # "empty means not applicable" convention `target_devices` already uses.
@@ -1467,6 +1471,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                         failure = "setup: " + reason
                 if failure is None:
                     failure = run_phase(scenario.steps, outcomes, "", cancelled)
+                in_expect = failure is None and bool(scenario.expect)
                 if failure is None and roster is not None:
                     # An entry naming a member that is not running would otherwise poll a retired
                     # build's replacement or another app's tree (BE-0447).
@@ -1598,6 +1603,20 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 raise  # the run pipeline's crash retry owns this
             except Exception as exc:  # noqa: BLE001  # one scenario's fault must not end the run
                 failure = internal_error(exc)
+            if in_expect and failure is not None and failure != CANCELLED_FAILURE:
+                # Ahead of `cleanup`, which moves the screen on.
+                expect_artifacts = _keep_expect_evidence(
+                    driver,
+                    sink,
+                    scenario.expect,
+                    sid,
+                    target_runtimes=target_runtimes,
+                    primary_target=primary_target,
+                    roster=roster,
+                    nests=nests,
+                    derived=derived,
+                    expect_alerts=expect_alerts,
+                )
             if chain is not None:
                 # After `expect` settles, so a retry's earlier results are not chained, and before
                 # `cleanup`, the order the manifest's chain walks the phases in.
@@ -1683,7 +1702,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         steps=list(outcomes),
         expect_results=expect_results,
         failure=failure,
-        artifacts=artifacts,
+        artifacts=artifacts + expect_artifacts,
         backend=getattr(driver, "name", ""),
         duration_s=max(0.0, clock.now() - scenario_start),
         video_anchor_s=scenario_wall_start + video_start_offset,
@@ -1710,6 +1729,54 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         interactive=manual_action or "",
         derived_secrets=list(derived.values),
     )
+
+
+def _keep_expect_evidence(
+    driver: base.Driver,
+    sink: EvidenceSink,
+    expect: list[Assertion],
+    sid: str,
+    *,
+    target_runtimes: Mapping[str, TargetRuntime] | None,
+    primary_target: str,
+    roster: TargetRoster | None,
+    nests: bool,
+    derived: DerivedSecrets,
+    expect_alerts: list[AlertEvent],
+) -> list[Artifact]:
+    """A screenshot and tree per target a failed `expect` block involved, under `<sid>/expect/`."""
+    runtimes = roster.live(target_runtimes) if roster is not None else target_runtimes or {}
+    primary = roster.primary if roster is not None else primary_target
+    names = dict.fromkeys(
+        # A member that is not running has no screen of its own: the primary's stands for it.
+        primary
+        if roster is not None
+        and a.target
+        and roster.status_of(a.target) is not MemberStatus.RUNNING
+        else a.target or primary
+        for a in expect
+    )
+    out: list[Artifact] = []
+    for name in names:
+        rt = runtimes.get(name)
+        group_driver = driver if rt is None else rt.driver
+        group_sink = sink if rt is None else rt.sink
+        # A member brought up mid-run has a sink the derived values never reached.
+        if derived.values:
+            group_sink.add_secret_values(derived.values)
+        step_id = f"{sid}/expect/{name}" if nests and name else f"{sid}/expect"
+        taken: list[Artifact] = []
+        if (
+            keep_failure_evidence(group_sink, group_driver, group_driver, step_id, taken)
+            is not None
+        ):
+            # The next phase must not drain what interrupted this read as its own.
+            try:
+                expect_alerts.extend(drain_interruptions(group_driver).alerts)
+            except Exception as exc:  # noqa: BLE001  # evidence never becomes a second failure
+                _logger.warning("draining after failure evidence failed (%s)", type(exc).__name__)
+        out.extend(replace(a, target=name if nests else "") for a in taken)
+    return out
 
 
 def _dismiss_blocking_tip(driver: base.Driver, scenario: Scenario) -> bool:

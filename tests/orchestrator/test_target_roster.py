@@ -11,6 +11,7 @@ with.
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -19,7 +20,7 @@ from conftest import el
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
-from bajutsu.common.evidence import NullSink
+from bajutsu.common.evidence import FileSink, NullSink
 from bajutsu.common.orchestrator import (
     DeviceControl,
     MemberStatus,
@@ -415,3 +416,27 @@ def test_a_backend_crash_during_a_bring_up_reaches_the_crash_retry() -> None:
                 activate=cast(Callable[[str], TargetRuntime], _crash),
             ),
         )
+
+
+def test_a_step_that_never_reaches_a_driver_keeps_the_screen_last_acted_on(tmp_path: Path) -> None:
+    old = FakeDriver(screen=list(_OLD))
+    r = run_scenario(
+        old,
+        _scenario(
+            {
+                "name": "group",
+                "targets": [["old", "new"]],
+                "primaryTarget": "old",
+                "steps": [{"target": "new", "tap": {"id": "x"}}],
+            }
+        ),
+        FakeClock(),
+        sink=FileSink(tmp_path),
+        target_runtimes={"old": TargetRuntime(driver=old, sink=FileSink(tmp_path))},
+        primary_target="old",
+        roster=TargetRoster(primary="old", status={"new": MemberStatus.NOT_INSTALLED}),
+    )
+    assert [a.name for a in r.steps[0].artifacts] == [
+        "group/new/step0/after.png",
+        "group/new/step0/elements.json",
+    ]
