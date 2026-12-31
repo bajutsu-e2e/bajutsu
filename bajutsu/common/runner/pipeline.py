@@ -1574,7 +1574,9 @@ class _ScenarioRunner:
                             # Leaves the retry loop, so the `finally` below still bills this
                             # scenario's own recovery time and the failure block still reports it.
                             break
-                        if not forced_erase:
+                        # A refused precondition is the scenario's own starting state, which no
+                        # respawn can change.
+                        if not forced_erase or isinstance(exc, device_errors.PreconditionError):
                             raise
                         _logger.warning(
                             "scenario %s: forced-erase prep failed (%s); "
@@ -1620,6 +1622,23 @@ class _ScenarioRunner:
                             lz, others, handler, i, s, sid, derived, actuator, hook_outputs
                         ),
                         lz,
+                    )
+                except device_errors.PreconditionError as exc:
+                    reason = self.redactor.with_values(derived.values).redact_text(str(exc))
+                    if self.progress is not None:
+                        self.progress(
+                            f"✘ scenario {i + 1}/{self.total}: {s.name} "
+                            f"({app_text(self.progress, reason)})"
+                        )
+                    return RunResult(
+                        scenario=s.name,
+                        ok=False,
+                        steps=[],
+                        backend=actuator or "",
+                        sid=sid,
+                        failure=reason,
+                        derived_secrets=list(derived.values),
+                        injected_contexts=self._injected_contexts(s),
                     )
                 except RunCancelled:
                     # A cancel stopped this attempt's bring-up (a runner build). Without a result

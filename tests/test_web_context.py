@@ -11,7 +11,8 @@ from pydantic import ValidationError
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import Effective, WebConfig, load_config, resolve
 from bajutsu.common.config.preconditions import resolve_preconditions
-from bajutsu.common.drivers.playwright import PlaywrightDriver, _Started
+from bajutsu.common.devices.errors import PreconditionError
+from bajutsu.common.drivers.playwright import PlaywrightDriver, _functions, _Started
 from bajutsu.common.platform_lifecycle.environments.web import _resolved_context
 from bajutsu.common.runner.web_context_tokens import context_hook_names, resolve_context_tokens
 from bajutsu.common.scenario import Scenario, load_scenarios
@@ -275,6 +276,46 @@ def test_a_reset_context_re_applies_the_storage_state_and_cookies() -> None:
     ]
 
 
+def test_a_cookie_the_browser_refuses_is_named_without_its_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from playwright.sync_api import Error
+
+    def refuse(_self: _Context, _cookies: list[dict[str, Any]]) -> None:
+        raise Error("Invalid cookie fields: s3cret")
+
+    # The error types are memoized for the process, and another test's fake Playwright can fill them.
+    monkeypatch.setattr(_functions, "_PW_ERRORS", None)
+    monkeypatch.setattr(_Context, "add_cookies", refuse)
+    drv = _driver(
+        _Browser(), WebContext(cookies=[WebCookie(name="a=b", value="s3cret", domain="app.test")])
+    )
+    with pytest.raises(PreconditionError, match="refused cookie 'a=b'") as exc:
+        drv.reset_context()
+    assert "s3cret" not in str(exc.value)
+
+
+@pytest.mark.parametrize("name", ["TargetClosedError", "TimeoutError"])
+def test_a_browser_that_died_or_hung_is_not_reported_as_a_bad_cookie(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    from playwright.sync_api import Error
+
+    fault = type(name, (Error,), {})
+
+    def fail(_self: _Context, _cookies: list[dict[str, Any]]) -> None:
+        raise fault("Target page, context or browser has been closed")
+
+    monkeypatch.setattr(_functions, "_PW_ERRORS", None)
+    monkeypatch.setattr(_Context, "add_cookies", fail)
+    drv = _driver(
+        _Browser(), WebContext(cookies=[WebCookie(name="a", value="v", domain="app.test")])
+    )
+    with pytest.raises(Exception) as exc:  # noqa: PT011  # whatever the wedge guard makes of it
+        drv.reset_context()
+    assert not isinstance(exc.value, PreconditionError)
+
+
 def test_a_context_with_no_block_adds_nothing() -> None:
     browser = _Browser()
     drv = _driver(browser, WebContext())
@@ -288,7 +329,7 @@ def test_an_unresolved_token_fails_without_quoting_the_value() -> None:
     drv = _driver(
         browser, WebContext(cookies=[WebCookie(name="s", value="${hooks.x.y}", domain="app.test")])
     )
-    with pytest.raises(ValueError, match=r"cookie 's' still holds an unresolved") as exc:
+    with pytest.raises(PreconditionError, match=r"cookie 's' still holds an unresolved") as exc:
         drv.reset_context()
     assert "hooks.x.y" not in str(exc.value)
 
@@ -305,7 +346,7 @@ def test_a_cookie_with_a_domain_and_an_expiry_passes_both_to_playwright() -> Non
 def test_an_unresolved_token_in_a_domain_fails_too() -> None:
     browser = _Browser()
     cookie = WebCookie(name="s", value="v", domain="${hooks.a.b}")
-    with pytest.raises(ValueError, match="unresolved"):
+    with pytest.raises(PreconditionError, match="unresolved"):
         _driver(browser, WebContext(cookies=[cookie])).reset_context()
 
 
