@@ -145,8 +145,9 @@ object BajutsuNet {
             return response
         }
         val copying =
-            CopyingSource(body.source()) { copy ->
-                report(cfg, payload, response, copy.takeIf { it.size > 0 }?.let { decodedText(body, it) })
+            CopyingSource(body.source()) { copy, failure ->
+                val text = copy.takeIf { it.size > 0 }?.let { decodedText(body, it) }
+                report(cfg, payload, response, text, failure)
             }
         return response
             .newBuilder()
@@ -173,11 +174,11 @@ object BajutsuNet {
      * Passes the response body through to the app, keeping the first [BODY_COPY_LIMIT] bytes it reads.
      *
      * [onDone] runs once, at whichever comes first: the end of the stream, a full copy, a read
-     * failure, or `close()`.
+     * failure, or `close()`. A read failure is passed along with the copy.
      */
     private class CopyingSource(
         delegate: Source,
-        private val onDone: (Buffer) -> Unit,
+        private val onDone: (Buffer, IOException?) -> Unit,
     ) : ForwardingSource(delegate) {
         private val copy = Buffer()
         private val done = AtomicBoolean(false)
@@ -190,7 +191,7 @@ object BajutsuNet {
                 try {
                     super.read(sink, byteCount)
                 } catch (e: IOException) {
-                    finish()
+                    finish(e)
                     throw e
                 }
             if (read > 0 && !done.get()) {
@@ -205,8 +206,8 @@ object BajutsuNet {
             super.close()
         }
 
-        private fun finish() {
-            if (done.compareAndSet(false, true)) onDone(copy)
+        private fun finish(failure: IOException? = null) {
+            if (done.compareAndSet(false, true)) onDone(copy, failure)
         }
     }
 
@@ -217,12 +218,15 @@ object BajutsuNet {
         payload: JSONObject,
         response: Response,
         responseBody: String?,
+        failure: IOException? = null,
     ) {
         runCatching {
             payload
                 .put("status", response.code)
                 .put("responseHeaders", headersJson(response.headers))
             responseBody?.let { payload.put("responseBody", it) }
+            // Beside the status, as iOS reports a transfer that broke off after the response arrived.
+            failure?.let { payload.put("error", it.toString()) }
             post(cfg, payload)
         }.onFailure { Log.w(TAG, "failed to report exchange to the collector", it) }
     }
