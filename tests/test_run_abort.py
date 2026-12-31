@@ -256,3 +256,25 @@ def test_a_report_that_cannot_be_re_rendered_still_fails_the_manifest(tmp_path: 
 
     assert abort.fail_written_report(tmp_path, "DeviceError: gone") is True
     assert json.loads(path.read_text(encoding="utf-8"))["ok"] is False
+
+
+def test_a_run_record_that_cannot_be_written_only_warns(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A file where the run directory belongs, so every write under it fails.
+    run_dir = tmp_path / "run"
+    run_dir.write_text("", encoding="utf-8")
+
+    abort.write_run_start(
+        run_dir,
+        run_id="run",
+        scenarios=[],
+        target="app",
+        source_name=None,
+        label="",
+        config_source={"kind": "local"},
+        secret_values=[],
+        patterns=[],
+    )
+
+    assert "writing run.json failed" in caplog.text
