@@ -112,7 +112,7 @@ Form: `press: <key>` or `press: { key, count?, into? }`. Keys: [Press](../genera
 
 | Form | Behavior | Platforms |
 |---|---|---|
-| [`selectOption: { sel, option }`](../generated/scenario-steps.md#selectoption) | Sets a native `<select>`. `option` matches the option's value, not its label. | Web |
+| [`selectOption: { sel, option }`](../generated/scenario-steps.md#selectoption) | Sets a native `<select>` and sends `input`, then `change`. `option` matches the option's value, not its label. The step fails when the `<select>` or the option is not enabled. | Web |
 | [`setPickerValue: { sel, value }`](../generated/scenario-steps.md#setpickervalue) | Moves one wheel to the row whose value is `value`. `sel` must match one wheel. A multi-component picker takes one step per wheel. | iOS XCUITest, Android |
 | [`selectPhotos: { indices, timeout }`](../generated/scenario-steps.md#selectphotos) | Taps the grid cells at the zero-based `indices` in an open system photo picker, then confirms. `indices` is non-empty, has no repeats, and has no negatives ([`select_photos.py`](../../../bajutsu/common/scenario/models/actions/select_photos.py)). `timeout` bounds the grid wait and the confirm control. | iOS XCUITest, Android |
 | [`chooseFiles: { into, files }`](../generated/scenario-steps.md#choosefiles) | Sets the files of an `<input type=file>` without opening the OS dialog. A hidden input works. | Web |
@@ -137,6 +137,9 @@ Form: `press: <key>` or `press: { key, count?, into? }`. Keys: [Press](../genera
   Code: [source](../../../bajutsu/common/scenario/models/actions/swipe.py).
 - On web, a directional `swipe` is a wheel or touch scroll and does not move a grabbed element.
   Use `drag` for a divider, slider, or handle. On iOS and Android the two coincide.
+- On web, touch input needs a Chromium-based browser kind. A device preset on Firefox or WebKit
+  uses the mouse and wheel instead. A mobile WebKit preset has no wheel either. Preflight refuses
+  a `scroll` or a directional `swipe` on it.
 - `swipe` `direction` is the finger's direction. `scroll` `direction` is the direction the content
   moves, so `down` reveals items below the fold. The default is `down`.
 - `scroll` is a condition wait. It stops when the center of `to` is on screen. It fails after

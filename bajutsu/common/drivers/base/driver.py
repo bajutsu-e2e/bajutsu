@@ -103,9 +103,11 @@ class Driver(Protocol):
     # orchestrator taps a `press` step's `into` first, as for `type`. A backend advertises one
     # `pressKey.<Key>` token per key it can send and raises UnsupportedAction for the rest.
     def press_key(self, key: str, count: int) -> None: ...
-    # Set a native `<select>` (resolved by `sel`) to the option whose value is `option`. Web-only:
-    # a `<select>` has no native counterpart on iOS / Android, so those backends raise
-    # UnsupportedAction (BE-0191).
+    # Set a native `<select>` (resolved by `sel`) to the option whose value is `option`, firing the
+    # page's `input` then `change` events. A disabled `<select>`, or an option disabled itself or
+    # under a disabled `<optgroup>`, raises ElementNotFound rather than being set where a user could
+    # not pick it. Web-only: a `<select>` has no native counterpart on iOS / Android, so those
+    # backends raise UnsupportedAction (BE-0191).
     def select_option(self, sel: Selector, option: str) -> None: ...
     # Set the files of the `<input type=file>` `sel` resolves to, and fire the page's `input` and
     # `change` events, without opening the OS file dialog (BE-0535). The input may be hidden: no

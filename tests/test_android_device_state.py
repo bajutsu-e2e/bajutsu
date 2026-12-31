@@ -345,9 +345,9 @@ def test_run_preflight_applies_the_value_check_to_adb_alone() -> None:
     from bajutsu.common.runner.pipeline import _step_value_problems
 
     sc = _sc({"overrideStatusBar": {"time": "9:41 AM"}})
-    assert "time '9:41 AM' must be H:MM or HH:MM" in _step_value_problems("adb", sc)
+    assert "time '9:41 AM' must be H:MM or HH:MM" in _step_value_problems("adb", sc, None)
     # iOS keeps `simctl status_bar`'s own wider `time`.
-    assert _step_value_problems("xcuitest", sc) == ""
+    assert _step_value_problems("xcuitest", sc, None) == ""
 
 
 # --- runsOn.android.locale ---

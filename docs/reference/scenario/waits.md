@@ -38,7 +38,11 @@ The messages come from [`waits/_functions.py`](../../../bajutsu/common/orchestra
 
 ### `until: request`
 
-The matcher is the `request` assertion matcher, and it needs the run's network collector to be on. `count` is a lower bound here. See [network](network.md) for the matcher fields and the collector ([`wait_request.py`](../../../bajutsu/common/scenario/models/assertions/wait_request.py)).
+The matcher is the `request` assertion matcher, and it needs the run's network collector to be on. `count` is a lower bound here.
+
+The count covers every exchange observed since the scenario began, including earlier ones. A request that completed before the wait satisfies it at the first poll. To wait for a repeat of a request, raise `count`.
+
+See [network](network.md) for the matcher fields and the collector ([`wait_request.py`](../../../bajutsu/common/scenario/models/assertions/wait_request.py)).
 
 ### `until: settled`
 

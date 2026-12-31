@@ -285,6 +285,11 @@ jobs:
       - name: read_attributes (Playwright)
         run: uv run --no-sync pytest tests/test_playwright_read_attribute_web.py -m web -n0
 
+      # What an input op does to the page is only observable in a real DOM; same `-m web -n0`
+      # reasoning as above.
+      - name: Web input fidelity (Playwright)
+        run: uv run --no-sync pytest tests/test_web_input_fidelity_web.py -m web -n0
+
       # Which elements a custom `driver.idAttributes` list collects, and which of them keeps a
       # label (BE-0543), is only observable in a real DOM; same `-m web -n0` reasoning as above.
       - name: QUERY_JS id attributes (Playwright)

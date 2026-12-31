@@ -58,6 +58,7 @@ from bajutsu.common.config import (
     xcuitest_tap_synthesis,
     xcuitest_targets_real_device,
 )
+from bajutsu.common.config.effective import WebConfig
 from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.toolchain import ToolchainFacts, current_toolchain_facts
@@ -561,7 +562,7 @@ class _ScenarioRunner:
                 return f"unsupported on backend '{pool.actuator}' (target '{name}'): {'; '.join(reasons)}"
             if problems := _settings_problems(pool.actuator, pool.eff, s, pool.udid_spec):
                 return f"unsupported on backend '{pool.actuator}' (target '{name}'): {problems}"
-            if problems := _step_value_problems(pool.actuator, steps_for_target(s, name)):
+            if problems := _step_value_problems(pool.actuator, steps_for_target(s, name), pool.eff):
                 return f"unsupported on backend '{pool.actuator}' (target '{name}'): {problems}"
         return self._group_erase_problem(s) or self._group_runner_problem(s)
 
@@ -1276,7 +1277,7 @@ class _ScenarioRunner:
         # was resolved; the routed path above already ran it per target.
         if not routed and (problems := _settings_problems(actuator, self.eff, s, self.udid_spec)):
             reasons.append(problems)
-        if not routed and (problems := _step_value_problems(actuator, s)):
+        if not routed and (problems := _step_value_problems(actuator, s, self.eff)):
             reasons.append(problems)
         if reasons:
             if self.progress is not None:
@@ -2402,12 +2403,24 @@ def _settings_problems(actuator: str | None, eff: Effective, s: Scenario, udid_s
     return "; ".join(check.problems())
 
 
-def _step_value_problems(actuator: str | None, s: Scenario) -> str:
-    """Why a step's values cannot be applied on *actuator*'s platform, or "" (BE-0478).
+def _step_value_problems(actuator: str | None, s: Scenario, eff: Effective | None) -> str:
+    """Why a step cannot be applied on *actuator*'s platform or *eff*'s target, or "" (BE-0478).
 
-    The capability check admits a step by kind; this one reads its values. Only the Android demo
-    mode narrows a step's values today, and it would otherwise accept a value it then ignores.
+    The capability check admits a step by kind; this one reads its values and the target's config.
+    The Android demo mode narrows a status bar's values, and would otherwise accept a value it then
+    ignores. A mobile WebKit target cannot scroll.
     """
+    web = eff.platform_config if eff is not None else None
+    if actuator == "playwright" and isinstance(web, WebConfig):
+        from bajutsu.common.drivers.playwright import PlaywrightDriver
+        from bajutsu.common.drivers.playwright.playwright_driver import SCROLL_UNSUPPORTED
+
+        if PlaywrightDriver.can_scroll(web.browser, web.device_mode):
+            return ""
+        return "; ".join(
+            f"{path}: {SCROLL_UNSUPPORTED}"
+            for path in capability_preflight.scroll_step_locations(s)
+        )
     if actuator != "adb":
         return ""
     return "; ".join(capability_preflight.android_status_bar_problems(s))
