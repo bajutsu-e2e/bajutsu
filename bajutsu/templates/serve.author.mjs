@@ -32,6 +32,7 @@ import {parseCollectionQuery, parseGroupQuery, parseScreenQuery, parseShareQuery
 // lets so the registration below can wrap them in delegating functions that read the current
 // assignment at call time, rather than the `window.*` globals BE-0202 used.
 let authorInit=()=>{}, authorRefresh=()=>{}, applyCaptureCapability=()=>{}, authorOpenAt=async()=>{};
+let authorConfirmDiscard=()=>true, authorDiscard=()=>{};
 
 // Wire the section modules' listeners first — their bodies only define; this entry module owns the
 // explicit order. This must run before applyLayoutTier() below ever mounts the tiler: mount()
@@ -461,6 +462,9 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   let auSteps=[];            // [{stepId, action, fields, screenshotUrl, elementsUrl}]
   let auIdx=-1;              // currently displayed step index
   let auPath='';             // scenario file path for save
+  let auTarget='';           // the target auPath was loaded from; Save writes nowhere else
+  let auSaved='';            // the YAML as loaded or last saved, to tell unsaved edits apart
+  let auGen=0;               // bumped on a target / config change, so late responses are dropped
   let auResolvedSel=null;    // last resolved selector from picker
   let enrichResult=null;     // last enrichment response {expect, settle, note}
   // Capture state.
@@ -577,7 +581,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   }
 
   on('#au-finish','click',async()=>{
-    if(!capActive)return;
+    if(!capActive||!auConfirmDiscard())return;  // a successful Finish loads the capture over the editor
     $('#au-status').textContent='Saving…';$('#au-status').className='status run';
     try{
       const r=await fetch('/api/capture/finish',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -607,6 +611,37 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     setMode('edit');
     await auLoad();
   }
+
+  // ---- the open file: unsaved edits, and detaching it from a target ----
+  function auDirty(){return $('#au-yaml').value!==auSaved;}
+  function auConfirmDiscard(){return !auDirty()||confirm('Discard the unsaved YAML edits?');}
+  // Forget the open file. `keepYaml` leaves the text in the editor (text no file backs, or edits the
+  // author chose to keep); with no path, Save cannot write it anywhere.
+  function auDetach(keepYaml){
+    // A boot-time call must not wipe the status a mode switch just explained.
+    const stale=auPath||$('#au-status').className==='status run';
+    auGen++;auAuditSeq++;clearTimeout(auLintTimer);
+    auPath='';auTarget='';auSteps=[];auIdx=-1;auResolvedSel=null;enrichResult=null;
+    if(!keepYaml){$('#au-yaml').value='';auSaved='';}
+    ['#au-save','#au-enrich','#au-codegen','#au-prev','#au-next'].forEach(id=>{$(id).disabled=true;});
+    ['#au-enrich-panel','#au-feedback','#au-grade','#au-audit'].forEach(id=>{$(id).hidden=true;});
+    auCodegenReset();
+    auDiagnostics=[];auRenderProblems();auRenderGutter();auHideComplete();
+    if(keepYaml&&$('#au-yaml').value)auLintSoon();
+    if(stale){$('#au-status').textContent='';$('#au-status').className='status';}
+    if(capActive)return;  // the step list and screenshot belong to the capture in progress
+    auRenderStepList();
+    $('#au-step-label').textContent='No step loaded';
+    $('#au-screenshot').hidden=true;$('#au-placeholder').hidden=false;
+    $('#au-placeholder').textContent='Pick a mode: Capture a new flow, or load a scenario to Edit / Enrich.';
+  }
+  window.addEventListener('beforeunload',e=>{
+    if(auDirty()){e.preventDefault();e.returnValue='';}
+  });
+
+  authorConfirmDiscard=auConfirmDiscard;
+  // The live session goes first: a reload that leaves it open holds the server's one capture slot.
+authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
 
   // ---- Edit mode (BE-0013): screenshot picker + structured YAML editing ----
   async function auLoadScenarios(){
@@ -656,15 +691,18 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     const [path,scnName]=combo.split('|');
     const target=$('#au-target').value;
     const runId=$('#au-run').value;
-    auPath=path;
+    const gen=auGen;
     $('#au-status').textContent='Loading…';$('#au-status').className='status run';
     try{
       let url='/api/scenario?target='+encodeURIComponent(target)+'&path='+encodeURIComponent(path);
       if(runId)url+='&runId='+encodeURIComponent(runId)+'&scenario='+encodeURIComponent(scnName);
       const r=await fetch(url);
       const d=await r.json();
+      if(gen!==auGen)return;
       if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      auPath=path;auTarget=target;
       $('#au-yaml').value=d.yaml||'';
+      auSaved=$('#au-yaml').value;
       $('#au-save').disabled=false;
       auRenderGutter();auLint();
       auSteps=d.steps||[];
@@ -825,10 +863,12 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     const s=auSteps[auIdx];
     const combo=$('#au-scenario').value;
     const scnName=combo?(combo.split('|')[1]||''):'';
+    const gen=auGen;
     try{
       const r=await fetch('/api/scenario/apply-selector',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({yaml:$('#au-yaml').value,scenario:scnName,stepIndex:auIdx,selector:auResolvedSel})});
       const d=await r.json();
+      if(gen!==auGen)return;
       if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
       $('#au-yaml').value=d.yaml;
       auRenderGutter();auLintSoon();
@@ -891,6 +931,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     // Fail loudly: if validation is unavailable (network / non-2xx / bad body), surface an
     // unanchored diagnostic rather than clearing findings — a "clean" editor must mean "validated
     // clean", not "couldn't validate".
+    const gen=auGen;
     try{
       const r=await fetch('/api/lint',{method:'POST',headers:{'Content-Type':'application/json'},
         // The selected target adds the checks `bajutsu lint --config --target` runs (BE-0467).
@@ -898,8 +939,10 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
       if(!r.ok)throw new Error('/api/lint returned '+r.status);
       const d=await r.json();
       if(!Array.isArray(d.diagnostics))throw new Error('unexpected response');
+      if(gen!==auGen)return;
       auDiagnostics=d.diagnostics;
     }catch(e){
+      if(gen!==auGen)return;
       auDiagnostics=[{line:null,column:null,message:'Inline validation unavailable ('+e+')',severity:'error'}];
     }
     auRenderGutter();auRenderProblems();
@@ -1028,7 +1071,9 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   on('#au-save','click',async()=>{
     if(!auPath){$('#au-status').textContent='Nothing to save yet — capture a flow or load a scenario first.';$('#au-status').className='status ng';return;}
     const target=$('#au-target').value;
+    if(target!==auTarget){$('#au-status').textContent='This file was loaded from another target — load it again before saving.';$('#au-status').className='status ng';return;}
     const yaml=$('#au-yaml').value;
+    const gen=auGen;
     $('#au-save').disabled=true;
     $('#au-status').textContent='Saving…';$('#au-status').className='status run';
     try{
@@ -1036,9 +1081,9 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
         body:JSON.stringify({target:target,path:auPath,yaml:yaml})});
       const d=await r.json();
       if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';}
-      else{$('#au-status').textContent='Saved ✓';$('#au-status').className='status ok';}
+      else{if(gen===auGen)auSaved=yaml;$('#au-status').textContent='Saved ✓';$('#au-status').className='status ok';}
     }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
-    $('#au-save').disabled=false;
+    if(gen===auGen)$('#au-save').disabled=false;
   });
 
   // ---- Enrich mode (BE-0014): propose assertions over the open scenario ----
@@ -1089,10 +1134,12 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     const combo=$('#au-scenario').value;
     if(!combo)return;
     const scnName=combo.split('|')[1]||'';
+    const gen=auGen;
     try{
       const r=await fetch('/api/scenario/enrich-apply',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({yaml:$('#au-yaml').value,scenario:scnName,expect:enrichResult.expect||[],settle:enrichResult.settle||null})});
       const d=await r.json();
+      if(gen!==auGen)return;
       if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
       $('#au-yaml').value=d.yaml;
       auRenderGutter();auLintSoon();
@@ -1111,16 +1158,18 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     $('#au-enrich').disabled=true;
     $('#au-enrich-panel').hidden=true;
     $('#au-status').textContent='Enriching — replaying steps and proposing assertions…';$('#au-status').className='status run';
+    const gen=auGen;
     try{
       const r=await fetch('/api/enrich',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({target:target,scenario:path,name:scnName})});
       const d=await r.json();
+      if(gen!==auGen)return;
       if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
       const count=(d.expect||[]).length;
       $('#au-status').textContent=count+' assertion'+(count===1?'':'s')+' proposed';$('#au-status').className='status ok';
       enrichRender(d);
     }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
-    finally{$('#au-enrich').disabled=false;}
+    finally{if(gen===auGen)$('#au-enrich').disabled=false;}
   });
 
   on('#au-enrich-accept','click',enrichApply);
@@ -1145,7 +1194,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   on('#au-prev','click',()=>{if(auIdx>0)auShowStep(auIdx-1);});
   on('#au-next','click',()=>{if(auIdx<auSteps.length-1)auShowStep(auIdx+1);});
   // Load button.
-  on('#au-load','click',auLoad);
+  on('#au-load','click',()=>{if(auConfirmDiscard())auLoad();});
   // Live Edit session controls (BE-0262).
   on('#au-live-start','click',auLiveStart);
   on('#au-live-stop','click',auLiveStop);
@@ -1155,7 +1204,15 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   // Target change reloads scenarios and re-picks the emit valid for the new backend; any open
   // codegen result is for the old target, so drop it rather than let Copy/Download export a stale file.
   // A live session is bound to the old target's driver, so close it too (BE-0262).
-  on('#au-target','change',()=>{if(liveActive)auLiveStop();auLoadScenarios();auSyncEmit();auCodegenReset();auLintSoon();});
+  // The open file belongs to the previous target, so it is dropped (after asking, if edited).
+  on('#au-target','change',()=>{
+    if(auPath&&!auConfirmDiscard()){
+      $('#au-target').value=auTarget;syncPlatform('#panel-author','#au-target');auSyncEmit();return;
+    }
+    if(liveActive)auLiveStop();
+    auDetach(!auPath);
+    auLoadScenarios();auSyncEmit();
+  });
   // YAML textarea edits enable save and re-validate (BE-0138): gutter updates instantly, lint debounced.
   on('#au-yaml','input',()=>{
     $('#au-save').disabled=false;auRenderGutter();auLintSoon();
@@ -1193,6 +1250,9 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   // has no row in the editor, so it opens on the first step.
   authorOpenAt=async function({target,scenario,runId,step}){
     showView('authoring');
+    if(!auConfirmDiscard())return;
+    if(liveActive)auLiveStop();  // the target may change below without a change event
+    auDetach(false);
     if(target&&[...$('#au-target').options].some(o=>o.value===target))$('#au-target').value=target;
     await auLoadScenarios();
     const opt=[...$('#au-scenario').options].find(o=>o.value.split('|')[1]===scenario);
@@ -1208,8 +1268,12 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     const m=/^main-(\d+)$/.exec(step||'');
     if(m&&+m[1]<auSteps.length)auShowStep(+m[1]);
   };
-  // Called by loadShared() after targets arrive — re-populate if Author is already visible.
+  // Called by loadShared() once a newly bound config's targets arrive. The open file came from the
+  // previous config, so it is dropped even where the new one has a target of the same name.
   authorRefresh=function(){
+    if(!auInited)return;  // authorInit loads everything on first visit
+    if(liveActive)auLiveStop();
+    auDetach(!auPath||(auDirty()&&!confirm('The config changed, so this file can no longer be saved here. Discard the unsaved YAML edits? Cancel keeps the text so you can copy it.')));
     auLoadScenarios();
     auSyncEmit();
   };
@@ -1223,7 +1287,8 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
 // at call time, so registering here — right after the IIFE assigned them — loses nothing.
 registerHooks({syncPlatform, replayCodegen,
   authorInit:(...a)=>authorInit(...a), authorRefresh:(...a)=>authorRefresh(...a),
-  applyCaptureCapability:(...a)=>applyCaptureCapability(...a), authorOpenAt:(...a)=>authorOpenAt(...a)});
+  applyCaptureCapability:(...a)=>applyCaptureCapability(...a), authorOpenAt:(...a)=>authorOpenAt(...a),
+  authorConfirmDiscard:()=>authorConfirmDiscard(), authorDiscard:()=>authorDiscard()});
 
 // Attach the delegated listeners the registrations above dispatch through. The listeners
 // cover the fixed type list and read the registrations live, so this call's position only

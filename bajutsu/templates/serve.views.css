@@ -1278,6 +1278,7 @@ button.run,button.stop,.tab,.vstab,.modetab{min-height:44px}
 .au-placeholder{padding:2em;text-align:center;color:var(--mut);font-size:var(--fs-sm)}
 
 .au-feedback{display:flex;gap:.5em;align-items:center;font-size:var(--fs-xs)}
+.au-feedback[hidden]{display:none}
 
 .au-rung{padding:2px 8px;border-radius:var(--radius-sm);font-weight:600;font-size:var(--fs-xs)}
 

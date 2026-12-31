@@ -337,6 +337,11 @@ jobs:
       - name: Replay report reset (Playwright)
         run: uv run --no-sync pytest tests/serve/test_replay_report_reset_web.py -m web -n0
 
+      # Which file the Authoring editor may save, and when it asks before dropping edits, lives in
+      # the page's own script; same `-m web -n0` reasoning as above.
+      - name: Authoring edit state (Playwright)
+        run: uv run --no-sync pytest tests/serve/test_author_edit_state_web.py -m web -n0
+
   # Web network smoke (BE-0282): the one job that drives the real network path — page.route
   # interception, requestfinished capture, the `mocked` provenance flag, and redaction of
   # really-captured evidence — which the demo `smoke` above opts out of with --no-network. It runs

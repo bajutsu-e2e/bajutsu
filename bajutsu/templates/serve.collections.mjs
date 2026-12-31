@@ -196,8 +196,8 @@ async function followCollectionLink(link){
     const box=$('#ev-collection');
     if(!orgChoices.includes(link.org)){
       box.innerHTML='<div class="empty" data-testid="collections.not-found">Collection not found.</div>';
-    }else if(confirm(`This link opens a collection in organization "${link.org}". Switch to it?`)){
-      switchOrg(link.org);return;
+    }else if(confirm(`This link opens a collection in organization "${link.org}". Switch to it?`)&&await switchOrg(link.org)){
+      return;
     }else{
       box.innerHTML='<div class="empty"></div>';
       box.querySelector('.empty').textContent=`This link opens a collection in organization "${link.org}".`;
