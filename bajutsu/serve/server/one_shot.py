@@ -472,6 +472,8 @@ class _SignalRelay:
                     break
             if self._done.is_set():
                 return
+            if not self._stop_waiting.is_set():
+                continue  # a later Ctrl-Z already took the stop, so nothing is pending
             os.kill(os.getpid(), signal.SIGTSTP)
             while self._stop_waiting.is_set() and not self._done.wait(_SPAWN_POLL_S):
                 pass

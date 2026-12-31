@@ -527,6 +527,30 @@ def test_a_stop_with_no_child_yet_is_taken_once_the_wait_ends(
     assert sent == (group if registers else [("self", signal.SIGTSTP)])
 
 
+@pytest.mark.parametrize("registers", [True, False])
+def test_a_second_ctrl_z_takes_the_pending_stop_only_once(
+    registers: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    default_signal: Callable[[signal.Signals], None],
+) -> None:
+    default_signal(signal.SIGTSTP)
+    sent: list[int] = []
+
+    def self_signal(_pid: int, sig: int) -> None:
+        sent.append(sig)
+
+    monkeypatch.setattr(os, "kill", self_signal)
+    monkeypatch.setattr(os, "killpg", lambda _pgid, _sig: None)
+    monkeypatch.setattr(one_shot, "_SPAWN_WAIT_S", 0.2)
+    child = _LateChild()
+    with one_shot.cancel_on_signals(child):
+        signal.raise_signal(signal.SIGTSTP)
+        signal.raise_signal(signal.SIGTSTP)  # the operator presses it again while nothing happens
+        child.group = 4242 if registers else None
+        time.sleep(0.5)  # past the wait, when a stale redelivery would have been sent
+    assert sent == [signal.SIGTSTP]
+
+
 # Only the wrapper is slowed: its child reads this file too, and would otherwise print too late.
 _SLOW_REGISTRATION = """
 import pathlib
