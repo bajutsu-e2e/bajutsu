@@ -4,17 +4,6 @@ import android.graphics.Rect
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 
-// The element identity the host addresses a gesture by, as (query parameter, XML attribute).
-// Four fields, none of them a coordinate: the host picks the element, and this names it again
-// against a dump taken here.
-internal val IDENTITY_FIELDS =
-    listOf(
-        "rid" to "resource-id",
-        "desc" to "content-desc",
-        "text" to "text",
-        "cls" to "class",
-    )
-
 // SystemUI owns the status/navigation-bar windows that dumpWindowHierarchy's full tree carries
 // and the platform `uiautomator dump` (active window only) omits. The host drops these before
 // it counts matches (`bajutsu/common/backend_cli/adb_resident/_functions.py` narrowed_root, keyed off this same

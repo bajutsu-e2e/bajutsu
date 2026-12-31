@@ -8,8 +8,6 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.uiautomator.UiDevice
 
-private const val DEFAULT_LONG_PRESS_MS = 700
-
 // The double tap's two intervals, both comfortably inside the platform's 300ms window and
 // above Compose's 40ms floor (`doubleTapMinTimeMillis`, which rejects a pair that arrives too
 // fast to be two deliberate taps). Chosen numbers, not measured ones — that is the point.
@@ -88,7 +86,7 @@ private fun injectTouch(
         }
 
         "longPress" -> {
-            val ms = request.param("durationMs")?.toIntOrNull() ?: DEFAULT_LONG_PRESS_MS
+            val ms = request.longPressMs()
             injectLongPress(x, y, ms.toLong())
         }
 
