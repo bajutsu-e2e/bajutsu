@@ -761,14 +761,20 @@ function setCfgOrigin(origin,org){
 // Switching org repoints every tab at once (runs, evidence, secrets), so the page is
 // reloaded rather than each view refreshed: a partial update would leave already-rendered views
 // showing the previous tenant's data. On refusal the boot read runs again, so the select re-syncs to
-// the org still in force instead of showing one the server rejected.
+// the org still in force instead of showing one the server rejected. Unsaved Authoring edits are asked
+// about before the server switches: asked at the reload, a refusal would leave the old org's file open
+// in a session that now saves into the new one. Resolves false when the org did not change.
 async function switchOrg(slug){
+  const resync=async()=>{const c=await getJSON('/api/config',{hasConfig:false});setOrgBadge(c.actor,c.org,c.orgs)};
+  if(!hook('authorConfirmDiscard')()){await resync();return false}
   const d=await postJSON('/api/org',{org:slug},{error:'switch failed'});
   // Re-read the boot payload and re-render the header alone, rather than re-running `loadConfig`:
   // its tail opens the "Open config" modal when no config is bound, so a refused switch would pop a
   // dialog over whatever the user was doing.
-  if(d.error){alert(d.error);const c=await getJSON('/api/config',{hasConfig:false});setOrgBadge(c.actor,c.org,c.orgs);return}
+  if(d.error){alert(d.error);await resync();return false}
+  hook('authorDiscard')();  // agreed to above, so the reload does not ask again
   location.reload();
+  return true;
 }
 // Set the nav's config-name label and reveal the "View" button only when a config is actually bound.
 function setCfgName(text,hasConfig){if(hasConfig)configBound=true;$('#cfgname').textContent=text;$('#viewcfg').hidden=!hasConfig}

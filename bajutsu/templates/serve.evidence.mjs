@@ -530,8 +530,8 @@ async function followShareLink(link){
     if(!orgChoices.includes(link.org)){
       // The same message as a deleted run, so the URL does not say whether the run exists.
       $('#ev-report').innerHTML='<div class="empty" data-testid="report.error">Run not found.</div>';
-    }else if(confirm(`This link opens a run in organization "${link.org}". Switch to it?`)){
-      switchOrg(link.org);return;  // reloads with the query still in place, which follows it again
+    }else if(confirm(`This link opens a run in organization "${link.org}". Switch to it?`)&&await switchOrg(link.org)){
+      return;  // reloads with the query still in place, which follows it again
     }else{
       $('#ev-report').innerHTML='<div class="empty"></div>';
       $('#ev-report>.empty').textContent=`This link opens a run in organization "${link.org}".`;

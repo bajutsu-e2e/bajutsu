@@ -31,6 +31,7 @@ import {parseCollectionQuery, parseGroupQuery, parseScreenQuery, parseShareQuery
 // lets so the registration below can wrap them in delegating functions that read the current
 // assignment at call time, rather than the `window.*` globals BE-0202 used.
 let authorInit=()=>{}, authorRefresh=()=>{}, applyCaptureCapability=()=>{}, authorOpenAt=async()=>{};
+let authorConfirmDiscard=()=>true, authorDiscard=()=>{};
 
 // Wire the section modules' listeners first — their bodies only define; this entry module owns the
 // explicit order. This must run before applyLayoutTier() below ever mounts the tiler: mount()
@@ -636,6 +637,9 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   window.addEventListener('beforeunload',e=>{
     if(auDirty()){e.preventDefault();e.returnValue='';}
   });
+
+  authorConfirmDiscard=auConfirmDiscard;
+  authorDiscard=()=>auDetach(false);
 
   // ---- Edit mode (BE-0013): screenshot picker + structured YAML editing ----
   async function auLoadScenarios(){
@@ -1269,7 +1273,8 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
 // at call time, so registering here — right after the IIFE assigned them — loses nothing.
 registerHooks({syncPlatform, replayCodegen,
   authorInit:(...a)=>authorInit(...a), authorRefresh:(...a)=>authorRefresh(...a),
-  applyCaptureCapability:(...a)=>applyCaptureCapability(...a), authorOpenAt:(...a)=>authorOpenAt(...a)});
+  applyCaptureCapability:(...a)=>applyCaptureCapability(...a), authorOpenAt:(...a)=>authorOpenAt(...a),
+  authorConfirmDiscard:()=>authorConfirmDiscard(), authorDiscard:()=>authorDiscard()});
 
 // Attach the delegated listeners the registrations above dispatch through. The listeners
 // cover the fixed type list and read the registrations live, so this call's position only

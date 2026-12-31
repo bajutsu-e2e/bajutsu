@@ -19,7 +19,7 @@ from bajutsu import serve as srv
 if importlib.util.find_spec("playwright") is None:
     pytest.skip("Playwright (the web extra) is not installed", allow_module_level=True)
 
-from playwright.sync_api import Dialog, Page, Request, sync_playwright
+from playwright.sync_api import Dialog, Page, Request, Route, sync_playwright
 
 pytestmark = pytest.mark.web
 
@@ -199,3 +199,81 @@ def test_finish_asks_before_replacing_edits(editor: _Editor) -> None:
     page.click("#au-finish")
     assert len(editor.dialogs) == 1
     assert finishes == []
+
+
+def test_hidden_picker_feedback_is_not_shown(editor: _Editor) -> None:
+    assert editor.page.get_attribute("#au-feedback", "hidden") is not None
+    assert editor.page.is_hidden("#au-apply")
+
+
+_SWITCH = "async () => (await import('/serve.core.mjs')).switchOrg('beta')"
+
+
+def _org_posts(editor: _Editor, reply: str = "{}") -> list[str]:
+    posts: list[str] = []
+    editor.page.on("request", lambda r: posts.append(r.url) if r.url.endswith("/api/org") else None)
+    editor.page.route(
+        "**/api/org", lambda r: r.fulfill(content_type="application/json", body=reply)
+    )
+    return posts
+
+
+def test_a_cancelled_org_switch_does_not_switch(editor: _Editor) -> None:
+    posts = _org_posts(editor)
+    text = editor.edit()
+    assert editor.page.evaluate(_SWITCH) is False
+    assert posts == []
+    assert editor.page.input_value("#au-yaml") == text
+    assert len(editor.dialogs) == 1
+
+
+def test_a_confirmed_org_switch_asks_once_and_reloads(editor: _Editor) -> None:
+    posts = _org_posts(editor)
+    editor.edit()
+    editor.accept = True
+    with editor.page.expect_navigation():
+        editor.page.evaluate(f"() => {{ ({_SWITCH})(); }}")
+    assert len(posts) == 1
+    assert editor.dialogs == ["Discard the unsaved YAML edits?"]
+
+
+def test_a_refused_org_switch_keeps_the_edits(editor: _Editor) -> None:
+    _org_posts(editor, '{"error": "not yours"}')
+    text = editor.edit()
+    editor.accept = True
+    assert editor.page.evaluate(_SWITCH) is False
+    assert editor.page.input_value("#au-yaml") == text
+
+
+@pytest.mark.parametrize(
+    ("module", "follow", "host"),
+    [
+        ("evidence", "followShareLink({run: 'r1', org: 'beta'})", "#ev-report"),
+        ("collections", "followCollectionLink({slug: 's', org: 'beta'})", "#ev-collection"),
+    ],
+)
+def test_a_link_to_another_org_keeps_the_edits_when_declined(
+    editor: _Editor, module: str, follow: str, host: str
+) -> None:
+    posts = _org_posts(editor)
+
+    # An org-less server has no org to act as, so give the page one through the boot payload.
+    def with_orgs(route: Route) -> None:
+        body = route.fetch().json() | {"actor": "me", "org": "alpha", "orgs": ["alpha", "beta"]}
+        route.fulfill(content_type="application/json", body=json.dumps(body))
+
+    editor.page.route("**/api/config", with_orgs)
+    with editor.page.expect_response("**/api/config"):
+        editor.page.reload()
+    editor.page.locator("#au-scenario option", has_text="smoke").first.wait_for(state="attached")
+    editor.page.locator("#orgsw").wait_for()
+    editor.load()
+    text = editor.edit()
+    # Accept the link's own question, then decline to drop the edits.
+    answers = iter([True, False])
+    editor.page.remove_listener("dialog", editor._dialog)
+    editor.page.on("dialog", lambda d: d.accept() if next(answers) else d.dismiss())
+    editor.page.evaluate(f"async () => (await import('/serve.{module}.mjs')).{follow}")
+    assert posts == []
+    assert editor.page.input_value("#au-yaml") == text
+    assert 'organization "beta"' in (editor.page.text_content(host) or "")
