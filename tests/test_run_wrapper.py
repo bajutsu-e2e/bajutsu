@@ -490,9 +490,11 @@ class _LateChild:
     def pgid(self) -> int | None:
         return self.group
 
-    def request(self) -> None: ...
+    def request(self) -> None:
+        """No test here cancels."""
 
-    def kill(self) -> None: ...
+    def kill(self) -> None:
+        """No test here kills."""
 
 
 @pytest.mark.parametrize("registers", [True, False])
