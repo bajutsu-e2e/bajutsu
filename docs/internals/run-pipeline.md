@@ -131,7 +131,10 @@ The rules:
   `KeyboardInterrupt`, `BackendCrashError`, and `DeviceError` are not internal errors.
 - **Cancel.** A cancel request raises `RunCancelled` ([`cancellation.py`](../../bajutsu/common/cancellation.py)) at a step boundary or inside a poll.
   The scenario ends with `failure: "cancelled"`.
-  A cancel can also stop `beforeScenario` or `afterScenario`. That reason starts with `cancelled: `.
+  A cancel can also stop `beforeScenario` or `afterScenario`.
+  The reason starts with `cancelled: ` when every unsuccessful entry in that phase stopped that way.
+  A scenario can already carry a `failure` when `afterScenario` runs.
+  The reason from `afterScenario` then follows it, with no `cancelled: ` of its own.
   [Reports](../guides/reports.md#cancelled-runs) says how history views count a cancel.
 - **`--step` gate.** A scenario driven by hand under `--step`
   gets `failure: "interactive: <action>"`. It gets this even if all assertions passed.

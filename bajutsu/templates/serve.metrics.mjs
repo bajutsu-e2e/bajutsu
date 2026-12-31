@@ -4,6 +4,7 @@
 // evaluated.
 import {$, esc, getJSON, isFetchError, FETCH_ERROR, registerHooks} from './serve.core.mjs';
 import {component} from './serve.components.mjs';
+import {runDot, runCancelNote} from './serve.pure.mjs';
 
 // ---- Cross-target comparison (BE-0226 unit 3, repointed by BE-0404): the org's targets ranked ----
 // Client-rendered from the unit-2 /api/metrics/targets model (JSON, not a server-rendered report
@@ -128,9 +129,9 @@ async function openMetricsDetail(name){
   if(!ul)return;
   if(isFetchError(runs)){ul.innerHTML='<li class="muted" data-testid="metrics.detail-error">Couldn’t load this target’s runs. Go back and retry.</li>';return}
   if(!Array.isArray(runs)||!runs.length){ul.innerHTML='<li class="muted" data-testid="metrics.detail-empty">No runs recorded for this target yet.</li>';return}
-  ul.innerHTML=runs.map(r=>`<li data-testid="metrics.detail-run"><span class="dot ${r.ok?'ok':r.cancelled?'cancel':'ng'}"></span>`
+  ul.innerHTML=runs.map(r=>`<li data-testid="metrics.detail-run"><span class="dot ${runDot(r)}"></span>`
     +`<span class="hid">${esc(r.id)}</span>`
-    +`<span class="hsum">${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${r.cancelled?' · cancelled':''}${r.scenarios&&r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}</span></li>`).join('');
+    +`<span class="hsum">${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${runCancelNote(r)}${r.scenarios&&r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}</span></li>`).join('');
 }
 
 // One delegated listener on the screen's root (BE-0560 unit 3, rule 4): the refresh button by

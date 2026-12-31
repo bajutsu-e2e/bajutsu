@@ -12,7 +12,7 @@ import {
   showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
   unavailableReason, openScreen, syncViewAddress, registerHooks,
 } from './serve.core.mjs';
-import {latest} from './serve.pure.mjs';
+import {latest, runVerdict} from './serve.pure.mjs';
 import {NARROW_MQ, prefersReducedMotion, motionOff, initAppearance} from './serve.theme.mjs';
 import './serve.design.mjs';  // registers loadDesign in sectionHooks
 import './serve.settings.mjs';  // registers the Settings/Admin entry reads in sectionHooks
@@ -661,7 +661,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     const url=scnName?'/api/runs?scenario='+encodeURIComponent(scnName):'/api/runs';
     const runs=await getJSON(url,[]);
     const opts=runs.map(r=>{
-      const label=r.id+' '+(r.ok?'✓':r.cancelled?'⊘ cancelled':'✗');
+      const label=r.id+' '+{passed:'✓',cancelled:'⊘ cancelled',failed:'✗'}[runVerdict(r)];
       return `<option value="${esc(r.id)}">${esc(label)}</option>`;
     }).join('');
     $('#au-run').innerHTML=opts||'<option value="">—</option>';

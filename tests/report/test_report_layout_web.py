@@ -107,3 +107,35 @@ def test_a_folded_groups_heading_stands_in_for_the_playing_row(page: Any, tmp_pa
             return row.top < view.bottom && row.bottom > view.top;
         }""",
     )
+
+
+@pytest.mark.web
+def test_only_failures_hides_a_cancelled_card_and_its_border_is_neutral(page: Any) -> None:
+    results = [
+        RunResult(scenario="failed", ok=False, steps=[], failure="expect: boom"),
+        RunResult(scenario="stopped", ok=False, steps=[], failure="cancelled"),
+    ]
+    page.set_content(html_report("run1", results))
+    borders: list[str] = page.eval_on_selector_all(
+        "details.scn", "ds => ds.map(d => getComputedStyle(d).borderTopColor)"
+    )
+    assert borders[0] != borders[1]
+    page.check("[data-act=only-failures]")
+    assert page.locator("details.scn .sname").all_inner_texts() == ["failed", "stopped"]
+    assert [d.is_visible() for d in page.locator("details.scn").all()] == [True, False]
+
+
+@pytest.mark.web
+def test_a_long_failure_is_clamped_only_while_the_card_is_closed(page: Any) -> None:
+    failure = "\n".join(f"line {i}" for i in range(8))
+    page.set_content(
+        html_report("run1", [RunResult(scenario="s1", ok=False, steps=[], failure=failure)])
+    )
+
+    def height() -> float:
+        box: float = page.eval_on_selector(".sfail", "e => e.getBoundingClientRect().height")
+        return box
+
+    opened = height()
+    page.eval_on_selector("details.scn", "d => { d.open = false; }")
+    assert height() < opened / 2

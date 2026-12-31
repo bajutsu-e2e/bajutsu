@@ -51,6 +51,7 @@ main{padding:1.1rem;max-width:1100px;margin:0 auto}
    .body's padding, and wide network tables are bounded by .detail{min-width:0}. */
 details.scn{container-type:inline-size;background:var(--card,#ffffff);border:1px solid var(--line,#d0d7de);border-radius:10px;margin:0 0 .9rem}
 details.scn[data-ok=false]{border-color:#f1c4bf}
+details.scn[data-cancelled]{border-color:var(--line,#d0d7de)}
 /* `flex-start`, not `center`: once the title wraps across several lines on a narrow screen,
    centering would park the dot and badges at the wrapped block's vertical middle instead of
    beside its first line. `flex-wrap` lets the badges drop to their own line under the title
@@ -75,6 +76,9 @@ summary::-webkit-details-marker{display:none}
 .dot.cancel{background:var(--mut,#59636e)}
 .sfail{font-weight:400;font-size:.82rem;color:var(--ng,#d1242f);white-space:pre-wrap;overflow-wrap:anywhere}
 .sfail.cancel{color:var(--mut,#59636e)}
+/* A closed card is one line of the report's index, so a long reason is cut there and shown whole
+   once the card opens. */
+details.scn:not([open]) .sfail{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .body{padding:0 1rem 1rem;display:grid;grid-template-columns:300px 1fr;gap:1.1rem;align-items:start}
 .body.norec{grid-template-columns:1fr}
 /* The card's own width, not the viewport's: embedded in the Web UI's centre pane, the report is

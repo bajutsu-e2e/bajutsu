@@ -93,7 +93,17 @@ def test_the_engine_matrix_marks_a_cancelled_cell() -> None:
         replace(_result("a", "cancelled"), engine="webkit"),
     ]
 
-    assert "mx-cancel" in html_report("r1", results)
+    assert 'class="mxc mx-cancel"' in html_report("r1", results)
+
+
+def test_the_run_matrix_marks_a_cancelled_cell() -> None:
+    results = [
+        replace(_result("a"), coordinates="iPhone 15"),
+        replace(_result("a", "cancelled"), coordinates="iPhone 16"),
+    ]
+    page = html_report("r1", results)
+
+    assert 'class="mxc mx-cancel" title="cancelled">CANCELLED</td>' in page
 
 
 def test_a_rerun_with_an_unconfirmed_cell_stays_a_failed_run() -> None:

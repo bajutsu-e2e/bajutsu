@@ -9,7 +9,7 @@ import {$, esc, getJSON, isFetchError, FETCH_ERROR, wireHistoryList, labelParam,
   canRelease, lockBadge, placeHold, releaseHold} from './serve.core.mjs';
 import {collectionQuery, shareQuery} from './serve.share.mjs';
 import {component} from './serve.components.mjs';
-import {sequence} from './serve.pure.mjs';
+import {sequence, runDot, runVerdict, runCancelNote} from './serve.pure.mjs';
 import {compareRuns, filterRuns, holdLines, holdNote, isHeld, runTime, sharedScenarios} from './serve.compare.mjs';
 
 const lib={
@@ -118,14 +118,11 @@ function boundMark(r){const c=r&&r.ciAttestation;return c&&c.bound?`<span class=
 function ciText(c){return [c.repository,c.workflowRef,c.sha?c.sha.slice(0,7):'',c.checkRunId?'job '+c.checkRunId:''].filter(Boolean).join(' · ');}
 function chainText(r){return r&&r.chainCheck&&r.chainCheck.compared?'compared with '+(r.chainCheck.records?r.chainCheck.records+' hashes':'the hashes')+' the runner reported while it ran':r&&r.chainCheck&&r.chainCheck.compared===false?'not compared: no hashes were reported while the run executed':'';}
 function execText(b){return b?`${b.label} (${b.kind}) ${(TRUST[b.trust]||TRUST.unknown)[0]}`:'';}
-// A run that is red only because it was cancelled reads as neither passed nor failed.
-function runDot(r){return r.ok?'ok':r.cancelled?'cancel':'ng';}
-function runVerdict(r){return r.ok?'passed':r.cancelled?'cancelled':'failed';}
 function runRow(r){
   const fs=r.failingStep;
   const thumb=r.thumbnail?`<img loading="lazy" alt="" src="${esc(thumbURL(r.id,r.thumbnail))}">`:'';
   const badges=(r.evidence||[]).map(k=>component('evidence-badge').render(k,{label:BADGE[k]||k,testid:'evidence.badge-'+(BADGE[k]||k)})).join('');
-  const sum=`${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${r.cancelled?' · cancelled':''}${r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}`;
+  const sum=`${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${runCancelNote(r)}${r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}`;
   return `<li data-id="${esc(r.id)}" data-ok="${r.ok?1:0}" class="evrow${r.id===lib.selected||r.id===lib.compare?' sel':''}">`
     +`<input type="checkbox" class="rowck" aria-label="select run" data-testid="evidence.history-select" value="${esc(r.id)}">`
     +`<span class="bj-thumb evthumb">${thumb}</span>`

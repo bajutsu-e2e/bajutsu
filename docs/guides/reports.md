@@ -22,7 +22,7 @@ A multi-target scenario splits the Network, Device Log, and App Trace tabs by ta
 
 ## Cancelled runs
 
-A scenario whose `failure` starts with `cancelled` shows `CANCELLED` instead of `FAIL`. The run shows `CANCELLED` when no scenario stopped for another reason ([`manifest.py`](../../bajutsu/common/report/manifest.py)). The web UI run list marks it too and offers a **Cancelled** filter. The manifest's `ok`, the exit code, `junit.xml`, and `ctrf.json` still count it as not passed.
+A scenario whose `failure` starts with `cancelled` shows `CANCELLED` instead of `FAIL`. The run shows `CANCELLED` when no scenario stopped for another reason ([`manifest.py`](../../bajutsu/common/report/manifest.py)). The report's `only failures` toggle hides a cancelled scenario. The web UI run list marks a cancelled run and offers a **Cancelled** filter. The manifest's `ok`, the exit code, `junit.xml`, and `ctrf.json` still count it as not passed.
 
 History views treat a cancel as no result:
 
