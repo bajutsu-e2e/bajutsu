@@ -211,6 +211,14 @@ def test_a_rejected_scheme_is_recorded_as_an_error() -> None:
     assert (ex.url, ex.path) == ("ftp://", "")
 
 
+def test_a_refused_url_with_no_scheme_records_nothing_of_it() -> None:
+    recorder = StepExchangeRecorder()
+    with recording(recorder), pytest.raises(base.SelectorError):
+        http_handler._do_http(HttpRequest.model_validate({"url": "user:s3cret@host/x"}), {})
+    [(ex, _)] = recorder.snapshot_timed()
+    assert (ex.url, ex.path) == ("", "")
+
+
 # --- Unit 3: the sink and the pipeline ---------------------------------------------------------
 
 
