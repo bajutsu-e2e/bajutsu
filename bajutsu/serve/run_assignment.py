@@ -22,6 +22,15 @@ if TYPE_CHECKING:
 ASSIGNED_RUN_ID_KEY = "assigned_run_id"
 
 
+def resolves_to_batch(spec: Mapping[str, Any], advertised: Iterable[str]) -> bool:
+    """Whether a worker advertising *advertised* turns *spec*'s run intent into a cloud batch
+    (`resolve_run_intent`, BE-0484)."""
+    tokens = set(advertised)
+    return spec.get("intent") is not None and any(
+        environment_capability(provider) in tokens for provider in BATCH_PROVIDERS
+    )
+
+
 def assigns_run_id(spec: Mapping[str, Any], advertised: Iterable[str]) -> bool:
     """Whether a lease of *spec* by a worker advertising *advertised* makes a `run` on that worker.
 
@@ -30,8 +39,7 @@ def assigns_run_id(spec: Mapping[str, Any], advertised: Iterable[str]) -> bool:
     if spec.get("batch") is not None:
         return False
     if spec.get("intent") is not None:
-        tokens = set(advertised)
-        return not any(environment_capability(p) in tokens for p in BATCH_PROVIDERS)
+        return not resolves_to_batch(spec, advertised)
     return cmd_kind(list(spec.get("cmd") or [])) == "run"
 
 

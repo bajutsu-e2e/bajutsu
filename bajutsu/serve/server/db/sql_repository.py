@@ -1809,7 +1809,6 @@ class SqlRepository:
         """
         from sqlalchemy import func, select
 
-        from bajutsu.common.run_meta.id import unused_run_id
         from bajutsu.serve.run_assignment import ASSIGNED_RUN_ID_KEY, assigns_run_id
 
         earlier = spec.pop(ASSIGNED_RUN_ID_KEY, None)
@@ -1817,35 +1816,57 @@ class SqlRepository:
             return spec
         if self._skip_locked:
             session.execute(select(func.pg_advisory_xact_lock(_RUN_ID_SCOPE, 0)))
-        spec[ASSIGNED_RUN_ID_KEY] = unused_run_id(
-            lambda run_id: run_id == earlier or self._run_id_taken(session, run_id, job_id)
-        )
+        spec[ASSIGNED_RUN_ID_KEY] = self._mint_run_id(session, job_id=job_id, also=earlier)
         return spec
+
+    def mint_run_id(self) -> str:
+        from sqlalchemy.orm import Session
+
+        with Session(self._engine) as session:
+            return self._mint_run_id(session)
+
+    def _mint_run_id(
+        self, session: Session, *, job_id: str | None = None, also: str | None = None
+    ) -> str:
+        """An id for the current second that no run, no job other than *job_id*, nor *also* holds."""
+        from bajutsu.common.run_meta.id import unused_run_id
+        from bajutsu.serve.server.models import Run
+
+        # The job scan is read once: nothing changes it between one candidate and the next.
+        held = self._held_run_ids(session, job_id)
+        return unused_run_id(
+            lambda run_id: run_id == also or run_id in held or session.get(Run, run_id) is not None
+        )
 
     def run_id_taken(self, run_id: str, *, job_id: str | None = None) -> bool:
         from sqlalchemy.orm import Session
 
-        with Session(self._engine) as session:
-            return self._run_id_taken(session, run_id, job_id)
+        from bajutsu.serve.server.models import Run
 
-    def _run_id_taken(self, session: Session, run_id: str, job_id: str | None) -> bool:
+        with Session(self._engine) as session:
+            if session.get(Run, run_id) is not None:
+                return True
+            return run_id in self._held_run_ids(session, job_id)
+
+    def _held_run_ids(self, session: Session, job_id: str | None) -> set[str]:
+        """The ids the unfinished jobs other than *job_id* hold."""
         from sqlalchemy import select
 
         from bajutsu.serve.run_assignment import ASSIGNED_RUN_ID_KEY, crawl_run_id
-        from bajutsu.serve.server.models import JobRecord, Run
+        from bajutsu.serve.server.models import JobRecord
 
-        if session.get(Run, run_id) is not None:
-            return True
         # Only the two keys that name an id are read, never the whole spec with its materials.
-        held = select(JobRecord.spec[ASSIGNED_RUN_ID_KEY].as_string(), JobRecord.spec["cmd"]).where(
-            JobRecord.status.not_in(TERMINAL_JOB_STATUSES)
-        )
+        query = select(
+            JobRecord.spec[ASSIGNED_RUN_ID_KEY].as_string(), JobRecord.spec["cmd"]
+        ).where(JobRecord.status.not_in(TERMINAL_JOB_STATUSES))
         if job_id is not None:
-            held = held.where(JobRecord.id != job_id)
-        return any(
-            run_id == assigned or run_id == crawl_run_id(list(cmd or []))
-            for assigned, cmd in session.execute(held)
-        )
+            query = query.where(JobRecord.id != job_id)
+        return {
+            run_id
+            for assigned, cmd in session.execute(query)
+            for run_id in (assigned, crawl_run_id(list(cmd or [])))
+            if run_id
+        }
 
     def unfinished_job_commands(self, org_id: str) -> list[list[str]]:
         from sqlalchemy import select

@@ -6,12 +6,10 @@ import json
 import logging
 from typing import TYPE_CHECKING, Any
 
-from bajutsu.common.capability.worker_capability import BATCH_PROVIDERS
 from bajutsu.common.evidence.redaction import mask_credential_shapes
 from bajutsu.common.handoff import DEFAULT_TIMEOUT_SECONDS, REQUEST_LINE_PREFIX, request_from_json
 from bajutsu.common.run_identity.executor import Executor
 from bajutsu.common.run_identity.step_chain import CHAIN_LINE_PREFIX
-from bajutsu.serve.capabilities import environment_capability
 from bajutsu.serve.helpers import valid_run_id, valid_sha256
 from bajutsu.serve.jobs import close_cancelled, lease_secret_env, persist_run
 from bajutsu.serve.logbus import ARTIFACT_LINE_PREFIX
@@ -23,7 +21,7 @@ from bajutsu.serve.operations.run_chain import (
     prune_unlinked_chain,
 )
 from bajutsu.serve.orgs import DEFAULT_ORG
-from bajutsu.serve.run_assignment import run_id_refusal
+from bajutsu.serve.run_assignment import resolves_to_batch, run_id_refusal
 from bajutsu.serve.server.object_store import baseline_prefix, org_prefix, upload_store_key
 from bajutsu.serve.state import Job, ServeState
 from bajutsu.serve.upload_artifacts import ARTIFACT_KINDS, OVERRIDE_KINDS, artifact_store_key
@@ -81,14 +79,6 @@ def _clean_capabilities(raw: Any) -> list[str]:
     Each token is stringified so a stray non-string can't reach the subset test.
     """
     return [str(t) for t in raw] if isinstance(raw, list) else []
-
-
-def _resolves_to_batch(spec: dict[str, Any], advertised: list[str]) -> bool:
-    """Whether a worker advertising *advertised* turns *spec*'s run intent into a cloud batch, which
-    fetches no baselines (`resolve_run_intent`, BE-0484)."""
-    return spec.get("intent") is not None and any(
-        environment_capability(provider) in advertised for provider in BATCH_PROVIDERS
-    )
 
 
 # The most jobs one lease request may take. With no cap configured nothing else bounds a bundle, so
@@ -219,7 +209,7 @@ def _lease_body(
         resp["batch_run_arn"] = run_arn
     if state.object_store is not None:
         org = leased.org_id or DEFAULT_ORG
-        if leased.spec.get("materialize_baselines") and not _resolves_to_batch(
+        if leased.spec.get("materialize_baselines") and not resolves_to_batch(
             leased.spec, advertised
         ):
             resp["baseline_urls"] = _baseline_urls(state, org)

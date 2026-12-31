@@ -685,6 +685,9 @@ class Repository(Protocol):
         directory its command writes into.
         """
 
+    def mint_run_id(self) -> str:
+        """A timestamp run id for the current second that no recorded run or unfinished job holds."""
+
     def cancel_job(self, job_id: str) -> tuple[str, bool] | None:
         """Cancel a job wherever it is in the queue, returning its status afterwards (BE-0449).
 

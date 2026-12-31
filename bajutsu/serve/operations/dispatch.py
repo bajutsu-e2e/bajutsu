@@ -31,7 +31,7 @@ from bajutsu.common.config import load_config_file, resolve
 from bajutsu.common.packaging import build_package, is_package_excluded
 from bajutsu.common.project_bundle import BUNDLE_CONFIG, confinement_error, excluded_component
 from bajutsu.common.report.manifest import MAX_LABEL_LENGTH
-from bajutsu.common.run_meta.id import new_run_id, unused_run_id
+from bajutsu.common.run_meta.id import new_run_id
 from bajutsu.common.scenario import load_scenario_file
 from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit
@@ -69,11 +69,12 @@ from bajutsu.serve.operations.composition import scenarios_zip_strays
 from bajutsu.serve.operations.config import launch_label, resolve_provider_env
 from bajutsu.serve.operations.missing_legs import refusal as missing_leg_refusal
 from bajutsu.serve.operations.upload import _fetch_artifact, artifact_presence, named_bundle
+from bajutsu.serve.run_assignment import crawl_run_id
 from bajutsu.serve.scenarios import Runnable, ScenarioScope
 from bajutsu.serve.server.db_executor import DbQueueExecutor
 from bajutsu.serve.server.object_store import upload_store_key
 from bajutsu.serve.state import ConfigBinding, HoldQueueFull, Job, ServeState
-from bajutsu.serve.state.job import RunIntent, cmd_kind
+from bajutsu.serve.state.job import RunIntent
 from bajutsu.serve.upload_artifacts import ArtifactKind, ArtifactOverrides, artifact_store_key
 
 _logger = logging.getLogger("bajutsu.serve.operations")
@@ -1845,18 +1846,13 @@ def _crawl_in_progress(state: ServeState, org: str, run_id: str) -> bool:
     commands = [job.cmd for job in state.unfinished_jobs() if job.org == org]
     if state.repository is not None:
         commands += state.repository.unfinished_job_commands(org)
-    return any(
-        cmd_kind(cmd) == "crawl"
-        and "--out" in cmd[:-1]
-        and Path(cmd[cmd.index("--out") + 1]).name == run_id
-        for cmd in commands
-    )
+    return any(crawl_run_id(cmd) == run_id for cmd in commands)
 
 
 def _fresh_crawl_id(state: ServeState) -> str:
     """A new crawl's run id, apart from every recorded run and every id a job holds."""
     repository = state.repository
-    return new_run_id() if repository is None else unused_run_id(repository.run_id_taken)
+    return new_run_id() if repository is None else repository.mint_run_id()
 
 
 def _register_crawl(

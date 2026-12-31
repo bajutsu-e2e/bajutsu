@@ -3,16 +3,19 @@ takes none, an id no run or job holds."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+from sqlalchemy import Engine
 from test_evidence_upload_urls import _body, _FakeStore, _repo, _state, _target
 
 from bajutsu.common.run_meta import id as run_id_mod
 from bajutsu.serve import operations as ops
 from bajutsu.serve.capabilities import RUN_INTENT_CAPABILITY
-from bajutsu.serve.server.db import LeasedJob, QueuedJob, RunRecord
+from bajutsu.serve.server.db import LeasedJob, QueuedJob, RunRecord, SqlRepository
+from bajutsu.serve.server.models import Base
 from bajutsu.serve.state import ServeState
 
 _PAST = "20200101-000000"
@@ -226,3 +229,32 @@ def test_a_fresh_crawl_id_avoids_a_held_one(
     state = _serving(tmp_path)
     _lease(state, "j1", {"cmd": _RUN_CMD})
     assert dispatch._fresh_crawl_id(state) == "20300101-000000-02"
+
+
+def test_a_lease_reads_the_ids_other_jobs_hold_on_either_database(
+    serve_engine: Callable[..., Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The held ids come from JSON reads whose SQL differs between SQLite and PostgreSQL.
+    monkeypatch.setattr(run_id_mod, "new_run_id", lambda prefix="": "20300101-000000")
+    engine = serve_engine()
+    Base.metadata.create_all(engine)
+    repo = SqlRepository(engine)
+    repo.ensure_org("acme", slug="acme", name="acme")
+    crawl = ["python", "-m", "bajutsu", "crawl", "--out", "/x/runs/20300101-000000"]
+    # A token no worker here advertises keeps the crawl queued; the intent spec carries no `cmd`.
+    repo.enqueue_job("c1", org_id="acme", spec={"cmd": crawl}, capabilities=["mac"])
+    repo.enqueue_job("i1", org_id="acme", spec={"intent": _INTENT}, capabilities=["mac"])
+    for job_id in ("j1", "j2"):
+        repo.enqueue_job(job_id, org_id="acme", spec={"cmd": _RUN_CMD})
+
+    ids = []
+    for _ in range(2):
+        leased = repo.lease_job("w1")
+        assert leased is not None
+        ids.append(leased.spec["assigned_run_id"])
+
+    assert ids == ["20300101-000000-02", "20300101-000000-03"]
+    assert all(run_id_mod.parse_run_id_timestamp(run_id) for run_id in ids)
+    assert repo.run_id_taken("20300101-000000")
+    assert not repo.run_id_taken(ids[0], job_id="j1")
+    assert repo.mint_run_id() == "20300101-000000-04"
