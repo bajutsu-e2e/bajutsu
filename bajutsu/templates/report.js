@@ -14,6 +14,9 @@
   const ME = document.currentScript;
   const HOST = ME && ME.getAttribute('data-report-root') && document.getElementById(ME.getAttribute('data-report-root'));
   const ROOT = (HOST && HOST.shadowRoot) || document;
+  // document and window outlive an embed, so a listener on either carries the signal the embedding
+  // page aborts once this report leaves it. Undefined on a standalone page, which needs no teardown.
+  const SIGNAL = HOST ? HOST.bajutsuReportSignal : undefined;
   const esc = (s) => s.replace(/[&<>]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   ROOT.addEventListener('click', (e) => {
     let t = e.target.closest('.tab'); if(!t) return;
@@ -103,8 +106,8 @@
     }
     let dragging = false;
     stage.addEventListener('pointerdown', (e) => { if(mode() !== 'swipe') return; dragging = true; wipeTo(e); e.preventDefault(); });
-    window.addEventListener('pointermove', (e) => { if(dragging) wipeTo(e); });
-    window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('pointermove', (e) => { if(dragging) wipeTo(e); }, {signal: SIGNAL});
+    window.addEventListener('pointerup', () => { dragging = false; }, {signal: SIGNAL});
     setMode('swipe');
   }
   ROOT.querySelectorAll('.vcmp').forEach(initComparator);
@@ -333,7 +336,7 @@
       if(ROOT.activeElement === tvInput && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
       if(e.key === 'ArrowLeft'){ e.preventDefault(); tvGo(-1); }
       else if(e.key === 'ArrowRight'){ e.preventDefault(); tvGo(1); }
-    });
+    }, {signal: SIGNAL});
   }
   // Inside the element viewer, clicking the screenshot enlarges it full-screen (a plain lightbox).
   // ← / → walk the scenario's steps' screenshots: they drive the viewer underneath (tvGo) and the
@@ -350,7 +353,7 @@
       if(e.key === 'Escape'){ closeImg(); return; }
       if(e.key === 'ArrowLeft'){ e.preventDefault(); tvGo(-1); imgzSync(); }
       else if(e.key === 'ArrowRight'){ e.preventDefault(); tvGo(1); imgzSync(); }
-    });
+    }, {signal: SIGNAL});
   }
   // Video expand overlay: enlarges a scenario's recording in a
   // modal, with that scenario's step list cloned beside it, synced the same way the compact
@@ -598,7 +601,7 @@
       if(tv && tv.classList.contains('open')) return;      // .tv handles its own Escape
       if(imgz && imgz.classList.contains('open')) return;   // .imgz handles its own Escape
       if(e.key === 'Escape') vzClose();
-    });
+    }, {signal: SIGNAL});
   }
   // Custom player chrome: a slim bar below the recording (play/pause, scrubber, time),
   // so the controls never overlay the video frame the way the native HTML5 controls do.
@@ -625,7 +628,7 @@
     wrap.style.maxHeight = h > 120 ? h + 'px' : '';
   }
   function syncAllHeights(){ ROOT.querySelectorAll('.scn').forEach(syncResultHeight); }
-  window.addEventListener('resize', syncAllHeights);
+  window.addEventListener('resize', syncAllHeights, {signal: SIGNAL});
   ROOT.querySelectorAll('details.scn').forEach((d) => {
     d.addEventListener('toggle', () => { if(d.open) syncResultHeight(d); });
   });
@@ -857,9 +860,9 @@
           document.removeEventListener('pointerup', onUp);
           document.removeEventListener('pointercancel', onUp);
         }
-        document.addEventListener('pointermove', onMove);
-        document.addEventListener('pointerup', onUp);
-        document.addEventListener('pointercancel', onUp);
+        document.addEventListener('pointermove', onMove, {signal: SIGNAL});
+        document.addEventListener('pointerup', onUp, {signal: SIGNAL});
+        document.addEventListener('pointercancel', onUp, {signal: SIGNAL});
       });
       marks.addEventListener('click', (e) => {
         if(moved){ moved = false; return; }   // this click just ended a drag; already seeked
