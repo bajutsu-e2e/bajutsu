@@ -55,7 +55,10 @@ class WebNetworkCollector:
         self._injected = injected
         # Requests fulfilled from a mock, by identity, so `requestfinished` records them as mocked.
         self._mocked: set[int] = set()
+        # Those of them whose mock sends no body, which no response header reveals afterwards.
+        self._mocked_empty: set[int] = set()
         page.on("requestfinished", self._on_finished)
+        page.on("requestfailed", self._on_failed)
         if self._mocks:
             page.route("**/*", self._on_route)
 
@@ -75,6 +78,7 @@ class WebNetworkCollector:
     def clear(self) -> None:
         self._items.clear()
         self._mocked.clear()
+        self._mocked_empty.clear()
 
     def stop(self) -> None:
         # Handlers live on the page; closing the driver disposes it, so there is nothing to tear
@@ -120,12 +124,41 @@ class WebNetworkCollector:
         )
         self._items.append((exchange, self._now()))
 
+    def _on_failed(self, request: Any) -> None:
+        """Record a complete exchange that Chromium reports as failed.
+
+        Chromium ends a bodiless response the page never reads with `requestfailed`
+        (`net::ERR_ABORTED`) instead of `requestfinished`. Nothing was left to transfer.
+        """
+        if request.failure != "net::ERR_ABORTED":
+            return
+        try:
+            response = request.response()
+        except Exception as exc:
+            from bajutsu.common.drivers.playwright import _playwright_error_types
+
+            if not isinstance(exc, _playwright_error_types()):
+                raise
+            _logger.debug(
+                "request.response() unavailable (target closing?): %s", exc, exc_info=True
+            )
+            return
+        if response is not None and (
+            request.method == "HEAD"
+            or response.status in (204, 205, 304)
+            or dict(response.headers or {}).get("content-length") == "0"
+            or id(request) in self._mocked_empty
+        ):
+            self._on_finished(request)
+
     def _on_route(self, route: Any) -> None:
         request = route.request
         probe = NetworkExchange(**_request_fields(request))
         for mock in self._mocks:
             if _mock_matches(probe, mock.match):
                 self._mocked.add(id(request))
+                if not mock.respond.body:
+                    self._mocked_empty.add(id(request))
                 if mock.respond.delay_ms:
                     self._fulfill_later(route, mock.respond)
                 else:

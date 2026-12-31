@@ -21,6 +21,9 @@ MANUAL_ONLY: dict[str, str] = {
     "test_real_model_fixtures.py": "billable live model call; opt in with `-m live`",
     "test_real_model_triage_smoke.py": "billable live model call; opt in with `-m live`",
     "test_real_model_triage_fixtures.py": "billable live model call; opt in with `-m live`",
+    "test_web_network_empty_body_web.py": (
+        "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
+    ),
     "test_report_layout_web.py": (
         "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
     ),
