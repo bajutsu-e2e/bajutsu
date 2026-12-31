@@ -780,7 +780,23 @@ class _ScenarioRunner:
     def _masked_fault(self, fault: Exception | None, derived: DerivedSecrets) -> str:
         """An infrastructure fault's text, masked: it can quote what the backend was sent."""
         # Result-bound, so no `redact.fields` rules: one would cut the message off at a key (BE-0331).
-        return self.result_redactor.with_values(derived.values).redact_text(str(fault))
+        redactor = self.result_redactor.with_values(derived.values)
+        return redactor.redact_text(redactor.redact_quoted(str(fault)))
+
+    def _error_log_writer(
+        self, sid: str, derived: DerivedSecrets
+    ) -> Callable[[str], object] | None:
+        """Writes `<sid>/internal_error.log`, or None when this run keeps no run directory."""
+        if self.run_dir is None:
+            return None
+
+        def write(text: str) -> None:
+            # Built per write, so a value derived since the scenario started is masked too.
+            writer = self._artifacts(derived.values)
+            assert writer is not None
+            writer.write_text(f"{sid}/internal_error.log", text)
+
+        return write
 
     def _now(self) -> float:
         """Monotonic seconds from the injected clock, or the real clock when none is wired.
@@ -2298,6 +2314,8 @@ class _ScenarioRunner:
                         "a device command timed out during an earlier scenario"
                     ),
                     chain=self._chain_emitter(sid),
+                    redactor=self.redactor,
+                    write_error_log=self._error_log_writer(sid, derived),
                 )
             result.sid = sid  # the evidence-dir slug, so the matrix links to the real dir (BE-0076)
             if multi:

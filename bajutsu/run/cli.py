@@ -981,7 +981,7 @@ def _outbound_text(effs: Mapping[str, Effective], secret_values: list[str]) -> C
     rules = _printed_masker(effs)
 
     def mask(text: str) -> str:
-        text = values.redact_values(text)
+        text = values.redact_values(values.redact_quoted(text))
         return rules.mask(text) if rules else text
 
     return mask
