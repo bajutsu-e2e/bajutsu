@@ -1152,20 +1152,27 @@ class _ScenarioRunner:
             # A `DeviceError` is re-raised on purpose deeper in, and a crash can escape too. The two
             # scenario lists are a pair, so a `beforeScenario` that already seeded must be undone
             # even when the scenario never reached a verdict of its own (BE-0491).
-            self._after_scenario(
-                s,
-                sid,
-                RunResult(
-                    scenario=s.name,
-                    ok=False,
-                    steps=[],
-                    backend=self.actuator or "",
-                    sid=sid,
-                    failure=f"the scenario raised before it produced a verdict: {exc}",
-                ),
-                before,
-                scratch_dir,
-            )
+            try:
+                self._after_scenario(
+                    s,
+                    sid,
+                    RunResult(
+                        scenario=s.name,
+                        ok=False,
+                        steps=[],
+                        backend=self.actuator or "",
+                        sid=sid,
+                        failure=f"the scenario raised before it produced a verdict: {exc}",
+                    ),
+                    before,
+                    scratch_dir,
+                )
+            except Exception as teardown:  # noqa: BLE001  # it must not replace `exc`
+                _logger.warning(
+                    "scenario %s: afterScenario also raised: %s",
+                    s.name,
+                    self.redactor.with_values(derived.values).redact_text(str(teardown)),
+                )
             raise
         self._after_scenario(s, sid, result, before, scratch_dir)
         # Every consumer from here on — result.json, the manifest and reports, CI annotations, a

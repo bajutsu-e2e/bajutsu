@@ -15,6 +15,7 @@ import pytest
 from _runner import _eff, _fake_driver, _lease
 
 from bajutsu.common.config import Effective, HookCommand, HookPhases
+from bajutsu.common.devices.errors import DeviceError
 from bajutsu.common.runner.hook_commands import HookRunner, raw_root
 from bajutsu.common.runner.hook_session import HookSession, phases_of, start_session
 from bajutsu.common.runner.pipeline import run_all
@@ -683,3 +684,23 @@ def test_a_failed_log_copy_does_not_end_the_run(
     result = session.after_run("success")
     assert result.ok  # the phase itself succeeded
     assert session.finished is result  # latched, so a second call cannot re-run the teardown
+
+
+def test_a_teardown_that_raises_does_not_replace_the_scenarios_own_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A full disk while keeping the teardown's log, say, must not stand in for the fault that
+    # stopped the scenario.
+    phases = HookPhases(after_scenario=[HookCommand(cmd=_script(tmp_path, "a.sh", "true"))])
+    session, eff = _session(tmp_path, phases)
+
+    def lease(e: object, s: object) -> object:
+        raise DeviceError("the device is gone")
+
+    def copy_log(*_: object) -> str:
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(session.runner, "copy_log", copy_log)
+    with pytest.raises(DeviceError, match="the device is gone"):
+        run_all(eff, [_scenario()], lease, hooks=session)  # type: ignore[arg-type]
+    assert "afterScenario also raised" in caplog.text and "no space left" in caplog.text
