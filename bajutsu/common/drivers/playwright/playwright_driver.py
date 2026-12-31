@@ -315,6 +315,8 @@ class PlaywrightDriver:
         # context exists. Context-creation latency is negligible next to a subprocess spawn's, so
         # this needs no confirmation poll (unlike the simctl/adb interval providers).
         self._video_true_start: float | None = None
+        # Every page a recording context opened: Playwright films each one into its own file.
+        self._recorded_pages: list[Any] = []
         self._pw: Any = None
         self._browser: Any = None
         self._context: Any = None  # current BrowserContext (web); closed + replaced on each reset
@@ -417,8 +419,15 @@ class PlaywrightDriver:
         if self._record_video_dir:
             kwargs["record_video_dir"] = str(self._record_video_dir)
         context = self._browser.new_context(**kwargs)
+        on = getattr(context, "on", None)  # a minimal injected context has no events
+        if self._record_video_dir and on is not None:
+            on("page", self._track_page)
         _add_cookies(context, self._web_context)
         return context
+
+    def _track_page(self, page: Any) -> None:
+        # A method, not `list.append`: Playwright's sync `on` cannot wrap a builtin.
+        self._recorded_pages.append(page)
 
     def _resolved_device_kwargs(self) -> dict[str, Any]:
         """The device descriptor for the current mode (BE-0228), resolved once against the live pw.
@@ -612,14 +621,35 @@ class PlaywrightDriver:
             # Its true_start went with it too: a later recording context's Interval must never be
             # built with a stale instant belonging to this one.
             self._video_true_start = None
-        if video is None:
+        source = None if video is None else video.path()
+        self._discard_other_recordings(keep=source)
+        if source is None:
             return
         # Let a failed move surface (like the iOS interval providers): swallowing it would record a
         # video artifact path that doesn't exist, turning a real problem into a silent one.
-        source = video.path()
         note_source(Path(source))
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(source, str(target))
+
+    def _discard_other_recordings(self, keep: Any) -> None:
+        """Delete the recordings of popups and replaced pages, which no artifact ever lists.
+
+        One file at a time: the staging directory is shared with the run's other lanes.
+        """
+        pages, self._recorded_pages = self._recorded_pages, []
+        errors: tuple[type[BaseException], ...] = (OSError, *_playwright_error_types())
+        for page in pages:
+            video = getattr(page, "video", None)
+            if video is None:
+                continue
+            try:
+                # A page torn down before its first frame raises from `path()`.
+                if (path := video.path()) == keep:
+                    continue
+                Path(path).unlink(missing_ok=True)
+            except errors as exc:
+                # The scenario's own recording still has to be collected.
+                _logger.warning("could not delete the stray recording: %s", exc)
 
     def _console_interval(self, path: Path) -> intervals.Interval:
         """Stream the live page's console messages and uncaught errors to `path` until stopped."""
