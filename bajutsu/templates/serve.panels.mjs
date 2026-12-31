@@ -302,7 +302,26 @@ function runDone(j){
     setReport(j.runId,j.ok);
     const open=$('#run-open-evidence');
     if(open){open.hidden=false;open.dataset.run=j.runId;}
-  }
+  }else clearReport(NO_REPORT);
+}
+const NO_REPORT='No report for this run.';
+const NO_REPORT_YET='Run a scenario to see its report here.';
+// A tiled panel's tiler-owned children (the once-created drag grip, the rebuild-healed size readout)
+// are direct children innerHTML would wipe, and the grip would never return. Detach and re-attach
+// them around any rewrite of such a panel. (Record's #rec-report is nested inside its gripped panel,
+// so it has none and this is a no-op there.)
+function rewriteTiled(rep,html){
+  const gripped=[...rep.querySelectorAll(':scope>.tile-grip,:scope>.tile-size')];
+  rep.innerHTML=html;
+  gripped.forEach(el=>rep.appendChild(el));
+}
+// Empty the Replay report panel so one run's report is never read as the next one's.
+function clearReport(text){
+  state.selectedRun=null;
+  // The Evidence link names the run the panel shows, so it goes with the report it pointed at.
+  const open=$('#run-open-evidence');
+  if(open){open.hidden=true;delete open.dataset.run;}
+  rewriteTiled($('#report'),`<div class="empty" data-testid="replay.report-empty">${esc(text)}</div>`);
 }
 // The Run screen's link into the library (BE-0555): the same report the run just rendered inline,
 // with the library's steps, filters, and comparison around it.
@@ -335,14 +354,7 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
   const triageBtn=offerTriage?component('button-primary').render('normal',{label:'🔧 Triage',id:'triagebtn',testid:'replay.triage',cls:'repbtn'}):'';
   // The triage panel's ids are singletons, so a read-only copy must not duplicate them.
   const triagePanel=offerTriage?'<div class="triagepanel" id="triagepanel" data-testid="replay.triage-panel" hidden></div>':'';
-  // Replay's #report IS its tiled panel, so the drag grip (.tile-grip) and size readout (.tile-size)
-  // are direct children the tiling engine owns. innerHTML would wipe them, and the grip — created
-  // once at init, unlike the rebuild-healed .tile-size — would never return, leaving the report panel
-  // un-draggable. Detach and re-attach them around the rewrite. (Record's #rec-report is nested inside
-  // its gripped panel, so it has none of these and this is a no-op there.)
-  const gripped=[...rep.querySelectorAll(':scope>.tile-grip,:scope>.tile-size')];
-  rep.innerHTML=`<div class="repbar"><a class="repdl" data-testid="report.download" href="/runs/${esc(id)}/archive.zip" download>⬇ download .zip</a><a class="repopen" href="/runs/${esc(id)}/report.html" target="_blank" rel="noopener">open full report ↗</a>${component('button-default').render('normal',{label:'Copy link',testid:'report.copy-link',cls:'repbtn repcopy'})}${triageBtn}</div>${triagePanel}<div class="rephost"></div>`;
-  gripped.forEach(el=>rep.appendChild(el));
+  rewriteTiled(rep,`<div class="repbar"><a class="repdl" data-testid="report.download" href="/runs/${esc(id)}/archive.zip" download>⬇ download .zip</a><a class="repopen" href="/runs/${esc(id)}/report.html" target="_blank" rel="noopener">open full report ↗</a>${component('button-default').render('normal',{label:'Copy link',testid:'report.copy-link',cls:'repbtn repcopy'})}${triageBtn}</div>${triagePanel}<div class="rephost"></div>`);
   if(offerTriage)$('#triagebtn').addEventListener('click',()=>openTriage(id));
   rep.querySelector('.repcopy').addEventListener('click',e=>copyShareLink(e.currentTarget,{run:id}));
   const host=rep.querySelector('.rephost');
@@ -910,8 +922,8 @@ function initPanels(){
     // A binary still hashing or uploading is not yet named by the run, so starting now would run
     // against the bound build without saying so.
     if(runBinaryBusy){setStatus($('#status'),'the binary is still uploading — try again once it finishes','ng');return;}
-    $('#run-open-evidence').hidden=true;
     $('#out').textContent='';  // Replay's own pane clearing (the shared start skeleton lives in startJob)
+    clearReport(NO_REPORT_YET);
     state.poll=await startJob({
       prev:state.poll,btn:$('#go'),stop:$('#stop'),busyLabel:'Running…',status:$('#status'),
       url:'/api/run',body:{
@@ -921,6 +933,7 @@ function initPanels(){
         systemAlertHandling:$('#nodismiss').checked?false:undefined,...runBinaryOverride()},
       onStart:d=>{state.runJobId=d.jobId;clearRunBinary();},
       onLog:line=>appendLine($('#out'),line),onDone:runDone});
+    if(!state.poll)clearReport(NO_REPORT);  // the run never started
   };
   // Record and Replay (BE-0560 unit 3, rule 4): one delegated listener per event type on each
   // screen root, dispatching on the control's id, instead of a binding per control. The two
@@ -1033,7 +1046,8 @@ async function onLabelChange(value){
   if(!$('#view-flaky').hidden)loadFlaky();
 }
 
-registerHooks({loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange, loadTrash, seedComposeFromCurrent, renderRunReport, openTriage, setReport});
+registerHooks({loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange, loadTrash, seedComposeFromCurrent, renderRunReport, openTriage, setReport,
+  clearRunSetReport:()=>clearReport(NO_REPORT_YET)});
 
 export {
   loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange,
