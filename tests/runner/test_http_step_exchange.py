@@ -205,9 +205,10 @@ def test_a_url_urlsplit_rejects_keeps_the_steps_own_error() -> None:
 def test_a_rejected_scheme_is_recorded_as_an_error() -> None:
     recorder = StepExchangeRecorder()
     with recording(recorder), pytest.raises(base.SelectorError):
-        http_handler._do_http(HttpRequest.model_validate({"url": "ftp://x"}), {})
+        http_handler._do_http(HttpRequest.model_validate({"url": "ftp://x/p?token=s3cret"}), {})
     [(ex, _)] = recorder.snapshot_timed()
     assert ex.error is not None and "only http/https" in ex.error
+    assert (ex.url, ex.path) == ("ftp://", "")
 
 
 # --- Unit 3: the sink and the pipeline ---------------------------------------------------------

@@ -28,7 +28,7 @@ Form: `http: { url, method?, headers?, body?, status?, saveBody?, saveStatus?, .
 - A refused connection, a status mismatch, and a read past the time limit each fail the step.
 - Each step leaves one exchange in the run's network record.
 - The step converts a non-ASCII `url`: `IDNA` for the domain, UTF-8 percent codes elsewhere.
-- A `url` must start with `http://` or `https://`. When it does not, the message names its protocol at most.
+- A `url` must start with `http://` or `https://`. When it does not, the message and the record name its protocol at most.
 - A URL, method, header, or body that HTTP cannot carry fails the step. The message quotes no value.
 - A redirect that changes the origin (protocol, domain, or port) drops every header in `headers`.
 - A redirect to anything but `http` or `https` fails the step

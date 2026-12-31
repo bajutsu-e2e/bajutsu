@@ -720,6 +720,14 @@ def _url_path(url: str) -> str:
         return ""
 
 
+def _recorded_url(url: str) -> str:
+    """A refused URL is recorded by its scheme alone: nothing was sent, and the rest can be secret."""
+    if url.startswith(("http://", "https://")):
+        return url
+    scheme, sep, _ = url.partition("://")
+    return f"{scheme}://" if sep and _SCHEME.fullmatch(scheme) else ""
+
+
 def _exchange(http: HttpRequest, log: _Attempts) -> NetworkExchange:
     """The step's record: the request as sent, and the last response or why there was none.
 
@@ -738,10 +746,11 @@ def _exchange(http: HttpRequest, log: _Attempts) -> NetworkExchange:
             text = response.raw.decode("utf-8")
         except UnicodeDecodeError:
             binary_bytes = len(response.raw)
+    url = _recorded_url(http.url)
     return NetworkExchange(
         method=http.method,
-        url=http.url,
-        path=_url_path(http.url),
+        url=url,
+        path=_url_path(url),
         status=response.status if response is not None else None,
         requestHeaders=dict(sent.headers if sent else http.headers or {}),
         requestBody=sent.body if sent else http.body,
@@ -797,10 +806,11 @@ def _stream_exchange(
     http: HttpRequest, outcome: StreamOutcome, error: str | None, sent: _Sent | None = None
 ) -> NetworkExchange:
     """A stream step's record: the request and the response head; the events go to `events.json`."""
+    url = _recorded_url(http.url)
     return NetworkExchange(
         method=http.method,
-        url=http.url,
-        path=_url_path(http.url),
+        url=url,
+        path=_url_path(url),
         status=outcome.status,
         requestHeaders=dict(sent.headers if sent else http.headers or {}),
         requestBody=sent.body if sent else http.body,
