@@ -131,7 +131,7 @@
       // Rebuild the line with each match wrapped in <mark> (highlight).
       let html = '', i = 0, m;
       re.lastIndex = 0;
-      while((m = re.exec(raw)) !== null){
+      for(m = re.exec(raw); m !== null; m = re.exec(raw)){
         html += `${esc(raw.slice(i, m.index))}<mark>${esc(m[0])}</mark>`;
         i = m.index + m[0].length;
       }

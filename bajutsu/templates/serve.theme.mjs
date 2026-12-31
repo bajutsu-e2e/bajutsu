@@ -12,7 +12,7 @@ const SYS_MQ=matchMedia('(prefers-color-scheme: light)');
 const APPEARANCE_KEY='bajutsu-appearance';
 const APPEARANCES=['system','light','dark'];
 function appearanceChoice(){
-  let v=null;try{v=localStorage.getItem(APPEARANCE_KEY)}catch(e){}
+  let v=null;try{v=localStorage.getItem(APPEARANCE_KEY)}catch{/* storage may be blocked or corrupt: keep the default */}
   return APPEARANCES.includes(v)?v:'system';
 }
 
@@ -33,7 +33,7 @@ function applyAppearance(choice){
   document.dispatchEvent(new CustomEvent('bajutsu:theme'));
 }
 function setAppearance(choice){
-  try{localStorage.setItem(APPEARANCE_KEY,choice)}catch(e){}
+  try{localStorage.setItem(APPEARANCE_KEY,choice)}catch{/* storage may be blocked or full: the choice just does not persist */}
   applyAppearance(choice);
 }
 function initAppearance(){

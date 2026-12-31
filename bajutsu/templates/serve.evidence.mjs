@@ -304,7 +304,7 @@ function onStepSelect(e){
 
 // ---- holds (BE-0594) ----
 // The held state of the run or crawl in the pane, and the buttons that change it.
-function holdSection(r,id){
+function holdSection(r){
   // Offer nothing until the held state is known: "Hold" would overwrite a reason not yet read.
   if(!r)return '';
   const lines=holdLines(r);
@@ -394,7 +394,7 @@ function renderActions(){
     +`<a class="bj-btn bj-btn-default" data-testid="evidence.download" href="/runs/${esc(encodeURIComponent(lib.selected))}/archive.zip" download>Download .zip</a>`
     +'</div>';
   if(!r&&!looked.has(lib.selected))lookUpHold(lib.selected);
-  h+=holdSection(heldEntry(lib.selected),lib.selected);
+  h+=holdSection(heldEntry(lib.selected));
   // Adding to a collection changes stored state, so the editor alone is offered it; the server checks too.
   if(canEdit){
     const add=(label,action,testid)=>component('button-default').render('normal',{label,action,id:'ev-act-'+action,testid});
@@ -473,7 +473,7 @@ function renderCrawlActions(pane){
     +(r.frontier>0?component('button-primary').render('normal',{label:'Continue exploring',action:'crawl-continue',id:'ev-act-continue',testid:'evidence.crawl-continue',cls:'evcontinue'}):'')
     +'</div>'
     +(r.frontier>0?'<div class="subhint evcontinue">Continuing runs the crawl again with the Crawl tab’s target and budget.</div>':'')
-    +holdSection(r,r.id);
+    +holdSection(r);
   paneCtx={crawl:r};
 }
 

@@ -265,9 +265,10 @@ lint-zizmor:
 # embedded filter script (build_roadmap_dashboard.py `_SCRIPT`) lives inline in a Python string, not
 # under templates/, so the glob misses it; we emit it (`--emit-script`) and `node --check` it too
 # (as a plain script — it uses no modules), so a typo there fails the gate rather than only surfacing
-# in a browser. The uv-driven dashboard emit skips with a notice when uv isn't set up (no non-uv
-# fallback — the glob never touched it), so it goes unchecked — CI always has uv, so the gate is
-# unaffected. The flat-config eslint (eslint.config.mjs) adds the structural checks `node --check`
+# in a browser. The run report's script, bajutsu/templates/report.js, needs no such emit: it is a
+# plain script under templates/, so the per-file loop and eslint reach it directly. The uv-driven
+# dashboard emit skips with a notice when uv isn't set up (no non-uv fallback — the glob never
+# touched it), so it goes unchecked — CI always has uv, so the gate is unaffected. The flat-config eslint (eslint.config.mjs) adds the structural checks `node --check`
 # cannot see (an undeclared name, a duplicated key). Its version is pinned in tools/eslint/ and
 # installed there on first use, as lint-prose does for textlint, so the rules run wherever Node does
 # and never depend on an eslint someone happened to install. A host without Node or npm skips with a
@@ -277,7 +278,7 @@ lint-js:
 	if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then \
 		echo "lint-js: node/npm not installed — skipping (CI enforces it)"; \
 	else \
-		for f in bajutsu/templates/serve.*.mjs; do node --check "$$f"; done; \
+		for f in bajutsu/templates/serve.*.mjs bajutsu/templates/report.js; do node --check "$$f"; done; \
 		if command -v uv >/dev/null 2>&1; then \
 			dir="$$(mktemp -d)"; trap 'rm -rf "$$dir"' EXIT; \
 			uv run --no-sync python scripts/build_roadmap_dashboard.py --emit-script > "$$dir/dashboard.js"; \
@@ -288,7 +289,7 @@ lint-js:
 		if [ ! -d tools/eslint/node_modules/.bin ]; then \
 			npm --prefix tools/eslint ci --ignore-scripts --no-audit --no-fund >/dev/null; \
 		fi; \
-		npx --prefix tools/eslint eslint 'bajutsu/templates/serve.*.mjs'; \
+		npx --prefix tools/eslint eslint 'bajutsu/templates/serve.*.mjs' bajutsu/templates/report.js; \
 	fi
 
 # Lint roadmap items: every item-to-item markdown link resolves, and each Author is a handle link

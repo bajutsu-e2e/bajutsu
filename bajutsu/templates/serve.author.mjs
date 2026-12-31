@@ -173,7 +173,7 @@ const replayCodegen=makeCodegen({...CODEGEN_IDS('rp'),status:'#status'},'#target
 // column to its left via a CSS var on the <main>'s grid-template; widths persist in localStorage.
 const SPLIT_KEY='bajutsu-splits';
 function restoreSplits(){
-  let v={};try{v=JSON.parse(localStorage.getItem(SPLIT_KEY)||'{}')}catch(e){}
+  let v={};try{v=JSON.parse(localStorage.getItem(SPLIT_KEY)||'{}')}catch{/* storage may be blocked or corrupt: keep the default */}
   document.querySelectorAll('main .gutter').forEach(g=>{const w=v[g.dataset.var];if(w)g.closest('main').style.setProperty(g.dataset.var,w)});
 }
 let drag=null;
@@ -191,9 +191,9 @@ function initSplitters(){
   window.addEventListener('mouseup',()=>{
     if(!drag)return;
     drag.g.classList.remove('dragging');document.body.style.userSelect='';document.body.style.cursor='';
-    let v={};try{v=JSON.parse(localStorage.getItem(SPLIT_KEY)||'{}')}catch(e){}
+    let v={};try{v=JSON.parse(localStorage.getItem(SPLIT_KEY)||'{}')}catch{/* storage may be blocked or corrupt: keep the default */}
     v[drag.v]=drag.main.style.getPropertyValue(drag.v);
-    try{localStorage.setItem(SPLIT_KEY,JSON.stringify(v))}catch(e){}
+    try{localStorage.setItem(SPLIT_KEY,JSON.stringify(v))}catch{/* storage may be blocked or full: the choice just does not persist */}
     drag=null;
   });
 }
@@ -233,10 +233,10 @@ function initTiling(){
   // Optional panels (e.g. Record's Run-result) may be absent — so hiding one keeps the tree valid.
   const valid=(t,keys,optional=[])=>{try{const l=leaves(t);const req=keys.filter(k=>!optional.includes(k));return new Set(l).size===l.length&&l.every(k=>keys.includes(k))&&req.every(k=>l.includes(k));}catch(e){return false;}};
   let saved={};
-  try{saved=JSON.parse(localStorage.getItem(KEY)||'{}');}catch(e){}
+  try{saved=JSON.parse(localStorage.getItem(KEY)||'{}');}catch{/* storage may be blocked or corrupt: keep the default */}
   const views=[];
   let pdrag=null,ind=null,rsz=null;
-  const save=()=>{const s={};views.forEach(V=>s[V.spec.id]=V.tree);try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}};
+  const save=()=>{const s={};views.forEach(V=>s[V.spec.id]=V.tree);try{localStorage.setItem(KEY,JSON.stringify(s));}catch{/* storage may be blocked or full: the choice just does not persist */}};
   const keyOf=(V,el)=>Object.keys(V.panel).find(k=>V.panel[k]===el);
   function render(V,node){
     if(typeof node==='string'){const el=V.panel[node];el.classList.add('tile-leaf');el.style.height='auto';el.style.minWidth='0';el.style.minHeight='0';return el;}
