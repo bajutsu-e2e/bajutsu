@@ -26,7 +26,10 @@ from typing import Any
 
 import pytest
 
+from bajutsu.serve import jobs
 from bajutsu.serve.server import one_shot
+from bajutsu.serve.server.worker_job import CancelRelay
+from bajutsu.serve.state.job import Job
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals and sessions")
 
@@ -596,6 +599,26 @@ def test_a_redelivery_due_while_the_block_ends_is_dropped(
     with one_shot.cancel_on_signals(_LateChild()):
         signal.raise_signal(signal.SIGTSTP)
     assert sent == []
+
+
+def test_a_job_is_spawning_only_between_popen_and_registration() -> None:
+    job = Job(id="j", cmd=["x"])
+    relay = CancelRelay()
+    relay.bind(job)
+    assert not relay.spawning()  # still materializing: no child is on its way
+    with jobs._spawn_announced(job):
+        assert relay.spawning()
+    jobs._register_proc(job, object())
+    assert not relay.spawning()
+    job.proc = None  # the child has exited and the run is in its tail
+    assert not relay.spawning()
+
+
+def test_a_spawn_that_raises_leaves_nothing_on_its_way() -> None:
+    job = Job(id="j", cmd=["x"])
+    with pytest.raises(OSError, match="no such"), jobs._spawn_announced(job):
+        raise OSError("no such file")
+    assert not job.spawning
 
 
 # Only the wrapper is slowed: its child reads this file too, and would otherwise print too late.

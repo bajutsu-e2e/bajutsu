@@ -138,6 +138,8 @@ class Job:
     # before the spawn. Latched here so registration ends the spawn at once instead of sending the
     # SIGTERM a child may ignore.
     kill_requested: bool = False
+    # A child is being spawned and `proc` does not hold it yet, which job control has to wait for.
+    spawning: bool = False
     lines: list[str] = field(default_factory=list)
     lock: threading.Lock = field(default_factory=threading.Lock)
     bus: LogBus | None = None  # live-log channel; set from state.logbus at creation (BE-0015)
