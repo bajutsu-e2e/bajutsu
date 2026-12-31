@@ -1146,9 +1146,10 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-open-compose]')
 // A superseded load resolves with the newer one, so a caller that awaits it and then sets #scn finds
 // the options it asked for.
 let scnLoad=null;
+const scenarioTurn=latest(),simulatorTurn=latest();
 function loadScenarios(){return scnLoad=readScenarios()}
 async function readScenarios(){
-  const current=latest('scenarios');
+  const current=scenarioTurn();
   const target=$('#target').value;
   const files=target?await getJSON('/api/scenarios?target='+encodeURIComponent(target),[]):[];
   if(!current())return scnLoad;
@@ -1160,7 +1161,7 @@ async function readScenarios(){
 }
 $('#target').addEventListener('change',()=>{loadScenarios();hook('replayCodegen').sync();hook('replayCodegen').reset();});
 async function loadSims(){
-  const current=latest('simulators');
+  const current=simulatorTurn();
   const list=await getJSON('/api/simulators',[]);
   if(!current())return;
   sims=list;

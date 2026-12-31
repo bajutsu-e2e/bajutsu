@@ -35,9 +35,10 @@ def _node(script: str) -> Any:
     return json.loads(done.stdout)
 
 
-def test_latest_holds_only_for_the_newest_request_of_its_key() -> None:
+def test_latest_holds_only_for_the_newest_turn_of_its_own_guard() -> None:
     got = _node(
-        "const a = m.latest('x'), other = m.latest('y'), b = m.latest('x');\n"
+        "const one = m.latest(), two = m.latest();\n"
+        "const a = one(), other = two(), b = one();\n"
         "console.log(JSON.stringify([a(), b(), other()]));"
     )
     assert got == [False, True, True]

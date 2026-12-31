@@ -693,6 +693,8 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   function auShowStep(idx){
     if(idx<0||idx>=auSteps.length)return;
     auIdx=idx;
+    // A resolve still out belongs to the step being left, and may never answer.
+    if($('#au-status').textContent==='Resolving…'){$('#au-status').textContent='';$('#au-status').className='status';}
     const s=auSteps[idx];
     document.querySelectorAll('#au-steplist li').forEach((li,i)=>li.classList.toggle('active',i===idx));
     $('#au-prev').disabled=idx===0;
@@ -724,12 +726,13 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     auResolvedSel=null;
   }
 
+  const resolveTurn=latest();
   async function editResolve(nx,ny){
     if(auIdx<0||auIdx>=auSteps.length)return;
     $('#au-status').textContent='Resolving…';$('#au-status').className='status run';
     // The answer belongs to this click, on this step, against this screen. A later click replaces
     // it; a change of step or of live session leaves it with nothing to apply to.
-    const current=latest('resolve'),s=auSteps[auIdx],live=liveActive;
+    const current=resolveTurn(),s=auSteps[auIdx],live=liveActive;
     const stale=()=>{
       if(!current())return true;
       if(auSteps[auIdx]===s&&liveActive===live)return false;

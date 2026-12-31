@@ -248,3 +248,24 @@ def test_a_slow_run_set_read_does_not_narrow_a_newer_one(base_url: str, page: Pa
     _late(page, held[0], {"jobs": [{"runId": "one"}]})
     page.fill("#ev-search", "o")  # redraws from the drilldown the late read may have narrowed
     expect(page.locator("#ev-list .hid")).to_have_text(["one", "two"])
+
+
+def test_a_superseded_report_read_leaves_the_newer_reports_bar(base_url: str, page: Page) -> None:
+    def run(run_id: str) -> dict[str, Any]:
+        return {"id": run_id, "ok": True, "passed": 1, "total": 1, "scenarios": []}
+
+    page.route(re.compile(r"/api/runs(\?[^/]*)?$"), lambda r: _json(r, [run("one"), run("two")]))
+    held = _hold(page, r"/report\.html$")
+    page.goto(base_url + "/?tab=evidence")
+    page.locator('#ev-list li[data-id="one"] .hid').click()
+    _await(page, held, 1)
+    page.locator('#ev-list li[data-id="two"] .hid').click()
+    _await(page, held, 2)
+
+    held[1].fulfill(content_type="text/html", body="<main>newer report</main>")
+    download = page.get_by_test_id("report.download")
+    download.wait_for(state="attached")
+    with page.expect_request_finished(lambda r: r == held[0].request):
+        held[0].fulfill(status=404, body="gone")
+    page.evaluate("() => new Promise(done => setTimeout(done, 500))")
+    expect(download).to_be_attached()

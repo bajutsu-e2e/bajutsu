@@ -134,13 +134,11 @@ function triageFixState(d){
   return {kind:warnings.length?'refused':'apply',warnings};
 }
 
-// Guards against a slow earlier response overwriting what a newer request drew. `latest(key)` takes
-// a generation for `key` and returns a check that stays true until the next one is taken.
-const generations=new Map();
-function latest(key){
-  const mine=(generations.get(key)||0)+1;
-  generations.set(key,mine);
-  return ()=>generations.get(key)===mine;
+// Guards against a slow earlier response overwriting what a newer request drew. Each `latest()` call
+// takes the next turn and returns a check that stays true until another one is taken.
+function latest(){
+  let taken=0;
+  return ()=>{const mine=++taken;return ()=>taken===mine};
 }
 // The same guard for a read that repeats on a timer or on every log line, where keeping only the
 // newest request would draw nothing while answers lag behind. Each call takes a ticket; the ticket's

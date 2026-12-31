@@ -223,13 +223,9 @@ async function chooseReplayUpload(file){
   }catch(e){setStatus(status,'upload failed','ng');return;}
   if(d.error){setStatus(status,d.error,'ng');return;}
   setStatus(status,d.summary,'ok');
-  // loadScenarios rebuilds #scn's options, which resets the select to its first entry — reselect
-  // what the user had picked, so an upload never silently repoints Run (or the grade badge) at a
-  // different scenario than the one on screen. An upload only adds/overwrites, never removes, so
-  // the previous pick is still a valid option unless it was the file just uploaded.
-  const prev=$('#scn').value;
+  // The reload keeps the current pick, and rereads the grade badge and info panel for it, since the
+  // upload may have overwritten that file.
   await loadScenarios();
-  if(prev&&scnFiles.some(s=>s.path===prev)){$('#scn').value=prev;showInfo();replayAudit();}
 }
 // Read-only scenario viewer (BE-0273): show the selected scenario's raw YAML and the runner's own
 // per-scenario step parse, so a user can confirm what a run does before spending one on it. Reuses
@@ -454,9 +450,10 @@ const tq=sel=>tri.root.querySelector(sel);
 // The stream feeding the panel. A new Triage closes it, so an earlier run's log and diagnosis never
 // land in the new panel; the job itself runs on.
 let triStream=null;
+const triageTurn=latest();
 function openTriage(id,ctx={}){
   if(triStream)triStream.close();
-  triStream=null;state.triageJobId=null;latest('triage');
+  triStream=null;state.triageJobId=null;triageTurn();
   tri={root:ctx.root||document,target:ctx.target||null,scenario:ctx.scenario||null};
   const panel=tq('#triagepanel');panel.hidden=false;
   panel.innerHTML=`<div class="triagebar"><span class="triagetitle">Triage</span>`
@@ -470,7 +467,7 @@ function openTriage(id,ctx={}){
 }
 async function runTriage(id){
   const go=tq('#triage-go'),stop=tq('#triage-stop'),log=tq('#triage-log'),res=tq('#triage-result');
-  const current=latest('triage');
+  const current=triageTurn();
   res.innerHTML='';log.textContent='';log.hidden=false;
   setBusy(go,stop,true,'Diagnosing…');
   // Capture the scenario source now (target + path) so Apply writes to the file that was
@@ -509,7 +506,7 @@ function triageDone(id,target,scenario,j){
 // triage with no diagnosable failure writes no triage.json (exit 0), so a miss is not an error —
 // say so rather than leaving the panel blank.
 async function loadTriageResult(id,target,scenario){
-  const current=latest('triage');
+  const current=triageTurn();
   let d;try{const r=await fetch(`/runs/${encodeURIComponent(id)}/triage.json`);d=r.ok?await r.json():null}catch(e){d=null}
   const res=tq('#triage-result');if(!res||!current())return;
   if(d)renderTriage(id,target,scenario,d);
