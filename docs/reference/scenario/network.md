@@ -75,7 +75,7 @@ To check how a server answers a header on a socket, use the [`websocket` step](s
 - Some exchanges skip that wait and carry no `responseBody`. These are `text/event-stream`, `101`,
   `204`, and `304` responses. A `HEAD` response and a zero-length one skip it too.
 - The library skips a request body that is one-shot, duplex, of unknown length, or over 64 KiB.
-- The app reports a transport error with no `status`, as iOS does.
+- The app reports a transport error with `error` and no `status`, as iOS does.
 - The library reads no `BAJUTSU_MOCKS` and has no control channel. `mocks` and `setMocks` stub no
   Android traffic.
 

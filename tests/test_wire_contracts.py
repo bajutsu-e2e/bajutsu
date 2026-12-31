@@ -11,7 +11,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
 from pydantic import BaseModel
 
 from bajutsu.common.evidence.network import _hmac_auth
@@ -146,13 +145,8 @@ def test_the_ios_app_reports_the_keys_the_collector_reads() -> None:
 
 
 def test_the_android_app_reports_the_keys_the_ios_app_does() -> None:
-    # The Android library has no mocks. `error` has its own test below.
-    assert _android_exchange_keys() - {"error"} == _ios_exchange_keys() - {"mocked", "error"}
-
-
-@pytest.mark.xfail(strict=True, reason="BajutsuNet.kt reports a failed exchange without `error`")
-def test_the_android_app_reports_why_an_exchange_failed() -> None:
-    assert "error" in _android_exchange_keys()
+    # The Android library has no mocks.
+    assert _android_exchange_keys() == _ios_exchange_keys() - {"mocked"}
 
 
 # --- the other iOS payloads ---

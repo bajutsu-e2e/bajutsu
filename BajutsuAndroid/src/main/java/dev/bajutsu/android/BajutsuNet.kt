@@ -117,7 +117,7 @@ object BajutsuNet {
                 // reports these too (via didCompleteWithError, status absent), so a `request` assertion
                 // and network.json see the attempt rather than nothing. Report, then rethrow so the
                 // app's own call fails exactly as it would have without the interceptor.
-                runCatching { reportFailure(cfg, request, System.currentTimeMillis() - startedAt) }
+                runCatching { reportFailure(cfg, request, e, System.currentTimeMillis() - startedAt) }
                     .onFailure { Log.w(TAG, "failed to report failed exchange to the collector", it) }
                 throw e
             }
@@ -230,11 +230,12 @@ object BajutsuNet {
     private fun reportFailure(
         cfg: CollectorConfig,
         request: Request,
+        cause: IOException,
         durationMs: Long,
     ) {
         // No response reached the interceptor, so status/responseHeaders/responseBody are absent —
         // NetworkExchange accepts a null status, matching iOS's failed-exchange report.
-        post(cfg, basePayload(request, durationMs))
+        post(cfg, basePayload(request, durationMs).put("error", cause.toString()))
     }
 
     // The request-side payload common to a completed and a failed exchange. Field names / shape mirror
