@@ -152,6 +152,8 @@ def test_a_crawl_whose_stream_died_reads_the_map_when_the_tab_returns(page: Page
     page.on("request", lambda r: reads.append(r.url) if "/r1/screenmap" in r.url else None)
     page.evaluate(
         """async () => {
+            window.tabHidden = true;
+            Object.defineProperty(document, 'hidden', {configurable: true, get: () => window.tabHidden});
             const crawl = await import('/serve.crawl.mjs');
             crawl.openPastCrawl({id: 'r1', frontier: 1}, {cont: true});
         }"""
@@ -163,8 +165,13 @@ def test_a_crawl_whose_stream_died_reads_the_map_when_the_tab_returns(page: Page
     page.wait_for_load_state("networkidle")
     before = len(reads)
     with page.expect_request("**/r1/screenmap.json", timeout=5000):
-        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        page.evaluate(
+            "window.tabHidden = false; document.dispatchEvent(new Event('visibilitychange'))"
+        )
     assert len(reads) == before + 1
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_load_state("networkidle")
+    assert len(reads) == before + 1  # the one read owed was made; a dead job owes no more
 
 
 def test_a_hidden_tab_reads_nothing_and_refreshes_when_shown(page: Page) -> None:

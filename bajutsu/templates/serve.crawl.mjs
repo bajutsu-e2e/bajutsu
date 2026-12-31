@@ -9,6 +9,7 @@ import {sequence} from './serve.pure.mjs';
 
 // ---- Crawl: explore the app and watch the screen map grow live ----
 let crawlPoll=null,crawlJobId=null,crawlRunId=null;
+let crawlReadOwed=false;  // the stream died in a hidden tab, so the map is one read behind
 // Orders the graph's draws. A live snapshot, or a switch of the map on show, claims at once, so no
 // read asked for before it can draw over it.
 const graphTurn=sequence();
@@ -137,8 +138,8 @@ async function launchCrawl(busyLabel,body){
   crawlPoll=await startJob({
     prev:crawlPoll,btn:$('#crawl-go'),stop:$('#crawl-stop'),busyLabel,status:$('#crawl-status'),
     url:'/api/crawl',body,
-    onStart:d=>{dropGraphReads();crawlJobId=d.jobId;crawlRunId=d.runId;crawlPollFile=true;},
-    onEnd:()=>{crawlPoll=null;crawlJobId=null;},
+    onStart:d=>{dropGraphReads();crawlJobId=d.jobId;crawlRunId=d.runId;crawlPollFile=true;crawlReadOwed=false;},
+    onEnd:()=>{crawlPoll=null;crawlJobId=null;crawlReadOwed=document.hidden;},
     onLog:line=>{
       appendLine($('#crawl-out'),line);
       // No live snapshot yet, or past the budget. A hidden tab reads nothing; initCrawl catches it up.
@@ -605,8 +606,10 @@ function initCrawl(){
   });
   initGraphInteraction();
   document.addEventListener('visibilitychange',()=>{
-    // Not gated on a live job: a stream that died while hidden left the map behind.
-    if(!document.hidden&&crawlPollFile&&crawlRunId)loadGraph(crawlRunId);
+    // Only while a job is live or owes a read: a finished run's id stays set after its map is cleared.
+    if(document.hidden||!(crawlPoll||crawlReadOwed)||!crawlPollFile||!crawlRunId)return;
+    crawlReadOwed=false;
+    loadGraph(crawlRunId);
   });
   // A screen row in the plan tree opens that screen's lightbox, same as a graph node.
   $('#crawl-plan').addEventListener('click',e=>{
