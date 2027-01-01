@@ -9,10 +9,10 @@
    base's former hardcoded GitHub-style palette: the values are the token values, so a surface
    the old palette colored off-token (the bar track, the dark code well) now takes the token's
    surface instead — the standalone pages and the app are one family. */
-:root { color-scheme: light dark;
+:root, :host { color-scheme: light dark;
   --ok: #1a7f37; --ng: #d1242f; --bg: #ffffff; --bg2: #f6f8fa; --card: #ffffff; --line: #d0d7de;
   --mut: #59636e; --fg: #1f2328; --acc: #0969da; --run: #9a6700; }
-body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+body, :host { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   margin: 0; padding: 2rem; max-width: 880px; margin: 0 auto; color: var(--fg, #1f2328); background: var(--bg, #ffffff); }
 h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
 h2 { font-size: 1.1rem; margin: 2rem 0 .75rem; border-bottom: 1px solid var(--line, #d0d7de); padding-bottom: .35rem; }
@@ -23,7 +23,7 @@ section { margin-bottom: 1.5rem; }
 .bar { background: var(--bg2, #f6f8fa); height: 10px; overflow: hidden; margin: .25rem 0 1rem; }
 .fill { background: var(--ok, #1a7f37); height: 100%; }
 table { border-collapse: collapse; width: 100%; table-layout: auto; }
-body { overflow-wrap: anywhere; }
+body, :host { overflow-wrap: anywhere; }
 th, td { overflow-wrap: anywhere; text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line, #d0d7de); vertical-align: top; }
 th { color: var(--mut, #59636e); font-weight: 600; font-size: .85rem; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -34,6 +34,6 @@ a:hover { text-decoration: underline; }
 .tag { display: inline-block; padding: .1rem .4rem; font-size: .85em; }
 .flaky { background: color-mix(in srgb, var(--ng, #d1242f) 12%, var(--card, #ffffff)); color: var(--ng, #d1242f); }
 @media (prefers-color-scheme: dark) {
-  :root { --ok: #3fb950; --ng: #f85149; --bg: #0d1117; --bg2: #010409; --card: #161b22; --line: #30363d;
+  :root, :host { --ok: #3fb950; --ng: #f85149; --bg: #0d1117; --bg2: #010409; --card: #161b22; --line: #30363d;
     --mut: #8d96a0; --fg: #e6edf3; --acc: #2f81f7; --run: #d29922; }
 }

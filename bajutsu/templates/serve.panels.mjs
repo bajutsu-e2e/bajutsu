@@ -11,7 +11,7 @@ import {
   restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, setLabelChoice, copyShareLink,
 } from './serve.core.mjs';
 import {component} from './serve.components.mjs';
-import {triageFixState, latest} from './serve.pure.mjs';
+import {triageFixState, latest, resolveAssetURLs, followAppearance, legacyShadowCSS} from './serve.pure.mjs';
 import {holdLines, isHeld} from './serve.compare.mjs';
 
 // ---- Record: author a scenario from a goal ----
@@ -362,17 +362,16 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
     if(rep.querySelector('.rephost')!==host||!host.isConnected)return null;
   }
   catch(e){host.textContent='report unavailable';return null;}
-  // No <base> inside a shadow root, so resolve the report's relative asset URLs against its run dir.
-  html=html.replace(/\b(src|href|poster)="(?!https?:|data:|\/|#)([^"]*)"/g,`$1="/runs/${esc(encodeURIComponent(id))}/$2"`);
+  html=resolveAssetURLs(html,`/runs/${esc(encodeURIComponent(id))}/`);
   const doc=new DOMParser().parseFromString(html,'text/html');
   const scr=doc.querySelector('script'),js=scr?scr.textContent:'';
   doc.querySelectorAll('script').forEach(s=>s.remove());
   let css=((doc.querySelector('style')||{}).textContent||'');
   // Embedded, the report defines no palette of its own: the custom properties inherit into the
   // shadow root from the Web UI's tokens, and its dark accents follow the appearance mode, not the OS.
-  if(embed)css=css.replace(/:root\{--[^}]*\}/g,'').replace(SCHEME_MQ,'@media '+schemeMedia());
-  // :root vars and the body rule don't match inside a shadow root → retarget them to :host.
-  css=css.replace(/:root/g,':host').replace(/(^|[\s,>}])body([\s{])/g,'$1:host$2');
+  host.toggleAttribute('data-embed',embed);
+  css=legacyShadowCSS(css,embed);
+  if(embed)css=followAppearance(css,schemeMedia());
   host.id='rephost-'+(++reportHosts);
   const sh=host.attachShadow({mode:'open'});
   sh.innerHTML=`<style>:host{display:block}\n${css}</style><div data-run-id="${esc(id)}"${embed?' class="embed"':''}>${doc.body.innerHTML}</div>`;
@@ -401,9 +400,8 @@ function disposeReplacedReports(){
     if(!host.isConnected){abort.abort();reportAborts.delete(host);}
   }
 }
-// The report's dark accents sit in one OS media query. An embedded copy swaps it for `all` or
-// `not all` by the appearance mode on <html data-theme>, and swaps again when the mode changes.
-const SCHEME_MQ=/@media \(prefers-color-scheme: dark\)/g;
+// An embedded copy's dark accents are `all` or `not all` by the appearance mode on
+// <html data-theme>, and swap again when the mode changes.
 function themeIsDark(){
   return document.documentElement.getAttribute('data-theme')!=='light';
 }
@@ -420,9 +418,9 @@ document.addEventListener('bajutsu:theme',()=>{
   });
 });
 // Render a self-contained report page (no scripts, no relative assets) into a host's shadow root so
-// its inline CSS stays isolated — only retarget its :root/body rules to :host. Reusing the host's
-// shadow root is idempotent, so a refresh replaces the previous content in place. Shared by the Stats
-// (BE-0102), Flaky, Usage, and Coverage (BE-0146) dashboards, which share one column width
+// its inline CSS stays isolated; `_report_base.css` names :host beside :root and body. Reusing the
+// host's shadow root is idempotent, so a refresh replaces the previous content in place. Shared by the
+// Stats (BE-0102), Flaky, Usage, and Coverage (BE-0146) dashboards, which share one column width
 // (`_report_base.css`); the richer setReport keeps its own script-aware path.
 // Attach (or reuse) the host's shadow root, set its content, and drop any light-DOM `.empty`
 // placeholder. Once anything is rendered into the shadow — a report, a stats/coverage dashboard, OR
@@ -436,8 +434,7 @@ function setShadowContent(host,inner){
 }
 function renderReportInShadow(host,html){
   const doc=new DOMParser().parseFromString(html,'text/html');
-  const css=((doc.querySelector('style')||{}).textContent||'').replace(/:root/g,':host')
-    .replace(/(^|[\s,>}])body([\s{])/g,'$1:host$2');
+  const css=(doc.querySelector('style')||{}).textContent||'';
   setShadowContent(host,`<style>:host{display:block}\n${css}</style>${doc.body.innerHTML}`);
 }
 // ---- Triage (BE-0147): diagnose a failed run in the browser. The heuristic agent is the default
