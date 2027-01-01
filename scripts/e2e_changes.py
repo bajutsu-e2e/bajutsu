@@ -200,11 +200,6 @@ _PERIPHERY_EXCLUSIONS: tuple[tuple[str, str], ...] = (
         "bajutsu/common/agents/claude_enrich.py",
         "Claude-backed evidence enrichment, a post-run authoring path",
     ),
-    (
-        "bajutsu/common/agents/claude_triage/",
-        "Claude-backed triage, a diagnosis path off the run",
-    ),
-    ("bajutsu/common/agents/enrich.py", "the enrichment-agent surface a run never invokes"),
     # crawl/: record imports the crawl engine core (`core` / `serialize` / `__init__`, swept in); the
     # guide / report / repro / flows / tabs siblings are periphery the run never imports.
     ("bajutsu/crawl/guide/", "crawl's human-facing guide output, an authoring path"),

@@ -31,7 +31,7 @@ from bajutsu.common.ai.prompts import render_elements
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.redaction import PLACEHOLDER, Redactor
 from bajutsu.common.scenario import Scenario, Step
-from bajutsu.record.loop import describe_step, settle_step
+from bajutsu.common.scenario.authoring import describe_step, settle_step
 
 MODEL = "claude-opus-4-8"
 

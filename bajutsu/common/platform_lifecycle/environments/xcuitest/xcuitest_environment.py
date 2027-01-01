@@ -22,6 +22,7 @@ from bajutsu.common.backend_cli import simctl
 from bajutsu.common.capability.settings_support import enforce_settings, route_for
 from bajutsu.common.config import Effective, IosConfig, require_ios
 from bajutsu.common.config.preconditions import ResolvedPreconditions
+from bajutsu.common.crawl_seams import Reset
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.os import DeviceOS
 from bajutsu.common.drivers import base
@@ -43,7 +44,6 @@ from bajutsu.common.platform_lifecycle.posture_strategy import (
 from bajutsu.common.platform_lifecycle.prestart import Prestart, abandon_captures, start_captures
 from bajutsu.common.platform_lifecycle.protocols import CollectorHost, ProvisionProfile
 from bajutsu.common.scenario import Relaunch, Scenario
-from bajutsu.crawl import Reset
 
 from . import _data_wipe
 from ._attempt_failure import _AttemptFailure

@@ -35,9 +35,7 @@ from bajutsu.common.report.richtext import _step_desc_parts
 from bajutsu.common.report.rows import _step_run_row
 from bajutsu.common.report.tree_store import TreeStore
 from bajutsu.common.scenario import Component, Scenario, Step, expand_components
-from bajutsu.common.scenario.models.scenario._functions import _iter_steps
-from bajutsu.common.scenario.models.scenario._open_urls import _children
-from bajutsu.common.scenario.step_walk import nested_steps
+from bajutsu.common.scenario.step_walk import nested_steps, step_bodies
 from bajutsu.record.loop import execute
 
 
@@ -548,9 +546,8 @@ def test_thirty_two_children_and_a_from_phrase_load() -> None:
 def test_each_walker_reaches_the_children() -> None:
     step = Step.model_validate(_parallel(_http(), _http()))
     assert len(list(_walk_steps([step]))) == 3
-    assert len(list(_iter_steps([step]))) == 3
     assert len(list(nested_steps([step]))) == 3
-    assert len(_children(step)[0][0]) == 2
+    assert [(c.name, len(body)) for c, body in step_bodies(step)] == [("parallel", 2)]
 
 
 def test_enrich_replay_continues_past_a_passing_step() -> None:

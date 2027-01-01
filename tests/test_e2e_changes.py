@@ -2429,10 +2429,9 @@ def test_the_record_package_has_no_importer_on_the_ios_run_path() -> None:
         )
     }
     assert importers == {
-        "bajutsu/common/agents/claude_enrich.py",
-        "bajutsu/common/agents/enrich.py",
         "bajutsu/crawl/cli.py",
         "bajutsu/serve/operations/capture.py",
+        "bajutsu/serve/operations/enrich.py",
         "bajutsu/serve/operations/reads.py",
     }
 

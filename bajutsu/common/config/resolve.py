@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 from bajutsu.common import _yaml
 from bajutsu.common.config.effective import (
@@ -31,12 +31,23 @@ from bajutsu.common.config.schema import (
     Config,
     TargetConfig,
     XcuitestConfig,
-    _Model,
 )
 from bajutsu.common.config.schema.hooks import Hooks
-from bajutsu.common.config.schema.platform._shared import ANY_KIND, AppCommon, RunsOnGroup
-from bajutsu.common.config.schema.platform.android import AndroidApp, AndroidDriver, AndroidRunsOn
-from bajutsu.common.config.schema.platform.ios import IosApp, IosDriver, IosKind, IosRunsOn
+from bajutsu.common.config.schema.platform._shared import ANY_KIND
+from bajutsu.common.config.schema.platform.android import (
+    AndroidApp,
+    AndroidDriver,
+    AndroidLaunch,
+    AndroidRunsOn,
+)
+from bajutsu.common.config.schema.platform.fake import FakeApp, FakeDriver, FakeRunsOn
+from bajutsu.common.config.schema.platform.ios import (
+    IosApp,
+    IosDriver,
+    IosKind,
+    IosLaunch,
+    IosRunsOn,
+)
 from bajutsu.common.config.schema.platform.web import (
     WebApp,
     WebDriver,
@@ -56,6 +67,12 @@ from bajutsu.common.scenario import (
     tip_kit_entry,
 )
 from bajutsu.common.scenario.hook_scopes import scope_tokens
+
+# `TargetConfig` types its three platform groups as the schema base, so the core names no platform
+# there. Resolution reads their fields, and these unions are every model the registry can put there.
+Subject = IosApp | AndroidApp | WebApp | FakeApp
+RunsOn = IosRunsOn | AndroidRunsOn | WebRunsOn | FakeRunsOn
+Driver = IosDriver | AndroidDriver | WebDriver | FakeDriver
 
 
 def _merge_ai(base: AiSettings | None, over: AiSettings | None) -> AiConfig | None:
@@ -88,7 +105,7 @@ def _merge_ai(base: AiSettings | None, over: AiSettings | None) -> AiConfig | No
 DEFAULT_LOCALE = "en_US"
 
 
-def _conditions(runs_on: _Model) -> dict[str, str | list[str]]:
+def _conditions(runs_on: RunsOn) -> dict[str, str | list[str]]:
     """The device conditions *runs_on* declares, keyed by the field that declares each.
 
     The keys are the fields within the destination block (`model`, `browser.version`), not their
@@ -132,7 +149,7 @@ def _kind_condition(kind: str | Sequence[str]) -> str | list[str] | None:
     return list(kind)
 
 
-def _xcuitest(driver: _Model, runs_on: _Model) -> XcuitestConfig | None:
+def _xcuitest(driver: Driver, runs_on: RunsOn) -> XcuitestConfig | None:
     """Today's resolved runner block, built from `driver.runner` and `runsOn.ios.kind`, or None if unset.
 
     A listed kind, and `any`, resolve to their first; each run replaces it with its own (BE-0468,
@@ -181,7 +198,7 @@ def _platform_config(a: TargetConfig) -> PlatformConfig:
 
     A `fake` target resolves to the iOS-shaped sub-config, as it did before BE-0452.
     """
-    app = a.subject
+    app = cast("Subject", a.subject)
     if isinstance(app, WebApp):
         runs_on = a.runs_on
         assert isinstance(runs_on, WebRunsOn)
@@ -227,21 +244,21 @@ def _platform_config(a: TargetConfig) -> PlatformConfig:
             build=app.build,
             build_timeout=app.build_timeout,
             source_root=app.source_root,
-            xcuitest=_xcuitest(a.driver, a.runs_on),
+            xcuitest=_xcuitest(cast("Driver", a.driver), cast("RunsOn", a.runs_on)),
         )
-    return IosConfig(bundle_id=getattr(app, "id", None) or "")
+    return IosConfig(bundle_id=app.id or "")
 
 
 def _viewport(viewport: WebViewport | None) -> tuple[int, int] | None:
     return (viewport.width, viewport.height) if viewport is not None else None
 
 
-def _launch(app: _Model) -> tuple[dict[str, str], list[str], str | None]:
+def _launch(app: Subject) -> tuple[dict[str, str], list[str], str | None]:
     """The app's launch environment, arguments, and deeplink; a field the platform lacks gives none."""
-    launch = getattr(app, "launch", None)
-    env = getattr(launch, "env", None) or {}
-    args = getattr(launch, "args", None) or []
-    deeplink = getattr(launch, "deeplink", None)
+    launch = None if isinstance(app, FakeApp) else app.launch
+    env = launch.env if launch is not None else {}
+    args = launch.args if isinstance(launch, IosLaunch) else []
+    deeplink = launch.deeplink if isinstance(launch, IosLaunch | AndroidLaunch) else None
     return dict(env), list(args), deeplink
 
 
@@ -303,10 +320,10 @@ def resolve(config: Config, target: str) -> Effective:
     if target not in config.targets:
         raise KeyError(unknown_target(config, target))
     a = config.targets[target]
-    app = a.subject
-    start_when = app.start_when if isinstance(app, AppCommon) else None
+    app = cast("Subject", a.subject)
+    start_when = app.start_when
     launch_env, launch_args, deeplink = _launch(app)
-    runs_on = a.runs_on
+    runs_on = cast("RunsOn", a.runs_on)
     ios = runs_on.ios if isinstance(runs_on, IosRunsOn) else None
     locale = (ios.locale if ios is not None else None) or DEFAULT_LOCALE
     android_dest = runs_on.android if isinstance(runs_on, AndroidRunsOn) else None
@@ -328,10 +345,10 @@ def resolve(config: Config, target: str) -> Effective:
         locale=locale,
         launch_env=launch_env,
         launch_args=launch_args,
-        reinstall=getattr(app, "reinstall", None),
+        reinstall=app.reinstall if isinstance(app, IosApp | AndroidApp) else None,
         deeplink=deeplink,
         seed_photos=seed_photos,
-        id_namespaces=list(app.id_namespaces) if isinstance(app, AppCommon) else [],
+        id_namespaces=list(app.id_namespaces),
         hooks=HookPhases(
             before_run=list(a.hooks.before_run),
             after_run=list(a.hooks.after_run),
@@ -369,9 +386,7 @@ def resolve(config: Config, target: str) -> Effective:
             setup=phases.setup,
             cleanup=phases.cleanup,
             interrupts=phases.interrupts,
-            ignored_settings=(
-                dict(runs_on.ignored_settings) if isinstance(runs_on, RunsOnGroup) else {}
-            ),
+            ignored_settings=dict(runs_on.ignored_settings),
         ),
     )
 
