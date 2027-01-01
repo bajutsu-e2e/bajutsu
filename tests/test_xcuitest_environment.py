@@ -236,7 +236,7 @@ def _fake_device_runner(
 
     captured: dict[str, list[str]] = {}
 
-    class FakeRunnerProc:
+    class _MinimalRunnerProc:
         def poll(self) -> int | None:
             return None  # alive: the cold-spawn liveness check (BE-0319) never trips
 
@@ -244,9 +244,9 @@ def _fake_device_runner(
         def wait(self, timeout: float | None = None) -> int:
             return 0
 
-    def _fake_popen(argv: list[str], **_kw: Any) -> FakeRunnerProc:
+    def _fake_popen(argv: list[str], **_kw: Any) -> _MinimalRunnerProc:
         captured["argv"] = argv
-        return FakeRunnerProc()
+        return _MinimalRunnerProc()
 
     class _FakeDriver:
         def await_ready(self, timeout: float) -> None: ...

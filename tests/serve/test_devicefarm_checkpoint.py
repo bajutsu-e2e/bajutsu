@@ -25,6 +25,7 @@ from typing import Any
 from urllib.error import URLError
 
 import pytest
+from _devicefarm_fakes import SCENARIO
 from conftest import FakeObjectStore
 from sqlalchemy import create_engine
 from typer.testing import CliRunner
@@ -45,7 +46,6 @@ from bajutsu.serve.state import ServeState
 
 runner = CliRunner()
 
-SCENARIO = "- name: a\n  steps:\n    - tap: { id: x }\n"
 _SHA = "b" * 64
 
 
