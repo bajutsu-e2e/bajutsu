@@ -15,6 +15,7 @@ from bajutsu.common.backend_cli import adb
 from bajutsu.common.capability.settings_support import enforce_settings, route_for
 from bajutsu.common.config import Effective, require_android, resolve_preconditions
 from bajutsu.common.config.preconditions import ResolvedPreconditions
+from bajutsu.common.crawl_seams import AliveCheck, ClearBlocking, Recover, Reset
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.webview import CdpDomSource
 from bajutsu.common.evidence import intervals
@@ -26,7 +27,6 @@ from bajutsu.common.platform_lifecycle.prestart import Prestart
 from bajutsu.common.platform_lifecycle.protocols import CollectorHost, ProvisionProfile
 from bajutsu.common.platform_lifecycle.webview_source import NO_WEBVIEW_SOURCE, WebViewSource
 from bajutsu.common.scenario import Relaunch, Scenario
-from bajutsu.crawl import AliveCheck, ClearBlocking, Recover, Reset
 
 from .resident_server_like import ResidentServerLike
 

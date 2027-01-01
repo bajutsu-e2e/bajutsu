@@ -39,7 +39,7 @@ MODEL_MODULES = (
     "bajutsu.common.agents.claude",
     "bajutsu.common.agents.claude_backed",
     "bajutsu.common.agents.claude_enrich",
-    "bajutsu.common.agents.claude_triage",
+    "bajutsu.triage.claude",
 )
 
 # Every name the registry resolves a provider to. Registering all of them also keeps the registry

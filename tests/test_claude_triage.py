@@ -6,17 +6,17 @@ from typing import Any
 
 from conftest import FakeBackend, FakeBlock
 
-from bajutsu.common.agents.claude_triage import (
+from bajutsu.common.ai.base import AnyTool, ImagePart, TextPart
+from bajutsu.common.drivers import base
+from bajutsu.common.evidence.redaction import Redactor
+from bajutsu.common.scenario import Redact
+from bajutsu.triage.claude import (
     ClaudeCrossRunTriageAgent,
     ClaudeTriageAgent,
     _cross_run_user_content,
     _render,
     _render_cross_run,
 )
-from bajutsu.common.ai.base import AnyTool, ImagePart, TextPart
-from bajutsu.common.drivers import base
-from bajutsu.common.evidence.redaction import Redactor
-from bajutsu.common.scenario import Redact
 from bajutsu.triage.heuristic import CrossRunTriageContext, FailedStep, RunEvidence, TriageContext
 
 

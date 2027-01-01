@@ -58,7 +58,7 @@ Rules:
 - **Stuck detection** ([`_is_looping`](../../bajutsu/record/loop.py)). The loop stops when the same action repeats three times. It also stops when two actions alternate (A, B, A, B). A repeat counts when the action ran against the same screen, values included. Three taps on a stepper are progress, and so are three swipes that scroll. No model decides this.
 - **Handoff.** `needs_human` raises a request to the `Handoff` channel. With none, the loop fails with [`HumanHandoffUnavailable`](../../bajutsu/common/handoff/). It never hangs and never guesses.
 - **Secrets.** [`_mask_scenario`](../../bajutsu/record/loop.py) masks the returned scenario. Authored text matching `secret_tokens` becomes `${secrets.X}`, and a selector keeps its `id` and `label`. Each narrated line passes the same mask. The agent and the driver still receive the real values.
-- **Settling.** [`settle_step`](../../bajutsu/record/loop.py) appends a wait on the first final assertion's target. Replay then waits for a slow screen.
+- **Settling.** [`settle_step`](../../bajutsu/common/scenario/authoring.py) appends a wait on the first final assertion's target. Replay then waits for a slow screen.
 
 ## From proposal to steps
 
@@ -71,7 +71,7 @@ Rules:
 - A proposed selector resolves when the step runs, by the algorithm in [selector resolution](selector-resolution.md).
 - `finish` carries the `expect` assertions. They are the scenario's `expect`. The runner judges them at run time, not the agent.
 - [`bajutsu/record/capture.py`](../../bajutsu/record/capture.py) is the no-AI path. It hit-tests a point against the tree. It emits a step with the selector ladder `id`, then `label` plus `index`.
-- [`enrich`](../../bajutsu/common/agents/enrich.py) replays authored steps on a device. Its [`EnrichmentAgent`](../../bajutsu/common/agents/protocols/enrichment_agent.py) proposes the assertions the scenario lacks.
+- [`enrich`](../../bajutsu/record/enrich.py) replays authored steps on a device. Its [`EnrichmentAgent`](../../bajutsu/common/agents/protocols/enrichment_agent.py) proposes the assertions the scenario lacks.
 
 ## Vision
 

@@ -25,6 +25,7 @@ from pathlib import Path
 from bajutsu.common.capability.settings_support import enforce_settings
 from bajutsu.common.config import Effective, require_ios
 from bajutsu.common.config.preconditions import ResolvedPreconditions
+from bajutsu.common.crawl_seams import Reset
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.xcuitest_live import (
     WdTransportFn,
@@ -36,7 +37,6 @@ from bajutsu.common.drivers.xcuitest_live import (
 from bajutsu.common.orchestrator import DeviceControl, RelaunchFn
 from bajutsu.common.platform_lifecycle.environments.ios import _DeviceEnvironment
 from bajutsu.common.scenario import Scenario
-from bajutsu.crawl import Reset
 
 
 def is_webdriver_endpoint(udid: str) -> bool:
