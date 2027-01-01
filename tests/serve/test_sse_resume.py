@@ -111,8 +111,12 @@ def test_parked_streams_hold_no_thread() -> None:
                 return [x async for batch in drive(bus.steps("j"), offload) for x in batch]
 
             readers = [asyncio.create_task(read()) for _ in range(100)]
-            while len(bus._chan("j").wakers) < 100:
-                await asyncio.sleep(0.01)
+
+            async def registered() -> None:
+                while len(bus._chan("j").wakers) < 100:
+                    await asyncio.sleep(0.01)
+
+            await asyncio.wait_for(registered(), 5)
             assert await asyncio.wait_for(offload(lambda: "api"), 1) == "api"
             bus.publish("j", "line")
             bus.close("j")
