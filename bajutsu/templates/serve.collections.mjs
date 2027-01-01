@@ -319,7 +319,7 @@ function initCollections(){
     }else if(a==='col-delete'){
       if(!confirm(`Delete collection ${col.slug}? The runs stay.`))return;
       const r=await sendJSON(url(col.slug),'DELETE');
-      if(r.error){alert(r.error||'could not delete');return}
+      if(r.error){alert(r.error||'could not delete');return;}
       closeCollectionPage();
       // Drop the held address too: syncShareAddress would otherwise put the deleted collection back.
       hook('holdShareAddress')('');

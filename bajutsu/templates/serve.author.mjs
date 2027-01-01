@@ -1324,7 +1324,7 @@ function restoreAddress(search){
     return;
   }
   const v=parseViewQuery(search);
-  if(!v){showView('evidence');return}  // a run-set link's address, which the library keeps as it is
+  if(!v){showView('evidence');return;}  // a run-set link's address, which the library keeps as it is
   if(v.tab==='evidence'){showList(v.kind||'runs');showView('evidence');}
   else openView(v);
 }

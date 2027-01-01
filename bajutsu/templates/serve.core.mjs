@@ -477,7 +477,7 @@ function restoreFocus(el){
 document.addEventListener('keydown',e=>{
   const modal=[...document.querySelectorAll('.modal')].filter(m=>!m.hidden&&!m.classList.contains('is-leaving')).pop();
   if(!modal)return;
-  if(e.key==='Escape'){modal.querySelector('[data-escape-closes]')?.click();return}
+  if(e.key==='Escape'){modal.querySelector('[data-escape-closes]')?.click();return;}
   if(e.key!=='Tab')return;
   const items=focusables(modal);if(!items.length)return;
   const first=items[0],last=items[items.length-1],at=document.activeElement;

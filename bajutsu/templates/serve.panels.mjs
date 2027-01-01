@@ -543,7 +543,7 @@ async function applyTriage(target,scenario,d,rerun){
   const st=tq('#triage-applystatus'),apply=tq('#triage-apply'),applyrun=tq('#triage-applyrun');
   apply.disabled=true;applyrun.disabled=true;setStatus(st,'applying…','');
   const j=await postJSON('/api/scenario',{target,path:scenario,yaml:d.apply.patched});
-  if(j.error){apply.disabled=false;applyrun.disabled=false;setStatus(st,j.error,'ng');return}
+  if(j.error){apply.disabled=false;applyrun.disabled=false;setStatus(st,j.error,'ng');return;}
   setStatus(st,'applied ✓','ok');
   if(!rerun)return;
   // Re-run the diagnosed scenario to confirm the fix. Realign the Run-tab selectors to the file we
