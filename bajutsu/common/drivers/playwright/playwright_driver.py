@@ -486,6 +486,8 @@ class PlaywrightDriver:
 
     def _on_new_page(self, page: Any) -> None:
         """Record a popup or new tab in the step's evidence, which the driver does not follow."""
+        if page is self._page:  # the context's own page, never a popup
+            return
         self._note_page_event(
             f"a new page (popup or tab) opened at {_page_address(page.url)}; "
             "the run keeps driving the original page"
@@ -494,6 +496,21 @@ class PlaywrightDriver:
         if on is not None:
             on("dialog", self._on_new_page_dialog)
             on("pageerror", self._on_new_page_error)
+            if page.url in ("", "about:blank"):
+                self._note_first_address(on)
+
+    def _note_first_address(self, on: Any) -> None:
+        # `window.open` then a script navigation reports the popup before it has an address.
+        noted = False
+
+        def navigated(frame: Any) -> None:
+            nonlocal noted
+            if noted or not _is_main_frame(frame) or frame.url in ("", "about:blank"):
+                return
+            noted = True
+            self._note_page_event(f"the new page navigated to {_page_address(frame.url)}")
+
+        on("framenavigated", navigated)
 
     def _on_new_page_error(self, error: Any) -> None:
         # Not added to `_page_errors`: the crawl's crash signal covers the page it drives.

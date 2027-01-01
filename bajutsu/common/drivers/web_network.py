@@ -37,7 +37,7 @@ ABORTED_FAILURE_PATTERN = "ERR_ABORTED|NS_BINDING_ABORTED|cancelled"
 
 
 class WebNetworkCollector:
-    """Collects the page's network exchanges and fulfills mocks, satisfying `Collector`.
+    """Collects the browser context's network exchanges and fulfills mocks, satisfying `Collector`.
 
     Holds each exchange with the monotonic time it completed (like `NetworkCollector`), so the
     report can place it on the scenario timeline. Unlike the iOS collector — whose HTTP-server
@@ -63,8 +63,8 @@ class WebNetworkCollector:
         self._mocked: set[int] = set()
         # Those of them whose mock sends no body, which no response header reveals afterwards.
         self._mocked_empty: set[int] = set()
-        # The context also covers popups and new tabs; a test double may offer the page alone.
-        source = context if hasattr(context, "on") else page
+        # The context also covers popups and new tabs; an injected test page has no context.
+        source = page if context is None else context
         source.on("requestfinished", self._on_finished)
         source.on("requestfailed", self._on_failed)
         if self._mocks:
@@ -89,7 +89,7 @@ class WebNetworkCollector:
         self._mocked_empty.clear()
 
     def stop(self) -> None:
-        # Handlers live on the page; closing the driver disposes it, so there is nothing to tear
+        # Handlers live on the browser context; closing the driver disposes it, so there is nothing to tear
         # down here. Defined to satisfy the protocol (the iOS collector stops an HTTP server).
         pass
 

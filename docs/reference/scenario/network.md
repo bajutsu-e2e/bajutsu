@@ -141,7 +141,7 @@ example, `example.com` covers `api.example.com`. An empty list shows all. The Ne
 - `urlMatches`, `pathMatches`, and `bodyMatches` search the text, so they match unanchored. iOS
   evaluates them as International Components for Unicode (ICU) regular expressions. Web uses Python ones.
 - A mocked request still appears in the observed exchanges, with `mocked: true`.
-- Web fulfills a stub in the browser with the context's `route`. Popups and new tabs get it too ([`web_network.py`](../../../bajutsu/common/drivers/web_network.py)). iOS reads the table from `BAJUTSU_MOCKS` ([`BajutsuMocks.swift`](../../../BajutsuKit/Sources/BajutsuKit/BajutsuMocks.swift)).
+- Web fulfills a stub in the browser with the context's `route`. Popups and new tabs get it too, except a Service Worker's own requests ([`web_network.py`](../../../bajutsu/common/drivers/web_network.py)). iOS reads the table from `BAJUTSU_MOCKS` ([`BajutsuMocks.swift`](../../../BajutsuKit/Sources/BajutsuKit/BajutsuMocks.swift)).
 
 ## `setMocks`
 

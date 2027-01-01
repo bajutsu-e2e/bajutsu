@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -2722,3 +2723,20 @@ def test_a_new_page_is_noted_without_the_parts_that_carry_secrets(url: str, show
     # The crawl's signals stay those of the page it drives.
     assert drv.pop_dialogs() == []
     assert drv.pop_page_errors() == []
+
+
+def test_a_popup_opened_blank_is_noted_again_once_it_has_an_address() -> None:
+    drv, page = _driver([])
+    context = _FakeEventContext(page)
+    drv._context = context
+    drv._bind(page)
+    context.handlers["page"][0](page)  # the driven page is never a popup
+    popup = _FakePopup("about:blank")
+    context.handlers["page"][0](popup)
+    navigated = popup.handlers["framenavigated"]
+    for url in ("about:blank", "https://shop.test/pay?token=abc", "https://shop.test/done"):
+        navigated(SimpleNamespace(url=url, parent_frame=None))
+    assert drv.drain_page_events() == [
+        "a new page (popup or tab) opened at about:; the run keeps driving the original page",
+        "the new page navigated to https://shop.test/pay",
+    ]
