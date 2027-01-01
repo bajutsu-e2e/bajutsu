@@ -6,7 +6,7 @@
 // `state` object rather than module-level lets, since more than one module writes it.
 import {
   $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, postFile, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, once,
-  openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
+  openModal, closeModal, showView, pushAddress, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable, hook, registerHooks,
   restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, setLabelChoice, copyShareLink,
 } from './serve.core.mjs';
@@ -313,8 +313,9 @@ function clearReport(text){
 // with the library's steps, filters, and comparison around it.
 function openRunInEvidence(){
   const id=$('#run-open-evidence').dataset.run;if(!id)return;
-  showView('evidence');
-  hook('followShareLink')({run:id,scenario:null,step:null,org:null,compare:null});
+  const link={run:id,scenario:null,step:null,org:null,compare:null};
+  pushAddress(()=>showView('evidence'));
+  hook('followShareLink')(link);
 }
 // Show a run's report inline (no iframe): render report.html into a shadow root so its CSS/JS stay
 // isolated, plus an "open full report ↗" link to view it as its own page. report.js is root-aware
@@ -551,7 +552,7 @@ async function applyTriage(target,scenario,d,rerun){
   // Re-run the diagnosed scenario to confirm the fix. Realign the Run-tab selectors to the file we
   // patched: setting .value fires no `change` event, so load that target's scenarios explicitly and
   // await it (no racing rebuild) before selecting the scenario and running.
-  if(tri.root!==document)showView('replay');  // the re-run is Replay's; follow it there
+  if(tri.root!==document)pushAddress(()=>showView('replay'));  // the re-run is Replay's; follow it there
   $('#target').value=target;
   await loadScenarios();
   $('#scn').value=scenario;

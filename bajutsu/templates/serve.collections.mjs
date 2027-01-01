@@ -39,8 +39,8 @@ function protectionTitle(p){
 }
 function collectionRow(c){
   return `<li data-slug="${esc(c.slug)}" class="evrow evcolrow${c.slug===col.slug?' sel':''}" data-testid="collections.row">`
-    +`<span class="evmain"><span class="evline"><span class="hid">${esc(c.title||c.slug)}</span>${badge(c.consistency)}${lockBadge(protectionTitle(c.protection),'collections.protected')}</span>`
-    +`<span class="hsum">${esc(c.slug)} · ${c.members} member${c.members===1?'':'s'}</span></span></li>`;
+    +`<button type="button" class="evmain"><span class="evline"><span class="hid">${esc(c.title||c.slug)}</span>${badge(c.consistency)}${lockBadge(protectionTitle(c.protection),'collections.protected')}</span>`
+    +`<span class="hsum">${esc(c.slug)} · ${c.members} member${c.members===1?'':'s'}</span></button></li>`;
 }
 function renderList(){
   const ul=$('#ev-col-list');

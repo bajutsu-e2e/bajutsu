@@ -141,7 +141,7 @@ A lock badge marks a held run in the run, crawl, Trash, and collection lists. Th
 
 ## Share by URL
 
-The address bar always holds a link that reopens the same view ([`serve.share.mjs`](../../bajutsu/templates/serve.share.mjs)).
+The address bar always holds a link that reopens the same view ([`serve.share.mjs`](../../bajutsu/templates/serve.share.mjs)). Choosing a tab or a run adds a history entry. The browser's Back button then returns to what was on view. Rows that open something are buttons, so Tab and Enter reach them. A dialog keeps focus until it closes.
 
 | Link | Opens |
 |---|---|

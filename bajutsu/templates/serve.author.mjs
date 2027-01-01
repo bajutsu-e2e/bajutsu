@@ -10,7 +10,7 @@
 import {
   $, esc, getJSON, postJSON, setStatus, renderGradeBadge, wireDoctor,
   showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
-  unavailableReason, openScreen, syncViewAddress, registerHooks,
+  unavailableReason, openScreen, syncViewAddress, pushAddress, registerHooks,
 } from './serve.core.mjs';
 import {latest, runVerdict} from './serve.pure.mjs';
 import {NARROW_MQ, prefersReducedMotion, motionOff, initAppearance} from './serve.theme.mjs';
@@ -23,7 +23,7 @@ import {initOrgsView} from './serve.orgs.mjs';
 import {initWorkersView} from './serve.workers.mjs';
 import {initAccountView} from './serve.account.mjs';
 import {initRunSet} from './serve.runset.mjs';
-import {initEvidence, holdShareAddress, followShareLink, setDrilldown, showKind} from './serve.evidence.mjs';
+import {initEvidence, holdShareAddress, followShareLink, setDrilldown, showKind, showList, isOpen} from './serve.evidence.mjs';
 import {initCollections, followCollectionLink} from './serve.collections.mjs';
 import {parseCollectionQuery, parseGroupQuery, parseScreenQuery, parseShareQuery, parseViewQuery, takeReturnQuery} from './serve.share.mjs';
 
@@ -1218,7 +1218,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
   // that run's evidence, and show the chosen step. A step outside the main list (setup, cleanup)
   // has no row in the editor, so it opens on the first step.
   authorOpenAt=async function({target,scenario,runId,step}){
-    showView('authoring');
+    pushAddress(()=>showView('authoring'));
     if(!auConfirmDiscard())return;
     if(liveActive)auLiveStop();  // the target may change below without a change event
     auDetach(false);
@@ -1299,14 +1299,36 @@ if(_screen)openScreen(_screen.screen,_screen.section,{push:false,detail:!!_scree
 else if(!_shared){
   const v=parseViewQuery(_bootSearch);
   if(v){
-    // A hidden entry (Comparison, until two targets exist) is not offered, so the group opens on its first.
-    const entry=v.view&&document.querySelector('[data-group] [data-view="'+v.view+'"]');
     if(v.view==='evidence'){if(v.kind)showKind(v.kind);}
-    else if(v.view&&!(entry&&entry.hidden))showView(v.view);
-    else showView(v.tab);
-    if(v.mode)document.querySelector('.modetab[data-mode="'+v.mode+'"]')?.click();
+    else openView(v);
   }
 }
+function openView(v){
+  // A hidden entry (Comparison, until two targets exist) is not offered, so the group opens on its first.
+  const entry=v.view&&document.querySelector('[data-group] [data-view="'+v.view+'"]');
+  showView(v.view&&!(entry&&entry.hidden)?v.view:v.tab);
+  if(v.mode)document.querySelector('.modetab[data-mode="'+v.mode+'"]')?.click();
+}
+// Back and Forward between daily views, handed over by core once Settings and Admin are ruled out.
+// The evidence address is held before the view is shown, which would otherwise write the last one back.
+function restoreAddress(search){
+  // A modal belongs to the view it opened over. The handoff has no close button: its record is waiting.
+  document.querySelectorAll('.modal:not([hidden]) :is([data-escape-closes],#shotclose)').forEach(b=>b.click());
+  const shared=parseShareQuery(search),collection=parseCollectionQuery(search);
+  if(shared||collection){
+    holdShareAddress(search);
+    const loaded=shared&&isOpen(shared);
+    showView('evidence');
+    if(collection)followCollectionLink(collection);
+    else if(!loaded)followShareLink(shared);
+    return;
+  }
+  const v=parseViewQuery(search);
+  if(!v){showView('evidence');return}  // a run-set link's address, which the library keeps as it is
+  if(v.tab==='evidence'){showList(v.kind||'runs');showView('evidence');}
+  else openView(v);
+}
+registerHooks({restoreAddress});
 const _booted=loadConfig({skipOpenFs:true});
 // Following waits for the boot read, which says what org this session acts as.
 if(_shared)_booted.then(()=>followShareLink(_shared));

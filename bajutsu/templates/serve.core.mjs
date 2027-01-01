@@ -463,6 +463,27 @@ document.querySelectorAll('.viewswitch').forEach(sw=>{
   }));
 });
 
+// ---- focus for what is laid over the page: it moves in on open and goes back on close ----
+const FOCUSABLE='button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const focusables=el=>[...el.querySelectorAll(FOCUSABLE)].filter(n=>n.getClientRects().length);
+const returnFocus=new WeakMap();
+// Only when focus is still in what closed (or was dropped with it), so a close never steals it back.
+function restoreFocus(el){
+  const to=returnFocus.get(el);returnFocus.delete(el);
+  const at=document.activeElement;
+  if(to&&to.isConnected&&(!at||at===document.body||el.contains(at)))to.focus();
+}
+// A modal keeps Tab inside itself, and Escape presses its `data-escape-closes` button if it has one.
+document.addEventListener('keydown',e=>{
+  const modal=[...document.querySelectorAll('.modal')].filter(m=>!m.hidden&&!m.classList.contains('is-leaving')).pop();
+  if(!modal)return;
+  if(e.key==='Escape'){modal.querySelector('[data-escape-closes]')?.click();return}
+  if(e.key!=='Tab')return;
+  const items=focusables(modal);if(!items.length)return;
+  const first=items[0],last=items[items.length-1],at=document.activeElement;
+  const wrap=!modal.contains(at)?first:e.shiftKey&&at===first?last:!e.shiftKey&&at===last?first:null;
+  if(wrap){e.preventDefault();wrap.focus();}
+});
 // Close a modal with its leave animation, then hide it (and run an optional content-reset once the
 // animation is done, so nothing blanks mid-fade). Hidden instantly under reduced motion or when
 // --motion-modal-leave is none (no animationend would fire) — the dogfood path is the former.
@@ -472,7 +493,7 @@ function closeModal(el,cleanup){
   // left the listener attached after the close finished: it then fired again on the modal's next
   // animationend — the enter animation of the *next* open — and re-hid the just-reopened modal, so
   // every modal became un-openable a second time.
-  const finish=()=>{el.classList.remove('is-leaving');el.hidden=true;if(el._closeAbort){el._closeAbort.abort();el._closeAbort=null;}if(cleanup)cleanup();};
+  const finish=()=>{el.classList.remove('is-leaving');el.hidden=true;restoreFocus(el);if(el._closeAbort){el._closeAbort.abort();el._closeAbort=null;}if(cleanup)cleanup();};
   if(prefersReducedMotion()||motionOff('--motion-modal-leave')){finish();return;}
   el.classList.remove('is-entering');  // cancel an in-flight enter so the leave starts clean
   el.classList.add('is-leaving');
@@ -500,11 +521,14 @@ document.querySelectorAll('.modal').forEach(m=>new MutationObserver(muts=>{
 // hidden→visible open animates via the observer; a mid-leave reopen fires no `hidden` mutation, so
 // replay the enter animation here too rather than snapping straight to visible.
 function openModal(el){
-  const wasLeaving=el.classList.contains('is-leaving');
+  const wasLeaving=el.classList.contains('is-leaving'),wasHidden=el.hidden;
   if(el._closeAbort){el._closeAbort.abort();el._closeAbort=null;}
   el.classList.remove('is-leaving');
+  if(wasHidden)returnFocus.set(el,document.activeElement);
   el.hidden=false;
   if(wasLeaving)playEnter(el,'--motion-modal-enter');
+  // Already open, focus is where the user left it.
+  if(wasHidden||wasLeaving)focusables(el)[0]?.focus();
 }
 
 // ---- top-level Record / Replay / Crawl views ----
@@ -576,11 +600,24 @@ function showView(name){
   if(name==='metrics')hook('loadMetrics')();
   if(name==='trash')hook('loadTrash')();  // BE-0239: list soft-deleted runs on entry
 }
-document.querySelectorAll('.toptab:not([data-screen]),.subtab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
+// A choice the user makes — a tab, a run — adds a history entry, so Back returns to what was on view.
+// `change` writes the new address in place, as every sync below does; this then keeps the old one
+// beneath it. A change that leaves the address alone adds nothing. Settings and Admin own their
+// entries (openScreen), and a tab that leaves them unwinds instead.
+function pushAddress(change){
+  if(activeScreen){change();return}
+  const before=location.href,state=history.state;
+  change();
+  const after=location.href;
+  if(after===before)return;
+  history.replaceState(state,'',before);
+  history.pushState(null,'',after);
+}
+document.querySelectorAll('.toptab:not([data-screen]),.subtab').forEach(t=>t.addEventListener('click',()=>pushAddress(()=>showView(t.dataset.view))));
 // Every daily view keeps its selection in the address: the tab, a Run mode or Insights section, the
 // Authoring mode, and Evidence's list (that last one in serve.evidence.mjs, which also carries a run's
-// share link). Written in place, so choosing a tab adds no history entry; Settings and Admin push
-// their own entries (openScreen). `name` defaults to the leaf on screen.
+// share link). Written in place: pushAddress decides which changes earn a history entry, and Settings
+// and Admin push their own (openScreen). `name` defaults to the leaf on screen.
 export function syncViewAddress(name=currentView()){
   if(activeScreen||name==='evidence')return;
   const mode=document.querySelector('.modetab.active')?.dataset.mode;
@@ -621,7 +658,8 @@ function wireList(list,choose){
     md.querySelector('.bj-md-item.is-selected')?.focus();
   });
 }
-wireList($('#view-insights .bj-md-list'),i=>showView(i.dataset.view));
+// An arrow move rewrites the entry in place, as it does on Settings.
+wireList($('#view-insights .bj-md-list'),(i,{keyboard}={})=>keyboard?showView(i.dataset.view):pushAddress(()=>showView(i.dataset.view)));
 
 // ---- Settings and Admin: full screens with an address ----
 // Each section change goes through the browser's history, so the browser's Back steps back through the
@@ -692,6 +730,8 @@ window.addEventListener('popstate',()=>{
   const s=parseScreenQuery(location.search);
   const kept=history.state&&typeof history.state.bjDetail==='boolean'?history.state.bjDetail:!!(s&&s.section);
   if(s){openScreen(s.screen,s.section,{push:false,detail:kept});return}
+  // A daily view's address says what was on it; one that names nothing leaves a screen as before.
+  if(location.search){activeScreen=null;screenWanted=null;hook('restoreAddress')(location.search);return}
   if(activeScreen)leaveScreen();
 });
 document.querySelectorAll('[data-screen]').forEach(b=>b.addEventListener('click',()=>{
@@ -854,9 +894,9 @@ async function browseFs(dir){
   if(d.error){$('#fslist').innerHTML='<li class="muted">'+esc(d.error)+'</li>';return}
   $('#fspath').textContent=d.cwd;
   let h='';
-  if(d.parent!=null)h+=`<li class="dir" data-dir="${esc(d.parent)}"><span class="ic">&#8593;</span><span class="nm">..</span></li>`;
-  h+=d.dirs.map(n=>`<li class="dir" data-dir="${esc(d.cwd+'/'+n)}"><span class="ic">&#128193;</span><span class="nm">${esc(n)}</span></li>`).join('');
-  h+=d.files.map(n=>`<li class="file" data-file="${esc(d.cwd+'/'+n)}"><span class="ic">&#128196;</span><span class="nm">${esc(n)}</span></li>`).join('');
+  if(d.parent!=null)h+=`<li class="dir" data-dir="${esc(d.parent)}"><button type="button"><span class="ic">&#8593;</span><span class="nm">..</span></button></li>`;
+  h+=d.dirs.map(n=>`<li class="dir" data-dir="${esc(d.cwd+'/'+n)}"><button type="button"><span class="ic">&#128193;</span><span class="nm">${esc(n)}</span></button></li>`).join('');
+  h+=d.files.map(n=>`<li class="file" data-file="${esc(d.cwd+'/'+n)}"><button type="button"><span class="ic">&#128196;</span><span class="nm">${esc(n)}</span></button></li>`).join('');
   $('#fslist').innerHTML=h||'<li class="muted">empty</li>';
   $('#fslist').querySelectorAll('li[data-dir]').forEach(li=>li.addEventListener('click',()=>browseFs(li.dataset.dir)));
   $('#fslist').querySelectorAll('li[data-file]').forEach(li=>li.addEventListener('click',()=>chooseConfig(li.dataset.file)));
@@ -953,10 +993,13 @@ function openSheet(name,title){
   if(screen&&$('#sheet-host').parentElement!==screen)screen.append($('#sheet-host'));
   sh.querySelectorAll('[data-sheet-panel]').forEach(p=>{p.hidden=p.dataset.sheetPanel!==name});
   $('#sheet-title').textContent=title;
+  const opening=sh.hidden||sh.classList.contains('is-leaving');
+  if(sh.hidden)returnFocus.set(sh,document.activeElement);
   sh.classList.remove('is-leaving');
   sh.dataset.panel=name;
   document.documentElement.style.setProperty('--sheet-max',sheetMax()+'px');
   sh.hidden=false;
+  if(opening)$('#sheet-close').focus();
   playEnter(sh,'--motion-view-enter');
 }
 // Closing slides the sheet back out before it is hidden. A reduced-motion setting, a token that turns
@@ -965,7 +1008,7 @@ function openSheet(name,title){
 function closeSheet(immediate){
   const sh=$('#sheet');
   if(sh.hidden||sh.classList.contains('is-leaving'))return;
-  const finish=()=>{sh.classList.remove('is-leaving');sh.hidden=true;};
+  const finish=()=>{sh.classList.remove('is-leaving');sh.hidden=true;restoreFocus(sh);};
   if(immediate||prefersReducedMotion()||motionOff('--motion-modal-leave')){finish();return;}
   sh.classList.remove('is-entering');
   sh.classList.add('is-leaving');
@@ -1236,7 +1279,7 @@ export {
   openModal, closeModal, openSheet, closeSheet, showView, loadConfig, loadVersion, setCfgName, closeFs,
   loadShared, loadScenarios, loadSims, refreshAiAvailability, storeGitCred, refreshLegGate,
   lockBadge, askReason, releaseWarning, placeHold, releaseHold,
-  restoreRun, purgeRun, wireHistoryList, labelParam, loadLabels, setLabelChoice,
+  restoreRun, purgeRun, wireHistoryList, pushAddress, labelParam, loadLabels, setLabelChoice,
   openScreen, screenSectionsChanged,
 };
 
