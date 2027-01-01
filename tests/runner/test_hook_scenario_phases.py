@@ -7,6 +7,7 @@ checked on the deterministic run path rather than on the runner in isolation.
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
@@ -726,3 +727,48 @@ def test_a_teardown_that_raises_keeps_the_verdict_and_the_run(
     failure = results[0].failure or ""
     assert "beforeScenario" in failure
     assert "afterScenario raised: no space left on device" in failure
+
+
+def test_a_scenario_that_raises_keeps_its_reason_and_the_teardowns(tmp_path: Path) -> None:
+    phases = HookPhases(after_scenario=[HookCommand(cmd=_script(tmp_path, "a.sh", "exit 3"))])
+    session, eff = _session(tmp_path, phases)
+
+    def lease(e: object, s: object) -> object:
+        raise DeviceError("the device rejected sekret99")
+
+    with pytest.raises(DeviceError):
+        run_all(
+            eff,
+            [_scenario()],
+            lease,  # type: ignore[arg-type]
+            hooks=session,
+            run_dir=tmp_path / "run",
+            secret_values=["sekret99"],
+        )
+
+    [stored] = (tmp_path / "run").glob("*/result.json")
+    failure = json.loads(stored.read_text(encoding="utf-8"))["scenario"]["failure"]
+    assert "raised before it produced a verdict: DeviceError: the device rejected" in failure
+    assert "afterScenario" in failure and "exited 3" in failure
+    assert "sekret99" not in failure
+
+
+def test_a_scenario_that_raises_keeps_a_teardown_that_raised_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session, eff = _session(tmp_path, HookPhases())
+
+    def teardown(*_: object) -> None:
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(_ScenarioRunner, "_after_scenario", teardown)
+
+    def lease(e: object, s: object) -> object:
+        raise DeviceError("the device is gone")
+
+    with pytest.raises(DeviceError):
+        run_all(eff, [_scenario()], lease, hooks=session, run_dir=tmp_path / "run")  # type: ignore[arg-type]
+
+    [stored] = (tmp_path / "run").glob("*/result.json")
+    failure = json.loads(stored.read_text(encoding="utf-8"))["scenario"]["failure"]
+    assert failure.endswith("the device is gone; afterScenario raised: no space left on device")

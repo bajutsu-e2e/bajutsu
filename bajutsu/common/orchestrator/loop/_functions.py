@@ -87,6 +87,7 @@ from bajutsu.common.orchestrator.types import (
     drain_banner_dismissals,
     drain_channel_notes,
     drain_interruptions,
+    drain_page_events,
     scenario_slug,
     undeclared_interruption_note,
 )
@@ -1352,6 +1353,8 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     expect_dropped_actuations = 0
     # What the guard saw blocking the screen during the `expect` retry and could not clear (BE-0402).
     expect_block_note = ""
+    # Dialogs and page errors seen after the last step drained, up to the end of `expect`.
+    expect_warnings: list[str] = []
     failure: str | None = None
     artifacts: list[Artifact] = []
     # Whether the run got as far as `expect`, and what a failure there left on screen.
@@ -1617,6 +1620,21 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                     derived=derived,
                     expect_alerts=expect_alerts,
                 )
+            if in_expect:
+                # Ahead of `cleanup` too, whose first step would otherwise claim them.
+                runtimes = (
+                    roster.live(target_runtimes) if roster is not None else target_runtimes or {}
+                )
+                expect_warnings.extend(drain_page_events(driver))
+                drained = {id(driver)}
+                for name, rt in runtimes.items():
+                    if id(rt.driver) in drained:
+                        continue
+                    drained.add(id(rt.driver))
+                    # Named, so the one flat list still says which page raised each event.
+                    expect_warnings.extend(
+                        f"{name}: {event}" for event in drain_page_events(rt.driver)
+                    )
             if chain is not None:
                 # After `expect` settles, so a retry's earlier results are not chained, and before
                 # `cleanup`, the order the manifest's chain walks the phases in.
@@ -1721,6 +1739,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         expect_alerts=expect_alerts,
         expect_actuations=expect_actuations,
         dropped_expect_actuations=expect_dropped_actuations,
+        expect_warnings=expect_warnings,
         channel_notes=[note for d in channel_drivers for note in drain_channel_notes(d)],
         channel_degraded="; ".join(filter(None, map(channel_degraded, channel_drivers))),
         before_outcomes=list(before_outcomes),

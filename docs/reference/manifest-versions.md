@@ -41,6 +41,7 @@ A field in the table is present from its version up. A reader skips a field it d
 | 35 | `declared_index` on the scenario's own steps | Unknown |
 | 36 | `shared` on an artifact | Not shared |
 | 37 | `aborted` | The run did not abort |
+| 38 | `expect_warnings` on a scenario | Nothing recorded |
 
 ## References
 

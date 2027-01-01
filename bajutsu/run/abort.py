@@ -2,7 +2,8 @@
 
 `run.json` is written as the run starts, so a killed run still says what it was to run. A run that
 aborts where the process can still act rebuilds its results from the finished scenarios'
-`result.json` files and fails every other one, so the caller can write a failing `manifest.json`.
+`result.json` files (a scenario that raised before its verdict leaves one with the reason and no
+steps) and fails every scenario without one, so the caller can write a failing `manifest.json`.
 `manifest.json` keeps its meaning: it exists only once the run has ended.
 """
 
