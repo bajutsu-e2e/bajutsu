@@ -157,7 +157,7 @@ def _run_point(m: Mapping[str, object]) -> RunPoint:
     scenarios = [s for s in _as_list(m.get("scenarios")) if isinstance(s, Mapping)]
     # The aborted run itself still counts; the scenarios it never finished leave its tally.
     finished = [s for s in scenarios if not scenario_unfinished(m, s)]
-    passed = sum(1 for s in scenarios if s.get("ok"))
+    passed = sum(1 for s in finished if s.get("ok"))
     run_id = _as_str(m.get("runId"))
     raw_ok = m.get("ok")
     ok = raw_ok if isinstance(raw_ok, bool) else all(s.get("ok") for s in scenarios)

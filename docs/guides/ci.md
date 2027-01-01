@@ -115,7 +115,7 @@ Run the full suite when `complete` is `false`, because some changed file mapped 
 - Upload `runs/` with `if: always()`. It holds `report.html`, `junit.xml`, `ctrf.json`, and the evidence ([outputs](../reference/outputs.md)).
 - `--zip` writes one file for upload ([reports](reports.md#feed-ci-and-share)).
 - Feed `runs/*/junit.xml` to any JUnit reporter. A failing scenario is a failing test case.
-- Inside Actions, `run` prints an `::error` annotation per scenario that did not pass. A scenario that a cancel stopped gets `::warning` instead. It also adds a result table to the job summary ([`actions.py`](../../bajutsu/common/github/actions.py)).
+- Inside Actions, `run` prints an `::error` annotation per scenario that did not pass. It also adds a result table to the job summary ([`actions.py`](../../bajutsu/common/github/actions.py)). A scenario that a cancel stopped gets `::warning` instead.
 - Read the report as in [reports](reports.md).
 
 ## Composite actions

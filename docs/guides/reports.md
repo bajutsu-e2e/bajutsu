@@ -22,13 +22,15 @@ A multi-target scenario splits the Network, Device Log, and App Trace tabs by ta
 
 ## Cancelled runs
 
-A scenario whose `failure` starts with `cancelled` shows `CANCELLED` instead of `FAIL`. The run shows `CANCELLED` when no scenario stopped for another reason ([`manifest.py`](../../bajutsu/common/report/manifest.py)). The report's `only failures` toggle hides a cancelled scenario. The web UI run list marks a cancelled run and offers a **Cancelled** filter. A collection cell and the live job status read `cancelled` by the same rule. In GitHub Actions the cancelled scenario is a `::warning` annotation, not an `::error`. The manifest's `ok`, the exit code, `junit.xml`, and `ctrf.json` still count it as not passed.
+A scenario whose `failure` starts with `cancelled` shows `CANCELLED` instead of `FAIL`. The run shows `CANCELLED` when no scenario stopped for another reason ([`manifest.py`](../../bajutsu/common/report/manifest.py)). The report's `only failures` toggle hides a cancelled scenario. The web UI run list marks a cancelled run and offers a **Cancelled** filter. A collection cell reads `cancelled` by the scenario rule, and the live job status by the run rule. In GitHub Actions the cancelled scenario is a `::warning` annotation, not an `::error`. The manifest's `ok`, the exit code, `junit.xml`, and `ctrf.json` still count it as not passed.
 
 History views treat a cancel as no result:
 
 - [`stats`](#analyse-many-runs), [`flakiness`](#analyse-many-runs), and `audit --history` skip a cancelled scenario.
 - `stats` keeps a cancelled run out of its run totals and reports that count apart.
 - The `bajutsu serve` database marks a cancel when it records the run. A row without the mark counts as not passed.
+
+## Aborted runs
 
 An aborted run still counts against the pass rate. A scenario it never finished carries `did not finish: the run aborted`. `stats`, `flakiness`, and `audit --history` skip that scenario.
 
