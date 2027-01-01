@@ -13,7 +13,7 @@ from typing import Any, Protocol, TypeIs
 
 # The most items `drive` pulls in one offloaded call, so a long backlog costs few thread hops while
 # no single call holds a thread, or a response chunk, for the whole of it.
-_BATCH = 500
+BATCH = 500
 
 
 class Pause(Protocol):
@@ -41,6 +41,14 @@ class Sleep:
         await asyncio.sleep(self.seconds)
 
 
+class Turn(Sleep):
+    """No wait: a long run of steps with nothing to send hands the caller back control, so it can
+    notice a client that left and free the thread."""
+
+    def __init__(self) -> None:
+        super().__init__(0)
+
+
 def blocking[T](steps: Iterator[T | Pause]) -> Generator[T]:
     """*steps* with each `Pause` waited out on this thread. Closing it closes *steps*."""
     try:
@@ -65,7 +73,7 @@ async def drive[T](
     try:
         while True:
             batch, pause, done = await offload(lambda: _pull(steps))
-            if batch:
+            if batch or isinstance(pause, Turn):
                 yield batch
             if done:
                 return
@@ -82,7 +90,7 @@ def _pull[T](steps: Iterator[T | Pause]) -> tuple[list[T], Pause | None, bool]:
         if _is_pause(item):
             return batch, item, False
         batch.append(item)
-        if len(batch) >= _BATCH:
+        if len(batch) >= BATCH:
             return batch, None, False
     return batch, None, True
 

@@ -628,7 +628,8 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
 
             async with contextlib.aclosing(drive(steps, offload)) as batches:
                 async for frames in batches:
-                    yield "".join(frames)
+                    if frames:  # none while a resuming page's lines are being matched
+                        yield "".join(frames)
                     if await request.is_disconnected():
                         return
 

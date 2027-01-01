@@ -203,3 +203,21 @@ def test_a_resume_counts_an_answered_handoff_request_without_sending_it(tmp_path
     resumed = _frames(_state(tmp_path, "one", answered, "two", "three"), seen[-1])
     assert _data(resumed) == ["three"]
     assert _data(resumed, "human-request") == []
+
+
+def test_a_long_withheld_run_still_hands_the_server_a_turn(tmp_path: Path) -> None:
+    # A position past the log's end never confirms, so every frame stays withheld while the job runs.
+    state = _state(tmp_path, *[str(n) for n in range(1200)], closed=False)
+    steps = ops.job_sse_steps(state, "j", keepalive=60, last_event_id="5000-00000000")
+    assert steps is not None
+
+    async def main() -> list[str]:
+        async def offload(fn: Callable[[], Any]) -> Any:
+            return fn()
+
+        batches = drive(steps, offload)
+        first = await asyncio.wait_for(anext(batches), 5)
+        await batches.aclose()
+        return first
+
+    assert asyncio.run(main()) == []

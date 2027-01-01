@@ -7,7 +7,7 @@ import zlib
 from collections.abc import Generator, Iterator
 
 from bajutsu.common.handoff import REQUEST_LINE_PREFIX
-from bajutsu.serve.logbus import ARTIFACT_LINE_PREFIX, Pause, blocking
+from bajutsu.serve.logbus import ARTIFACT_LINE_PREFIX, BATCH, Pause, Turn, blocking
 from bajutsu.serve.operations._common import awaiting_human, may_read_org, no_worker_notice
 from bajutsu.serve.state import Job, ServeState
 
@@ -117,6 +117,8 @@ def _job_sse_frames(
             notice = None
             yield _notice_frame(None)
         yield from log.take(line, drop=_stale_request(state, job, line))
+        if log.withholding_a_batch():
+            yield Turn()
     yield from log.flush()
     yield format_sse("done", _terminal_payload(state, job, job_id))
 
@@ -156,6 +158,11 @@ class _Resumable:
             self._after, self._held = None, []
         else:
             yield from self.flush()
+
+    def withholding_a_batch(self) -> bool:
+        """Whether another `BATCH` lines went by with their frames withheld, which `drive`'s bound
+        on frames cannot see."""
+        return self._after is not None and self._count % BATCH == 0
 
     def flush(self) -> Iterator[str]:
         """Give up on resuming: a `reset` and the withheld frames, if any were withheld."""
