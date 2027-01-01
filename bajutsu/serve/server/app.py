@@ -478,6 +478,10 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         # The router's own path. `request.url.path` is rebuilt as a URL and stops at a decoded `?`
         # or `#`, so it can name a different route from the one that runs.
         path, method = request.scope["path"], request.method
+        # The router's patterns end in `$`, which also matches ahead of a final line break, so such
+        # a path would run a route that no gate comparison names. No route takes one: refuse it.
+        if path.endswith("\n"):
+            return _hardened(JSONResponse({"error": "not found"}, status_code=404))
         # An open endpoint skips *both* gates, exactly as the stdlib handler's `_gate` returns
         # early on `is_open` before either runs. Keeping the machine check inside this branch is
         # what stops the two backends disagreeing about whether a caller holding a machine cookie

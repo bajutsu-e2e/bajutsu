@@ -138,6 +138,31 @@ The worker does not follow a redirect that the object store sends for an upload.
 
 The worker never uploads symlinks or files outside the run directory. It posts log lines to the server while the job runs. The server caps a post at 500 lines of 8 KiB each. The full console log arrives with the upload.
 
+### Evidence store keys
+
+In the table, `<base>` is the prefix in the `--evidence-store` URI. `<prefix>` is the `evidence_prefix` of the run request. The server appends a `/` when it lacks one. It may be empty ([`evidence.py`](../../../bajutsu/serve/operations/evidence.py)).
+
+| Org of the run | Object key |
+|---|---|
+| `default` | `<base><prefix><runId>/<file>` |
+| Any other | `<base><org>/<prefix><runId>/<file>` |
+
+The server checks each `default` org run. It refuses an `evidence_prefix` whose first path segment names another org. Deleted orgs count too.
+
+A lifecycle rule that filters by prefix matches from the start of the key:
+
+- A rule on `<base><prefix>` covers the `default` org alone. Add a rule on `<base><org>/<prefix>` for each other org, including each org you create later.
+- A rule on `<base>` covers every org.
+- A rule on `<base><org>/` covers one org.
+
+Creating an org claims its slug as a top-level segment. A `default` org `evidence_prefix` under that segment is then refused. So the admin API refuses a slug when the store already holds objects under `<base><slug>/`. The server needs permission to list the store for that check. It refuses the new org when the listing fails.
+
+Two cases escape the check. An `orgs:` entry in the configuration creates its org without it. A prefix with no objects yet does not show in the listing. Pick a slug that no `default` org prefix uses.
+
+A CI step that builds the location for [`--rerun-failed`](../../reference/cli-rerun-skill.md) must include the `<org>/` segment.
+
+A local `bajutsu run --evidence-store` has no org, so its keys carry none.
+
 ## References
 
 - [`bajutsu/serve/cli/worker.py`](../../../bajutsu/serve/cli/worker.py)

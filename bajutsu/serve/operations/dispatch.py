@@ -67,6 +67,7 @@ from bajutsu.serve.jobs import fail_unrun_job
 from bajutsu.serve.operations._common import _device_args, _resolve_org_or_forbid
 from bajutsu.serve.operations.composition import scenarios_zip_strays
 from bajutsu.serve.operations.config import launch_label, resolve_provider_env
+from bajutsu.serve.operations.evidence import in_another_org_partition
 from bajutsu.serve.operations.missing_legs import refusal as missing_leg_refusal
 from bajutsu.serve.operations.upload import _fetch_artifact, artifact_presence, named_bundle
 from bajutsu.serve.scenarios import Runnable, ScenarioScope
@@ -844,6 +845,13 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
     evidence_prefix = raw_prefix or ""
     if not valid_relative_key(evidence_prefix, allow_empty=True):
         return {"error": "invalid evidence_prefix"}, 400
+    # Refused at enqueue so the caller hears it; the upload itself is best-effort and only logs.
+    if (
+        state.evidence is not None
+        and state.repository is not None
+        and in_another_org_partition(state.repository, org, evidence_prefix)
+    ):
+        return {"error": "evidence_prefix is inside another org's partition"}, 400
     capabilities, route_err = _run_capabilities(
         state,
         org,

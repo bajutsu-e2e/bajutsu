@@ -85,6 +85,11 @@ Form: `websocket: { url, until, timeout, send?, headers?, saveMessages?, saveMat
 - A server that closes before every `send` frame went out fails the step, even after a match.
 - A frame from the server that breaks the protocol also fails the step, which names the close code.
   Text that is not UTF-8 is one example.
+- The step's reason quotes the last text frame. The run masks that frame whole, then cuts it to 4096
+  characters.
+- A step that sends a secret leaves the frame out of the reason. The evidence file still records it,
+  masked.
+- A step that meets an unusable proxy address in the environment fails and never quotes that address.
 - A frame nested too deeply to read as JSON never satisfies `until.json`.
 - It needs the `websocket` extra: `pip install 'bajutsu[websocket]'`.
 

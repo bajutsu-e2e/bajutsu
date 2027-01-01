@@ -112,3 +112,28 @@ def test_a_rerun_with_an_unconfirmed_cell_stays_a_failed_run() -> None:
     manifest["notApplicable"] = [{"scenario": "b", "engine": "webkit"}]
 
     assert not manifest_cancelled(manifest)
+
+
+def test_pass_rates_and_flakiness_leave_out_what_an_aborted_run_never_finished() -> None:
+    passed = _manifest("20260101-000000", _result("a"), _result("b"))
+    aborted = _manifest(
+        "20260102-000000",
+        _result("a", "expect: boom"),
+        _result("b", "did not finish: the run aborted (DeviceError)"),
+    )
+    aborted["aborted"] = "DeviceError"
+
+    stats = aggregate_runs([passed, aborted])
+    assert (stats.runs, stats.passed_runs) == (2, 1)
+    assert [p.total for p in stats.by_run] == [2, 1]
+    assert [h.key for h in stats.failing_scenarios] == ["a"]
+    assert history_summary(aborted)["scenarioResults"] == [
+        {"name": "a", "ok": False},
+        {"name": "b", "ok": False, "unfinished": True},
+    ]
+
+    observed = {h.name: h.runs for h in longitudinal([passed, aborted]).histories}
+    assert observed == {"a": 2, "b": 1}
+
+    report = rank_flakiness(records_from_manifests([passed, aborted]))
+    assert {s.name: (s.runs, s.failed) for s in report.scenarios} == {"a": (2, 1), "b": (1, 0)}

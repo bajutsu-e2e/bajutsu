@@ -76,7 +76,7 @@ def _run_backend(results: list[RunResult]) -> str:
 # The render model's version. Bump it when a field the report needs is added, so an older run can be
 # detected and its newer-only sections shown as "not captured" rather than failing (BE-0068), and add
 # the row to docs/reference/manifest-versions.md.
-SCHEMA_VERSION = 37
+SCHEMA_VERSION = 38
 
 REDACTION_RULES_KEY = "redactionRules"
 
@@ -295,6 +295,26 @@ def scenario_cancelled(entry: Mapping[str, object]) -> bool:
     return not entry.get("ok") and is_cancelled_failure(entry.get("failure"))
 
 
+# The failure an aborted run gives a scenario it left without a result, ahead of the abort's reason.
+UNFINISHED_FAILURE = "did not finish: the run aborted"
+
+
+def scenario_unfinished(manifest: Mapping[str, object], entry: Mapping[str, object]) -> bool:
+    """Whether an aborted run ended before *entry*'s scenario had a verdict of its own."""
+    failure = entry.get("failure")
+    return (
+        bool(manifest.get("aborted"))
+        and not entry.get("ok")
+        and isinstance(failure, str)
+        and failure.startswith(UNFINISHED_FAILURE)
+    )
+
+
+def scenario_unjudged(manifest: Mapping[str, object], entry: Mapping[str, object]) -> bool:
+    """Whether *entry* is no observation for a history view: cancelled, or never finished."""
+    return scenario_cancelled(entry) or scenario_unfinished(manifest, entry)
+
+
 def manifest_cancelled(manifest: Mapping[str, object]) -> bool:
     """Whether a stored run is red only because it was cancelled.
 
@@ -460,6 +480,7 @@ def history_summary(manifest: Mapping[str, object], *, vetted: bool = False) -> 
         "scenarioResults": [
             {"name": str(s.get("scenario", "")), "ok": bool(s.get("ok"))}
             | ({"cancelled": True} if scenario_cancelled(s) else {})
+            | ({"unfinished": True} if scenario_unfinished(manifest, s) else {})
             for s in scenarios
         ],
     }
@@ -552,6 +573,9 @@ def scenario_result_dict(r: RunResult) -> dict[str, object]:
     `manifest.json` carries for the scenario under `scenarios`, stamped with the manifest's
     `schemaVersion` so a reader knows which shape it holds. `manifest.json` stays the run's single
     source of truth; this file is the partial record a crashed run leaves behind.
+
+    A scenario that raised before its verdict leaves one too: a failed entry with the reason, and
+    no steps, artifacts, or duration.
     """
     return {"schemaVersion": SCHEMA_VERSION, "scenario": _scenario_dict(r)}
 

@@ -22,7 +22,11 @@ from bajutsu.common.devices.errors import DeviceError
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.platform_lifecycle import ReadinessResult
 from bajutsu.common.report.load import load_run, rebake
-from bajutsu.common.report.manifest import manifest_cancelled, scenario_result_dict
+from bajutsu.common.report.manifest import (
+    manifest_cancelled,
+    scenario_result_dict,
+    scenario_unfinished,
+)
 from bajutsu.common.runner import pipeline
 from bajutsu.common.scenario import Scenario
 from bajutsu.run import abort, cli
@@ -278,3 +282,11 @@ def test_a_run_record_that_cannot_be_written_only_warns(
     )
 
     assert "writing run.json failed" in caplog.text
+
+
+def test_a_recovered_unfinished_slot_reads_as_unfinished(tmp_path: Path) -> None:
+    # Runs the writer against the reader, so rewording one cannot silently part them.
+    slot = abort.Slot(0, Scenario(name="a", steps=[]), position=0)
+    (result,) = abort.recover_results(tmp_path, [slot], "DeviceError")
+    entry = {"ok": result.ok, "failure": result.failure}
+    assert scenario_unfinished({"aborted": "DeviceError"}, entry)

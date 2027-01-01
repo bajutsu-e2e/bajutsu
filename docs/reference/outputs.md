@@ -175,7 +175,7 @@ The keys are the fields of [`RunResult`](../../bajutsu/common/orchestrator/types
 | `duration_s` | Wall-clock seconds |
 | `video_anchor_s`, `target_video_anchors` | Epoch instant the video starts; subtract it from a `started_at` to seek |
 | `webcam_anchor_s`, `webcam_anchor_approximate` | Epoch instant the webcam clip starts, and whether that instant is a fallback rather than a measurement |
-| `expect_alerts`, `expect_actuations`, `dropped_expect_actuations` | System prompts cleared and gestures made while `expect` ran |
+| `expect_alerts`, `expect_actuations`, `dropped_expect_actuations`, `expect_warnings` | System prompts cleared, gestures made, and web page events (as in a step's `warnings`) seen after the last step, while `expect` ran |
 | `channel_notes`, `channel_degraded` | What the driver's read channel did, and why it had fallen back |
 | `device_notes`, `skipped_captures`, `ignored_settings`, `injected_contexts` | Disclosures: what the run observed, could not capture, went without, or injected |
 | `interactive` | Non-empty after a `run --step` command; forces the scenario to fail |
@@ -196,7 +196,7 @@ The keys are the fields of [`StepOutcome`](../../bajutsu/common/orchestrator/typ
 | `actuations`, `dropped_actuations` | What the driver did: gesture, channel, coordinates, and their unit |
 | `before_screenshot` | Where `before.png` came from: `source` (`fresh` or `reused`), and `declined`, why a previous image was not copied |
 | `generated` | Value a `generate` step produced |
-| `warnings` | Non-fatal notes such as a wall-clock jump during `totp`. On the web, also each JavaScript dialog the run dismissed and each uncaught page error, up to 20 per step |
+| `warnings` | Non-fatal notes such as a wall-clock jump during `totp`. On the web, also each popup or new tab that opened, each JavaScript dialog the run dismissed, and each uncaught page error, up to 20 per step |
 | `parallel_exchanges` | One record per request of a `parallel` step |
 | `while_runs`, `while_checks` | Body run count and every condition check of a `while` step |
 | `app_crashed` | `true` when the driver confirmed the app crashed |
@@ -238,7 +238,7 @@ The history views of the command line skip a rerun by default. `stats`, `flakine
 
 ## Aborted runs
 
-A device error or an unexpected exception can abort a run. `run` then writes a manifest and reports that do not pass ([`run/cli.py`](../../bajutsu/run/cli.py)). `ok` is `false`, and `aborted` holds the reason. A finished scenario keeps the verdict in its `result.json`, and every other scenario does not pass. JUnit and CTRF add a `run aborted` case. `SIGKILL` and an out-of-memory stop leave no time to write any of this. That directory keeps `run.json` and each finished `result.json`.
+A device error or an unexpected exception can abort a run. `run` then writes a manifest and reports that do not pass ([`run/cli.py`](../../bajutsu/run/cli.py)). `ok` is `false`, and `aborted` holds the reason. A finished scenario keeps its verdict in its `result.json`. A scenario that raised before reaching a verdict keeps the reason it raised for. Every other scenario does not pass. JUnit and CTRF add a `run aborted` case. `SIGKILL` and an out-of-memory stop leave no time to write any of this. That directory keeps `run.json` and each finished `result.json`.
 
 ## report.html and regeneration
 
