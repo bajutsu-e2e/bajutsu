@@ -2405,6 +2405,7 @@ def test_the_post_merge_jobs_are_exactly_the_ones_the_core_tier_skips() -> None:
         ("bajutsu/codegen/playwright.py", {"web"}),
         ("bajutsu/codegen/_playwright_dict_match.py", {"web"}),
         ("bajutsu/codegen/uiautomator.py", {"android"}),
+        ("bajutsu/codegen/templates/UiAutomatorPreamble.kt", {"android"}),
         ("bajutsu/record/loop.py", {"android", "web"}),
         ("bajutsu/record/capture.py", {"android", "web"}),
         ("bajutsu/record/cli.py", {"web"}),

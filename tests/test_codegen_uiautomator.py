@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -1100,3 +1101,20 @@ def test_placeholder_in_a_cleanup_step_is_a_labeled_todo() -> None:
 def test_placeholder_in_a_step_name_does_not_suppress_the_step() -> None:
     code = _gen("- name: x\n  steps:\n    - tap: {id: a.b}\n      name: 'open ${vars.id}'\n")
     assert "TODO" not in code
+
+
+def test_uiautomator_output_matches_the_golden_file() -> None:
+    # Pins the whole file, preamble template included, byte for byte.
+    scenarios = load_scenarios(
+        "- name: golden\n  steps:\n    - tap: { id: a }\n  expect:\n    - exists: { id: a }\n"
+    )
+    golden = Path(__file__).parent / "fixtures" / "codegen" / "UiAutomatorGolden.kt"
+    code = to_uiautomator(scenarios, "GoldenUITest", "com.example.golden")
+    assert code == golden.read_text(encoding="utf-8")
+    assert not re.search(r"__[A-Z_]+__", code)
+
+
+def test_uiautomator_preamble_inserts_a_value_without_expanding_it() -> None:
+    # One substitution pass: a package that looks like a placeholder or a template stays literal.
+    code = to_uiautomator([], "T", "a.__LOG_TAG__.$b")
+    assert 'private const val PACKAGE = "a.__LOG_TAG__.\\$b"' in code
