@@ -1,6 +1,6 @@
 """Issue, list, and revoke an organization's API keys (BE-0509): the `/api/orgs/{slug}/keys` trio.
 
-Admin-only by their path (`authz.required_role`'s `/api/orgs/` branch) and audited. The audit
+Admin-only by their route declarations (`Route.role`) and audited. The audit
 entries name the key identifier, never the secret. A person's own keys share `issue_api_key` and
 live in `user_keys`.
 """
