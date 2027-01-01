@@ -183,7 +183,7 @@
     }}));
   });
   // Element viewer: clicking a step's screenshot (or its "tree" button) opens that step's
-  // captured accessibility elements in an overlay — embedded inline, so it works offline
+  // captured accessibility elements in an overlay — embedded in the page, so it works offline
   // (no new tab). The step's own info is shown above the element table; ◀ / ▶ (and the
   // ← / → keys) walk the steps of the *current scenario only*, wrapping around at the ends.
   const tv = ROOT.getElementById('tv');
@@ -195,9 +195,45 @@
   function tvScopeFor(host){
     let scn = host.closest('details.scn') || ROOT;
     return [...scn.querySelectorAll('td.ev')].filter((td) => {
-      return td.querySelector('template.treedata');
+      return td.querySelector('.treebtn');
     });
   }
+  // Every step's tree travels in one gzipped block (tree_store.py), since a page opened from
+  // file:// cannot fetch elements.json. It is inflated once, when a viewer first needs it.
+  let treeData = null;
+  function loadTrees(){
+    if(!treeData){
+      treeData = (async () => {
+        const b64 = ROOT.querySelector('.treeblob').textContent;
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        return JSON.parse(await new Response(stream).text());
+      })();
+    }
+    return treeData;
+  }
+  // One stored tree as the viewer's table. Cells are set as text, so app content is never markup.
+  function tvTable(data, index){
+    const [sw, sh, rows] = data.trees[index];
+    const table = document.createElement('table'); table.className = 'tvtbl';
+    if(sw && sh){ table.dataset.sw = sw; table.dataset.sh = sh; }
+    const head = table.createTHead().insertRow();
+    ['id', 'label', 'value', 'traits', 'frame'].forEach((name) => {
+      const th = document.createElement('th'); th.textContent = name; head.appendChild(th);
+    });
+    const body = table.createTBody();
+    rows.forEach((i) => {
+      const [id, label, value, traits, frame, x, y, w, h] = data.rows[i];
+      const tr = body.insertRow();
+      if(x !== undefined){ tr.className = 'tvrow'; Object.assign(tr.dataset, {x, y, w, h}); }
+      [[id, 'tvid'], [label], [value], [traits, 'tvtr'], [frame, 'tvfr']].forEach(([text, cls]) => {
+        const td = tr.insertCell(); td.textContent = text; if(cls) td.className = cls;
+      });
+    });
+    return table;
+  }
+  // Bumped on every open and close, so a tree that resolves late never lands on another step.
+  let tvShown = 0;
   let tvScope = [];   // hosts in the currently shown scenario — the loop the arrows walk
   let tvIndex = -1;
   // Screen extent (points) of the currently shown step, used to map an element's frame
@@ -226,7 +262,7 @@
     });
     if(tvCount) tvCount.textContent = `${n} ${n === 1 ? 'element' : 'elements'}`;
   }
-  function tvClose(){ if(tv){ tv.classList.remove('open'); if(tvBody) tvBody.innerHTML = ''; tvScope = []; tvIndex = -1; } }
+  function tvClose(){ if(tv){ tvShown++; tv.classList.remove('open'); if(tvBody) tvBody.innerHTML = ''; tvScope = []; tvIndex = -1; } }
   // Step by ±1 within the scenario, wrapping at the ends (no-op for a single-step scenario).
   function tvGo(delta){
     if(tvScope.length < 2) return;
@@ -255,7 +291,8 @@
   }
   function tvOpen(host){
     if(!host || !tv || !tvBody) return;
-    const tpl = host.querySelector('template.treedata'); if(!tpl) return;
+    const treeBtn = host.querySelector('.treebtn'); if(!treeBtn) return;
+    const shown = ++tvShown;
     tvScope = tvScopeFor(host);
     tvIndex = tvScope.indexOf(host);
     tvBuildStep(host);
@@ -278,7 +315,6 @@
     // Element list (scrolls internally) with the step-nav bar pinned below it.
     let main = document.createElement('div'); main.className = 'tv-main';
     const tree = document.createElement('div'); tree.className = 'tv-tree';
-    tree.innerHTML = tpl.innerHTML;
     tree.addEventListener('mouseover', (e) => { const tr = e.target.closest('tr.tvrow'); if(tr) tvHighlight(tr); });
     tree.addEventListener('mouseleave', tvUnhighlight);
     main.appendChild(tree);
@@ -299,24 +335,38 @@
     nav.appendChild(navBtn('tv-next', '▶', 'next step', 1));
     main.appendChild(nav);
     tvBody.appendChild(main);
-    // Seed the screen extent from the element bounding box, then refine: derive the
-    // device scale from the width (which rarely scrolls) and recompute the height.
-    const tbl = tree.querySelector('.tvtbl');
-    tvScreenW = tbl ? parseFloat(tbl.getAttribute('data-sw')) : NaN;
-    tvScreenH = tbl ? parseFloat(tbl.getAttribute('data-sh')) : NaN;
-    if(imEl){
-      const refine = () => {
-        if(imEl.naturalWidth > 0 && tvScreenW > 0){
-          const scale = Math.max(1, Math.round(imEl.naturalWidth / tvScreenW));
-          tvScreenW = imEl.naturalWidth / scale;
-          tvScreenH = imEl.naturalHeight / scale;
-        }
-      };
-      if(imEl.complete) refine(); else imEl.addEventListener('load', refine);
-    }
+    tvScreenW = tvScreenH = NaN;
+    loadTrees().then((data) => {
+      if(shown !== tvShown) return;
+      const tbl = tvTable(data, Number(treeBtn.dataset.tree));
+      tree.appendChild(tbl);
+      // Seed the screen extent from the element bounding box, then refine: derive the
+      // device scale from the width (which rarely scrolls) and recompute the height.
+      tvScreenW = parseFloat(tbl.dataset.sw);
+      tvScreenH = parseFloat(tbl.dataset.sh);
+      if(imEl){
+        const refine = () => {
+          if(imEl.naturalWidth > 0 && tvScreenW > 0){
+            const scale = Math.max(1, Math.round(imEl.naturalWidth / tvScreenW));
+            tvScreenW = imEl.naturalWidth / scale;
+            tvScreenH = imEl.naturalHeight / scale;
+          }
+        };
+        if(imEl.complete) refine(); else imEl.addEventListener('load', refine);
+      }
+      tvFilter(tvInput ? tvInput.value : '');
+    }).catch(() => {
+      if(shown !== tvShown) return;
+      // The step's own file stays reachable, whether the browser or the embedded data is at fault.
+      const link = document.createElement('a');
+      link.href = treeBtn.dataset.href; link.target = '_blank'; link.rel = 'noopener';
+      link.textContent = typeof DecompressionStream === 'undefined'
+        ? 'open elements.json (this browser cannot show the embedded tree)'
+        : 'open elements.json (the embedded tree could not be read)';
+      tree.appendChild(link);
+    });
     if(tvInput) tvInput.value = '';
-    tvFilter('');
-    tree.scrollTop = 0;
+    if(tvCount) tvCount.textContent = '';
     tv.classList.add('open');
   }
   // The "tree" button or a step screenshot opens the element viewer (the step's screenshot beside

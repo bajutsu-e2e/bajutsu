@@ -7,7 +7,7 @@ live in bajutsu/templates/).
 from __future__ import annotations
 
 import functools
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -44,6 +44,7 @@ from bajutsu.common.report.manifest import (
     run_ok,
 )
 from bajutsu.common.report.panels import _scenario_data
+from bajutsu.common.report.tree_store import TreeStore
 from bajutsu.common.run_identity.step_chain import CHAIN_KEY, compute_chain
 from bajutsu.common.scenario import Scenario, declared_name, dump_scenarios, scenario_dict
 
@@ -196,6 +197,7 @@ def html_report(
     annotations: Sequence[Mapping[str, Any]] = (),
     rerun: RerunRecord | None = None,
     aborted: str | None = None,
+    mask: Callable[[str], str] | None = None,
 ) -> str:
     """A self-contained interactive HTML report (inline CSS + JS, no external assets).
 
@@ -220,6 +222,8 @@ def html_report(
     not find, and counts those and any not-applicable run as failures, as the manifest's `ok` does.
     `aborted` is the reason the run stopped before its own report: the header reads FAIL and the
     reason leads the notices.
+    `mask` scrubs the element trees, which travel compressed and so out of reach of any pass over
+    the returned page.
     """
     passed = sum(1 for r in results if r.ok)
     cancelled = sum(1 for r in results if not r.ok and is_cancelled_failure(r.failure))
@@ -233,12 +237,14 @@ def html_report(
     def _plan(seq: list[Any] | None, i: int) -> Any | None:
         return seq[i % len(seq)] if seq else None
 
+    trees = TreeStore(mask)
     scenarios = [
         _scenario_data(
             r,
             run_dir,
             _plan(definitions, i),
             _plan(sources, i),
+            trees,
             _plan(source_files, i),
             _plan(step_lines, i),
         )
@@ -290,6 +296,7 @@ def html_report(
             css=_asset("report.css"),
             js=_asset("report.js"),
             scenarios=scenarios,
+            tree_blob=trees.blob(),
             matrix=_matrix_view(results),
             run_matrix=_run_matrix_view(results, not_applicable),
             not_applicable=[
@@ -395,6 +402,7 @@ def write_html_and_junit(
             red.mask_tree(report_annotations((provenance or {}).get(HOOKS_KEY)), _ANNOTATIONS),
             shown_rerun,
             shown_aborted,
+            mask=functools.partial(sink.mask_embedded, "report.html"),
         ),
         patterns=False,
     )

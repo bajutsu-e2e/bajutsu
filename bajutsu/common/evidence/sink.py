@@ -228,6 +228,14 @@ class RunArtifactWriter:
         masked = self._scrub(name, self._redactor.redact_text(text))
         return self._write(name, self._redactor.mask_patterns(masked) if patterns else masked)
 
+    def mask_embedded(self, name: str, text: str) -> str:
+        """*text* as `write_text(patterns=False)` would mask it, for content *name* embeds encoded.
+
+        A compressed or base64 block is opaque to the passes over the written file, so its
+        content crosses them here first.
+        """
+        return self._scrub(name, self._redactor.redact_text(text))
+
     def write_bytes(self, name: str, data: bytes) -> Path:
         """Write content the sink cannot inspect — an image, a video, an archive.
 
