@@ -5,18 +5,14 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Annotated
 
 import typer
 
 from bajutsu.cli._shared import (
-    CONFIG_SOURCE_HELP,
     DEFAULT_CONFIG,
-    WORKER_CONFIG_HELP,
     _build_alert_guard,
+    _claim_device_or_exit,
     _command_preconditions_or_exit,
-    _device_udid_or_exit,
-    _first_run_or_exit,
     _install_command_gate_or_exit,
     _install_usage_ledger,
     _load_device_worker_or_exit,
@@ -26,15 +22,23 @@ from bajutsu.cli._shared import (
     _resolve_browser,
     _resolve_kind,
     _resolve_language,
-    _select_actuator_or_exit,
     _start_hooks_or_exit,
     _warn_onscreen_secrets,
     _with_context_hooks_or_exit,
     _with_headed,
-    _with_worker_device,
     resolve_system_alert_handling_flag,
 )
 from bajutsu.cli.handoff import make_handoff
+from bajutsu.cli.options import (
+    AlertVisionInstructionOption,
+    BackendOption,
+    ConfigOption,
+    ConfigSourceOption,
+    EraseOption,
+    TargetOption,
+    UdidOption,
+    WorkerConfigOption,
+)
 from bajutsu.common.agents.ai_redaction import ai_redactor
 from bajutsu.common.agents.claude import MODEL as _RECORD_MODEL
 from bajutsu.common.agents.factory import make_agent
@@ -134,7 +138,7 @@ def _record_out_path(
 
 
 def record(
-    target_name: str = typer.Option(..., "--target"),
+    target_name: TargetOption,
     goal: str = typer.Option(..., "--goal", help="natural-language goal to author"),
     out: str = typer.Option(
         "", "--out", help="explicit output path (overrides the target's configured scenarios dir)"
@@ -142,15 +146,9 @@ def record(
     name: str = typer.Option(
         "", "--name", help="file name for the authored scenario (auto-named from the goal if blank)"
     ),
-    udid: str = typer.Option("booted"),
-    backend: str = typer.Option(""),
-    erase: bool = typer.Option(
-        True,
-        "--erase/--no-erase",
-        help="erase the device before launching (app must be installed); the target's "
-        "subject.reinstall: erase "
-        "does not apply here (default: erase)",
-    ),
+    udid: UdidOption = "booted",
+    backend: BackendOption = "",
+    erase: EraseOption = True,
     system_alert_handling: bool | None = typer.Option(
         None,
         "--system-alert-handling/--no-system-alert-handling",
@@ -168,11 +166,7 @@ def record(
         help="send a screenshot each turn; --no-screenshot records elements-only (cheaper) when the "
         "app is fully instrumented (BE-0194)",
     ),
-    alert_vision_instruction: str = typer.Option(
-        "",
-        "--alert-vision-instruction",
-        help="free text the AI vision guard reads instead of dismissing the prompt",
-    ),
+    alert_vision_instruction: AlertVisionInstructionOption = "",
     headed: bool | None = typer.Option(
         None,
         "--headed/--no-headed",
@@ -199,9 +193,7 @@ def record(
         help="AI output language for the authored prose (from: provenance, reasoning) — "
         "ja / en / auto; overrides `ai.language`, default leaves the config (auto follows the goal)",
     ),
-    config_origin: str = typer.Option(
-        "operator", "--config-source", hidden=True, help=CONFIG_SOURCE_HELP
-    ),
+    config_origin: ConfigSourceOption = "operator",
     handoff: str = typer.Option(
         "auto",
         "--handoff",
@@ -209,10 +201,8 @@ def record(
         help="human-in-the-loop handoff responder (BE-0179): auto (interactive when stdin is a TTY, "
         "else none) | prompt | stream (serve sets this) | off",
     ),
-    worker_config: Annotated[
-        Path | None, typer.Option("--worker-config", help=WORKER_CONFIG_HELP)
-    ] = None,
-    config: str = typer.Option(DEFAULT_CONFIG),
+    worker_config: WorkerConfigOption = None,
+    config: ConfigOption = DEFAULT_CONFIG,
 ) -> None:
     """Explore the app with AI toward a goal and write the recorded scenario.
 
@@ -260,13 +250,7 @@ def record(
     # process; the screenshot is sent as-is — images cannot be pixel-masked (BE-0047).
     redactor = ai_redactor(eff)
     authoring_agent = make_agent(ai=eff.ai, redactor=redactor)
-    eff = _with_worker_device(eff, worker)
-    actuator, _ = _select_actuator_or_exit(backend, eff, [], worker)
-    # The device comes through the target's provider, as in `run`: the `--udid` pool, or the grid
-    # an `appium` environment names (BE-0452).
-    udid = _device_udid_or_exit(eff, udid)
-    # Under `runsOn` conditions the command takes the first run's device, never several (BE-0452).
-    eff, udid = _first_run_or_exit(eff, actuator, udid)
+    eff, actuator, udid = _claim_device_or_exit(eff, worker, backend, udid)
     alert_guard = None
     # The guard is on unless the flag turns it off: a config can answer or leave a prompt by name,
     # but carries no switch for the whole guard (BE-0473).

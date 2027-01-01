@@ -7,13 +7,12 @@ import shutil
 import subprocess
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Annotated, NoReturn
+from typing import NoReturn
 
 import typer
 
 from bajutsu.cli._shared import (
     DEFAULT_CONFIG,
-    WORKER_CONFIG_HELP,
     _backends,
     _device_udid_or_exit,
     _first_run_or_exit,
@@ -22,6 +21,13 @@ from bajutsu.cli._shared import (
     _reject_url_udid,
     _with_worker_device,
     _worker_backends,
+)
+from bajutsu.cli.options import (
+    BackendOption,
+    ConfigOption,
+    TargetOption,
+    UdidOption,
+    WorkerConfigOption,
 )
 from bajutsu.common.agents import availability as ai_availability
 from bajutsu.common.ai import credential_gap
@@ -487,16 +493,14 @@ def _exit_on_capabilities(cap_failed: bool, actuator: str, scenario: str) -> NoR
 
 
 def doctor(
-    target_name: str = typer.Option(..., "--target"),
-    udid: str = typer.Option("booted"),
-    backend: str = typer.Option(""),
-    config: str = typer.Option(DEFAULT_CONFIG),
+    target_name: TargetOption,
+    udid: UdidOption = "booted",
+    backend: BackendOption = "",
+    config: ConfigOption = DEFAULT_CONFIG,
     scenario: str = typer.Option("", "--scenario"),
     environment_only: bool = typer.Option(False, "--environment-only"),
     capabilities_only: bool = typer.Option(False, "--capabilities-only"),
-    worker_config: Annotated[
-        Path | None, typer.Option("--worker-config", help=WORKER_CONFIG_HELP)
-    ] = None,
+    worker_config: WorkerConfigOption = None,
 ) -> None:
     """Check the environment is runnable, then score the app's current screen.
 

@@ -7,6 +7,7 @@ from pathlib import Path
 import typer
 
 from bajutsu.cli._shared import DEFAULT_CONFIG, _load_effective
+from bajutsu.cli.options import ConfigOption, TargetOption
 from bajutsu.codegen import EMIT_TARGETS, CodegenError, generate_test
 from bajutsu.common.scenario import (
     _scenarios_declaring_targets,
@@ -17,12 +18,12 @@ from bajutsu.common.scenario import (
 
 def codegen(
     scenario: str,
-    target_name: str = typer.Option(..., "--target"),
+    target_name: TargetOption,
     emit: str = typer.Option(
         "xcuitest", "--emit", help="output format (xcuitest | playwright | uiautomator)"
     ),
     out: str = typer.Option("-", "--out", "-o", help="output file, or - for stdout"),
-    config: str = typer.Option(DEFAULT_CONFIG),
+    config: ConfigOption = DEFAULT_CONFIG,
 ) -> None:
     """Generate a native test from a scenario (no AI; structural mapping)."""
     if emit not in EMIT_TARGETS:
