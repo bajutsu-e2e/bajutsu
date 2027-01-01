@@ -186,8 +186,8 @@ async function getJSON(url,fallback){
   try{res=await fetch(url);data=await res.json()}catch(e){return failedJSON(fallback,null)}
   return res.ok?data:failedJSON(fallback,data);
 }
-// Every write goes through here and resolves, never rejects: the body on success, and otherwise an
-// object whose `error` says why (see writeResult). The body of a refusal is kept, since callers render
+// Every write with a body goes through here and resolves, never rejects: the body on success, else
+// an object whose `error` says why (see writeResult). The body of a refusal is kept, since callers render
 // the server's specific reason and some read other fields of it. `unsent` marks a request that got no
 // answer at all, for a caller whose server-side session may still be open.
 async function sendRequest(url,init,failure){

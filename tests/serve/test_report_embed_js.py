@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from typing import Any
@@ -39,6 +40,17 @@ def test_only_relative_asset_urls_resolve_against_the_run() -> None:
 def test_the_dark_media_query_follows_the_given_query() -> None:
     got = _pure("m.followAppearance('@media (prefers-color-scheme: dark){a{}}','not all')")
     assert got == "@media not all{a{}}"
+
+
+@pytest.mark.parametrize("name", ["report.css", "_report_base.css"])
+def test_every_document_level_rule_also_names_the_shadow_host(name: str) -> None:
+    # A shadow root has no `:root` or `body`, and one `:host` elsewhere in the file stops the rewrite.
+    css = re.sub(r"/\*.*?\*/", "", (TEMPLATES_DIR / name).read_text(encoding="utf-8"), flags=re.S)
+    selectors = [found.strip() for found in re.findall(r"([^{};]+)\{", css)]
+    document_level = [s for s in selectors if re.search(r"(^|,)\s*(:root|body)(?![\w-])", s)]
+
+    assert document_level
+    assert [s for s in document_level if ":host" not in s] == []
 
 
 @pytest.mark.parametrize("name", ["report.css", "_report_base.css"])
