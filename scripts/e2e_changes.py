@@ -335,6 +335,7 @@ _LANE_PATHS: dict[str, str] = {
         r"|tests/ondevice_evidence\.py$"
         r"|tests/ondevice_spec_path\.py$"
         r"|tests/xcuitest_lease\.py$"
+        r"|tests/_xcuitest_harness\.py$"
         # The pool-isolation assertion the lane's two-device job gates on (BE-0298). Claimed per lane
         # rather than swept into the shared core: only the iOS and Android lanes boot real devices, so
         # the web lane never invokes it and must not re-run its whole fleet when it changes.

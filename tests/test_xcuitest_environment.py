@@ -24,6 +24,15 @@ from pathlib import Path
 from typing import Any, ClassVar, cast
 
 import pytest
+from _xcuitest_env_fakes import (
+    DRIVER_KWARGS,
+    FakeRunnerProc,
+    device_json,
+    fake_toolchain,
+    globals_plist,
+    patch_group_signals,
+    write_runner,
+)
 
 from bajutsu.common import backends, stall_diagnostics
 from bajutsu.common.backend_cli import simctl
@@ -49,7 +58,6 @@ from bajutsu.common.platform_lifecycle.environments.xcuitest import (
     _RESULT_BUNDLE_ENV,
     _RUNNER_STARTUP_TIMEOUT,
     _RUNNER_STARTUP_TIMEOUT_ENV,
-    _WARM_HEALTH_TIMEOUT,
     RUNNER_PROCESS_ENV_PREFIX,
     UNAVAILABLE_REASON_PREFIX,
     XcuitestEnvironment,
@@ -228,7 +236,7 @@ def _fake_device_runner(
 
     captured: dict[str, list[str]] = {}
 
-    class _FakeProc:
+    class FakeRunnerProc:
         def poll(self) -> int | None:
             return None  # alive: the cold-spawn liveness check (BE-0319) never trips
 
@@ -236,9 +244,9 @@ def _fake_device_runner(
         def wait(self, timeout: float | None = None) -> int:
             return 0
 
-    def _fake_popen(argv: list[str], **_kw: Any) -> _FakeProc:
+    def _fake_popen(argv: list[str], **_kw: Any) -> FakeRunnerProc:
         captured["argv"] = argv
-        return _FakeProc()
+        return FakeRunnerProc()
 
     class _FakeDriver:
         def await_ready(self, timeout: float) -> None: ...
@@ -301,10 +309,10 @@ def test_a_real_device_never_enters_the_recovery_ladder(
 
     monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: _DeadProc())
     monkeypatch.setattr(backends, "make_driver", lambda *_a, **_k: _Driver())
-    _patch_group_signals(monkeypatch)
+    patch_group_signals(monkeypatch)
     env = XcuitestEnvironment("xcuitest", _DEVICE_UDID, env_run=_run)
     with pytest.raises(XcuitestChannelError, match="did not come up"):
-        env.start(_device_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+        env.start(_device_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert simctl_calls == []  # no probe, no reboot, and above all no `simctl create`
     assert env.replaced_device() is None
 
@@ -339,18 +347,18 @@ def test_a_real_device_runner_is_reached_through_a_usbmux_bridge(
         tokens.append(runner_token)
         return _FakeDriver()
 
-    def _popen(argv: list[str], **_kw: Any) -> _FakeProc:
+    def _popen(argv: list[str], **_kw: Any) -> FakeRunnerProc:
         patched_env.update(_env_of(Path(argv[argv.index("-xctestrun") + 1])))
-        return _FakeProc()
+        return FakeRunnerProc()
 
     monkeypatch.setattr(subprocess, "Popen", _popen)
     monkeypatch.setattr(backends, "make_driver", _make_driver)
     monkeypatch.setattr(
         xcuitest_env_impl, "_allocate_port", lambda: pytest.fail("a real device needs the bridge")
     )
-    _patch_group_signals(monkeypatch)
+    patch_group_signals(monkeypatch)
     env = XcuitestEnvironment("xcuitest", _DEVICE_UDID, env_run=lambda *_a, **_k: "")
-    env.start(_device_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_device_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
 
     (bridge,) = _FakeForwarder.instances
     assert bridge.udid == _DEVICE_UDID
@@ -406,9 +414,9 @@ def test_a_prefixed_host_var_reaches_the_runner_process_but_never_overrides_baju
     # must never land, or a typo could re-point the channel's port or skip the app launch.
     patched_env: dict[str, str] = {}
 
-    def _popen(argv: list[str], **_kw: Any) -> _FakeProc:
+    def _popen(argv: list[str], **_kw: Any) -> FakeRunnerProc:
         patched_env.update(_env_of(Path(argv[argv.index("-xctestrun") + 1])))
-        return _FakeProc()
+        return FakeRunnerProc()
 
     class _FakeDriver:
         def await_ready(self, timeout: float) -> None:
@@ -423,9 +431,9 @@ def test_a_prefixed_host_var_reaches_the_runner_process_but_never_overrides_baju
     monkeypatch.setenv(f"{RUNNER_PROCESS_ENV_PREFIX}BAJUTSU_ATTACH", "1")
     monkeypatch.setattr(subprocess, "Popen", _popen)
     monkeypatch.setattr(backends, "make_driver", lambda *_a, **_k: _FakeDriver())
-    _patch_group_signals(monkeypatch)
+    patch_group_signals(monkeypatch)
     env = XcuitestEnvironment("xcuitest", _DEVICE_UDID, env_run=lambda *_a, **_k: "")
-    env.start(_device_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_device_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
 
     assert patched_env["PERFC_LOG_REPORTS_TO_STDERR"] == "1"
     assert patched_env["BAJUTSU_RUNNER_PORT"] != "1"
@@ -437,9 +445,9 @@ def test_a_simulator_runner_opens_no_bridge(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     # The Simulator shares the host's loopback, so its path is unchanged: a plain free port.
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert _FakeForwarder.instances == []
 
 
@@ -456,7 +464,7 @@ def test_an_unbridgeable_device_fails_the_spawn_with_its_reason(
     )
     env = XcuitestEnvironment("xcuitest", _DEVICE_UDID, env_run=lambda *_a, **_k: "")
     with pytest.raises(simctl.DeviceError, match="cannot bridge to the runner"):
-        env.start(_device_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+        env.start(_device_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
 
 
 def test_a_spawn_that_fails_after_bridging_closes_the_bridge(
@@ -464,13 +472,13 @@ def test_a_spawn_that_fails_after_bridging_closes_the_bridge(
 ) -> None:
     # The retry loop discards only an attempt that spawned, so a failure between opening the bridge
     # and `Popen` returning must close it here, or its listener and accept thread outlive the run.
-    def _popen(*_a: Any, **_k: Any) -> _FakeProc:
+    def _popen(*_a: Any, **_k: Any) -> FakeRunnerProc:
         raise OSError("xcodebuild: not found")
 
     monkeypatch.setattr(subprocess, "Popen", _popen)
     env = XcuitestEnvironment("xcuitest", _DEVICE_UDID, env_run=lambda *_a, **_k: "")
     with pytest.raises(simctl.DeviceError, match="failed to start xcodebuild"):
-        env.start(_device_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+        env.start(_device_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert _FakeForwarder.instances
     assert all(bridge.closed for bridge in _FakeForwarder.instances)
     assert env._forwarder is None
@@ -496,9 +504,9 @@ def _start_with_zorder(
         zorders.append(zorder)
         return _FakeDriver()
 
-    monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: _FakeProc())
+    monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: FakeRunnerProc())
     monkeypatch.setattr(backends, "make_driver", _make_driver)
-    _patch_group_signals(monkeypatch)
+    patch_group_signals(monkeypatch)
     env = XcuitestEnvironment("xcuitest", udid, env_run=lambda *_a, **_k: "")
     env.start(eff, ResolvedPreconditions(), extra_env=_ZORDER_ENV)
     return env, zorders
@@ -510,7 +518,7 @@ def test_a_real_device_reaches_the_nativez_responder_through_its_own_bridge(
     # The app's responder binds the injected port on the *device's* loopback, so the driver dials
     # the host end of a second bridge to exactly that port, with the same token. The bridge lives
     # for the lease, not one spawn attempt, and teardown closes it.
-    eff = _device_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _device_eff(test_runner=str(write_runner(tmp_path)))
     env, zorders = _start_with_zorder(monkeypatch, tmp_path, _DEVICE_UDID, eff)
 
     (zbridge,) = [b for b in _FakeForwarder.instances if b.device_port == 47001]
@@ -526,10 +534,10 @@ def test_a_real_device_reaches_the_nativez_responder_through_its_own_bridge(
 def test_the_simulator_reaches_the_nativez_responder_directly(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     env.start(
-        _sim_eff(test_runner=str(_write_runner(tmp_path))),
+        _sim_eff(test_runner=str(write_runner(tmp_path))),
         ResolvedPreconditions(),
         extra_env=_ZORDER_ENV,
     )
@@ -552,7 +560,7 @@ def test_an_unbridgeable_nativez_responder_leaves_nativez_absent(
         return original_start(self)
 
     monkeypatch.setattr(_FakeForwarder, "start", _start)
-    eff = _device_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _device_eff(test_runner=str(write_runner(tmp_path)))
     with caplog.at_level("WARNING"):
         _, zorders = _start_with_zorder(monkeypatch, tmp_path, _DEVICE_UDID, eff)
     assert zorders == [None]
@@ -563,14 +571,14 @@ def test_a_failed_real_device_start_closes_the_nativez_bridge(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     # No driver comes back, so no teardown will run: the start itself must close the bridge.
-    def _popen(*_a: Any, **_k: Any) -> _FakeProc:
+    def _popen(*_a: Any, **_k: Any) -> FakeRunnerProc:
         raise OSError("xcodebuild: not found")
 
     monkeypatch.setattr(subprocess, "Popen", _popen)
     env = XcuitestEnvironment("xcuitest", _DEVICE_UDID, env_run=lambda *_a, **_k: "")
     with pytest.raises(simctl.DeviceError):
         env.start(
-            _device_eff(test_runner=str(_write_runner(tmp_path))),
+            _device_eff(test_runner=str(write_runner(tmp_path))),
             ResolvedPreconditions(),
             extra_env=_ZORDER_ENV,
         )
@@ -718,179 +726,14 @@ def _sim_eff(
     return resolve(load_config("\n".join(lines) + "\n"), "s")
 
 
-class _FakeProc:
-    """A fake runner process: `poll()` reports liveness, `terminate()`/`kill()` end it.
-
-    Each instance registers itself in `_FAKE_PROCS` under a unique pid so `_patch_group_signals` can
-    route a group signal back to it — the discard signals the runner's *process group*, not the bare
-    process, so a fake that only implemented `terminate()` would never see the signal at all.
-    """
-
-    _next_pid = 9000
-
-    def __init__(self) -> None:
-        self.alive = True
-        self.terminated = (
-            False  # observed by the mid-run-crash test (a dead runner is not signalled)
-        )
-        type(self)._next_pid += 1
-        self.pid = type(self)._next_pid
-        _FAKE_PROCS[self.pid] = self
-
-    def poll(self) -> int | None:
-        return None if self.alive else 0
-
-    def terminate(self) -> None:
-        self.terminated = True
-        self.alive = False
-
-    def wait(self, timeout: float | None = None) -> int:
-        return 0
-
-    def kill(self) -> None:
-        self.alive = False
-
-
-_FAKE_PROCS: dict[int, _FakeProc] = {}
-
-
-def _patch_group_signals(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Route the discard's process-group signals to the `_FakeProc` they name.
-
-    Every fake process is its own group leader here (`getpgid` is the identity), so a SIGTERM to the
-    group ends exactly the fake that was spawned. Without this the real `os.killpg` would signal
-    whatever group on the test host happens to carry the fake's pid.
-    """
-    monkeypatch.setattr("os.getpgid", lambda pid: pid)
-
-    def _killpg(pgid: int, sig: int) -> None:
-        proc = _FAKE_PROCS.get(pgid)
-        if proc is None:
-            raise ProcessLookupError(pgid)
-        proc.terminate() if sig == signal.SIGTERM else proc.kill()
-
-    monkeypatch.setattr("os.killpg", _killpg)
-
-
-def _write_runner(tmp_path: Path, *, host_bundle_id: str | None = None) -> Path:
-    """A minimal `.xctestrun`; `host_bundle_id` adds the XCTRunner app id a real one always carries."""
-    runner = tmp_path / "Runner.xctestrun"
-    target: dict[str, Any] = {"TestingEnvironmentVariables": {}}
-    if host_bundle_id is not None:
-        target["TestHostBundleIdentifier"] = host_bundle_id
-    with runner.open("wb") as f:
-        plistlib.dump({"Target": target}, f)
-    return runner
-
-
-def _globals_plist(locale: str | None) -> str:
-    """The device's global preference domain as `defaults export` renders it (BE-0320).
-
-    `None` models a device that carries no pinned language — an unwritten domain — which is what a
-    fresh fake device starts from.
-    """
-    if locale is None:
-        return plistlib.dumps({}).decode()
-    language, _, _ = locale.partition("_")
-    return plistlib.dumps({"AppleLanguages": [language], "AppleLocale": locale}).decode()
-
-
-# What each faked `make_driver` call was handed, newest last. Module-level rather than another
-# element of `_fake_toolchain`'s return tuple, which some thirty existing tests already unpack.
-DRIVER_KWARGS: list[dict[str, object]] = []
-
-
-# C901 folds each nested function's count into the function enclosing it, so this score measures
-# the fake simctl/driver closures defined below, not branching here. Ruff bounds each of those on
-# its own, so the exemption loses no signal (BE-0386).
-def _fake_toolchain(  # noqa: C901
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    wedged: dict[str, bool] | None = None,
-    system_locale: dict[str, str | None] | None = None,
-    export_fails: bool = False,
-    stays_booted_after_shutdown: bool = False,
-) -> tuple[list[list[str]], list[list[str]], simctl.RunFn]:
-    """Fake Popen (the runner), the driver factory, and simctl; return (popen log, simctl log, run).
-
-    The returned `run` is the fake simctl runner to hand the environment as `env_run`. `wedged`, when
-    given, makes the driver's *warm* health probe (`_WARM_HEALTH_TIMEOUT`) raise while `wedged["v"]`
-    is True, so a test can wedge the reused runner; the cold-startup `await_ready` (the long timeout)
-    always succeeds, so a respawn still comes up.
-
-    The kwargs each `make_driver` call received are recorded into the module-level `DRIVER_KWARGS`
-    (reset per fixture), so a test can assert on the callbacks the environment injects.
-
-    `system_locale`, when given, models the device's global preference domain in `["v"]` — the fake
-    device answers `defaults export` from it and a `defaults write` updates it, so a test can drive
-    the BE-0320 pin the way a real Simulator would answer. Omitted, the domain reads as unwritten and
-    every cold spawn pins it. `export_fails` instead makes every read of that domain fail, modelling
-    a device whose pin can be written but never confirmed.
-
-    The fake device also tracks whether it is booted, so the pin's own post-shutdown read-back
-    (BE-0359) sees what a real device would. `stays_booted_after_shutdown` models a CoreSimulator
-    wedged enough that `simctl shutdown` silently no-ops — the case that read-back exists to catch.
-    """
-    popen_argvs: list[list[str]] = []
-    simctl_calls: list[list[str]] = []
-    DRIVER_KWARGS.clear()
-    domain: dict[str, str | None] = system_locale if system_locale is not None else {"v": None}
-    booted = {"v": True}  # the leased device starts booted, as one handed over by the pool is
-
-    def _popen(argv: list[str], **_kw: Any) -> _FakeProc:
-        popen_argvs.append(argv)
-        return _FakeProc()
-
-    class _Driver:
-        def await_ready(self, timeout: float = 10.0) -> None:
-            if wedged is not None and wedged["v"] and timeout == _WARM_HEALTH_TIMEOUT:
-                raise XcuitestChannelError("wedged")
-
-        def health_ready(self) -> bool:
-            return True  # the cold runner answers /health at once (BE-0319 unit 3)
-
-    def _run(argv: list[str], env: Mapping[str, str] | None = None) -> str:
-        simctl_calls.append(argv)
-        if argv[2:3] == ["erase"]:
-            domain["v"] = None  # a real erase wipes the device's preferences with everything else
-        if argv[2:3] == ["shutdown"] and not stays_booted_after_shutdown:
-            booted["v"] = False
-        if argv[2:3] in (["boot"], ["bootstatus"]):
-            booted["v"] = True
-        if argv[2:5] == ["list", "devices", "booted"]:
-            return _device_json(["UDID"] if booted["v"] else [])
-        if argv[2:3] == ["list"]:
-            # The device listing a cold prep reads to record what kind of device this is, so a
-            # replacement can later be cloned from it.
-            return _device_json(["UDID"])
-        if argv[4:7] == ["defaults", "export", "-globalDomain"]:
-            if export_fails:
-                raise subprocess.CalledProcessError(1, argv, stderr="device not booted")
-            return _globals_plist(domain["v"])
-        if argv[4:8] == ["defaults", "write", "-globalDomain", "AppleLocale"]:
-            domain["v"] = argv[-1]
-        return ""
-
-    def _make_driver(*_a: object, **kwargs: Any) -> _Driver:
-        # Recorded, not discarded: the environment injects `runner_alive` and BE-0361's `on_stall`
-        # here, and a swallowed **kwargs would let either wiring be deleted with the suite still green.
-        DRIVER_KWARGS.append(kwargs)
-        return _Driver()
-
-    monkeypatch.setattr(subprocess, "Popen", _popen)
-    monkeypatch.setattr(backends, "make_driver", _make_driver)
-    _patch_group_signals(monkeypatch)
-    return popen_argvs, simctl_calls, _run
-
-
 def test_start_reuses_a_healthy_runner_across_leases(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     # The core amortization: a second lease on the same device resumes the live runner (app relaunch
     # only) instead of spawning a second `xcodebuild` — the runner's cold startup is paid once.
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())  # cold: spawn the runner
     assert env.has_reusable_resident()
     env.start(eff, ResolvedPreconditions())  # warm: reuse it
@@ -902,9 +745,9 @@ def test_every_driver_a_start_builds_gets_the_scheme_source(
 ) -> None:
     # The cold spawn and the warm resume each build a driver; either losing the source would leave
     # `openUrl` passing on an undeclared scheme again (BE-0487).
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())
     env.start(eff, ResolvedPreconditions())
     assert len(DRIVER_KWARGS) >= 2
@@ -946,10 +789,10 @@ def test_cold_spawn_pins_the_system_locale_and_reboots_for_it(
     # a running SpringBoard does not pick a global-domain write up live, so the value only reaches
     # the alert text on the *next* boot. The write must land before the app is installed and launched.
     domain: dict[str, str | None] = {"v": "en_US"}
-    _, simctl_calls, run = _fake_toolchain(monkeypatch, system_locale=domain)
+    _, simctl_calls, run = fake_toolchain(monkeypatch, system_locale=domain)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     env.start(
-        _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="ja_JP"),
+        _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="ja_JP"),
         ResolvedPreconditions(),
     )
 
@@ -983,10 +826,10 @@ def test_cold_spawn_skips_the_extra_boot_when_the_device_already_matches(
 ) -> None:
     # The common case — a Simulator already on the configured locale, or one an earlier spawn pinned.
     # Reading the domain is enough to know, so a cold spawn pays one read instead of a second boot.
-    _, simctl_calls, run = _fake_toolchain(monkeypatch, system_locale={"v": "en_US"})
+    _, simctl_calls, run = fake_toolchain(monkeypatch, system_locale={"v": "en_US"})
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     env.start(
-        _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="en_US"),
+        _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="en_US"),
         ResolvedPreconditions(),
     )
 
@@ -1001,9 +844,9 @@ def test_a_locale_change_forces_a_cold_respawn_rather_than_a_stale_warm_reuse(
     # locale would run it against the previous scenario's SpringBoard language — the very accident
     # this item removes. The mismatch is a cache miss, exactly as `erase` and a wedged runner are.
     domain: dict[str, str | None] = {"v": "en_US"}
-    popen_argvs, simctl_calls, run = _fake_toolchain(monkeypatch, system_locale=domain)
+    popen_argvs, simctl_calls, run = fake_toolchain(monkeypatch, system_locale=domain)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="en_US")
+    eff = _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="en_US")
 
     env.start(eff, ResolvedPreconditions())
     env.start(
@@ -1020,9 +863,9 @@ def test_the_same_locale_still_reuses_the_warm_runner(
 ) -> None:
     # The gate keys on the *resolved* locale, so a scenario whose override merely restates the
     # target's own `locale` is not a mismatch — it still resumes warm (BE-0291 amortization intact).
-    popen_argvs, _, run = _fake_toolchain(monkeypatch, system_locale={"v": "en_US"})
+    popen_argvs, _, run = fake_toolchain(monkeypatch, system_locale={"v": "en_US"})
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="en_US")
+    eff = _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="en_US")
 
     env.start(eff, ResolvedPreconditions())
     env.start(eff, ResolvedPreconditions(locale="en_US"))
@@ -1036,10 +879,10 @@ def test_a_pin_that_does_not_take_fails_loudly(
     # A device that reads back another locale after the write and reboot would run the scenario
     # against an alert language nothing predicts — fail rather than proceed (determinism first).
     def run(argv: list[str], env: Mapping[str, str] | None = None) -> str:
-        return _globals_plist("en_US") if "export" in argv else ""
+        return globals_plist("en_US") if "export" in argv else ""
 
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="ja_JP")
+    eff = _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="ja_JP")
     with pytest.raises(simctl.DeviceError, match="BE-0320"):
         env.start(eff, ResolvedPreconditions())
 
@@ -1050,9 +893,9 @@ def test_an_erasing_cold_spawn_re_pins_the_wiped_domain(
     # `erase` wipes the device's preferences, so the pin has to run *after* it — moving the pin above
     # the erase would leave the second scenario on whatever language the wiped device boots with.
     domain: dict[str, str | None] = {"v": "ja_JP"}
-    _, simctl_calls, run = _fake_toolchain(monkeypatch, system_locale=domain)
+    _, simctl_calls, run = fake_toolchain(monkeypatch, system_locale=domain)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="ja_JP")
+    eff = _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="ja_JP")
 
     env.start(eff, ResolvedPreconditions(reinstall="erase"))
     # A device-group member may ask for the wipe only when the lease's own start did (BE-0473).
@@ -1069,9 +912,9 @@ def test_an_unconfirmable_pin_runs_on_but_is_not_remembered(
     # A device whose global domain cannot be read back after the reboot is not an observed mismatch,
     # so the run proceeds — but the pin is unconfirmed, so it must not be recorded: warm reuse is
     # gated on it, and remembering it would carry the doubt across every later lease.
-    popen_argvs, _, run = _fake_toolchain(monkeypatch, export_fails=True)
+    popen_argvs, _, run = fake_toolchain(monkeypatch, export_fails=True)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="ja_JP")
+    eff = _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="ja_JP")
 
     env.start(eff, ResolvedPreconditions())  # no raise: nothing was observed to be wrong
     assert env._pinned_locale is None
@@ -1095,10 +938,10 @@ def test_the_cold_prep_waits_for_the_boot_before_it_uses_the_device(
     # what produces the `Timed out attempting to launch app` signature the recovery ladder repairs
     # after the fact — so the wait lands immediately after the boot, ahead of everything that uses
     # the device (the device-type listing, the locale pin, the install).
-    _, simctl_calls, run = _fake_toolchain(monkeypatch, system_locale={"v": "en_US"})
+    _, simctl_calls, run = fake_toolchain(monkeypatch, system_locale={"v": "en_US"})
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     env.start(
-        _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="en_US"),
+        _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="en_US"),
         ResolvedPreconditions(),
     )
 
@@ -1111,10 +954,10 @@ def test_an_erasing_cold_prep_waits_for_the_boot_that_follows_the_erase(
 ) -> None:
     # The widest window: an erased device boots from a genuine first-boot state, and BE-0353 puts
     # exactly that path on every crash-triggered retry.
-    _, simctl_calls, run = _fake_toolchain(monkeypatch, system_locale={"v": "en_US"})
+    _, simctl_calls, run = fake_toolchain(monkeypatch, system_locale={"v": "en_US"})
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     env.start(
-        _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="en_US"),
+        _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="en_US"),
         ResolvedPreconditions(reinstall="erase"),
     )
 
@@ -1128,10 +971,10 @@ def test_cold_erase_prep_seeds_the_photo_library_one_call_per_path_in_order(
     # `seedPhotos` requires `reinstall: erase` (`check_preconditions`), and `_prepare_simulator`
     # reuses that same wipe — one `simctl addmedia` per path, in the order given, never batched
     # (roadmap item: nothing documents the relative order a batched call would assign several paths).
-    _, simctl_calls, run = _fake_toolchain(monkeypatch, system_locale={"v": "en_US"})
+    _, simctl_calls, run = fake_toolchain(monkeypatch, system_locale={"v": "en_US"})
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     env.start(
-        _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="en_US"),
+        _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="en_US"),
         ResolvedPreconditions(
             reinstall="erase", seed_photos=["/fixtures/red.png", "/fixtures/green.png"]
         ),
@@ -1148,10 +991,10 @@ def test_a_cold_prep_with_no_seed_photos_never_calls_addmedia(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     # Opt-in: an ordinary erase (or no erase at all) never touches the photo library.
-    _, simctl_calls, run = _fake_toolchain(monkeypatch, system_locale={"v": "en_US"})
+    _, simctl_calls, run = fake_toolchain(monkeypatch, system_locale={"v": "en_US"})
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     env.start(
-        _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="en_US"),
+        _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="en_US"),
         ResolvedPreconditions(reinstall="erase"),
     )
     assert "addmedia" not in _verbs(simctl_calls)
@@ -1169,7 +1012,7 @@ def test_a_boot_that_never_completes_fails_the_run_loudly(
 
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     with pytest.raises(simctl.DeviceError, match="Unable to boot device"):
-        env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+        env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
 
 
 def test_the_locale_pin_waits_for_its_reboot_before_reading_the_value_back(
@@ -1178,11 +1021,11 @@ def test_the_locale_pin_waits_for_its_reboot_before_reading_the_value_back(
     # The pin's own reboot is the second unwaited boot: without the wait the read-back — and the
     # caller's install after it — run against a device that is still starting.
     domain: dict[str, str | None] = {"v": "en_US"}
-    _, simctl_calls, run = _fake_toolchain(monkeypatch, system_locale=domain)
+    _, simctl_calls, run = fake_toolchain(monkeypatch, system_locale=domain)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     with caplog.at_level("INFO"):
         env.start(
-            _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="ja_JP"),
+            _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="ja_JP"),
             ResolvedPreconditions(),
         )
 
@@ -1203,11 +1046,11 @@ def test_a_pin_whose_shutdown_was_refused_is_not_remembered(
     # that never left `Booted`, so a wedged CoreSimulator would otherwise hand back a "ready" device
     # and a confirmed pin while SpringBoard still renders the old language. The plist cannot tell:
     # it reads the value the write changed, not the one SpringBoard loaded. Only the booted state can.
-    popen_argvs, _, run = _fake_toolchain(
+    popen_argvs, _, run = fake_toolchain(
         monkeypatch, system_locale={"v": "en_US"}, stays_booted_after_shutdown=True
     )
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff_locale(test_runner=str(_write_runner(tmp_path)), locale="ja_JP")
+    eff = _sim_eff_locale(test_runner=str(write_runner(tmp_path)), locale="ja_JP")
 
     env.start(eff, ResolvedPreconditions())  # no raise: nothing was observed to be wrong
     assert env._pinned_locale is None
@@ -1222,9 +1065,9 @@ def test_start_respawns_the_runner_when_the_scenario_erases(
 ) -> None:
     # `erase` shuts the Simulator down (killing the runner), so it cannot reuse a warm one — the
     # scenario respawns cold. The reset still runs before the app launches, keeping isolation (Unit 2).
-    popen_argvs, simctl_calls, run = _fake_toolchain(monkeypatch)
+    popen_argvs, simctl_calls, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())
     env.start(eff, ResolvedPreconditions(reinstall="erase"))
     assert len(popen_argvs) == 2  # the erase forced a fresh runner
@@ -1236,9 +1079,9 @@ def test_start_respawns_a_wedged_runner(monkeypatch: pytest.MonkeyPatch, tmp_pat
     # repeated app.launch() cycles) is a cache miss — the next lease respawns cold rather than losing
     # the run. One scenario's fault costs one extra cold start.
     wedged = {"v": False}
-    popen_argvs, _, run = _fake_toolchain(monkeypatch, wedged=wedged)
+    popen_argvs, _, run = fake_toolchain(monkeypatch, wedged=wedged)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())
     wedged["v"] = True  # the runner wedges after the first lease
     env.start(eff, ResolvedPreconditions())
@@ -1250,15 +1093,15 @@ def test_end_lease_keeps_the_runner_but_teardown_terminates_it(
 ) -> None:
     # `end_lease` releases a lease while keeping the warm runner (only the app is terminated); the
     # pool's later `teardown` is what actually kills it (BE-0291 ownership on the pool).
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     driver = env.start(eff, ResolvedPreconditions())
     proc = env._runner_proc
 
     simctl_calls.clear()
     env.end_lease(driver, eff)
-    assert env._runner_proc is proc and isinstance(proc, _FakeProc) and proc.alive  # untouched
+    assert env._runner_proc is proc and isinstance(proc, FakeRunnerProc) and proc.alive  # untouched
     assert env.has_reusable_resident()
     assert any(
         c[:3] == ["xcrun", "simctl", "terminate"] for c in simctl_calls
@@ -1277,9 +1120,9 @@ def test_start_respawns_cold_before_the_app_launch_cycle_crash(
     # crash still lands mid-scenario. Bounding the reuse count respawns the runner cold *before* the
     # crash threshold: after `_MAX_WARM_REUSES` warm reuses (the runner stays healthy throughout), the
     # next lease spawns a fresh runner rather than tipping the live one over.
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     for _ in range(_MAX_WARM_REUSES + 1):  # cold spawn, then `_MAX_WARM_REUSES` warm reuses
         env.start(eff, ResolvedPreconditions())
     assert len(popen_argvs) == 1  # one runner across the whole reuse budget (all warm, all healthy)
@@ -1311,9 +1154,9 @@ def test_max_warm_reuses_env_override(monkeypatch: pytest.MonkeyPatch, tmp_path:
     # A lane can retune the reuse budget without a code change; 0 disables warm reuse entirely (every
     # lease is cold), the safe fallback if a runner proves to crash sooner than the default tolerates.
     monkeypatch.setenv(_MAX_WARM_REUSES_ENV, "0")
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())
     env.start(eff, ResolvedPreconditions())
     assert len(popen_argvs) == 2  # no warm reuse: each lease spawns cold
@@ -1352,8 +1195,8 @@ def test_respawn_uses_the_tighter_readiness_ceiling(
     # differs, which is what a mid-run respawn's readiness wait is bounded by.
     monkeypatch.setenv(_RUNNER_STARTUP_TIMEOUT_ENV, "300")
     monkeypatch.setenv(_RESPAWN_TIMEOUT_ENV, "90")
-    _, _, run = _fake_toolchain(monkeypatch)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    _, _, run = fake_toolchain(monkeypatch)
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
 
     seen: list[float] = []
     original = _spawn_cold_with_retry
@@ -1388,8 +1231,8 @@ def test_in_place_respawn_uses_the_tighter_readiness_ceiling(
     # review: without this, the most common recovery path silently paid the full 300s cold ceiling).
     monkeypatch.setenv(_RUNNER_STARTUP_TIMEOUT_ENV, "300")
     monkeypatch.setenv(_RESPAWN_TIMEOUT_ENV, "90")
-    _, _, run = _fake_toolchain(monkeypatch)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    _, _, run = fake_toolchain(monkeypatch)
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
 
     seen: list[float] = []
     original = _spawn_cold_with_retry
@@ -1422,8 +1265,8 @@ def test_erase_forced_cold_spawn_keeps_the_full_ceiling(
     # wrongly tightening a real cold boot, which needs the whole budget.
     monkeypatch.setenv(_RUNNER_STARTUP_TIMEOUT_ENV, "300")
     monkeypatch.setenv(_RESPAWN_TIMEOUT_ENV, "90")
-    _, _, run = _fake_toolchain(monkeypatch)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    _, _, run = fake_toolchain(monkeypatch)
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
 
     seen: list[float] = []
     original = _spawn_cold_with_retry
@@ -1448,9 +1291,9 @@ def test_erase_forced_cold_spawn_keeps_the_full_ceiling(
 def test_start_respawns_a_dead_runner(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # BE-0291 Unit 4: a runner whose process has exited (crashed) between leases is discarded before
     # any /health probe (the `poll()` fast path) — the next lease respawns cold.
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())
     assert env._runner_proc is not None
     env._runner_proc.alive = False  # type: ignore[attr-defined]  # the runner process exited
@@ -1466,9 +1309,9 @@ def test_discarding_a_crashed_runner_warns_and_sweeps_its_group(
     # warning so a run that died on a `Connection refused` shows *why* the channel went away. It is
     # still signalled at the group level, though: an XCTest-host child can outlive the leader and keep
     # holding the device's automation session, so the crashed branch sweeps the group by pid-as-pgid.
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     proc = env._runner_proc
     assert proc is not None
     proc.alive = False  # type: ignore[attr-defined]  # the runner crashed mid-run
@@ -1496,9 +1339,9 @@ def test_a_discarded_cold_attempt_terminates_the_app_under_test(
     # attempt is exactly what the next attempt would call `launch()` on again, so a discard on the
     # retry path — no teardown in the picture — must terminate the app under test itself, not merely
     # the runner process.
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     simctl_calls.clear()
     env._discard_runner(warn_on_crash=False, keep_log=True)
     assert ["xcrun", "simctl", "terminate", "UDID", "com.x"] in simctl_calls
@@ -1511,8 +1354,8 @@ def test_a_discard_terminates_the_xctrunner_app_too(
     # and the discard's `killpg` sweep cannot touch it — it outlives `xcodebuild` still holding the
     # automation session, and the ~5 cold spawns an ios-e2e job makes can stack up that many of them.
     # Its id comes off the .xctestrun, so an explicit testRunner is terminated like the bundled one.
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
-    runner = _write_runner(tmp_path, host_bundle_id="com.bajutsu.common.runner.uitests.xctrunner")
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
+    runner = write_runner(tmp_path, host_bundle_id="com.bajutsu.common.runner.uitests.xctrunner")
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     env.start(_sim_eff(test_runner=str(runner)), ResolvedPreconditions())
     simctl_calls.clear()
@@ -1539,8 +1382,8 @@ def test_a_hung_terminate_is_not_absorbed_by_a_discard(
     # The discard absorbs a failing `terminate` because the common case is an app that is not
     # running. A `terminate` that never returns is the opposite case — a wedged CoreSimulator — and
     # absorbing it here would leave the discard path exactly as silent as it was before BE-0363.
-    _, _, run = _fake_toolchain(monkeypatch)
-    runner = _write_runner(tmp_path, host_bundle_id="com.bajutsu.common.runner.uitests.xctrunner")
+    _, _, run = fake_toolchain(monkeypatch)
+    runner = write_runner(tmp_path, host_bundle_id="com.bajutsu.common.runner.uitests.xctrunner")
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     env.start(_sim_eff(test_runner=str(runner)), ResolvedPreconditions())
 
@@ -1576,9 +1419,9 @@ def test_a_failing_terminate_is_still_absorbed_by_a_discard(
     # `CalledProcessError` never reaches that handler — `simctl.Env.terminate` suppresses it a layer
     # below — so what it actually catches is a host-level `OSError` (a fork that fails, an `xcrun`
     # that has gone) and a plain `simctl.DeviceError`.
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
 
     def _failing(exc: Exception) -> simctl.RunFn:
         def fake(argv: list[str], extra_env: Mapping[str, str] | None = None) -> str:
@@ -1601,8 +1444,8 @@ def test_end_lease_leaves_the_xctrunner_app_running(
     # The warm resident *is* that runner app (BE-0291): terminating it per lease would kill the
     # reuse this environment exists to provide, turning every lease back into a cold spawn. Only a
     # discard — which has already given the runner up — reaches it.
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
-    runner = _write_runner(tmp_path, host_bundle_id="com.bajutsu.common.runner.uitests.xctrunner")
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
+    runner = write_runner(tmp_path, host_bundle_id="com.bajutsu.common.runner.uitests.xctrunner")
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     eff = _sim_eff(test_runner=str(runner))
     driver = env.start(eff, ResolvedPreconditions())
@@ -1617,9 +1460,9 @@ def test_a_discard_survives_an_xctestrun_without_a_host_bundle_id(
 ) -> None:
     # A .xctestrun that names no runner app (a stripped or hand-written one) must not cost the
     # discard its other work: nothing is terminated for the runner, and the app under test still is.
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     simctl_calls.clear()
     env._discard_runner(warn_on_crash=False, keep_log=True)
     terminated = [c[4] for c in simctl_calls if c[:3] == ["xcrun", "simctl", "terminate"]]
@@ -1642,10 +1485,10 @@ def test_a_real_device_discard_never_terminates_through_simctl(
         def health_ready(self) -> bool:
             return True
 
-    monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: _FakeProc())
+    monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: FakeRunnerProc())
     monkeypatch.setattr(backends, "make_driver", lambda *_a, **_k: _FakeDriver())
-    _patch_group_signals(monkeypatch)
-    runner = _write_runner(tmp_path, host_bundle_id="com.bajutsu.common.runner.uitests.xctrunner")
+    patch_group_signals(monkeypatch)
+    runner = write_runner(tmp_path, host_bundle_id="com.bajutsu.common.runner.uitests.xctrunner")
     env = XcuitestEnvironment("xcuitest", _DEVICE_UDID, env_run=_run)
     env.start(_device_eff(test_runner=str(runner)), ResolvedPreconditions())
     env._discard_runner(warn_on_crash=False, keep_log=True)
@@ -1684,11 +1527,11 @@ def test_runner_output_is_captured_when_the_env_var_is_set(
     # BAJUTSU_XCUITEST_RUNNER_LOG overrides the capture directory (capture is on by default since
     # BE-0319); the crash warning then points at the file under that directory, and — unlike a
     # default capture — it is kept, not pruned (see the ephemeral / kept teardown tests below).
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     log_dir = tmp_path / "runner-logs"
     monkeypatch.setenv("BAJUTSU_XCUITEST_RUNNER_LOG", str(log_dir))
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert env._runner_log is not None and env._runner_log.parent == log_dir
     assert env._runner_log.exists()  # the sink file was opened for the spawn
     assert (
@@ -1702,7 +1545,7 @@ def test_the_spawn_hands_the_channel_a_stall_capture_bound_to_this_device(
     # BE-0361 unit 2: the udid the capture screenshots deliberately never reaches the channel, so the
     # environment injects a callback closed over it — the same shape `runner_alive` uses. Without this
     # wiring the runner-crash trigger captures nothing, and every other test would still pass.
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     captured: list[tuple[str, str | None]] = []
     # `simulator_probes` hands back its udid, so the recorded pair names the device the probes would
     # have screenshotted as well as the trigger that fired.
@@ -1711,7 +1554,7 @@ def test_the_spawn_hands_the_channel_a_stall_capture_bound_to_this_device(
         stall_diagnostics, "capture", lambda reason, probes: captured.append((reason, probes))
     )
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
 
     hook = DRIVER_KWARGS[-1]["on_stall"]
     assert callable(hook)
@@ -1728,16 +1571,16 @@ def test_result_bundle_is_requested_only_when_the_env_var_is_set(
     # BAJUTSU_XCUITEST_RESULT_BUNDLES names a directory. Unset is the shipped default for every lane
     # but the iOS one, so the argv must be byte-for-byte what it was before this feature existed.
     monkeypatch.delenv(_RESULT_BUNDLE_ENV, raising=False)
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert "-resultBundlePath" not in popen_argvs[0]
 
     bundles = tmp_path / "bundles"
     monkeypatch.setenv(_RESULT_BUNDLE_ENV, str(bundles))
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     argv = popen_argvs[0]
     assert "-resultBundlePath" in argv
     bundle = Path(argv[argv.index("-resultBundlePath") + 1])
@@ -1756,17 +1599,17 @@ def test_a_requested_bundle_declines_xcodebuilds_own_sysdiagnose(
     # targeted extracts, so the two flags travel together or the rejected alternative comes back in
     # through the feature that was supposed to be cheap.
     monkeypatch.setenv(_RESULT_BUNDLE_ENV, str(tmp_path / "bundles"))
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     argv = popen_argvs[0]
     assert argv[argv.index("-collect-test-diagnostics") + 1] == "never"
 
     # And it is scoped to the bundle: with no bundle requested there is no argv change at all.
     monkeypatch.delenv(_RESULT_BUNDLE_ENV, raising=False)
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert "-collect-test-diagnostics" not in popen_argvs[0]
 
 
@@ -1778,7 +1621,7 @@ def test_result_bundle_path_is_cleared_before_the_spawn(
     # exact key is cleared first; nothing else in the directory is touched.
     bundles = tmp_path / "bundles"
     monkeypatch.setenv(_RESULT_BUNDLE_ENV, str(bundles))
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     monkeypatch.setattr(xcuitest_env_impl, "_allocate_port", lambda: 4242)
     stale = bundles / "result-UDID-4242.xcresult"
@@ -1787,7 +1630,7 @@ def test_result_bundle_path_is_cleared_before_the_spawn(
     keep = bundles / "result-UDID-9999.xcresult"
     keep.mkdir(parents=True)
 
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert not stale.exists()
     assert keep.exists()  # another spawn's bundle is never collateral
 
@@ -1800,13 +1643,13 @@ def test_a_leftover_that_survives_the_clearing_degrades_to_no_bundles(
     # start, which is the very spawn failure the clearing exists to prevent.
     bundles = tmp_path / "bundles"
     monkeypatch.setenv(_RESULT_BUNDLE_ENV, str(bundles))
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     monkeypatch.setattr(xcuitest_env_impl, "_allocate_port", lambda: 4242)
     bundles.mkdir(parents=True)
     (bundles / "result-UDID-4242.xcresult").write_text("not a directory")
 
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert "-resultBundlePath" not in popen_argvs[0]
 
 
@@ -1817,7 +1660,7 @@ def test_the_result_bundle_path_refuses_an_unsafe_device_id(
     # gets the same shared device-id policy the `-destination` argv applies. The real-device path never
     # runs the simctl prep that would otherwise have vetted the id.
     monkeypatch.setenv(_RESULT_BUNDLE_ENV, str(tmp_path / "bundles"))
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "../../escape", env_run=run)
     with pytest.raises(simctl.DeviceError):
         env._result_bundle_path()
@@ -1832,9 +1675,9 @@ def test_an_unusable_result_bundle_directory_never_fails_the_spawn(
     blocker = tmp_path / "not-a-directory"
     blocker.write_text("")
     monkeypatch.setenv(_RESULT_BUNDLE_ENV, str(blocker))
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert "-resultBundlePath" not in popen_argvs[0]
 
 
@@ -1844,7 +1687,7 @@ def test_warm_resume_reapplies_the_per_scenario_reset(
     # BE-0291 Unit 2: a reused runner still gets the full per-scenario reset before the app relaunch —
     # reinstall, permission grants, terminate + relaunch, and the deeplink — so reuse never weakens
     # the isolation a cold lease gives. Asserting spawn count alone would miss a skipped reset.
-    popen_argvs, simctl_calls, run = _fake_toolchain(monkeypatch)
+    popen_argvs, simctl_calls, run = fake_toolchain(monkeypatch)
     app = tmp_path / "App.app"
     app.mkdir()
     cfg = (
@@ -1853,7 +1696,7 @@ def test_warm_resume_reapplies_the_per_scenario_reset(
         "    platform: ios\n"
         f"    subject: {{id: com.x, path: {app}}}\n"
         "    driver:\n"
-        f"      runner: {{testRunner: {_write_runner(tmp_path)}}}\n"
+        f"      runner: {{testRunner: {write_runner(tmp_path)}}}\n"
     )
     eff = resolve(load_config(cfg), "s")
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
@@ -1885,7 +1728,7 @@ def test_prepare_simulator_reports_whether_it_uninstalled_the_app(
 ) -> None:
     # The warm resume skips its terminate only on this answer (#3092): `clean` with no
     # `subject.path` never uninstalls, so reading the policy alone would skip a needed terminate.
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
     app = tmp_path / "App.app"
     app.mkdir()
     path = f", path: {app}" if with_path else ""
@@ -1895,7 +1738,7 @@ def test_prepare_simulator_reports_whether_it_uninstalled_the_app(
         "    platform: ios\n"
         f"    subject: {{id: com.x{path}}}\n"
         "    driver:\n"
-        f"      runner: {{testRunner: {_write_runner(tmp_path)}}}\n"
+        f"      runner: {{testRunner: {write_runner(tmp_path)}}}\n"
     )
     eff = resolve(load_config(cfg), "s")
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
@@ -1914,7 +1757,7 @@ def test_clean_reinstall_resets_permissions_even_when_the_scenario_names_none(
     # its own, contradicting this method's "same known state a cold lease does" promise (BE-0291
     # Unit 2). `permissions=None` here is the point: no `grant`/`revoke` call should be the reason a
     # `privacy` call appears.
-    popen_argvs, simctl_calls, run = _fake_toolchain(monkeypatch)
+    popen_argvs, simctl_calls, run = fake_toolchain(monkeypatch)
     app = tmp_path / "App.app"
     app.mkdir()
     cfg = (
@@ -1923,7 +1766,7 @@ def test_clean_reinstall_resets_permissions_even_when_the_scenario_names_none(
         "    platform: ios\n"
         f"    subject: {{id: com.x, path: {app}}}\n"
         "    driver:\n"
-        f"      runner: {{testRunner: {_write_runner(tmp_path)}}}\n"
+        f"      runner: {{testRunner: {write_runner(tmp_path)}}}\n"
     )
     eff = resolve(load_config(cfg), "s")
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
@@ -1953,9 +1796,9 @@ def test_clean_reinstall_resets_permissions_with_no_app_path(
     # install/uninstall entirely — but the bundle it names was installed by some earlier lease, and
     # `clean` still promises that lease a known permission state, so the reset must not be nested
     # inside the `appPath` branch the way the install/uninstall calls are.
-    popen_argvs, simctl_calls, run = _fake_toolchain(monkeypatch)
+    popen_argvs, simctl_calls, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))  # app_path=None
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))  # app_path=None
     env.start(eff, ResolvedPreconditions())  # cold spawn
     simctl_calls.clear()
     env.start(
@@ -1976,7 +1819,7 @@ def test_overwrite_reinstall_does_not_reset_permissions(
     # there" contract, so unlike `clean`, this mode must not reset TCC (a scenario relying on a
     # permission an earlier one granted, e.g. to test the already-granted path, would otherwise
     # regress).
-    popen_argvs, simctl_calls, run = _fake_toolchain(monkeypatch)
+    popen_argvs, simctl_calls, run = fake_toolchain(monkeypatch)
     app = tmp_path / "App.app"
     app.mkdir()
     cfg = (
@@ -1985,7 +1828,7 @@ def test_overwrite_reinstall_does_not_reset_permissions(
         "    platform: ios\n"
         f"    subject: {{id: com.x, path: {app}}}\n"
         "    driver:\n"
-        f"      runner: {{testRunner: {_write_runner(tmp_path)}}}\n"
+        f"      runner: {{testRunner: {write_runner(tmp_path)}}}\n"
     )
     eff = resolve(load_config(cfg), "s")
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
@@ -2004,7 +1847,7 @@ def test_warm_resume_skips_reinstall_under_overwrite_when_the_bundle_is_unchange
     # byte-identical bundle buys nothing but the install's own cost. `reinstall: clean` (the
     # default, covered above) is unaffected — it always uninstalls first, which always requires a
     # fresh install after it regardless of the bundle's digest.
-    popen_argvs, simctl_calls, run = _fake_toolchain(monkeypatch)
+    popen_argvs, simctl_calls, run = fake_toolchain(monkeypatch)
     app = tmp_path / "App.app"
     app.mkdir()
     (app / "App").write_bytes(b"binary")
@@ -2014,7 +1857,7 @@ def test_warm_resume_skips_reinstall_under_overwrite_when_the_bundle_is_unchange
         "    platform: ios\n"
         f"    subject: {{id: com.x, path: {app}}}\n"
         "    driver:\n"
-        f"      runner: {{testRunner: {_write_runner(tmp_path)}}}\n"
+        f"      runner: {{testRunner: {write_runner(tmp_path)}}}\n"
     )
     eff = resolve(load_config(cfg), "s")
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
@@ -2030,7 +1873,7 @@ def test_warm_resume_skips_reinstall_under_overwrite_when_the_bundle_is_unchange
 def test_warm_resume_reinstalls_under_overwrite_when_the_bundle_changed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    popen_argvs, simctl_calls, run = _fake_toolchain(monkeypatch)
+    popen_argvs, simctl_calls, run = fake_toolchain(monkeypatch)
     app = tmp_path / "App.app"
     app.mkdir()
     (app / "App").write_bytes(b"binary")
@@ -2040,7 +1883,7 @@ def test_warm_resume_reinstalls_under_overwrite_when_the_bundle_changed(
         "    platform: ios\n"
         f"    subject: {{id: com.x, path: {app}}}\n"
         "    driver:\n"
-        f"      runner: {{testRunner: {_write_runner(tmp_path)}}}\n"
+        f"      runner: {{testRunner: {write_runner(tmp_path)}}}\n"
     )
     eff = resolve(load_config(cfg), "s")
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
@@ -2060,14 +1903,14 @@ def test_runner_output_is_captured_by_default_and_is_ephemeral(
     # BE-0319 unit 1: capture is on by default (env unset), so the first CI flake is diagnosable
     # without a human pre-arming BAJUTSU_XCUITEST_RUNNER_LOG. The default capture is ephemeral — a
     # healthy discard prunes it — while a run leaves nothing behind, matching "teardown prunes".
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     monkeypatch.delenv("BAJUTSU_XCUITEST_RUNNER_LOG", raising=False)
     monkeypatch.setattr(
         "bajutsu.common.platform_lifecycle.environments.xcuitest.xcuitest_environment._DEFAULT_RUNNER_LOG_DIR",
         tmp_path / "default-logs",
     )
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    driver = env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    driver = env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     log = env._runner_log
     assert log is not None and log.exists()  # captured even with the env var unset
     assert env._runner_log_ephemeral  # a default capture is marked for pruning
@@ -2076,7 +1919,7 @@ def test_runner_output_is_captured_by_default_and_is_ephemeral(
     journal = log.with_suffix(".touch.log")
     assert env._touch_monitor is not None and env._touch_monitor.journal == journal  # type: ignore[attr-defined]
     journal.write_text("verdict\n")
-    env.teardown(driver, _sim_eff(test_runner=str(_write_runner(tmp_path))))
+    env.teardown(driver, _sim_eff(test_runner=str(write_runner(tmp_path))))
     assert not log.exists()  # teardown pruned the ephemeral default capture
     assert not journal.exists()
 
@@ -2086,11 +1929,11 @@ def test_an_explicit_capture_directory_is_kept_on_teardown(
 ) -> None:
     # The env-var override is the operator asking to keep the capture: it is not ephemeral, so
     # teardown leaves it in place (unlike the default capture above).
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     log_dir = tmp_path / "kept-logs"
     monkeypatch.setenv("BAJUTSU_XCUITEST_RUNNER_LOG", str(log_dir))
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     driver = env.start(eff, ResolvedPreconditions())
     log = env._runner_log
     assert log is not None and log.parent == log_dir and not env._runner_log_ephemeral
@@ -2105,14 +1948,14 @@ def test_a_kept_default_capture_is_logged_at_the_moment_it_is_kept(
     # built when *every* attempt fails) never mention the failed attempt's own capture. Without this
     # info line, that file becomes untracked the instant `_runner_log` moves on to the next attempt —
     # orphaned in `_DEFAULT_RUNNER_LOG_DIR` with nothing pointing at it.
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     monkeypatch.delenv("BAJUTSU_XCUITEST_RUNNER_LOG", raising=False)
     monkeypatch.setattr(
         "bajutsu.common.platform_lifecycle.environments.xcuitest.xcuitest_environment._DEFAULT_RUNNER_LOG_DIR",
         tmp_path / "default-logs",
     )
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     log = env._runner_log
     assert log is not None and log.exists()
     with caplog.at_level("INFO"):
@@ -2128,10 +1971,10 @@ def test_runner_log_hint_shows_the_bounded_tail_of_the_capture(
     # BE-0319 unit 2's actual tail extraction: the hint shows the last _RUNNER_LOG_TAIL_LINES of the
     # (high-volume) capture plus the file path — enough to show *why* the runner never answered
     # without dumping the whole log. The loud startup error folds this same hint in.
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     monkeypatch.setenv("BAJUTSU_XCUITEST_RUNNER_LOG", str(tmp_path / "logs"))
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert env._runner_log is not None
     env._runner_log.write_text("".join(f"line-{i}\n" for i in range(50)))
     hint = env._runner_log_hint()
@@ -2175,15 +2018,13 @@ def test_a_repeatable_cold_spawn_failure_fails_loudly_and_keeps_the_logs(
     def _run(argv: list[str], env: Mapping[str, str] | None = None) -> str:
         # A device already on the configured locale, so the BE-0320 pin is a no-op here and this
         # test still exercises only the cold-spawn retry it is about.
-        return _globals_plist("en_US") if "export" in argv else ""
+        return globals_plist("en_US") if "export" in argv else ""
 
     monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: _DeadProc())
     monkeypatch.setattr(backends, "make_driver", lambda *_a, **_k: _Driver())
-    _patch_group_signals(
-        monkeypatch
-    )  # the crashed branch sweeps by pgid; never signal a real group
+    patch_group_signals(monkeypatch)  # the crashed branch sweeps by pgid; never signal a real group
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=_run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     with (
         caplog.at_level("WARNING"),
         pytest.raises(XcuitestChannelError, match="did not come up") as excinfo,
@@ -2397,9 +2238,9 @@ def test_runner_alive_reports_gone_once_the_test_run_ended(
     # zero tests, so the suite reports its result while `xcodebuild` lives on. Reading the process
     # handle alone keeps answering "alive", and every recovery episode then waits out its full window
     # on a port that will never bind again.
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert env._runner_alive()  # the process runs and the capture shows a live run
     assert env._runner_log is not None
     with env._runner_log.open("ab") as fh:
@@ -2415,9 +2256,9 @@ def test_a_fresh_spawn_starts_the_run_ended_probe_over(
     # One probe per spawn, keyed to that spawn's own capture: a respawn after a run that ended must
     # not inherit the previous runner's marker and declare the new one dead before it has served a call.
     wedged = {"v": True}  # the warm resident fails its health probe, so the next lease spawns cold
-    _, _, run = _fake_toolchain(monkeypatch, wedged=wedged)
+    _, _, run = fake_toolchain(monkeypatch, wedged=wedged)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())
     first_log = env._runner_log
     assert first_log is not None
@@ -2913,21 +2754,6 @@ def _eff_for_ladder(*, app_path: str | None = None) -> Effective:
     return _sim_eff(test_runner="/nonexistent.xctestrun", app_path=app_path)
 
 
-def _device_json(udids: list[str], *, device_type: str = "com.apple.x.iPhone-17-Pro") -> str:
-    import json
-
-    return json.dumps(
-        {
-            "devices": {
-                "com.apple.CoreSimulator.SimRuntime.iOS-26-0": [
-                    {"udid": u, "deviceTypeIdentifier": device_type, "state": "Booted"}
-                    for u in udids
-                ]
-            }
-        }
-    )
-
-
 def _ladder_run(
     present: list[str],
     *,
@@ -2971,9 +2797,9 @@ def _ladder_run(
         if verb == ["list"] and argv[3:5] == ["devices", "booted"]:
             if booted_listing_fails:
                 raise OSError("simctl not found")
-            return _device_json([u for u in present if u in booted])
+            return device_json([u for u in present if u in booted])
         if verb == ["list"]:
-            return _device_json(present)
+            return device_json(present)
         if verb == ["create"]:
             present.append(created)
             return f"{created}\n"
@@ -2985,7 +2811,7 @@ def _ladder_run(
             booted.add(argv[3])
             return ""
         if argv[4:7] == ["defaults", "export", "-globalDomain"]:
-            return _globals_plist("en_US")
+            return globals_plist("en_US")
         return ""
 
     return calls, run
@@ -3112,7 +2938,7 @@ def test_both_driver_construction_sites_hand_over_the_parsed_device_os(
     # device cloning, so it costs no extra simctl call — and it is passed at the warm resume too,
     # because a device replacement can move a lease onto a different Simulator mid-run and both
     # sites build a fresh driver afterwards.
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     handed: list[object] = []
 
     class _Driver:
@@ -3127,7 +2953,7 @@ def test_both_driver_construction_sites_hand_over_the_parsed_device_os(
 
     monkeypatch.setattr(backends, "make_driver", _make_driver)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())  # cold spawn
     env.start(eff, ResolvedPreconditions())  # warm resume — the second construction site
 
@@ -3142,9 +2968,9 @@ def test_a_replacement_clones_the_type_captured_while_the_device_was_healthy(
     # The device type is recorded at the first cold prep, because by the time a replacement is needed
     # the device is no longer there to ask — so the replacement is the model the run was written
     # against rather than whatever the host happens to offer.
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert simctl.list_all_devices_cmd() in simctl_calls
     assert env._device_type_id == "com.apple.x.iPhone-17-Pro"
     # The runtime comes from the same listing, for free, so the replacement can clone the OS version
@@ -3192,7 +3018,7 @@ def test_a_replacement_re_reads_its_actual_type_and_runtime(tmp_path: Path) -> N
         ResolvedPreconditions(),
         None,
     )
-    # Re-read from the replacement (iOS 26.0, per _device_json), not left at the stale iOS 19.0.
+    # Re-read from the replacement (iOS 26.0, per device_json), not left at the stale iOS 19.0.
     assert env._device_runtime_id == "com.apple.CoreSimulator.SimRuntime.iOS-26-0"
     assert env._device_type_id == "com.apple.x.iPhone-17-Pro"
 
@@ -3284,10 +3110,10 @@ def _replacement_env(
     """A Simulator environment whose simctl can mint a replacement, plus the config to `start` it."""
     app = tmp_path / "App.app"
     app.mkdir()
-    _fake_toolchain(monkeypatch)  # Popen, the driver factory, and the discard's group signals
+    fake_toolchain(monkeypatch)  # Popen, the driver factory, and the discard's group signals
     calls, run = _ladder_run(["UDID"])
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)), app_path=str(app))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)), app_path=str(app))
     return calls, env, eff
 
 
@@ -3315,12 +3141,12 @@ def test_a_replacement_bring_up_never_resumes_the_warm_runner(
     # A resident on the degraded device cannot serve a scenario on the replacement, and the swap is a
     # cold start by construction — so the escalation must bypass the warm-reuse probe entirely, even
     # though the runner it holds would still answer /health.
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     app = tmp_path / "App.app"
     app.mkdir()
     _, ladder_run = _ladder_run(["UDID"])
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)), app_path=str(app))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)), app_path=str(app))
     env.start(eff, ResolvedPreconditions())
     env.request_device_replacement()
     env._run = ladder_run  # the ladder's simctl can mint a device
@@ -3351,10 +3177,10 @@ def test_a_degraded_device_that_refuses_to_shut_down_is_still_replaced(
     # device, so failing the escalation on that would replace one loud failure with a less useful one.
     app = tmp_path / "App.app"
     app.mkdir()
-    _fake_toolchain(monkeypatch)
+    fake_toolchain(monkeypatch)
     calls, run = _ladder_run(["UDID"], stays_booted_after_shutdown=True)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)), app_path=str(app))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)), app_path=str(app))
     env.start(eff, ResolvedPreconditions())
     env.request_device_replacement()
     del calls[:]
@@ -3372,7 +3198,7 @@ def test_a_degraded_device_whose_shutdown_hangs_is_still_replaced(
     # would abandon it and fail the run on the very device the escalation exists to leave behind.
     app = tmp_path / "App.app"
     app.mkdir()
-    _fake_toolchain(monkeypatch)
+    fake_toolchain(monkeypatch)
     calls, run = _ladder_run(["UDID"])
 
     def hanging_shutdown(argv: list[str], env: Mapping[str, str] | None = None) -> str:
@@ -3382,7 +3208,7 @@ def test_a_degraded_device_whose_shutdown_hangs_is_still_replaced(
         return str(run(argv, env))
 
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=hanging_shutdown)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)), app_path=str(app))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)), app_path=str(app))
     env.start(eff, ResolvedPreconditions())
     env.request_device_replacement()
     del calls[:]
@@ -3400,7 +3226,7 @@ def test_a_degraded_device_whose_discard_hangs_is_still_replaced(
     # ordinary path and hang on the same call.
     app = tmp_path / "App.app"
     app.mkdir()
-    _fake_toolchain(monkeypatch)
+    fake_toolchain(monkeypatch)
     calls, run = _ladder_run(["UDID"])
 
     def hanging_terminate(argv: list[str], env: Mapping[str, str] | None = None) -> str:
@@ -3410,7 +3236,7 @@ def test_a_degraded_device_whose_discard_hangs_is_still_replaced(
         return str(run(argv, env))
 
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=hanging_terminate)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)), app_path=str(app))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)), app_path=str(app))
     env.start(eff, ResolvedPreconditions())
     env.request_device_replacement()
     del calls[:]
@@ -3448,10 +3274,10 @@ def test_a_replacement_that_cannot_be_created_leaves_the_device_running(
     # A blank device with no app to install has nothing to launch, so the rung refuses — and it must
     # refuse *before* shutting the degraded device down, or the caller's fallback would be left
     # retrying onto a device this escalation turned off on its way to failing.
-    _fake_toolchain(monkeypatch)
+    fake_toolchain(monkeypatch)
     calls, run = _ladder_run(["UDID"])
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))  # no appPath
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))  # no appPath
     env.start(eff, ResolvedPreconditions())
     env.request_device_replacement()
     del calls[:]
@@ -3467,7 +3293,7 @@ def test_a_real_device_start_clears_a_replacement_request_without_serving_it(
 ) -> None:
     # A real device is powered on out of band and has no simctl to mint through, so the request must
     # not survive into a later `start` that could act on it.
-    _fake_toolchain(monkeypatch)
+    fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=lambda argv, e: "")
     cfg = (
         "targets:\n"
@@ -3476,7 +3302,7 @@ def test_a_real_device_start_clears_a_replacement_request_without_serving_it(
         f"    subject: {{id: com.x}}\n"
         f"    runsOn: {{ios: {{kind: device}}}}\n"
         "    driver:\n"
-        f"      runner: {{testRunner: {_write_runner(tmp_path)}}}\n"
+        f"      runner: {{testRunner: {write_runner(tmp_path)}}}\n"
     )
     device_eff = resolve(load_config(cfg), "s")
     env.request_device_replacement()
@@ -3675,7 +3501,7 @@ def _crashed_runner(
     Returned before the discard, so each test writes the reports it wants the deferred sweep to find
     and then calls `_discard_runner()` itself — the point where the snapshot is taken.
     """
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     monkeypatch.delenv("BAJUTSU_XCUITEST_RUNNER_LOG", raising=False)
     monkeypatch.setattr(
         f"{_XCUITEST_MODULE}._DEFAULT_RUNNER_LOG_DIR",
@@ -3683,9 +3509,9 @@ def _crashed_runner(
     )
     reports = tmp_path / "DiagnosticReports"
     monkeypatch.setattr(f"{_XCUITEST_MODULE}._diagnostic_reports_dir", lambda: reports)
-    _patch_group_signals(monkeypatch)
+    patch_group_signals(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert env._runner_log is not None
     env._runner_log.write_text("first line\nthe crash reason\n", encoding="utf-8")
     assert env._runner_proc is not None
@@ -3823,7 +3649,7 @@ def test_a_cold_spawn_failure_discard_leaves_a_real_crashs_evidence_alone(
     env._discard_runner()
     crashed = env.take_crash_snapshot()
     assert crashed()  # the real crash was captured, and this lease now owns it
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert env._runner_proc is not None
     env._runner_proc.alive = False  # type: ignore[attr-defined]
     env._discard_runner(warn_on_crash=False, keep_log=True)
@@ -3843,7 +3669,7 @@ def test_a_second_crash_on_one_environment_belongs_to_the_next_lease(
     # crash's evidence once the second has happened, regardless of whether anyone read the first.
     env, _reports = _crashed_runner(monkeypatch, tmp_path)
     env._discard_runner()
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert env._runner_log is not None
     env._runner_log.write_text("the second scenario's crash\n", encoding="utf-8")
     assert env._runner_proc is not None
@@ -3857,9 +3683,9 @@ def test_an_environment_that_never_crashed_captures_nothing(
 ) -> None:
     # A healthy teardown is not a crash, so a passing scenario's environment has nothing to hand over
     # — and every other platform's environment answers the same way by default.
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     driver = env.start(eff, ResolvedPreconditions())
     env.teardown(driver, eff)
     assert env.take_crash_snapshot()() == []
@@ -3898,7 +3724,7 @@ def test_releasing_a_crashed_lease_captures_before_the_device_goes_back_to_the_p
     # time a concurrent worker's lease can already have respawned over the crashed runner's state, and
     # a run with no retries left never reaches one at all.
     env, _reports = _crashed_runner(monkeypatch, tmp_path)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     log_name = env._runner_log.name if env._runner_log is not None else ""
     env.end_lease(FakeDriver([]), eff)
     assert [name for name, _ in env.take_crash_snapshot()()] == [log_name]
@@ -3919,7 +3745,7 @@ def test_a_runner_that_lingers_past_its_ended_test_run_is_captured_too(
     )
     assert env._runner_alive() is False  # the crash is declared off the marker, not off the process
     log_name = env._runner_log.name
-    env.end_lease(FakeDriver([]), _sim_eff(test_runner=str(_write_runner(tmp_path))))
+    env.end_lease(FakeDriver([]), _sim_eff(test_runner=str(write_runner(tmp_path))))
     captured = dict(env.take_crash_snapshot()())
     assert "Test Suite 'All tests' failed" in captured[log_name].decode()
 
@@ -3932,7 +3758,7 @@ def test_taking_the_snapshot_moves_it_off_the_shared_environment(
     # moves ownership to the releasing lease: the thunk keeps answering, and a second take (the next
     # lease's own release, crash or no crash) finds nothing to hand over or to destroy.
     env, _reports = _crashed_runner(monkeypatch, tmp_path)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.end_lease(FakeDriver([]), eff)
     first = env.take_crash_snapshot()
     assert first()  # this lease's own crash, now this lease's to keep
@@ -3973,8 +3799,8 @@ def _attach_toolchain(
     installed: bool = True,
     booted: bool = True,
 ) -> tuple[list[list[str]], list[dict[str, str]], list[list[str]], simctl.RunFn]:
-    """`_fake_toolchain` plus the attach probe; return (popen argv, popen env, simctl log, run)."""
-    popen_argvs, simctl_calls, base_run = _fake_toolchain(monkeypatch)
+    """`fake_toolchain` plus the attach probe; return (popen argv, popen env, simctl log, run)."""
+    popen_argvs, simctl_calls, base_run = fake_toolchain(monkeypatch)
     popen_envs: list[dict[str, str]] = []
     fake_popen = subprocess.Popen
 
@@ -3995,7 +3821,7 @@ def _attach_toolchain(
             raise subprocess.CalledProcessError(2, argv, stderr="No such file or directory")
         if argv[2:5] == ["list", "devices", "booted"] and not booted:
             simctl_calls.append(argv)
-            return _device_json([])
+            return device_json([])
         return base_run(argv, env)
 
     return popen_argvs, popen_envs, simctl_calls, _run
@@ -4026,7 +3852,7 @@ def test_attach_drives_the_running_app_without_touching_the_device(
 ) -> None:
     popen_argvs, popen_envs, simctl_calls, run = _attach_toolchain(monkeypatch)
     env = _attach_env(run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, _RICH_PRE)
 
     assert env.attach_outcome == "attached"
@@ -4045,7 +3871,7 @@ def test_attach_launches_an_installed_app_that_is_not_running(
 ) -> None:
     popen_argvs, popen_envs, simctl_calls, run = _attach_toolchain(monkeypatch, running=False)
     env = _attach_env(run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), _RICH_PRE)
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), _RICH_PRE)
 
     assert env.attach_outcome == "launched"
     assert len(popen_argvs) == 1
@@ -4061,7 +3887,7 @@ def test_attach_launching_an_app_carries_the_in_app_channel(
     # The fallback launch is bajutsu's own, so `inApp` works there as on a cold spawn (BE-0409).
     _, popen_envs, _, run = _attach_toolchain(monkeypatch, running=False)
     env = _attach_env(run)
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path)), tap_synthesis="inApp"), _RICH_PRE)
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path)), tap_synthesis="inApp"), _RICH_PRE)
     launch_env = _encoded_launch_env(popen_envs[0])
     assert int(launch_env["BAJUTSU_IN_APP_TAP_PORT"]) > 0
     assert launch_env["BAJUTSU_IN_APP_TAP_TOKEN"]
@@ -4073,7 +3899,7 @@ def test_attach_fails_before_spawning_when_the_app_is_not_installed(
     popen_argvs, _, _, run = _attach_toolchain(monkeypatch, running=False, installed=False)
     env = _attach_env(run)
     with pytest.raises(simctl.DeviceError, match=r"com\.x is not installed"):
-        env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+        env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert popen_argvs == []
 
 
@@ -4090,7 +3916,7 @@ def test_attach_propagates_a_wedged_install_probe(
 
     env = _attach_env(_wedged)
     with pytest.raises(simctl.DeviceTimeout):
-        env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+        env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
 
 
 def test_attach_turns_a_failed_probe_into_a_device_error(
@@ -4106,7 +3932,7 @@ def test_attach_turns_a_failed_probe_into_a_device_error(
 
     env = _attach_env(_failing)
     with pytest.raises(simctl.DeviceError):
-        env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+        env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert popen_argvs == []
 
 
@@ -4124,7 +3950,7 @@ def test_attach_reports_an_unreadable_boot_state_as_such(
 
     with pytest.raises(simctl.DeviceError, match=f"could not read whether Simulator {udid} is"):
         _attach_env(_unreadable, udid).start(
-            _sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions()
+            _sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions()
         )
     assert popen_argvs == []
 
@@ -4139,7 +3965,7 @@ def test_attach_never_boots_a_device(
     popen_argvs, _, simctl_calls, run = _attach_toolchain(monkeypatch, booted=False)
     env = _attach_env(run, udid)
     with pytest.raises(simctl.DeviceError, match=message):
-        env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+        env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert popen_argvs == []
     assert "boot" not in _verbs(simctl_calls)
 
@@ -4163,7 +3989,7 @@ def test_attach_refuses_inputs_it_cannot_apply(
     popen_argvs, _, _, run = _attach_toolchain(monkeypatch)
     with pytest.raises(simctl.DeviceError, match=message):
         _attach_env(run).start(
-            _sim_eff(test_runner=str(_write_runner(tmp_path))), pre, permissions=permissions
+            _sim_eff(test_runner=str(write_runner(tmp_path))), pre, permissions=permissions
         )
     assert popen_argvs == []
 
@@ -4173,7 +3999,7 @@ def test_attach_refuses_erase_and_a_real_device(
 ) -> None:
     # The CLI rejects both first; the environment backstops any other caller.
     _, _, _, run = _attach_toolchain(monkeypatch)
-    runner = str(_write_runner(tmp_path))
+    runner = str(write_runner(tmp_path))
     with pytest.raises(simctl.DeviceError, match="never erases"):
         _attach_env(run).start(
             _sim_eff(test_runner=runner), ResolvedPreconditions(reinstall="erase")
@@ -4205,7 +4031,7 @@ def test_a_failed_attach_spawn_fails_once_and_keeps_the_app(
     monkeypatch.setattr(backends, "make_driver", lambda *_a, **_k: _NeverReady())
     env = _attach_env(run)
     with pytest.raises(XcuitestChannelError, match="did not come up"):
-        env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+        env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
     assert len(popen_argvs) == 1
     _assert_read_only(simctl_calls)
 
@@ -4218,7 +4044,7 @@ def test_an_attach_session_exits_by_stopping_only_the_runner(
     # Kept in the fallback too, where the runner itself launched the app: it is still the operator's.
     _, _, simctl_calls, run = _attach_toolchain(monkeypatch, running=running)
     env = _attach_env(run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path, host_bundle_id="com.x.runner")))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path, host_bundle_id="com.x.runner")))
     driver = env.start(eff, ResolvedPreconditions())
     proc = env._runner_proc
     assert proc is not None
@@ -4265,7 +4091,7 @@ class _LocatingDriver:
 def _locating_toolchain(
     monkeypatch: pytest.MonkeyPatch, supported: dict[str, bool]
 ) -> tuple[list[list[str]], simctl.RunFn, list[str]]:
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
     runner_log: list[str] = []
     make = backends.make_driver
 
@@ -4292,7 +4118,7 @@ def test_every_simulator_lease_clears_the_location_before_the_app_launches(
     # slot simctl clears, so one simctl clear in the device prep covers both routes.
     simctl_calls, run, runner_log = _locating_toolchain(monkeypatch, {"v": True})
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
 
     env.start(eff, ResolvedPreconditions())  # cold
     control = env.controller(eff)
@@ -4315,7 +4141,7 @@ def test_a_warm_lease_clears_a_location_the_simctl_fallback_set(
     # device's own position.
     simctl_calls, run, runner_log = _locating_toolchain(monkeypatch, {"v": False})
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
 
     env.start(eff, ResolvedPreconditions())
     control = env.controller(eff)
@@ -4397,7 +4223,7 @@ def test_an_attach_start_leaves_the_location_alone(
         return _LocatingDriver(make(*a, **kw), {"v": True}, runner_log)
 
     monkeypatch.setattr(backends, "make_driver", _make_driver)
-    _attach_env(run).start(_sim_eff(test_runner=str(_write_runner(tmp_path))), _RICH_PRE)
+    _attach_env(run).start(_sim_eff(test_runner=str(write_runner(tmp_path))), _RICH_PRE)
     assert runner_log == []
     _assert_read_only(simctl_calls)
 
@@ -4502,9 +4328,9 @@ def _managed_env(run: simctl.RunFn) -> XcuitestEnvironment:
 def test_a_provisioned_simulator_is_neither_booted_nor_pinned_nor_installed_onto(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, calls, run = _fake_toolchain(monkeypatch)
+    _, calls, run = fake_toolchain(monkeypatch)
     eff = _managed_eff(
-        test_runner=str(_write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")
+        test_runner=str(write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")
     )
     _managed_env(run).start(eff, _KEEP)
     touched = set(_verbs(calls)) & {"boot", "bootstatus", "shutdown", "erase", "install", "spawn"}
@@ -4533,10 +4359,10 @@ def test_a_clean_reinstall_reinstalls_the_provisioned_bundle_from_a_copy(
 ) -> None:
     # `clean` still clears the app's data, using the build the provider installed rather than the
     # `appPath` the package left out.
-    _, calls, base_run = _fake_toolchain(monkeypatch)
+    _, calls, base_run = fake_toolchain(monkeypatch)
     app = _installed_bundle(tmp_path)
     eff = _managed_eff(
-        test_runner=str(_write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")
+        test_runner=str(write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")
     )
     _managed_env(_with_container(base_run, app)).start(
         eff, ResolvedPreconditions(reinstall="clean")
@@ -4550,9 +4376,9 @@ def test_a_clean_reinstall_reinstalls_the_provisioned_bundle_from_a_copy(
 def test_an_overwrite_leaves_the_provisioned_app_alone(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, calls, run = _fake_toolchain(monkeypatch)
+    _, calls, run = fake_toolchain(monkeypatch)
     eff = _managed_eff(
-        test_runner=str(_write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")
+        test_runner=str(write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")
     )
     _managed_env(run).start(eff, ResolvedPreconditions(reinstall="overwrite"))
     assert set(_verbs(calls)) & {"uninstall", "install"} == set()
@@ -4561,14 +4387,14 @@ def test_an_overwrite_leaves_the_provisioned_app_alone(
 def test_a_clean_reinstall_of_a_missing_provisioned_app_fails_loudly(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, _, base_run = _fake_toolchain(monkeypatch)
+    _, _, base_run = fake_toolchain(monkeypatch)
 
     def _run(argv: list[str], env: Mapping[str, str] | None = None) -> str:
         if argv[2:3] == ["get_app_container"]:
             raise subprocess.CalledProcessError(2, argv)
         return base_run(argv, env)
 
-    eff = _managed_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _managed_eff(test_runner=str(write_runner(tmp_path)))
     with pytest.raises(simctl.DeviceError, match=r"could not read com\.x's installed bundle"):
         _managed_env(_run).start(eff, ResolvedPreconditions(reinstall="clean"))
 
@@ -4576,7 +4402,7 @@ def test_a_clean_reinstall_of_a_missing_provisioned_app_fails_loudly(
 def test_a_provisioned_bundle_that_will_not_reinstall_names_the_run_as_its_remover(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, calls, base_run = _fake_toolchain(monkeypatch)
+    _, calls, base_run = fake_toolchain(monkeypatch)
     with_container = _with_container(base_run, _installed_bundle(tmp_path))
 
     def _run(argv: list[str], env: Mapping[str, str] | None = None) -> str:
@@ -4584,7 +4410,7 @@ def test_a_provisioned_bundle_that_will_not_reinstall_names_the_run_as_its_remov
             raise subprocess.CalledProcessError(1, argv)
         return with_container(argv, env)
 
-    eff = _managed_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _managed_eff(test_runner=str(write_runner(tmp_path)))
     with pytest.raises(simctl.DeviceError, match="uninstalled for `reinstall: clean`"):
         _managed_env(_run).start(eff, ResolvedPreconditions(reinstall="clean"))
     assert "uninstall" in _verbs(calls)
@@ -4593,9 +4419,9 @@ def test_a_provisioned_bundle_that_will_not_reinstall_names_the_run_as_its_remov
 def test_a_provisioned_bundle_that_cannot_be_copied_is_never_uninstalled(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, calls, base_run = _fake_toolchain(monkeypatch)
+    _, calls, base_run = fake_toolchain(monkeypatch)
     vanished = tmp_path / "Vanished.app"  # listed by the device, gone from disk
-    eff = _managed_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _managed_eff(test_runner=str(write_runner(tmp_path)))
     with pytest.raises(simctl.DeviceError, match="could not copy"):
         _managed_env(_with_container(base_run, vanished)).start(
             eff, ResolvedPreconditions(reinstall="clean")
@@ -4606,8 +4432,8 @@ def test_a_provisioned_bundle_that_cannot_be_copied_is_never_uninstalled(
 def test_the_managed_route_refuses_an_erase(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, calls, run = _fake_toolchain(monkeypatch)
-    eff = _managed_eff(test_runner=str(_write_runner(tmp_path)))
+    _, calls, run = fake_toolchain(monkeypatch)
+    eff = _managed_eff(test_runner=str(write_runner(tmp_path)))
     with pytest.raises(base.UnsupportedAction, match="erase"):
         _managed_env(run).start(eff, ResolvedPreconditions(reinstall="erase"))
     assert "erase" not in _verbs(calls)
@@ -4618,8 +4444,8 @@ def test_a_provisioned_simulator_refuses_an_erase_its_route_let_through(
 ) -> None:
     # The environment's own backstop, for a provisioned lease whose provider kind the settings table
     # does not map to `ios-managed-simulator`.
-    _, calls, run = _fake_toolchain(monkeypatch)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    _, calls, run = fake_toolchain(monkeypatch)
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     with pytest.raises(simctl.DeviceError, match="erase"):
         _managed_env(run).start(eff, ResolvedPreconditions(reinstall="erase"))
     assert "erase" not in _verbs(calls)
@@ -4628,9 +4454,9 @@ def test_a_provisioned_simulator_refuses_an_erase_its_route_let_through(
 def test_a_provisioned_simulator_refuses_a_replacement(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, calls, run = _fake_toolchain(monkeypatch)
+    _, calls, run = fake_toolchain(monkeypatch)
     env = _managed_env(run)
-    eff = _managed_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _managed_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, _KEEP)
     env.request_device_replacement()
     with pytest.raises(simctl.DeviceError, match="replace"):
@@ -4666,10 +4492,10 @@ def test_a_provisioned_simulator_never_enters_the_recovery_ladder(
 
     monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: _DeadProc())
     monkeypatch.setattr(backends, "make_driver", lambda *_a, **_k: _Driver())
-    _patch_group_signals(monkeypatch)
+    patch_group_signals(monkeypatch)
     env = _managed_env(_run)
     with pytest.raises(XcuitestChannelError, match="did not come up"):
-        env.start(_managed_eff(test_runner=str(_write_runner(tmp_path))), _KEEP)
+        env.start(_managed_eff(test_runner=str(write_runner(tmp_path))), _KEEP)
     touched = set(_verbs(simctl_calls)) & {"list", "shutdown", "boot", "create", "erase"}
     assert touched == set()
 
@@ -4679,7 +4505,7 @@ def test_a_provisioned_app_crash_falls_back_to_the_unified_log_via_the_installed
 ) -> None:
     # The package carries no app, so the executable name comes from the bundle the host installed,
     # even when the target's `appPath` still names the build it left out.
-    _, _, base_run = _fake_toolchain(monkeypatch)
+    _, _, base_run = fake_toolchain(monkeypatch)
     with_container = _with_container(base_run, _installed_bundle(tmp_path))
 
     def _run(argv: list[str], env: Mapping[str, str] | None = None) -> str:
@@ -4693,7 +4519,7 @@ def test_a_provisioned_app_crash_falls_back_to_the_unified_log_via_the_installed
     monkeypatch.setattr(f"{_XCUITEST_MODULE}._APP_CRASH_REPORT_POLL", 0.001)
     env = _managed_env(_run)
     eff = _managed_eff(
-        test_runner=str(_write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")
+        test_runner=str(write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")
     )
     env.start(eff, ResolvedPreconditions(reinstall="overwrite"))
     assert env.app_crash_artifacts() == [("unified-log.txt", b"Showcase: the crash reason\n")]
@@ -4813,7 +4639,7 @@ class _RotatingDriver:
 def _rotating_toolchain(
     monkeypatch: pytest.MonkeyPatch, state: dict[str, Any]
 ) -> tuple[list[list[str]], simctl.RunFn, list[str]]:
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     log: list[str] = []
     make = backends.make_driver
 
@@ -4833,7 +4659,7 @@ def test_a_warm_resume_returns_the_device_to_portrait_where_the_runner_can(
     state: dict[str, Any] = {"device": "portrait", "route": route}
     popen_argvs, run, log = _rotating_toolchain(monkeypatch, state)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())  # cold: the runner itself resets before launching
     state["device"] = "landscapeLeft"
     env._orientation_dirty = True  # the scenario ran a `setOrientation` step
@@ -4859,7 +4685,7 @@ def test_a_warm_resume_resets_the_orientation_only_after_a_lease_that_could_have
     state: dict[str, Any] = {"device": "portrait", "route": True}
     popen_argvs, run, log = _rotating_toolchain(monkeypatch, state)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())  # cold: the runner resets itself
 
     if rotate == "setOrientation":
@@ -4890,7 +4716,7 @@ class _FakePosture:
 def test_the_cold_spawn_asks_the_runner_to_reset_the_orientation(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     patched: list[Path] = []
     popen = subprocess.Popen
 
@@ -4901,13 +4727,13 @@ def test_the_cold_spawn_asks_the_runner_to_reset_the_orientation(
     monkeypatch.setattr(subprocess, "Popen", _recording_popen)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
 
-    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
 
     assert _env_of(patched[0])["BAJUTSU_RESET_ORIENTATION"] == "1"
 
 
 def test_a_route_that_cannot_rotate_gets_no_orientation_reset(tmp_path: Path) -> None:
-    runner = str(_write_runner(tmp_path))
+    runner = str(write_runner(tmp_path))
     assert xcuitest_env_impl._can_rotate(_sim_eff(test_runner=runner))
     assert not xcuitest_env_impl._can_rotate(_device_eff())
 
@@ -4965,7 +4791,7 @@ def test_the_warm_reset_waits_for_the_device_and_fails_when_it_stays_turned(
 def test_the_cold_spawn_forwards_a_non_default_tap_synthesis(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     patched: list[Path] = []
     popen = subprocess.Popen
 
@@ -4974,7 +4800,7 @@ def test_the_cold_spawn_forwards_a_non_default_tap_synthesis(
         return popen(argv, *a, **kw)
 
     monkeypatch.setattr(subprocess, "Popen", _recording_popen)
-    runner = str(_write_runner(tmp_path))
+    runner = str(write_runner(tmp_path))
     XcuitestEnvironment("xcuitest", "UDID", env_run=run).start(
         _sim_eff(test_runner=runner, tap_synthesis="hid"), ResolvedPreconditions()
     )
@@ -4997,7 +4823,7 @@ def test_the_attach_start_forwards_a_non_default_tap_synthesis(
     _, popen_envs, _, run = _attach_toolchain(monkeypatch)
     env = _attach_env(run)
     env.start(
-        _sim_eff(test_runner=str(_write_runner(tmp_path)), tap_synthesis="hid"),
+        _sim_eff(test_runner=str(write_runner(tmp_path)), tap_synthesis="hid"),
         ResolvedPreconditions(),
     )
 
@@ -5009,9 +4835,9 @@ def test_a_tap_synthesis_change_forces_a_cold_respawn_rather_than_a_stale_warm_r
 ) -> None:
     # The runner reads the mode from its launch environment once, so resuming it warm under another
     # mode would run the scenario with the previous scenario's tap path.
-    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    popen_argvs, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    runner = str(_write_runner(tmp_path))
+    runner = str(write_runner(tmp_path))
 
     env.start(_sim_eff(test_runner=runner), ResolvedPreconditions())
     env.start(_sim_eff(test_runner=runner, tap_synthesis="hid"), ResolvedPreconditions())
@@ -5025,7 +4851,7 @@ def test_a_tap_synthesis_change_forces_a_cold_respawn_rather_than_a_stale_warm_r
 def test_a_pinned_scroll_velocity_reaches_the_runner_and_a_change_respawns_it(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     patched: list[Path] = []
     popen = subprocess.Popen
 
@@ -5035,7 +4861,7 @@ def test_a_pinned_scroll_velocity_reaches_the_runner_and_a_change_respawns_it(
 
     monkeypatch.setattr(subprocess, "Popen", _recording_popen)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    runner = str(_write_runner(tmp_path))
+    runner = str(write_runner(tmp_path))
 
     env.start(_sim_eff(test_runner=runner), ResolvedPreconditions())
     # An unset key leaves the runner's environment as it was, and the runner picks the speed.
@@ -5055,7 +4881,7 @@ def test_the_attach_start_forwards_a_pinned_scroll_velocity(
 ) -> None:
     _, popen_envs, _, run = _attach_toolchain(monkeypatch)
     _attach_env(run).start(
-        _sim_eff(test_runner=str(_write_runner(tmp_path)), scroll_velocity=350.5),
+        _sim_eff(test_runner=str(write_runner(tmp_path)), scroll_velocity=350.5),
         ResolvedPreconditions(),
     )
 
@@ -5072,7 +4898,7 @@ def test_an_in_app_cold_spawn_launches_the_app_with_its_channel_port_and_token(
 ) -> None:
     # The runner reads the port and token from the app's launch env, so both sides agree with no
     # separate configuration (BE-0409).
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     patched: list[Path] = []
     popen = subprocess.Popen
 
@@ -5081,7 +4907,7 @@ def test_an_in_app_cold_spawn_launches_the_app_with_its_channel_port_and_token(
         return popen(argv, *a, **kw)
 
     monkeypatch.setattr(subprocess, "Popen", _recording_popen)
-    runner = str(_write_runner(tmp_path))
+    runner = str(write_runner(tmp_path))
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
     eff = _sim_eff(test_runner=runner, tap_synthesis="inApp")
     env.start(eff, ResolvedPreconditions())
@@ -5121,7 +4947,7 @@ def test_a_crawl_reset_and_a_relaunch_relaunch_the_app_with_its_in_app_channel(
     # token would leave the runner's `inApp` taps unanswered (BE-0409).
     from bajutsu.common.platform_lifecycle.environments.ios import _DeviceEnvironment
 
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     seen: dict[str, Any] = {}
 
     def _base_reset(self: Any, eff: Effective) -> Any:
@@ -5135,7 +4961,7 @@ def test_a_crawl_reset_and_a_relaunch_relaunch_the_app_with_its_in_app_channel(
     monkeypatch.setattr(_DeviceEnvironment, "crawl_reset", _base_reset)
     monkeypatch.setattr(_DeviceEnvironment, "relauncher", _base_relauncher)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)), tap_synthesis="inApp")
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)), tap_synthesis="inApp")
     env.start(eff, ResolvedPreconditions())
     expected, _ = env._launch_params(eff, ResolvedPreconditions(), None)
 
@@ -5199,10 +5025,10 @@ def _marks(log: list[list[str]]) -> list[str]:
 def test_a_warm_resume_prestarts_between_the_terminate_and_the_launch(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
     _prestart_captures(monkeypatch, simctl_calls)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     request = Prestart(tmp_path, ("video", "deviceLog"))
 
     env.request_prestart(request)
@@ -5231,10 +5057,10 @@ def test_a_warm_resume_prestarts_between_the_terminate_and_the_launch(
 def test_a_request_does_not_outlive_the_start_it_was_made_for(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
     _prestart_captures(monkeypatch, simctl_calls)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.request_prestart(Prestart(tmp_path, ("video",)))
     env.start(eff, ResolvedPreconditions())
     env.start(eff, ResolvedPreconditions())
@@ -5244,7 +5070,7 @@ def test_a_request_does_not_outlive_the_start_it_was_made_for(
 def test_a_warm_resume_that_fails_to_launch_stops_the_prestarted_captures(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
     _prestart_captures(monkeypatch, simctl_calls)
     broken = {"v": False}
 
@@ -5254,7 +5080,7 @@ def test_a_warm_resume_that_fails_to_launch_stops_the_prestarted_captures(
         return run(argv, extra_env)
 
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=failing)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())
     broken["v"] = True
     simctl_calls.clear()
@@ -5268,7 +5094,7 @@ def test_a_warm_resume_that_fails_to_launch_stops_the_prestarted_captures(
 def test_an_interrupt_during_the_warm_launch_stops_the_prestarted_captures(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
     _prestart_captures(monkeypatch, simctl_calls)
     interrupted = {"v": False}
 
@@ -5278,7 +5104,7 @@ def test_an_interrupt_during_the_warm_launch_stops_the_prestarted_captures(
         return run(argv, extra_env)
 
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=interrupting)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())
     interrupted["v"] = True
     simctl_calls.clear()
@@ -5291,10 +5117,10 @@ def test_an_interrupt_during_the_warm_launch_stops_the_prestarted_captures(
 def test_a_start_refused_by_its_settings_drops_the_prestart_request(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, simctl_calls, run = _fake_toolchain(monkeypatch)
+    _, simctl_calls, run = fake_toolchain(monkeypatch)
     _prestart_captures(monkeypatch, simctl_calls)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    eff = _sim_eff(test_runner=str(write_runner(tmp_path)))
     env.start(eff, ResolvedPreconditions())
 
     def refuse(*_a: object, **_k: object) -> None:

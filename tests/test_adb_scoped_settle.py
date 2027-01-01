@@ -11,7 +11,7 @@ import logging
 from collections.abc import Callable
 
 import pytest
-from test_adb import _Clock
+from _adb_fakes import SteppedClock
 
 import bajutsu.common.drivers.adb.adb_driver as adb_driver_impl
 import bajutsu.common.drivers.coordinate_tree as coordinate_tree_impl
@@ -53,7 +53,7 @@ class _Channel:
     def __init__(
         self,
         make: Callable[[int], str],
-        clock: _Clock,
+        clock: SteppedClock,
         *,
         settled: bool | None = True,
         moved: tuple[base.Frame, ...] | None = None,
@@ -73,8 +73,8 @@ class _Channel:
 
 
 @pytest.fixture
-def clock(monkeypatch: pytest.MonkeyPatch) -> _Clock:
-    fake = _Clock()
+def clock(monkeypatch: pytest.MonkeyPatch) -> SteppedClock:
+    fake = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", fake)
     monkeypatch.setattr(coordinate_tree_impl, "time", fake)
     return fake
@@ -118,7 +118,7 @@ def _ticking(n: int) -> str:
 
 
 def test_an_off_target_node_moving_every_read_ends_the_wait_after_two_reads(
-    clock: _Clock, caplog: pytest.LogCaptureFixture
+    clock: SteppedClock, caplog: pytest.LogCaptureFixture
 ) -> None:
     channel = _Channel(_ticking, clock)
     driver = _driver(channel)
@@ -130,7 +130,7 @@ def test_an_off_target_node_moving_every_read_ends_the_wait_after_two_reads(
 
 
 def test_the_whole_screen_settle_still_runs_to_its_budget_on_that_screen(
-    clock: _Clock, caplog: pytest.LogCaptureFixture
+    clock: SteppedClock, caplog: pytest.LogCaptureFixture
 ) -> None:
     channel = _Channel(_ticking, clock)
     driver = _driver(channel)
@@ -142,7 +142,7 @@ def test_the_whole_screen_settle_still_runs_to_its_budget_on_that_screen(
 
 
 def test_a_moving_target_takes_no_scoped_exit(
-    clock: _Clock, caplog: pytest.LogCaptureFixture
+    clock: SteppedClock, caplog: pytest.LogCaptureFixture
 ) -> None:
     channel = _Channel(lambda n: _tree(target_y=100 + n * 10), clock)
     driver = _driver(channel)
@@ -152,14 +152,14 @@ def test_a_moving_target_takes_no_scoped_exit(
     assert "still changing" in caplog.text
 
 
-def test_a_moving_node_overlapping_the_target_takes_no_scoped_exit(clock: _Clock) -> None:
+def test_a_moving_node_overlapping_the_target_takes_no_scoped_exit(clock: SteppedClock) -> None:
     channel = _Channel(lambda n: _tree(ticker_y=n * 10, overlay_y=120 + n), clock)
     driver = _driver(channel)
     driver._settle(SEL)
     assert not driver._scoped_exit
 
 
-def test_a_node_appearing_between_two_reads_defers_the_scoped_exit(clock: _Clock) -> None:
+def test_a_node_appearing_between_two_reads_defers_the_scoped_exit(clock: SteppedClock) -> None:
     extra = _node("late", 500, 500, 10, 10)
     channel = _Channel(lambda n: _tree(ticker_y=n * 10, extra=extra if n >= 2 else ""), clock)
     driver = _driver(channel)
@@ -169,7 +169,7 @@ def test_a_node_appearing_between_two_reads_defers_the_scoped_exit(clock: _Clock
     assert driver._scoped_exit
 
 
-def test_two_matches_keep_the_wait_going_and_the_gesture_raises(clock: _Clock) -> None:
+def test_two_matches_keep_the_wait_going_and_the_gesture_raises(clock: SteppedClock) -> None:
     twin = _node("t.target", 0, 500, 200, 100)
     channel = _Channel(lambda n: _tree(ticker_y=n * 10, extra=twin), clock)
     driver = _driver(channel)
@@ -180,7 +180,7 @@ def test_two_matches_keep_the_wait_going_and_the_gesture_raises(clock: _Clock) -
         driver.tap(SEL)
 
 
-def test_a_scoped_exit_clears_a_key_proven_earlier(clock: _Clock) -> None:
+def test_a_scoped_exit_clears_a_key_proven_earlier(clock: SteppedClock) -> None:
     driver = _driver(_Channel(_ticking, clock))
     driver._settled_key = (("t.target", (0.0, 100.0, 200.0, 100.0)),)
     driver._settle(SEL)
@@ -188,13 +188,13 @@ def test_a_scoped_exit_clears_a_key_proven_earlier(clock: _Clock) -> None:
     assert driver._settled_key is None
 
 
-def test_without_a_device_actuation_channel_the_whole_screen_holds(clock: _Clock) -> None:
+def test_without_a_device_actuation_channel_the_whole_screen_holds(clock: SteppedClock) -> None:
     channel = _Channel(_ticking, clock)
     _driver(channel, with_act=False)._settle(SEL)
     assert channel.count > 2
 
 
-def test_a_read_the_device_reports_unsettled_takes_no_scoped_exit(clock: _Clock) -> None:
+def test_a_read_the_device_reports_unsettled_takes_no_scoped_exit(clock: SteppedClock) -> None:
     channel = _Channel(_ticking, clock, settled=False)
     driver = _driver(channel)
     driver._settle(SEL)
@@ -207,7 +207,7 @@ _TICKER_REGION: tuple[base.Frame, ...] = ((300.0, 0.0, 100.0, 2400.0),)
 
 
 def test_an_unsettled_read_moving_only_away_from_the_target_ends_the_wait_after_two_reads(
-    clock: _Clock, caplog: pytest.LogCaptureFixture
+    clock: SteppedClock, caplog: pytest.LogCaptureFixture
 ) -> None:
     # BE-0573: the device names where it moved, and none of it touches the target.
     channel = _Channel(_ticking, clock, settled=False, moved=_TICKER_REGION)
@@ -230,7 +230,7 @@ def test_an_unsettled_read_moving_only_away_from_the_target_ends_the_wait_after_
     ],
 )
 def test_an_unsettled_read_moving_over_the_target_takes_no_scoped_exit(
-    clock: _Clock, moved: tuple[base.Frame, ...]
+    clock: SteppedClock, moved: tuple[base.Frame, ...]
 ) -> None:
     channel = _Channel(_ticking, clock, settled=False, moved=moved)
     driver = _driver(channel)
@@ -239,7 +239,9 @@ def test_an_unsettled_read_moving_over_the_target_takes_no_scoped_exit(
     assert channel.count > 2
 
 
-def test_a_moved_region_only_touching_the_target_edge_does_not_overlap_it(clock: _Clock) -> None:
+def test_a_moved_region_only_touching_the_target_edge_does_not_overlap_it(
+    clock: SteppedClock,
+) -> None:
     # The target spans x 0-200; a rectangle starting at x 200 shares an edge and covers none of it.
     channel = _Channel(_ticking, clock, settled=False, moved=((200.0, 0.0, 100.0, 2400.0),))
     driver = _driver(channel)
@@ -248,7 +250,7 @@ def test_a_moved_region_only_touching_the_target_edge_does_not_overlap_it(clock:
 
 
 def test_a_settled_read_then_an_unsettled_one_away_from_the_target_ends_the_wait(
-    clock: _Clock,
+    clock: SteppedClock,
 ) -> None:
     channel = _Channel(_ticking, clock, settled=True, moved=_TICKER_REGION)
     real_fetch = channel.fetch
@@ -265,7 +267,7 @@ def test_a_settled_read_then_an_unsettled_one_away_from_the_target_ends_the_wait
 
 
 def test_unchanged_frames_on_an_unsettled_read_away_from_the_target_end_the_wait(
-    clock: _Clock,
+    clock: SteppedClock,
 ) -> None:
     # A description elsewhere changing in place: every frame agrees, yet the device cannot settle.
     channel = _Channel(lambda _n: _tree(), clock, settled=False, moved=_TICKER_REGION)
@@ -276,7 +278,7 @@ def test_unchanged_frames_on_an_unsettled_read_away_from_the_target_end_the_wait
 
 
 def test_unchanged_frames_on_an_unsettled_read_without_regions_keep_waiting(
-    clock: _Clock,
+    clock: SteppedClock,
 ) -> None:
     channel = _Channel(lambda _n: _tree(), clock, settled=False)
     driver = _driver(channel)
@@ -286,7 +288,7 @@ def test_unchanged_frames_on_an_unsettled_read_without_regions_keep_waiting(
 
 
 def test_unchanged_frames_on_settled_reads_end_through_the_whole_screen_test(
-    clock: _Clock,
+    clock: SteppedClock,
 ) -> None:
     # That test records the proof of rest the scoped exit does not, so it keeps this case.
     channel = _Channel(lambda _n: _tree(), clock)
@@ -297,14 +299,14 @@ def test_unchanged_frames_on_settled_reads_end_through_the_whole_screen_test(
     assert driver._settled_key is not None
 
 
-def test_without_a_clock_probe_there_is_no_scoped_exit(clock: _Clock) -> None:
+def test_without_a_clock_probe_there_is_no_scoped_exit(clock: SteppedClock) -> None:
     channel = _Channel(_ticking, clock)
     _driver(channel, with_clock=False)._settle(SEL)
     assert channel.count > 2
 
 
 def test_a_clock_probe_answering_none_sends_the_gesture_after_a_whole_screen_settle(
-    clock: _Clock, caplog: pytest.LogCaptureFixture
+    clock: SteppedClock, caplog: pytest.LogCaptureFixture
 ) -> None:
     channel = _Channel(_ticking, clock)
     act = _act()
@@ -320,7 +322,7 @@ def test_a_clock_probe_answering_none_sends_the_gesture_after_a_whole_screen_set
     assert driver._catchup.pre_key == driver._last_stable_key
 
 
-def test_a_gesture_after_a_none_clock_answer_takes_no_scoped_exit(clock: _Clock) -> None:
+def test_a_gesture_after_a_none_clock_answer_takes_no_scoped_exit(clock: SteppedClock) -> None:
     channel = _Channel(_ticking, clock)
     driver = _driver(channel)
     driver._clock_answered_none = True
@@ -329,7 +331,7 @@ def test_a_gesture_after_a_none_clock_answer_takes_no_scoped_exit(clock: _Clock)
     assert channel.count > 2
 
 
-def test_a_two_finger_gesture_resolves_on_the_whole_screen(clock: _Clock) -> None:
+def test_a_two_finger_gesture_resolves_on_the_whole_screen(clock: SteppedClock) -> None:
     # `pinch` and `rotate` both resolve through `_resolve_frame_and_screen`, which passes no selector.
     channel = _Channel(_ticking, clock)
     driver = _driver(channel)
@@ -339,7 +341,7 @@ def test_a_two_finger_gesture_resolves_on_the_whole_screen(clock: _Clock) -> Non
 
 
 def test_a_coordinate_fallback_after_the_device_declines_settles_on_the_whole_screen(
-    clock: _Clock,
+    clock: SteppedClock,
 ) -> None:
     driver = _driver(_Channel(_ticking, clock), act=_act([AdbActUnsupported("no /act endpoint")]))
     seen: list[base.Selector | None] = []
@@ -356,7 +358,7 @@ def test_a_coordinate_fallback_after_the_device_declines_settles_on_the_whole_sc
 
 
 def test_scrolling_toward_a_target_on_the_coordinate_path_settles_on_the_whole_screen(
-    clock: _Clock,
+    clock: SteppedClock,
 ) -> None:
     swiped = [False]
 
@@ -388,7 +390,7 @@ def test_scrolling_toward_a_target_on_the_coordinate_path_settles_on_the_whole_s
 
 
 def test_the_whole_screen_re_settle_after_a_none_mark_costs_no_device_attempt(
-    clock: _Clock,
+    clock: SteppedClock,
 ) -> None:
     # Two stale replies, then a one-off clock fault on the third attempt: the re-settle that fault
     # forces must not take that attempt's place, or the gesture falls back to coordinates unsent.
@@ -404,7 +406,7 @@ def test_the_whole_screen_re_settle_after_a_none_mark_costs_no_device_attempt(
 
 
 def test_the_baseline_after_a_none_mark_comes_from_the_whole_screen_settle(
-    clock: _Clock,
+    clock: SteppedClock,
 ) -> None:
     driver = _driver(_Channel(_ticking, clock), clock_mark=None)
     settled: list[tuple[bool, object]] = []
@@ -423,7 +425,7 @@ def test_the_baseline_after_a_none_mark_comes_from_the_whole_screen_settle(
 
 
 def test_a_device_gesture_scrolling_toward_its_target_settles_on_the_target_after_the_scroll(
-    clock: _Clock,
+    clock: SteppedClock,
 ) -> None:
     swiped = [False]
 
@@ -454,7 +456,7 @@ def test_a_device_gesture_scrolling_toward_its_target_settles_on_the_target_afte
     assert seen and all(s == SEL for s in seen)
 
 
-def test_a_target_without_area_keeps_the_whole_screen_comparison(clock: _Clock) -> None:
+def test_a_target_without_area_keeps_the_whole_screen_comparison(clock: SteppedClock) -> None:
     # A node with no usable `bounds` parses to the origin frame, which overlaps nothing, so the
     # neighborhood check would pass vacuously and a sliding overlay would go unseen.
     channel = _Channel(

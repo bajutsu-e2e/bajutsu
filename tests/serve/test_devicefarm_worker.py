@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 import typer
 import yaml
+from _devicefarm_fakes import SCENARIO, RecordingExecutor, storage_state
 from typer.testing import CliRunner
 
 from bajutsu.cli import app
@@ -41,8 +42,6 @@ from bajutsu.serve.server.worker_job import execute_job_spec
 from bajutsu.serve.state import ServeState
 
 runner = CliRunner()
-
-_SCENARIO = "- name: a\n  steps:\n    - tap: { id: x }\n"
 
 
 @pytest.fixture(autouse=True)
@@ -151,7 +150,7 @@ def _provider(
 def _bundle(root: Path) -> Path:
     """A job's bundle directory: config, one scenario, the binary, and a stray earlier run."""
     (root / "scenarios").mkdir(parents=True)
-    (root / "scenarios" / "one.yaml").write_text(_SCENARIO, encoding="utf-8")
+    (root / "scenarios" / "one.yaml").write_text(SCENARIO, encoding="utf-8")
     (root / "bajutsu.config.yaml").write_text("targets: {}\n", encoding="utf-8")
     (root / "app.apk").write_bytes(b"APK")
     (root / "runs" / "old").mkdir(parents=True)
@@ -165,7 +164,7 @@ def _ios_bundle(
     """An iOS job's bundle: a target of *kind*, its `.ipa`, and the runner build `testRunner` names."""
     sdk = "Debug-iphonesimulator" if kind == "simulator" else "Debug-iphoneos"
     (root / "scenarios").mkdir(parents=True)
-    (root / "scenarios" / "one.yaml").write_text(_SCENARIO, encoding="utf-8")
+    (root / "scenarios" / "one.yaml").write_text(SCENARIO, encoding="utf-8")
     driver = f"    driver: {{ runner: {{ testRunner: {runner} }} }}\n" if runner else ""
     (root / "bajutsu.config.yaml").write_text(
         "targets:\n  demo:\n    platform: ios\n    subject: { id: com.example, path: app.ipa }\n"
@@ -503,76 +502,6 @@ def test_an_application_missing_from_the_bundle_fails_before_any_upload(tmp_path
     assert client.schedule_calls == 0 and transfer.uploads == {}
 
 
-def _storage_state(
-    tmp_path: Path, executor: Any, *, app_path: str = "app.apk", store: bool = True
-) -> ServeState:
-    """A server whose scenario store ships scenario text as materials, as the hosted store does.
-
-    The config's directory holds the binary its `appPath` names, and the server has an object store
-    to deliver it through unless *store* is False.
-    """
-    from unittest import mock
-
-    from _shared import queue_repository
-    from conftest import FakeObjectStore
-
-    from bajutsu.serve.scenarios import Runnable
-
-    cfg = tmp_path / "server" / "bajutsu.config.yaml"
-    cfg.parent.mkdir()
-    cfg.write_text(
-        (
-            "targets:\n"
-            "  demo:\n"
-            "    platform: android\n"
-            "    runsOn: {android: {kind: device}}\n"
-            f"    subject: {{id: com.example.demo, path: {app_path}}}\n"
-            f"    paths: {{scenarios: scenarios}}\n"
-        ),
-        encoding="utf-8",
-    )
-    (cfg.parent / "app.apk").write_bytes(b"APK")
-
-    class _Scope:
-        def list(self) -> list[dict[str, str]]:
-            return [{"file": "one.yaml"}]
-
-        def runnable(self, name: str) -> Runnable:
-            return Runnable(arg=f"scenarios/{name}", materials={f"scenarios/{name}": _SCENARIO})
-
-        def read(self, name: str) -> str:
-            return _SCENARIO
-
-        def directory(self) -> None:
-            return None
-
-    class _Store:
-        def scope(self, *_a: Any, **_k: Any) -> _Scope:
-            return _Scope()
-
-    state = ServeState(
-        config=cfg,
-        runs_dir=tmp_path / "runs",
-        cwd=cfg.parent,
-        executor=executor,
-        repository=queue_repository(),
-    )
-    if store:
-        state.object_store = FakeObjectStore()
-    bundle = mock.MagicMock()
-    bundle.scenarios = _Store()
-    state.for_org = lambda *_a, **_k: bundle  # type: ignore[method-assign]
-    return state
-
-
-class _Recording:
-    def __init__(self) -> None:
-        self.jobs: list[Any] = []
-
-    def dispatch(self, _state: ServeState, job: Any) -> None:
-        self.jobs.append(job)
-
-
 def test_a_leased_fan_out_job_runs_on_the_worker_from_its_own_workspace(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -584,8 +513,8 @@ def test_a_leased_fan_out_job_runs_on_the_worker_from_its_own_workspace(
     from bajutsu.serve.server.worker_job import job_spec, resolve_run_intent
 
     monkeypatch.delenv("BAJUTSU_DATABASE_URL", raising=False)
-    executor = _Recording()
-    state = _storage_state(tmp_path, executor)
+    executor = RecordingExecutor()
+    state = storage_state(tmp_path, executor)
     _payload, status = start_run_set(state, {"target": "demo"})
     assert status == 200
     (job,) = state.jobs.values()
@@ -655,7 +584,7 @@ def _group_spec(job_id: str, scenario: str) -> dict[str, Any]:
         },
         "materials": {
             "bajutsu.config.yaml": "targets: {}\n",
-            f"scenarios/{scenario}": _SCENARIO,
+            f"scenarios/{scenario}": SCENARIO,
         },
         "batch_app": _APK_SHA,
         "bundle": None,
@@ -746,7 +675,7 @@ def test_a_corrupt_app_fetch_leaves_nothing_a_later_job_would_reuse(
 @pytest.mark.parametrize(
     ("rel", "content", "words"),
     [
-        ("../escape.yaml", _SCENARIO, "outside its group's directory"),
+        ("../escape.yaml", SCENARIO, "outside its group's directory"),
         ("bajutsu.config.yaml", "targets: {other: {}}\n", "ship different 'bajutsu.config.yaml'"),
     ],
 )
@@ -996,7 +925,7 @@ def _shipped_spec(job_id: str, app_path: str) -> dict[str, Any]:
     return {
         "job_id": job_id,
         "cmd": [],
-        "materials": {"bajutsu.config.yaml": "targets: {}\n", "scenarios/one.yaml": _SCENARIO},
+        "materials": {"bajutsu.config.yaml": "targets: {}\n", "scenarios/one.yaml": SCENARIO},
         "batch": asdict(_request(app_path)),
     }
 

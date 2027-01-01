@@ -12,12 +12,12 @@ import math
 import re
 import subprocess
 import threading
-import time as real_time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+from _adb_fakes import FIXTURE, GETEVENT_LP, SteppedClock, element_by_id, moved_fixture
 
 import bajutsu.common.drivers.adb as adb_driver_mod
 
@@ -40,23 +40,6 @@ from bajutsu.common.drivers.adb import (
     parse_hierarchy,
 )
 from bajutsu.common.evidence import intervals
-
-# A realistic dump: a Views native id (package-prefixed) with visible text only, a Compose testTag
-# (verbatim, dotted) that mirrors its state value into content-desc à la the showcase (SPEC §2.1)
-# and is also disabled, and a checked switch — exercising the whole selector mapping.
-FIXTURE = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
-<hierarchy rotation="0">
-  <node index="0" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]">
-    <node index="0" text="設定" resource-id="com.bajutsu.showcase.android.views:id/stable_refresh"
-      class="android.widget.Button" content-desc="" enabled="true" checked="false"
-      selected="false" bounds="[0,100][200,200]" />
-    <node index="1" text="送信" resource-id="stable.submit" class="android.widget.Button"
-      content-desc="sent" enabled="false" bounds="[0,200][200,300]" />
-    <node index="2" text="オン" resource-id="net.toggle" class="android.widget.Switch"
-      content-desc="" checked="true" bounds="[0,300][100,360]" />
-  </node>
-</hierarchy>
-UI hierarchy dumped to: /dev/tty"""
 
 # uiautomator's mid-transition failure: no hierarchy, just the bridge error on stdout.
 NULL_ROOT = "null root node returned by UiTestAutomationBridge.\n"
@@ -88,10 +71,6 @@ OCCLUDED_FIXTURE = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 UI hierarchy dumped to: /dev/tty"""
 
 
-def _by_id(els: list[base.Element], ident: str) -> base.Element:
-    return next(e for e in els if e["identifier"] == ident)
-
-
 def _recorder(calls: list[list[str]]) -> adb.RunFn:
     """An `adb` RunFn that records each argv and returns empty output."""
 
@@ -107,7 +86,7 @@ def test_parse_hierarchy_selector_mapping() -> None:
     assert len(els) == FIXTURE_ELEMENT_COUNT
 
     # Native android:id: the `<package>:id/` prefix is stripped to the local name.
-    refresh = _by_id(els, "stable_refresh")
+    refresh = element_by_id(els, "stable_refresh")
     assert refresh["label"] == "設定"  # visible text is the label
     assert refresh["value"] is None  # no content-desc → no mirrored value
     assert refresh["traits"] == ["button"]
@@ -115,13 +94,13 @@ def test_parse_hierarchy_selector_mapping() -> None:
 
     # Compose testTag: dotted id verbatim; the state value is mirrored to content-desc (SPEC §2.1),
     # so `label` is the visible text and `value` reads the mirror, not the visible string.
-    submit = _by_id(els, "stable.submit")
+    submit = element_by_id(els, "stable.submit")
     assert submit["label"] == "送信"  # visible text is the label
     assert submit["value"] == "sent"  # content-desc mirror is the asserted value
     assert base.Trait.NOT_ENABLED in submit["traits"]  # enabled="false"
 
     # A checked switch: class → trait, checked → selected.
-    toggle = _by_id(els, "net.toggle")
+    toggle = element_by_id(els, "net.toggle")
     assert toggle["traits"] == ["switch", base.Trait.SELECTED]
 
 
@@ -245,8 +224,8 @@ def test_password_flag_derives_the_masked_input_trait() -> None:
         'bounds="[0,50][100,100]" /></hierarchy>'
     )
     els = parse_hierarchy(xml)
-    assert base.Trait.SECURE_TEXT_FIELD in _by_id(els, "auth.password")["traits"]
-    assert base.Trait.SECURE_TEXT_FIELD not in _by_id(els, "auth.user")["traits"]
+    assert base.Trait.SECURE_TEXT_FIELD in element_by_id(els, "auth.password")["traits"]
+    assert base.Trait.SECURE_TEXT_FIELD not in element_by_id(els, "auth.user")["traits"]
     # A node with no `password` attribute at all is a plain field, not an unknown one.
     (plain,) = parse_hierarchy(
         '<hierarchy><node resource-id="p" class="android.widget.EditText" bounds="[0,0][1,1]" />'
@@ -266,11 +245,11 @@ def test_a_number_picker_also_carries_the_shared_picker_wheel_trait() -> None:
         "</hierarchy>"
     )
     els = parse_hierarchy(xml)
-    wheel = _by_id(els, "form_school")["traits"]
+    wheel = element_by_id(els, "form_school")["traits"]
     assert "numberPicker" in wheel and base.Trait.PICKER_WHEEL in wheel
     # No other class gains the token, a scrollable list-like widget included.
-    assert base.Trait.PICKER_WHEEL not in _by_id(els, "form_name")["traits"]
-    assert base.Trait.PICKER_WHEEL not in _by_id(els, "form_spin")["traits"]
+    assert base.Trait.PICKER_WHEEL not in element_by_id(els, "form_name")["traits"]
+    assert base.Trait.PICKER_WHEEL not in element_by_id(els, "form_spin")["traits"]
 
 
 # #2388: a Compose text field and a Views EditText both dump as `android.widget.EditText`. Their typed
@@ -294,25 +273,25 @@ EDITABLE_FIELDS = """<hierarchy rotation="0">
 
 def test_editable_field_reads_typed_text_as_value_and_keeps_its_name_as_label() -> None:
     els = parse_hierarchy(EDITABLE_FIELDS)
-    typed = _by_id(els, "search.field")
+    typed = element_by_id(els, "search.field")
     assert typed["value"] == "Horse 3"  # the typed text, not content-desc
     assert typed["label"] == "Search horses"  # the hint names it, not the typed text
     # An empty field showing its hint has no value: the hint must not read as typed text.
-    empty = _by_id(els, "search_field")
+    empty = element_by_id(els, "search_field")
     assert empty["value"] is None
     assert empty["label"] == "Search horses"
     # A masked field never leaks its text into value, but keeps its name.
-    secret = _by_id(els, "auth.password")
+    secret = element_by_id(els, "auth.password")
     assert secret["value"] is None
     assert secret["label"] == "Password"
     # content-desc is the accessible name when present, ahead of the hint.
-    note = _by_id(els, "note")
+    note = element_by_id(els, "note")
     assert (note["label"], note["value"]) == ("Note", "trot")
     # A field with no text, name, or hint is wholly blank rather than empty-string.
-    blank = _by_id(els, "blank")
+    blank = element_by_id(els, "blank")
     assert (blank["label"], blank["value"]) == (None, None)
     # A non-editable node keeps the SPEC §2.1 split: visible text → label, content-desc → value.
-    caption = _by_id(els, "caption")
+    caption = element_by_id(els, "caption")
     assert (caption["label"], caption["value"]) == ("Horse 3", "3")
 
 
@@ -330,11 +309,11 @@ def test_editable_field_without_a_hint_attribute_reads_its_text_as_value() -> No
     hint="Coat" bounds="[0,100][100,150]" />
 </hierarchy>"""
     els = parse_hierarchy(xml)
-    field = _by_id(els, "search.field")
+    field = element_by_id(els, "search.field")
     assert (field["label"], field["value"]) == ("Search horses", "Search horses")
-    pw = _by_id(els, "pw")
+    pw = element_by_id(els, "pw")
     assert (pw["label"], pw["value"]) == (None, None)
-    pick = _by_id(els, "pick")
+    pick = element_by_id(els, "pick")
     assert (pick["label"], pick["value"]) == ("Coat", "Bay")
 
 
@@ -1190,7 +1169,7 @@ def test_delete_text_arms_the_read_barrier(monkeypatch: pytest.MonkeyPatch) -> N
     # #2388: a deletion shows only in the field's `value`, so the read after it must postdate it, the
     # same barrier a pan arms. Without it a lagging tree answers with the pre-delete text — the adb
     # conformance lane's `test_delete_text_reduces_the_field_length` failure.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     driver, _ = _resident_driver(
         reads=[(FIXTURE, 1000.0), (FIXTURE, 1000.0), (FIXTURE, 1001.0)],
@@ -1214,7 +1193,7 @@ def test_select_all_focuses_the_field_then_sends_ctrl_a() -> None:
 
 def _select_then_copy(monkeypatch: pytest.MonkeyPatch, *, mark: float | None) -> list[str]:
     """The reads and chords of a select-all + copy, in order, with `mark` as the device clock."""
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     events: list[str] = []
     base_run = _root_touch_run([])
@@ -1251,7 +1230,7 @@ def test_copy_still_waits_when_the_focusing_tap_left_a_marked_barrier(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # The coordinate tap arms its own marked barrier (2000). It must not disarm the chord's (4000).
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     events: list[str] = []
     newest = 1000.0
@@ -1292,7 +1271,7 @@ def test_select_and_copy_spend_no_read_lag_budget_without_a_mark(
 ) -> None:
     # The focusing tap leaves a markless barrier that a focus change never closes. Neither chord may
     # wait it out.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     driver = AdbDriver("U", run=_root_touch_run([]), fetch_clock=fetch_clock)
     driver.select_all({"id": "stable_refresh"})
@@ -1739,7 +1718,7 @@ def test_bounds_with_no_attribute_defaults_silently(caplog: pytest.LogCaptureFix
     no_bounds = FIXTURE.replace(' bounds="[0,100][200,200]"', "")
     with caplog.at_level(logging.WARNING):
         els = parse_hierarchy(no_bounds)
-    assert _by_id(els, "stable_refresh")["frame"] == (0.0, 0.0, 0.0, 0.0)
+    assert element_by_id(els, "stable_refresh")["frame"] == (0.0, 0.0, 0.0, 0.0)
     assert caplog.records == []
 
 
@@ -1752,7 +1731,7 @@ def test_bounds_with_a_malformed_attribute_warns_rather_than_defaulting_silently
     malformed = FIXTURE.replace('bounds="[0,100][200,200]"', 'bounds="not-a-bounds-string"')
     with caplog.at_level(logging.WARNING):
         els = parse_hierarchy(malformed)
-    assert _by_id(els, "stable_refresh")["frame"] == (0.0, 0.0, 0.0, 0.0)
+    assert element_by_id(els, "stable_refresh")["frame"] == (0.0, 0.0, 0.0, 0.0)
     assert any("did not match the expected format" in r.message for r in caplog.records)
 
 
@@ -1770,26 +1749,6 @@ def test_bounds_malformed_on_many_nodes_warns_once_per_parse_not_once_per_node(
     warnings = [r for r in caplog.records if "did not match the expected format" in r.message]
     assert len(warnings) == 1
     assert "2 node(s)" in warnings[0].message
-
-
-# `getevent -lp` on the Android emulator: several identical `virtio_input_multi_touch_*` nodes, of
-# which only the lowest-numbered `/dev/input/eventN` is wired to the display (BE-0208), plus a
-# non-touch key node that must be ignored. Trimmed to the axes the parser reads.
-GETEVENT_LP = """add device 1: /dev/input/event11
-  name:     "virtio_input_multi_touch_11"
-    events:
-        ABS_MT_POSITION_X     : value 0, min 0, max 32767, fuzz 0, flat 0, resolution 0
-        ABS_MT_POSITION_Y     : value 0, min 0, max 32767, fuzz 0, flat 0, resolution 0
-add device 11: /dev/input/event1
-  name:     "virtio_input_multi_touch_1"
-    events:
-        ABS_MT_POSITION_X     : value 0, min 0, max 32767, fuzz 0, flat 0, resolution 0
-        ABS_MT_POSITION_Y     : value 0, min 0, max 32767, fuzz 0, flat 0, resolution 0
-add device 12: /dev/input/event0
-  name:     "gpio-keys"
-    events:
-        KEY (0001): 0072  0073  0074
-"""
 
 
 def test_parse_touch_device_picks_lowest_numbered_touch_node() -> None:
@@ -2079,29 +2038,6 @@ def test_scroll_on_empty_tree_fails_loudly_without_bogus_swipes() -> None:
 ANIMATING = FIXTURE.replace("[0,100][200,200]", "[0,110][200,210]")
 
 
-def _moved(y: int) -> str:
-    """FIXTURE with stable_refresh shifted to y — a distinct frame for an animation step."""
-    return FIXTURE.replace("[0,100][200,200]", f"[0,{y}][200,{y + 100}]")
-
-
-class _Clock:
-    """A fake monotonic clock: `sleep` advances it, so wall-clock-bounded loops run instantly."""
-
-    def __init__(self) -> None:
-        self.t = 0.0
-
-    def monotonic(self) -> float:
-        return self.t
-
-    def sleep(self, seconds: float) -> None:
-        self.t += seconds
-
-    def __getattr__(self, name: str) -> Any:
-        # Everything but the two members above (`time()` / `perf_counter()` for trace records)
-        # stays the real clock.
-        return getattr(real_time, name)
-
-
 @pytest.fixture(autouse=True)
 def _no_real_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     """Run every settle, catch-up, and not-found wait in this file on a fake clock.
@@ -2109,9 +2045,9 @@ def _no_real_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     The driver bounds those waits by wall clock (`_SETTLE_DEADLINE_S`, `_READ_LAG_S`,
     `_RESOLVE_TIMEOUT_S`), so a test whose scripted tree never settles would otherwise sleep the
     whole budget for real. The loops still run to the same deadline; only the sleeping is
-    skipped. A test that reads the clock installs its own `_Clock` over this one.
+    skipped. A test that reads the clock installs its own `SteppedClock` over this one.
     """
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     monkeypatch.setattr(coordinate_tree, "time", clock)
 
@@ -2133,17 +2069,17 @@ def test_settle_keeps_polling_past_the_old_count_until_frames_stop(
     # resident channel, ~0.1s) still spans a real fling. A frame that moves for MORE reads than the
     # old 3-poll cap, then rests, must settle on the RESTING frame — the old count-bound would have
     # returned a still-moving frame (the 4th read) and tapped a stale coordinate.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     # cache baseline, then move for 5 reads (past the old cap of 3) before two equal resting reads.
-    run, _ = _scripted([FIXTURE, _moved(110), _moved(130), _moved(150), _moved(165), _moved(170), _moved(170)])  # fmt: skip
+    run, _ = _scripted([FIXTURE, moved_fixture(110), moved_fixture(130), moved_fixture(150), moved_fixture(165), moved_fixture(170), moved_fixture(170)])  # fmt: skip
     driver = AdbDriver("U", run=run)  # type: ignore[arg-type]
     driver._SETTLE_POLL_S = 0.1
     driver._SETTLE_DEADLINE_S = 2.0
     driver.query()  # cache FIXTURE (resting y=100 baseline)
     tree = driver._settle()
     # Settled on the resting frame (y=170), not any moving frame — proves it polled past the old cap.
-    assert _by_id(tree, "stable_refresh")["frame"] == (0.0, 170.0, 200.0, 100.0)
+    assert element_by_id(tree, "stable_refresh")["frame"] == (0.0, 170.0, 200.0, 100.0)
     assert clock.t < driver._SETTLE_DEADLINE_S  # returned on stability, before the deadline
 
 
@@ -2152,14 +2088,14 @@ def test_settle_gives_up_at_the_wall_clock_deadline_when_never_stable(
 ) -> None:
     # A screen that never stops moving must not spin forever: the poll is bounded by a wall-clock
     # deadline (independent of read cost), after which _settle returns the latest tree.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     reads = [0]
 
     def run(args: list[str]) -> str:
         if "dump" in args:
             reads[0] += 1
-            return _moved(100 + reads[0] * 5)  # every read is a new frame — never settles
+            return moved_fixture(100 + reads[0] * 5)  # every read is a new frame — never settles
         return ""
 
     driver = AdbDriver("U", run=run)
@@ -2190,7 +2126,7 @@ def test_settle_does_not_trust_a_coincidental_match_with_no_catchup_pending() ->
     tree = driver._settle()
     # Settled on the true rest frame (FIXTURE), not the coincidentally-repeated transient one —
     # proves `_settle` polled past it rather than trusting the bare match.
-    assert _by_id(tree, "stable_refresh")["frame"] == (0.0, 100.0, 200.0, 100.0)
+    assert element_by_id(tree, "stable_refresh")["frame"] == (0.0, 100.0, 200.0, 100.0)
     assert calls[0] == 5  # the 2 external reads, _settle's own fresh read, then 2 more to converge
 
 
@@ -2215,14 +2151,14 @@ def test_settled_key_resets_when_the_poll_never_converges(
     # A tree that never stops moving must not leave behind a "proven" key either — the poll gave up
     # without ever seeing two consecutive reads agree, so a later bare match against wherever it landed
     # is exactly the coincidence the fix above guards against.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     reads = [0]
 
     def run(args: list[str]) -> str:
         if "dump" in args:
             reads[0] += 1
-            return _moved(100 + reads[0] * 5)  # every read is a new frame — never settles
+            return moved_fixture(100 + reads[0] * 5)  # every read is a new frame — never settles
         return ""
 
     driver = AdbDriver("U", run=run)
@@ -2240,7 +2176,7 @@ def test_catchup_dwell_close_sets_the_settled_key(
     # of rest, so it earns `_settle`'s fast path exactly like `_settle`'s own poll would (this is what
     # keeps `test_reads_the_runner_already_takes_close_the_barrier_for_free` free of extra polling)
     # (BE-0351).
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     run, _ = _capturing_run([FIXTURE, _scrolled(_SCROLLED_BY)])
     driver = AdbDriver("U", run=run)
@@ -2260,7 +2196,7 @@ def test_catchup_mark_postdate_close_does_not_set_the_settled_key(
     # to the gesture — never rest: a still-moving fling can keep publishing well past the first read
     # that postdates the actuation mark. Crediting it as "proven" here would resurrect the `gestures`
     # flake on the resident channel specifically, which is the path the real regression ran on.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     driver, _ = _resident_driver(
         reads=[(FIXTURE, 1000.0), (FIXTURE, 1000.0), (FIXTURE, 1001.0)],
@@ -2306,9 +2242,9 @@ def _scrolled(dy: int) -> str:
 
 
 # The tree mid-catch-up: Android republishes node bounds one node at a time, so the first read that
-# differs from the pre-pan projection can still carry most of the old frames. `_moved` shifts only
-# `stable_refresh`, which is exactly that shape (the failing run's own post-press read looked like it).
-_TORN = _moved(100 + _SCROLLED_BY)
+# differs from the pre-pan projection can still carry most of the old frames. `moved_fixture` shifts
+# only `stable_refresh`, which is exactly that shape (the failing run's own post-press read looked like it).
+_TORN = moved_fixture(100 + _SCROLLED_BY)
 
 
 _LONG_PRESS_MS = "700"  # `long_press(..., 0.7)` → `round(duration * 1000)`
@@ -2345,7 +2281,7 @@ def test_long_press_waits_for_the_tree_to_catch_up_with_the_pan(
     # reads still describe the pre-pan screen, and only the third publishes the new frames. The press
     # must be aimed at the published centre. The stale reads agree with each other, so the
     # two-consecutive-equal-reads settle alone accepts them — this is what the catch-up wait adds.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     run, calls = _capturing_run([FIXTURE, FIXTURE, FIXTURE, _scrolled(_SCROLLED_BY)])
     driver = AdbDriver("U", run=run)
@@ -2364,7 +2300,7 @@ def test_settle_rides_out_the_torn_read_the_catch_up_passes_through(
     # still carrying the old frame for the element being resolved. The tear is held here for several
     # consecutive reads, so a two-equal-reads check inside the tear would agree with itself and return
     # `stable.submit` at its pre-pan y — only the dwell rides this out.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     torn_reads = [_TORN] * 4
     run, _ = _capturing_run([FIXTURE, FIXTURE, *torn_reads, _scrolled(_SCROLLED_BY)])
@@ -2372,7 +2308,7 @@ def test_settle_rides_out_the_torn_read_the_catch_up_passes_through(
     driver.query()
     driver.swipe((10, 300), (10, 100))
     tree = driver._settle()
-    assert _by_id(tree, "stable.submit")["frame"] == (0.0, 127.0, 200.0, 100.0)
+    assert element_by_id(tree, "stable.submit")["frame"] == (0.0, 127.0, 200.0, 100.0)
 
 
 def test_settled_query_is_the_settle_a_directional_swipe_anchors_on(
@@ -2385,14 +2321,19 @@ def test_settled_query_is_the_settle_a_directional_swipe_anchors_on(
     # — the same lag the long-press regression above pins, reached by the one door the catch-up
     # barrier did not cover. `settled_query` is the seam that closes it, so it must wait the barrier
     # out exactly as `_settle` does rather than return the stale tree.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     run, _ = _capturing_run([FIXTURE, FIXTURE, FIXTURE, _scrolled(_SCROLLED_BY)])
     driver = AdbDriver("U", run=run)
     assert isinstance(driver, base.SettledReadProvider)
     driver.query()
     driver.swipe((10, 300), (10, 100))
-    assert _by_id(driver.settled_query(), "stable.submit")["frame"] == (0.0, 127.0, 200.0, 100.0)
+    assert element_by_id(driver.settled_query(), "stable.submit")["frame"] == (
+        0.0,
+        127.0,
+        200.0,
+        100.0,
+    )
 
 
 def test_reads_the_runner_already_takes_close_the_barrier_for_free(
@@ -2402,7 +2343,7 @@ def test_reads_the_runner_already_takes_close_the_barrier_for_free(
     # immediately. The runner's own reads between a pan and the next actuator (a `wait`, an `assert`, a
     # post-step capture) are spread over real time, so they satisfy the dwell themselves and the next
     # `_settle` has nothing pending: no extra reads, no wall-clock burned inside the actuator.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     run, _ = _capturing_run([FIXTURE, _scrolled(_SCROLLED_BY)])
     driver = AdbDriver("U", run=run)
@@ -2424,7 +2365,7 @@ def test_an_external_torn_read_does_not_close_the_barrier(
     # Closing the barrier there would hand the next actuator a partly-stale tree with no dwell left to
     # ride the tear out, and `_settle`'s two-equal-reads poll would accept it — the same failure this
     # fix exists to stop, reached by another door. So a torn read must leave the barrier open.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     run, calls = _capturing_run([FIXTURE, _TORN, _TORN, _scrolled(_SCROLLED_BY)])
     driver = AdbDriver("U", run=run)
@@ -2443,7 +2384,7 @@ def test_a_degenerate_read_does_not_close_the_barrier(
     # must not count as the pan being published, or the barrier is spent on a tree the read path is
     # itself still retrying and the actuator resolves against pre-pan frames. Two such reads spaced
     # past the dwell are what the dwell alone cannot reject — hence the explicit degenerate skip.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     empties = [NULL_ROOT] * 14  # enough to outlive the transient-empty retries on both reads
     run, calls = _capturing_run([FIXTURE, *empties, *([FIXTURE] * 12), _scrolled(_SCROLLED_BY)])
@@ -2497,7 +2438,7 @@ def test_a_marked_read_closes_the_catch_up_the_instant_it_postdates_the_actuatio
     # path's dwell would wait out the whole budget. Only the device event mark advancing proves the
     # update was published: mark 1000 → 1000 is still stale, and 1001 postdates the actuation and is
     # caught up at once, with no dwell.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     driver, _ = _resident_driver(
         reads=[(FIXTURE, 1000.0), (FIXTURE, 1000.0), (FIXTURE, 1001.0)],
@@ -2519,7 +2460,7 @@ def test_a_marked_read_that_never_postdates_falls_through_at_the_budget(
     # The mark is a genuine condition wait, so the wall-clock budget becomes a ceiling it rarely reaches
     # (Unit 3). But if the device never publishes — every read keeps the stale mark — the ceiling still
     # bounds the wait and gives up loudly, exactly as the dump path does when a pan moved no frame.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     driver, _ = _resident_driver(reads=[(FIXTURE, 1000.0)], clocks=[1000.0])
     driver._READ_LAG_S = 0.5
@@ -2537,7 +2478,7 @@ def test_the_actuation_mark_is_taken_before_the_gesture_fires(
 ) -> None:
     # The mark must anchor a "before the gesture" instant: taken after the actuation, a read the gesture
     # itself triggered could postdate it and release the barrier on a still-pre-gesture tree.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     driver, events = _resident_driver(reads=[(FIXTURE, 1000.0)], clocks=[1000.0])
     driver.query()
@@ -2551,7 +2492,7 @@ def test_read_postdates_actuation_confirms_only_a_genuine_postdate(
     # The predicate the `extract` settle poll consults (Unit 3): false until a read positively postdates
     # the gesture's device mark, then true, and reset false by the next actuation. It is a confirmation,
     # not "is the barrier quiet" — so a fresh driver reads false before any actuation at all.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     driver, _ = _resident_driver(
         reads=[(FIXTURE, 1000.0), (FIXTURE, 1000.0), (FIXTURE, 1001.0)],
@@ -2575,7 +2516,7 @@ def test_read_postdates_actuation_stays_false_when_the_actuation_armed_no_mark_b
     # catch-up and there is no device mark to postdate. The barrier being trivially "closed" must NOT
     # read as a confirmed order — otherwise a mutating `extract` step on one of these actuators would
     # bypass the Unit 1 wall-clock barrier it depends on. A later read must not flip it true either.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     driver, _ = _resident_driver(reads=[(FIXTURE, 1000.0), (FIXTURE, 2000.0)], clocks=[1000.0])
     driver.query()
@@ -2591,7 +2532,7 @@ def test_read_source_requests_the_pending_actuation_mark_as_since(
     # BE-0332 Unit 4: the device blocks until a read postdates the requested mark, so the host must tell
     # it which mark to wait past — the pending catch-up's actuation mark. A read with no gesture pending
     # requests none, so the device returns at once.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     seen: list[float | None] = []
 
@@ -2614,9 +2555,9 @@ def test_a_pan_with_no_fresh_read_takes_its_baseline_from_the_screen(
     # cached projection can predate an earlier actuation. Inheriting it is worse than having none: the
     # first post-pan read differs from it, the barrier credits the pan as published, and the pan's own
     # lag goes unwaited. The baseline is therefore re-read when something has actuated since.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
-    before, after = _moved(150), _scrolled(_SCROLLED_BY)
+    before, after = moved_fixture(150), _scrolled(_SCROLLED_BY)
     # FIXTURE: the read taken before the earlier tap. `before`: that tap's published effect, still
     # pre-pan. `after`: the pan finally published. `before` is held for more reads than a wrongly
     # inherited baseline needs to settle on it, so only a re-read baseline reaches `after`.
@@ -2638,7 +2579,7 @@ def test_a_second_pan_waits_for_the_first_to_publish_before_taking_its_baseline(
     # `resolve_unique`, never `_settle`. Under the lag this fix fights, the second pan's baseline read
     # still shows the pre-first-pan screen, so seeding from it makes the first pan's publish look like
     # the second pan landing, and the actuator resolves a tree missing the second pan's delta.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     first, both = _scrolled(-100), _scrolled(-173)  # the first pan's delta, then both pans'
     run, calls = _capturing_run([FIXTURE, *([FIXTURE] * 3), *([first] * 16), both])
@@ -2692,7 +2633,7 @@ def test_tap_then_long_press_resolves_against_the_published_tree(
     # later read publishes the new frames. The long press that follows must aim at the published
     # centre, not the pre-tap one — the same guarantee a pan already has, now for a tap (BE-0332 Unit
     # 2). stable.submit is [0,200][200,300] before, so centre y 250; after the -73 pan, centre y 177.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     run, calls = _capturing_run([FIXTURE, FIXTURE, FIXTURE, FIXTURE, _scrolled(_SCROLLED_BY)])
     driver = AdbDriver("U", run=run)
@@ -2750,7 +2691,7 @@ def test_catch_up_gives_up_loudly_at_the_lag_budget_when_the_pan_changed_nothing
     # A pan at the end of the content legitimately moves nothing, so the projection never differs. The
     # wait is bounded by wall-clock and spent once, rather than blocking the run forever — and it says
     # so, because the alternative is the bare `expect` mismatch that cost a full artifact investigation.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     run, _ = _capturing_run([FIXTURE])
     driver = AdbDriver("U", run=run)
@@ -2760,7 +2701,7 @@ def test_catch_up_gives_up_loudly_at_the_lag_budget_when_the_pan_changed_nothing
     with caplog.at_level(logging.WARNING, logger="bajutsu.adb.resident"):
         tree = driver._settle()
     assert clock.t >= driver._READ_LAG_S
-    assert _by_id(tree, "stable.submit")["frame"] == (0.0, 200.0, 200.0, 100.0)  # unmoved
+    assert element_by_id(tree, "stable.submit")["frame"] == (0.0, 200.0, 200.0, 100.0)  # unmoved
     assert driver._catchup is None  # spent, so the next resolve does not pay it again
     # Both causes named, because the driver cannot tell them apart and this very case is the benign
     # one: asserting the lag alone would point an investigator at a bug that never happened. A pan at
@@ -2780,7 +2721,7 @@ def test_the_read_lag_warning_reports_the_marks_it_waited_on(
     # The warning appeared three times in a failing lane run and settled nothing, because it named two
     # causes and no evidence. On the mark path the numbers are decisive: a newest read mark that never
     # passed the actuation mark means the device published no accessibility event at all.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     run, _ = _capturing_run([FIXTURE])
     driver = AdbDriver(
@@ -2803,7 +2744,7 @@ def test_a_tree_that_never_settles_says_so(
 ) -> None:
     # Falling through the settle deadline hands the next actuator a screen that was still moving. That
     # was silent, so a coordinate resolved off a mid-animation frame looked exactly like a good one.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     moving = [FIXTURE.replace("0,100][200,200", f"0,{100 + n}][200,{200 + n}") for n in range(200)]
     run, _ = _capturing_run(moving)
@@ -2822,7 +2763,7 @@ def test_a_non_resolving_actuator_does_not_arm_the_catch_up_wait(
     # has no target at all, so neither arms — that waits for the resident reader's read mark, which
     # postdates *every* actuation (BE-0332 Unit 3). Arming here would only steal a following pan's
     # fresh baseline. The center-resolving taps that *do* arm are covered by the `_arms_` tests above.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     run, _ = _capturing_run([FIXTURE])
     driver = AdbDriver("U", run=run)
@@ -3549,7 +3490,7 @@ def test_press_key_arms_the_read_barrier_with_a_device_clock(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # With a device clock the read after a key press must postdate it, as after `select_all`.
-    clock = _Clock()
+    clock = SteppedClock()
     monkeypatch.setattr(adb_driver_impl, "time", clock)
     driver, _ = _resident_driver(
         reads=[(FIXTURE, 1000.0), (FIXTURE, 1000.0), (FIXTURE, 1001.0)],

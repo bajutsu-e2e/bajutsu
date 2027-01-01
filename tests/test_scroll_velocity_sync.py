@@ -23,7 +23,7 @@ def _one(path: str, pattern: str) -> float:
 
 def test_the_conformance_suite_measures_beside_the_runners_own_band_edge() -> None:
     runner = _one(_SWIFT, r"let longDragLength: Double = ([\d.]+)")
-    suite = _one("tests/test_driver_conformance_ondevice.py", r"scroll_band_edge = ([\d.]+)")
+    suite = _one("tests/_xcuitest_harness.py", r"scroll_band_edge = ([\d.]+)")
     assert runner == suite
 
 

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from test_ctrf import _validate
+from _ctrf_schema import validate_ctrf
 
 from bajutsu.common.report.ctrf import ctrf_json
 from bajutsu.common.report.html import html_report, write_report
@@ -45,7 +45,7 @@ _PROVENANCE: dict[str, object] = {
 
 def _environment(provenance: dict[str, object]) -> Any:
     doc: Any = ctrf_json("20260704-101500", [], provenance=provenance)
-    _validate(doc)
+    validate_ctrf(doc)
     return doc["results"].get("environment")
 
 

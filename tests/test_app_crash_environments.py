@@ -645,11 +645,11 @@ def test_start_stamps_the_launch_marker_before_launching_the_app() -> None:
     # of an app that crashed during that very launch (Unit 13's own "startup-crash" case: the one
     # shape neither showcase fixture, which taps its trigger mid-scenario, can exercise on real
     # hardware).
-    from test_adb_lifecycle import _eff, _resolve_activity_run
+    from _adb_lifecycle_fakes import android_eff, resolve_activity_run
 
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run(calls))
-    env.start(_eff(device_kind="emulator"), ResolvedPreconditions())
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run(calls))
+    env.start(android_eff(device_kind="emulator"), ResolvedPreconditions())
 
     joined = [" ".join(c) for c in calls]
     date_index = next(
@@ -660,17 +660,17 @@ def test_start_stamps_the_launch_marker_before_launching_the_app() -> None:
 
 
 def test_relauncher_stamps_the_launch_marker_before_launching_the_app() -> None:
-    from test_adb_lifecycle import _eff, _resolve_activity_run
+    from _adb_lifecycle_fakes import android_eff, resolve_activity_run
 
     from bajutsu.common.scenario import Relaunch, Scenario
 
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run(calls))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run(calls))
     scenario = Scenario.model_validate(
         {"name": "s", "preconditions": {}, "steps": [{"tap": {"id": "x"}}]}
     )
     # Two elements satisfy `await_ready`'s bare-count rung so the closure returns without spinning.
-    relaunch = env.relauncher(_eff(), scenario, FakeDriver([_el("a", "A"), _el("b", "B")]))
+    relaunch = env.relauncher(android_eff(), scenario, FakeDriver([_el("a", "A"), _el("b", "B")]))
     relaunch(Relaunch())
 
     joined = [" ".join(c) for c in calls]
@@ -682,11 +682,11 @@ def test_relauncher_stamps_the_launch_marker_before_launching_the_app() -> None:
 
 
 def test_crawl_reset_stamps_the_launch_marker_before_launching_the_app() -> None:
-    from test_adb_lifecycle import _eff, _resolve_activity_run
+    from _adb_lifecycle_fakes import android_eff, resolve_activity_run
 
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run(calls))
-    env.crawl_reset(_eff())(FakeDriver([_el("a", "A"), _el("b", "B")]))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run(calls))
+    env.crawl_reset(android_eff())(FakeDriver([_el("a", "A"), _el("b", "B")]))
 
     joined = [" ".join(c) for c in calls]
     date_index = next(

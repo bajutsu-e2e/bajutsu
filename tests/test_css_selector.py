@@ -10,8 +10,8 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from _playwright_fakes import fake_page_driver
 from pydantic import ValidationError
-from test_playwright import _driver
 
 from bajutsu.analysis import audit
 from bajutsu.codegen import playwright as pw_codegen
@@ -23,7 +23,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator.actions.handlers import gestures
 from bajutsu.common.scenario import Exists, PointSelector, Scenario, Selector, Step
 
-_HIT = {"count": 1, "frame": [0, 0, 10, 10], "ok": True, "cover": None, "rect": None}
+HIT_OK = {"count": 1, "frame": [0, 0, 10, 10], "ok": True, "cover": None, "rect": None}
 
 
 def _step(raw: dict[str, Any]) -> Step:
@@ -169,7 +169,7 @@ def test_a_covered_css_tap_skips_the_snapshot_scroll_recovery() -> None:
 
 
 def _scripted(results: list[dict[str, Any]]) -> tuple[Any, Any]:
-    drv, page = _driver([])
+    drv, page = fake_page_driver([])
     queue = list(results)
     scripted: Any = page  # the fake page's evaluate is replaced wholesale for these tests
     scripted.evaluate = lambda _expr: queue.pop(0) if len(queue) > 1 else queue[0]
@@ -177,14 +177,14 @@ def _scripted(results: list[dict[str, Any]]) -> tuple[Any, Any]:
 
 
 def test_css_tap_waits_for_the_target_to_render() -> None:
-    drv, page = _scripted([{"count": 0}, {"count": 0}, _HIT])
+    drv, page = _scripted([{"count": 0}, {"count": 0}, HIT_OK])
     drv.tap({"css": "a"}, timeout=5)
     assert page.mouse.calls == [("click", 5.0, 5.0)]
 
 
 def test_css_tap_waits_for_a_cover_to_clear() -> None:
-    covered = {**_HIT, "ok": False, "cover": "toast", "rect": [0, 0, 10, 10]}
-    drv, page = _scripted([covered, _HIT])
+    covered = {**HIT_OK, "ok": False, "cover": "toast", "rect": [0, 0, 10, 10]}
+    drv, page = _scripted([covered, HIT_OK])
     drv.double_tap({"css": "a"}, timeout=5)
     assert page.mouse.calls == [("dblclick", 5.0, 5.0)]
 
@@ -204,7 +204,7 @@ def test_css_tap_reports_zero_matches_at_the_timeout() -> None:
 
 
 def test_css_tap_names_the_last_cover_at_the_timeout() -> None:
-    covered = {**_HIT, "ok": False, "cover": "div#overlay", "rect": [0, 0, 50, 50]}
+    covered = {**HIT_OK, "ok": False, "cover": "div#overlay", "rect": [0, 0, 50, 50]}
     drv, page = _scripted([covered])
     with pytest.raises(base.ElementNotTappable, match="'div#overlay'"):
         drv.long_press({"css": "a"}, 0.0, timeout=0.1)
@@ -364,13 +364,13 @@ def test_css_tap_defaults_to_a_ten_second_bound(monkeypatch: pytest.MonkeyPatch)
         return real(timeout, *args)
 
     monkeypatch.setattr(base, "deadline_ticks", spy)
-    drv, _ = _scripted([_HIT])
+    drv, _ = _scripted([HIT_OK])
     drv.tap({"css": "a"})
     assert bounds == [10.0]
 
 
 def test_css_tap_names_an_off_viewport_center() -> None:
-    far = {**_HIT, "frame": [0, 5000, 10, 10], "ok": False, "reason": "offscreen"}
+    far = {**HIT_OK, "frame": [0, 5000, 10, 10], "ok": False, "reason": "offscreen"}
     drv, page = _scripted([far])
     with pytest.raises(base.ElementNotTappable, match=r"center \(5, 5005\) stayed outside"):
         drv.tap({"css": "a"}, timeout=0.1)
@@ -378,14 +378,14 @@ def test_css_tap_names_an_off_viewport_center() -> None:
 
 
 def test_css_tap_names_pointer_events_none() -> None:
-    inert = {**_HIT, "ok": False, "reason": "pointerEvents"}
+    inert = {**HIT_OK, "ok": False, "reason": "pointerEvents"}
     drv, _ = _scripted([inert])
     with pytest.raises(base.ElementNotTappable, match="pointer-events: none"):
         drv.tap({"css": "a"}, timeout=0.1)
 
 
 def test_css_tap_keeps_a_covered_match_that_vanished_on_the_last_poll() -> None:
-    covered = {**_HIT, "ok": False, "reason": "covered", "cover": "toast", "rect": [0, 0, 1, 1]}
+    covered = {**HIT_OK, "ok": False, "reason": "covered", "cover": "toast", "rect": [0, 0, 1, 1]}
     drv, _ = _scripted([covered, {"count": 0}])
     with pytest.raises(base.ElementNotTappable, match="'toast'"):
         drv.tap({"css": "a"}, timeout=0.1)
@@ -637,7 +637,7 @@ def test_a_native_backend_refuses_query_css() -> None:
 
 
 def test_playwright_query_css_with_nothing_to_read_asks_the_page_nothing() -> None:
-    drv, page = _scripted([_HIT])
+    drv, page = _scripted([HIT_OK])
     assert drv.query_css([]) == []
     scripted: Any = page
     scripted.evaluate = lambda _expr: "not a list"
@@ -646,14 +646,14 @@ def test_playwright_query_css_with_nothing_to_read_asks_the_page_nothing() -> No
 
 
 def test_a_css_gesture_anchor_comes_from_the_polled_target() -> None:
-    drv, _ = _scripted([_HIT])
+    drv, _ = _scripted([HIT_OK])
     (_cx, _cy, r), el = drv._gesture_anchor({"css": "a"})
     assert el["frame"] == (0, 0, 10, 10) and r > 0
 
 
 def test_select_option_resolves_a_css_select_through_the_poll() -> None:
-    drv, page = _scripted([_HIT])
-    queue: list[Any] = [_HIT, "ok"]
+    drv, page = _scripted([HIT_OK])
+    queue: list[Any] = [HIT_OK, "ok"]
     scripted: Any = page
     scripted.evaluate = lambda _expr: queue.pop(0)
     drv.select_option({"css": "select.size"}, "m")
