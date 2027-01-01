@@ -153,9 +153,10 @@ blocking.
 A newer push to a PR cancels the stale run. Each merge to `main` keeps its own result.
 [`tests/test_ci_mirrors_gate.py`](../../tests/test_ci_mirrors_gate.py) fails when the `check` job misses a step of `make check`.
 
-`CodeQL` analyzes the product code and skips `tests/`, as
-[`codeql-config.yml`](../../.github/codeql/codeql-config.yml) sets. The tests pass made-up secrets to
-product functions, and CodeQL reports those values as real ones.
+`CodeQL` analyzes the product code and skips `tests/`, which
+[`codeql-config.yml`](../../.github/codeql/codeql-config.yml) excludes. The tests pass made-up
+secrets to product functions. A scan that covered them would report the product line as handling a
+real secret and fail the required check.
 
 ### Required checks
 
