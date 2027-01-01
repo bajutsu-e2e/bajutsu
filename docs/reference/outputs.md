@@ -25,7 +25,7 @@ runs/20261208-124150/
 | Path | Meaning |
 |---|---|
 | `<runId>` | UTC start time as `YYYYmmdd-HHMMSS`. `bajutsu audit` prefixes it with `audit-`. See [`new_run_id`](../../bajutsu/common/run_meta/id.py). |
-| `run.json` | `runId`, `target`, `sourceName`, `label`, the planned `scenarios` names, and `provenance` (tool, Git, and config source). It holds no verdict. See [`abort.py`](../../bajutsu/run/abort.py). |
+| `run.json` | `schemaVersion` (the manifest's, see [manifest versions](manifest-versions.md)), `runId`, `target`, `sourceName`, `label`, the planned `scenarios` names, and `provenance` (tool, Git, and config source). It holds no verdict. See [`abort.py`](../../bajutsu/run/abort.py). |
 | `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a URL path become `_`. A scenario with no source file uses a slug of its name instead: lowercase `ASCII` letters and digits with `-` between runs. The stem or slug is capped at 60 characters. See [`scenario_slug`](../../bajutsu/common/orchestrator/types/_functions.py), [`evidence_sid`](../../bajutsu/common/runner/pipeline.py). |
 | `<sid>/step<N>/` | Evidence of an unnamed step `N`, counted from 0. |
 | `<sid>/<NNN>-<name>/` | Evidence of a step with a `name`: `NNN` is the same count, zero-padded to three digits. A name over 100 UTF-8 bytes is cut and ends with a short hash. See [`step_dir_name`](../../bajutsu/common/orchestrator/types/_functions.py). |
@@ -238,7 +238,7 @@ The history views of the command line skip a rerun by default. `stats`, `flakine
 
 ## Aborted runs
 
-`manifest.json` exists once a run has ended. A device error or an unexpected exception can abort a run. `run` then writes a manifest and reports that do not pass ([`run/cli.py`](../../bajutsu/run/cli.py)). `ok` is `false`, and `aborted` holds the reason. A finished scenario keeps the verdict in its `result.json`, and every other scenario does not pass. JUnit and CTRF add a `run aborted` case. `SIGKILL` and an out-of-memory stop leave no time to write these. The directory keeps `run.json` and each finished `result.json`.
+A device error or an unexpected exception can abort a run. `run` then writes a manifest and reports that do not pass ([`run/cli.py`](../../bajutsu/run/cli.py)). `ok` is `false`, and `aborted` holds the reason. A finished scenario keeps the verdict in its `result.json`, and every other scenario does not pass. JUnit and CTRF add a `run aborted` case. `SIGKILL` and an out-of-memory stop leave no time to write any of this. That directory keeps `run.json` and each finished `result.json`.
 
 ## report.html and regeneration
 
