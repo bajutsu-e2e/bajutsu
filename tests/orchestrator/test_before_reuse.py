@@ -121,6 +121,34 @@ def test_a_backend_without_resolving_reads_keeps_fresh_shots(tmp_path: Path) -> 
     assert _second(result) == BeforeScreenshot("fresh", before_capture.DECLINED_NO_REPORT)
 
 
+class _NoSystemAlerts(FakeDriver):
+    """A backend such as Playwright, which the configured guard has nothing to answer on."""
+
+    CAPABILITIES = FakeDriver.CAPABILITIES - {base.Capability.HANDLE_SYSTEM_ALERT}
+    shots = 0
+
+    def screenshot(self, path: str) -> None:
+        super().screenshot(path)
+        self.shots += 1
+        Path(path).write_bytes(f"shot{self.shots}".encode())
+
+
+def test_a_guard_on_a_backend_without_system_alerts_takes_one_shot_per_step(
+    tmp_path: Path,
+) -> None:
+    driver = _NoSystemAlerts(_screen())
+    result = _run(tmp_path, driver)
+    assert result.ok, result.failure
+    assert _second(result) == BeforeScreenshot("reused")
+    # step0's before and both after.png.
+    assert driver.shots == 3
+
+
+def test_such_a_backend_with_screen_interrupts_keeps_fresh_shots(tmp_path: Path) -> None:
+    result = _run(tmp_path, _NoSystemAlerts(_screen()), interrupts=_never_matches())
+    assert _second(result) == BeforeScreenshot("fresh", before_capture.DECLINED_NO_REPORT)
+
+
 def test_never_keeps_every_before_png_fresh(tmp_path: Path) -> None:
     result = _run(tmp_path, _Shooting(screen=_screen()), _WAITS, reuse=False)
     assert _second(result) == BeforeScreenshot("fresh", before_capture.DECLINED_DISABLED)

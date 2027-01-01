@@ -810,6 +810,13 @@ class _StepRunner:
                 shot.take(declined=before_capture.DECLINED_UNGUARDED_INTERRUPTS)
             else:
                 shot.take(reuse=True)
+        elif (
+            base.Capability.HANDLE_SYSTEM_ALERT not in self.cfg.driver.capabilities()
+            and not self._interrupts()
+        ):
+            # This backend has no native alert for the configured guard to answer, so no read of
+            # its can report one: the unguarded case above (BE-0407).
+            shot.take(reuse=True)
         elif resolving is None:
             shot.take(declined=before_capture.DECLINED_NO_REPORT)
         elif shot.previous_tree is None:

@@ -146,10 +146,10 @@ A step's `before.png` is fresh, or copies the previous `after.png`. The report n
 |---|---|
 | No alert guard, no screen `interrupts` entry | Always |
 | No alert guard, a screen `interrupts` entry | Never |
-| Alert guard | The step's own first read proves the screen is unchanged |
+| Alert guard on Playwright, adb, or the live XCUITest grid (they handle no system alerts), no screen `interrupts` entry | Always |
+| Any other alert guard | The step's own first read proves the screen is unchanged |
 
-Under an alert guard, that read must meet these conditions:
-
+Where the step's own read has to prove it, that read must meet these conditions:
 - The backend answers alerts inside its reads, as XCUITest does.
 - The read ran its SpringBoard check, and reports no alert or banner since the previous step.
 - Its element tree matches the previous step's tree in every field a selector reads.
