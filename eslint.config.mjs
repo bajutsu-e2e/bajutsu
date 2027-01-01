@@ -32,6 +32,7 @@ const BROWSER_GLOBALS = {
   Event: "readonly",
   EventSource: "readonly",
   MutationObserver: "readonly",
+  structuredClone: "readonly",
   TextDecoder: "readonly",
   URL: "readonly",
   URLSearchParams: "readonly",
