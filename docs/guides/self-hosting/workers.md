@@ -155,7 +155,9 @@ A lifecycle rule that filters by prefix matches from the start of the key:
 - A rule on `<base>` covers every org.
 - A rule on `<base><org>/` covers one org.
 
-Creating an org claims its slug as a top-level segment. A `default` org `evidence_prefix` under that segment is then refused. Objects already there fall inside the new org's partition. Pick a slug that no `default` org prefix uses.
+Creating an org claims its slug as a top-level segment. A `default` org `evidence_prefix` under that segment is then refused. So the admin API refuses a slug when the store already holds objects under `<base><slug>/`. The server needs permission to list the store for that check. It refuses the new org when the listing fails.
+
+Two cases escape the check. An `orgs:` entry in the configuration creates its org without it. A prefix with no objects yet does not show in the listing. Pick a slug that no `default` org prefix uses.
 
 A CI step that builds the location for [`--rerun-failed`](../../reference/cli-rerun-skill.md) must include the `<org>/` segment.
 

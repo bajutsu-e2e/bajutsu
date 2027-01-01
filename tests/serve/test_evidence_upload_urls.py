@@ -293,3 +293,37 @@ def test_build_state_holds_the_evidence_target(tmp_path: Path) -> None:
         evidence=target,
     )
     assert state.evidence is target
+
+
+@pytest.mark.parametrize(
+    ("objects", "failure", "want"),
+    [
+        ({}, None, 200),
+        ({"evidence/initech-web/r/a.png": b""}, None, 200),
+        ({"evidence/initech/r/a.png": b""}, None, 409),
+        ({}, OSError("denied"), 503),
+    ],
+)
+def test_create_org_refuses_a_slug_the_evidence_store_already_holds(
+    tmp_path: Path, objects: dict[str, bytes], failure: Exception | None, want: int
+) -> None:
+    store = _FakeStore(objects)
+    store.fail_with = failure
+    repository = _repo()
+    state = _state(tmp_path, evidence=EvidenceTarget(store=store, base_prefix="evidence/"))
+    state.repository = repository
+
+    _, status = ops.create_org(state, {"slug": "initech"})
+
+    assert status == want
+    assert ("initech" in {org.slug for org in repository.list_orgs()}) is (want == 200)
+
+
+def test_create_org_still_reports_a_taken_slug_as_taken(tmp_path: Path) -> None:
+    store = _FakeStore({"evidence/acme/r/a.png": b""})
+    state = _state(tmp_path, evidence=EvidenceTarget(store=store, base_prefix="evidence/"))
+    state.repository = _repo()
+
+    payload, status = ops.create_org(state, {"slug": "acme"})
+
+    assert status == 409 and "already exists" in payload["error"]
