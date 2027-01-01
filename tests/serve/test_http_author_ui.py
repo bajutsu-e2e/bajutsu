@@ -268,6 +268,8 @@ def test_tiling_follows_the_narrow_tier_across_resizes(tmp_path: Path) -> None:
     assert "NARROW_MQ.addEventListener('change',applyLayoutTier)" in text
     # The load-time decision goes through the same function, not a one-shot guard.
     assert "applyLayoutTier();" in text
+    # The entry module starts it — nothing in serve.tiling.mjs runs on import.
+    assert "initLayout();" in _author_js(tmp_path)
     assert "if(!NARROW_MQ.matches)initTiling();" not in text
     # Narrowing puts the pre-tiling DOM back rather than leaving the tiled root in place.
     assert "tiler.unmount()" in text
