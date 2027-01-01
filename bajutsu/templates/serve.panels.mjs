@@ -5,7 +5,7 @@
 // (the record/replay job ids, the selected run, the Run-result show/hide hooks) lives on the shared
 // `state` object rather than module-level lets, since more than one module writes it.
 import {
-  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, once,
+  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, postFile, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, once,
   openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable, hook, registerHooks,
   restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, setLabelChoice, copyShareLink,
@@ -74,13 +74,10 @@ async function sendHandoff(body){
   if(!state.recJobId)return;
   // Only hide the pane once we know the response actually reached the paused record — a resume that
   // didn't land (the job already ended / its stdin is gone) must not look like it succeeded.
-  try{
-    const r=await fetch('/api/jobs/'+state.recJobId+'/respond-human',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const d=await r.json().catch(()=>({}));
-    if(!r.ok){appendLine($('#rec-out'),'handoff response failed ('+r.status+'): '+(d.error||r.statusText));return;}
-    if(!d.resumed){appendLine($('#rec-out'),'handoff response did not resume the record (it may have already ended)');return;}
-    hideHandoffPanel();
-  }catch(e){appendLine($('#rec-out'),'handoff response failed: '+e);}
+  const d=await postJSON('/api/jobs/'+state.recJobId+'/respond-human',body);
+  if(d.error){appendLine($('#rec-out'),'handoff response failed: '+d.error);return;}
+  if(!d.resumed){appendLine($('#rec-out'),'handoff response did not resume the record (it may have already ended)');return;}
+  hideHandoffPanel();
 }
 function recRunDone(j){
   state.recRunPoll=null;state.recRunJobId=null;setBusy($('#rec-run'),$('#rec-runstop'),false);
@@ -149,11 +146,8 @@ async function pickRunBinary(file){
   try{const d=await getJSON('/api/artifacts/exists?kind=binary&sha256='+sha,null);have=!!(d&&d.exists);}catch(e){have=false;}
   if(!have){
     runBinaryStatus('Uploading '+file.name+' ('+fmtSize(file.size)+')…','run');
-    try{
-      const r=await fetch('/api/artifacts/binary',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file});
-      const d=await r.json();
-      if(!r.ok||d.error){runBinaryStatus((d&&d.error)||'upload failed','ng');return;}
-    }catch(e){runBinaryStatus('upload failed','ng');return;}
+    const d=await postFile('/api/artifacts/binary',file,'application/octet-stream');
+    if(d.error){runBinaryStatus(d.error,'ng');return;}
   }
   runBinary.sha=sha;
   const sel=$('#run-binary-stored');if(sel)sel.value='';
@@ -197,9 +191,7 @@ async function chooseReplayUpload(file){
   let d;
   try{
     if(/\.zip$/i.test(file.name)){
-      const r=await fetch('/api/scenarios/upload?target='+encodeURIComponent(target),
-        {method:'POST',headers:{'Content-Type':'application/zip'},body:file});
-      d=await r.json();
+      d=await postFile('/api/scenarios/upload?target='+encodeURIComponent(target),file,'application/zip');
       if(!d.error){
         const names=(d.scenarios||[]).map(s=>(s.overwritten?'overwrote ':'added ')+s.name);
         d={ok:true,summary:names.length?names.join(', '):'zip contained no scenarios'};
@@ -217,9 +209,7 @@ async function chooseReplayUpload(file){
       // and still reported as "added".
       try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf);}
       catch{setStatus(status,file.name+' is not valid UTF-8 text','ng');return;}
-      const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target,path:file.name,yaml:text})});
-      d=await r.json();
+      d=await postJSON('/api/scenario',{target,path:file.name,yaml:text},'upload failed');
       if(!d.error)d={ok:true,summary:(d.overwritten?'overwrote ':'added ')+file.name};
     }
   }catch(e){setStatus(status,'upload failed','ng');return;}
@@ -280,13 +270,9 @@ async function replayAudit(){
   const badge=$('#scn-grade'),target=$('#target').value,path=$('#scn').value,seq=++replayAuditSeq;
   badge.hidden=true;
   if(!target||!path)return;
-  try{
-    const r=await fetch('/api/audit',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({target,path})});
-    if(!r.ok||seq!==replayAuditSeq)return;
-    const d=await r.json();
-    if(seq===replayAuditSeq&&d.ok&&Array.isArray(d.reports))renderGradeBadge(badge,d.reports);
-  }catch(e){/* advisory: leave the badge hidden */}
+  const d=await postJSON('/api/audit',{target,path});
+  // Advisory: a failed audit leaves the badge hidden.
+  if(seq===replayAuditSeq&&d.ok&&Array.isArray(d.reports))renderGradeBadge(badge,d.reports);
 }
 function pickedUdids(){return [...$('#sims').querySelectorAll('.simck:checked')].map(c=>c.value)}
 function onSimChange(){const n=pickedUdids().length;if(n>0)$('#workers').value=n}
@@ -558,10 +544,8 @@ async function applyTriage(target,scenario,d,rerun){
   if(triageFixState(d).kind!=='apply')return;
   const st=tq('#triage-applystatus'),apply=tq('#triage-apply'),applyrun=tq('#triage-applyrun');
   apply.disabled=true;applyrun.disabled=true;setStatus(st,'applying…','');
-  let r;try{r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({target,path:scenario,yaml:d.apply.patched})})}catch(e){r=null}
-  const j=r&&r.ok?await r.json():{error:r?('HTTP '+r.status):'request failed'};
-  if(!r||!r.ok||j.error){apply.disabled=false;applyrun.disabled=false;setStatus(st,j.error||'apply failed','ng');return}
+  const j=await postJSON('/api/scenario',{target,path:scenario,yaml:d.apply.patched});
+  if(j.error){apply.disabled=false;applyrun.disabled=false;setStatus(st,j.error,'ng');return}
   setStatus(st,'applied ✓','ok');
   if(!rerun)return;
   // Re-run the diagnosed scenario to confirm the fix. Realign the Run-tab selectors to the file we
@@ -694,10 +678,8 @@ async function loadCoverage(){
   if(!target){fail('Open a config and pick a target first.');return}
   const runs=[...$('#cov-runs').selectedOptions].map(o=>o.value);
   const crawl=$('#cov-crawl').value;
-  let resp;
-  try{const r=await fetch('/api/coverage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target,runs,crawl})});
-    resp=await r.json();if(!r.ok)throw new Error(resp.error||'coverage failed');}
-  catch(e){if(current())fail(e.message||'coverage unavailable');return}
+  const resp=await postJSON('/api/coverage',{target,runs,crawl});
+  if(resp.error){if(current())fail(resp.error);return}
   if(current())renderReportInShadow(host,resp.html);
 }
 // ---- Upload a bundle as the active config (BE-0073) ----
@@ -711,12 +693,7 @@ async function chooseUploadConfig(file){
   if(!file)return;
   const meta=$('#up-meta'),err=$('#up-error');err.hidden=true;
   meta.hidden=false;meta.textContent='Uploading '+file.name+' ('+fmtSize(file.size)+')…';
-  let d;
-  try{
-    const r=await fetch('/api/upload?name='+encodeURIComponent(file.name),
-      {method:'POST',headers:{'Content-Type':'application/zip'},body:file});
-    d=await r.json();
-  }catch(e){meta.hidden=true;err.textContent='upload failed';err.hidden=false;return;}
+  const d=await postFile('/api/upload?name='+encodeURIComponent(file.name),file,'application/zip');
   if(d.error){meta.hidden=true;err.textContent=d.error;err.hidden=false;return;}
   const s=d.source||{};
   // textContent (not innerHTML): the file name comes from a file input, so never reinterpret it as HTML.
@@ -830,12 +807,8 @@ async function chooseArtifact(kind,file){
     catch(e){reused=false;}
     if(!reused){
       state.textContent='Uploading '+file.name+' ('+fmtSize(file.size)+')…';
-      let d;
-      try{
-        const r=await fetch('/api/artifacts/'+kind,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file});
-        d=await r.json();
-        if(!r.ok||d.error){state.textContent='';err.textContent=(d&&d.error)||'upload failed';err.hidden=false;return;}
-      }catch(e){state.textContent='';err.textContent='upload failed';err.hidden=false;return;}
+      const d=await postFile('/api/artifacts/'+kind,file,'application/octet-stream');
+      if(d.error){state.textContent='';err.textContent=d.error;err.hidden=false;return;}
     }
     composeState[kind]={sha:sha,filename:file.name,reused:reused,inherited:false};
     renderComposeZone(kind);
@@ -854,8 +827,8 @@ async function composeAndLoad(){
   if(btn)btn.disabled=true;
   meta.hidden=false;meta.textContent='Composing…';
   try{
-    const d=await postJSON('/api/compose',body,{error:'compose failed'});
-    if(!d||d.error){meta.hidden=true;err.textContent=(d&&d.error)||'compose failed';err.hidden=false;return;}
+    const d=await postJSON('/api/compose',body,'compose failed');
+    if(d.error){meta.hidden=true;err.textContent=d.error;err.hidden=false;return;}
     meta.textContent='Composed and bound '+((d.targets||[]).length)+' target(s)';
     renderComposeMissing(d.missing);
     // The bind just succeeded — keep the zones as the new inherited seed for the next open.
@@ -912,7 +885,7 @@ function initPanels(){
         // Re-evaluate the scenario on every Run: clear a prior syntax error first, so a since-fixed
         // scenario shows no stale error and only a still-broken one re-surfaces below.
         setStatus($('#rec-status'),'','');
-        const sd=await postJSON('/api/scenario',{target,path:recRunRef(),yaml},{error:'request failed'});
+        const sd=await postJSON('/api/scenario',{target,path:recRunRef(),yaml});
         if(sd.error){setStatus($('#rec-status'),sd.error,'ng');return null;}
         state.recPath=sd.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();loadScenarios();
         $('#rec-out').textContent='';  // the live run log shares the Progress console, like Generate
@@ -928,12 +901,7 @@ function initPanels(){
   const saveRecYaml=()=>once('rec-save',$('#rec-save'),async()=>{
     if(!$('#rec-yaml').value.trim())return;
     $('#rec-save').textContent='Saving…';
-    let d;
-    try{
-      const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target:$('#rec-target').value,path:recRunRef(),yaml:$('#rec-yaml').value})});
-      d=await r.json();
-    }catch(e){d={error:'save failed'};}
+    const d=await postJSON('/api/scenario',{target:$('#rec-target').value,path:recRunRef(),yaml:$('#rec-yaml').value},'save failed');
     $('#rec-save').textContent='Save';
     if(d.error){setStatus($('#rec-status'),d.error,'ng')}
     else{state.recPath=d.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();setStatus($('#rec-status'),'saved ✓','ok');loadScenarios();refreshLegGate()}

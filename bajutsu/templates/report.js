@@ -17,7 +17,8 @@
   // document and window outlive an embed, so a listener on either carries the signal the embedding
   // page aborts once this report leaves it. Undefined on a standalone page, which needs no teardown.
   const SIGNAL = HOST ? HOST.bajutsuReportSignal : undefined;
-  const esc = (s) => s.replace(/[&<>]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  // serve.pure.mjs's line, repeated because this classic script can import nothing.
+  function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
   ROOT.addEventListener('click', (e) => {
     let t = e.target.closest('.tab'); if(!t) return;
     let scn = t.closest('.scn'), name = t.getAttribute('data-tab');
@@ -64,7 +65,7 @@
     const runId = (ROOT.querySelector('[data-run-id]') || document.body).getAttribute('data-run-id');
     const sid = b.getAttribute('data-sid'), baseline = b.getAttribute('data-baseline');
     if(!runId || !sid || !baseline) return;
-    b.disabled = true; let label = b.textContent; b.textContent = 'Approving…';
+    b.disabled = true; b.textContent = 'Approving…';
     fetch('/api/approve', {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({runId: runId, sid: sid, baseline: baseline})})
       .then((r) => { return r.json(); })
@@ -72,7 +73,7 @@
         if(d && d.ok){ b.textContent = 'Approved ✓'; b.classList.add('done'); }
         else { b.textContent = (d && d.error) ? `Failed: ${d.error}` : 'Failed'; b.disabled = false; }
       })
-      .catch(() => { b.textContent = label; b.disabled = false; });
+      .catch(() => { b.textContent = 'Failed: request failed'; b.disabled = false; });
   });
   // Visual-regression comparator: swipe / onion / mix-blend (+ the precomputed pixel diff).
   // The mode lives as a class on the widget; the range means "wipe position" (swipe) or

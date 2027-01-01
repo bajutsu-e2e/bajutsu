@@ -10,7 +10,7 @@
 // hides the tab otherwise; a non-list answer from `/api/orgs` stays the fallback for a role that
 // changed after boot (issue 1721). The body only defines; the entry module (serve.author.mjs)
 // calls initOrgsView() once every section has evaluated.
-import {$, esc, postJSON, setStatus, getJSON, unavailableReason, screenSectionsChanged, registerHooks} from './serve.core.mjs';
+import {$, esc, sendJSON, postJSON, setStatus, getJSON, unavailableReason, screenSectionsChanged, registerHooks} from './serve.core.mjs';
 import {component} from './serve.components.mjs';
 
 // The last list `/api/orgs` returned, so the edit form can prefill from what the server actually
@@ -153,7 +153,7 @@ async function issueKey(slug) {
   const body = {name: $('#orgs-key-name').value.trim(), role: $('#orgs-key-role').value};
   const days = $('#orgs-key-days').value.trim();
   if (days) body.expiresInDays = /^\d+$/.test(days) ? Number(days) : days;
-  const d = await postJSON(keysUrl(slug), body, {error: 'request failed'});
+  const d = await postJSON(keysUrl(slug), body);
   if (d && d.error) { err.textContent = d.error; err.hidden = false; return; }
   // The panel can close while the request is in flight (Close, refresh, another row's button). `reveal`
   // is then a detached node, and the one copy of the secret would vanish while the key stays live on
@@ -189,13 +189,8 @@ async function revokeKey(slug, id) {
   if (!window.confirm(`Revoke the API key ${id}? Any script using it gets 401 from its next request.`)) return;
   const err = $('#orgs-error');
   err.hidden = true;
-  let d;
-  try {
-    d = await (await fetch(keysUrl(slug) + '/' + encodeURIComponent(id), {method: 'DELETE'})).json();
-  } catch (e) {
-    d = {error: 'request failed'};
-  }
-  if (d && d.error) { err.textContent = d.error; err.hidden = false; }
+  const d = await sendJSON(keysUrl(slug) + '/' + encodeURIComponent(id), 'DELETE');
+  if (d.error) { err.textContent = d.error; err.hidden = false; }
   await loadKeys(slug);
 }
 
@@ -223,7 +218,7 @@ async function addOrg() {
   const slug = $('#orgs-add-slug').value.trim();
   if (!slug) { err.textContent = 'Enter an org slug.'; err.hidden = false; return; }
   const name = $('#orgs-add-name').value.trim();
-  const d = await postJSON('/api/orgs', {slug, name}, {error: 'request failed'});
+  const d = await postJSON('/api/orgs', {slug, name});
   if (d && d.error) { err.textContent = d.error; err.hidden = false; return; }
   $('#orgs-add-slug').value = '';
   $('#orgs-add-name').value = '';
@@ -240,7 +235,7 @@ async function saveMembership(slug) {
     githubTeams: parseList($('#orgs-github-teams').value),
     editorTeams: parseList($('#orgs-editor-teams').value),
   };
-  const d = await postJSON('/api/orgs/' + encodeURIComponent(slug) + '/membership', body, {error: 'request failed'});
+  const d = await postJSON('/api/orgs/' + encodeURIComponent(slug) + '/membership', body);
   if (d && d.error) { err.textContent = d.error; err.hidden = false; return; }
   setStatus($('#orgs-add-status'), `updated "${slug}" — it takes effect on each member's next sign-in`, 'ok');
   await loadOrgs();
@@ -253,14 +248,8 @@ async function deleteOrg(slug) {
   const err = $('#orgs-error');
   if (!window.confirm(`Delete org "${slug}"? Anyone signed in as it is signed out immediately, and nobody will be able to sign in as it again. Its runs and audit history are kept, and its slug stays reserved — it cannot be re-created under the same name.`)) return;
   err.hidden = true;
-  let d;
-  try {
-    const r = await fetch('/api/orgs/' + encodeURIComponent(slug), {method: 'DELETE'});
-    d = await r.json();
-  } catch (e) {
-    d = {error: 'request failed'};
-  }
-  if (d && d.error) { err.textContent = d.error; err.hidden = false; }
+  const d = await sendJSON('/api/orgs/' + encodeURIComponent(slug), 'DELETE');
+  if (d.error) { err.textContent = d.error; err.hidden = false; }
   await loadOrgs();
 }
 

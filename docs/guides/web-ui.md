@@ -165,7 +165,7 @@ The Account tab reads `GET /api/account` ([`account.py`](../../bajutsu/serve/ope
 
 The server gates a GitHub login by role on a deployment with a database. Every other caller has no role limit. A deployment without a database still refuses the org and worker admin routes.
 
-Sign out ends your sign-in on the server and shows a signed-out screen with a Sign in button. The browser does not sign you back in on its own. The browser's old credential opens no route. A server with no authentication has nothing to end, so the button is absent.
+Sign out ends your sign-in on the server and shows a signed-out screen with a Sign in button. The browser does not sign you back in on its own. The browser's old credential opens no route. A server with no authentication has nothing to end, so the button is absent. Cancelling a token prompt shows the same screen. The page then stops calling the server until you choose Sign in.
 
 ## Settings
 

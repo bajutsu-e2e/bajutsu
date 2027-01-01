@@ -8,7 +8,7 @@
 // authorRefresh in core's sectionHooks, which serve.core.mjs (and panels) dispatch through at
 // runtime — the registry is what keeps the module graph acyclic (BE-0560 unit 4).
 import {
-  $, esc, getJSON, renderGradeBadge, wireDoctor,
+  $, esc, getJSON, postJSON, setStatus, renderGradeBadge, wireDoctor,
   showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
   unavailableReason, openScreen, syncViewAddress, registerHooks,
 } from './serve.core.mjs';
@@ -125,9 +125,12 @@ function initAuthorDelegation(){
   }
 }
 
+// The Author tab's one status line.
+function auStatus(text,cls){setStatus($('#au-status'),text,cls)}
+
 function makeCodegen(ids,targetSel,getScenario){
   let result=null;
-  const setStat=(msg,cls)=>{const s=$(ids.status);if(s){s.textContent=msg;s.className='status'+(cls?' '+cls:'');}};
+  const setStat=(msg,cls)=>{const s=$(ids.status);if(s)setStatus(s,msg,cls||'');};
   function reset(){$(ids.panel).hidden=true;result=null;}
   function sync(){const b=appBackend(targetSel);$(ids.emit).innerHTML=isIosBackend(b)
     ?'<option value="xcuitest">XCUITest</option>'
@@ -139,14 +142,11 @@ function makeCodegen(ids,targetSel,getScenario){
     const emit=$(ids.emit).value;
     $(ids.btn).disabled=true;setStat('Generating '+emit+' code…','run');
     try{
-      const r=await fetch('/api/codegen',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target:$(targetSel).value,scenario:scenario,emit:emit})});
-      const d=await r.json();
+      const d=await postJSON('/api/codegen',{target:$(targetSel).value,scenario:scenario,emit:emit});
       if(d.error){setStat(d.error,'ng');return;}
       result=d;$(ids.title).textContent=d.filename;$(ids.code).textContent=d.code;$(ids.panel).hidden=false;
       setStat('Generated '+d.filename,'ok');
-    }catch(e){setStat(String(e),'ng');}
-    finally{$(ids.btn).disabled=false;}
+    }finally{$(ids.btn).disabled=false;}
   });
   on(ids.copy,'click',async()=>{
     if(!result)return;
@@ -486,7 +486,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     // said capture was unavailable (#1721). Edit stands in: it is the mode Capture's own live
     // picker belongs to, and the reason says why the page landed there.
     const blocked=m==='capture'?unavailableReason('capture'):null;
-    if(blocked){$('#au-status').textContent=blocked;$('#au-status').className='status';m='edit';}
+    if(blocked){auStatus(blocked,'');m='edit';}
     mode=m;
     document.querySelectorAll('.modetab').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));
     document.querySelectorAll('#view-authoring .au-cap').forEach(e=>e.hidden=m!=='capture');
@@ -531,20 +531,16 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
 
   on('#au-start','click',async()=>{
     const target=$('#au-target').value;
-    if(!target){$('#au-status').textContent='Select a target first.';return;}
-    $('#au-status').textContent='Starting capture…';$('#au-status').className='status run';
-    try{
-      const r=await fetch('/api/capture/start',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target})});
-      const d=await r.json();
-      if(!r.ok||d.error){$('#au-status').textContent=d.error||'failed';$('#au-status').className='status ng';return;}
-      capActive=true;
-      $('#au-start').hidden=true;$('#au-finish').hidden=false;
-      $('#au-placeholder').hidden=true;$('#au-screenshot').hidden=false;
-      $('#au-screenshot').src='/api/capture/screenshot?t='+Date.now();
-      $('#au-status').textContent='Click on the screenshot to capture actions.';$('#au-status').className='status ok';
-      $('#au-steplist').innerHTML='';$('#au-step-count').textContent='0 steps';
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+    if(!target){auStatus('Select a target first.','ng');return;}
+    auStatus('Starting capture…','run');
+    const d=await postJSON('/api/capture/start',{target});
+    if(d.error){auStatus(d.error,'ng');return;}
+    capActive=true;
+    $('#au-start').hidden=true;$('#au-finish').hidden=false;
+    $('#au-placeholder').hidden=true;$('#au-screenshot').hidden=false;
+    $('#au-screenshot').src='/api/capture/screenshot?t='+Date.now();
+    auStatus('Click on the screenshot to capture actions.','ok');
+    $('#au-steplist').innerHTML='';$('#au-step-count').textContent='0 steps';
   });
 
   async function capMark(nx,ny){
@@ -552,18 +548,16 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     const m=capMode();
     const body={kind:m,point:[nx,ny]};
     if(m==='type')body.text=$('#au-text').value||'';
-    $('#au-status').textContent='Resolving…';$('#au-status').className='status run';
+    auStatus('Resolving…','run');
     try{
-      const r=await fetch('/api/capture/mark',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(body)});
-      const d=await r.json();
-      if(d.refused){$('#au-status').textContent='Refused: '+d.refused;$('#au-status').className='status ng';return;}
+      const d=await postJSON('/api/capture/mark',body);
+      if(d.refused){auStatus('Refused: '+d.refused,'ng');return;}
       if(d.ambiguity){
         const ids=d.ambiguity.map(a=>a.identifier||a.label||'?').join(', ');
-        $('#au-status').textContent='Ambiguous: '+ids;$('#au-status').className='status ng';
+        auStatus('Ambiguous: '+ids,'ng');
         return;
       }
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      if(d.error){auStatus(d.error,'ng');return;}
       const sel=d.selector;
       const desc=sel.id?('#'+sel.id):(sel.label||'?');
       const li=document.createElement('li');
@@ -576,25 +570,24 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
       $('#au-rung').textContent=d.rung;$('#au-rung').className='au-rung rung-'+d.rung;
       $('#au-sel').textContent=desc;
       $('#au-screenshot').src='/api/capture/screenshot?t='+Date.now();
-      $('#au-status').textContent='Captured: '+m+' '+desc;$('#au-status').className='status ok';
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+      auStatus('Captured: '+m+' '+desc,'ok');
+    }catch(e){auStatus(String(e),'ng');}
   }
 
   on('#au-finish','click',async()=>{
     if(!capActive||!auConfirmDiscard())return;  // a successful Finish loads the capture over the editor
-    $('#au-status').textContent='Saving…';$('#au-status').className='status run';
+    auStatus('Saving…','run');
     try{
-      const r=await fetch('/api/capture/finish',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target:$('#au-target').value})});
-      const d=await r.json();
+      const d=await postJSON('/api/capture/finish',{target:$('#au-target').value});
+      if(d.unsent){auStatus(d.error,'ng');return;}  // keep Finish, so the session can be saved on a retry
       capActive=false;
       $('#au-start').hidden=false;$('#au-finish').hidden=true;
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      if(d.error){auStatus(d.error,'ng');return;}
       const path=d.path||'(unsaved)';
-      $('#au-status').textContent='Saved to '+path;$('#au-status').className='status ok';
+      auStatus('Saved to '+path,'ok');
       // Flow the captured scenario into Edit mode so it can be refined without a tab switch.
       if(d.path)await auOpenSaved(d.path);
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+    }catch(e){auStatus(String(e),'ng');}
   });
 
   // Load a just-captured file into Edit state: refresh the scenario dropdown, select it, load it.
@@ -604,7 +597,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     if(!opt){
       // The saved file didn't surface in the target's scenario list — keep the Finish success
       // visible and let the author open it from Edit, rather than silently loading a stale pick.
-      $('#au-status').textContent='Saved to '+path+' — switch to Edit to refine it.';$('#au-status').className='status ok';
+      auStatus('Saved to '+path+' — switch to Edit to refine it.','ok');
       return;
     }
     $('#au-scenario').value=opt.value;
@@ -628,7 +621,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     auCodegenReset();
     auDiagnostics=[];auRenderProblems();auRenderGutter();auHideComplete();
     if(keepYaml&&$('#au-yaml').value)auLintSoon();
-    if(stale){$('#au-status').textContent='';$('#au-status').className='status';}
+    if(stale){auStatus('','');}
     if(capActive)return;  // the step list and screenshot belong to the capture in progress
     auRenderStepList();
     $('#au-step-label').textContent='No step loaded';
@@ -687,19 +680,19 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
 
   async function auLoad(){
     const combo=$('#au-scenario').value;
-    if(!combo){$('#au-status').textContent='Select a scenario.';return;}
+    if(!combo){auStatus('Select a scenario.','ng');return;}
     const [path,scnName]=combo.split('|');
     const target=$('#au-target').value;
     const runId=$('#au-run').value;
     const gen=auGen;
-    $('#au-status').textContent='Loading…';$('#au-status').className='status run';
+    auStatus('Loading…','run');
     try{
       let url='/api/scenario?target='+encodeURIComponent(target)+'&path='+encodeURIComponent(path);
       if(runId)url+='&runId='+encodeURIComponent(runId)+'&scenario='+encodeURIComponent(scnName);
       const r=await fetch(url);
       const d=await r.json();
       if(gen!==auGen)return;
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      if(d.error){auStatus(d.error,'ng');return;}
       auPath=path;auTarget=target;
       $('#au-yaml').value=d.yaml||'';
       auSaved=$('#au-yaml').value;
@@ -710,11 +703,11 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
       if(auSteps.length>0){auShowStep(0);}
       else{auIdx=-1;$('#au-placeholder').hidden=false;$('#au-placeholder').textContent=runId?'No steps in this run.':'No run selected — edit YAML directly.';$('#au-screenshot').hidden=true;$('#au-feedback').hidden=true;$('#au-prev').disabled=true;$('#au-next').disabled=true;$('#au-step-label').textContent='No steps';}
       const msg=auSteps.length?auSteps.length+' step'+(auSteps.length===1?'':'s')+' loaded':'YAML loaded (no run selected)';
-      $('#au-status').textContent=msg;$('#au-status').className='status ok';
+      auStatus(msg,'ok');
       $('#au-enrich').disabled=false;
       $('#au-codegen').disabled=false;
       $('#au-enrich-panel').hidden=true;
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+    }catch(e){auStatus(String(e),'ng');}
   }
 
   function auRenderStepList(){
@@ -732,7 +725,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     if(idx<0||idx>=auSteps.length)return;
     auIdx=idx;
     // A resolve still out belongs to the step being left, and may never answer.
-    if($('#au-status').textContent==='Resolving…'){$('#au-status').textContent='';$('#au-status').className='status';}
+    if($('#au-status').textContent==='Resolving…'){auStatus('','');}
     const s=auSteps[idx];
     document.querySelectorAll('#au-steplist li').forEach((li,i)=>li.classList.toggle('active',i===idx));
     $('#au-prev').disabled=idx===0;
@@ -767,50 +760,44 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
   const resolveTurn=latest();
   async function editResolve(nx,ny){
     if(auIdx<0||auIdx>=auSteps.length)return;
-    $('#au-status').textContent='Resolving…';$('#au-status').className='status run';
+    auStatus('Resolving…','run');
     // The answer belongs to this click, on this step, against this screen. A later click replaces
     // it; a change of step or of live session leaves it with nothing to apply to.
     const current=resolveTurn(),s=auSteps[auIdx],live=liveActive;
     const stale=()=>{
       if(!current())return true;
       if(auSteps[auIdx]===s&&liveActive===live)return false;
-      if($('#au-status').textContent==='Resolving…'){$('#au-status').textContent='';$('#au-status').className='status';}
+      if($('#au-status').textContent==='Resolving…'){auStatus('','');}
       return true;
     };
     try{
       let d;
       if(liveActive){
         // Live session: resolve against the current on-device tree, no run required (BE-0262).
-        const r=await fetch('/api/capture/resolve',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({point:[nx,ny]})});
-        d=await r.json();
+        d=await postJSON('/api/capture/resolve',{point:[nx,ny]});
       }else{
         // Run-backed: resolve against the selected run's stored element tree for this step.
-        const r=await fetch('/api/scenario/resolve',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({target:$('#au-target').value,runId:$('#au-run').value,stepId:s.stepId,point:[nx,ny]})});
-        d=await r.json();
+        d=await postJSON('/api/scenario/resolve',{target:$('#au-target').value,runId:$('#au-run').value,stepId:s.stepId,point:[nx,ny]});
       }
       if(stale())return;
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
-      if(d.refused){$('#au-status').textContent=d.refused;$('#au-status').className='status ng';$('#au-feedback').hidden=true;auResolvedSel=null;return;}
+      if(d.error){auStatus(d.error,'ng');return;}
+      if(d.refused){auStatus(d.refused,'ng');$('#au-feedback').hidden=true;auResolvedSel=null;return;}
       // The two resolvers report ambiguity differently: run-backed gives {ambiguous, candidates},
       // the live one an {ambiguity:[…]} list. Surface either; both still return a selector to Apply.
       if(d.ambiguous){
-        $('#au-status').textContent='Ambiguous: '+d.candidates+' elements share this selector. Narrow with within/index.';
-        $('#au-status').className='status ng';
+        auStatus('Ambiguous: '+d.candidates+' elements share this selector. Narrow with within/index.','ng');
       }else if(d.ambiguity){
         const ids=d.ambiguity.map(a=>a.identifier||a.label||'?').join(', ');
-        $('#au-status').textContent='Ambiguous: '+ids+'. Narrow with within/index.';
-        $('#au-status').className='status ng';
+        auStatus('Ambiguous: '+ids+'. Narrow with within/index.','ng');
       }else{
-        $('#au-status').textContent='Resolved — click Apply to update the YAML';$('#au-status').className='status ok';
+        auStatus('Resolved — click Apply to update the YAML','ok');
       }
       auResolvedSel=d.selector;
       const desc=d.selector.id?('#'+d.selector.id):(d.selector.label||'?');
       $('#au-feedback').hidden=false;
       $('#au-rung').textContent=d.rung;$('#au-rung').className='au-rung rung-'+d.rung;
       $('#au-sel').textContent=desc;
-    }catch(e){if(!stale()){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}}
+    }catch(e){if(!stale()){auStatus(String(e),'ng');}}
   }
 
   // ---- Edit live session (BE-0262): boot a driver to pick against the current screen ----
@@ -819,28 +806,23 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
   // without saving. This gives Edit a working picker on a scenario that has never run.
   async function auLiveStart(){
     const target=$('#au-target').value;
-    if(!target){$('#au-status').textContent='Select a target first.';$('#au-status').className='status ng';return;}
-    $('#au-status').textContent='Starting live session…';$('#au-status').className='status run';
-    try{
-      const r=await fetch('/api/capture/start',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target})});
-      const d=await r.json();
-      if(!r.ok||d.error){$('#au-status').textContent=d.error||'failed';$('#au-status').className='status ng';return;}
-      liveActive=true;
-      $('#au-live-start').hidden=true;$('#au-live-stop').hidden=false;
-      $('#au-placeholder').hidden=true;$('#au-screenshot').hidden=false;
-      $('#au-screenshot').src='/api/capture/screenshot?t='+Date.now();
-      $('#au-status').textContent='Live session — click the screenshot to pick a selector for the current step.';$('#au-status').className='status ok';
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+    if(!target){auStatus('Select a target first.','ng');return;}
+    auStatus('Starting live session…','run');
+    const d=await postJSON('/api/capture/start',{target});
+    if(d.error){auStatus(d.error,'ng');return;}
+    liveActive=true;
+    $('#au-live-start').hidden=true;$('#au-live-stop').hidden=false;
+    $('#au-placeholder').hidden=true;$('#au-screenshot').hidden=false;
+    $('#au-screenshot').src='/api/capture/screenshot?t='+Date.now();
+    auStatus('Live session — click the screenshot to pick a selector for the current step.','ok');
   }
   async function auLiveStop(){
     if(!liveActive)return;
     liveActive=false;
     $('#au-live-start').hidden=false;$('#au-live-stop').hidden=true;
     // Best-effort teardown: the session is already dropped client-side, so a failed close (already
-    // gone / network) just leaves the server to time the driver out rather than blocking the UI.
-    try{await fetch('/api/capture/close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});}
-    catch(e){/* ignore */}
+    // gone / network) just leaves the server to time the driver out, so the result is not read.
+    await postJSON('/api/capture/close',{});
     // Fall back to the current step's own screen (a run screenshot, or the no-session prompt).
     if(auIdx>=0)auShowStep(auIdx);
   }
@@ -852,7 +834,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     const ny=(e.clientY-rect.top)/rect.height;
     if(mode==='capture')capMark(nx,ny);
     else if(mode==='edit')editResolve(nx,ny);
-    else{$('#au-status').textContent='Clicking the screenshot does nothing in Enrich mode — switch to Capture or Edit to pick elements.';$('#au-status').className='status';}
+    else{auStatus('Clicking the screenshot does nothing in Enrich mode — switch to Capture or Edit to pick elements.','');}
   });
 
   // Apply: write the resolved selector into the current step. The backend parses the YAML, sets the
@@ -865,11 +847,9 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     const scnName=combo?(combo.split('|')[1]||''):'';
     const gen=auGen;
     try{
-      const r=await fetch('/api/scenario/apply-selector',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({yaml:$('#au-yaml').value,scenario:scnName,stepIndex:auIdx,selector:auResolvedSel})});
-      const d=await r.json();
+      const d=await postJSON('/api/scenario/apply-selector',{yaml:$('#au-yaml').value,scenario:scnName,stepIndex:auIdx,selector:auResolvedSel});
       if(gen!==auGen)return;
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      if(d.error){auStatus(d.error,'ng');return;}
       $('#au-yaml').value=d.yaml;
       auRenderGutter();auLintSoon();
       // Reflect the new selector in the in-memory step + list label.
@@ -878,8 +858,8 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
       auRenderStepList();
       document.querySelectorAll('#au-steplist li').forEach((li,j)=>li.classList.toggle('active',j===auIdx));
       const desc=auResolvedSel.id?('#'+auResolvedSel.id):(auResolvedSel.label||'?');
-      $('#au-status').textContent='Applied '+desc+' to step '+(auIdx+1);$('#au-status').className='status ok';
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+      auStatus('Applied '+desc+' to step '+(auIdx+1),'ok');
+    }catch(e){auStatus(String(e),'ng');}
   });
 
   // ---- Inline validation + schema assistance (BE-0138) ----
@@ -933,11 +913,9 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     // clean", not "couldn't validate".
     const gen=auGen;
     try{
-      const r=await fetch('/api/lint',{method:'POST',headers:{'Content-Type':'application/json'},
-        // The selected target adds the checks `bajutsu lint --config --target` runs (BE-0467).
-        body:JSON.stringify({yaml:$('#au-yaml').value,target:$('#au-target').value,path:auPath})});
-      if(!r.ok)throw new Error('/api/lint returned '+r.status);
-      const d=await r.json();
+      // The selected target adds the checks `bajutsu lint --config --target` runs (BE-0467).
+      const d=await postJSON('/api/lint',{yaml:$('#au-yaml').value,target:$('#au-target').value,path:auPath});
+      if(d.error)throw new Error(d.error);
       if(!Array.isArray(d.diagnostics))throw new Error('unexpected response');
       if(gen!==auGen)return;
       auDiagnostics=d.diagnostics;
@@ -960,10 +938,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
   async function auAudit(){
     const seq=++auAuditSeq;
     try{
-      const r=await fetch('/api/audit',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({yaml:$('#au-yaml').value})});
-      if(!r.ok)throw new Error('/api/audit returned '+r.status);
-      const d=await r.json();
+      const d=await postJSON('/api/audit',{yaml:$('#au-yaml').value});
       if(seq!==auAuditSeq)return;  // a newer edit superseded this response
       if(!d.ok||!Array.isArray(d.reports))throw new Error('unexpected response');
       renderGradeBadge($('#au-grade'),d.reports);
@@ -1069,20 +1044,18 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
 
   // Save.
   on('#au-save','click',async()=>{
-    if(!auPath){$('#au-status').textContent='Nothing to save yet — capture a flow or load a scenario first.';$('#au-status').className='status ng';return;}
+    if(!auPath){auStatus('Nothing to save yet — capture a flow or load a scenario first.','ng');return;}
     const target=$('#au-target').value;
-    if(target!==auTarget){$('#au-status').textContent='This file was loaded from another target — load it again before saving.';$('#au-status').className='status ng';return;}
+    if(target!==auTarget){auStatus('This file was loaded from another target — load it again before saving.','ng');return;}
     const yaml=$('#au-yaml').value;
     const gen=auGen;
     $('#au-save').disabled=true;
-    $('#au-status').textContent='Saving…';$('#au-status').className='status run';
+    auStatus('Saving…','run');
     try{
-      const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target:target,path:auPath,yaml:yaml})});
-      const d=await r.json();
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';}
-      else{if(gen===auGen)auSaved=yaml;$('#au-status').textContent='Saved ✓';$('#au-status').className='status ok';}
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+      const d=await postJSON('/api/scenario',{target:target,path:auPath,yaml:yaml});
+      if(d.error){auStatus(d.error,'ng');}
+      else{if(gen===auGen)auSaved=yaml;auStatus('Saved ✓','ok');}
+    }catch(e){auStatus(String(e),'ng');}
     if(gen===auGen)$('#au-save').disabled=false;
   });
 
@@ -1136,46 +1109,42 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     const scnName=combo.split('|')[1]||'';
     const gen=auGen;
     try{
-      const r=await fetch('/api/scenario/enrich-apply',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({yaml:$('#au-yaml').value,scenario:scnName,expect:enrichResult.expect||[],settle:enrichResult.settle||null})});
-      const d=await r.json();
+      const d=await postJSON('/api/scenario/enrich-apply',{yaml:$('#au-yaml').value,scenario:scnName,expect:enrichResult.expect||[],settle:enrichResult.settle||null});
       if(gen!==auGen)return;
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      if(d.error){auStatus(d.error,'ng');return;}
       $('#au-yaml').value=d.yaml;
       auRenderGutter();auLintSoon();
       $('#au-save').disabled=false;
       $('#au-enrich-panel').hidden=true;
       enrichResult=null;
-      $('#au-status').textContent='Assertions applied — review and Save';$('#au-status').className='status ok';
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+      auStatus('Assertions applied — review and Save','ok');
+    }catch(e){auStatus(String(e),'ng');}
   }
 
   on('#au-enrich','click',async()=>{
     const combo=$('#au-scenario').value;
-    if(!combo){$('#au-status').textContent='Load a scenario first.';return;}
+    if(!combo){auStatus('Load a scenario first.','ng');return;}
     const [path,scnName]=combo.split('|');
     const target=$('#au-target').value;
     $('#au-enrich').disabled=true;
     $('#au-enrich-panel').hidden=true;
-    $('#au-status').textContent='Enriching — replaying steps and proposing assertions…';$('#au-status').className='status run';
+    auStatus('Enriching — replaying steps and proposing assertions…','run');
     const gen=auGen;
     try{
-      const r=await fetch('/api/enrich',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target:target,scenario:path,name:scnName})});
-      const d=await r.json();
+      const d=await postJSON('/api/enrich',{target:target,scenario:path,name:scnName});
       if(gen!==auGen)return;
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      if(d.error){auStatus(d.error,'ng');return;}
       const count=(d.expect||[]).length;
-      $('#au-status').textContent=count+' assertion'+(count===1?'':'s')+' proposed';$('#au-status').className='status ok';
+      auStatus(count+' assertion'+(count===1?'':'s')+' proposed','ok');
       enrichRender(d);
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+    }catch(e){auStatus(String(e),'ng');}
     finally{if(gen===auGen)$('#au-enrich').disabled=false;}
   });
 
   on('#au-enrich-accept','click',enrichApply);
   on('#au-enrich-dismiss','click',()=>{
     $('#au-enrich-panel').hidden=true;enrichResult=null;
-    $('#au-status').textContent='Enrichment dismissed';$('#au-status').className='status';
+    auStatus('Enrichment dismissed','');
   });
 
   // ---- codegen (BE-0137): export the scenario as a native test ----
@@ -1234,7 +1203,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     else if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();auAcceptComplete(auCompItems[auCompSel]);}
   });
   // Fetch the scenario schema once, for completion / hover.
-  fetch('/api/schema').then(r=>r.ok?r.json():null).then(s=>{auSchema=s;}).catch(()=>{});
+  getJSON('/api/schema',null).then(s=>{auSchema=s;});
 
   // Called by showView('authoring') — lazy init: default to Capture mode and load scenarios.
   authorInit=function(){
@@ -1257,7 +1226,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     await auLoadScenarios();
     const opt=[...$('#au-scenario').options].find(o=>o.value.split('|')[1]===scenario);
     if(!opt){
-      $('#au-status').textContent=`Scenario "${scenario}" is not among this target's scenarios.`;$('#au-status').className='status ng';
+      auStatus(`Scenario "${scenario}" is not among this target's scenarios.`,'ng');
       return;
     }
     $('#au-scenario').value=opt.value;
