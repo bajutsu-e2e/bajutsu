@@ -8,8 +8,8 @@ backend reimplemented that posture independently, so the two copies had to be ke
 byte-compatible by hand for the security enforcement to actually match — a latent path to a
 security-relevant divergence with nothing checking for it.
 
-This module owns those *policy decisions* once. It is deliberately small and pure: each backend
-still owns its own *transport mechanics* — how it reads a request's headers/cookies and writes a
+This module owns those *policy decisions* once, and `decide` owns the order they run in. It is
+deliberately small and pure: each backend still owns its own *transport mechanics* — how it reads a request's headers/cookies and writes a
 response, and where it drains a body or closes a connection — because those differ (sync stdlib
 vs. async ASGI) and are mechanism, not policy. The gate is the shared judgment; the plumbing
 around it stays local.
@@ -20,6 +20,7 @@ path stays lean (`tests/serve/test_import_guard.py`).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlparse
@@ -309,3 +310,175 @@ def forbidden_for_api_key(method: str, path: str, *, role: str | None) -> bool:
         return True
     required = required_role(method, path) or ("viewer" if method == "GET" else "editor")
     return not role_allows(role, required)
+
+
+# Methods that change state, so a browser's cross-origin request for one is blocked (BE-0121).
+_CSRF_METHODS = frozenset({"POST", "PATCH", "DELETE"})
+
+# Why a request was turned away. A transport reads it to choose what to do with an unread body.
+RefusalCause = Literal["credential", "host", "framing", "cross-origin", "path", "oversized"]
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """How to turn a request away: the status, the only text the body carries, and the cause."""
+
+    status: int
+    error: str
+    cause: RefusalCause = "credential"
+
+
+_UNAUTHORIZED = Refusal(401, "unauthorized")
+_FORBIDDEN = Refusal(403, "forbidden")
+_CROSS_ORIGIN = Refusal(403, "cross-origin request blocked", "cross-origin")
+
+
+@dataclass(frozen=True)
+class RequestFacts:
+    """What `decide` reads about one request, as one transport saw it.
+
+    The three callables are lookups that reach the session store or the database. `decide` calls
+    each only when the verdict depends on it, so a request refused earlier costs no read or write.
+
+    Attributes:
+        method: The request method.
+        path: The path the transport's router matches on.
+        host: The `Host` header, empty when absent.
+        origin: The `Origin` header.
+        authorization: The `Authorization` header, empty when absent.
+        auth: The deployment's credential policy.
+        allowed_hosts: The `Host` allowlist; empty accepts any.
+        session_value: Reads the session cookie.
+        admit_key: Judges the request as an API key; None means it is not one.
+        forbidden_for_role: Whether a signed-in login lacks the role this request needs.
+        csrf_after_auth: Check `Origin` after the credential and body-size checks, not before.
+        framing_ok: Whether the declared body length is usable.
+        signed_store: Whether the request targets a route that verifies its own signed URL.
+        body_length: The declared body length, compared with `body_cap`.
+        body_cap: The largest body the gate accepts, or None where the gate checks no size.
+    """
+
+    method: str
+    path: str
+    host: str
+    origin: str | None
+    authorization: str
+    auth: SessionManager
+    allowed_hosts: frozenset[str]
+    session_value: Callable[[], str | None]
+    admit_key: Callable[[], Principal | Refusal | None]
+    forbidden_for_role: Callable[[str], bool]
+    csrf_after_auth: bool = False
+    framing_ok: bool = True
+    signed_store: bool = False
+    body_length: int = 0
+    body_cap: int | None = None
+
+
+@dataclass(frozen=True)
+class Decision:
+    """The gate's verdict: a refusal to send, or the caller the request was admitted as.
+
+    `caller` stays None for an admitted request on an open or signed route, which reads none.
+    """
+
+    caller: Caller | None = None
+    refusal: Refusal | None = None
+
+    @property
+    def machine_org(self) -> str | None:
+        """The tenant carried by a machine session or an API key, which has no user row to read."""
+        caller = self.caller
+        if (
+            caller is None
+            or caller.principal is None
+            or caller.method not in ("machine", "api-key")
+        ):
+            return None
+        return caller.principal.org
+
+    @property
+    def ci_job(self) -> dict[str, str] | None:
+        """The CI job a machine session was minted for."""
+        caller = self.caller
+        if caller is None or caller.principal is None or caller.method != "machine":
+            return None
+        return caller.principal.ci_job
+
+
+def decide(facts: RequestFacts) -> Decision:
+    """Run every gate check on one request, in the order the checks apply (BE-0051, BE-0121)."""
+    # DNS-rebinding defense: a Host that names no bound interface reaches no endpoint at all,
+    # whatever the token or CSRF posture.
+    if not host_allowed(facts.allowed_hosts, facts.host):
+        return Decision(refusal=Refusal(403, "host not allowed", "host"))
+    if not facts.framing_ok:
+        return Decision(refusal=Refusal(400, "invalid Content-Length", "framing"))
+    # Unconditional, not only when a token is configured: a no-token server would otherwise leave
+    # every write as an unguarded CSRF surface.
+    if not facts.csrf_after_auth and _cross_origin_write(facts):
+        return Decision(refusal=_CROSS_ORIGIN)
+    # A router pattern ending in `$` also matches ahead of a final line break, so such a path would
+    # run a route that no gate comparison names. No route takes one.
+    if facts.path.endswith("\n"):
+        return Decision(refusal=Refusal(404, "not found", "path"))
+    decision = _decide_credential(facts)
+    if decision.refusal is not None:
+        return decision
+    if facts.body_cap is not None and facts.body_length > facts.body_cap:
+        error = f"request body over {facts.body_cap} bytes"
+        return Decision(refusal=Refusal(413, error, "oversized"))
+    if facts.csrf_after_auth and _cross_origin_write(facts):
+        return Decision(refusal=_CROSS_ORIGIN)
+    return decision
+
+
+def _cross_origin_write(facts: RequestFacts) -> bool:
+    """Whether the CSRF check refuses this request. Parsed only when a check reaches it."""
+    return facts.method in _CSRF_METHODS and not csrf_ok(facts.origin, facts.host)
+
+
+def _decide_credential(facts: RequestFacts) -> Decision:
+    """Who the request is from, and whether that caller may reach this route."""
+    auth, method, path = facts.auth, facts.method, facts.path
+    if not auth.gated:
+        return Decision(authenticate(auth, facts.authorization, facts.session_value(), path=path))
+    if facts.signed_store or is_open(method, path, oidc=auth.oidc is not None):
+        return Decision()
+    # An API key (BE-0509) is judged ahead of the session gates: it has no session to read and no
+    # user row for the role gate.
+    key = facts.admit_key()
+    if isinstance(key, Refusal):
+        return Decision(refusal=key)
+    caller = (
+        Caller("api-key", key)
+        if key is not None
+        else authenticate(auth, facts.authorization, facts.session_value(), path=path)
+    )
+    if caller is None:
+        return Decision(refusal=_UNAUTHORIZED)
+    if forbidden_without_token(auth, caller, path):
+        return Decision(refusal=_FORBIDDEN)
+    decision = Decision(caller)
+    # A machine session carries an identity like a person's, so its own gate runs first and with or
+    # without a database: the role gate would read it as a user with no row, and its "no database
+    # means full access" is the wrong default to inherit.
+    if caller.method == "machine":
+        if forbidden_for_machine(method, path, org=decision.machine_org):
+            return Decision(refusal=_FORBIDDEN)
+    elif (
+        caller.method != "api-key"
+        and caller.identity is not None
+        and facts.forbidden_for_role(caller.identity)
+    ):
+        return Decision(refusal=_FORBIDDEN)
+    return decision
+
+
+def upload_refusal(length: int, cap: int) -> Refusal | None:
+    """Judge a raw-body upload by its declared length, before any of it is read."""
+    if length <= 0:
+        return Refusal(400, "empty upload", "framing")
+    if length > cap:
+        return Refusal(413, f"upload too large (max {cap} bytes)", "oversized")
+    return None
