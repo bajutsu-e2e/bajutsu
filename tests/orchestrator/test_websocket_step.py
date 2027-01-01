@@ -339,7 +339,7 @@ def test_a_match_after_the_peer_closed_mid_send_fails() -> None:
     matcher = _Matcher()
     matcher.contains = "ready"
     with pytest.raises(base.SelectorError, match="before every frame was sent"):
-        _receive(_Closed(), matcher, ["a", "b"], _Exchange(), lambda: 5.0, lambda: False, 5.0)
+        _receive(_Closed(), matcher, ["a", "b"], _Exchange(), lambda: 5.0, lambda: False, 5.0, repr)
 
 
 @pytest.mark.parametrize(
@@ -376,7 +376,7 @@ def test_a_short_send_keeps_the_diagnosis_of_the_close(code: int, expected: str)
     matcher = _Matcher()
     matcher.contains = "ready"
     with pytest.raises(base.SelectorError, match=expected):
-        _receive(_Closed(), matcher, ["a"], _Exchange(), lambda: 5.0, lambda: False, 5.0)
+        _receive(_Closed(), matcher, ["a"], _Exchange(), lambda: 5.0, lambda: False, 5.0, repr)
 
 
 def test_the_thousand_and_first_unmatched_frame_fails() -> None:
@@ -795,7 +795,7 @@ def test_a_1007_close_is_attributed_to_the_side_that_started_it(
 
     # Both close frames are present in each case: only the order tells who was at fault.
     error = exceptions.ConnectionClosedError(Close(1007, ""), Close(1007, ""), rcvd_then_sent)
-    assert expected in str(_closed_failure(_Conn(), error, []))
+    assert expected in str(_closed_failure(_Conn(), error, [], repr))
 
 
 def test_a_deadline_with_only_binary_frames_names_none() -> None:
@@ -913,3 +913,44 @@ def test_the_recorder_only_logs_without_a_sink_or_an_outcome_index() -> None:
         log: list[dict[str, Any]] = []
         _websocket_recorder(sink, [], step_id, index, queue, log)([entry])  # type: ignore[arg-type]
         assert log == [entry] and queue == []
+
+
+@pytest.mark.parametrize(
+    ("secret", "prefix"),
+    [
+        # Starts inside the cap and ends past it.
+        ("s3cr3t-token-value", "a" * (EVIDENCE_CAP - 6)),
+        # Holds characters `repr` would escape.
+        ("pa\\ss'w\"ord", ""),
+    ],
+)
+def test_the_failure_reason_masks_the_frame_before_it_cuts_and_quotes(
+    tmp_path: Path, secret: str, prefix: str
+) -> None:
+    from bajutsu.common.evidence.redaction import Redactor
+
+    with _serve(lambda c: c.send(prefix + secret)) as url:
+        result = _run_loop(
+            tmp_path,
+            _loop_scenario(url, until={"text": {"contains": "never"}}),
+            redactor=Redactor(None, values=[secret]),
+        )
+    assert not result.ok
+    assert "last text frame: " in result.steps[0].reason
+    assert secret[:4] not in result.steps[0].reason
+
+
+def test_a_secret_bearing_step_does_not_quote_the_received_frame(tmp_path: Path) -> None:
+    with _serve(lambda c: c.send("issued-" + "t" * EVIDENCE_CAP)) as url:
+        result = _run_loop(
+            tmp_path,
+            _loop_scenario(
+                url,
+                until={"text": {"contains": "never"}},
+                headers={"x-key": "${secrets.key}"},
+            ),
+            bindings={"secrets.key": "abc12345"},
+        )
+    assert not result.ok
+    assert "[omitted: this step sends a secret]" in result.steps[0].reason
+    assert "issued-" not in result.steps[0].reason

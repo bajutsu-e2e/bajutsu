@@ -4,9 +4,9 @@ A runner-side protocol step beside `http`: it speaks to a service, never through
 verdict is a handshake result, a close code, a frame or size cap, the required deadline, or a
 machine-checked match over frames. No model is involved and no fixed pause exists.
 
-No error here quotes a header value, a substituted token, or a frame body other than the last text
-frame a deadline or cap report names, which the run's masking covers and which stays cut to
-`EVIDENCE_CAP`.
+No error here quotes a header value, a substituted token, a proxy address, or a frame body other
+than the last text frame a deadline, close, or cap report names. That frame is masked whole, then cut
+to `EVIDENCE_CAP`, and a secret-bearing step does not quote it at all.
 """
 
 from __future__ import annotations
@@ -176,15 +176,31 @@ def _compile(until: WebsocketUntil, bindings: Mapping[str, str]) -> _Matcher:
     return matcher
 
 
-def _last_text(frames: list[_Frame]) -> str:
+# How a failure reason shows one received text frame.
+Quote = Callable[[str], str]
+
+
+def _quoter(mask: Callable[[str], str], secret_bearing: bool) -> Quote:
+    def quote(text: str) -> str:
+        if secret_bearing:
+            # What the peer returns is registered as secret only after the step body (BE-0524),
+            # so nothing here could mask it yet.
+            return "[omitted: this step sends a secret]"
+        # Masked before the cut and before `repr`: either one would stop a value from matching.
+        return repr(mask(text)[:EVIDENCE_CAP])
+
+    return quote
+
+
+def _last_text(frames: list[_Frame], quote: Quote) -> str:
     for frame in reversed(frames):
         if frame.text is not None:
-            return f"last text frame: {frame.text[:EVIDENCE_CAP]!r}"
+            return f"last text frame: {quote(frame.text)}"
     return "no text frame received"
 
 
-def _frames_of(frames: list[_Frame]) -> str:
-    return f"{len(frames)} frame(s) received; {_last_text(frames)}"
+def _frames_of(frames: list[_Frame], quote: Quote) -> str:
+    return f"{len(frames)} frame(s) received; {_last_text(frames, quote)}"
 
 
 def _check_headers(headers: Mapping[str, str] | None) -> dict[str, str]:
@@ -257,6 +273,16 @@ def _connect(
     client = _import_client()
     box: dict[str, Any] = {}
     abandoned = threading.Event()
+    # Makes "hand the connection over" and "give up on it" exclusive, so one side always closes it.
+    handover = threading.Lock()
+
+    def abandon() -> None:
+        with handover:
+            abandoned.set()
+            conn = box.pop("conn", None)
+        if conn is not None:
+            with contextlib.suppress(Exception):  # closing never changes the verdict
+                conn.close()
 
     def work() -> None:
         try:
@@ -270,18 +296,20 @@ def _connect(
         except Exception as e:  # noqa: BLE001  # handed to the waiting step, which re-raises it
             box["error"] = e
             return
-        box["conn"] = conn
-        if abandoned.is_set():
-            conn.close()
+        with handover:
+            if not abandoned.is_set():
+                box["conn"] = conn
+                return
+        conn.close()
 
     thread = threading.Thread(target=work, name="bajutsu-websocket-connect", daemon=True)
     thread.start()
     while thread.is_alive():
         if cancelled():
-            abandoned.set()
+            abandon()
             raise RunCancelled
         if left() <= 0:
-            abandoned.set()
+            abandon()
             raise _WebsocketError("websocket: the connection did not open before the deadline")
         thread.join(min(_SLICE, max(left(), 0.001)))
     error = box.get("error")
@@ -294,6 +322,9 @@ def _connect_failure(error: Exception) -> Exception:
     """The step's own failure for what the handshake raised, quoting no address or response body."""
     from websockets import exceptions
 
+    if isinstance(error, exceptions.InvalidProxy):
+        # Its own message holds the proxy URL, credentials included.
+        return _WebsocketError("websocket: the configured proxy address is not valid")
     if isinstance(error, exceptions.InvalidStatus):
         return _WebsocketError(
             f"websocket: the server refused the handshake with HTTP {error.response.status_code}"
@@ -379,7 +410,7 @@ def _unblock(conn: Any) -> None:
 
 
 def _closed_failure(
-    conn: Any, error: Exception, kept: list[_Frame], before: str = "a frame matched"
+    conn: Any, error: Exception, kept: list[_Frame], quote: Quote, before: str = "a frame matched"
 ) -> _WebsocketError:
     if _is_too_big(error):
         return _WebsocketError(
@@ -391,11 +422,11 @@ def _closed_failure(
     if getattr(error, "rcvd_then_sent", None) is not True and code in (1002, 1007):
         return _WebsocketError(
             f"websocket: the server broke the WebSocket protocol (closed with code {code}) "
-            f"before {before}; {_frames_of(kept)}"
+            f"before {before}; {_frames_of(kept, quote)}"
         )
     return _WebsocketError(
         f"websocket: the peer closed the connection (code {_close_code(conn)}) before "
-        f"{before}; {_frames_of(kept)}"
+        f"{before}; {_frames_of(kept, quote)}"
     )
 
 
@@ -407,6 +438,7 @@ def _receive(
     left: Callable[[], float],
     cancelled: CancelSource,
     timeout: float,
+    quote: Quote,
 ) -> tuple[list[_Frame], _Frame]:
     """Send every frame, then receive until one matches; returns the kept frames and the match.
 
@@ -422,14 +454,14 @@ def _receive(
         remaining = left()
         if remaining <= 0:
             raise _WebsocketError(
-                f"websocket: no frame matched within {timeout:g}s; {_frames_of(kept)}"
+                f"websocket: no frame matched within {timeout:g}s; {_frames_of(kept, quote)}"
             )
         try:
             raw = conn.recv(timeout=min(_SLICE, remaining))
         except TimeoutError:
             continue
         except exceptions.ConnectionClosed as e:
-            raise _closed_failure(conn, e, kept) from None
+            raise _closed_failure(conn, e, kept, quote) from None
         exchange.add("received", raw)
         if isinstance(raw, str):
             frame = _Frame(raw, len(raw.encode("utf-8")))
@@ -439,13 +471,15 @@ def _receive(
             matched = False
         if matched:
             if cut_short is not None:
-                raise _closed_failure(conn, cut_short, [*kept, frame], "every frame was sent")
+                raise _closed_failure(
+                    conn, cut_short, [*kept, frame], quote, "every frame was sent"
+                )
             return kept, frame
         # Tested against `until` first, so the cap never fails a frame that would have matched.
         if len(kept) >= MAX_UNMATCHED_FRAMES:
             raise _WebsocketError(
                 f"websocket: more than {MAX_UNMATCHED_FRAMES} frames arrived without a match; "
-                f"{_last_text([*kept, frame])}"
+                f"{_last_text([*kept, frame], quote)}"
             )
         kept.append(frame)
 
@@ -561,12 +595,14 @@ def _do_websocket(
     cancelled: CancelSource = not_cancelled,
     on_exchange: Callable[[list[dict[str, Any]]], None] | None = None,
     secret_bearing: bool = False,
+    mask: Callable[[str], str] = str,
 ) -> None:
     """Run the step: connect, send, receive until a frame matches, and record the exchange.
 
     `on_exchange` receives the sent and received entries under every ending, a failing one
     included. The connection is closed before the step ends whatever the verdict, and a close the
-    peer never acknowledges is abandoned after a short bound.
+    peer never acknowledges is abandoned after a short bound. `mask` is the run's masking, applied
+    to a received frame before a failure reason quotes it.
 
     Raises:
         base.SelectorError: The step failed (a refused handshake, a peer close, a cap, or the deadline).
@@ -588,7 +624,16 @@ def _do_websocket(
             return deadline - clock.now()
 
         conn = _connect(ws.url, headers, left, cancelled)
-        kept, match = _receive(conn, matcher, sends, exchange, left, cancelled, ws.timeout)
+        kept, match = _receive(
+            conn,
+            matcher,
+            sends,
+            exchange,
+            left,
+            cancelled,
+            ws.timeout,
+            _quoter(mask, secret_bearing),
+        )
         _store(ws, kept, match, bindings, secret_bearing)
     finally:
         if conn is not None:
