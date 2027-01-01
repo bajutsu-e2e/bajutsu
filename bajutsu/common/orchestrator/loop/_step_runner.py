@@ -810,6 +810,13 @@ class _StepRunner:
                 shot.take(declined=before_capture.DECLINED_UNGUARDED_INTERRUPTS)
             else:
                 shot.take(reuse=True)
+        elif (
+            base.Capability.HANDLE_SYSTEM_ALERT not in self.cfg.driver.capabilities()
+            and not self._interrupts()
+        ):
+            # The configured guard answers no native alert on this backend, so nothing it does can
+            # change the screen between two steps: the unguarded case above (BE-0407).
+            shot.take(reuse=True)
         elif resolving is None:
             shot.take(declined=before_capture.DECLINED_NO_REPORT)
         elif shot.previous_tree is None:
