@@ -302,6 +302,7 @@ def _result(d: dict[str, Any]) -> RunResult:
                 AlertEvent(**_kw(AlertEvent, a)) for a in d.get("expect_alerts") or []
             ],
             "expect_actuations": expect_actuations,
+            "expect_warnings": [w for w in d.get("expect_warnings") or () if isinstance(w, str)],
             # The one other place an `Actuation` list lives on the manifest — a malformed entry here
             # must be disclosed the same way a step's own dropped actuation is, not silently swallowed.
             "dropped_expect_actuations": _dropped_total(
