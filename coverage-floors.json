@@ -597,6 +597,7 @@
     "bajutsu/serve/artifacts/artifact.py": 100.0,
     "bajutsu/serve/artifacts/artifact_store.py": 100.0,
     "bajutsu/serve/artifacts/local_artifact_store.py": 92.15,
+    "bajutsu/serve/artifacts/report_cache.py": 100.0,
     "bajutsu/serve/authz.py": 99.21,
     "bajutsu/serve/baselines/local_baseline_store.py": 93.54,
     "bajutsu/serve/batch_bootstrap.py": 89.23,

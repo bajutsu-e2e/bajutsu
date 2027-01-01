@@ -242,7 +242,7 @@ A device error or an unexpected exception can abort a run. `run` then writes a m
 
 ## report.html and regeneration
 
-`report.html` is one self-contained file ([`html.py`](../../bajutsu/common/report/html.py)). [`bajutsu report <runId|path>`](generated/cli.md#bajutsu-report) rewrites it, `junit.xml`, and `ctrf.json` from the stored run. It uses the current template and needs no device. It never recomputes a verdict. `--all` covers every run under `--runs`. It carries each distinct element tree once, compressed ([`tree_store.py`](../../bajutsu/common/report/tree_store.py)). The viewer needs `DecompressionStream` (Chrome or Edge 80, Firefox 113, Safari 16.4). An older browser gets a link to `elements.json`.
+`report.html` is one self-contained file ([`html.py`](../../bajutsu/common/report/html.py)). [`bajutsu report <runId|path>`](generated/cli.md#bajutsu-report) rewrites it, `junit.xml`, and `ctrf.json` from the stored run. It uses the current template and needs no device. It never recomputes a verdict. `--all` covers every run under `--runs`. It carries each distinct element tree once, compressed ([`tree_store.py`](../../bajutsu/common/report/tree_store.py)). The viewer needs `DecompressionStream` (Chrome or Edge 80, Firefox 113, Safari 16.4). An older browser gets a link to `elements.json`. `bajutsu serve` keeps the last eight local reports it rendered. It renders one again after its `manifest.json` or `scenario.yaml` changes ([`report_cache.py`](../../bajutsu/serve/artifacts/report_cache.py)).
 
 ## Exit codes
 
