@@ -96,7 +96,7 @@ The trade is acceptable, and narrower than it first looks:
 
 A stricter variant stays open to `implement-be` should the selector-only match prove too permissive. The variant re-actuates only when the re-resolved element also matches the identity attributes of the original element, not the selector alone.
 
-**Unit 2 — Preserve determinism, and never double-actuate.** A re-issued tap after a `stale` reply is safe in a way that a re-issued tap after a *timeout* is not. [BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md) turned on the same distinction. The runner returns `stale` before it touches the element: `store.lookup(handle:)` reports `.stale`, and the handler returns without actuating, in [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift). A `stale` reply is therefore definitive evidence that no actuation occurred, and re-sending cannot apply the gesture twice. A timeout, by contrast, leaves delivery unknown. That is why [BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md) refused to retry a write past its deadline.
+**Unit 2 — Preserve determinism, and never double-actuate.** A re-issued tap after a `stale` reply is safe in a way that a re-issued tap after a *timeout* is not. [BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md) turned on the same distinction. The runner returns `stale` before it touches the element: `store.lookup(handle:)` reports `.stale`, and the handler returns without actuating, in `BajutsuKit/Sources/BajutsuRunner/Router.swift`. A `stale` reply is therefore definitive evidence that no actuation occurred, and re-sending cannot apply the gesture twice. A timeout, by contrast, leaves delivery unknown. That is why [BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md) refused to retry a write past its deadline.
 
 Determinism is otherwise untouched:
 
@@ -160,7 +160,7 @@ The four cases pin both halves of the gate: a snapshot race recovers, while a re
   the backend whose resolve-Python-side / actuate-by-handle addressing produces the two-round-trip gap.
 - [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest): `_resolve_handle`, `_actuate`,
   `_with_retry`, and `await_ready` — the resolve/actuate seam this item hardens.
-- [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift):
+- `BajutsuKit/Sources/BajutsuRunner/Router.swift`:
   `handleTap` and `handleGesture`, both of which return `stale` before actuating — the anchor for the
   no-double-actuation argument, covering `pinch` and `rotate` too.
 - [`demos/showcase/scenarios/permission.yaml`](../../demos/showcase/scenarios/permission.yaml):

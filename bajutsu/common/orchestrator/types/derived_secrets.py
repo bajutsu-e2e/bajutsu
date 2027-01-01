@@ -60,9 +60,10 @@ class DerivedSecrets:
 def mask_derived_text(result: RunResult, redactor: Redactor) -> None:
     """Mask derived secret values in the fields of *result* that carry a step's values (BE-0472).
 
-    Limited to the value-bearing text — the failure, each outcome's reason and produced value, each
-    assertion's detail and reason, and each alert's label (a banner's label is the notification's
-    own text, which the app can fill with a derived value) — rather than every string: a derived value can be one
+    Limited to the value-bearing text — the failure, each outcome's reason, produced value, and
+    warnings, the `expect` phase's warnings, each assertion's detail and reason, and each alert's label (a banner's label and a
+    warning's dialog or page-error message are the app's own text, which it can fill with a derived
+    value) — rather than every string: a derived value can be one
     character, and masking it in an artifact path or a device name would break the report's links.
     """
     if not redactor.active:
@@ -71,8 +72,10 @@ def mask_derived_text(result: RunResult, redactor: Redactor) -> None:
         result.failure = redactor.redact_derived(result.failure)
     result.expect_results = [_mask_assertion(a, redactor) for a in result.expect_results]
     result.expect_alerts = [_mask_alert(a, redactor) for a in result.expect_alerts]
+    result.expect_warnings = [redactor.redact_derived(w) for w in result.expect_warnings]
     for outcome in (*result.steps, *result.before_outcomes, *result.after_outcomes):
         outcome.reason = redactor.redact_derived(outcome.reason)
+        outcome.warnings = tuple(redactor.redact_derived(w) for w in outcome.warnings)
         if outcome.generated is not None:
             outcome.generated = redactor.redact_derived(outcome.generated)
         outcome.assertion_results = [

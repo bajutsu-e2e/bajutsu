@@ -4,7 +4,7 @@
 (`github:<owner>/<repo>[@<ref>][:<path>]`, or `git+https://<host>/<owner>/<repo>.git[@<ref>][#<path>]`).
 The spec is materialized at an immutable commit SHA into a content-addressed cache, and the config's
 relative paths resolve against that checkout root. Only *acquisition* changes — the schema, runner,
-drivers, and the deterministic gate are untouched (DESIGN §6.5: git holds the history).
+drivers, and the deterministic gate are untouched (git holds the history).
 
 The GitHub transport (commits API + tarball endpoint) is the one external dependency; it is a small
 injectable seam so the materialization logic tests offline against a fake.

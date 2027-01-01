@@ -331,6 +331,11 @@ def drain_channel_notes(driver: base.Driver) -> list[str]:
     return driver.drain_channel_notes() if isinstance(driver, base.ChannelHealthReporter) else []
 
 
+def drain_page_events(driver: base.Driver) -> list[str]:
+    """What `driver`'s page raised since the last drain; nothing for a backend without one."""
+    return driver.drain_page_events() if isinstance(driver, base.PageEventReporter) else []
+
+
 def channel_degraded(driver: base.Driver) -> str:
     """Why `driver`'s read channel is degraded right now, empty while it is healthy."""
     if not isinstance(driver, base.ChannelHealthReporter):
@@ -357,7 +362,7 @@ def scenario_slug(name: str) -> str:
     """A filesystem-safe id derived from a scenario name (for its evidence dir).
 
     Capped at `_MAX_SLUG_CHARS` (BE-0420). `rstrip` drops a hyphen the cut can leave dangling. Two
-    long names can now collide here; `_evidence_sid` still tells them apart by its own `NN-`
+    long names can now collide here; `evidence_sid` still tells them apart by its own `NN-`
     prefix, and BE-0420's *Not doing* accepts the collision for the two callers that build a bare
     slug without one.
     """

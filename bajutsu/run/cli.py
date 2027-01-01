@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import logging
 import os
 import select
 import sys
@@ -99,6 +100,7 @@ from bajutsu.common.report.manifest import (
     RerunRecord,
     _run_backend,
     not_found_name,
+    run_cancelled,
     run_ok,
 )
 from bajutsu.common.run_identity.attestation import attest_in_place
@@ -137,6 +139,7 @@ from bajutsu.common.runner.web_context_tokens import context_hook_names
 from bajutsu.common.scenario import (
     ComponentResolver,
     RawScenario,
+    RedactPattern,
     Scenario,
     Step,
     SystemAlertInterrupt,
@@ -158,12 +161,14 @@ from bajutsu.common.scenario import (
 from bajutsu.common.scenario.component_file import NO_CONFIG, ConfigDir
 from bajutsu.common.scenario.fixture_refs import resolve_scenario_fixtures
 from bajutsu.common.scenario.hook_components import expand_scenario_hook_uses
+from bajutsu.common.scenario.step_walk import iter_steps, step_bodies
 from bajutsu.common.scenario.system_alerts import (
     UncoveredSystemAlertLocale,
     alert_surfaces,
     covered_languages,
     system_alert_shapes,
 )
+from bajutsu.run import abort
 from bajutsu.run.device_matrix import (
     Cell,
     DeviceMatrix,
@@ -196,6 +201,8 @@ from bajutsu.run.rerun import (
     select as select_rerun,
 )
 from bajutsu.run.step_gate import PromptStepGate
+
+_logger = logging.getLogger(__name__)
 
 
 def _parse_browsers(browsers: str) -> list[str]:
@@ -474,6 +481,13 @@ def _prepare_rerun(
     except RerunError as e:
         typer.echo(f"--rerun-failed: {e}")
         raise typer.Exit(2) from None
+    if not earlier.cells and earlier.aborted:
+        # Exit 0 would read as that run having passed.
+        typer.echo(
+            f"--rerun-failed: run {earlier.run_id} aborted after every scenario passed, so no "
+            "scenario marks what failed; run the suite again"
+        )
+        raise typer.Exit(2)
     if not earlier.cells:
         typer.echo(
             f"run {earlier.run_id}: every scenario passed and none was not applicable; "
@@ -971,6 +985,20 @@ def _printed_masker(effs: Mapping[str, Effective]) -> PatternMasker:
     from bajutsu.common.runner.pipeline import union_redact_patterns
 
     return PatternMasker(union_redact_patterns(effs.values()))
+
+
+def _outbound_text(effs: Mapping[str, Effective], secret_values: list[str]) -> Callable[[str], str]:
+    """The masking for text that leaves the run: the secret values, then `redact.patterns`."""
+    from bajutsu.common.evidence.redaction import Redactor
+
+    values = Redactor(None, values=secret_values)
+    rules = _printed_masker(effs)
+
+    def mask(text: str) -> str:
+        text = values.redact_values(values.redact_quoted(text))
+        return rules.mask(text) if rules else text
+
+    return mask
 
 
 def _reject_redact_pattern_conflict(target_effs: Mapping[str, Effective]) -> None:
@@ -1533,19 +1561,12 @@ def _install_steps(s: Scenario) -> Iterator[Step]:
     """Every `installApp` step *s* holds, nested ones included."""
 
     def walk(steps: list[Step]) -> Iterator[Step]:
-        for step in steps:
+        # A `web:` / `app:` block or a `parallel` step cannot hold one, and expansion has removed
+        # every `group`. A bare `steps` list is a conditional setup block, still undecided before
+        # the run (BE-0513), so this walk keeps it.
+        for _, step in iter_steps(steps, skip={"context", "parallel", "group"}):
             if step.install_app is not None:
                 yield step
-            if step.if_ is not None:
-                yield from walk(step.if_.then)
-                yield from walk(step.if_.else_ or [])
-            if step.for_each is not None:
-                yield from walk(step.for_each.steps)
-            if step.while_ is not None:
-                yield from walk(step.while_.steps)
-            # A conditional setup block, still undecided before the run (BE-0513).
-            if step.steps is not None:
-                yield from walk(step.steps)
 
     yield from walk(s.steps)
     yield from walk(s.setup)
@@ -1826,7 +1847,7 @@ def _resolve_rules(rules: list[SystemAlertRule], locale: str) -> list[ResolvedAl
                 f"interrupts systemAlert: {rule.prompt} has no known button labels for "
                 f"locale {locale!r}; covered: {covered}. Answer that prompt with a "
                 "handleSystemAlert step instead, which falls back to the button's position "
-                "(BE-0445), add the language to bajutsu/common/scenario/system_alerts.py, or pin a "
+                "(BE-0445), add the language to bajutsu/common/scenario/system_alerts/_functions.py, or pin a "
                 "locale the table covers"
             ) from exc
         surfaces = alert_surfaces(rule.prompt)
@@ -2073,18 +2094,9 @@ def _walk_visual_steps(steps: list[Step]) -> Iterator[Step]:
     """
     for step in steps:
         yield step
-        if step.if_ is not None:
-            yield from _walk_visual_steps(step.if_.then)
-            yield from _walk_visual_steps(step.if_.else_ or [])
-        if step.for_each is not None:
-            yield from _walk_visual_steps(step.for_each.steps)
-        if step.while_ is not None:
-            yield from _walk_visual_steps(step.while_.steps)
-        if step.app is not None:
-            yield from _walk_visual_steps(step.app.steps)
-        # A conditional setup block, still undecided before the run (BE-0513).
-        if step.steps is not None:
-            yield from _walk_visual_steps(step.steps)
+        for container, body in step_bodies(step, skip={"parallel", "group"}):
+            if not container.dom:
+                yield from _walk_visual_steps(body)
 
 
 def _visual_asserting_scenarios(scenarios: list[Scenario]) -> set[int]:
@@ -2357,20 +2369,9 @@ def _mock_swaps(
         runs_on = step.target or target
         if step.set_mocks is not None:
             yield step, block, runs_on
-        if step.if_ is not None:
-            yield from _mock_swaps(step.if_.then, block, runs_on)
-            yield from _mock_swaps(step.if_.else_ or [], block, runs_on)
-        if step.for_each is not None:
-            yield from _mock_swaps(step.for_each.steps, block, runs_on)
-        if step.while_ is not None:
-            yield from _mock_swaps(step.while_.steps, block, runs_on)
-        if step.app is not None:
-            yield from _mock_swaps(step.app.steps, block or "app", runs_on)
-        if step.web is not None:
-            yield from _mock_swaps(step.web.steps, block or "web", runs_on)
-        # A conditional setup block, still undecided before the run (BE-0513).
-        if step.steps is not None:
-            yield from _mock_swaps(step.steps, block, runs_on)
+        for container, body in step_bodies(step, skip={"parallel", "group"}):
+            inner = (block or container.name) if container.kind == "context" else block
+            yield from _mock_swaps(body, inner, runs_on)
 
 
 def _scenario_mock_swaps(s: Scenario) -> list[_MockSwap]:
@@ -3052,6 +3053,17 @@ def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str
             endpoints=plan.eff.notify,
             bindings=plan.secret_bindings,
         )
+    abort.write_run_start(
+        plan.runs_dir / plan.run_id,
+        run_id=plan.run_id,
+        scenarios=plan.scenarios,
+        target=plan.target_name,
+        source_name=plan.source_name,
+        label=plan.label,
+        config_source=plan.config_source,
+        secret_values=plan.secret_values,
+        patterns=_union_patterns(plan),
+    )
     # Run every target's `beforeRun` entries, in declared order, before the pool leases: a script
     # that brings a server up has to have exited before the web driver navigates to it, and the pool
     # leases lazily, so the bring-up needs to precede the run rather than the pool (BE-0491).
@@ -3097,11 +3109,141 @@ def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str
         if len(plan.engines) > 1:
             return (*_dispatch_matrix(plan, progress_fn), [])
         return (*_dispatch_single(plan, progress_fn), [])
-    except device_errors.DeviceError as e:
-        typer.echo(str(e))
-        raise typer.Exit(2) from None
+    except BaseException as e:
+        # A `typer.Exit` raised below has already echoed what went wrong; an exit code alone would
+        # replace that reason with nothing, so it carries no abort report of its own.
+        if isinstance(e, typer.Exit):
+            raise
+        # A device error can quote the launch arguments or environment it was sent.
+        effs = {name: setup.eff for name, setup in plan.targets.items()}
+        mask = _outbound_text(effs, plan.secret_values)
+        device_fault = isinstance(e, device_errors.DeviceError)
+        if device_fault:
+            typer.echo(mask(str(e)))
+        manifest = _report_abort(plan, abort.abort_reason(e, mask))
+        if manifest is not None:
+            typer.echo(f"FAIL  {manifest}")
+        if device_fault:
+            raise typer.Exit(2) from None
+        raise
     finally:
         _finish_hooks(plan)
+
+
+def _union_patterns(plan: _RunPlan) -> list[RedactPattern]:
+    """Every declared target's `redact.patterns`, as the run's report applies them."""
+    from bajutsu.common.runner.pipeline import union_redact_patterns
+
+    effs = {plan.target_name: plan.eff, **{n: s.eff for n, s in plan.targets.items()}}
+    return union_redact_patterns(effs.values())
+
+
+def _report_abort(plan: _RunPlan, reason: str) -> Path | None:
+    """Make the report of an aborted run a failing one, writing it if the run had not.
+
+    Returns the `manifest.json` path, or None when it could not be written. Nothing raised here
+    replaces the abort itself.
+    """
+    manifest = plan.runs_dir / plan.run_id / "manifest.json"
+    if manifest.exists():
+        return manifest if abort.fail_written_report(manifest.parent, reason) else None
+    try:
+        # Before the report, so it shows the `afterRun` block, as a finished run's does (BE-0491).
+        _finish_hooks(plan)
+    except Exception as e:  # noqa: BLE001  # the report matters more than a second teardown fault
+        _logger.warning("afterRun raised while the run was aborting (%s)", type(e).__name__)
+    try:
+        slots, not_applicable = _abort_slots(plan)
+        results = abort.recover_results(manifest.parent, slots, reason)
+        report_run_matrix(
+            plan.eff,
+            plan.scenarios,
+            results,
+            [slot.index for slot in slots],
+            plan.runs_dir,
+            plan.run_id,
+            target_effs={name: setup.eff for name, setup in plan.targets.items()},
+            not_applicable=not_applicable,
+            source_name=plan.source_name,
+            description=plan.description,
+            plan_sources=plan.plan_sources,
+            secret_values=plan.secret_values,
+            pattern_counter=plan.pattern_counter,
+            config_source=plan.config_source,
+            identity=plan.identity,
+            command_executions=plan.command_gate.records,
+            unbound_secrets=plan.unbound_secrets,
+            label=plan.label or None,
+            worker_failures=plan.worker_failures,
+            hooks=plan.hooks,
+            conditions=plan.conditions,
+            cancelled=plan.cancelled,
+            rerun=plan.rerun,
+            aborted=reason,
+        )
+    except Exception as e:  # noqa: BLE001  # the abort being reported must stay the error raised
+        _logger.warning("could not write the aborted run's report (%s)", type(e).__name__)
+    return manifest if manifest.exists() else None
+
+
+def _abort_slots(plan: _RunPlan) -> tuple[list[abort.Slot], list[dict[str, str]]]:
+    """Every result this run was to produce, in its report's order, and the not-applicable records.
+
+    Each slot names where its scenario's `result.json` lands: the same directory and position the
+    dispatch path for this plan's shape gives it.
+    """
+    failures = plan.worker_failures
+    if plan.matrix is None:
+        if len(plan.engines) <= 1:
+            return [
+                abort.Slot(i, s, position=i, failure=failures.get(i))
+                for i, s in enumerate(plan.scenarios)
+            ], []
+        slots: list[abort.Slot] = []
+        for engine in plan.engines:
+            chosen = (
+                range(len(plan.scenarios))
+                if plan.engine_scenarios is None
+                else plan.engine_scenarios[engine]
+            )
+            slots.extend(
+                abort.Slot(
+                    i,
+                    plan.scenarios[i],
+                    prefix=engine,
+                    position=n,
+                    engine=engine,
+                    failure=failures.get(i),
+                )
+                for n, i in enumerate(chosen)
+            )
+        return slots, []
+    ran: dict[int, tuple[str, int]] = {}  # keyed by id() of the record
+    for number, cell in enumerate(plan.matrix.cells, start=1):
+        for position, record in enumerate(cell.runs):
+            ran[id(record)] = (f"run-{number:02d}", position)
+    slots = [
+        abort.Slot(i, s, failure=failures[i]) for i, s in enumerate(plan.scenarios) if i in failures
+    ]
+    not_applicable: list[dict[str, str]] = []
+    for record in plan.matrix.records:
+        s, combo = plan.scenarios[record.scenario], record.combination
+        if combo.outcome == "not-applicable":
+            not_applicable.append(not_applicable_record(s, plan.target_name, combo))
+            continue
+        where = ran.get(id(record))
+        slots.append(
+            abort.Slot(
+                record.scenario,
+                s,
+                prefix=where[0] if where else "",
+                position=where[1] if where else None,
+                coordinates=combo.label,
+                run_coordinates=combo.coordinates,
+                failure=None if where else f"no device fits this run: {combo.reason}",
+            )
+        )
+    return slots, not_applicable
 
 
 @dataclass(frozen=True)
@@ -3510,8 +3652,9 @@ def _run_cell(
                 # A listed engine may not be installed yet; the web backend installs it on demand.
                 ensure_web_runtime(setup.backends, engine)
             except RuntimeError as e:
-                typer.echo(str(e))
-                raise typer.Exit(2) from None
+                # Raised rather than echoed and exited, so a cell that already ran still reaches
+                # history, and `_dispatch` records the fault's own text.
+                raise device_errors.DeviceError(str(e)) from None
             eff = _resolve_browser(eff, engine)
         kind = cell.kinds.get(name, "")
         if kind:
@@ -3658,11 +3801,11 @@ def _finish(
         typer.echo(render_not_applicable(record))
     for missing in plan.rerun.not_found if plan.rerun is not None else ():
         typer.echo(f"not found: {not_found_name(missing)}\n  {NOT_FOUND_MESSAGE}")
-    masker = _printed_masker({name: setup.eff for name, setup in plan.targets.items()})
+    mask = _outbound_text(
+        {name: setup.eff for name, setup in plan.targets.items()}, plan.secret_values
+    )
     # The webhook and the CI job summary read each failure text outside the run directory (BE-0539).
-    reported = [
-        replace(r, failure=masker.mask(r.failure)) if masker and r.failure else r for r in results
-    ]
+    reported = [replace(r, failure=mask(r.failure)) if r.failure else r for r in results]
     ok = run_ok(results, not_applicable, plan.rerun)
     if plan.matrix is not None:
         passed = sum(1 for r in results if r.ok)
@@ -3676,6 +3819,7 @@ def _finish(
         reported,
         manifest.parent / "report.html",
         ok=ok,
+        cancelled=run_cancelled(results, not_applicable, plan.rerun),
         unconfirmed=[
             (not_found_name(m), NOT_FOUND_MESSAGE)
             for m in (plan.rerun.not_found if plan.rerun is not None else ())
@@ -3712,7 +3856,7 @@ def _finish(
     # teardown misbehaved is exactly the run someone wants the evidence of.
     teardown = plan.hooks.finished if plan.hooks is not None else None
     if teardown is not None and not teardown.ok:
-        typer.echo(f"afterRun failed: {masker.mask(teardown.reason)}")
+        typer.echo(f"afterRun failed: {mask(teardown.reason)}")
         raise typer.Exit(2)
     raise typer.Exit(0 if ok else 1)
 

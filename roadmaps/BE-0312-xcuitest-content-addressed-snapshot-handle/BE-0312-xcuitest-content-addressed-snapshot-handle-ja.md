@@ -174,7 +174,7 @@ runner の HTTP ルータは、結果に対する今の3分岐をそのまま保
   「Python 側で探し、参照で操作する」指定のしかたを、参照の導き方だけを変えてそのまま残すバックエンド
 - [`BajutsuKit/Sources/BajutsuRunner/SnapshotStore.swift`](../../BajutsuKit/Sources/BajutsuRunner/SnapshotStore.swift)：
   本項目が変える唯一の面である `refreshSnapshot` と `lookup`
-- [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift)：
+- `BajutsuKit/Sources/BajutsuRunner/Router.swift`：
   本項目がそのまま保つ、`lookup` の結果に対する3分岐
 - [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)：探すことと操作することの部分
   （`_resolve_handle`、`_actuate`）と、古い参照を生む相互作用の相手である何度実行しても同じ結果に

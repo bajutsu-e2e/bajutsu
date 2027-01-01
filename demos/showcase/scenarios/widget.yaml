@@ -20,7 +20,7 @@
 # `XCUIApplication.snapshot()` reports the gallery's collection view as an empty container, although
 # the row is on screen and a direct query still finds it (the spec above has the measurement). The
 # result list's first row sits at a fixed place under the search field, so `tapPoint` targets it —
-# the stability-ladder rung for a control the tree does not expose (DESIGN §7).
+# the stability-ladder rung for a control the tree does not expose.
 #
 # Tagged `app` and excluded from the bulk lanes for the same reason as app.yaml: it hands the
 # foreground to other processes (SpringBoard, then Calendar), which those lanes never expect.

@@ -115,7 +115,7 @@ def start_enrich(
     effective = _session_effective(state, config, target, session, state.org_of(actor))
     driver, teardown = factory(effective, backends_list, udid)
 
-    from bajutsu.common.agents.enrich import enrich
+    from bajutsu.record.enrich import enrich
 
     try:
         proposal = enrich(driver, matched, agent, with_screenshot=False)

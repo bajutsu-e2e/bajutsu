@@ -38,5 +38,7 @@ class Wait(_Model):
     @model_validator(mode="after")
     def _one(self) -> Self:
         if (self.for_ is None) == (self.until is None):
-            raise ValueError("wait requires exactly one of 'for' or 'until' (§6.3)")
+            raise ValueError(
+                "wait requires exactly one of 'for' or 'until' (see docs/reference/scenario/waits.md)"
+            )
         return self

@@ -25,7 +25,7 @@ from bajutsu.common.report.archive import archive_run_dir
 from bajutsu.common.run_meta.hold import HOLD_REASON_MAX, RunHold
 from bajutsu.serve import operations as ops
 from bajutsu.serve.artifacts import LocalArtifactStore
-from bajutsu.serve.authz import _is_hold_path, forbidden_for_role, required_role
+from bajutsu.serve.authz import forbidden_for_role, required_role
 from bajutsu.serve.server.app import make_app
 from bajutsu.serve.server.artifacts import ObjectStorageArtifactStore
 from bajutsu.serve.server.db import RunRecord, SqlRepository
@@ -465,12 +465,6 @@ def test_hold_is_org_scoped(serve_engine: Callable[..., Engine], tmp_path: Path)
 )
 def test_required_role_for_holds(method: str, path: str, role: str | None) -> None:
     assert required_role(method, path) == role
-
-
-def test_hold_path_shape() -> None:
-    assert _is_hold_path("/api/runs/r1/hold")
-    assert not _is_hold_path("/api/runs/a/b/hold")
-    assert not _is_hold_path("/api/other/r1/hold")
 
 
 def test_an_editor_cannot_release_a_hold(

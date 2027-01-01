@@ -8,7 +8,8 @@ A run of `ok.yaml` (two scenarios) on the `fake` backend, with `--runs-dir runs`
 
 ```text
 runs/20261208-124150/
-  manifest.json          the run's single source of truth
+  run.json               the plan, written as the run starts
+  manifest.json          the run's single source of truth, written when the run ends
   report.html            self-contained report
   junit.xml
   ctrf.json
@@ -24,9 +25,11 @@ runs/20261208-124150/
 | Path | Meaning |
 |---|---|
 | `<runId>` | UTC start time as `YYYYmmdd-HHMMSS`. `bajutsu audit` prefixes it with `audit-`. See [`new_run_id`](../../bajutsu/common/run_meta/id.py). |
-| `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a URL path become `_`. A scenario with no source file uses a slug of its name instead: lowercase `ASCII` letters and digits with `-` between runs. The stem or slug is capped at 60 characters. See [`scenario_slug`](../../bajutsu/common/orchestrator/types/_functions.py), [`_evidence_sid`](../../bajutsu/common/runner/pipeline.py). |
+| `run.json` | `schemaVersion` (the manifest's, see [manifest versions](manifest-versions.md)), `runId`, `target`, `sourceName`, `label`, the planned `scenarios` names, and `provenance` (tool, Git, and config source). It holds no verdict. See [`abort.py`](../../bajutsu/run/abort.py). |
+| `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a URL path become `_`. A scenario with no source file uses a slug of its name instead: lowercase `ASCII` letters and digits with `-` between runs. The stem or slug is capped at 60 characters. See [`scenario_slug`](../../bajutsu/common/orchestrator/types/_functions.py), [`evidence_sid`](../../bajutsu/common/runner/pipeline.py). |
 | `<sid>/step<N>/` | Evidence of an unnamed step `N`, counted from 0. |
 | `<sid>/<NNN>-<name>/` | Evidence of a step with a `name`: `NNN` is the same count, zero-padded to three digits. A name over 100 UTF-8 bytes is cut and ends with a short hash. See [`step_dir_name`](../../bajutsu/common/orchestrator/types/_functions.py). |
+| `<sid>/expect/` | The screen when `expect` does not pass, with one `<target>/` folder per target in a multi-target scenario. See [what a run always captures](../guides/evidence.md#what-a-run-always-captures). |
 | `<engine>/<sid>/` | A `--browsers` pass nests every scenario under its engine. A `runsOn` matrix nests under `run-NN`. The scenario's `evidence_prefix` records which. |
 | `result.json` | `{ "schemaVersion": N, "scenario": {...} }`: the scenario entry of the manifest. A run stopped midway still leaves one per finished scenario. See [`_write_result`](../../bajutsu/common/runner/pipeline.py). |
 
@@ -92,13 +95,14 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 ## manifest.json
 
-`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 36. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)), one row per version on [versions](manifest-versions.md). A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|
 | `schemaVersion` | Render-model version |
 | `runId` | The run directory name |
-| `ok` | `true` when every scenario passed. A run whose every run was not applicable is `false`. |
+| `ok` | `true` when every scenario passed. A run whose every run was not applicable, and an aborted run, are `false`. |
+| `aborted` | Only on an [aborted run](#aborted-runs): why it stopped |
 | `backend` | The actuators that drove the run, joined by `, ` |
 | `sourceName` | The label the report's YAML toggle shows |
 | `target` | The target the run ran |
@@ -171,7 +175,7 @@ The keys are the fields of [`RunResult`](../../bajutsu/common/orchestrator/types
 | `duration_s` | Wall-clock seconds |
 | `video_anchor_s`, `target_video_anchors` | Epoch instant the video starts; subtract it from a `started_at` to seek |
 | `webcam_anchor_s`, `webcam_anchor_approximate` | Epoch instant the webcam clip starts, and whether that instant is a fallback rather than a measurement |
-| `expect_alerts`, `expect_actuations`, `dropped_expect_actuations` | System prompts cleared and gestures made while `expect` ran |
+| `expect_alerts`, `expect_actuations`, `dropped_expect_actuations`, `expect_warnings` | System prompts cleared, gestures made, and web page events (as in a step's `warnings`) seen after the last step, while `expect` ran |
 | `channel_notes`, `channel_degraded` | What the driver's read channel did, and why it had fallen back |
 | `device_notes`, `skipped_captures`, `ignored_settings`, `injected_contexts` | Disclosures: what the run observed, could not capture, went without, or injected |
 | `interactive` | Non-empty after a `run --step` command; forces the scenario to fail |
@@ -192,7 +196,7 @@ The keys are the fields of [`StepOutcome`](../../bajutsu/common/orchestrator/typ
 | `actuations`, `dropped_actuations` | What the driver did: gesture, channel, coordinates, and their unit |
 | `before_screenshot` | Where `before.png` came from: `source` (`fresh` or `reused`), and `declined`, why a previous image was not copied |
 | `generated` | Value a `generate` step produced |
-| `warnings` | Non-fatal notes such as a wall-clock jump during `totp` |
+| `warnings` | Non-fatal notes such as a wall-clock jump during `totp`. On the web, also each popup or new tab that opened, each JavaScript dialog the run dismissed, and each uncaught page error, up to 20 per step |
 | `parallel_exchanges` | One record per request of a `parallel` step |
 | `while_runs`, `while_checks` | Body run count and every condition check of a `while` step |
 | `app_crashed` | `true` when the driver confirmed the app crashed |
@@ -232,9 +236,13 @@ One function, [`run_ok`](../../bajutsu/common/report/manifest.py), computes the 
 
 The history views of the command line skip a rerun by default. `stats`, `flakiness`, and `audit --history` take `--include-reruns` to count it ([`bajutsu stats`](generated/cli.md#bajutsu-stats)).
 
+## Aborted runs
+
+A device error or an unexpected exception can abort a run. `run` then writes a manifest and reports that do not pass ([`run/cli.py`](../../bajutsu/run/cli.py)). `ok` is `false`, and `aborted` holds the reason. A finished scenario keeps its verdict in its `result.json`. A scenario that raised before reaching a verdict keeps the reason it raised for. Every other scenario does not pass. JUnit and CTRF add a `run aborted` case. `SIGKILL` and an out-of-memory stop leave no time to write any of this. That directory keeps `run.json` and each finished `result.json`.
+
 ## report.html and regeneration
 
-`report.html` is one self-contained file ([`html.py`](../../bajutsu/common/report/html.py)). [`bajutsu report <runId|path>`](generated/cli.md#bajutsu-report) rewrites it, `junit.xml`, and `ctrf.json` from the stored run. It uses the current template and needs no device. It never recomputes a verdict. `--all` covers every run under `--runs`.
+`report.html` is one self-contained file ([`html.py`](../../bajutsu/common/report/html.py)). It carries each distinct element tree once, compressed ([`tree_store.py`](../../bajutsu/common/report/tree_store.py)). So the element viewer needs `DecompressionStream` (Chrome and Edge 80, Firefox 113, Safari 16.4). An older browser gets a link to `elements.json`. [`bajutsu report <runId|path>`](generated/cli.md#bajutsu-report) rewrites `report.html`, `junit.xml`, and `ctrf.json` from the stored run. It uses the current template and needs no device. It never recomputes a verdict. `--all` covers every run under `--runs`. `bajutsu serve` keeps the last eight local reports it rendered. It renders a run again after that run's `manifest.json` or `scenario.yaml` changes ([`report_cache.py`](../../bajutsu/serve/artifacts/report_cache.py)).
 
 ## Exit codes
 

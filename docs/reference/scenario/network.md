@@ -10,7 +10,7 @@ iOS or Android app must contain for that to work. The scenario keys that use it 
 
 | Platform | Observation | The app must |
 |---|---|---|
-| Web | The run subscribes to the page's `requestfinished` event in Playwright ([`web_network.py`](../../../bajutsu/common/drivers/web_network.py)). | Nothing. |
+| Web | The run subscribes to the browser context's `requestfinished` and `requestfailed` events in Playwright, so popups and new tabs count too ([`web_network.py`](../../../bajutsu/common/drivers/web_network.py)). A Service Worker's own requests are left out. Chromium reports a bodiless response the page never reads as `requestfailed`, and the run records that exchange too. | Nothing. |
 | iOS Simulator | The app sends each exchange by `POST` to a [collector](../../../bajutsu/common/evidence/network/collector.py) bajutsu runs on `127.0.0.1`. | Link BajutsuKit and call `BajutsuNet.startIfEnabled()`. |
 | iOS device | The same, with the collector bound to every interface. Requests are signed ([`_hmac_auth.py`](../../../bajutsu/common/evidence/network/_hmac_auth.py)). | The same. |
 | Android | An OkHttp interceptor sends a `POST` to the collector, tunneled with `adb reverse` ([`pool.py`](../../../bajutsu/common/runner/pool.py)). | Add the BajutsuAndroid interceptor. |
@@ -69,13 +69,13 @@ To check how a server answers a header on a socket, use the [`websocket` step](s
 - bajutsu sees OkHttp traffic alone, not `HttpURLConnection`, other clients, or a `WebView`.
 - The library (same file) copies up to 64 KiB of a response body as the app reads it. It reports the
   exchange when the body ends or reaches that limit. A read error or the app closing the body also
-  sends the report.
+  sends the report. A read error adds `error` beside the `status`.
 - A body the app closes unread has no `responseBody`. A `responseSchema` assertion on it fails.
 - The app may read less than 64 KiB and leave the body open. That exchange never arrives.
 - Some exchanges skip that wait and carry no `responseBody`. These are `text/event-stream`, `101`,
   `204`, and `304` responses. A `HEAD` response and a zero-length one skip it too.
 - The library skips a request body that is one-shot, duplex, of unknown length, or over 64 KiB.
-- The app reports a transport error with no `status`, as iOS does.
+- The app reports a transport error with `error` and no `status`, as iOS does.
 - The library reads no `BAJUTSU_MOCKS` and has no control channel. `mocks` and `setMocks` stub no
   Android traffic.
 
@@ -92,7 +92,7 @@ bajutsu never pairs a request with a response afterwards.
 | `requestBody`, `responseBody` | Text. Absent when empty or not text. |
 | `durationMs` | How long the exchange took. |
 | `mocked` | `true` when a mock served it. |
-| `error` | Why no response arrived. Set only without a `status`. |
+| `error` | Why the exchange did not complete, for example a refused connection. The exchange keeps its `status` when the response arrived before the transfer broke off (web, iOS, and Android). |
 
 - **Order.** The collector keeps exchanges in arrival order. `BajutsuKit` and `BajutsuAndroid` each
   send one report at a time. Arrival then follows the order in which the app reports. On iOS that is
@@ -105,8 +105,9 @@ bajutsu never pairs a request with a response afterwards.
   condition wait.
 - **Timing.** The collector stamps the receive time. `network.json` stores `startedAt` on the same wall
   clock as a step's start. The value is the receive time minus `durationMs`.
-- **Web.** Playwright reports the request finished, and bajutsu records the exchange then. A body that is
-  binary or unavailable is absent.
+- **Web.** bajutsu records the exchange once Playwright reports that the request ended, complete or not. A body that is
+  binary or unavailable is absent. An incomplete exchange has no `responseBody` and carries `error`. A
+  request the page itself aborts is not recorded, so no `request` assertion counts it.
 - **Step traffic.** An `http` step's request goes to `network.json` ([`step_exchanges.py`](../../../bajutsu/common/orchestrator/step_exchanges.py)). It carries `source: step`, a
   step index, and a phase. A `request` assertion never matches it. It reads the app's traffic.
 
@@ -140,7 +141,7 @@ example, `example.com` covers `api.example.com`. An empty list shows all. The Ne
 - `urlMatches`, `pathMatches`, and `bodyMatches` search the text, so they match unanchored. iOS
   evaluates them as International Components for Unicode (ICU) regular expressions. Web uses Python ones.
 - A mocked request still appears in the observed exchanges, with `mocked: true`.
-- Web fulfills a stub in the browser with `page.route` ([`web_network.py`](../../../bajutsu/common/drivers/web_network.py)). iOS reads the table from `BAJUTSU_MOCKS` ([`BajutsuMocks.swift`](../../../BajutsuKit/Sources/BajutsuKit/BajutsuMocks.swift)).
+- Web fulfills a stub in the browser with the context's `route`. Popups and new tabs get it too, except a Service Worker's own requests ([`web_network.py`](../../../bajutsu/common/drivers/web_network.py)). iOS reads the table from `BAJUTSU_MOCKS` ([`BajutsuMocks.swift`](../../../BajutsuKit/Sources/BajutsuKit/BajutsuMocks.swift)).
 
 ## `setMocks`
 

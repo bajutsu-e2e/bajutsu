@@ -32,7 +32,6 @@ from bajutsu.serve.helpers import (
     valid_run_id,
 )
 from bajutsu.serve.routes import ROUTES, json_body_cap, match_route
-from bajutsu.serve.sessions import Principal
 from bajutsu.serve.state import ConfigUnavailable, ServeState
 from bajutsu.serve.upload_artifacts import StoredKind
 from bajutsu.serve.uploads import (
@@ -61,6 +60,10 @@ _ARTIFACT_UPLOAD_PATHS: dict[str, StoredKind] = {
     "/api/artifacts/binary": "binary",
     "/api/artifacts/bundle": "bundle",
 }
+# Every POST route whose body is a raw stream rather than JSON.
+_RAW_UPLOAD_PATHS = frozenset(
+    {"/api/upload", "/api/runs/import", "/api/scenarios/upload", *_ARTIFACT_UPLOAD_PATHS}
+)
 
 # Session cookie set at login when a serve token is configured (BE-0051).
 _SESSION_COOKIE = "bajutsu_session"
@@ -266,13 +269,19 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
 
         def _sse_job(self, job_id: str) -> None:
             """Stream a job's log over SSE via the shared event stream: a `log` event per line
-            (backlog + live from the LogBus), then a terminal `done` event carrying the job's final
-            view. The buffered bus means a subscriber that attaches after the job finished still
-            replays everything."""
-            events = ops.job_log_events(
-                state, job_id, actor=self._actor(), machine_org=self._machine_org
+            (backlog + live from the LogBus), `notice` and `:keepalive` frames, then a terminal
+            `done` event carrying the job's final view. A subscriber that attaches after the job
+            finished still replays everything. One that reconnects with `Last-Event-ID` resumes
+            after that line, or gets a `reset` frame and the whole log when the server cannot
+            resume."""
+            frames = ops.job_sse(
+                state,
+                job_id,
+                last_event_id=self.headers.get("Last-Event-ID"),
+                actor=self._actor(),
+                machine_org=self._machine_org,
             )
-            if events is None:
+            if frames is None:
                 self._json({"error": "no such job"}, 404)
                 return
             self.send_response(200)
@@ -281,8 +290,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             self.send_header("X-Accel-Buffering", "no")  # don't let a proxy buffer the stream
             self.end_headers()
             try:
-                for event, data in events:
-                    self.wfile.write(ops.format_sse(event, data).encode())
+                for frame in frames:
+                    self.wfile.write(frame.encode())
                     self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the client navigated away; stop streaming
@@ -313,103 +322,61 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             sid = self._session_value()
             return sid if sid is not None and state.auth.valid_session(sid) else None
 
-        def _gate_api_key(self, key: Principal | api_keys.Refusal, path: str) -> bool:
-            """The API-key half of `_gate` (BE-0509): what `api_keys.admit` answered, short of a
-            worker route, which takes the shared token alone."""
-            if isinstance(key, api_keys.Refusal):
-                return self._refuse(key.status, key.error)
-            self._caller = gate.Caller("api-key", key)
-            # The same slot a machine session fills, so `state.org_for` answers the key's org.
-            self._machine_org = key.org
-            if gate.forbidden_without_token(state.auth, self._caller, path):
-                return self._refuse(403, "forbidden")
-            return True
-
         def _gate(self) -> bool:
-            """Authentication gate (BE-0051). With neither a token nor OAuth configured the server is
-            open (loopback-only legacy behavior). Otherwise every request must be authorized, except
-            the index page and the frontend ES-module routes (so the login UI and its JS can load,
-            BE-0247) and the login endpoint itself. Sends 401 and returns False when a required
-            credential is missing."""
-            # Cleared on every request, not just the ones that reach the machine branch: one handler
-            # instance serves a whole keep-alive connection, so a value left behind here would leak
-            # one request's tenant into the next request on the same socket.
+            """Put this request through the shared gate (`gate.decide`). Answers the refusal and
+            returns False when the gate turns it away."""
+            # Cleared on every request: one handler instance serves a whole keep-alive connection,
+            # so a value left behind would leak one request's tenant into the next.
             self._machine_org = None
             self._ci_job = None
             self._caller = None
-            if not self._host_ok():
-                # DNS-rebinding defense (BE-0121): a Host that names no bound interface is refused
-                # ahead of everything else, so a rebound hostname reaches no endpoint at all
-                # (including GET /api/apikey), regardless of the token/CSRF posture. Close
-                # the connection rather than draining the body: a rejected request needs no
-                # keep-alive, and this is the one gate an unbounded /api/upload body can hit, so
-                # draining Content-Length here would read the whole upload just to discard it.
-                self.close_connection = True
-                self._json({"error": "host not allowed"}, 403)
-                return False
             length = _parse_content_length(self.headers.get_all("Content-Length") or [])
-            if length is None:
-                # The body's extent is unknown, so nothing after these headers can be framed.
-                self._length = 0
-                self.close_connection = True
-                self._json({"error": "invalid Content-Length"}, 400)
-                return False
-            self._length = length
+            # An unusable length leaves nothing after the headers that can be framed.
+            self._length = length or 0
+            method = self.command
             path = urlparse(self.path).path
             authorization = self.headers.get("Authorization", "")
-            if not state.auth.gated:
-                self._caller = gate.authenticate(
-                    state.auth, authorization, self._session_value(), path=path
+            # A raw upload is capped by `_stream_bounded_body`, and a GET reads no body.
+            raw_upload = method == "POST" and path in _RAW_UPLOAD_PATHS
+            body_cap = (
+                None if raw_upload or method == "GET" else json_body_cap(ROUTES, path, method)
+            )
+            decision = gate.decide(
+                gate.RequestFacts(
+                    method=method,
+                    path=path,
+                    host=self.headers.get("Host", ""),
+                    origin=self.headers.get("Origin"),
+                    authorization=authorization,
+                    auth=state.auth,
+                    allowed_hosts=state.allowed_hosts,
+                    session_value=self._session_value,
+                    admit_key=lambda: api_keys.admit(state, authorization, method, path),
+                    forbidden_for_role=lambda login: (
+                        state.repository is not None
+                        and ops.forbidden_for_role(state, login, method, path)
+                    ),
+                    csrf_after_auth=True,
+                    framing_ok=length is not None,
+                    body_length=self._length,
+                    body_cap=body_cap,
                 )
+            )
+            refusal = decision.refusal
+            if refusal is None:
+                self._caller = decision.caller
+                self._machine_org = decision.machine_org
+                self._ci_job = decision.ci_job
                 return True
-            if gate.is_open(self.command, path, oidc=state.auth.oidc is not None):
-                return True
-            # An API key (BE-0509) is judged ahead of both session gates below: it has no session
-            # to read and no user row for the role gate.
-            key = api_keys.admit(state, authorization, self.command, path)
-            if key is not None:
-                return self._gate_api_key(key, path)
-            caller = gate.authenticate(state.auth, authorization, self._session_value(), path=path)
-            if caller is None:
-                return self._refuse(401, "unauthorized")
-            if gate.forbidden_without_token(state.auth, caller, path):
-                return self._refuse(403, "forbidden")
-            # Which caller shape is this? A machine session (BE-0414) carries an identity like a
-            # human one, so it would otherwise fall into the role gate below and be read as a user
-            # with no row, i.e. a viewer. Its own gate runs first and unconditionally, with or
-            # without a database: the role gate's "DB-less = full access" would be exactly the wrong
-            # default to inherit here.
-            principal = caller.principal
-            is_machine = caller.method == "machine"
-            if is_machine and gate.forbidden_for_machine(
-                self.command, path, org=principal.org if principal is not None else None
+            # Close rather than drain where the body's extent is unknown or unbounded: a rebound
+            # host or an over-limit body would otherwise be read just to discard it.
+            if refusal.cause in ("host", "framing", "oversized") or (
+                refusal.cause == "cross-origin" and raw_upload
             ):
-                return self._refuse(403, "forbidden")
-            self._caller = caller
-            if is_machine and principal is not None:
-                # The tenant the exchange resolved, carried to this request's operation. It has
-                # to come from here rather than `state.org_of`, which reads the actor's persisted
-                # user row: a machine has none, so every allowlisted call would resolve `default`
-                # — a cross-tenant hole on exactly the routes just opened.
-                self._machine_org = principal.org
-                self._ci_job = principal.ci_job
-            # For an OAuth session (an identity) with a database wired, enforce the user's role
-            # on mutating endpoints (BE-0015 7c-2). A token/Bearer request has no identity and
-            # stays full-access (the operator credential). A machine principal never reaches
-            # that gate — the allowlist above is the whole of what governs it.
-            login = None if is_machine else caller.identity
-            if (
-                login is not None
-                and state.repository is not None
-                and ops.forbidden_for_role(state, login, self.command, path)
-            ):
-                return self._refuse(403, "forbidden")
-            return True
-
-        def _refuse(self, status: int, error: str) -> bool:
-            """Answer a request the gate turns away, and return False for `_gate` to pass on."""
-            self._discard_body()
-            self._json({"error": error}, status)
+                self.close_connection = True
+            else:
+                self._discard_body()
+            self._json({"error": refusal.error}, refusal.status)
             return False
 
         @contextlib.contextmanager
@@ -551,12 +518,6 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 return
             self._dispatch_registry("GET", path, {})
 
-        def _csrf_ok(self) -> bool:
-            return gate.csrf_ok(self.headers.get("Origin"), self.headers.get("Host") or "")
-
-        def _host_ok(self) -> bool:
-            return gate.host_allowed(state.allowed_hosts, self.headers.get("Host", ""))
-
         def do_POST(self) -> None:
             oplog.bind_request(oplog.new_request_id())
             if not self._gate():
@@ -577,7 +538,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             if path == "/api/scenarios/upload":
                 self._handle_scenarios_upload()
                 return
-            body = self._read_json_body(path, "POST")
+            body = self._read_json_body()
             if body is None:
                 return
             try:
@@ -585,23 +546,9 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             except Exception as exc:  # noqa: BLE001  # the JSON-500 boundary for any operation error (BE-0264)
                 self._respond_uncaught(exc)
 
-        def _read_json_body(self, path: str, method: str) -> dict[str, Any] | None:
-            """Read and validate a JSON object body, or answer the refusal and return None."""
-            cap = json_body_cap(ROUTES, path, method)
-            if self._length > cap:
-                # Refused before a byte is read, so an oversized body never reaches memory; the
-                # connection closes rather than draining it. `http.server` reads no chunked body
-                # (no Content-Length means an empty one), so the declared length is the whole bound.
-                self.close_connection = True
-                self._json({"error": f"request body over {cap} bytes"}, 413)
-                return None
-            # Block cross-origin state-changing requests unconditionally (BE-0121) — not only when a
-            # token is configured. The no-token loopback default is the common `make serve` case, and
-            # an unguarded POST there is the CSRF-to-arbitrary-config hole this closes.
-            if not self._csrf_ok():
-                self._discard_body()
-                self._json({"error": "cross-origin request blocked"}, 403)
-                return None
+        def _read_json_body(self) -> dict[str, Any] | None:
+            """Read and validate a JSON object body, or answer the refusal and return None. The gate
+            has already bounded its size and checked its origin."""
             raw = self._read_body()
             if raw is None:
                 return None
@@ -640,7 +587,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             if not self._gate():
                 return
             path = urlparse(self.path).path
-            body = self._read_json_body(path, "PATCH")
+            body = self._read_json_body()
             if body is None:
                 return
             try:
@@ -657,16 +604,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             if not self._gate():
                 return
             path = urlparse(self.path).path
-            cap = json_body_cap(ROUTES, path, "DELETE")
-            if self._length > cap:
-                self.close_connection = True
-                self._json({"error": f"request body over {cap} bytes"}, 413)
-                return
             # No DELETE route reads a body, so whatever came with it is only disposed of.
             self._discard_body()
-            if not self._csrf_ok():
-                self._json({"error": "cross-origin request blocked"}, 403)
-                return
             # The DELETE routes (`?purge=true` skips the trash window, admin-only and gated in the
             # operation since the query isn't visible to the path-based RBAC; crawl and scenario runs
             # share the `runs/<id>/` tree, so one operation serves both, BE-0239) dispatch from the
@@ -679,8 +618,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             `_handle_scenarios_upload` (BE-0340, passing a smaller *cap* — a scenario zip has no
             reason to approach the whole-bundle wire size)) — the size cap is enforced both up front
             (Content-Length) and while reading, so a lying length can't overrun it. Writes the JSON
-            error response itself and returns None on any failure — cross-origin block, a missing/
-            oversized Content-Length, a short read, or a mid-stream cap/OS error — cleaning the
+            error response itself and returns None on any failure — a missing/oversized
+            Content-Length, a short read, or a mid-stream cap/OS error — cleaning the
             receiver up before returning; a caller only gets a receiver back on success, and owns its
             `cleanup()` from there. Leaving *cap* at its default constructs `BoundedZipReceiver` with
             none of its own, so it falls back to reading the module's live `MAX_UPLOAD_BYTES` itself
@@ -688,20 +627,14 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             for not binding that value as a parameter default here either) — an explicit *cap*
             instead overrides it outright, for a caller with its own, smaller bound."""
             effective_cap = MAX_UPLOAD_BYTES if cap is None else cap
-            # These early returns don't read the (possibly huge) body, so the connection still holds
-            # the unread upload bytes. Close it rather than draining gigabytes or leaving them to
-            # corrupt the next request on a keep-alive connection.
-            if not self._csrf_ok():  # unconditional cross-origin block (BE-0121)
-                self.close_connection = True
-                self._json({"error": "cross-origin request blocked"}, 403)
-                return None
             length = self._length
-            if length <= 0:
-                self._json({"error": "empty upload"}, 400)
-                return None
-            if length > effective_cap:
-                self.close_connection = True
-                self._json({"error": f"upload too large (max {effective_cap} bytes)"}, 413)
+            refusal = gate.upload_refusal(length, effective_cap)
+            if refusal is not None:
+                # An over-limit body stays unread, so close rather than drain gigabytes or leave
+                # them to corrupt the next request on a keep-alive connection.
+                if refusal.cause == "oversized":
+                    self.close_connection = True
+                self._json({"error": refusal.error}, refusal.status)
                 return None
             receiver = BoundedZipReceiver() if cap is None else BoundedZipReceiver(cap=cap)
             try:
@@ -1036,6 +969,7 @@ _JS_MODULES = (
     "serve.design.mjs",
     "serve.share.mjs",
     "serve.compare.mjs",
+    "serve.tiling.mjs",
     "serve.author.mjs",
 )
 _JS_ENTRY = "serve.author.mjs"  # the module <script type="module"> loads; pulls in the rest

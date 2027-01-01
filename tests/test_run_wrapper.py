@@ -18,12 +18,18 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+
+from bajutsu.serve import jobs
+from bajutsu.serve.server import one_shot
+from bajutsu.serve.server.worker_job import CancelRelay
+from bajutsu.serve.state.job import Job
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals and sessions")
 
@@ -434,7 +440,10 @@ def test_a_second_ctrl_c_stops_the_child_at_once(
 
 
 @_needs_pgrep
-def test_ctrl_z_stops_and_continues_the_child_with_the_wrapper(workspace: Path) -> None:
+def test_ctrl_z_stops_and_continues_the_child_with_the_wrapper(
+    workspace: Path, default_signal: Callable[[signal.Signals], None]
+) -> None:
+    default_signal(signal.SIGTSTP)  # a `$(...)` in the caller's shell hands down an ignored one
     proc = _once(workspace)
     try:
         assert proc.stdout is not None and proc.stdout.readline() == b"ready\n"
@@ -451,3 +460,182 @@ def test_ctrl_z_stops_and_continues_the_child_with_the_wrapper(workspace: Path) 
         proc.wait(timeout=10)
         with contextlib.suppress(ProcessLookupError, UnboundLocalError):
             os.kill(child, signal.SIGKILL)
+
+
+@_needs_pgrep
+def test_ctrl_z_before_the_child_is_registered_still_reaches_it(
+    workspace: Path, default_signal: Callable[[signal.Signals], None]
+) -> None:
+    default_signal(signal.SIGTSTP)  # a `$(...)` in the caller's shell hands down an ignored one
+    # A delay ahead of the registration holds open the window a loaded machine opens by itself.
+    with (workspace / "site" / "sitecustomize.py").open("a", encoding="utf-8") as site:
+        site.write(_SLOW_REGISTRATION)
+    proc = _once(workspace)
+    try:
+        assert proc.stdout is not None and proc.stdout.readline() == b"ready\n"
+        child = _child_of(proc.pid, time.monotonic() + 30)
+        assert _wait_until((workspace / "slowed.marker").exists)  # the registration is held
+        proc.send_signal(signal.SIGTSTP)
+        assert _wait_until(
+            lambda: _state(child).startswith("T") and _state(proc.pid).startswith("T")
+        )
+    finally:
+        proc.kill()
+        proc.wait(timeout=10)
+        with contextlib.suppress(ProcessLookupError, UnboundLocalError):
+            os.kill(child, signal.SIGKILL)
+
+
+class _LateChild:
+    """A job whose child has no process group until the test gives it one."""
+
+    group: int | None = None
+    on_its_way = True
+
+    def pgid(self) -> int | None:
+        return self.group
+
+    def spawning(self) -> bool:
+        return self.on_its_way and self.group is None
+
+    def request(self) -> None:
+        """No test here cancels."""
+
+    def kill(self) -> None:
+        """No test here kills."""
+
+
+@pytest.mark.parametrize("registers", [True, False])
+def test_a_stop_with_no_child_yet_is_taken_once_the_wait_ends(
+    registers: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    default_signal: Callable[[signal.Signals], None],
+) -> None:
+    default_signal(signal.SIGTSTP)
+    again = threading.Event()
+    sent: list[tuple[str, int]] = []
+
+    def self_signal(_pid: int, sig: int) -> None:
+        sent.append(("self", sig))
+        again.set()
+
+    monkeypatch.setattr(os, "kill", self_signal)
+    monkeypatch.setattr(os, "killpg", lambda _pgid, sig: sent.append(("group", sig)))
+    if not registers:
+        monkeypatch.setattr(one_shot, "_SPAWN_WAIT_S", 0.5)
+    child = _LateChild()
+    with one_shot.cancel_on_signals(child):
+        signal.raise_signal(signal.SIGTSTP)
+        assert not sent  # nothing is stopped while the child may still be on its way
+        child.group = 4242 if registers else None
+        assert again.wait(10)
+        sent.clear()
+        signal.raise_signal(signal.SIGTSTP)  # what the redelivery does to the real process
+    group = [("group", signal.SIGSTOP), ("self", signal.SIGTSTP), ("group", signal.SIGCONT)]
+    assert sent == (group if registers else [("self", signal.SIGTSTP)])
+
+
+@pytest.mark.parametrize("registers", [True, False])
+def test_a_second_ctrl_z_takes_the_pending_stop_only_once(
+    registers: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    default_signal: Callable[[signal.Signals], None],
+) -> None:
+    default_signal(signal.SIGTSTP)
+    sent: list[int] = []
+
+    def self_signal(_pid: int, sig: int) -> None:
+        sent.append(sig)
+
+    monkeypatch.setattr(os, "kill", self_signal)
+    monkeypatch.setattr(os, "killpg", lambda _pgid, _sig: None)
+    monkeypatch.setattr(one_shot, "_SPAWN_WAIT_S", 0.2)
+    child = _LateChild()
+    with one_shot.cancel_on_signals(child):
+        signal.raise_signal(signal.SIGTSTP)
+        signal.raise_signal(signal.SIGTSTP)  # the operator presses it again while nothing happens
+        child.group = 4242 if registers else None
+        time.sleep(0.5)  # past the wait, when a stale redelivery would have been sent
+    assert sent == [signal.SIGTSTP]
+
+
+def test_a_stop_with_no_child_on_its_way_is_taken_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+    default_signal: Callable[[signal.Signals], None],
+) -> None:
+    default_signal(signal.SIGTSTP)
+    sent: list[int] = []
+
+    def self_signal(_pid: int, sig: int) -> None:
+        sent.append(sig)
+
+    monkeypatch.setattr(os, "kill", self_signal)
+    child = _LateChild()
+    child.on_its_way = False  # an idle worker: no job is leased, so no group is coming
+    with one_shot.cancel_on_signals(child):
+        signal.raise_signal(signal.SIGTSTP)
+        assert sent == [signal.SIGTSTP]
+
+
+def test_a_redelivery_due_while_the_block_ends_is_dropped(
+    monkeypatch: pytest.MonkeyPatch,
+    default_signal: Callable[[signal.Signals], None],
+) -> None:
+    default_signal(signal.SIGTSTP)
+    sent: list[int] = []
+
+    def self_signal(_pid: int, sig: int) -> None:
+        sent.append(sig)
+
+    monkeypatch.setattr(os, "kill", self_signal)
+    monkeypatch.setattr(one_shot, "_SPAWN_WAIT_S", 0.2)
+    restore = one_shot._SignalRelay._restore
+
+    def slow_restore(relay: one_shot._SignalRelay) -> None:
+        restore(relay)
+        time.sleep(0.5)  # the deadline passes while the default disposition is already back
+
+    monkeypatch.setattr(one_shot._SignalRelay, "_restore", slow_restore)
+    with one_shot.cancel_on_signals(_LateChild()):
+        signal.raise_signal(signal.SIGTSTP)
+    assert sent == []
+
+
+def test_a_job_is_spawning_only_between_popen_and_registration() -> None:
+    job = Job(id="j", cmd=["x"])
+    relay = CancelRelay()
+    relay.bind(job)
+    assert not relay.spawning()  # still materializing: no child is on its way
+    with jobs._spawn_announced(job):
+        assert relay.spawning()
+    jobs._register_proc(job, object())
+    assert not relay.spawning()
+    job.proc = None  # the child has exited and the run is in its tail
+    assert not relay.spawning()
+
+
+def test_a_spawn_that_raises_leaves_nothing_on_its_way() -> None:
+    job = Job(id="j", cmd=["x"])
+    with pytest.raises(OSError, match="no such"), jobs._spawn_announced(job):
+        raise OSError("no such file")
+    assert not job.spawning
+
+
+# Only the wrapper is slowed: its child reads this file too, and would otherwise print too late.
+_SLOW_REGISTRATION = """
+import pathlib
+import sys
+import time
+
+if "--once" in sys.orig_argv:
+    from bajutsu.serve import jobs
+
+    _register = jobs._register_proc
+
+    def _slow_register(*args, **kwargs):
+        (pathlib.Path.cwd() / "slowed.marker").touch()
+        time.sleep(1)
+        return _register(*args, **kwargs)
+
+    jobs._register_proc = _slow_register
+"""

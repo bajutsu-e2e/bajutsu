@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from bajutsu.common.scenario.models.actions.open_url import open_url_problem
+from bajutsu.common.scenario.step_walk import step_bodies
 
 from ._functions import _scenario_step_phases
 
@@ -29,8 +30,7 @@ def _check_open_urls(scenario: Scenario) -> None:
 
 
 def _check_steps(steps: list[Step], *, in_web: bool) -> None:
-    # `_iter_steps` flattens the tree, so this walk carries the one fact it loses: whether a `web:`
-    # block encloses the step.
+    # A flat walk loses the one fact this check needs: whether a `web:` block encloses the step.
     for step in steps:
         if step.open_url is not None:
             if in_web:
@@ -42,28 +42,5 @@ def _check_steps(steps: list[Step], *, in_web: bool) -> None:
                 problem = open_url_problem(step.open_url.url)
                 if problem is not None:
                     raise ValueError(problem)
-        for nested, web in _children(step):
-            _check_steps(nested, in_web=in_web or web)
-
-
-def _children(step: Step) -> list[tuple[list[Step], bool]]:
-    """Each nested step list of *step*, paired with whether it is a `web:` block's."""
-    if step.if_ is not None:
-        return [(step.if_.then, False)] + (
-            [(step.if_.else_, False)] if step.if_.else_ is not None else []
-        )
-    if step.for_each is not None:
-        return [(step.for_each.steps, False)]
-    if step.while_ is not None:
-        return [(step.while_.steps, False)]
-    if step.web is not None:
-        return [(step.web.steps, True)]
-    if step.app is not None:
-        return [(step.app.steps, False)]
-    if step.group is not None:
-        return [(step.group.steps, False)]
-    if step.parallel is not None:
-        return [(step.parallel.steps, False)]
-    if step.steps is not None:
-        return [(step.steps, False)]
-    return []
+        for container, body in step_bodies(step):
+            _check_steps(body, in_web=in_web or container.dom)

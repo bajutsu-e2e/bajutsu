@@ -273,11 +273,10 @@ max-statements = 80
 # main — where CodeQL already dismissed the same py/unsafe-deserialization finding as a false
 # positive (an inline change re-surfaces it as a new PR alert).
 "bajutsu/common/_yaml.py" = ["S506"]
-# backends.py installs the web extra via `uv`/`playwright` on PATH (S607); launch_server.py probes a
-# config-driven readiness URL (S310). Both are intentional; ignored at the file level so the lines
-# stay byte-identical to main (an inline noqa could re-surface a dismissed-on-main CodeQL finding).
+# backends.py installs the web extra via `uv`/`playwright` on PATH (S607). Intentional; ignored at
+# the file level so the lines stay byte-identical to main (an inline noqa could re-surface a
+# dismissed-on-main CodeQL finding).
 "bajutsu/common/backends.py" = ["S607"]
-"bajutsu/common/runner/launch_server.py" = ["S310"]
 
 # Docstring rules (D) are NOT in the global `select` above; they are enforced only on the migrated
 # public surface, by `make lint-docstrings` (BE-0065 phase 5). Setting the convention here keeps the
@@ -479,6 +478,19 @@ forbidden_modules = [
 # contract must still never reach.
 ignore_imports = [
     "bajutsu.common.drivers.base.evidence_provider -> bajutsu.common.evidence.network",
+]
+
+# Shared code sits below the features: `record`, `triage`, and `crawl` import it, never the reverse.
+[[tool.importlinter.contracts]]
+name = "Shared code is independent of the record, triage, and crawl features"
+type = "forbidden"
+source_modules = [
+    "bajutsu.common",
+]
+forbidden_modules = [
+    "bajutsu.record",
+    "bajutsu.triage",
+    "bajutsu.crawl",
 ]
 
 # The redaction boundary (BE-0331): `run_root` derives the writable filesystem path of a run

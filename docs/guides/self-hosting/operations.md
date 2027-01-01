@@ -65,7 +65,7 @@ Over HTTPS the server marks its cookies `Secure` and sends the `Strict-Transport
 
 ## Metrics
 
-`GET /metrics` serves Prometheus text ([`bajutsu/serve/operations/metrics.py`](../../../bajutsu/serve/operations/metrics.py)). It sits behind the same authentication as the rest of the server. A scraper needs the operator token as a bearer credential. The output holds counts, ages, and org or worker names. It never holds a job spec or a secret.
+`GET /metrics` serves Prometheus text ([`bajutsu/serve/operations/metrics.py`](../../../bajutsu/serve/operations/metrics.py)). It sits behind the same authentication as the rest of the server. A scraper needs the operator token as a bearer credential. With GitHub OAuth on, that token is for workers and cannot read the page. An admin's sign-in can. The output holds counts, ages, and org or worker names. It never holds a job spec or a secret.
 
 The stack's Prometheus scrapes each replica. The queue, job, and worker series come from the database, so every replica reports the same value. The [dashboard](../../../deploy/self-host/grafana/dashboards/bajutsu-serve.json) shows the highest one. The `bajutsu_group_events_abandoned_total` counter differs. Each replica counts the events its own process gave up on, so sum it across replicas.
 

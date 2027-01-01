@@ -13,6 +13,7 @@ from xml.etree import ElementTree as ET
 
 from bajutsu import __version__
 from bajutsu.common.assertions import AssertionResult
+from bajutsu.common.cancellation import is_cancelled_failure
 from bajutsu.common.orchestrator import RunResult, StepOutcome, scenario_slug
 from bajutsu.common.run_identity.executor import (
     CHAIN_CHECK_KEY,
@@ -72,116 +73,10 @@ def _run_backend(results: list[RunResult]) -> str:
     return ", ".join(names)
 
 
-# The render model's version. Bump when a field the report needs is added, so an older run can be
-# detected and its newer-only sections shown as "not captured" rather than failing (BE-0068).
-# v2 (BE-0005): optional top-level "idb" version provenance — retired with idb (BE-0290); no longer
-#   written, but old manifests may still carry it (an unknown top-level key is ignored on load).
-# v3 (BE-0049): optional top-level "provenance" block (scenario hash + tool/git version).
-# v4 (BE-0076): optional top-level "matrix" block (engine x scenario aggregate of per-engine verdicts).
-# v5: per-step "actuations" (and per-scenario "expect_actuations") — what the driver actually did to the
-#   screen, the coordinate/geometry half of the `actionLog` evidence kind. An older run simply has none,
-#   so the report shows no actuation row for it rather than failing to load.
-# v6 (BE-0348): "started_at" (and network.json's "startedAt") are absolute wall-clock epoch seconds
-#   rather than video-relative offsets, and the anchor to subtract from them — "video_anchor_s", now
-#   itself absolute — is persisted instead of dropped. A v5-or-older run carries no anchor, so a
-#   reader derives 0.0 for it and its already-relative timestamps render unchanged.
-# v7 (BE-XXXX): an actuation may carry "substitution" — why the element actuated is not the one the
-#   driver's default rule would have named. Absent on the ordinary path and on every older run, which
-#   is the same thing a reader sees either way: no substitution happened.
-# v8 (BE-0377): a step may carry "generated" — the value a `generate` step produced for `vars.*`.
-#   Absent on every other action and on every older run, so a reader shows no generated-value row
-#   for it rather than failing to load.
-# v9: an artifact may carry "depicts" — which screen the file shows, as "<driver>:<moment>". A
-#   reader pairs a step's screenshot with its element tree by comparing the two values, and draws no
-#   element frames when they differ. Absent on every older run, where nothing recorded which side of
-#   the action an artifact was taken on, so a reader falls back to the pre-field choice
-#   (`evidence.step_view`) rather than dropping frames a stored run has always shown.
-# v10 (BE-0404): optional top-level "target" and "label" — the target the run ran (so "the Android
-#   target passes while the iOS target fails" is computable from stored data) and the run-history
-#   partition an operator may set. Absent on every older run, which reads as "this run named
-#   neither": it drops out of a per-target comparison and stays visible under any label filter.
-# v11 (BE-0428): a step may carry "target" — which declared target ran it — and a scenario may
-#   carry "target_devices", one device row per target a multi-target scenario declared, with the
-#   singular "backend"/"device"/"device_name"/"device_runtime" left empty there because none of them
-#   describes the whole scenario any more. Absent on every older run and on every single-target run,
-#   where the singular fields still say everything there is to say.
-# v12 (BE-0445): a step may carry "system_alert" — the button a `handleSystemAlert` step tapped
-#   ("label") and the rule that chose it ("rule"). Absent on every other action and on every older
-#   run, so a reader shows no tapped-button row for it rather than failing to load.
-# v13: an actuation may carry "at" — the absolute epoch instant the driver handed it to its
-#   transport, on the same footing as the step's "started_at". A report switches the highlighted step
-#   row at it, since the recording only changes once the action lands. Absent on every older run,
-#   which reads as "no actuation instant": the row switches at the step's own "started_at" as before.
-# v14 (BE-0452): a scenario may carry "coordinates" and "run_coordinates" — the run's coordinates
-#   when `runsOn` conditions form the scenario's runs — and the manifest may carry "notApplicable",
-#   one record per run no available device fell in an open range for. Absent on every older run,
-#   whose scenarios each ran once.
-# v15 (BE-0452): optional top-level "runMatrix" — the scenario x coordinates grid of the runs
-#   `runsOn` conditions formed, with each not-applicable record as its own cell. A pure aggregation
-#   of "scenarios" and "notApplicable", absent whenever no run carried coordinates, so an
-#   unconditioned run keeps the v14 shape.
-# v16 (BE-0474): a step may carry "warnings" — non-fatal notes about how it ran, e.g. a `totp` step
-#   whose window wait saw the wall clock jump. Empty on every step that has none; a step without the
-#   field belongs to a run that predates it, which a reader treats as no warnings.
-# v17 (BE-0467): a scenario carries "ignored_settings" — each setting a target's route could not
-#   apply and the target declared under `runsOn.ignoredSettings`, with its reason. Absent on an older
-#   run, which a reader treats as none ignored.
-# v18: a scenario carries "channel_degraded" — why the read channel had fallen back when the scenario
-#   ended, empty when healthy — and "channel_notes", what it did after the last step drained. A step's
-#   own such notes join its "warnings". Absent on an older run, which a reader treats as healthy.
-# v19: `provenance.targets.<name>` records which build and source each target ran — `app` (`hash` /
-# `hashKind` / `version` / `buildNumber`) and `appSource` (`commit` / `uncommitted`) — and
-# `provenance.toolSource` records Bajutsu's own commit. An unreadable value is null, named under a
-# sibling `unavailable` mapping (BE-0506).
-# v20 (BE-0520): a scenario carries "device_notes" — what the run observed about the device under a
-# result that did not pass, e.g. a video recording that never confirmed it started. Evidence only.
-# Absent on an older run, which a reader treats as nothing observed.
-# v21 (BE-0522): a `parallel` step carries "parallel_exchanges" — per request, its position among
-#   the children, its start offset and duration, and its status or the kind of its error. Evidence
-#   only. Empty on every other step and absent on older runs, which a reader treats as none.
-# v22 (BE-0527): an actuation may carry "key" and "count" — a `press` step's key name and repeat
-# count. Absent on every older run and on every other gesture.
-# v23 (BE-0539): optional top-level "redactionRules" — how often each `redact.patterns` rule matched
-# in the run's artifacts, never what it matched. Absent on a run that configures no rule.
-# v24 (BE-0546): a scenario carries "evidence_prefix", the run-dir subtree its matrix pass wrote
-# under, so an offline re-render places each annotation in the pass that produced it.
-# v25 (BE-0532): a web target that configures `subject.version` records `app.version` (and
-# `appSource.commit`) under `provenance.targets.<name>`, with the same null-and-`unavailable` gap
-# convention as v19.
-# v26 (BE-0529): a scenario carries "injected_contexts" — per web target, the names of the cookies
-#   its context block injected and whether a storage-state file seeded it, never a value. Absent on
-#   an older run, which a reader treats as nothing injected.
-# v27 (BE-0462): an actuation may carry "delivery" — whether its touch reached the app, from the iOS
-#   Simulator's log — and an alert record "unconfirmed", when every touch made for it was dropped.
-#   Absent on every older run, which a reader treats as unchecked.
-# v28 (BE-0566): a `while` step carries "while_runs" — how many times its body ran — and
-# "while_checks", the result of every condition check in order. Evidence only. Absent on older runs
-# and null / empty on every other step, which a reader treats as none.
-# v29 (BE-0531): a run started by `run --rerun-failed` records "rerunOf", the run it reran, and
-# "notFound", the cells of that run the current suite could not match. Both are absent on every
-# other run, and a rerun's `ok` is false while "notFound" or "notApplicable" is non-empty.
-# v30 (BE-0572): every scenario carries "webcam_anchor_s", the absolute instant of its webcam clip's
-# first frame (0.0 when it recorded none), and "webcam_anchor_approximate", true when neither the
-# clip's duration nor a confirmed first frame placed it. Both are absent on an older run, which a
-# reader treats as no webcam clip.
-# v31 (BE-0576): provenance carries "executor", who the run is attributed to and how far that claim
-# can be believed, and a signed run also "originalExecutor". Neither enters the scenario hash. Absent
-# on every older run, which a reader treats as an unknown executor.
-# v32 (BE-0581): provenance carries "chain", the step hash chain's algorithm, length, and head hash.
-# It never enters the scenario hash or a verdict. Absent on every older run, which a reader treats as
-# a run with no chain.
-# v33 (BE-0492): provenance carries "unboundSecrets", the declared secret names the worker's policy
-# left unbound, so a report can tell a refused name from one never declared. Absent on every older
-# run, which a reader treats as a run that cannot say.
-# v34 (BE-0588): a step may carry "before_screenshot" — "source" (`fresh` or `reused`) for its
-# `before.png`, and "declined", why a previous step's `after.png` was not copied. Null on a step that
-# wrote none, and absent on older runs, which a reader treats as unknown. Each artifact also carries
-# "copied_from", the artifact whose bytes it copies, or null.
-# v35: the scenario's own steps carry "declared_index", their position in its step list. Null on a
-# nested, `setup`, or `cleanup` step, and absent on older runs, which a reader treats as unknown.
-# v36 (BE-0447): each artifact carries "shared", true for a file holding more than one declared
-# target's evidence. Absent on older runs, which a reader treats as false.
-SCHEMA_VERSION = 36
+# The render model's version. Bump it when a field the report needs is added, so an older run can be
+# detected and its newer-only sections shown as "not captured" rather than failing (BE-0068), and add
+# the row to docs/reference/manifest-versions.md.
+SCHEMA_VERSION = 38
 
 REDACTION_RULES_KEY = "redactionRules"
 
@@ -377,6 +272,7 @@ def run_ok(
     results: Sequence[RunResult],
     not_applicable: Sequence[Mapping[str, str]] = (),
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> bool:
     """The run's verdict: every result passed, and the run left nothing it was asked to run unrun.
 
@@ -384,12 +280,78 @@ def run_ok(
     and a `notApplicable` record is `ok` (BE-0452). A rerun is stricter: a cell it could not find, or one no
     device took, is a cell it was asked to confirm and did not, so either fails the run. One
     definition serves the manifest, the report, and the exit code, so they cannot disagree.
+    An *aborted* run is never `ok`, even when every scenario had finished and passed.
     """
+    if aborted:
+        return False
     passed = bool(results) and all(r.ok for r in results)
     if rerun is not None:
         return passed and not rerun.not_found and not not_applicable
     return passed
 
+
+def scenario_cancelled(entry: Mapping[str, object]) -> bool:
+    """Whether a manifest's scenario entry was stopped by a cancel (`is_cancelled_failure`)."""
+    return not entry.get("ok") and is_cancelled_failure(entry.get("failure"))
+
+
+# The failure an aborted run gives a scenario it left without a result, ahead of the abort's reason.
+UNFINISHED_FAILURE = "did not finish: the run aborted"
+
+
+def scenario_unfinished(manifest: Mapping[str, object], entry: Mapping[str, object]) -> bool:
+    """Whether an aborted run ended before *entry*'s scenario had a verdict of its own."""
+    failure = entry.get("failure")
+    return (
+        bool(manifest.get("aborted"))
+        and not entry.get("ok")
+        and isinstance(failure, str)
+        and failure.startswith(UNFINISHED_FAILURE)
+    )
+
+
+def scenario_unjudged(manifest: Mapping[str, object], entry: Mapping[str, object]) -> bool:
+    """Whether *entry* is no observation for a history view: cancelled, or never finished."""
+    return scenario_cancelled(entry) or scenario_unfinished(manifest, entry)
+
+
+def manifest_cancelled(manifest: Mapping[str, object]) -> bool:
+    """Whether a stored run is red only because it was cancelled.
+
+    Such a run keeps `ok: false` and its exit code. History views show it apart and leave it out of
+    pass rates. A run that also holds a failure of its own, or a rerun cell it could not confirm,
+    stays a failed run, as does one that aborted.
+    """
+    if manifest.get("ok") is True or manifest.get("notFound") or manifest.get("aborted"):
+        return False
+    if is_rerun(manifest) and manifest.get("notApplicable"):
+        return False
+    raw = manifest.get("scenarios")
+    red = [
+        s
+        for s in (raw if isinstance(raw, list) else [])
+        if isinstance(s, Mapping) and not s.get("ok")
+    ]
+    return bool(red) and all(scenario_cancelled(s) for s in red)
+
+
+def run_cancelled(
+    results: Sequence[RunResult],
+    not_applicable: Sequence[Mapping[str, str]] = (),
+    rerun: RerunRecord | None = None,
+    aborted: str | None = None,
+) -> bool:
+    """`manifest_cancelled` for a run still in memory, for the report's header."""
+    if aborted:
+        return False
+    if rerun is not None and (rerun.not_found or not_applicable):
+        return False
+    red = [r for r in results if not r.ok]
+    return bool(red) and all(is_cancelled_failure(r.failure) for r in red)
+
+
+# The test-case name an aborted run adds to JUnit and CTRF, so neither export reads all green.
+ABORTED_TEST_NAME = "run aborted"
 
 NOT_FOUND_MESSAGE = "not found in the current suite, so it did not run"
 
@@ -421,6 +383,7 @@ def manifest_dict(
     not_applicable: list[dict[str, str]] | None = None,
     request_headers: list[dict[str, object]] | None = None,
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> dict[str, object]:
     """Build the manifest — the run's canonical, versioned render model (BE-0068).
 
@@ -442,16 +405,19 @@ def manifest_dict(
     invocation that executed nothing never reports green. `request_headers` names each header the
     run injected into web requests and its scope, never a value (BE-0565). `rerun` is set for a
     `run --rerun-failed` run (BE-0531): it adds `rerunOf` and `notFound`, and `run_ok` fails the run
-    while either `notFound` or `notApplicable` holds a record.
+    while either `notFound` or `notApplicable` holds a record. `aborted` is the run-level reason
+    a run stopped before its own report; it fails the run whatever its scenarios say.
     """
     manifest: dict[str, object] = {
         "schemaVersion": SCHEMA_VERSION,
         "runId": run_id,
-        "ok": run_ok(results, not_applicable or (), rerun),
+        "ok": run_ok(results, not_applicable or (), rerun, aborted),
         "backend": _run_backend(results),
         "sourceName": source_name,
         "scenarios": [_scenario_dict(r) for r in results],
     }
+    if aborted:
+        manifest["aborted"] = aborted
     if target:
         manifest["target"] = target
     if label:
@@ -512,9 +478,14 @@ def history_summary(manifest: Mapping[str, object], *, vetted: bool = False) -> 
         # Each scenario's own verdict, so the flakiness ranking scores per scenario rather than
         # by the file's run-level verdict.
         "scenarioResults": [
-            {"name": str(s.get("scenario", "")), "ok": bool(s.get("ok"))} for s in scenarios
+            {"name": str(s.get("scenario", "")), "ok": bool(s.get("ok"))}
+            | ({"cancelled": True} if scenario_cancelled(s) else {})
+            | ({"unfinished": True} if scenario_unfinished(manifest, s) else {})
+            for s in scenarios
         ],
     }
+    if manifest_cancelled(manifest):
+        summary["cancelled"] = True
     skipped = manifest.get("notApplicable")
     if isinstance(skipped, list) and skipped:
         summary["notApplicable"] = len(skipped)
@@ -597,11 +568,14 @@ def result_test_name(r: RunResult) -> str:
 def scenario_result_dict(r: RunResult) -> dict[str, object]:
     """Build one finished scenario's `<sid>/result.json`, written the moment that scenario ends.
 
-    The runner writes `manifest.json` only once every scenario has finished, so a run killed midway
-    would otherwise leave no verdict for the scenarios it did complete. The entry is the same shape
+    The runner writes `manifest.json` only once the run has ended, so a run killed midway would
+    otherwise leave no verdict for the scenarios it did complete. The entry is the same shape
     `manifest.json` carries for the scenario under `scenarios`, stamped with the manifest's
     `schemaVersion` so a reader knows which shape it holds. `manifest.json` stays the run's single
     source of truth; this file is the partial record a crashed run leaves behind.
+
+    A scenario that raised before its verdict leaves one too: a failed entry with the reason, and
+    no steps, artifacts, or duration.
     """
     return {"schemaVersion": SCHEMA_VERSION, "scenario": _scenario_dict(r)}
 
@@ -703,6 +677,7 @@ def junit_xml(
     results: list[RunResult],
     not_applicable: Sequence[Mapping[str, str]] = (),
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> str:
     """One testcase per scenario; a failing scenario gets a <failure>.
 
@@ -717,16 +692,18 @@ def junit_xml(
 
     A rerun (BE-0531) has no such word for what it could not confirm: each cell it did not find, and
     each one no device took, is a `<failure>` case, so the file agrees with the run's verdict.
+    An aborted run adds one failing case carrying the reason, for the same agreement.
     """
     not_found = rerun.not_found if rerun is not None else ()
     skipped = () if rerun is not None else not_applicable
     failures = sum(0 if r.ok else 1 for r in results) + len(not_found)
     if rerun is not None:
         failures += len(not_applicable)
+    failures += 1 if aborted else 0
     suite = ET.Element(
         "testsuite",
         name="bajutsu",
-        tests=str(len(results) + len(not_applicable) + len(not_found)),
+        tests=str(len(results) + len(not_applicable) + len(not_found) + (1 if aborted else 0)),
         failures=str(failures),
     )
     if skipped:
@@ -763,5 +740,8 @@ def junit_xml(
     for record in not_found:
         case = ET.SubElement(suite, "testcase", name=not_found_name(record), classname="bajutsu")
         ET.SubElement(case, "failure", message=NOT_FOUND_MESSAGE)
+    if aborted:
+        case = ET.SubElement(suite, "testcase", name=ABORTED_TEST_NAME, classname="bajutsu")
+        ET.SubElement(case, "failure", message=aborted)
     # Once on the whole document, so an attribute added later cannot reopen the hole.
     return _xml_safe(ET.tostring(suite, encoding="unicode"))

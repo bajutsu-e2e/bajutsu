@@ -9,6 +9,7 @@ import threading
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING
 
+from bajutsu.common.crawl_seams import AliveCheck, ClearBlocking, Recover, Reset
 from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.elements import shows_app_ui
@@ -37,7 +38,8 @@ ACTIONABLE_TRAITS = TAP_TRAITS | INPUT_TRAITS
 _STATE_TRAITS = frozenset({base.Trait.NOT_ENABLED, base.Trait.SELECTED})
 
 # Below this many id-bearing elements, the id set is too thin to identify a screen reliably,
-# so fall back to a structural fingerprint (flagged as less stable). See DESIGN §5.
+# so fall back to a structural fingerprint (flagged as less stable).
+# See docs/internals/recording-agent.md.
 _MIN_IDS_FOR_ID_FINGERPRINT = 2
 
 # Grid (in points) the structural fallback buckets element frames into, so tiny layout jitter
@@ -48,19 +50,7 @@ _FRAME_BUCKET = 32
 # device can't busy-loop or block the others from finishing (BE-0064 failure isolation).
 _MAX_WORKER_DEVICE_ERRORS = 3
 
-Reset = Callable[[base.Driver], None]
 Settle = Callable[[base.Driver], None]
-# Whether the app is still alive after an action — the crash signal. Default reads the iOS
-# accessibility tree (`is_app_alive`); a backend with different crash signals (web: pageerror /
-# HTTP status / blank DOM, BE-0066) injects its own. It receives the driver so a backend can read
-# its own health state, plus the landed elements. It only observes; it never decides pass/fail.
-AliveCheck = Callable[[base.Driver, list[base.Element]], bool]
-# Heal a wedged worker lane in place so the crawl keeps going (BE-0077). A backend whose lane
-# can be torn down and relaunched cheaply (web: a fresh browser process) injects this; the worker
-# calls it on a device fault instead of retiring the lane. iOS leaves it unset (a wedged simulator
-# isn't cheaply recoverable mid-crawl), so its workers retire as before. It only heals; it never
-# decides pass/fail.
-Recover = Callable[[base.Driver], None]
 # Builds one extra worker's `(driver, reset)` lane. The engine calls it *inside that worker's own
 # thread*, so a thread-affine driver (Playwright's sync API, BE-0077) is created on the very thread
 # that drives it; the iOS backend is thread-agnostic, so this is also where the run pool builds its lanes.
@@ -132,9 +122,6 @@ def _confirmed_app_crash_artifacts(
 # *what to try* — screen identity, transition/crash detection, and the screen map stay
 # deterministic and AI-free, so the crawl is never a verdict.
 Guide = Callable[[base.Driver, list[base.Element], GuideContext], list[Action]]
-
-# Dismisses anything covering the app (an OS alert) and returns the button label(s) it tapped.
-ClearBlocking = Callable[[base.Driver], list[str]]
 
 
 def _id_of(element: base.Element) -> str | None:

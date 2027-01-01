@@ -116,13 +116,13 @@ An expired sign-in stops working at once. A new sign-in deletes up to 1000 expir
 
 ## Roles
 
-The route-to-role map is in [`authz.py`](../../../bajutsu/serve/authz.py).
+Each route declares its role in the [route table](../../../bajutsu/serve/routes/_shared.py).
 
 | Role | How a login gets it | May do |
 |---|---|---|
 | viewer | Admitted to the org. | Read runs, reports, and insights. |
-| editor | Direct member of an org `editorTeams` Team. | Run, fan out, record, crawl, capture, enrich, save scenarios, triage. Also approve baselines, cancel, delete, restore, and hold runs, import runs. |
-| admin | Direct member of a `BAJUTSU_OAUTH_ADMIN_TEAMS` Team. | Everything above. Also bind configs, upload bundles, set secrets and AI credentials. Also manage orgs and keys, purge runs, release holds, read the worker list. |
+| editor | Direct member of an org `editorTeams` Team. | Run, fan out, record, crawl, capture, enrich, save scenarios, triage, check readiness (`doctor`). Also approve baselines, cancel, delete, restore, and hold runs, import runs. |
+| admin | Direct member of a `BAJUTSU_OAUTH_ADMIN_TEAMS` Team. | Everything above. Also bind configs, upload bundles, set secrets and AI credentials. Also manage orgs and keys, purge runs, release holds, read the worker list and `/metrics`. |
 
 ## Organizations and members
 

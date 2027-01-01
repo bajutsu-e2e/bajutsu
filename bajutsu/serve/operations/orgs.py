@@ -130,6 +130,28 @@ def list_orgs_view(state: ServeState, *, actor: str | None = None) -> tuple[Any,
     ], 200
 
 
+def _evidence_refusal(state: ServeState, slug: str) -> tuple[Any, int] | None:
+    """Why the evidence store rules *slug* out, or None when it does not.
+
+    The default org writes under prefixes of its own choosing, so objects already under ``<slug>/``
+    would fall inside the new org's partition.
+    """
+    target, repository = state.evidence, state.repository
+    if target is None or repository is None:
+        return None
+    # An org that already holds the slug owns those objects; `create_org` answers for it.
+    if any(org.slug == slug for org in repository.list_orgs(include_deleted=True)):
+        return None
+    try:
+        taken = bool(target.store.list_keys(f"{target.base_prefix}{slug}/"))
+    except Exception:  # noqa: BLE001 - each store SDK raises its own types; refuse on any
+        _logger.warning("could not list the evidence store for org %r", slug, exc_info=True)
+        return {"error": "could not check the evidence store for this slug"}, 503
+    if taken:
+        return {"error": f"the evidence store already holds objects under {slug}/"}, 409
+    return None
+
+
 def create_org(
     state: ServeState, body: dict[str, Any], *, actor: str | None = None
 ) -> tuple[Any, int]:
@@ -155,6 +177,9 @@ def create_org(
             "error": f"{DEFAULT_ORG!r} is reserved as the sign-in fallback and cannot be created"
         }, 409
     name = str(body.get("name") or "").strip() or slug
+    refused = _evidence_refusal(state, slug)
+    if refused is not None:
+        return refused
     if not state.repository.create_org(slug=slug, name=name):
         # Taken by a live org, or by a soft-deleted one still holding the UNIQUE slug. Say both, so
         # an admin who deleted this slug earlier isn't left hunting an org the list doesn't show —

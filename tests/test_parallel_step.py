@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import time
-import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -24,6 +23,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.orchestrator import ParallelExchange, RunResult, run_scenario
 from bajutsu.common.orchestrator.actions.handlers import http as http_handler
+from bajutsu.common.orchestrator.actions.handlers import http_open
 from bajutsu.common.orchestrator.actions.handlers import parallel as parallel_handler
 from bajutsu.common.orchestrator.actions.handlers.parallel import _do_parallel
 from bajutsu.common.orchestrator.evidence_rules import requested_intervals
@@ -33,10 +33,9 @@ from bajutsu.common.report.html import html_report
 from bajutsu.common.report.load import _step
 from bajutsu.common.report.richtext import _step_desc_parts
 from bajutsu.common.report.rows import _step_run_row
+from bajutsu.common.report.tree_store import TreeStore
 from bajutsu.common.scenario import Component, Scenario, Step, expand_components
-from bajutsu.common.scenario.models.scenario._functions import _iter_steps
-from bajutsu.common.scenario.models.scenario._open_urls import _children
-from bajutsu.common.scenario.step_walk import nested_steps
+from bajutsu.common.scenario.step_walk import nested_steps, step_bodies
 from bajutsu.record.loop import execute
 
 
@@ -224,7 +223,7 @@ def test_a_timed_out_request_is_reported_as_a_timeout(monkeypatch: pytest.Monkey
     def slow(*_: object, **__: object) -> None:
         raise TimeoutError("timed out")
 
-    monkeypatch.setattr(urllib.request, "urlopen", slow)
+    monkeypatch.setattr(http_open, "open_url", slow)
     step = Step.model_validate(_parallel(_http(), _http()))
     assert step.parallel is not None
     failure = _do_parallel(step.parallel, {}, _Clock(), not_cancelled, [])
@@ -295,7 +294,9 @@ def test_exchanges_survive_the_manifest_round_trip() -> None:
         result = _run([_race(url, "/a", "/b")])
     stored = json.loads(json.dumps(asdict(result.steps[0])))
     assert _step(stored).parallel_exchanges == result.steps[0].parallel_exchanges
-    row = _step_run_row(1, {"parallel": {"steps": [{}, {}]}}, result.steps[0], None, 0.0)
+    row = _step_run_row(
+        1, {"parallel": {"steps": [{}, {}]}}, result.steps[0], None, TreeStore(), 0.0
+    )
     assert [(e["position"], e["result"]) for e in row["parallel_exchanges"]] == [
         (1, "201"),
         (2, "409"),
@@ -491,6 +492,21 @@ def test_a_header_the_client_refuses_is_reported_without_its_value(
     assert "secret" not in caplog.text
 
 
+def test_an_unexpected_error_is_reported_by_class_alone(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr(http_open, "open_url", broken)
+    step = Step.model_validate(_parallel(_http(), _http()))
+    assert step.parallel is not None
+    failure = _do_parallel(step.parallel, {}, _Clock(), not_cancelled, [])
+    assert "child 1: request error" in failure
+    assert "child 1 raised RuntimeError" in caplog.text
+    assert "secret" not in failure + caplog.text
+
+
 def test_any_status_passes_without_status_counts() -> None:
     with _serving(_gated({"/a": 201, "/b": 500})) as url:
         result = _run([_race(url, "/a", "/b")])
@@ -530,9 +546,8 @@ def test_thirty_two_children_and_a_from_phrase_load() -> None:
 def test_each_walker_reaches_the_children() -> None:
     step = Step.model_validate(_parallel(_http(), _http()))
     assert len(list(_walk_steps([step]))) == 3
-    assert len(list(_iter_steps([step]))) == 3
     assert len(list(nested_steps([step]))) == 3
-    assert len(_children(step)[0][0]) == 2
+    assert [(c.name, len(body)) for c, body in step_bodies(step)] == [("parallel", 2)]
 
 
 def test_enrich_replay_continues_past_a_passing_step() -> None:

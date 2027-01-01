@@ -37,7 +37,7 @@ class Trigger(_Model):
 
     @model_validator(mode="after")
     def _one(self) -> Self:
-        _exactly_one(self, ("action", "event", "result"), "§9 A")
+        _exactly_one(self, ("action", "event", "result"), "see docs/reference/scenario/evidence.md")
         if self.id_matches is not None and self.action is None:
-            raise ValueError("idMatches requires action (§9 A)")
+            raise ValueError("idMatches requires action (see docs/reference/scenario/evidence.md)")
         return self

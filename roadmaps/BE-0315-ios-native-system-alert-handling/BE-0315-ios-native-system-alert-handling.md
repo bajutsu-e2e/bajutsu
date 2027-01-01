@@ -285,7 +285,7 @@ interface) therefore holds throughout.
   tokens that the new query and action extend.
 - [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest): the Python XCUITest driver that
   gains the presence and dismiss methods.
-- [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift):
+- `BajutsuKit/Sources/BajutsuRunner/Router.swift`:
   the loopback HTTP/JSON command dispatch that the new routes join.
 - [`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)
   and [`RunnerUITest.swift`](../../BajutsuKit/Runner/Sources/RunnerUITest.swift): the provider that

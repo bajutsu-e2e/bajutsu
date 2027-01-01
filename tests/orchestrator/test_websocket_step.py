@@ -317,13 +317,66 @@ def test_a_frame_received_before_the_close_still_matches() -> None:
         _run(_step(url))
 
 
-def test_a_send_into_a_closed_connection_tests_the_frames_already_received() -> None:
-    def handler(conn: Any) -> None:
-        conn.send(json.dumps({"type": "ready"}))
-        conn.close()
+def test_a_match_after_the_peer_closed_mid_send_fails() -> None:
+    from websockets import exceptions
 
-    with _serve(handler) as url:
-        _run(_step(url, send=[{"text": "x" * 10} for _ in range(200)]))
+    from bajutsu.common.orchestrator.actions.handlers.websocket import (
+        _Exchange,
+        _Matcher,
+        _receive,
+    )
+
+    class _Closed:
+        protocol = None
+
+        def send(self, payload: Any) -> None:
+            if payload == "b":
+                raise exceptions.ConnectionClosedOK(None, None)
+
+        def recv(self, timeout: float) -> str:
+            return "ready"  # sent by the peer before it closed
+
+    matcher = _Matcher()
+    matcher.contains = "ready"
+    with pytest.raises(base.SelectorError, match="before every frame was sent"):
+        _receive(_Closed(), matcher, ["a", "b"], _Exchange(), lambda: 5.0, lambda: False, 5.0, repr)
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        (1009, "a frame is larger than the 1048576-byte limit"),
+        (
+            1007,
+            r"broke the WebSocket protocol \(closed with code 1007\) before every frame was sent",
+        ),
+        (1011, r"peer closed the connection .*before every frame was sent; 1 frame\(s\) received"),
+    ],
+)
+def test_a_short_send_keeps_the_diagnosis_of_the_close(code: int, expected: str) -> None:
+    from websockets import exceptions
+    from websockets.frames import Close
+
+    from bajutsu.common.orchestrator.actions.handlers.websocket import (
+        _Exchange,
+        _Matcher,
+        _receive,
+    )
+
+    class _Closed:
+        protocol = None
+
+        def send(self, _payload: Any) -> None:
+            # This side started the close, as the client library does over a bad frame.
+            raise exceptions.ConnectionClosedError(None, Close(code, ""), None)
+
+        def recv(self, timeout: float) -> str:
+            return "ready"  # buffered before the frame that closed the connection
+
+    matcher = _Matcher()
+    matcher.contains = "ready"
+    with pytest.raises(base.SelectorError, match=expected):
+        _receive(_Closed(), matcher, ["a"], _Exchange(), lambda: 5.0, lambda: False, 5.0, repr)
 
 
 def test_the_thousand_and_first_unmatched_frame_fails() -> None:
@@ -404,6 +457,14 @@ def test_a_url_with_the_wrong_scheme_after_substitution_fails() -> None:
 def test_a_malformed_address_fails_by_kind() -> None:
     with pytest.raises(base.SelectorError, match="not a valid WebSocket address"):
         _run(_step("ws://"))
+
+
+@pytest.mark.parametrize(
+    "url", ["ws://127.0.0.1:99999", "ws://127.0.0.1:abc", "ws://[::1", f"ws://{'a' * 70}.é.invalid"]
+)
+def test_an_address_the_client_cannot_parse_fails_as_the_step(url: str) -> None:
+    with pytest.raises(base.SelectorError, match="not valid for a handshake"):
+        _run(_step(url))
 
 
 def test_the_evidence_cut_leaves_a_masked_prefix_alone() -> None:
@@ -683,6 +744,60 @@ def test_a_frame_without_the_path_or_not_json_does_not_match() -> None:
     assert len(json.loads(bindings["vars.all"])) == 4
 
 
+def test_a_frame_nested_too_deeply_to_decode_is_only_a_frame_that_does_not_match() -> None:
+    def handler(conn: Any) -> None:
+        conn.send("[" * 200_000)
+        conn.send(json.dumps({"type": "ready"}))
+
+    with _serve(handler) as url:
+        _run(_step(url))
+
+
+@pytest.mark.parametrize("entry", [{"text": "a\ud800"}, {"json": {"a": "\ud800"}}])
+def test_a_frame_that_cannot_be_encoded_fails_even_when_a_reply_would_match(
+    entry: dict[str, Any],
+) -> None:
+    with (
+        _serve(lambda c: c.send(json.dumps({"type": "ready"}))) as url,
+        pytest.raises(base.SelectorError, match="send entry 2 holds text that is not valid"),
+    ):
+        _run(_step(url, send=[{"text": "ok"}, entry]))
+
+
+def test_a_text_frame_that_is_not_utf8_is_not_reported_as_a_peer_close() -> None:
+    from websockets.frames import Frame, Opcode
+
+    def handler(conn: Any) -> None:
+        conn.socket.sendall(Frame(Opcode.TEXT, b"\xff\xfe").serialize(mask=False))
+        threading.Event().wait(3)
+
+    with (
+        _serve(handler) as url,
+        pytest.raises(base.SelectorError, match=r"broke the WebSocket protocol .*code 1007"),
+    ):
+        _run(_step(url))
+
+
+@pytest.mark.parametrize(
+    ("rcvd_then_sent", "expected"),
+    [(False, "broke the WebSocket protocol"), (True, "the peer closed the connection")],
+)
+def test_a_1007_close_is_attributed_to_the_side_that_started_it(
+    rcvd_then_sent: bool, expected: str
+) -> None:
+    from websockets import exceptions
+    from websockets.frames import Close
+
+    from bajutsu.common.orchestrator.actions.handlers.websocket import _closed_failure
+
+    class _Conn:
+        protocol = None
+
+    # Both close frames are present in each case: only the order tells who was at fault.
+    error = exceptions.ConnectionClosedError(Close(1007, ""), Close(1007, ""), rcvd_then_sent)
+    assert expected in str(_closed_failure(_Conn(), error, [], repr))
+
+
 def test_a_deadline_with_only_binary_frames_names_none() -> None:
     def handler(conn: Any) -> None:
         conn.send(b"\x00")
@@ -798,3 +913,46 @@ def test_the_recorder_only_logs_without_a_sink_or_an_outcome_index() -> None:
         log: list[dict[str, Any]] = []
         _websocket_recorder(sink, [], step_id, index, queue, log)([entry])  # type: ignore[arg-type]
         assert log == [entry] and queue == []
+
+
+@pytest.mark.parametrize(
+    ("secret", "prefix"),
+    [
+        # Starts inside the cap and ends past it.
+        ("s3cr3t-token-value", "a" * (EVIDENCE_CAP - 6)),
+        # Holds characters `repr` would escape.
+        ("pa\\ss'w\"ord", ""),
+    ],
+)
+def test_the_failure_reason_masks_the_frame_before_it_cuts_and_quotes(
+    tmp_path: Path, secret: str, prefix: str
+) -> None:
+    from bajutsu.common.evidence.redaction import Redactor
+
+    with _serve(lambda c: c.send(prefix + secret)) as url:
+        result = _run_loop(
+            tmp_path,
+            _loop_scenario(url, until={"text": {"contains": "never"}}),
+            redactor=Redactor(None, values=[secret]),
+        )
+    assert not result.ok
+    assert "last text frame: " in result.steps[0].reason
+    assert secret[:4] not in result.steps[0].reason
+    # The escape case leaks as the spelling `repr` gives, which `secret[:4]` cannot match.
+    assert repr(secret)[1:-1] not in result.steps[0].reason
+
+
+def test_a_secret_bearing_step_does_not_quote_the_received_frame(tmp_path: Path) -> None:
+    with _serve(lambda c: c.send("issued-" + "t" * EVIDENCE_CAP)) as url:
+        result = _run_loop(
+            tmp_path,
+            _loop_scenario(
+                url,
+                until={"text": {"contains": "never"}},
+                headers={"x-key": "${secrets.key}"},
+            ),
+            bindings={"secrets.key": "abc12345"},
+        )
+    assert not result.ok
+    assert "[omitted: this step sends a secret]" in result.steps[0].reason
+    assert "issued-" not in result.steps[0].reason

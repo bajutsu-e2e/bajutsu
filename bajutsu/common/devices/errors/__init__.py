@@ -13,5 +13,6 @@ neutral name for the first.
 
 from .device_error import DeviceError
 from .device_timeout import DeviceTimeout
+from .precondition_error import PreconditionError
 
-__all__ = ["DeviceError", "DeviceTimeout"]
+__all__ = ["DeviceError", "DeviceTimeout", "PreconditionError"]

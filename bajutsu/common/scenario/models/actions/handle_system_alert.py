@@ -66,11 +66,13 @@ class HandleSystemAlert(_Model):
         # The pairing check runs first, so a step carrying only one half of the intent form is told
         # what is actually wrong rather than the misleading "neither form was given".
         if (self.prompt is None) != (self.choice is None):
-            raise ValueError("handleSystemAlert prompt and choice are set together (§6.2)")
+            raise ValueError(
+                "handleSystemAlert prompt and choice are set together (see docs/reference/scenario/steps-app-device.md)"
+            )
         if (self.sel is None) == (self.prompt is None):
             raise ValueError(
                 "handleSystemAlert names its button either by sel or by prompt + choice, "
-                "never both and never neither (§6.2)"
+                "never both and never neither (see docs/reference/scenario/steps-app-device.md)"
             )
         if self.prompt is not None and not alert_surfaces(self.prompt)["step"]:
             # This step resolves its selector against the SpringBoard query alone, so a prompt that
@@ -98,7 +100,7 @@ class HandleSystemAlert(_Model):
             aliases = ", ".join(Selector.model_fields[f].alias or f for f in disallowed)
             raise ValueError(
                 "handleSystemAlert sel accepts only label / labelMatches / index — "
-                f"a SpringBoard alert button carries no {aliases} (§6.2)"
+                f"a SpringBoard alert button carries no {aliases} (see docs/reference/scenario/steps-app-device.md)"
             )
         return self
 

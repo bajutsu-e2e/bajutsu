@@ -46,6 +46,7 @@ from ._functions import (
     _is_main_frame,
     _is_playwright_timeout,
     _nav_reason,
+    _page_address,
     _playwright_error_types,
     _rotate_point,
     _size_context_kwargs,
@@ -74,6 +75,9 @@ if TYPE_CHECKING:
 # `getBoundingClientRect` reports CSS pixels, so that is the space stamped on this backend's actuation
 # records — a coordinate only means something alongside its unit.
 _UNIT = "cssPixel"
+
+# Page events kept per step for evidence.
+_PAGE_EVENT_LIMIT = 20
 
 # Issue #2432: a screenshot or a page script issued between a navigating click and the navigation's
 # commit never returns or loses its document, while the same call against the new page succeeds. The
@@ -312,6 +316,8 @@ class PlaywrightDriver:
         # context exists. Context-creation latency is negligible next to a subprocess spawn's, so
         # this needs no confirmation poll (unlike the simctl/adb interval providers).
         self._video_true_start: float | None = None
+        # Every page a recording context opened: Playwright films each one into its own file.
+        self._recorded_pages: list[Any] = []
         self._pw: Any = None
         self._browser: Any = None
         self._context: Any = None  # current BrowserContext (web); closed + replaced on each reset
@@ -414,8 +420,15 @@ class PlaywrightDriver:
         if self._record_video_dir:
             kwargs["record_video_dir"] = str(self._record_video_dir)
         context = self._browser.new_context(**kwargs)
+        on = getattr(context, "on", None)  # a minimal injected context has no events
+        if self._record_video_dir and on is not None:
+            on("page", self._track_page)
         _add_cookies(context, self._web_context)
         return context
+
+    def _track_page(self, page: Any) -> None:
+        # A method, not `list.append`: Playwright's sync `on` cannot wrap a builtin.
+        self._recorded_pages.append(page)
 
     def _resolved_device_kwargs(self) -> dict[str, Any]:
         """The device descriptor for the current mode (BE-0228), resolved once against the live pw.
@@ -437,10 +450,16 @@ class PlaywrightDriver:
         self._page_errors = []
         self._last_nav_status = None
         self._dialogs = []
+        self._page_events: list[str] = []
+        self._page_events_omitted = 0
         self._input_since_read = False
         self._navigation_pending = False
         self._cdp = None  # the old CDP session belonged to the previous context; re-open lazily
         self._register_health_handlers()
+        # Bound after the context's own page exists, so only a popup or a new tab reaches it.
+        on = getattr(self._context, "on", None)
+        if on is not None:
+            on("page", self._on_new_page)
 
     def _register_health_handlers(self) -> None:
         on = getattr(self._page, "on", None)
@@ -455,6 +474,52 @@ class PlaywrightDriver:
 
     def _on_pageerror(self, error: Any) -> None:
         self._page_errors.append(str(error))
+        self._note_page_event(f"uncaught page error: {error}")
+
+    def _note_page_event(self, note: str) -> None:
+        # Capped by count, so a page throwing in a loop cannot swell the manifest. A message is
+        # never cut: half a secret would slip past the masking.
+        if len(self._page_events) < _PAGE_EVENT_LIMIT:
+            self._page_events.append(note)
+        else:
+            self._page_events_omitted += 1
+
+    def _on_new_page(self, page: Any) -> None:
+        """Record a popup or new tab in the step's evidence, which the driver does not follow."""
+        if page is self._page:  # the context's own page, never a popup
+            return
+        self._note_page_event(
+            f"a new page (popup or tab) opened at {_page_address(page.url)}; "
+            "the run keeps driving the original page"
+        )
+        on = getattr(page, "on", None)
+        if on is not None:
+            on("dialog", self._on_new_page_dialog)
+            on("pageerror", self._on_new_page_error)
+            if page.url in ("", "about:blank"):
+                self._note_first_address(on)
+
+    def _note_first_address(self, on: Any) -> None:
+        # `window.open` then a script navigation reports the popup before it has an address.
+        noted = False
+
+        def navigated(frame: Any) -> None:
+            nonlocal noted
+            if noted or not _is_main_frame(frame) or frame.url in ("", "about:blank"):
+                return
+            noted = True
+            self._note_page_event(f"the new page navigated to {_page_address(frame.url)}")
+
+        on("framenavigated", navigated)
+
+    def _on_new_page_error(self, error: Any) -> None:
+        # Not added to `_page_errors`: the crawl's crash signal covers the page it drives.
+        self._note_page_event(f"uncaught error on a new page: {error}")
+
+    def _on_new_page_dialog(self, dialog: Any) -> None:
+        kind = getattr(dialog, "type", "dialog")
+        self._note_page_event(f"JavaScript {kind} dialog on a new page dismissed: {dialog.message}")
+        dialog.dismiss()
 
     def _on_response(self, response: Any) -> None:
         # Only the top-level (main-frame) navigation's status signals a "navigated to an error";
@@ -486,7 +551,20 @@ class PlaywrightDriver:
 
     def _on_dialog(self, dialog: Any) -> None:
         self._dialogs.append(str(dialog.message))
+        kind = getattr(dialog, "type", "dialog")
+        self._note_page_event(f"JavaScript {kind} dialog dismissed: {dialog.message}")
         dialog.dismiss()  # fixed, non-destructive policy (alert→close, confirm→cancel, stay)
+
+    def drain_page_events(self) -> list[str]:
+        """New pages, dialogs, and uncaught errors since the last call, for the step's evidence.
+
+        Separate from `pop_dialogs` / `pop_page_errors`, which the crawl consumes.
+        """
+        events, self._page_events = self._page_events, []
+        omitted, self._page_events_omitted = self._page_events_omitted, 0
+        if omitted:
+            events.append(f"{omitted} more page event(s) omitted")
+        return events
 
     def pop_page_errors(self) -> list[str]:
         """Uncaught JS exceptions seen since the last read (consuming)."""
@@ -585,14 +663,35 @@ class PlaywrightDriver:
             # Its true_start went with it too: a later recording context's Interval must never be
             # built with a stale instant belonging to this one.
             self._video_true_start = None
-        if video is None:
+        source = None if video is None else video.path()
+        self._discard_other_recordings(keep=source)
+        if source is None:
             return
         # Let a failed move surface (like the iOS interval providers): swallowing it would record a
         # video artifact path that doesn't exist, turning a real problem into a silent one.
-        source = video.path()
         note_source(Path(source))
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(source, str(target))
+
+    def _discard_other_recordings(self, keep: Any) -> None:
+        """Delete the recordings of popups and replaced pages, which no artifact ever lists.
+
+        One file at a time: the staging directory is shared with the run's other lanes.
+        """
+        pages, self._recorded_pages = self._recorded_pages, []
+        errors: tuple[type[BaseException], ...] = (OSError, *_playwright_error_types())
+        for page in pages:
+            video = getattr(page, "video", None)
+            if video is None:
+                continue
+            try:
+                # A page torn down before its first frame raises from `path()`.
+                if (path := video.path()) == keep:
+                    continue
+                Path(path).unlink(missing_ok=True)
+            except errors as exc:
+                # The scenario's own recording still has to be collected.
+                _logger.warning("could not delete the stray recording: %s", exc)
 
     def _console_interval(self, path: Path) -> intervals.Interval:
         """Stream the live page's console messages and uncaught errors to `path` until stopped."""
@@ -1856,12 +1955,15 @@ class PlaywrightDriver:
         """A collector hooked to this driver's page (Playwright sees every request natively).
 
         Lets the run loop's `request` assertion + network evidence work on web (BE-0054). `mocks` are
-        fulfilled in-process via `page.route`. Imported lazily to keep the page private.
+        fulfilled in-process. The whole context is observed and mocked, so a popup's requests
+        count too. Imported lazily to keep the page private.
         """
         from bajutsu.common.drivers.web_network import WebNetworkCollector
 
         self._delays_mocks = any(m.respond.delay_ms for m in mocks or [])
-        return WebNetworkCollector(self._page, mocks, injected=self.injected_header_names)
+        return WebNetworkCollector(
+            self._page, mocks, injected=self.injected_header_names, context=self._context
+        )
 
     # Runs anywhere Bajutsu runs (BE-0450): None means no host restriction.
     HOST_OS: frozenset[str] | None = None

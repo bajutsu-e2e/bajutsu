@@ -349,6 +349,10 @@ class Repository(Protocol):
             actor: Who started the job, kept for a per-user count.
         """
 
+    def unfinished_jobs(self, actor: str | None) -> list[dict[str, Any]]:
+        """The jobs *actor* started that have not finished (None: those started with no identity),
+        oldest first, as ``id``, ``org_id``, ``status``, ``group_id``, and ``spec``."""
+
     def register_job_group(
         self,
         group_id: str,

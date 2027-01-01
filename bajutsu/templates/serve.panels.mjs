@@ -5,13 +5,13 @@
 // (the record/replay job ids, the selected run, the Run-result show/hide hooks) lives on the shared
 // `state` object rather than module-level lets, since more than one module writes it.
 import {
-  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, showJobError, startJob, once,
-  openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
+  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, postFile, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, savedJob, once,
+  openModal, closeModal, showView, pushAddress, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable, hook, registerHooks,
-  restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, loadLabels, setLabelChoice, copyShareLink,
+  restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, setLabelChoice, copyShareLink,
 } from './serve.core.mjs';
 import {component} from './serve.components.mjs';
-import {triageFixState} from './serve.pure.mjs';
+import {triageFixState, latest, resolveAssetURLs, followAppearance, legacyShadowCSS} from './serve.pure.mjs';
 import {holdLines, isHeld} from './serve.compare.mjs';
 
 // ---- Record: author a scenario from a goal ----
@@ -27,8 +27,10 @@ async function loadGenerated(path){
   try{
     const d=await (await fetch('/api/scenario?target='+encodeURIComponent($('#rec-target').value)+'&path='+encodeURIComponent(path))).json();
     if(d.yaml!=null){$('#rec-yaml').value=d.yaml;$('#rec-save').disabled=false;$('#rec-run').disabled=!!$('#rec-run').dataset.legBlocked;
-      $('#rec-yamlinfo').textContent=path.split('/').pop();}
-  }catch(e){}
+      $('#rec-yamlinfo').textContent=path.split('/').pop();return}
+  }catch{/* reported below, like a response that carries no YAML */}
+  // recDone has already shown "authored ✓", so an empty YAML box would otherwise go unexplained.
+  setStatus($('#rec-status'),'authored, but the generated YAML could not be loaded','ng');
 }
 // The scenarios-dir ref to save+run the current YAML to: the recorded path when we have one, else a
 // name from the "Save as" field (default generated.yaml) — so hand-pasted/edited YAML is runnable too.
@@ -72,13 +74,10 @@ async function sendHandoff(body){
   if(!state.recJobId)return;
   // Only hide the pane once we know the response actually reached the paused record — a resume that
   // didn't land (the job already ended / its stdin is gone) must not look like it succeeded.
-  try{
-    const r=await fetch('/api/jobs/'+state.recJobId+'/respond-human',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const d=await r.json().catch(()=>({}));
-    if(!r.ok){appendLine($('#rec-out'),'handoff response failed ('+r.status+'): '+(d.error||r.statusText));return;}
-    if(!d.resumed){appendLine($('#rec-out'),'handoff response did not resume the record (it may have already ended)');return;}
-    hideHandoffPanel();
-  }catch(e){appendLine($('#rec-out'),'handoff response failed: '+e);}
+  const d=await postJSON('/api/jobs/'+state.recJobId+'/respond-human',body);
+  if(d.error){appendLine($('#rec-out'),'handoff response failed: '+d.error);return;}
+  if(!d.resumed){appendLine($('#rec-out'),'handoff response did not resume the record (it may have already ended)');return;}
+  hideHandoffPanel();
 }
 function recRunDone(j){
   state.recRunPoll=null;state.recRunJobId=null;setBusy($('#rec-run'),$('#rec-runstop'),false);
@@ -147,11 +146,8 @@ async function pickRunBinary(file){
   try{const d=await getJSON('/api/artifacts/exists?kind=binary&sha256='+sha,null);have=!!(d&&d.exists);}catch(e){have=false;}
   if(!have){
     runBinaryStatus('Uploading '+file.name+' ('+fmtSize(file.size)+')…','run');
-    try{
-      const r=await fetch('/api/artifacts/binary',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file});
-      const d=await r.json();
-      if(!r.ok||d.error){runBinaryStatus((d&&d.error)||'upload failed','ng');return;}
-    }catch(e){runBinaryStatus('upload failed','ng');return;}
+    const d=await postFile('/api/artifacts/binary',file,'application/octet-stream');
+    if(d.error){runBinaryStatus(d.error,'ng');return;}
   }
   runBinary.sha=sha;
   const sel=$('#run-binary-stored');if(sel)sel.value='';
@@ -195,9 +191,7 @@ async function chooseReplayUpload(file){
   let d;
   try{
     if(/\.zip$/i.test(file.name)){
-      const r=await fetch('/api/scenarios/upload?target='+encodeURIComponent(target),
-        {method:'POST',headers:{'Content-Type':'application/zip'},body:file});
-      d=await r.json();
+      d=await postFile('/api/scenarios/upload?target='+encodeURIComponent(target),file,'application/zip');
       if(!d.error){
         const names=(d.scenarios||[]).map(s=>(s.overwritten?'overwrote ':'added ')+s.name);
         d={ok:true,summary:names.length?names.join(', '):'zip contained no scenarios'};
@@ -214,22 +208,16 @@ async function chooseReplayUpload(file){
       // substitutes U+FFFD instead of failing, so a Shift-JIS scenario would be saved as mojibake
       // and still reported as "added".
       try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf);}
-      catch(_){setStatus(status,file.name+' is not valid UTF-8 text','ng');return;}
-      const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target,path:file.name,yaml:text})});
-      d=await r.json();
+      catch{setStatus(status,file.name+' is not valid UTF-8 text','ng');return;}
+      d=await postJSON('/api/scenario',{target,path:file.name,yaml:text},'upload failed');
       if(!d.error)d={ok:true,summary:(d.overwritten?'overwrote ':'added ')+file.name};
     }
   }catch(e){setStatus(status,'upload failed','ng');return;}
   if(d.error){setStatus(status,d.error,'ng');return;}
   setStatus(status,d.summary,'ok');
-  // loadScenarios rebuilds #scn's options, which resets the select to its first entry — reselect
-  // what the user had picked, so an upload never silently repoints Run (or the grade badge) at a
-  // different scenario than the one on screen. An upload only adds/overwrites, never removes, so
-  // the previous pick is still a valid option unless it was the file just uploaded.
-  const prev=$('#scn').value;
+  // The reload keeps the current pick, and rereads the grade badge and info panel for it, since the
+  // upload may have overwritten that file.
   await loadScenarios();
-  if(prev&&scnFiles.some(s=>s.path===prev)){$('#scn').value=prev;showInfo();replayAudit();}
 }
 // Read-only scenario viewer (BE-0273): show the selected scenario's raw YAML and the runner's own
 // per-scenario step parse, so a user can confirm what a run does before spending one on it. Reuses
@@ -282,13 +270,9 @@ async function replayAudit(){
   const badge=$('#scn-grade'),target=$('#target').value,path=$('#scn').value,seq=++replayAuditSeq;
   badge.hidden=true;
   if(!target||!path)return;
-  try{
-    const r=await fetch('/api/audit',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({target,path})});
-    if(!r.ok||seq!==replayAuditSeq)return;
-    const d=await r.json();
-    if(seq===replayAuditSeq&&d.ok&&Array.isArray(d.reports))renderGradeBadge(badge,d.reports);
-  }catch(e){/* advisory: leave the badge hidden */}
+  const d=await postJSON('/api/audit',{target,path});
+  // Advisory: a failed audit leaves the badge hidden.
+  if(seq===replayAuditSeq&&d.ok&&Array.isArray(d.reports))renderGradeBadge(badge,d.reports);
 }
 function pickedUdids(){return [...$('#sims').querySelectorAll('.simck:checked')].map(c=>c.value)}
 function onSimChange(){const n=pickedUdids().length;if(n>0)$('#workers').value=n}
@@ -323,13 +307,15 @@ function clearReport(text){
   const open=$('#run-open-evidence');
   if(open){open.hidden=true;delete open.dataset.run;}
   rewriteTiled($('#report'),`<div class="empty" data-testid="replay.report-empty">${esc(text)}</div>`);
+  disposeReplacedReports();
 }
 // The Run screen's link into the library (BE-0555): the same report the run just rendered inline,
 // with the library's steps, filters, and comparison around it.
 function openRunInEvidence(){
   const id=$('#run-open-evidence').dataset.run;if(!id)return;
-  showView('evidence');
-  hook('followShareLink')({run:id,scenario:null,step:null,org:null,compare:null});
+  const link={run:id,scenario:null,step:null,org:null,compare:null};
+  pushAddress(()=>showView('evidence'));
+  hook('followShareLink')(link);
 }
 // Show a run's report inline (no iframe): render report.html into a shadow root so its CSS/JS stay
 // isolated, plus an "open full report ↗" link to view it as its own page. report.js is root-aware
@@ -356,12 +342,14 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
   // The triage panel's ids are singletons, so a read-only copy must not duplicate them.
   const triagePanel=offerTriage?'<div class="triagepanel" id="triagepanel" data-testid="replay.triage-panel" hidden></div>':'';
   rewriteTiled(rep,`<div class="repbar"><a class="repdl" data-testid="report.download" href="/runs/${esc(id)}/archive.zip" download>⬇ download .zip</a><a class="repopen" href="/runs/${esc(id)}/report.html" target="_blank" rel="noopener">open full report ↗</a>${component('button-default').render('normal',{label:'Copy link',testid:'report.copy-link',cls:'repbtn repcopy'})}${triageBtn}</div>${triagePanel}<div class="rephost"></div>`);
+  disposeReplacedReports();
   if(offerTriage)$('#triagebtn').addEventListener('click',()=>openTriage(id));
   rep.querySelector('.repcopy').addEventListener('click',e=>copyShareLink(e.currentTarget,{run:id}));
   const host=rep.querySelector('.rephost');
   let html;
   try{
     const res=await fetch(`/runs/${encodeURIComponent(id)}/report.html`);
+    if(rep.querySelector('.rephost')!==host)return null;  // a later report took this pane
     if(!res.ok){
       // One message for a missing run and another org's run, so a URL reveals neither (BE-0544).
       const gone=res.status===404||res.status===403;
@@ -370,19 +358,20 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
       return null;
     }
     html=await res.text();
+    // A detached pane counts too: report.js could not find its host and would bind to the app's document.
+    if(rep.querySelector('.rephost')!==host||!host.isConnected)return null;
   }
   catch(e){host.textContent='report unavailable';return null;}
-  // No <base> inside a shadow root, so resolve the report's relative asset URLs against its run dir.
-  html=html.replace(/\b(src|href|poster)="(?!https?:|data:|\/|#)([^"]*)"/g,`$1="/runs/${esc(encodeURIComponent(id))}/$2"`);
+  html=resolveAssetURLs(html,`/runs/${esc(encodeURIComponent(id))}/`);
   const doc=new DOMParser().parseFromString(html,'text/html');
   const scr=doc.querySelector('script'),js=scr?scr.textContent:'';
   doc.querySelectorAll('script').forEach(s=>s.remove());
   let css=((doc.querySelector('style')||{}).textContent||'');
   // Embedded, the report defines no palette of its own: the custom properties inherit into the
   // shadow root from the Web UI's tokens, and its dark accents follow the appearance mode, not the OS.
-  if(embed)css=css.replace(/:root\{--[^}]*\}/g,'').replace(SCHEME_MQ,'@media '+schemeMedia());
-  // :root vars and the body rule don't match inside a shadow root → retarget them to :host.
-  css=css.replace(/:root/g,':host').replace(/(^|[\s,>}])body([\s{])/g,'$1:host$2');
+  host.toggleAttribute('data-embed',embed);
+  css=legacyShadowCSS(css,embed);
+  if(embed)css=followAppearance(css,schemeMedia());
   host.id='rephost-'+(++reportHosts);
   const sh=host.attachShadow({mode:'open'});
   sh.innerHTML=`<style>:host{display:block}\n${css}</style><div data-run-id="${esc(id)}"${embed?' class="embed"':''}>${doc.body.innerHTML}</div>`;
@@ -391,6 +380,9 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
   // where report.js finds this shadow root, so two reports on one page share no global; inline
   // scripts run synchronously, so remove it after.
   const s=document.createElement('script');s.dataset.reportRoot=host.id;s.textContent=js;
+  const abort=new AbortController();
+  reportAborts.set(host,abort);
+  host.bajutsuReportSignal=abort.signal;
   // A report.html stored before BE-0554 still finds its root through this global; the current
   // report.js ignores it. The script runs synchronously, so the global lives for that run alone.
   window.__bajutsuReportRoot=sh;
@@ -400,9 +392,16 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
 }
 // Each rendered report's host gets its own id, which its script names (BE-0554).
 let reportHosts=0;
-// The report's dark accents sit in one OS media query. An embedded copy swaps it for `all` or
-// `not all` by the appearance mode on <html data-theme>, and swaps again when the mode changes.
-const SCHEME_MQ=/@media \(prefers-color-scheme: dark\)/g;
+// report.js also listens on document and window, which keep its handlers after the pane is redrawn.
+// Aborting by disconnection covers every way a pane is replaced and leaves side-by-side reports live.
+const reportAborts=new Map();
+function disposeReplacedReports(){
+  for(const [host,abort] of reportAborts){
+    if(!host.isConnected){abort.abort();reportAborts.delete(host);}
+  }
+}
+// An embedded copy's dark accents are `all` or `not all` by the appearance mode on
+// <html data-theme>, and swap again when the mode changes.
 function themeIsDark(){
   return document.documentElement.getAttribute('data-theme')!=='light';
 }
@@ -419,9 +418,9 @@ document.addEventListener('bajutsu:theme',()=>{
   });
 });
 // Render a self-contained report page (no scripts, no relative assets) into a host's shadow root so
-// its inline CSS stays isolated — only retarget its :root/body rules to :host. Reusing the host's
-// shadow root is idempotent, so a refresh replaces the previous content in place. Shared by the Stats
-// (BE-0102), Flaky, Usage, and Coverage (BE-0146) dashboards, which share one column width
+// its inline CSS stays isolated; `_report_base.css` names :host beside :root and body. Reusing the
+// host's shadow root is idempotent, so a refresh replaces the previous content in place. Shared by the
+// Stats (BE-0102), Flaky, Usage, and Coverage (BE-0146) dashboards, which share one column width
 // (`_report_base.css`); the richer setReport keeps its own script-aware path.
 // Attach (or reuse) the host's shadow root, set its content, and drop any light-DOM `.empty`
 // placeholder. Once anything is rendered into the shadow — a report, a stats/coverage dashboard, OR
@@ -435,8 +434,7 @@ function setShadowContent(host,inner){
 }
 function renderReportInShadow(host,html){
   const doc=new DOMParser().parseFromString(html,'text/html');
-  const css=((doc.querySelector('style')||{}).textContent||'').replace(/:root/g,':host')
-    .replace(/(^|[\s,>}])body([\s{])/g,'$1:host$2');
+  const css=(doc.querySelector('style')||{}).textContent||'';
   setShadowContent(host,`<style>:host{display:block}\n${css}</style>${doc.body.innerHTML}`);
 }
 // ---- Triage (BE-0147): diagnose a failed run in the browser. The heuristic agent is the default
@@ -449,13 +447,20 @@ function renderReportInShadow(host,html){
 // draws the panel in its action pane. One triage job runs at a time, so one context is enough.
 let tri={root:document,target:null,scenario:null};
 const tq=sel=>tri.root.querySelector(sel);
+// The stream feeding the panel. A new Triage closes it, so an earlier run's log and diagnosis never
+// land in the new panel; the job itself runs on.
+let triStream=null;
+const triageTurn=latest();
 function openTriage(id,ctx={}){
+  if(triStream)triStream.close();
+  triStream=null;state.triageJobId=null;triageTurn();
   tri={root:ctx.root||document,target:ctx.target||null,scenario:ctx.scenario||null};
   const panel=tq('#triagepanel');panel.hidden=false;
   panel.innerHTML=`<div class="triagebar"><span class="triagetitle">Triage</span>`
     +`<label class="triage-aiopt" title="Diagnose with Claude instead of the built-in rules"><input type="checkbox" id="triage-ai" data-testid="replay.triage-ai"${aiAvailable?'':' disabled'}> Claude</label>`
     +component('button-primary').render('normal',{label:'Diagnose',id:'triage-go',idle:'Diagnose',testid:'replay.triage-go',cls:'repbtn'})
     +`<button class="stop" id="triage-stop" data-testid="replay.triage-stop" hidden>Stop</button></div>`
+    +`<div class="status" id="triage-status" data-testid="replay.triage-status"></div>`
     +`<pre class="triagelog" id="triage-log" data-testid="replay.triage-log" hidden></pre>`
     +`<div class="triageresult" id="triage-result" data-testid="replay.triage-result"></div>`;
   tq('#triage-go').addEventListener('click',()=>runTriage(id));
@@ -463,29 +468,26 @@ function openTriage(id,ctx={}){
 }
 async function runTriage(id){
   const go=tq('#triage-go'),stop=tq('#triage-stop'),log=tq('#triage-log'),res=tq('#triage-result');
+  const current=triageTurn();
   res.innerHTML='';log.textContent='';log.hidden=false;
-  setBusy(go,stop,true,'Diagnosing…');
   // Capture the scenario source now (target + path) so Apply writes to the file that was
   // diagnosed, even if the user changes the Run-tab selectors while triage is streaming.
   // The form's selectors are Replay's own. A library triage carries the run's own pair and must not
   // borrow them, or Apply would patch whichever scenario the form happens to hold (BE-0554).
   const fromForm=tri.root===document;
   const target=tri.target||(fromForm?$('#target').value:''),scenario=tri.scenario||(fromForm?$('#scn').value:''),ai=tq('#triage-ai').checked||undefined;
-  let r;try{r=await fetch('/api/triage',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({runId:id,target,scenario,ai})})}catch(e){r=null}
-  const d=r&&r.ok?await r.json():{error:r?('HTTP '+r.status):'request failed'};
-  if(!r||!r.ok||d.error){setBusy(go,stop,false);res.innerHTML=`<div class="triageerr">${esc(d.error||'triage failed')}</div>`;return}
-  state.triageJobId=d.jobId;
-  // A triage job waits in the queue for a worker (BE-0449), so the panel says why while none can take it.
-  streamJob(d.jobId,line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},j=>triageDone(id,target,scenario,j),null,
-    n=>{const el=tq('#triage-result');if(el)el.innerHTML=n?`<div class="triagefix muted" data-testid="replay.triage-notice">${esc(n)}</div>`:''},
-    undefined,()=>{
-      // A later Diagnose owns the panel now, or it was torn down (the user selected another run).
-      if(state.triageJobId!==d.jobId)return;
-      state.triageJobId=null;
-      const go=tq('#triage-go'),stop=tq('#triage-stop');
-      if(go&&stop)setBusy(go,stop,false);
-    });
+  // A triage job waits in the queue for a worker (BE-0449), so the status line says why while none can take it.
+  const stream=await startJob({
+    prev:triStream,btn:go,stop,busyLabel:'Diagnosing…',status:tq('#triage-status'),
+    url:'/api/triage',body:{runId:id,target,scenario,ai},
+    onStart:d=>{if(current())state.triageJobId=d.jobId;},
+    onEnd:()=>{if(current())state.triageJobId=null;},
+    onReset:()=>{const l=tq('#triage-log');if(l)l.textContent='';},
+    onLog:line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},onDone:j=>triageDone(id,target,scenario,j)});
+  // A later Triage owns the panel now, so this run's stream must not write into it.
+  // That Triage may sit under the other root, leaving this panel on the page, so free its button too.
+  if(!current()){if(stream){stream.close();setBusy(go,stop,false);}return;}
+  triStream=stream;
 }
 function triageDone(id,target,scenario,j){
   state.triageJobId=null;
@@ -500,8 +502,9 @@ function triageDone(id,target,scenario,j){
 // triage with no diagnosable failure writes no triage.json (exit 0), so a miss is not an error —
 // say so rather than leaving the panel blank.
 async function loadTriageResult(id,target,scenario){
+  const current=triageTurn();
   let d;try{const r=await fetch(`/runs/${encodeURIComponent(id)}/triage.json`);d=r.ok?await r.json():null}catch(e){d=null}
-  const res=tq('#triage-result');if(!res)return;
+  const res=tq('#triage-result');if(!res||!current())return;
   if(d)renderTriage(id,target,scenario,d);
   else res.innerHTML='<div class="triagefix muted">No diagnosis was produced for this run — see the log above.</div>';
 }
@@ -540,16 +543,14 @@ async function applyTriage(target,scenario,d,rerun){
   if(triageFixState(d).kind!=='apply')return;
   const st=tq('#triage-applystatus'),apply=tq('#triage-apply'),applyrun=tq('#triage-applyrun');
   apply.disabled=true;applyrun.disabled=true;setStatus(st,'applying…','');
-  let r;try{r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({target,path:scenario,yaml:d.apply.patched})})}catch(e){r=null}
-  const j=r&&r.ok?await r.json():{error:r?('HTTP '+r.status):'request failed'};
-  if(!r||!r.ok||j.error){apply.disabled=false;applyrun.disabled=false;setStatus(st,j.error||'apply failed','ng');return}
+  const j=await postJSON('/api/scenario',{target,path:scenario,yaml:d.apply.patched});
+  if(j.error){apply.disabled=false;applyrun.disabled=false;setStatus(st,j.error,'ng');return;}
   setStatus(st,'applied ✓','ok');
   if(!rerun)return;
   // Re-run the diagnosed scenario to confirm the fix. Realign the Run-tab selectors to the file we
   // patched: setting .value fires no `change` event, so load that target's scenarios explicitly and
   // await it (no racing rebuild) before selecting the scenario and running.
-  if(tri.root!==document)showView('replay');  // the re-run is Replay's; follow it there
+  if(tri.root!==document)pushAddress(()=>showView('replay'));  // the re-run is Replay's; follow it there
   $('#target').value=target;
   await loadScenarios();
   $('#scn').value=scenario;
@@ -557,34 +558,35 @@ async function applyTriage(target,scenario,d,rerun){
   $('#fanout').checked=false;$('#fanout').dispatchEvent(new Event('change'));
   $('#go').click();
 }
+const statsTurn=latest(),flakyTurn=latest(),usageTurn=latest(),coverageTurn=latest();
 async function loadStats(){
-  const host=$('#stats-host');
+  const host=$('#stats-host'),current=statsTurn();
   let html;
   // Treat a network error or a non-2xx (e.g. 401/500) as unavailable, and render the error into the
   // shadow root so a failed refresh replaces the stale dashboard instead of leaving it on screen.
   try{const r=await fetch('/stats'+labelParam('?'));if(!r.ok)throw 0;html=await r.text();}
-  catch(e){setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">stats unavailable</div>');return;}
-  renderReportInShadow(host,html);
+  catch(e){if(current())setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">stats unavailable</div>');return;}
+  if(current())renderReportInShadow(host,html);
 }
 // Flaky (BE-0220): fetch the self-contained flaky-scenario panel and render it into a shadow root,
 // the same isolation as loadStats. The ranking stays server-side (/flakiness over the run history);
 // the view only displays. A network error or non-2xx replaces the stale panel with an unavailable notice.
 async function loadFlaky(){
-  const host=$('#flaky-host');
+  const host=$('#flaky-host'),current=flakyTurn();
   let html;
   try{const r=await fetch('/flakiness'+labelParam('?'));if(!r.ok)throw 0;html=await r.text();}
-  catch(e){setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">flaky scenarios unavailable</div>');return;}
-  renderReportInShadow(host,html);
+  catch(e){if(current())setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">flaky scenarios unavailable</div>');return;}
+  if(current())renderReportInShadow(host,html);
 }
 // Usage (BE-0195): fetch the self-contained AI usage/cost dashboard and render it into a shadow root,
 // the same isolation as loadStats. Aggregation stays server-side (/usage over the ledger); the view
 // only displays. A network error or non-2xx replaces the stale dashboard with an unavailable notice.
 async function loadUsage(){
-  const host=$('#usage-host');
+  const host=$('#usage-host'),current=usageTurn();
   let html;
   try{const r=await fetch('/usage');if(!r.ok)throw 0;html=await r.text();}
-  catch(e){setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">usage unavailable</div>');return;}
-  renderReportInShadow(host,html);
+  catch(e){if(current())setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">usage unavailable</div>');return;}
+  if(current())renderReportInShadow(host,html);
 }
 // ---- Trash view (BE-0239): soft-deleted runs (regular + crawl share the trash), each restorable or,
 // for an admin, permanently deletable. Restore/purge key on the id alone, so one /api/runs route
@@ -667,7 +669,7 @@ async function loadCoverageRuns(){
   $('#cov-runs').innerHTML=runs.map(r=>`<option value="${esc(r.id)}">${esc(r.id)}${r.scenarios&&r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}</option>`).join('');
 }
 async function loadCoverage(){
-  const host=$('#cov-host');
+  const host=$('#cov-host'),current=coverageTurn();
   // Render errors through setShadowContent too, so a failed recompute replaces the stale map and
   // clears the light-DOM placeholder — the same reasoning (and helper) as loadStats.
   const fail=msg=>{setShadowContent(host,`<div style="color:#6e6e73;font-style:italic">${esc(msg)}</div>`)};
@@ -675,11 +677,9 @@ async function loadCoverage(){
   if(!target){fail('Open a config and pick a target first.');return}
   const runs=[...$('#cov-runs').selectedOptions].map(o=>o.value);
   const crawl=$('#cov-crawl').value;
-  let resp;
-  try{const r=await fetch('/api/coverage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target,runs,crawl})});
-    resp=await r.json();if(!r.ok)throw new Error(resp.error||'coverage failed');}
-  catch(e){fail(e.message||'coverage unavailable');return}
-  renderReportInShadow(host,resp.html);
+  const resp=await postJSON('/api/coverage',{target,runs,crawl});
+  if(resp.error){if(current())fail(resp.error);return}
+  if(current())renderReportInShadow(host,resp.html);
 }
 // ---- Upload a bundle as the active config (BE-0073) ----
 // A self-contained .zip (config + scenarios + the built app binary its appPath names) is POSTed as a
@@ -692,12 +692,7 @@ async function chooseUploadConfig(file){
   if(!file)return;
   const meta=$('#up-meta'),err=$('#up-error');err.hidden=true;
   meta.hidden=false;meta.textContent='Uploading '+file.name+' ('+fmtSize(file.size)+')…';
-  let d;
-  try{
-    const r=await fetch('/api/upload?name='+encodeURIComponent(file.name),
-      {method:'POST',headers:{'Content-Type':'application/zip'},body:file});
-    d=await r.json();
-  }catch(e){meta.hidden=true;err.textContent='upload failed';err.hidden=false;return;}
+  const d=await postFile('/api/upload?name='+encodeURIComponent(file.name),file,'application/zip');
   if(d.error){meta.hidden=true;err.textContent=d.error;err.hidden=false;return;}
   const s=d.source||{};
   // textContent (not innerHTML): the file name comes from a file input, so never reinterpret it as HTML.
@@ -811,12 +806,8 @@ async function chooseArtifact(kind,file){
     catch(e){reused=false;}
     if(!reused){
       state.textContent='Uploading '+file.name+' ('+fmtSize(file.size)+')…';
-      let d;
-      try{
-        const r=await fetch('/api/artifacts/'+kind,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file});
-        d=await r.json();
-        if(!r.ok||d.error){state.textContent='';err.textContent=(d&&d.error)||'upload failed';err.hidden=false;return;}
-      }catch(e){state.textContent='';err.textContent='upload failed';err.hidden=false;return;}
+      const d=await postFile('/api/artifacts/'+kind,file,'application/octet-stream');
+      if(d.error){state.textContent='';err.textContent=d.error;err.hidden=false;return;}
     }
     composeState[kind]={sha:sha,filename:file.name,reused:reused,inherited:false};
     renderComposeZone(kind);
@@ -835,8 +826,8 @@ async function composeAndLoad(){
   if(btn)btn.disabled=true;
   meta.hidden=false;meta.textContent='Composing…';
   try{
-    const d=await postJSON('/api/compose',body,{error:'compose failed'});
-    if(!d||d.error){meta.hidden=true;err.textContent=(d&&d.error)||'compose failed';err.hidden=false;return;}
+    const d=await postJSON('/api/compose',body,'compose failed');
+    if(d.error){meta.hidden=true;err.textContent=d.error;err.hidden=false;return;}
     meta.textContent='Composed and bound '+((d.targets||[]).length)+' target(s)';
     renderComposeMissing(d.missing);
     // The bind just succeeded — keep the zones as the new inherited seed for the next open.
@@ -867,17 +858,20 @@ function initPanels(){
     const rep0=$('#rec-report');if(rep0)rep0.innerHTML='';
     const rs0=$('#rec-runstatus');if(rs0)setStatus(rs0,'','');
     hideReportPanel();hideHandoffPanel();
-    state.recPoll=await startJob({
-      prev:state.recPoll,btn:$('#rec-go'),stop:$('#rec-stop'),busyLabel:'Authoring…',status:$('#rec-status'),
-      url:'/api/record',body:{
-        goal,target:$('#rec-target').value,
-        udid:$('#rec-device').value||'booted',name:$('#rec-name').value.trim()||undefined,
-        erase:$('#rec-erase').checked,systemAlertHandling:$('#rec-nodismiss').checked?false:undefined,
-        headed:$('#rec-headed').checked||undefined},
-      onStart:d=>{state.recPath=d.path;state.recJobId=d.jobId;},
-      onEnd:()=>{state.recPoll=null;state.recJobId=null;hideHandoffPanel();syncRecActions();},
-      onLog:line=>appendLine($('#rec-out'),line),onDone:recDone,onHuman:onHandoffRequest});
+    state.recPoll=await recordJob({body:{
+      goal,target:$('#rec-target').value,
+      udid:$('#rec-device').value||'booted',name:$('#rec-name').value.trim()||undefined,
+      erase:$('#rec-erase').checked,systemAlertHandling:$('#rec-nodismiss').checked?false:undefined,
+      headed:$('#rec-headed').checked||undefined}});
   };
+  // One record start, or (with `resume`) the one a reload left running.
+  const recordJob=extra=>startJob({
+    prev:state.recPoll,btn:$('#rec-go'),stop:$('#rec-stop'),busyLabel:'Authoring…',status:$('#rec-status'),
+    url:'/api/record',key:'record',...extra,
+    onStart:d=>{state.recPath=d.path;state.recJobId=d.jobId;},
+    onEnd:()=>{state.recPoll=null;state.recJobId=null;hideHandoffPanel();syncRecActions();},
+    onReset:()=>{$('#rec-out').textContent='';},
+    onLog:line=>appendLine($('#rec-out'),line),onDone:recDone,onHuman:onHandoffRequest});
   // Run the current scenario in place, without switching to Replay. Persist the YAML first (creating
   // the file for hand-pasted YAML; a parse error means it isn't runnable, so it's surfaced and Run
   // stops), then start a normal run: the live log streams to the Progress console (like Generate) and
@@ -893,7 +887,7 @@ function initPanels(){
         // Re-evaluate the scenario on every Run: clear a prior syntax error first, so a since-fixed
         // scenario shows no stale error and only a still-broken one re-surfaces below.
         setStatus($('#rec-status'),'','');
-        const sd=await postJSON('/api/scenario',{target,path:recRunRef(),yaml},{error:'request failed'});
+        const sd=await postJSON('/api/scenario',{target,path:recRunRef(),yaml});
         if(sd.error){setStatus($('#rec-status'),sd.error,'ng');return null;}
         state.recPath=sd.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();loadScenarios();
         $('#rec-out').textContent='';  // the live run log shares the Progress console, like Generate
@@ -904,17 +898,13 @@ function initPanels(){
       },
       onStart:d=>{state.recRunJobId=d.jobId;},
       onEnd:()=>{state.recRunPoll=null;state.recRunJobId=null;},
+      onReset:()=>{$('#rec-out').textContent='';},
       onLog:line=>appendLine($('#rec-out'),line),onDone:recRunDone});
   };
   const saveRecYaml=()=>once('rec-save',$('#rec-save'),async()=>{
     if(!$('#rec-yaml').value.trim())return;
     $('#rec-save').textContent='Saving…';
-    let d;
-    try{
-      const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target:$('#rec-target').value,path:recRunRef(),yaml:$('#rec-yaml').value})});
-      d=await r.json();
-    }catch(e){d={error:'save failed'};}
+    const d=await postJSON('/api/scenario',{target:$('#rec-target').value,path:recRunRef(),yaml:$('#rec-yaml').value},'save failed');
     $('#rec-save').textContent='Save';
     if(d.error){setStatus($('#rec-status'),d.error,'ng')}
     else{state.recPath=d.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();setStatus($('#rec-status'),'saved ✓','ok');loadScenarios();refreshLegGate()}
@@ -922,6 +912,14 @@ function initPanels(){
   // Replay.
   wireFileZone($('#replay-upload-pick'),$('#replay-upload-file'),$('#replay-upload-drop'),chooseReplayUpload);
   initRunBinary();
+  // One Replay run start, or (with `resume`) the one a reload left running.
+  const replayJob=extra=>startJob({
+    prev:state.poll,btn:$('#go'),stop:$('#stop'),busyLabel:'Running…',status:$('#status'),
+    url:'/api/run',key:'run',...extra,
+    onStart:d=>{state.runJobId=d.jobId;clearRunBinary();},
+    onEnd:()=>{state.poll=null;state.runJobId=null;},
+    onReset:()=>{$('#out').textContent='';},
+    onLog:line=>appendLine($('#out'),line),onDone:runDone});
   const startReplayRun=async()=>{
     if(hook('fanOut')())return hook('dispatchRunSet')();  // the server routes each job by platform (BE-0484)
     // A binary still hashing or uploading is not yet named by the run, so starting now would run
@@ -929,18 +927,17 @@ function initPanels(){
     if(runBinaryBusy){setStatus($('#status'),'the binary is still uploading — try again once it finishes','ng');return;}
     $('#out').textContent='';  // Replay's own pane clearing (the shared start skeleton lives in startJob)
     clearReport(NO_REPORT_YET);
-    state.poll=await startJob({
-      prev:state.poll,btn:$('#go'),stop:$('#stop'),busyLabel:'Running…',status:$('#status'),
-      url:'/api/run',body:{
-        scenario:$('#scn').value,target:$('#target').value,udid:pickedUdids().join(',')||'booted',
-        workers:parseInt($('#workers').value,10)||1,headed:$('#headed').checked||undefined,
-        erase:$('#erasedev').checked||undefined,rebuild:$('#rebuild').checked||undefined,
-        systemAlertHandling:$('#nodismiss').checked?false:undefined,...runBinaryOverride()},
-      onStart:d=>{state.runJobId=d.jobId;clearRunBinary();},
-      onEnd:()=>{state.poll=null;state.runJobId=null;},
-      onLog:line=>appendLine($('#out'),line),onDone:runDone});
+    state.poll=await replayJob({body:{
+      scenario:$('#scn').value,target:$('#target').value,udid:pickedUdids().join(',')||'booted',
+      workers:parseInt($('#workers').value,10)||1,headed:$('#headed').checked||undefined,
+      erase:$('#erasedev').checked||undefined,rebuild:$('#rebuild').checked||undefined,
+      systemAlertHandling:$('#nodismiss').checked?false:undefined,...runBinaryOverride()}});
     if(!state.poll)clearReport(NO_REPORT);  // the run never started
   };
+  // Reattach to the jobs a reload left running in this tab.
+  const record=savedJob('record'),replay=savedJob('run');
+  if(record){$('#rec-run').disabled=true;recordJob({resume:record}).then(es=>{state.recPoll=es;});}
+  if(replay)replayJob({resume:replay}).then(es=>{state.poll=es;});
   // Record and Replay (BE-0560 unit 3, rule 4): one delegated listener per event type on each
   // screen root, dispatching on the control's id, instead of a binding per control. The two
   // modals Record/Replay own (the human handoff and the scenario viewer) are their own roots

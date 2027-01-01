@@ -31,9 +31,15 @@ class SelectPhotos(_Model):
     @model_validator(mode="after")
     def _indices_shape(self) -> Self:
         if not self.indices:
-            raise ValueError("selectPhotos indices must not be empty (§6.2)")
+            raise ValueError(
+                "selectPhotos indices must not be empty (see docs/reference/scenario/steps-input.md)"
+            )
         if any(i < 0 for i in self.indices):
-            raise ValueError("selectPhotos indices must be non-negative (§6.2)")
+            raise ValueError(
+                "selectPhotos indices must be non-negative (see docs/reference/scenario/steps-input.md)"
+            )
         if len(set(self.indices)) != len(self.indices):
-            raise ValueError("selectPhotos indices must not repeat the same cell (§6.2)")
+            raise ValueError(
+                "selectPhotos indices must not repeat the same cell (see docs/reference/scenario/steps-input.md)"
+            )
         return self

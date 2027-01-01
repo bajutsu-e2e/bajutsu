@@ -37,7 +37,7 @@ The map gates only the **true hard requirements** the capability set cleanly dec
   `/setPickerValue`, which steps an `android.widget.NumberPicker` one row at a time) land a wheel on
   a named row deterministically, so a scenario setting a wheel's value is rejected up front on every
   other backend.
-- `selectPhotos` needs `selectPhotos` (roadmap item): the system photo picker is an OS control that
+- `selectPhotos` needs `selectPhotos` (BE-0433): the system photo picker is an OS control that
   only the resident-runner XCUITest backend (`PHPickerViewController`) and adb (Android's photo
   picker) can address, so a scenario using this step is rejected up front on every other backend.
 - `select` / `copy` / `paste` need `textSelection` (BE-0280): select-all + clipboard copy and paste
@@ -92,6 +92,7 @@ from bajutsu.common.scenario import (
     find_css,
     find_tag,
 )
+from bajutsu.common.scenario.step_walk import STEP_CONTAINERS, StepContainer, step_bodies
 
 if TYPE_CHECKING:
     from bajutsu.common.capability.worker_capability import WorkerCapability
@@ -118,16 +119,7 @@ def _walk_steps(steps: list[Step], prefix: str = "") -> Iterator[tuple[str, Step
     for i, step in enumerate(steps):
         path = f"{prefix}step {i + 1}" if not prefix else f"{prefix}[{i}]"
         yield path, step
-        if step.if_ is not None:
-            yield from _walk_steps(step.if_.then, f"{path} > if > then")
-            yield from _walk_steps(step.if_.else_ or [], f"{path} > if > else")
-        if step.for_each is not None:
-            yield from _walk_steps(step.for_each.steps, f"{path} > forEach")
-        if step.while_ is not None:
-            yield from _walk_steps(step.while_.steps, f"{path} > while")
-        if step.parallel is not None:
-            yield from _walk_steps(step.parallel.steps, f"{path} > parallel")
-        # `web.steps` and `app.steps` are deliberately not recursed into. A `web:`/`app:` step
+        # `web:` / `app:` bodies are deliberately not recursed into. A `web:`/`app:` step
         # itself is still walked and gated (its own `_Requirement` fires wherever it sits), but
         # what happens *inside* the block is not separately visible here — a construct needing a
         # capability neither backend today declares only alongside WEBVIEW/APP_CONTEXT does not
@@ -135,6 +127,13 @@ def _walk_steps(steps: list[Step], prefix: str = "") -> Iterator[tuple[str, Step
         # keeps it rather than fixing `web:`'s pre-existing one as a drive-by, which is out of its
         # lane). `navigate` (BE-0464) and `openUrl` (BE-0487) are now such constructs;
         # `_deep_step_locations` follows `web:` / `app:` blocks for them alone.
+        for container, body in step_bodies(step, skip={"context", "group", "block"}):
+            yield from _walk_steps(body, f"{path} > {container.name}")
+
+
+def _context_bodies(step: Step) -> Iterator[tuple[StepContainer, list[Step]]]:
+    """Each `web:` / `app:` body of *step*, which `_walk_steps` leaves out."""
+    yield from step_bodies(step, skip={"flow", "parallel", "group", "block"})
 
 
 def _walk_scenario(sc: Scenario) -> Iterator[tuple[str, Step]]:
@@ -237,9 +236,8 @@ def _deep_step_locations(matches: Callable[[Step], bool]) -> Callable[[Scenario]
         for path, step in pairs:
             if matches(step):
                 yield path
-            for name, block in (("web", step.web), ("app", step.app)):
-                if block is not None:
-                    yield from found(_walk_steps(block.steps, f"{path} > {name}"))
+            for container, body in _context_bodies(step):
+                yield from found(_walk_steps(body, f"{path} > {container.name}"))
 
     def locations(sc: Scenario) -> list[str]:
         paths = list(found(_walk_scenario(sc)))
@@ -262,7 +260,7 @@ _navigate_locations = _deep_step_locations(lambda s: s.navigate is not None)
 # resolve no CSS either. A step is judged without its nested step lists, which are visited at their
 # own paths.
 # The fields that hold a nested step list; `_walk_steps` visits those steps at their own paths.
-_NESTED_STEPS = frozenset({"steps", "then", "else_"})
+_NESTED_STEPS = frozenset(container.attrs[-1] for container in STEP_CONTAINERS)
 
 
 def _step_carries_css(step: Step) -> bool:
@@ -325,10 +323,10 @@ def _scoped_steps(sc: Scenario) -> Iterator[tuple[str, Step, bool]]:
     def found(pairs: Iterator[tuple[str, Step]], in_web: bool) -> Iterator[tuple[str, Step, bool]]:
         for path, step in pairs:
             yield path, step, in_web
-            if step.web is not None:
-                yield from found(_walk_steps(step.web.steps, f"{path} > web"), True)
-            if step.app is not None:
-                yield from found(_walk_steps(step.app.steps, f"{path} > app"), in_web)
+            for container, body in _context_bodies(step):
+                yield from found(
+                    _walk_steps(body, f"{path} > {container.name}"), in_web or container.dom
+                )
 
     yield from found(_walk_scenario(sc), False)
     for i, entry in enumerate(sc.interrupts):
@@ -410,9 +408,8 @@ def _deep_assertion_locations(
                 if matches(a):
                     yield f"{path} > assert[{j}]"
             yield from _condition_paths(step, path, matches)
-            for name, block in (("web", step.web), ("app", step.app)):
-                if block is not None:
-                    yield from found(_walk_steps(block.steps, f"{path} > {name}"))
+            for container, body in _context_bodies(step):
+                yield from found(_walk_steps(body, f"{path} > {container.name}"))
 
     def locations(sc: Scenario) -> list[str]:
         paths = [f"expect[{i}]" for i, a in enumerate(sc.expect or []) if matches(a)]

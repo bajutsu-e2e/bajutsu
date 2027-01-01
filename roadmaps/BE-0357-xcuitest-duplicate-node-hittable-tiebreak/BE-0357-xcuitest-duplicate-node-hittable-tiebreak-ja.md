@@ -36,7 +36,7 @@
 `UIAlertController` のボタンペアは、いったん画面が落ち着いたあとに、run の途中で位置を入れ替えることはありません。そのため、1 つのステップの中で [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve-ja.md) が試す 3 回の再解決は、そのすべてが同じ「最初に列挙された複製」を導き直し、同じ結果を繰り返します。
 
 - それが、XCUITest のネイティブな tap が解決してタップできる複製であれば、その重複の並びで run するかぎり、毎回成功します。
-- それがもう一方の複製であれば、同じ問い合わせは、識別子、ラベル、traits、value、frame を完全に同じ内容で報告します。しかし XCUITest 自身のイベント合成は、この複製を解決できません。毎回のタップの試みが、ネイティブに "No matches found" を発生させ、[`Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) の `onMainCatching` が、それを `stale` として報告します（[`xcuitest.py`](../../bajutsu/common/drivers/xcuitest) の `_actuate` のコメントが挙げる、`stale` を生む 2 つの経路のうち 2 つ目です）。その結果、ステップは、画面から一度も出ていないボタンに対して `element vanished (stale handle)` で失敗します。
+- それがもう一方の複製であれば、同じ問い合わせは、識別子、ラベル、traits、value、frame を完全に同じ内容で報告します。しかし XCUITest 自身のイベント合成は、この複製を解決できません。毎回のタップの試みが、ネイティブに "No matches found" を発生させ、`Router.swift` の `onMainCatching` が、それを `stale` として報告します（[`xcuitest.py`](../../bajutsu/common/drivers/xcuitest) の `_actuate` のコメントが挙げる、`stale` を生む 2 つの経路のうち 2 つ目です）。その結果、ステップは、画面から一度も出ていないボタンに対して `element vanished (stale handle)` で失敗します。
 
 結果として、このシナリオは run をまたぐと不安定で、1 回の run の中では決定的になります。タップの成否は、XCUITest 自身のツリーの走査が決める並び順に懸かっており、シナリオにも再解決にも、その並び順を動かす手立てがありません。
 
@@ -50,7 +50,7 @@
 
 手直しは、runner の要素問い合わせの段に閉じます。Python 側のドライバと `SnapshotStore` のどちらにもないものを、この段だけが持っているからです。持っているのは、2 つの重複それぞれへのネイティブな参照と、その特定のノードが今まさにタップできるかを XCUITest に問い合わせる既存の手段です。
 
-**重複グループのうち、タップできない要素を取り除く。ただし、それで残る候補が 1 つだけになるときに限る。** [`Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) の `handleElements` は、`queryElements()` を `caughtOnMain` のクロージャの中から呼んでいます。これは、[`ElementProviding.isHittable(backingElement:)`](../../BajutsuKit/Sources/BajutsuRunner/ElementProviding.swift) 自身がネイティブな XCUITest 呼び出しであり、メインスレッドの文脈を必要とするからです。絞り込みは、その同じクロージャの中で、結果を `elementsResponse` へ渡す前に行います。
+**重複グループのうち、タップできない要素を取り除く。ただし、それで残る候補が 1 つだけになるときに限る。** `Router.swift` の `handleElements` は、`queryElements()` を `caughtOnMain` のクロージャの中から呼んでいます。これは、[`ElementProviding.isHittable(backingElement:)`](../../BajutsuKit/Sources/BajutsuRunner/ElementProviding.swift) 自身がネイティブな XCUITest 呼び出しであり、メインスレッドの文脈を必要とするからです。絞り込みは、その同じクロージャの中で、結果を `elementsResponse` へ渡す前に行います。
 
 本項目が対象とするのは `handleElements` と `/elements` だけです。`handleSystemAlertQuery` や、[BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) が追加した SpringBoard の `/systemAlert/query` は、対象としません。
 
@@ -61,7 +61,7 @@
 
 絞り込みは、返ってきた要素を、`_collapse_identical_duplicates` がすでに使っている同じ同一性でグループ化します。識別子、ラベル、traits、value、frame がすべて一致するものです。traits は集合として比較し、Python 側のキー `tuple(sorted(set(el["traits"])))` に合わせます。そうすれば、traits の並び順が違うだけの重複ペアも、グループ化できます。単純な `[String] ==` や、`SnapshotStore` の配列のハッシュでは、これができません。
 
-1 件しかないグループは、判定の必要がなく、余分なコストもかかりません。2 件以上のグループでは、`/isHittable` エンドポイントがすでに使っている既存の `isHittable(backingElement:)` を、メインスレッドのままで各要素へ呼びます。この呼び出しが要素ごとに投げる例外は、要素ごとに捕まえます。`/isHittable` のエンドポイント自身がすでに、解決に失敗したという例外を素通りさせず、`stale` として扱っているのと同じ扱いです（[`Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) の `onMainCatching`）。
+1 件しかないグループは、判定の必要がなく、余分なコストもかかりません。2 件以上のグループでは、`/isHittable` エンドポイントがすでに使っている既存の `isHittable(backingElement:)` を、メインスレッドのままで各要素へ呼びます。この呼び出しが要素ごとに投げる例外は、要素ごとに捕まえます。`/isHittable` のエンドポイント自身がすでに、解決に失敗したという例外を素通りさせず、`stale` として扱っているのと同じ扱いです（`Router.swift` の `onMainCatching`）。
 
 2 つの要素を見分ける決め手は、`el.isHittable` です。これは、解決できて画面内にある要素へ、合成したイベントが今まさに届くかどうかを、XCUITest 自身が判定する真偽値です。`isHittable(backingElement:)` は、次のように返します。
 
@@ -244,7 +244,7 @@ runner がタップできる要素を告げたあとで、Python 側が候補を
   残った要素をその複製と並べて置くタイブレークを使わない。本項目が手を付けない残り 2 つの場合では
   今日と変わらず動き続けるが、取り除いた複製の生き残りが、その割り当てが入れ替わった問い合わせを
   またいで、参照を別の物理ノードへ黙って割り直すこともある（*詳細設計* が名指す限界）
-- [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift)：
+- `BajutsuKit/Sources/BajutsuRunner/Router.swift`：
   `handleElements`。本項目が変更するハンドラで、`elementsResponse` と `handleSystemAlertQuery` は
   変更しない
 - [`BajutsuKit/Sources/BajutsuRunner/ElementProviding.swift`](../../BajutsuKit/Sources/BajutsuRunner/ElementProviding.swift)：

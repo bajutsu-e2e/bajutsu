@@ -65,10 +65,10 @@ concurrency:
 # Capture the XCUITest runner subprocess's stdout/stderr (folded together) on every on-device job.
 # Without it the runner's output goes to DEVNULL, so a startup timeout ("xcuitest runner did not come
 # up within Ns") is undiagnosable — we can't tell a crash from a hang from a slow XCTest host, and a
-# *mid-run* runner crash (see `_MAX_WARM_REUSES` in `bajutsu/platform_lifecycle/environments/xcuitest.py`
+# *mid-run* runner crash (see `_MAX_WARM_REUSES` in `bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py`
 # for what this repeatedly surfaced on this PR's CI runs) leaves no trace of what the runner did.
 # With capture on, a startup-timeout warning carries the log's tail inline
-# (bajutsu/platform_lifecycle/environments/xcuitest.py), and the file itself is retained for any
+# (bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py), and the file itself is retained for any
 # failure. The directory sits *under* `runs/` on purpose: every on-device job already uploads `runs/`
 # as its artifact, so the runner log rides along and is downloadable after any failure — a mid-run
 # crash included, where there is no startup-timeout to log a tail. `github.workspace` (not
@@ -78,7 +78,7 @@ concurrency:
 # 300s (5 minutes) for every on-device lane: `xcodebuild test-without-building` boots the XCTest host
 # and launches the app before the runner answers /health, and on a loaded/contended macOS runner that
 # first start can exceed 120s. A warm start still returns the instant /health is ready, so this only
-# raises the ceiling for the cold case (bajutsu/platform_lifecycle/environments/xcuitest.py). The
+# raises the ceiling for the cold case (bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py). The
 # ceiling is shared across the two cold-spawn attempts unless the device was repaired in between, in
 # which case the retry restarts it — see BAJUTSU_XCUITEST_RECOVERY_TIMEOUT below for the worst-case
 # arithmetic this lane's `timeout-minutes` are set against.
@@ -99,7 +99,7 @@ env:
   BAJUTSU_STALL_DIAGNOSTICS: ${{ github.workspace }}/runs/diagnostics/stalls
   BAJUTSU_XCUITEST_STARTUP_TIMEOUT: "300"
   # A *respawn* readiness ceiling, tighter than the 300s cold-start one above
-  # (bajutsu/platform_lifecycle/environments/xcuitest.py, _respawn_timeout). The 300s ceiling exists
+  # (bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py, _respawn_timeout). The 300s ceiling exists
   # for the first bring-up — first Simulator boot + app install + the initial `xcodebuild
   # test-without-building` host spin-up. A mid-run respawn (a crash evicted the warm resident) re-spawns
   # on an already-booted Simulator with the app installed, so it does not need that budget; waiting the
@@ -110,7 +110,7 @@ env:
   # keeps the cold ceiling for respawns too, so only this lane opts in.
   BAJUTSU_XCUITEST_RESPAWN_TIMEOUT: "90"
   # How long the cold spawn may spend repairing the Simulator between its two attempts
-  # (bajutsu/platform_lifecycle/environments/xcuitest.py, `_recovery_timeout`). The retry used to
+  # (bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py, `_recovery_timeout`). The retry used to
   # re-spawn onto the very device that had just failed it, which is why an app-launch timeout took the
   # whole lane down: the device was degraded, not merely unlucky. The recovery reboots and re-prepares
   # it — or creates a replacement when CoreSimulator has stopped listing it at all — and only then is
@@ -174,7 +174,7 @@ env:
   # lengthens each warm-runner session, and each warm reuse re-attaches the XCTest automation session
   # to a freshly launched app — a session that can destabilize into a mid-run crash after enough
   # cycles on a contended CI host (see `_MAX_WARM_REUSES` in
-  # bajutsu/platform_lifecycle/environments/xcuitest.py). Respawning sooner caps that accumulation:
+  # bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py). Respawning sooner caps that accumulation:
   # the fourteen-scenario `run` job pays seven cold startups instead of one — three more than the four
   # pre-consolidation jobs summed to — but the build-once `build` job already removed their per-job
   # Swift builds, so the lane's net cost still drops even though this cap gives back those extra
@@ -184,7 +184,7 @@ env:
   BAJUTSU_XCUITEST_MAX_WARM_REUSES: "1"
   # Raise the scenario-level backend-crash retry budget from the default 1 for the metered on-device
   # lane (`_default_crash_retries`, bajutsu/common/runner/pipeline.py). The resident XCTest host still crashes
-  # more here than on a real Mac even with the runner's re-entrancy serialization (Router.actuationLock)
+  # more here than on a real Mac even with the runner's re-entrancy serialization (APIHandler.operations)
   # removing the concurrent-snapshot abort; 2 (three attempts) rides out the residual one-off crash so a
   # single unlucky scenario does not redden the fourteen-scenario `run` job. A crash on *every* attempt still
   # fails loudly once the budget is spent (BE-0049) — this only absorbs a genuine one-off, never a
@@ -200,7 +200,7 @@ env:
   # respawn's readiness wait, but a crash-triggered retry (attempt > 1) now forces the same `erase`
   # precondition a scenario already gets from `reinstall: erase` (bajutsu/common/runner/pipeline.py's forced-erase
   # retry) unless the scenario opts out or the route rejects `erase` outright — and `erase` is exactly
-  # what makes `is_respawn` false (bajutsu/platform_lifecycle/environments/xcuitest.py:661), so that
+  # what makes `is_respawn` false (bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py), so that
   # attempt pays the *full* 300s STARTUP_TIMEOUT ceiling plus the unbounded erase/boot/install prep
   # (~80-150s going by the `golden` job's own ~80s Simulator-boot estimate below), not the tight 90s one.
   # Worst case per erase-carrying attempt is therefore ≈450s (150s prep + the full 300s ceiling), not
@@ -606,7 +606,7 @@ jobs:
         run: xcrun simctl install "${{ steps.toolchain.outputs.udid }}" "demos/showcase/ios/swiftui/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUI.app"
 
       # Runs golden.yaml over XCUITest; the scenario compares against its goldens/ baseline, a
-      # field-level tolerant compare (bajutsu/golden.py) that is ABI-stable. golden_xcuitest.yaml
+      # field-level tolerant compare (bajutsu/common/evidence/golden/_functions.py) that is ABI-stable. golden_xcuitest.yaml
       # rides the same warm runner (the action passes each file as its own `--scenario`): it pins
       # the Log tab's Entry controls, and its second scenario is the accessibility-invariance check
       # for `run --touch-markers` — the same controls.json asserted with the in-app touch markers

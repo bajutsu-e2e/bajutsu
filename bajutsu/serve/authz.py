@@ -476,82 +476,6 @@ def _record_audit(
 # --- RBAC (BE-0015 7c-2): role-based access control over the mutating endpoints ---
 
 _ROLE_RANK = {"viewer": 0, "editor": 1, "admin": 2}
-# Server-wide settings — including binding a configuration, from the file browser, Git, or an
-# uploaded bundle (BE-0073). A bind repoints only the asking session since BE-0393 unit 2, so what
-# keeps it admin is not its reach but what it does: it materializes content the deployment does not
-# own and decides that content's build trust (BE-0121).
-_RESCAN_PATH = "/api/runs/rescan"
-# Importing a finished run (BE-0510) adds to the history, as triggering one does.
-_IMPORT_PATH = "/api/runs/import"
-# POSTs under `/api/runs/` that name no single run, so the path sets below decide their role.
-# A CI job's own run reports its step hashes here (BE-0581), which adds to a run's evidence as an import does.
-_CHAIN_PATH = "/api/runs/chain"
-_RUN_COLLECTION_PATHS = (_RESCAN_PATH, _IMPORT_PATH, _CHAIN_PATH)
-_ADMIN_PATHS = frozenset(
-    {
-        "/api/config",
-        # Rebinding the org's remembered config (BE-0404 unit 1) materializes a stored bundle,
-        # exactly like binding one — the same admin tier as `/api/config` itself.
-        "/api/config/restore",
-        "/api/upload",
-        # The three independently-uploadable artifacts (BE-0268) repoint what a future composed
-        # run serves, same as `/api/upload`. `/api/artifacts/exists` (a GET) is deliberately NOT
-        # listed here — this set is only ever consulted below the `method != "POST"` guard, so a
-        # GET path here would be silently ungated dead code (exactly the mistake `/api/config/content`
-        # already works around with its own early-returning case); `/api/artifacts/exists` gets the
-        # same explicit early case instead.
-        "/api/artifacts/config",
-        "/api/artifacts/scenarios",
-        "/api/artifacts/binary",
-        # A stored project bundle (BE-0530) is what a run naming it executes, commands included.
-        "/api/artifacts/bundle",
-        # Composing a stored triple into a bound configuration (BE-0268) materializes uploaded
-        # content, exactly like binding a bundle — the same admin tier as `/api/upload`.
-        "/api/compose",
-        "/api/apikey",
-        "/api/claudecodetoken",
-        "/api/gitcredential",
-        # Setting a scenario-declared secret (BE-0274) is the same credential-write tier as the three
-        # above. Only POST is gated here; GET /api/secrets is describe-only and ungated (this set is
-        # consulted only past the `method != "POST"` guard in `required_role`).
-        "/api/secrets",
-        "/api/provider",
-        "/api/ant/login",
-        # Rescanning the runs tree (BE-0449) writes every unrecorded tree into the history under the
-        # default org, an operator's decision.
-        _RESCAN_PATH,
-    }
-)
-_EDITOR_PATHS = frozenset(
-    {
-        "/api/run",
-        "/api/run-set",
-        "/api/record",
-        "/api/crawl",
-        "/api/scenario",
-        "/api/scenarios/upload",
-        "/api/approve",
-        # Triage writes `triage.json` into the run and can apply a fix and re-run, so it changes
-        # stored state like approving a baseline. The evidence library's review mode offers both
-        # actions, and the server enforces them alike (BE-0554).
-        "/api/triage",
-        # Enrichment replays the scenario's steps on a device and calls the model with the
-        # deployment's key, the same cost and side effects as a record.
-        "/api/enrich",
-        # The verbs that drive a capture session: the per-actor ownership guard in the operation
-        # decides whose session it is, and this tier decides who may hold one at all.
-        # `/api/capture/close` deliberately stays out of this set: it is the teardown escape hatch.
-        # Its per-actor guard already refuses every non-owner, and every owner held editor at start,
-        # so a tier here could only refuse an owner since downgraded — stranding the runner with no
-        # caller able to release it and no way to start a new session (BE-0290).
-        "/api/capture/start",
-        "/api/capture/mark",
-        "/api/capture/finish",
-        "/api/capture/resolve",
-        _IMPORT_PATH,
-        _CHAIN_PATH,
-    }
-)
 
 
 # The one pattern that decides whether an `admin_teams` entry could ever match a real GitHub Team
@@ -598,102 +522,26 @@ def role_for(
     return "viewer"
 
 
-# The GETs a role gates, each handled ahead of the POST-only guard in `required_role`:
-# - Config content returns the active config's full body, a wider disclosure than the path-only
-#   `/api/config`, and a local or uploaded config may embed literal secrets, so it is gated like
-#   binding the config.
-# - The per-artifact exists check (BE-0268) confirms whether a sha256 is stored, the same admin tier
-#   as the upload routes it complements, so a viewer cannot probe artifact existence.
-# - The stored-binary list (BE-0555) is the editor's way to choose a binary: an editor may name a
-#   stored binary in a run override but cannot upload one, so it sits one tier below the exists probe.
-# - The composed bind's per-leg shas (the compose picker's resume seed) disclose stored digests.
-# - The server's own Git checkout (BE-0272): the branch name routinely encodes an in-progress BE
-#   slug, so on a shared deployment it leaks what is being worked on. `/api/version` alone stays open.
-# - The worker list (BE-0558) discloses infrastructure no single tenant owns: machine ids and the
-#   device families connected to each. Its `leasedJobs` crosses the tenant boundary too: the read
-#   takes every leased job whatever its org.
-_GATED_GETS: dict[str, str] = {
-    "/api/config/content": "admin",
-    "/api/artifacts/exists": "admin",
-    "/api/artifacts/binaries": "editor",
-    "/api/compose/current": "admin",
-    "/api/version/checkout": "admin",
-    "/api/workers": "admin",
-}
+# The methods a client writes with. One that matches no registry route gets the admin tier, so a
+# handler registered outside the table cannot be open to a lower role by omission.
+_WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 
-# One branch per gated route class: the count tracks the schema's size, not tangled logic, and a
-# split would leave no single place a new gated route class clearly belongs (BE-0386).
 def required_role(method: str, path: str) -> str | None:
-    """The minimum role a request needs, or None for reads (GET) and the open auth endpoints.
-    Cancelling a job or answering its handoff are editor actions (they mutate a running job). The
-    gated reads are ``GET /api/config/content``, ``GET /api/artifacts/exists``,
-    ``GET /api/compose/current``, ``GET /api/version/checkout``, ``GET /api/workers`` and
-    ``GET /api/orgs`` (all admin), a wider disclosure than their paths. ``GET /api/artifacts/binaries`` is the one editor-tier read."""
-    # The reads in `_GATED_GETS`: each is a GET that discloses more than its path suggests, so the
-    # POST-only `_ADMIN_PATHS` check below could never gate it and it needs this early case.
-    if method == "GET" and path in _GATED_GETS:
-        return _GATED_GETS[path]
-    # Org lifecycle (BE-0375): creating, deleting, or re-membering an org decides who else can sign
-    # in and write, so every verb is admin — the list included, since it discloses one tenant's
-    # membership to another. Handled ahead of the `method != "POST"` guard below because the list is
-    # a GET and the delete a DELETE, both of which that guard would otherwise let through ungated.
-    if path == "/api/orgs" or path.startswith("/api/orgs/"):
-        return "admin"
-    # Evidence collections (BE-0574): anyone reads, an editor writes. Ahead of the POST-only guard
-    # below, which would let a PATCH or DELETE through ungated.
-    if path == "/api/collections" or path.startswith("/api/collections/"):
-        # Releasing a protection re-enables an irreversible removal, so it is an admin's (BE-0594).
-        if method == "DELETE" and _is_protection_path(path):
-            return "admin"
-        return None if method == "GET" else "editor"
-    # Run lifecycle (BE-0239): soft-delete (DELETE /api/runs/{id} or /api/crawl/runs/{id}), restore
-    # (POST .../restore), and bulk-delete (POST /api/runs/bulk-delete) are editor actions, like
-    # triggering a run. Permanent purge (``?purge=true``) is admin, but the query string isn't in the
-    # `path` seen here, so that gate lives in the operation (`delete_run`/`bulk_delete_runs`). Handled
-    # ahead of the POST-only guard because the soft-delete is a DELETE; the worker upload-urls POST
-    # keeps its own no-role handling (falls through to None). The rescan and import POSTs are no
-    # one run's lifecycle, so they pass on to `_ADMIN_PATHS` / `_EDITOR_PATHS`; any other verb on
-    # those paths stays a run's (an editor's).
-    collection = method == "POST" and path in _RUN_COLLECTION_PATHS
-    # A hold (BE-0594): placing one is an editor's, releasing one re-enables an irreversible removal,
-    # so it is an admin's like a purge. Matched by shape, ahead of the run case below that would give
-    # the release DELETE the editor role.
-    if _is_hold_path(path) and method in ("POST", "DELETE"):
-        return "editor" if method == "POST" else "admin"
-    if path.startswith(("/api/runs/", "/api/crawl/runs/")) and not collection:
-        if method == "DELETE":
-            return "editor"
-        if method == "POST" and (path == "/api/runs/bulk-delete" or path.endswith("/restore")):
-            return "editor"
-        return None
-    if method != "POST":
-        return None
-    if path in _ADMIN_PATHS:
-        return "admin"
-    # Cancelling a job or answering its handoff both mutate a running job's state, so both are
-    # editor actions — a viewer must not be able to resume/cancel a paused record (BE-0179).
-    # The group cancel matches by shape too: an exact `_EDITOR_PATHS` entry never matches a concrete
-    # group id, and missing it would let a viewer cancel a group (BE-0484).
-    if (
-        path in _EDITOR_PATHS
-        or (path.startswith("/api/jobs/") and path.endswith(("/cancel", "/respond-human")))
-        or (path.startswith("/api/run-set/") and path.endswith("/cancel"))
-    ):
-        return "editor"
-    return None  # /api/login, /api/oauth/* — authenticated/guarded elsewhere, no role gate
+    """The minimum role a request needs, or None where no role is checked.
 
+    Read from the matched route's declaration (`Route.role`), by the same matcher the dispatch
+    uses. A viewer-level, sign-in, or worker route needs no check: every signed-in user is at least
+    a viewer, and the worker gate (`gate.forbidden_without_token`) governs the worker protocol.
+    """
+    # Imported late: the registry imports `operations`, which imports this module.
+    from bajutsu.serve.routes import ROUTES, match_route
 
-def _is_hold_path(path: str) -> bool:
-    """Whether *path* is ``/api/runs/{id}/hold`` or ``/api/crawl/runs/{id}/hold``."""
-    segs = path.split("/")
-    return segs[-1] == "hold" and segs[:-2] in (["", "api", "runs"], ["", "api", "crawl", "runs"])
-
-
-def _is_protection_path(path: str) -> bool:
-    """Whether *path* is ``/api/collections/{slug}/protection``."""
-    segs = path.split("/")
-    return len(segs) == 5 and segs[-1] == "protection"
+    matched = match_route(ROUTES, method, path)
+    if matched is None:
+        return "admin" if method in _WRITE_METHODS else None
+    role = matched[0].role
+    return role if role in ("editor", "admin") else None
 
 
 def role_allows(role: str, required: str) -> bool:

@@ -2,13 +2,13 @@ package dev.bajutsu.android.server
 
 // The response header GET /source stamps with the read mark (BE-0332 Unit 3): the device-clock
 // time of the newest accessibility event observed as of the served dump. Kept in sync with the
-// host side (`bajutsu/common/backend_cli/adb_resident.py` `_READ_MARK_HEADER`).
+// host side (`bajutsu/common/backend_cli/adb_resident/_functions.py` `_READ_MARK_HEADER`).
 internal const val READ_MARK_HEADER = "X-Bajutsu-Read-Mark"
 
 // The response header GET /source stamps with each opted-in view's own `View.getZ()`
 // (BE-0355 Unit 3). Carried in a header for the same reason the read mark is: the XML body
 // stays byte-identical to `uiautomator dump`'s, so `parse_hierarchy` is unchanged. Kept in
-// sync with the host side (`bajutsu/common/backend_cli/adb_resident.py` `_NATIVE_Z_HEADER`).
+// sync with the host side (`bajutsu/common/backend_cli/adb_resident/_functions.py` `_NATIVE_Z_HEADER`).
 private const val NATIVE_Z_HEADER = "X-Bajutsu-Native-Z"
 
 // The response headers GET /source?events=1 stamps with [ReadMark]'s event records (BE-0490 Unit 3):

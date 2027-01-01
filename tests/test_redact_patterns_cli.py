@@ -10,6 +10,7 @@ from run_cli import invoke
 from typer.testing import CliRunner, Result
 
 from bajutsu.cli import app
+from bajutsu.common.devices.errors.device_error import DeviceError
 from bajutsu.common.platform_lifecycle import ReadinessResult
 from bajutsu.serve.jobs import _RUN_ID_RE
 
@@ -133,3 +134,25 @@ def test_a_hook_log_is_masked_even_when_the_run_never_starts(
     assert not any(_ADDRESS in text for text in texts)
     manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["redactionRules"]["email"] > 0
+
+
+def test_a_device_error_that_ends_the_run_is_printed_without_secret_values(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise DeviceError("launch failed: --user open-sesame-value")
+
+    monkeypatch.setattr("bajutsu.run.cli._dispatch_single", fail)
+    monkeypatch.setenv("API_TOKEN", "open-sesame-value")
+    config = (
+        "targets:\n"
+        "  site:\n    platform: web\n    subject: {url: 'http://127.0.0.1:9/'}\n"
+        "    evidence: {secrets: [API_TOKEN]}\n"
+    )
+    scenario = "- name: s\n  steps:\n    - tap: { id: ok }\n"
+
+    result = _run(tmp_path, config, scenario)
+
+    assert result.exit_code == 2, result.output
+    assert "launch failed" in result.output
+    assert "open-sesame-value" not in result.output

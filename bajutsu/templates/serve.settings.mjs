@@ -22,14 +22,11 @@ async function loadKey(){
   keyState={set:!!d.set,masked:d.masked||''};
   renderKey();
 }
-async function postKey(value){
-  const r=await fetch('/api/apikey',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({value})});
-  return r.json();
-}
+function postKey(value){return postJSON('/api/apikey',{value})}
 async function clearKey(){
   if(!keyState.set){setSettingsStatus('no key to clear','ng');return}
   setSettingsStatus('clearing…','');
-  let d;try{d=await postKey('')}catch(e){d={error:'request failed'}}
+  const d=await postKey('');
   if(d.error){setSettingsStatus(d.error,'ng');return}
   $('#apikey').value='';keyState={set:false,masked:''};renderKey();
   setSettingsStatus('cleared','ok');
@@ -46,7 +43,7 @@ function renderScnSecret(row,d){
 }
 async function postScnSecret(name,value,row,err,inp){
   err.textContent='';err.className='keystatus';
-  const d=await postJSON('/api/secrets',{name,value},{error:'request failed'});
+  const d=await postJSON('/api/secrets',{name,value});
   if(d.error){err.textContent=d.error;err.className='keystatus ng';return;}
   inp.value='';renderScnSecret(row,{set:!!d.set,masked:d.masked||''});
   err.textContent=d.set?'saved':'cleared';err.className='keystatus ok';
@@ -104,14 +101,11 @@ async function loadCcTok(){
   ccTokState={set:!!d.set,masked:d.masked||''};
   renderCcTok();
 }
-async function postCcTok(value){
-  const r=await fetch('/api/claudecodetoken',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({value})});
-  return r.json();
-}
+function postCcTok(value){return postJSON('/api/claudecodetoken',{value})}
 async function clearCcTok(){
   if(!ccTokState.set){setSettingsStatus('no token to clear','ng');return}
   setSettingsStatus('clearing…','');
-  let d;try{d=await postCcTok('')}catch(e){d={error:'request failed'}}
+  const d=await postCcTok('');
   if(d.error){setSettingsStatus(d.error,'ng');return}
   $('#cctoken').value='';ccTokState={set:false,masked:''};renderCcTok();
   setSettingsStatus('cleared','ok');
@@ -160,7 +154,7 @@ async function antLogin(){
   const myGen=++antLoginGen;
   const btn=$('#ant-login');
   setAntStatus('starting sign-in…','');
-  const d=await postJSON('/api/ant/login',{},{error:'request failed'});
+  const d=await postJSON('/api/ant/login',{});
   if(myGen!==antLoginGen)return;                    // a newer click already took over
   if(d.error){await refreshAntLogin();setAntStatus(d.error,'ng');return;}  // restore button, then show why
   if(btn)btn.textContent='Retry sign-in';           // keep it enabled so a stuck flow can be restarted
@@ -173,8 +167,9 @@ async function antLogin(){
     if(s.state==='ok'){
       // Align the server's active provider to `ant` so the record/crawl gate reflects the new
       // credential, then re-read availability and the button (which restores its label).
-      try{await fetch('/api/provider',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'ant'})})}catch(e){};
-      if($('#provider').value==='ant')setSettingsStatus('signed in — provider set to ant','ok');
+      const p=await postJSON('/api/provider',{provider:'ant'});
+      if(p.error)setSettingsStatus(p.error,'ng');
+      else if($('#provider').value==='ant')setSettingsStatus('signed in — provider set to ant','ok');
       refreshAiAvailability();refreshAntLogin();
     }else{
       await refreshAntLogin();                       // restore the button, then surface why it failed
@@ -213,7 +208,7 @@ async function saveSettings(){
     body.aiModel=$('#ai-model').value.trim();
   }
   setSettingsStatus('saving…','');
-  const d=await postJSON('/api/provider',body,{error:'request failed'});
+  const d=await postJSON('/api/provider',body);
   if(d.error){setSettingsStatus(d.error,'ng');return}
   // Remember this provider's just-saved values locally so switching away and back keeps them (BE-0183),
   // matching the per-provider slot the server now holds.
@@ -221,7 +216,7 @@ async function saveSettings(){
   if(provider==='api-key'){  // only the api-key provider needs the key (Bedrock uses AWS creds, ant uses its OAuth token)
     const v=$('#apikey').value.trim();
     if(v){
-      let k;try{k=await postKey(v)}catch(e){k={error:'request failed'}}
+      const k=await postKey(v);
       if(k.error){setSettingsStatus(k.error,'ng');return}
       $('#apikey').value='';keyState={set:true,masked:k.masked||''};renderKey();
     }
@@ -229,7 +224,7 @@ async function saveSettings(){
   if(provider==='claude-code'){  // optional headless credential; blank leaves an interactive login in place (BE-0215)
     const v=$('#cctoken').value.trim();
     if(v){
-      let t;try{t=await postCcTok(v)}catch(e){t={error:'request failed'}}
+      const t=await postCcTok(v);
       if(t.error){setSettingsStatus(t.error,'ng');return}
       $('#cctoken').value='';ccTokState={set:true,masked:t.masked||''};renderCcTok();
     }

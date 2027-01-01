@@ -23,10 +23,11 @@ the step list. Each step also runs alone as `make <step>`.
 | `lint-sh` | `shellcheck` over the scripts listed in `SHELL_SCRIPTS` |
 | `lint-actions` | `actionlint` over the workflows; fails when the tool is absent |
 | `lint-zizmor` | `zizmor` over the workflows and composite actions for unsafe patterns (credential persistence, excessive permissions, dangerous triggers, secrets inheritance); each exception sits in [`.github/zizmor.yml`](../../.github/zizmor.yml) with its reason |
-| `lint-js` | `node --check` and `eslint` over `bajutsu/templates/serve.*.mjs`, with the `eslint` version pinned in `tools/eslint/`; skips when Node or npm is absent ([`eslint.config.mjs`](../../eslint.config.mjs)) |
+| `lint-js` | `node --check` and `eslint` over `bajutsu/templates/serve.*.mjs` and `bajutsu/templates/report.js`, with the `eslint` version pinned in `tools/eslint/`; skips when Node or npm is absent ([`eslint.config.mjs`](../../eslint.config.mjs)) |
 | `lint-roadmap` | Roadmap item cross-links resolve and each `Author` is a handle link ([`lint_roadmap.py`](../../scripts/lint_roadmap.py)) |
 | `lint-proposals` | Roadmap items match the bagu proposal format (`proposals.py check`); on a PR, also that no item was numbered by hand ([roadmap items](roadmap-items.md)) |
 | `lint-be-refs` | Every roadmap id (`BE-NNNN`) in hand-written Markdown outside `docs/` is a link; `ARGS="--fix"` links the bare ones ([`lint_be_refs.py`](../../scripts/lint_be_refs.py)) |
+| `lint-source-paths` | Every `bajutsu/….py` and `docs/….md` path that a non-Markdown file outside `tests/`, `roadmaps/`, and `.bagu/` cites exists ([`lint_source_paths.py`](../../scripts/lint_source_paths.py)) |
 | `lint-skills` | [`scripts/audit_skills.py`](../../scripts/audit_skills.py), Agent Package Manager (APM)'s `apm audit --ci` over the repository's own files: each deployed skill file matches its source |
 | `lint-bagu` | Each file the bagu kit generates matches its template and settings, and each skill source is free of invisible Unicode with a well-formed frontmatter ([agent kit](agent-kit.md)) |
 | `lint-docs` | The rules in [`docs/AGENTS.md`](../AGENTS.md) and no drift in `docs/reference/generated/` ([`lint_docs.py`](../../scripts/lint_docs.py), [`build_reference_docs.py`](../../scripts/build_reference_docs.py)) |

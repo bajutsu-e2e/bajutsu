@@ -28,6 +28,6 @@ class EventMatch(_EndpointMatch):
     def _has_criterion(self) -> Self:
         if self._endpoint_is_empty() and self._dictionaries_are_empty():
             raise ValueError(
-                "event requires at least one of method/url/urlMatches/path/pathMatches/query/body (§6.4)"
+                "event requires at least one of method/url/urlMatches/path/pathMatches/query/body (see docs/reference/scenario/assertions.md)"
             )
         return self

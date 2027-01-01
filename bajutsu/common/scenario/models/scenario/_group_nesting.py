@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from bajutsu.common.scenario.step_walk import step_bodies
+
 if TYPE_CHECKING:
     from bajutsu.common.scenario.models.steps import Step
 
@@ -21,23 +23,11 @@ if TYPE_CHECKING:
 
 def _walk_no_nested_group(steps: list[Step], container: str | None) -> None:
     for step in steps:
-        if step.group is not None:
-            if container is not None:
-                raise ValueError(f"group {step.group.name!r} must not nest inside {container}")
-            _walk_no_nested_group(step.group.steps, "a group")
-            continue
-        if step.if_ is not None:
-            _walk_no_nested_group(step.if_.then, "if")
-            if step.if_.else_ is not None:
-                _walk_no_nested_group(step.if_.else_, "if")
-        elif step.for_each is not None:
-            _walk_no_nested_group(step.for_each.steps, "forEach")
-        elif step.while_ is not None:
-            _walk_no_nested_group(step.while_.steps, "while")
-        elif step.web is not None:
-            _walk_no_nested_group(step.web.steps, "web")
-        elif step.app is not None:
-            _walk_no_nested_group(step.app.steps, "app")
+        if step.group is not None and container is not None:
+            raise ValueError(f"group {step.group.name!r} must not nest inside {container}")
+        # A conditional block is a top-level `setup` entry, so its steps are not inside anything.
+        for body_of, body in step_bodies(step, skip={"block"}):
+            _walk_no_nested_group(body, "a group" if body_of.kind == "group" else body_of.keys[0])
 
 
 def _check_no_nested_group(scenario: Scenario) -> None:

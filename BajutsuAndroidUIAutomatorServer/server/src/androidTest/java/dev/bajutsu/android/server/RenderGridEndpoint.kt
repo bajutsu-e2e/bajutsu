@@ -22,9 +22,7 @@ private const val CAPTURE_POLL_MS = 50L
  * to be newer than its pixels. It is on the same clock `GET /clock` answers with.
  */
 internal fun answerRenderGrid(request: Request): Answer {
-    val cell =
-        request.param("cell")?.toIntOrNull()?.takeIf { it > 0 }
-            ?: refuse(BAD_REQUEST, "no usable cell\n")
+    val cell = request.positiveInt("cell")
     val (capturedAt, shot) =
         captureWhenAvailable() ?: refuse(INJECT_FAILED_STATUS, "no screenshot\n")
     // The capture may be a hardware bitmap, whose pixels cannot be read directly.

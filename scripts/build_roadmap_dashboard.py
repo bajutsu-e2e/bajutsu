@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the roadmap status dashboard page for the docs site (BE-XXXX).
+"""Generate the roadmap status dashboard page for the docs site (BE-0094).
 
 The roadmap's source of truth is the per-item metadata under ``roadmaps/<category>/BE-NNNN-<slug>/``
 — read through the shared loader in ``build_roadmap_index.py``. This renders that live metadata as a

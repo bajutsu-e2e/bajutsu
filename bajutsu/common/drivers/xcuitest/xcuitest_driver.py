@@ -499,7 +499,7 @@ class XcuitestDriver:
         # pre-actuation points: the runner's `store.lookup` returns `stale` before touching anything
         # when the screen re-snapshotted, or the interaction itself raised an element-resolution
         # failure ("No matches found") that the runner catches and reports as `stale`
-        # (Router.onMainCatching). Both precede event synthesis — XCUITest resolves the element, and
+        # (APIHandler.caughtActuation). Both precede synthesis — XCUITest resolves the element, and
         # raises if it is gone, *before* it synthesizes the tap/gesture — so re-issuing cannot
         # double-actuate. Re-query and re-actuate while the same selector still resolves uniquely
         # (BE-0289). Zero/many matches raise ElementNotFound / AmbiguousSelector out of
@@ -1064,7 +1064,7 @@ class XcuitestDriver:
         coordinate tap at the same cell's exact frame center lands and registers the selection —
         a coordinate on the boundary shared with an adjacent cell can register that neighbor
         instead, which is why the exact center, not an arbitrary point in the frame, is used
-        (roadmap item). Re-resolved fresh before every tap rather than once for the whole call:
+        (BE-0433). Re-resolved fresh before every tap rather than once for the whole call:
         nothing about this recycled collection view guarantees a cell's frame stays put while an
         earlier index in the same call is still being tapped.
 

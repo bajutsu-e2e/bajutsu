@@ -8,8 +8,8 @@ only through the `AiBackend` protocol and the normalized request / response type
 call site. `anthropic` is the reference adapter; `registry` is the name → adapter extension point.
 
 The seam's model call (`AiBackend.create_message`) never runs on the deterministic `run` / CI gate
-(DESIGN §2 / §3.1) — it is reached only from Tier-1 authoring / investigation paths. `run` does not
-reach it under any flag: BE-0402 removed its reactive alert guard's vision fallback, the last path
+(see docs/concepts.md) — it is reached only from Tier-1 authoring / investigation paths. `run` does
+not reach it under any flag: BE-0402 removed its reactive alert guard's vision fallback, the last path
 that could. The deterministic core does not import this seam at all: the layer-boundary gate
 (BE-0112) forbids it, so `bajutsu.common.config` accepts an `ai.provider` name without validating it here.
 An unknown provider fails closed only when a Tier-1 path first resolves it through the registry

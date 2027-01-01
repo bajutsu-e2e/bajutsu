@@ -4,11 +4,12 @@
 // its share URLs open a spot in a report (BE-0544). A serve.*.mjs section module (BE-0247); its body
 // only defines, and initEvidence() wires the listeners. Everything here reads stored results: no
 // device, no AI, and no verdict. The comparison and the filters are pure (serve.compare.mjs).
-import {$, esc, getJSON, isFetchError, FETCH_ERROR, wireHistoryList, labelParam,
+import {$, esc, getJSON, isFetchError, FETCH_ERROR, wireHistoryList, pushAddress, labelParam,
   copyShareLink, switchOrg, activeOrg, orgChoices, ALL_LABELS, canEdit, hook, registerHooks,
-  canRelease, lockBadge, placeHold, releaseHold} from './serve.core.mjs';
+  canRelease, lockBadge, placeHold, releaseHold, pollWhileVisible} from './serve.core.mjs';
 import {collectionQuery, shareQuery} from './serve.share.mjs';
 import {component} from './serve.components.mjs';
+import {sequence, runDot, runVerdict, runCancelNote} from './serve.pure.mjs';
 import {compareRuns, filterRuns, holdLines, holdNote, isHeld, runTime, sharedScenarios} from './serve.compare.mjs';
 
 const lib={
@@ -45,10 +46,13 @@ function setAddress(spot){
 const runById=id=>lib.runs.find(r=>r.id===id);
 
 // ---- the list ----
+const listTurn=sequence();  // the poll, a refresh, and a narrowed list can all be reading at once
 async function loadEvidence(){
+  const claim=listTurn();
   // A run-set link re-reads its group on every load, so a group still running gains its runs. It
   // reads every label: a run-set may run under another label than the one the viewer has selected.
-  if(lib.drill&&lib.drill.group&&!await refreshGroup()){
+  if(lib.drill&&lib.drill.group&&!await refreshGroup(claim)){
+    if(!claim())return;
     drawnRuns='';
     $('#ev-list').innerHTML='<li class="muted" data-testid="evidence.history-error">Couldn’t load this run-set. Refresh to retry.</li>';
     $('#ev-drill').hidden=true;
@@ -57,6 +61,7 @@ async function loadEvidence(){
   }
   const labels=lib.drill&&lib.drill.group?'?label='+encodeURIComponent(ALL_LABELS):labelParam('?');
   const [runs,crawls]=await Promise.all([getJSON('/api/runs'+labels,FETCH_ERROR),getJSON('/api/crawl/runs',FETCH_ERROR)]);
+  if(!claim())return;  // a later read has already drawn the lists
   // A failed read says so, rather than reading as an empty history (#1716).
   if(isFetchError(runs)){drawnRuns='';$('#ev-list').innerHTML='<li class="muted" data-testid="evidence.history-error">Couldn’t load past runs. Refresh to retry.</li>'}
   else if(runs){const k=JSON.stringify(runs);if(k!==drawnRuns){
@@ -68,11 +73,11 @@ async function loadEvidence(){
   else if(crawls){const k=JSON.stringify(crawls);if(k!==drawnCrawls){drawnCrawls=k;lib.crawls=crawls;renderCrawls()}}
   syncReviewAccess();
 }
-async function refreshGroup(){
+async function refreshGroup(claim){
   const group=lib.drill.group;
   const read=await getJSON('/api/run-set/'+encodeURIComponent(group),FETCH_ERROR);
   if(isFetchError(read)||!read||!Array.isArray(read.jobs))return false;
-  if(lib.drill&&lib.drill.group===group){
+  if(lib.drill&&lib.drill.group===group&&claim()){  // never narrow to an older read's runs
     const ids=new Set(read.jobs.map(j=>j.runId).filter(Boolean));
     if([...ids].join()!==[...lib.drill.ids].join())drawnRuns='';  // the set grew: draw it again
     lib.drill.ids=ids;
@@ -117,18 +122,18 @@ function runRow(r){
   const fs=r.failingStep;
   const thumb=r.thumbnail?`<img loading="lazy" alt="" src="${esc(thumbURL(r.id,r.thumbnail))}">`:'';
   const badges=(r.evidence||[]).map(k=>component('evidence-badge').render(k,{label:BADGE[k]||k,testid:'evidence.badge-'+(BADGE[k]||k)})).join('');
-  const sum=`${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}`;
+  const sum=`${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${runCancelNote(r)}${r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}`;
   return `<li data-id="${esc(r.id)}" data-ok="${r.ok?1:0}" class="evrow${r.id===lib.selected||r.id===lib.compare?' sel':''}">`
     +`<input type="checkbox" class="rowck" aria-label="select run" data-testid="evidence.history-select" value="${esc(r.id)}">`
     +`<span class="bj-thumb evthumb">${thumb}</span>`
-    +`<span class="evmain"><span class="evline"><span class="dot ${r.ok?'ok':'ng'}"></span><span class="hid">${esc(r.id)}</span>`
+    +`<button type="button" class="evmain" data-testid="evidence.history-open"><span class="evline"><span class="dot ${runDot(r)}"></span><span class="hid">${esc(r.id)}</span>`
     +(r.platform?`<span class="evplat">${esc(r.platform)}</span>`:'')
     +lockBadge(holdLines(r).join('\n'),'evidence.held')
     +`<span class="evexec" data-testid="evidence.executor">${r.executor?esc(r.executor.label)+' ':''}${execMark(r.executor)}${boundMark(r)}</span></span>`
     +`<span class="hsum">${sum}</span>`
     +(fs?`<span class="evfail" data-testid="evidence.failing-step" title="${esc(fs.reason||'')}">✗ ${esc(fs.scenario)} · ${esc(fs.step)} ${esc(fs.action)}${fs.reason?' — '+esc(fs.reason):''}</span>`:'')
     +(badges?`<span class="evbadges">${badges}</span>`:'')
-    +`<span class="evtime">${esc(fmtTime(r.id))}</span></span>`
+    +`<span class="evtime">${esc(fmtTime(r.id))}</span></button>`
     +`<button type="button" class="rowdel" title="Delete this run" aria-label="Delete run" data-testid="evidence.history-delete">&#128465;</button></li>`;
 }
 function renderRuns(){
@@ -162,10 +167,10 @@ function renderPlatforms(){
 function crawlRow(r){
   return `<li data-id="${esc(r.id)}" data-testid="evidence.crawl-item"${r.id===lib.selected?' class="sel"':''}>`
     +`<input type="checkbox" class="rowck" aria-label="select crawl for deletion" data-testid="evidence.crawl-select" value="${esc(r.id)}">`
-    +`<span class="evmain"><span class="evline"><span class="hid">${esc(r.id)}</span>${lockBadge(holdLines(r).join('\n'),'evidence.held')}</span>`
+    +`<button type="button" class="evmain"><span class="evline"><span class="hid">${esc(r.id)}</span>${lockBadge(holdLines(r).join('\n'),'evidence.held')}</span>`
     +`<span class="hsum">${r.screens} screens · ${r.transitions} transitions${r.crashes?' · '+r.crashes+' crashes':''}</span>`
     +(r.crashes?`<span class="evbadges">${component('evidence-badge').render('crash')}</span>`:'')
-    +`<span class="evtime">${esc(fmtTime(r.id))}</span></span>`
+    +`<span class="evtime">${esc(fmtTime(r.id))}</span></button>`
     +`<button type="button" class="rowdel" title="Delete this crawl" aria-label="Delete crawl" data-testid="evidence.crawl-delete">&#128465;</button></li>`;
 }
 function renderCrawls(){
@@ -282,6 +287,8 @@ async function openEvidenceRun(id,{ok,spot}={}){
   if(ok===undefined&&r)ok=r.ok;
   const rep=$('#ev-report');
   rep.querySelector(':scope>.sharenotice')?.remove();
+  // A run reached by Back or a link was clicked on no row, so the list is marked here.
+  $('#ev-list').querySelectorAll('li[data-id]').forEach(li=>li.classList.toggle('sel',li.dataset.id===id));
   renderActions();
   const sh=await renderReport(rep,id,ok,spot);
   if(!sh||lib.selected!==id||lib.compare)return;  // another row was picked while this report loaded
@@ -304,7 +311,7 @@ function onStepSelect(e){
 
 // ---- holds (BE-0594) ----
 // The held state of the run or crawl in the pane, and the buttons that change it.
-function holdSection(r,id){
+function holdSection(r){
   // Offer nothing until the held state is known: "Hold" would overwrite a reason not yet read.
   if(!r)return '';
   const lines=holdLines(r);
@@ -359,7 +366,7 @@ function renderActions(){
   const fs=r&&r.failingStep;
   const spot=lib.spot||(fs&&fs.dir?{scenario:fs.dir,step:fs.step,ok:false}:null);
   let h=`<div class="evact-head">Run</div>`+kv([
-    ['run',lib.selected],['verdict',r?(r.ok?'passed':'failed'):''],['platform',r&&r.platform],
+    ['run',lib.selected],['verdict',r?runVerdict(r):''],['platform',r&&r.platform],
     ['label',r&&r.label],['target',r&&r.target],['time',fmtTime(lib.selected)],
     ['executor',r&&r.executor?execText(r.executor):'unknown'],
     // The key's holder wrote this one, so it is shown as their claim even on a signed run.
@@ -394,7 +401,7 @@ function renderActions(){
     +`<a class="bj-btn bj-btn-default" data-testid="evidence.download" href="/runs/${esc(encodeURIComponent(lib.selected))}/archive.zip" download>Download .zip</a>`
     +'</div>';
   if(!r&&!looked.has(lib.selected))lookUpHold(lib.selected);
-  h+=holdSection(heldEntry(lib.selected),lib.selected);
+  h+=holdSection(heldEntry(lib.selected));
   // Adding to a collection changes stored state, so the editor alone is offered it; the server checks too.
   if(canEdit){
     const add=(label,action,testid)=>component('button-default').render('normal',{label,action,id:'ev-act-'+action,testid});
@@ -473,7 +480,7 @@ function renderCrawlActions(pane){
     +(r.frontier>0?component('button-primary').render('normal',{label:'Continue exploring',action:'crawl-continue',id:'ev-act-continue',testid:'evidence.crawl-continue',cls:'evcontinue'}):'')
     +'</div>'
     +(r.frontier>0?'<div class="subhint evcontinue">Continuing runs the crawl again with the Crawl tab’s target and budget.</div>':'')
-    +holdSection(r,r.id);
+    +holdSection(r);
   paneCtx={crawl:r};
 }
 
@@ -530,8 +537,8 @@ async function followShareLink(link){
     if(!orgChoices.includes(link.org)){
       // The same message as a deleted run, so the URL does not say whether the run exists.
       $('#ev-report').innerHTML='<div class="empty" data-testid="report.error">Run not found.</div>';
-    }else if(confirm(`This link opens a run in organization "${link.org}". Switch to it?`)){
-      switchOrg(link.org);return;  // reloads with the query still in place, which follows it again
+    }else if(confirm(`This link opens a run in organization "${link.org}". Switch to it?`)&&await switchOrg(link.org)){
+      return;  // reloads with the query still in place, which follows it again
     }else{
       $('#ev-report').innerHTML='<div class="empty"></div>';
       $('#ev-report>.empty').textContent=`This link opens a run in organization "${link.org}".`;
@@ -621,12 +628,7 @@ function initEvidence(){
   // there serves the two of them.
   $('#sidebar').addEventListener('click',e=>{
     const b=e.target.closest('.kindtab');if(!b)return;
-    hook('closeCollectionPage')();
-    setKind(b.dataset.kind);lib.selected=null;lib.compare=null;lib.spot=null;
-    // A crawl has no share URL, so the run the address named leaves with the run list.
-    address='';syncShareAddress('evidence');
-    $('#ev-report').innerHTML=`<div class="empty">Pick a ${b.dataset.kind==='runs'?'run to read its report':'crawl to see its screen map'} here.</div>`;
-    renderActions();
+    pushAddress(()=>showList(b.dataset.kind));
   });
   document.addEventListener('click',e=>{if(!e.target.closest('#ev-filterpop'))closeFilters()});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ev-filtermenu').hidden){closeFilters();$('#ev-filterbtn').focus()}});
@@ -634,7 +636,7 @@ function initEvidence(){
   runSel=wireHistoryList({
     list:$('#ev-list'), noun:'run', reload:loadEvidence,
     onOpen:li=>{
-      setAddress({run:li.dataset.id});
+      pushAddress(()=>setAddress({run:li.dataset.id}));
       openEvidenceRun(li.dataset.id,{ok:li.dataset.ok==='1'});
     },
     ...bulkControls('runs'),
@@ -646,8 +648,21 @@ function initEvidence(){
   });
   root.addEventListener('bajutsu:step-select',onStepSelect);
   // Polled like the other history lists, but only while this screen is on.
-  setInterval(()=>{if(!$('#view-evidence').hidden)loadEvidence()},4000);
+  pollWhileVisible(()=>{if(!$('#view-evidence').hidden)loadEvidence()},4000);
 }
+
+// The list with nothing open: the Runs and Crawls tabs, and Back to an address that names no run.
+function showList(kind){
+  hook('closeCollectionPage')();
+  lib.selected=null;lib.compare=null;lib.spot=null;
+  setKind(kind);
+  // A crawl has no share URL, so the run the address named leaves with the run list.
+  address='';syncShareAddress('evidence');
+  $('#ev-report').innerHTML=`<div class="empty">Pick a ${kind==='runs'?'run to read its report':'crawl to see its screen map'} here.</div>`;
+  renderActions();
+}
+// Whether the run a link names is already the one on view, so Back to it need not load it again.
+function isOpen(link){return lib.kind==='runs'&&lib.selected===link.run&&(lib.compare||null)===(link.compare||null)}
 
 // Open the list a ?kind= link names (before any run is chosen).
 function showKind(kind){setKind(kind);syncShareAddress('evidence')}
@@ -655,4 +670,4 @@ registerHooks({loadEvidence, syncShareAddress, syncReviewAccess, followShareLink
   narrowTo, clearNarrow:clearDrilldown, paneContext:()=>paneCtx,
   heldRunsNote});
 
-export {showKind, loadEvidence, initEvidence, holdShareAddress, syncShareAddress, followShareLink, setDrilldown, syncReviewAccess};
+export {showKind, showList, isOpen, loadEvidence, initEvidence, holdShareAddress, syncShareAddress, followShareLink, setDrilldown, syncReviewAccess};

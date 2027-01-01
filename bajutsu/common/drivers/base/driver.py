@@ -141,8 +141,8 @@ class Driver(Protocol):
     # Pick the grid cells at `indices` from an already-open system photo picker
     # (`PHPickerViewController` on iOS, Android's photo picker on adb), then confirm the selection. A
     # backend without SELECT_PHOTOS raises UnsupportedAction; on XCUITest, `capabilities_for_run` has
-    # already dropped the token on an Apple Silicon Simulator, where the grid's cells cannot be tapped reliably (roadmap item) — this method's own
-    # actuation assumes that gate already ran.
+    # already dropped the token on an Apple Silicon Simulator, where the grid's cells cannot be tapped
+    # reliably (BE-0433) — this method's own actuation assumes that gate already ran.
     def select_photos(self, indices: list[int], *, timeout: float) -> None: ...
     # Tap a button on an out-of-process iOS SpringBoard permission prompt (BE-0316), resolving `sel`
     # (label-based only) against the alert's buttons within `timeout`. A backend without the
@@ -186,7 +186,7 @@ class Driver(Protocol):
     # launch, a permission prompt) raises ElementNotFound once the bounded poll gives up. On
     # XCUITest, a bundle id that is not installed at all is not guaranteed to fail this cleanly —
     # confirmed on real hardware to leave the runner unresponsive instead, because the handoff from
-    # the currently-foreground app never completes. Not fixed here; see the roadmap item's own
+    # the currently-foreground app never completes. Not fixed here; see BE-0430's
     # Scope. adb fails a package with no launcher activity cleanly, with ElementNotFound.
     def enter_app(self, bundle_id: str) -> None: ...
     # Leave the most recently entered app and re-activate the one beneath it — the test target

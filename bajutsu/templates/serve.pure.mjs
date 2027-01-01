@@ -18,6 +18,16 @@ function failedJSON(fallback,body){
     :fallback;
 }
 
+// What a write resolves to. A non-2xx or an unreadable body always carries an `error`, the server's
+// own message when it sent one, so a caller tells success from failure by that one key.
+function writeResult(ok,status,body,failure){
+  const data=body!==null&&typeof body==='object'?body:null;
+  if(ok&&data)return data;
+  const error=data&&typeof data.error==='string'&&data.error?data.error:failure+' (HTTP '+status+')';
+  return {...data,error};
+}
+
+// report.js repeats this line, as a classic script that can import nothing; a test keeps them equal.
 function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
 const GRADE_CLASS={Stable:'stable',Moderate:'moderate',Fragile:'fragile'};
@@ -134,7 +144,43 @@ function triageFixState(d){
   return {kind:warnings.length?'refused':'apply',warnings};
 }
 
+// Guards against a slow earlier response overwriting what a newer request drew. Each `latest()` call
+// takes the next turn and returns a check that stays true until another one is taken.
+function latest(){
+  let taken=0;
+  return ()=>{const mine=++taken;return ()=>taken===mine};
+}
+// The same guard for a read that repeats on a timer or on every log line, where keeping only the
+// newest request would draw nothing while answers lag behind. Each call takes a ticket; the ticket's
+// claim succeeds unless a later one has already claimed.
+function sequence(){
+  let taken=0,shown=0;
+  return ()=>{const mine=++taken;return ()=>{if(mine<shown)return false;shown=mine;return true}};
+}
+
 // The log line for why a finished job failed, or '' when its result names no reason.
 function jobErrorLine(j){return j&&j.error&&!j.cancelled?'error: '+j.error:''}
 
-export {jobErrorLine, triageFixState, capabilityRows, sectionAxes, parseCapabilities, esc, FETCH_ERROR, isFetchError, failedJSON, GRADE_CLASS, GRADE_RANK, gradeSummary, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass};
+// ---- embedding a report in a shadow root ----
+// A report's relative asset URLs resolve against its run directory: a shadow root has no <base>.
+function resolveAssetURLs(html,base){
+  return html.replace(/\b(src|href|poster)="(?!https?:|data:|\/|#)([^"]*)"/g,(_,attr,path)=>`${attr}="${base}${path}"`);
+}
+// The report's dark accents sit in one OS media query; an embed that follows the Web UI's appearance
+// swaps it for `media`.
+function followAppearance(css,media){return css.replace(/@media \(prefers-color-scheme: dark\)/g,'@media '+media)}
+// A report.html stored before its CSS named :host styles only :root and body, which match nothing in
+// a shadow root. Current CSS needs no rewrite and passes through.
+function legacyShadowCSS(css,embed){
+  if(/:host[\s,({]/.test(css))return css;
+  const own=embed?css.replace(/:root\{--[^}]*\}/g,''):css;  // an embed takes the Web UI's palette
+  return own.replace(/:root/g,':host').replace(/(^|[\s,>}])body([\s{])/g,'$1:host$2');
+}
+
+export {resolveAssetURLs, followAppearance, legacyShadowCSS, writeResult, latest, sequence, jobErrorLine, triageFixState, capabilityRows, sectionAxes, parseCapabilities, esc, FETCH_ERROR, isFetchError, failedJSON, GRADE_CLASS, GRADE_RANK, gradeSummary, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass};
+
+// A run's verdict in the lists that show one. A run that is red only because it was cancelled reads
+// as neither passed nor failed.
+export function runVerdict(r){return r.ok?'passed':r.cancelled?'cancelled':'failed';}
+export function runDot(r){return {passed:'ok',cancelled:'cancel',failed:'ng'}[runVerdict(r)];}
+export function runCancelNote(r){return runVerdict(r)==='cancelled'?' · cancelled':'';}

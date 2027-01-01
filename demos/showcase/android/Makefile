@@ -172,7 +172,7 @@ E2E_SCENARIOS := $(E2E_COMPOSE_A_SCENARIOS) $(E2E_COMPOSE_B_SCENARIOS)
 
 # Raise the condition-wait ceiling for this lane only: the CI x86_64 software-rendered emulator
 # presents sheets/covers slower than the shared scenarios' 5s waits allow. A wait returns as soon as
-# it is satisfied, so this is a safe upper bound, not a fixed delay (bajutsu/common/orchestrator/waits.py).
+# it is satisfied, so this is a safe upper bound, not a fixed delay (bajutsu/common/orchestrator/waits/_functions.py).
 E2E_WAIT_FLOOR ?= 15
 
 # Quiet by default. Debug here writes a line per read, which measurably lengthened the lane, and the
@@ -468,7 +468,7 @@ e2e-pool: compose-build
 # Compose baseline — of the same name, lists.json — lives in its own dir,
 # demos/showcase/scenarios/golden/goldens_android/, selected with `--goldens` (the iOS lane uses the
 # default goldens/ beside the scenario). The comparison is field-level with a tolerant frame check
-# (bajutsu/evidence/golden.py), so the baseline recorded on the local arm64 emulator also passes on the CI
+# (bajutsu/common/evidence/golden/_functions.py), so the baseline recorded on the local arm64 emulator also passes on the CI
 # x86_64 one: identity / label / traits are stable across the ABI, only the density-scaled frame
 # differs and it is only sanity-checked. The scenario runs on the Stable tab (the launch tab), so it
 # needs no tab-bar navigation. Not part of `make check`: it needs a booted AVD, so
@@ -483,7 +483,7 @@ e2e-golden: compose-build
 		--target showcase-compose --udid $(SERIAL) --backend android --config $(CONFIG)
 
 # Guard the `uiautomator dump` fallback (BE-0245 unit 5). With the resident server built, reads are
-# on the resident channel by default (bajutsu/platform_lifecycle.py), so `e2e` (the smoke job) and
+# on the resident channel by default (bajutsu/common/platform_lifecycle/environments/android/android_environment.py), so `e2e` (the smoke job) and
 # `e2e-golden` exercise that path; this target pins BAJUTSU_ADB_RESIDENT=0 to run the *same* golden
 # through the dump path instead, so the fallback stays exercised on every run and the two paths are
 # proven to yield the same element tree. Not part of `make check`: it needs a booted AVD, so

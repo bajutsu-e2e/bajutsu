@@ -34,8 +34,8 @@ This page describes the control plane behind `bajutsu serve` and `bajutsu worker
 
 The standard library transport bounds a request body in four ways:
 
-- The gate parses `Content-Length` once. A value that is not a plain decimal number, or two headers that disagree, gets `400`.
-- The gate drains at most 64 KiB of the body of a request it refuses. It leaves a larger body unread and closes the connection.
+- The handler parses `Content-Length` once, and the gate refuses an unusable one. A value that is not a plain decimal number, or two headers that disagree, gets `400`.
+- The handler drains at most 64 KiB of the body of a request it refuses. It leaves a larger body unread and closes the connection.
 - A JSON body over its route's `max_body` gets `413` before the transport reads it. A raw upload over its own cap gets the same answer.
 - Each read of a request body times out after 60 seconds. A client that declares a body and never sends it holds a handler thread for at most that long.
 
@@ -43,7 +43,7 @@ The standard library transport bounds a request body in four ways:
 
 | Area | Paths |
 |---|---|
-| Reads | `/api/scenarios`, `/api/targets`, `/api/config*`, `/api/runs`, `/api/jobs/{id}`, `/api/jobs/{id}/events` (SSE), `/runs/{rel}`, `/runs/{id}/archive.zip` |
+| Reads | `/api/scenarios`, `/api/targets`, `/api/config*`, `/api/runs`, `/api/jobs`, `/api/jobs/{id}`, `/api/jobs/{id}/events` (SSE), `/runs/{rel}`, `/runs/{id}/archive.zip` |
 | Dispatch | `POST /api/run`, `/api/run-set`, `/api/record`, `/api/crawl`, `/api/triage` |
 | Authoring | `/api/scenario`, `/api/lint`, `/api/enrich`, `/api/codegen`, `/api/approve`, `/api/doctor`, `/api/coverage`, `/api/audit` |
 | Capture | `/api/capture/*` (`local_only`) |
@@ -58,6 +58,22 @@ The standard library transport bounds a request body in four ways:
 | Metrics | `/metrics`, `/stats`, `/flakiness`, `/usage` |
 
 The paths come from [`routes/_shared.py`](../../bajutsu/serve/routes/_shared.py). To add an endpoint, add a `Route` and put the logic in `operations/`. Then set its role in [`authz.required_role`](../../bajutsu/serve/authz.py).
+
+## Live log stream
+
+Both transports serve `/api/jobs/{id}/events` from [`operations/sse.py`](../../bajutsu/serve/operations/sse.py).
+
+A `LogBus` stream never blocks. It yields a `Pause` where it has to wait ([`pause.py`](../../bajutsu/serve/logbus/pause.py)). The FastAPI app awaits the pause on the event loop, so an open stream holds no pool thread. The standard library server waits on its request thread.
+
+Each line's event carries an `id`, made of the line count and a checksum of the lines. A browser sends it back as `Last-Event-ID` when it reconnects. The server then sends the later lines.
+
+The log might not begin with the lines the browser has. The server then sends `reset` and the whole log, and the page empties its pane.
+
+## Jobs across a reload or restart
+
+A process might not hold a job. The job view and stream then read its jobs-table row and check the org. `GET /api/jobs` lists the caller's unfinished jobs from the same table ([`active_jobs.py`](../../bajutsu/serve/operations/active_jobs.py)).
+
+The page keeps the ids of a running run, record, crawl, and run set in `sessionStorage`. On load it reattaches the log and Stop to them.
 
 ## Job queue
 
@@ -119,13 +135,15 @@ Other seams:
 
 ## Auth layers
 
-Checks run in this order for each request ([`gate.py`](../../bajutsu/serve/gate.py), [`authz.py`](../../bajutsu/serve/authz.py)). Steps 2 to 5 apply when the deployment has a token or GitHub OAuth. With neither, every endpoint is open.
+Both transports call one function, `gate.decide`. It returns a refusal or the admitted caller. See [`gate.py`](../../bajutsu/serve/gate.py), [`authz.py`](../../bajutsu/serve/authz.py). Each transport still reads the request and writes the reply itself. Both also call `gate.upload_refusal` to check a raw upload's length.
 
-1. **Transport hardening.** A `Host` allowlist (off on a wildcard bind). A CSRF check that `Origin` equals `Host`. Security headers, with a script policy that admits serve's own scripts alone. See [`gate.py`](../../bajutsu/serve/gate.py).
+Checks run in this order for each request. Steps 2 to 5 apply when the deployment has a token or GitHub OAuth. With neither, every endpoint is open.
+
+1. **Transport hardening.** A `Host` allowlist (off on a wildcard bind). A CSRF check that `Origin` equals `Host`. Security headers, with a script policy that admits serve's own scripts alone. See [`gate.py`](../../bajutsu/serve/gate.py). The FastAPI app checks `Origin` here. The standard library handler checks it after step 5 and the body-size check. An anonymous cross-origin write gets 401 there and 403 on FastAPI.
 2. **Open routes.** The index, `/api/login`, and frontend modules. Also OAuth login and callback. Also `/api/oidc/exchange` when OIDC settings exist ([`gate.py`](../../bajutsu/serve/gate.py)).
 3. **Bearer token.** `BAJUTSU_SERVE_TOKEN` reaches everything. With GitHub OAuth configured it reaches worker routes alone. Those routes then take nothing else. A signed-in user of any role gets 403 on `/api/worker/*` and `/api/runs/{id}/upload-urls`.
 4. **`_SESSION_COOKIE`.** The identity kind is `human`, `machine`, or `api-key` ([`principal.py`](../../bajutsu/serve/sessions/principal.py)). With GitHub OAuth configured, one that names no user gets 401.
-5. **Role check.** Roles are viewer, editor, and admin, taken from GitHub Team membership. `authz.required_role` maps each route to a role.
+5. **Role check.** Roles are viewer, editor, and admin, taken from GitHub Team membership. Each route declares its role ([`Route.role`](../../bajutsu/serve/routes/route.py)), and `authz.required_role` reads it from the matched route. A write that matches no route asks for admin.
 
 The gate decides the authentication method once per request ([`Caller`](../../bajutsu/serve/gate.py)). Handlers read that answer. The stored secrets and the live relays go to a shared-token caller alone. A server with neither a token nor OAuth gives them to any caller.
 

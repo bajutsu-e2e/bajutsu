@@ -360,7 +360,7 @@ shows at once, so the bottom rows start *off-screen*. Rows render lazily, so an 
 **not in the accessibility tree at all** until scrolled into view. The UIKit build uses a
 `UICollectionView` list for this: a `UITableView` lists every row, off-screen ones included.
 So `notice.row.50` is the canonical **scroll-to-element** target — a scenario
-must `scroll` the list until the row is on-screen (§6.2), then `tap` it.
+must `scroll` the list until the row is on-screen, then `tap` it.
 A plain list → detail flow distinct from the data-loading Stable catalog; a clean target for
 navigation, scroll, and crawl scenarios.
 

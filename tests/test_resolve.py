@@ -312,7 +312,7 @@ def test_id_candidates_normalizes_scalar_and_list() -> None:
     assert id_candidates(["x", "y"]) == ["x", "y"]
 
 
-# --- `other`-trait ties are dropped before judging ambiguity (§traits) ---
+# --- `other`-trait ties are dropped before judging ambiguity ---
 # A generic wrapper (e.g. iOS's catch-all XCUIElementTypeOther) commonly repeats a real element's
 # label; such a duplicate shouldn't force every scenario to add `within`/`index` just to route
 # around it.

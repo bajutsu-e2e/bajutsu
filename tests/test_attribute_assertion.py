@@ -27,7 +27,7 @@ from bajutsu.common.drivers.webview.web_context_driver import WebContextDriver
 from bajutsu.common.drivers.xcuitest.xcuitest_driver import XcuitestDriver
 from bajutsu.common.drivers.xcuitest_live.xcuitest_live_driver import XcuitestLiveDriver
 from bajutsu.common.scenario import Assertion, Scenario
-from bajutsu.record.loop import settle_step
+from bajutsu.common.scenario.authoring import settle_step
 
 
 def _one(driver: base.Driver, sel: base.Selector, name: str) -> str | None:

@@ -160,6 +160,7 @@ nav:
       - Tap resolution config: reference/config-step-execution.md
       - Scroll speed config: reference/config-scroll-velocity.md
       - Outputs: reference/outputs.md
+      - Manifest schema versions: reference/manifest-versions.md
       - Platform support: reference/platform-support.md
       - Generated:
           - Overview: reference/generated/README.md

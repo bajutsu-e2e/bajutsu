@@ -58,6 +58,7 @@ from bajutsu.common.orchestrator.types import (
     drain_banner_dismissals,
     drain_channel_notes,
     drain_interruptions,
+    drain_page_events,
     prompt_title_check,
     push_interruption_policy,
     step_dir_name,
@@ -100,6 +101,7 @@ from ._loop_config import _LoopConfig
 from ._screen_read import _ScreenRead
 from ._shared import _logger
 from .before_capture import BeforeCapture
+from .failure_evidence import keep_failure_evidence
 from .step_loop_state import StepLoopState
 from .target_roster import MemberStatus
 
@@ -304,6 +306,12 @@ class _StepRunner:
             # A member that cannot start fails its own `foreground` step, with the cause, rather
             # than aborting the run and every verdict already earned in it.
             raise _TargetUnavailable(f"target {target!r} could not start: {exc}") from exc
+        # A sink that starts mid-run missed the values derived before it: hand it those, and keep
+        # it told of later ones, as every sink present at the start is (BE-0472).
+        derived = self.state.derived
+        if derived.values:
+            runtime.sink.add_secret_values(derived.values)
+        derived.listeners.append(runtime.sink.add_secret_values)
         roster.runtimes[target] = runtime
         runner = _StepRunner(self.state, _config_for(self.cfg, runtime), target)
         runner.by_target = self.by_target
@@ -401,17 +409,22 @@ class _StepRunner:
             try:
                 runner, step_driver = self._route(step, active_driver)
             except _TargetUnavailable as exc:
-                reason = self._fail_unrouted(step, str(exc))
+                reason = self._fail_unrouted(step, str(exc), active_driver)
                 if declared:
                     self.state.outcomes[-1].declared_index = position
                 return reason
             # Another instance of this same class, not another type's internals — SLF001's own
             # rationale (reaching into a foreign object) does not apply to a sibling runner.
             pause = runner._pause_before(step, step_driver)  # noqa: SLF001
-            failure = runner._run_one(step, step_driver)  # noqa: SLF001
-            if declared:
-                # The last outcome is this step's own: a container records after its body.
-                self.state.outcomes[-1].declared_index = position
+            own_index = self.state.counter.peek()
+            try:
+                failure = runner._run_one(step, step_driver)  # noqa: SLF001
+            finally:
+                # This step's own outcome, not a body step's: a container records after its body,
+                # and a raise out of that body leaves the body's own outcome on top.
+                outcomes = self.state.outcomes
+                if declared and outcomes and outcomes[-1].index == own_index:
+                    outcomes[-1].declared_index = position
             if failure is not None:
                 runner._pause_after_failure(pause, failure)  # noqa: SLF001
                 return failure
@@ -456,19 +469,71 @@ class _StepRunner:
         self.state.failure_paused = True
         gate.after_failure(replace(pause, failure=failure))
 
-    def _fail_unrouted(self, step: Step, reason: str) -> str:
+    def _fail_unrouted(self, step: Step, reason: str, active_driver: base.Driver) -> str:
         """Record *step* as failed before it reached any driver, and return *reason* (BE-0447)."""
-        kind = _action_of(step)
-        self.state.outcomes.append(
-            StepOutcome(
-                index=self.state.counter.take(),
-                action=kind,
-                target=step.resolved_target or self.target,
-                ok=False,
-                reason=reason,
-            )
+        outcome = StepOutcome(
+            index=self.state.counter.take(),
+            action=_action_of(step),
+            target=step.resolved_target or self.target,
+            ok=False,
+            reason=reason,
         )
+        # The step's own target has no driver to ask, so the screen last acted on stands for it.
+        shown = self.by_target.get(self.state.last_target, self)
+        shown._keep_evidence(  # noqa: SLF001  # a sibling runner, as in `exec_steps`
+            step,
+            active_driver if shown is self else shown.cfg.driver,
+            outcome,
+            shown_target=shown.target,
+        )
+        self.state.outcomes.append(outcome)
         return reason
+
+    def _step_id(self, step: Step, idx: int, target: str) -> str:
+        """The run-relative directory of this step's evidence."""
+        prefix = f"{self.cfg.phase}-" if self.cfg.phase else ""
+        # Every declared target's own steps nest under its own name once the scenario declares a
+        # second one — otherwise two targets' steps would sit in the same flat `<sid>/<stepId>/`
+        # folders with nothing but `manifest.json`'s own `StepOutcome.target` to tell them apart.
+        # `self.by_target` is empty with no declared targets and holds exactly one entry with one,
+        # so the check is `>= 2` rather than plain truthiness. A roster tracking a later member
+        # counts too: that member is declared but has no runner until its `foreground` (BE-0447).
+        roster = self.state.roster
+        multi = len(self.by_target) >= 2 or (roster is not None and bool(roster.status))
+        target_dir = f"{target}/" if multi else ""
+        return f"{self.cfg.sid}/{target_dir}{prefix}{step_dir_name(step.name, idx)}"
+
+    def _keep_evidence(
+        self,
+        step: Step,
+        screen_driver: base.Driver,
+        outcome: StepOutcome,
+        *,
+        after_only: bool = False,
+        shown_target: str | None = None,
+    ) -> None:
+        """Give a failed outcome the screenshot and tree it does not have yet.
+
+        *shown_target* names whose screen it is, when that is not the step's own target.
+        """
+        reads = keep_failure_evidence(
+            self.cfg.sink,
+            self.cfg.driver,
+            screen_driver,
+            self._step_id(
+                step, outcome.index, outcome.target if shown_target is None else shown_target
+            ),
+            outcome.artifacts,
+            after_only=after_only,
+        )
+        if reads is None:
+            return
+        self.state.total_reads += reads
+        # What interrupted the read belongs to this step, not to whichever one drains next.
+        try:
+            self._drain_step_interruptions(screen_driver, outcome)
+        except Exception as exc:  # noqa: BLE001  # evidence never becomes a second failure
+            _logger.warning("draining after failure evidence failed (%s)", type(exc).__name__)
 
     def _run_one(self, step: Step, active_driver: base.Driver) -> str | None:
         """Prepare the step's outcome, then dispatch to the handler for its kind.
@@ -512,8 +577,18 @@ class _StepRunner:
                     self.cfg.on_device_timeout()
                 outcome.ok, outcome.reason = False, f"device fault: {exc}"
                 outcome.duration_s = self.cfg.clock.now() - start
+                self._keep_evidence(step, active_driver, outcome, after_only=True)
                 self.state.outcomes.append(outcome)
                 return f"step {idx} ({kind}): {outcome.reason}"
+            except (base.BackendCrashError, RunCancelled):
+                raise  # neither is this step's failure
+            except Exception as exc:
+                # Recorded so the failure keeps its screen; `run_scenario` still words the verdict.
+                outcome.ok, outcome.reason = False, f"did not complete: {type(exc).__name__}"
+                outcome.duration_s = self.cfg.clock.now() - start
+                self._keep_evidence(step, active_driver, outcome, after_only=True)
+                self.state.outcomes.append(outcome)
+                raise
 
     def _dispatch(
         self,
@@ -539,7 +614,7 @@ class _StepRunner:
             return self._handle_lifecycle(step, active_driver, idx, kind, outcome, start)
         return self._handle_action(step, active_driver, idx, kind, outcome, start)
 
-    def _finish_outcome(self, active_driver: base.Driver, outcome: StepOutcome) -> None:
+    def _finish_outcome(self, step: Step, active_driver: base.Driver, outcome: StepOutcome) -> None:
         """Settle one step's outcome: classify an app crash behind it, then record it.
 
         The place every handler appends through, so a step kind added later is covered with no
@@ -551,6 +626,10 @@ class _StepRunner:
         (BE-0447).
         """
         self._classify_app_crash(active_driver, outcome)
+        # Here, so every step kind carries the dialogs and page errors seen while it ran.
+        outcome.warnings = (*outcome.warnings, *drain_page_events(active_driver))
+        if not outcome.ok:
+            self._keep_evidence(step, active_driver, outcome)
         self.state.outcomes.append(outcome)
 
     def _classify_app_crash(self, active_driver: base.Driver, outcome: StepOutcome) -> None:
@@ -731,6 +810,13 @@ class _StepRunner:
                 shot.take(declined=before_capture.DECLINED_UNGUARDED_INTERRUPTS)
             else:
                 shot.take(reuse=True)
+        elif (
+            base.Capability.HANDLE_SYSTEM_ALERT not in self.cfg.driver.capabilities()
+            and not self._interrupts()
+        ):
+            # The configured guard answers no native alert on this backend, so nothing it does can
+            # change the screen between two steps: the unguarded case above (BE-0407).
+            shot.take(reuse=True)
         elif resolving is None:
             shot.take(declined=before_capture.DECLINED_NO_REPORT)
         elif shot.previous_tree is None:
@@ -873,7 +959,7 @@ class _StepRunner:
             problem = roster.move_primary(step.set_primary_target.target)
             outcome.ok, outcome.reason = problem is None, problem or ""
         outcome.duration_s = self.cfg.clock.now() - start
-        self._finish_outcome(active_driver, outcome)
+        self._finish_outcome(step, active_driver, outcome)
         return None if outcome.ok else f"step {idx} ({kind}): {outcome.reason}"
 
     def _handle_if(
@@ -896,7 +982,7 @@ class _StepRunner:
         )
         outcome.duration_s = self.cfg.clock.now() - start
         self._drain_step_interruptions(active_driver, outcome)
-        self._finish_outcome(active_driver, outcome)
+        self._finish_outcome(step, active_driver, outcome)
         return None if outcome.ok else f"step {idx} ({kind}): {outcome.reason}"
 
     def _handle_for_each(
@@ -914,7 +1000,7 @@ class _StepRunner:
         )
         outcome.duration_s = self.cfg.clock.now() - start
         self._drain_step_interruptions(active_driver, outcome)
-        self._finish_outcome(active_driver, outcome)
+        self._finish_outcome(step, active_driver, outcome)
         return None if outcome.ok else f"step {idx} ({kind}): {outcome.reason}"
 
     def _handle_while(
@@ -939,7 +1025,7 @@ class _StepRunner:
         )
         outcome.duration_s = self.cfg.clock.now() - start
         self._drain_step_interruptions(active_driver, outcome)
-        self._finish_outcome(active_driver, outcome)
+        self._finish_outcome(step, active_driver, outcome)
         return None if outcome.ok else f"step {idx} ({kind}): {outcome.reason}"
 
     def _handle_web(
@@ -998,7 +1084,7 @@ class _StepRunner:
         # resolution above, on the native driver, before the block ever switches context — the same
         # native-only surface `_handle_action`'s own drain covers (BE-0406 Unit 2b).
         self._drain_step_interruptions(active_driver, outcome)
-        self._finish_outcome(active_driver, outcome)
+        self._finish_outcome(step, active_driver, outcome)
         return None if outcome.ok else f"step {idx} ({kind}): {outcome.reason}"
 
     def _handle_app(
@@ -1049,7 +1135,7 @@ class _StepRunner:
         outcome.ok, outcome.reason = ok, reason
         outcome.duration_s = self.cfg.clock.now() - start
         self._drain_step_interruptions(active_driver, outcome)
-        self._finish_outcome(active_driver, outcome)
+        self._finish_outcome(step, active_driver, outcome)
         return None if outcome.ok else f"step {idx} ({kind}): {outcome.reason}"
 
     def _seed_prev_after(
@@ -1112,22 +1198,12 @@ class _StepRunner:
         outcome: StepOutcome,
         start: float,
     ) -> str | None:
-        prefix = f"{self.cfg.phase}-" if self.cfg.phase else ""
         # The handler signature carries neither, so the recorder learns which step its next
         # exchange belongs to before the `http` handler runs (BE-0524).
         exchanges = current_recorder() if step.http is not None else None
         if exchanges is not None:
             exchanges.at(self.cfg.phase, idx)
-        # Every declared target's own steps nest under its own name once the scenario declares a
-        # second one — otherwise two targets' steps would sit in the same flat `<sid>/<stepId>/`
-        # folders with nothing but `manifest.json`'s own `StepOutcome.target` to tell them apart.
-        # `self.by_target` is empty with no declared targets and holds exactly one entry with one,
-        # so the check is `>= 2` rather than plain truthiness. A roster tracking a later member counts
-        # too: that member is declared but has no runner until its `foreground` (BE-0447).
-        roster = self.state.roster
-        multi = len(self.by_target) >= 2 or (roster is not None and bool(roster.status))
-        target_dir = f"{self.target}/" if multi else ""
-        step_id = f"{self.cfg.sid}/{target_dir}{prefix}{step_dir_name(step.name, idx)}"
+        step_id = self._step_id(step, idx, self.target)
         # The report's baseline: the screen this step is about to act on, captured before it acts
         # (BE-0341). It requests only the screenshot, never a tree (BE-0407 Units 3-4): the
         # post-step call below always re-reads and rewrites `elements.json` unconditionally
@@ -1253,7 +1329,7 @@ class _StepRunner:
                         elements_source=active_driver.name,
                     )
                 )
-            self._finish_outcome(active_driver, outcome)
+            self._finish_outcome(step, active_driver, outcome)
             # The step keeps `before.png` (the pre-step baseline) and the tree just written above,
             # both describing the same pre-action screen. Nothing acted, so there is no post-action
             # state to record — adding an `after.png` later would pair pixels from then with a tree
@@ -1491,6 +1567,7 @@ class _StepRunner:
                     deferred_writes=deferred_writes,
                     websocket_log=websocket_log,
                     secret_bearing=secret_bearing,
+                    mask_text=self.cfg.mask_text,
                 )
 
             # Push the interruption monitor this step's own declared alert for the
@@ -1548,6 +1625,7 @@ class _StepRunner:
                     deferred_writes=deferred_writes,
                     websocket_log=websocket_log,
                     secret_bearing=secret_bearing,
+                    mask_text=self.cfg.mask_text,
                 )
                 # Ahead of any retry below, which may act again.
                 before_shot.ensure()
@@ -2005,5 +2083,5 @@ class _StepRunner:
         # read, the next `before` reads fresh (BE-0234 Unit 2).
         self.state.prev_after = screen.cached
 
-        self._finish_outcome(active_driver, outcome)
+        self._finish_outcome(step, active_driver, outcome)
         return None if outcome.ok else f"step {idx} ({kind}): {outcome.reason}"

@@ -348,6 +348,7 @@
             <fieldset class="fgroup" data-group="verdict"><legend>Verdict</legend>
               <label class="fopt"><input type="radio" name="ev-verdict" data-filter="verdict" data-value="fail" data-testid="evidence.filter-fail"><span>Failed</span></label>
               <label class="fopt"><input type="radio" name="ev-verdict" data-filter="verdict" data-value="pass" data-testid="evidence.filter-pass"><span>Passed</span></label>
+              <label class="fopt"><input type="radio" name="ev-verdict" data-filter="verdict" data-value="cancelled" data-testid="evidence.filter-cancelled"><span>Cancelled</span></label>
             </fieldset>
             <fieldset class="fgroup" data-group="evidence"><legend>Evidence</legend>
               <label class="fopt"><input type="checkbox" data-filter="evidence" data-value="video" data-testid="evidence.filter-video"><span>Video</span></label>
@@ -727,7 +728,7 @@
 <!-- Read-only scenario viewer (BE-0273): what the selected Replay scenario contains, before Run.
      Mirrors the config viewer (BE-0187) — a raw-YAML ↔ structured-steps toggle, never editable. -->
 <div class="modal" id="scnviewmodal" data-testid="replay.scenario-view-modal" hidden>
-  <div class="fsbox cfgviewbox">
+  <div class="fsbox cfgviewbox" role="dialog" aria-modal="true" aria-label="Scenario">
     <div class="fshead">
       <span class="ttl">Scenario</span>
       <!-- Structured (runner-parsed per-scenario steps) vs the raw YAML the file holds. -->
@@ -735,7 +736,7 @@
         <button class="cfgtogbtn active" id="scnview-structured" data-testid="replay.scenario-view-toggle-structured">Structured</button>
         <button class="cfgtogbtn" id="scnview-raw" data-testid="replay.scenario-view-toggle-raw">Raw</button>
       </div>
-      <button class="bj-iconbtn" id="scnviewclose" data-testid="replay.scenario-view-close">&#10005;</button>
+      <button class="bj-iconbtn" id="scnviewclose" data-testid="replay.scenario-view-close" data-escape-closes>&#10005;</button>
     </div>
     <div class="cfgpath" id="scnviewpath" data-testid="replay.scenario-view-path"></div>
     <div class="cfgtree scnview-steps" id="scnviewtree" data-testid="replay.scenario-view-structured"></div>
@@ -1093,7 +1094,7 @@
 
 <!-- ===== Screenshot lightbox: the enlarged screen + where it goes next (Crawl tab) ===== -->
 <div class="modal" id="shotmodal" hidden>
-  <div class="shotbox">
+  <div class="shotbox" role="dialog" aria-modal="true" aria-label="Screenshot">
     <button class="fsclose shotclose" id="shotclose">&#10005;</button>
     <button class="shotnav prev" id="shotprev" title="previous screen — a transition into this one (←)">&#8249;</button>
     <div class="shotmain"><div class="shotframe"><img id="shotimg" alt="screen screenshot"><div class="shothots" id="shothots"></div><div class="shothi" id="shothi" hidden></div></div></div>

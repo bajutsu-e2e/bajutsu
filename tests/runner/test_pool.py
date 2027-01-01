@@ -2529,7 +2529,7 @@ def test_device_pool_follows_a_lease_onto_a_replacement_device(
         # The result names the device that actually ran the scenario, not the one that vanished.
         assert lz.udid == "UDID-NEW"
         # The catalog re-key follows the replacement too, or the report would attribute the scenario
-        # to a device whose model/runtime row reads as blank rather than as a bug (BE-XXXX unit 5).
+        # to a device whose model/runtime row reads as blank rather than as a bug (BE-0344 unit 5).
         assert lz.device_name == "iPhone 17 Pro" and lz.device_runtime == "iOS 26.0"
         lz.release()
         # The replacement took the vanished device's place in the pool, so the next lease gets it and

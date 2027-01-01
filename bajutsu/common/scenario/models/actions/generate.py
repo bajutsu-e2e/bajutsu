@@ -33,5 +33,5 @@ class Generate(_Model):
 
     @model_validator(mode="after")
     def _one_kind(self) -> Self:
-        _exactly_one(self, ("random", "datetime"), "§6.2")
+        _exactly_one(self, ("random", "datetime"), "see docs/reference/scenario/steps-data.md")
         return self

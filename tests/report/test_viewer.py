@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from _report import _el, _passing
+from _report import _el, _passing, _trees
 
 from bajutsu.common.drivers.actuation import Actuation
 from bajutsu.common.evidence import Artifact
@@ -503,8 +503,8 @@ def test_html_shows_step_screenshot_and_tree(tmp_path: Path) -> None:
     # the element tree opens in-report (no new tab): a button + inline embedded data,
     # rendered into the #tv overlay rather than linking out to the json file.
     assert 'class="elnk treebtn"' in out
-    assert 'target="_blank"' not in out
-    assert "home.title" in out and "Welcome" in out
+    assert 'data-tree="0"' in out
+    assert _trees(out)["rows"][0][:2] == ["home.title", "Welcome"]
     assert 'id="tv"' in out and "tvFilter" in out
     # the screenshot and the tree button both open the element viewer (not the old "lb" preview); it
     # shows the step's own info above the table.
@@ -547,8 +547,9 @@ def test_html_tree_rows_carry_frame_for_screenshot_highlight(tmp_path: Path) -> 
     (step_dir / "after.png").write_bytes(b"PNG")
     out = html_report("run1", [r], tmp_path)
     # the row carries the frame; the table carries the screen extent (bbox: 112x76)
-    assert 'class="tvrow" data-x="12" data-y="40" data-w="100" data-h="36"' in out
-    assert 'data-sw="112" data-sh="76"' in out
+    trees = _trees(out)
+    assert trees["rows"][0][5:] == ["12", "40", "100", "36"]
+    assert trees["trees"] == [["112", "76", [0]]]
     # the highlight overlay + frame wrapper are wired in JS/CSS
     assert "tv-hl" in out and "tv-shotframe" in out
     # …and the shot those frames are drawn onto is really there. `tv-hl` / `tv-shotframe` are static
@@ -655,7 +656,7 @@ def test_step_draws_no_frames_when_its_screenshot_and_tree_describe_two_screens(
         ],
     )
     assert 'class="shot" loading="lazy" src="00-s1/step0/after.png"' in out
-    assert "data-sw=" not in out
+    assert _trees(out)["trees"][0][0] is None
     assert "describe different screens" in out  # the tree button says why the frames are absent
 
 
@@ -670,7 +671,7 @@ def test_step_keeps_its_frames_when_the_pair_describes_one_screen(tmp_path: Path
         ],
     )
     assert 'class="shot" loading="lazy" src="00-s1/step0/after.png"' in out
-    assert 'data-sw="112" data-sh="76"' in out
+    assert _trees(out)["trees"] == [["112", "76", [0]]]
     assert "describe different screens" not in out
 
 
@@ -704,8 +705,8 @@ def test_step_with_an_unreadable_tree_shows_the_screenshot_and_no_element_table(
     (step_dir / "after.png").write_bytes(b"PNG")
     out = html_report("run1", [r], tmp_path)
     assert 'src="00-s1/step0/after.png"' in out
-    assert "data-sw=" not in out
-    assert 'class="treedata"' not in out
+    assert 'data-tree="' not in out
+    assert not _trees(out)["trees"]
 
 
 def test_step_whose_elements_have_no_extent_draws_no_frames(tmp_path: Path) -> None:
@@ -736,8 +737,7 @@ def test_step_whose_elements_have_no_extent_draws_no_frames(tmp_path: Path) -> N
     (step_dir / "elements.json").write_text(json.dumps([el]), encoding="utf-8")
     (step_dir / "after.png").write_bytes(b"PNG")
     out = html_report("run1", [r], tmp_path)
-    assert 'class="treedata"' in out  # the element table is still there
-    assert "data-sw=" not in out
+    assert _trees(out)["trees"] == [[None, None, [0]]]  # the element table is still there
 
 
 def test_step_whose_screenshots_the_run_lost_says_nothing_about_two_screens(
@@ -757,7 +757,7 @@ def test_step_whose_screenshots_the_run_lost_says_nothing_about_two_screens(
         missing={"00-s1/step0/before.png", "00-s1/step0/after.png"},
     )
     assert 'class="shot"' not in out
-    assert 'class="treedata"' in out
+    assert 'data-tree="0"' in out
     assert "describe different screens" not in out
 
 

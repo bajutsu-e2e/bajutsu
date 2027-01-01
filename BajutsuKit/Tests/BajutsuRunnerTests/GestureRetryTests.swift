@@ -169,7 +169,7 @@ internal final class GestureRetryTests: XCTestCase {
     internal func testSettlesToTreatsARaisedReadAsUnobservable() {
         // Reading an XCUIElement property raises an NSException while the UI is in flux, and a wheel
         // mid-deceleration is exactly that. Caught here, the raise becomes the unreadable sample the
-        // function already models; uncaught it would unwind to Router's shield and the driver would
+        // function already models; uncaught it would unwind to the runner's shield and the driver would
         // report "element vanished" for a wheel that never moved. `reads` increments before the
         // raise, since a `defer` is not guaranteed to run through an Objective-C unwind.
         var reads: Int = 0

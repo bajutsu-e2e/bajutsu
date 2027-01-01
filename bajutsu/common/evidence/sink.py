@@ -195,7 +195,7 @@ class RunArtifactWriter:
         value and credential-shape passes, which can still rewrite text a rule missed.
         """
         body = json.dumps(data, ensure_ascii=False, indent=2)
-        return json.loads(self._scrub(name, self._redactor.redact_values(body)))
+        return json.loads(self._scrub(name, self._redactor.redact_json(body)))
 
     def chain_view(self, name: str, data: Any) -> Any:
         """*data* as `redact_document` and the write would leave it, without counting a match.
@@ -217,7 +217,7 @@ class RunArtifactWriter:
         caller adds to the redacted structure is not rewritten by any rule (BE-0539).
         """
         body = json.dumps(data, ensure_ascii=False, indent=2)
-        return self._write(name, self._scrub(name, self._redactor.redact_values(body)))
+        return self._write(name, self._scrub(name, self._redactor.redact_json(body)))
 
     def write_text(self, name: str, text: str, *, patterns: bool = True) -> Path:
         """Write free text (a log, a report, a rendered scenario), scrubbed as free text.
@@ -227,6 +227,14 @@ class RunArtifactWriter:
         """
         masked = self._scrub(name, self._redactor.redact_text(text))
         return self._write(name, self._redactor.mask_patterns(masked) if patterns else masked)
+
+    def mask_embedded(self, name: str, text: str) -> str:
+        """*text* as `write_text(patterns=False)` would mask it, for content *name* embeds encoded.
+
+        A compressed or base64 block is opaque to the passes over the written file, so its
+        content crosses them here first.
+        """
+        return self._scrub(name, self._redactor.redact_text(text))
 
     def write_bytes(self, name: str, data: bytes) -> Path:
         """Write content the sink cannot inspect — an image, a video, an archive.
@@ -318,11 +326,11 @@ class RunArtifactWriter:
     def scrub_reserved_json(self, name: str) -> bool:
         """`scrub_reserved` for a JSON document a recorder wrote, through the structured path.
 
-        The rules run over its string leaves, so no match can break the document (BE-0539). A file
+        The masking runs over the parsed tree, so no match can break the document (BE-0539). A file
         that does not parse takes the free-text path rather than shipping unmasked; a file that
         cannot be read is reported unsafe, as `scrub_reserved` does.
         """
-        if not self._redactor.has_patterns:
+        if not self._redactor.active:
             return self.scrub_reserved(name)
         path = self._resolve(name)
         if not path.exists():
@@ -333,7 +341,7 @@ class RunArtifactWriter:
             return False
         except (ValueError, RecursionError):
             return self.scrub_reserved(name)
-        self._write_json(name, data, scrub_text=True, scope=APP_TRACE)
+        self._write_json(name, data, scrub_text=True, scope=APP_TRACE, derived_tree=True)
         return True
 
     def _write_json(
@@ -344,6 +352,7 @@ class RunArtifactWriter:
         scrub_text: bool = False,
         scrub_keys: bool = True,
         scope: Scope | None = None,
+        derived_tree: bool = False,
     ) -> Path:
         # A shape-specific rule already ran over the structure; `scrub_text` additionally runs the
         # key/known-value pass for content that had no such rule. It runs in two halves, on either
@@ -356,11 +365,14 @@ class RunArtifactWriter:
         # Last on the structure, so the rules see what the passes above already masked (BE-0539).
         if scope is not None:
             data = self._redactor.mask_tree(data, scope)
+        # After the key and rule matching: a short derived value can rewrite the names they match on.
+        if derived_tree:
+            data = self._redactor.redact_derived_tree(data)
         # `ensure_ascii=False`: a run's evidence is read by people, and an app under test in
         # Japanese would otherwise land as a wall of \uXXXX escapes.
         body = json.dumps(data, ensure_ascii=False, indent=2)
         if scrub_text:
-            body = self._redactor.redact_values(body)
+            body = self._redactor.redact_json(body)
         return self._write(name, self._scrub(name, body))
 
     def _scrub(self, name: str, text: str) -> str:

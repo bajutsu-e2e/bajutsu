@@ -5,7 +5,7 @@ import XCTest
 
 /// The transport is what Unit 4 inserts between the runner's socket and the generated handlers (BE-0381).
 ///
-/// `TransportParityTests` checks that each endpoint still answers what it always did; this suite
+/// `APIHandlerReplyTests` pins what each endpoint answers; this suite
 /// checks the properties of the transport itself, which no per-endpoint comparison would notice:
 /// that every operation the contract declares actually registered, and that BE-0287's guarantee —
 /// `/health` stays answerable — survives the hop through `async` handlers.
@@ -24,8 +24,7 @@ internal final class LegacyBackedTransportTests: XCTestCase {
     /// Pinning the table against the contract's own paths catches it here. `/app/enter`,
     /// `/app/leave`, `/app/openUrl` (BE-0487), `/location` (BE-0475), `/orientation` (BE-0585),
     /// `/posture` and `/posture/hid` (BE-0582), `/systemAlert/resolve` (BE-0461), and `/scenario`
-    /// (BE-0409) are new to the generated path, with no legacy `Router` twin — see
-    /// `AppActivationTests`'s own doc comment for why.
+    /// (BE-0409) have no fixture in `APIHandlerReplyTests`.
     internal func testEveryContractOperationRegisters() throws {
         let transport = LegacyBackedTransport()
         try APIHandler(provider: FakeElementProvider()).registerHandlers(on: transport)

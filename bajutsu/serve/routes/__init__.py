@@ -30,7 +30,7 @@ from ._functions import json_body_cap, match_route
 from ._shared import _HTML as _HTML
 from ._shared import ROUTES
 from .request_ctx import RequestCtx
-from .route import MAX_JSON_BODY_BYTES, Handle, Route
+from .route import MAX_JSON_BODY_BYTES, Handle, Route, RouteRole
 
 __all__ = [
     "MAX_JSON_BODY_BYTES",
@@ -38,6 +38,7 @@ __all__ = [
     "Handle",
     "RequestCtx",
     "Route",
+    "RouteRole",
     "json_body_cap",
     "match_route",
 ]

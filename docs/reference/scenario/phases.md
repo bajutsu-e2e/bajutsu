@@ -43,6 +43,8 @@ The phase code is in [`run_scenario`](../../../bajutsu/common/orchestrator/loop/
 | Phase with an error | Verdict | Later phases |
 |---|---|---|
 | `beforeScenario` command | `failure` with the command's reason. | No launch, no steps. `afterScenario` still runs. |
+| A `subject.context.cookies` entry that the browser refuses | `failure` names the entry. It quotes no value. | No steps. Other scenarios still run. |
+| A `subject.context.cookies` entry with an unresolved `${...}` token | `failure` names the entry. It quotes no value. | No steps. Other scenarios still run. |
 | Unsupported construct or setting | `failure`: `unsupported on backend ...`. | Nothing runs on the device. |
 | `setup` step | `failure: setup: <reason>`. | `steps` and `expect` are skipped. `cleanup` runs. |
 | `steps` step | `failure` with the step's reason. | `expect` is skipped. `cleanup` runs. |
@@ -52,6 +54,11 @@ The phase code is in [`run_scenario`](../../../bajutsu/common/orchestrator/loop/
 
 - An error from a later phase joins an earlier one with `; `. The reason a reader sees first stays
   the original cause.
+- `afterScenario` still runs after a fault that stops the scenario before a verdict. The
+  scenario's `result.json` keeps the masked fault, then whatever `afterScenario` reported, and the
+  [aborted run](../outputs.md#aborted-runs)'s report reads it from there.
+- An `afterScenario` that raises after a verdict keeps that verdict's reason and adds its own. The
+  scenario does not pass, and the run goes on to the next one.
 - A system prompt can interrupt `expect`. If no `interrupts` entry answers it, the scenario does not
   pass, even when every assertion held.
 - A cancelled run lands as a scenario that did not pass. `cleanup` then gets a bounded time to run ([`cancellation.py`](../../../bajutsu/common/cancellation.py)).

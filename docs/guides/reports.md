@@ -8,7 +8,7 @@ The tabs come from [`panels.py`](../../bajutsu/common/report/panels.py).
 
 1. Find the run directory. The run prints `PASS <runs>/<runId>/manifest.json`, or `FAIL` with the same path.
 2. Open `report.html` from that directory in a browser. Keep it beside the evidence files, because the video and screenshots load from there.
-3. Open a scenario ([`html.py`](../../bajutsu/common/report/html.py)). Its row shows `PASS` or `FAIL`, the backend, the device, and the duration. The video player sits above the tabs.
+3. Open a scenario ([`html.py`](../../bajutsu/common/report/html.py)). Its row shows the verdict, the backend, the device, and the duration. A scenario that did not pass also shows its `failure` text there. The video player sits above the tabs.
 
 | Tab | Shows | Appears |
 |---|---|---|
@@ -19,6 +19,20 @@ The tabs come from [`panels.py`](../../bajutsu/common/report/panels.py).
 | App Trace | The app's timed spans | The scenario captured `appTrace` |
 
 A multi-target scenario splits the Network, Device Log, and App Trace tabs by target. Each tab carries its target's name. The Result tab places every target's exchanges among the steps in the order they happened. Every row's time counts from its own target's recording, so two targets' times do not compare. A device group shares one Network tab. It carries no name and counts from the primary's recording ([`panels.py`](../../bajutsu/common/report/panels.py)).
+
+## Cancelled runs
+
+A scenario whose `failure` starts with `cancelled` shows `CANCELLED` instead of `FAIL`. The run shows `CANCELLED` when no scenario stopped for another reason ([`manifest.py`](../../bajutsu/common/report/manifest.py)). The report's `only failures` toggle hides a cancelled scenario. The web UI run list marks a cancelled run and offers a **Cancelled** filter. A collection cell reads `cancelled` by the scenario rule, and the live job status by the run rule. In GitHub Actions the cancelled scenario is a `::warning` annotation, not an `::error`. The manifest's `ok`, the exit code, `junit.xml`, and `ctrf.json` still count it as not passed.
+
+History views treat a cancel as no result:
+
+- [`stats`](#analyse-many-runs), [`flakiness`](#analyse-many-runs), and `audit --history` skip a cancelled scenario.
+- `stats` keeps a cancelled run out of its run totals and reports that count apart.
+- The `bajutsu serve` database marks a cancel when it records the run. A row without the mark counts as not passed.
+
+## Aborted runs
+
+An aborted run still counts against the pass rate. A scenario it never finished carries `did not finish: the run aborted`. `stats`, `flakiness`, and `audit --history` skip that scenario.
 
 ## Regenerate a report
 

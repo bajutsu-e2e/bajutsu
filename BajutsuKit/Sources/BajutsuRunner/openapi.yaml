@@ -4,11 +4,10 @@ info:
   version: 1.0.0
   description: >-
     The loopback HTTP contract between the Python `xcuitest` driver
-    (`bajutsu/common/drivers/xcuitest.py`) and the resident XCUITest runner. The runner binds
+    (`bajutsu/common/drivers/xcuitest/_functions.py`) and the resident XCUITest runner. The runner binds
     `127.0.0.1` only and serves exactly one same-host client, so this document describes a
-    private channel rather than a published API. It is transcribed from the behaviour
-    `Router.swift` already has, so the generated types stay wire-compatible with the driver
-    that ships today. Loopback is shared with every co-resident process, so each operation but
+    private channel rather than a published API. The generated types stay wire-compatible with
+    the driver that ships today. Loopback is shared with every co-resident process, so each operation but
     `health` requires the per-spawn secret the host passed as `BAJUTSU_RUNNER_TOKEN`. The runner
     answers a request without it `401` with an `ErrorReply`, before any operation runs.
 servers:

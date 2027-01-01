@@ -12,7 +12,6 @@ import re
 import threading
 import time
 import urllib.error
-import urllib.request
 import urllib.response
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -27,6 +26,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import NetworkExchange, RequestFile
 from bajutsu.common.evidence.stream_events import DuplicateStreamName, SavedStream, StreamStore
 from bajutsu.common.orchestrator.actions._registry import _handler
+from bajutsu.common.orchestrator.actions.handlers import http_open
 from bajutsu.common.orchestrator.actions.handlers.http_sse import (
     StreamFailed,
     StreamOutcome,
@@ -55,6 +55,9 @@ _HTTP_POLL = 1.0
 _SLICE = 0.1
 _PAUSE_SLICE = 0.25
 _READ_CHUNK = 65536
+# How much of a response body the step keeps; the rest is read and counted, then dropped. It is the
+# cap a body condition reads to, so a condition never judges a cut body.
+_MAX_BODY_BYTES = MAX_CHARS
 # What `_judge` returns when only the status missed, so the deadline report names no `until` miss.
 _STATUS_DIFFERS = "the status differs"
 # The shortest response body a secret-bearing request registers for literal masking (BE-0524). A
@@ -65,6 +68,7 @@ _MIN_DERIVED_BODY = 8
 # well inside the format's 70-character limit (RFC 2046).
 _BOUNDARY_PREFIX = "bajutsu-"
 _OCTET_STREAM = "application/octet-stream"
+_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*")  # RFC 3986
 # Stands for a file part's bytes in the recorded `multipart` body; the number is the part's
 # `requestFiles` index, so a reader (and the redactor) can pair the two records.
 _FILE_PLACEHOLDER = "[file:{index}]"
@@ -72,11 +76,19 @@ _FILE_PLACEHOLDER = "[file:{index}]"
 
 class _HttpError(base.SelectorError):
     """A request that got no response. `kind` names why without quoting the URL or the error,
-    which a `parallel` step's reason must not do (BE-0522)."""
+    which a `parallel` step's reason must not do (BE-0522).
 
-    def __init__(self, message: str, kind: str) -> None:
+    `cause_name` keeps the class of an error that is dropped from the chain because it quotes a value.
+    """
+
+    def __init__(self, message: str, kind: str, cause_name: str = "") -> None:
         super().__init__(message)
         self.kind = kind
+        self.cause_name = cause_name
+
+
+def _invalid_request(error: Exception) -> _HttpError:
+    return _HttpError(http_open.invalid_request(error), "request error", type(error).__name__)
 
 
 @dataclass(frozen=True)
@@ -86,6 +98,8 @@ class _Response:
     status: int
     headers: dict[str, str]
     raw: bytes
+    # The whole body's length when `raw` holds only its first `_MAX_BODY_BYTES`, else None.
+    cut_from: int | None = None
 
     @property
     def text(self) -> str:
@@ -276,19 +290,32 @@ def _body(request: HttpRequest) -> tuple[bytes | None, dict[str, str], _Sent | N
 def _prepare(request: HttpRequest) -> Request:
     """Build the request, refusing any protocol but http/https."""
     if not request.url.startswith(("http://", "https://")):
-        raise _HttpError(
-            f"http: only http/https URLs are allowed, got {request.url!r}", "disallowed protocol"
+        # The scheme alone: the rest of a URL can carry values that do not belong in a report.
+        # `://` is required, so the user name in `user:password@host` is not taken for one.
+        scheme, sep, _ = request.url.partition("://")
+        got = (
+            f"scheme {scheme!r}"
+            if sep and _SCHEME.fullmatch(scheme)
+            else "a URL with no `scheme://`"
         )
-    data, headers, sent = _body(request)
-    box = getattr(_BOX, "box", None)
-    if box is not None:
-        box.sent = sent
-    return Request(  # noqa: S310 (scheme restricted to http/https above)
-        request.url,
-        data=data,
-        headers=headers,
-        method=request.method,
-    )
+        raise _HttpError(
+            f"http: only http/https URLs are allowed, got {got}", "disallowed protocol"
+        )
+    try:
+        data, headers, sent = _body(request)
+        # Stored before the URL is built, so a URL that cannot be sent still records the parts.
+        box = getattr(_BOX, "box", None)
+        if box is not None:
+            box.sent = sent
+        req = Request(  # noqa: S310 (scheme restricted to http/https above)
+            http_open.to_uri(request.url),
+            data=data,
+            headers=headers,
+            method=request.method,
+        )
+    except http_open.INVALID_REQUEST as e:
+        raise _invalid_request(e) from None
+    return req
 
 
 def _error_kind(cause: object) -> str:
@@ -297,14 +324,19 @@ def _error_kind(cause: object) -> str:
 
 def _read_within(
     resp: urllib.response.addinfourl | urllib.error.HTTPError, deadline: float
-) -> bytes:
-    """Read a body in pieces, so a server that trickles it cannot outlast the request's time share."""
-    chunks: list[bytes] = []
+) -> tuple[bytes, int | None]:
+    """Read a body in pieces, so a server that trickles it cannot outlast the request's time share.
+
+    Returns the first `_MAX_BODY_BYTES`, and the whole length when that left some out.
+    """
+    kept = bytearray()
+    total = 0
     while chunk := resp.read(_READ_CHUNK):
-        chunks.append(chunk)
+        total += len(chunk)
+        kept += chunk[: _MAX_BODY_BYTES - len(kept)]
         if time.monotonic() > deadline:
             raise TimeoutError
-    return b"".join(chunks)
+    return bytes(kept), total if total > len(kept) else None
 
 
 def _fetch_response(req: Request, timeout: float) -> _Response:
@@ -318,14 +350,18 @@ def _fetch_response(req: Request, timeout: float) -> _Response:
     # read timeout or a dropped connection would otherwise escape the step's own failure handling.
     try:
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (http/https only)
+            with http_open.open_url(req, timeout) as resp:
                 return _Response(
-                    resp.status, dict(resp.headers.items()), _read_within(resp, deadline)
+                    resp.status, dict(resp.headers.items()), *_read_within(resp, deadline)
                 )
         except urllib.error.HTTPError as e:
-            return _Response(e.code, dict(e.headers.items()), _read_within(e, deadline))
+            return _Response(e.code, dict(e.headers.items()), *_read_within(e, deadline))
     except urllib.error.URLError as e:
         raise _HttpError(f"http: request failed: {e.reason}", _error_kind(e.reason)) from e
+    except http_open.RefusedRedirect:
+        raise _HttpError(http_open.REFUSED_REDIRECT, "request error") from None
+    except http_open.INVALID_REQUEST as e:
+        raise _invalid_request(e) from None
     except (OSError, HTTPException) as e:
         raise _HttpError(f"http: request failed: {e!r}", _error_kind(e)) from e
 
@@ -492,13 +528,14 @@ class _Condition:
 class _Body:
     """A response body read by conditions: the cap and the JSON parse are each paid once."""
 
-    def __init__(self, raw: str) -> None:
+    def __init__(self, raw: str, *, cut: bool = False) -> None:
         self._raw = raw
+        self._cut = cut
         self._parsed: object | _Miss | None = None
 
     def text(self) -> str:
-        if len(self._raw) > MAX_CHARS:
-            raise _Miss(f"the body exceeded the {MAX_CHARS}-character cap")
+        if self._cut:
+            raise _Miss(f"the body exceeded the {_MAX_BODY_BYTES}-byte cap")
         return self._raw
 
     def data(self) -> object:
@@ -586,7 +623,7 @@ def _judge(
     Raises:
         base.SelectorError: `failOn` holds, whatever the status is.
     """
-    body = _Body(response.text)
+    body = _Body(response.text, cut=response.cut_from is not None)
     if fail_on is not None:
         try:
             fail_on.check(body)
@@ -683,25 +720,37 @@ def _url_path(url: str) -> str:
         return ""
 
 
+def _recorded_url(url: str) -> str:
+    """A refused URL is recorded by its scheme alone: nothing was sent, and the rest can be secret."""
+    if url.startswith(("http://", "https://")):
+        return url
+    scheme, sep, _ = url.partition("://")
+    return f"{scheme}://" if sep and _SCHEME.fullmatch(scheme) else ""
+
+
 def _exchange(http: HttpRequest, log: _Attempts) -> NetworkExchange:
     """The step's record: the request as sent, and the last response or why there was none.
 
     The strict decode is the record's alone (`saveBody` keeps the lenient one): a body that is not
-    UTF-8 cannot be masked, so only its length is kept.
+    UTF-8 cannot be masked, so only its length is kept. The same holds for a body cut at
+    `_MAX_BODY_BYTES`, where the cut can leave part of a secret that no rule would match.
     """
     response = log.response
     sent = log.sent
     text: str | None = None
     binary_bytes: int | None = None
-    if response is not None:
+    if response is not None and response.cut_from is not None:
+        binary_bytes = response.cut_from
+    elif response is not None:
         try:
             text = response.raw.decode("utf-8")
         except UnicodeDecodeError:
             binary_bytes = len(response.raw)
+    url = _recorded_url(http.url)
     return NetworkExchange(
         method=http.method,
-        url=http.url,
-        path=_url_path(http.url),
+        url=url,
+        path=_url_path(url),
         status=response.status if response is not None else None,
         requestHeaders=dict(sent.headers if sent else http.headers or {}),
         requestBody=sent.body if sent else http.body,
@@ -709,6 +758,7 @@ def _exchange(http: HttpRequest, log: _Attempts) -> NetworkExchange:
         responseHeaders=response.headers if response is not None else {},
         responseBody=text,
         responseBodyBytes=binary_bytes,
+        bodyTruncated=True if response is not None and response.cut_from is not None else None,
         durationMs=round(log.duration_ms, 1),
         attempts=log.count if log.count > 1 else None,
         error=log.error if response is None else None,
@@ -756,10 +806,11 @@ def _stream_exchange(
     http: HttpRequest, outcome: StreamOutcome, error: str | None, sent: _Sent | None = None
 ) -> NetworkExchange:
     """A stream step's record: the request and the response head; the events go to `events.json`."""
+    url = _recorded_url(http.url)
     return NetworkExchange(
         method=http.method,
-        url=http.url,
-        path=_url_path(http.url),
+        url=url,
+        path=_url_path(url),
         status=outcome.status,
         requestHeaders=dict(sent.headers if sent else http.headers or {}),
         requestBody=sent.body if sent else http.body,

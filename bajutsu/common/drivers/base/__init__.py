@@ -91,6 +91,7 @@ from .interruption_policy_target import InterruptionPolicyTarget
 from .manual_step_required import ManualStepRequired
 from .notification_banner_blocking import NotificationBannerBlocking
 from .orientation import OrientationReading
+from .page_event_reporter import PageEventReporter
 from .queryable import Queryable
 from .raw_source import RawSource
 from .raw_source_provider import RawSourceProvider
@@ -166,6 +167,7 @@ __all__ = [
     "ManualStepRequired",
     "NotificationBannerBlocking",
     "OrientationReading",
+    "PageEventReporter",
     "Point",
     "PressKeyName",
     "Queryable",

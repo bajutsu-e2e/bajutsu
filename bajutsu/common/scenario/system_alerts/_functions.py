@@ -234,7 +234,7 @@ def _shapes(prompt: SystemAlertPrompt, locale: str) -> list[_Shape]:
         raise UncoveredSystemAlertLocale(
             f"handleSystemAlert prompt: {prompt} has no known button labels for language "
             f"{language!r} (locale {locale!r}); covered: {covered}. Name the button directly with "
-            "sel.label instead, or add the language to bajutsu/common/scenario/system_alerts.py"
+            "sel.label instead, or add the language to bajutsu/common/scenario/system_alerts/_functions.py"
         )
     return shapes
 

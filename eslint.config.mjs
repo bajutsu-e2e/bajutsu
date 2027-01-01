@@ -9,19 +9,19 @@
 // `tests/serve/test_catalog_runtime.py` (BE-0560 unit 7), so no test-framework deferral
 // remains here either.
 //
-// Deliberately narrow:
-//   - `no-unused-vars` is off — the UI exposes many top-level functions reached only from inline
-//     HTML handlers, which would read as false positives.
-//   - `no-undef` is on (BE-0560 unit 7). BE-0247 made each file's cross-module inputs explicit
-//     `import`s, so the only undeclared names left are the browser globals the modules use.
-//     Those are hand-declared in BROWSER_GLOBALS below — the list is what the covered code
-//     actually references — instead of pulling the `globals` npm package, and with it a node
-//     toolchain dependency, into this Python repo.
+// `no-undef` is on (BE-0560 unit 7). BE-0247 made each module's cross-module inputs explicit
+// `import`s, so the only undeclared names left are the browser globals the files use. Those are
+// hand-declared in BROWSER_GLOBALS below — the list is what the covered code actually references —
+// instead of pulling the `globals` npm package, and with it a node toolchain dependency, into this
+// Python repo.
+//
+// `bajutsu/templates/report.js` is covered too, as a classic script: the report page and the serve
+// Web UI both inline its text.
 
 // The browser + ES globals the covered files reference as bare names, each read-only: the
 // modules may read them but never assign to them. Hand-maintained alongside the code.
 // `make lint-js` runs this config in the gate and in CI, with the eslint pinned in tools/eslint/,
-// so a new bare global a module starts using fails until it is declared here.
+// so a new bare global a file starts using fails until it is declared here.
 const BROWSER_GLOBALS = {
   AbortController: "readonly",
   Blob: "readonly",
@@ -29,13 +29,18 @@ const BROWSER_GLOBALS = {
   CSSMediaRule: "readonly",
   CustomEvent: "readonly",
   DOMParser: "readonly",
+  DecompressionStream: "readonly",
   Event: "readonly",
   EventSource: "readonly",
   MutationObserver: "readonly",
+  Response: "readonly",
+  structuredClone: "readonly",
   TextDecoder: "readonly",
   URL: "readonly",
   URLSearchParams: "readonly",
   alert: "readonly",
+  atob: "readonly",
+  cancelAnimationFrame: "readonly",
   confirm: "readonly",
   crypto: "readonly",
   document: "readonly",
@@ -47,6 +52,7 @@ const BROWSER_GLOBALS = {
   matchMedia: "readonly",
   navigator: "readonly",
   prompt: "readonly",
+  requestAnimationFrame: "readonly",
   sessionStorage: "readonly",
   clearTimeout: "readonly",
   setInterval: "readonly",
@@ -64,9 +70,22 @@ const STRUCTURAL_RULES = {
   "use-isnan": "error",
   "valid-typeof": "error",
   "no-undef": "error",
+  // A binding a `catch` never reads is harmless; an unused name anywhere else is dead code.
+  "no-unused-vars": ["error", { caughtErrors: "none" }],
+  // Also covers `catch`: swallowing an error needs a comment in the block that says why.
+  "no-empty": "error",
 };
 
 export default [
+  {
+    files: ["bajutsu/templates/report.js"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "script",
+      globals: BROWSER_GLOBALS,
+    },
+    rules: STRUCTURAL_RULES,
+  },
   {
     files: ["bajutsu/templates/serve.*.mjs"],
     languageOptions: {

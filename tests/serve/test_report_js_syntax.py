@@ -36,3 +36,12 @@ def test_report_js_stays_a_self_contained_classic_script() -> None:
     assert "CLASSIC <script>" in src
     assert not re.search(r"^\s*(?:import|export)\b", src, flags=re.MULTILINE)
     assert not re.search(r"\bvar\s", src)
+
+
+def test_every_global_listener_in_report_js_is_abortable() -> None:
+    # The serve embed redraws a report many times in one document, so a listener on `document` or
+    # `window` without the signal outlives its report.
+    src = _REPORT_JS.read_text(encoding="utf-8")
+    calls = re.findall(r"\b(?:document|window)\.addEventListener\(", src)
+    assert calls
+    assert src.count("{signal: SIGNAL}") == len(calls)

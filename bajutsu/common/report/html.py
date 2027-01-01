@@ -7,7 +7,7 @@ live in bajutsu/templates/).
 from __future__ import annotations
 
 import functools
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 from jinja2 import Environment, FileSystemLoader
 
+from bajutsu.common.cancellation import is_cancelled_failure
 from bajutsu.common.capability.route_tokens import (
     HOOKS_KEY,
     report_annotations,
@@ -38,10 +39,12 @@ from bajutsu.common.report.manifest import (
     manifest_dict,
     not_applicable_name,
     not_found_name,
+    run_cancelled,
     run_matrix,
     run_ok,
 )
 from bajutsu.common.report.panels import _scenario_data
+from bajutsu.common.report.tree_store import TreeStore
 from bajutsu.common.run_identity.step_chain import CHAIN_KEY, compute_chain
 from bajutsu.common.scenario import Scenario, declared_name, dump_scenarios, scenario_dict
 
@@ -110,6 +113,13 @@ def scenario_source_meta(
 _TEMPLATE_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
 
 
+def _marked_cell(cell: Mapping[str, object] | None) -> dict[str, object] | None:
+    """A matrix cell with its cancel mark, kept out of the manifest's own cell shape."""
+    if cell is None:
+        return None
+    return {**cell, "cancelled": is_cancelled_failure(cell.get("failure"))}
+
+
 def _matrix_view(results: list[RunResult]) -> dict[str, Any] | None:
     """The engine x scenario grid for the report, or None for a single-engine run (BE-0076).
 
@@ -122,7 +132,10 @@ def _matrix_view(results: list[RunResult]) -> dict[str, Any] | None:
     engines = matrix["engines"]
     scenarios = matrix["scenarios"]
     cells = matrix["cells"]
-    rows = [{"scenario": s, "cells": [cells[s].get(e) for e in engines]} for s in scenarios]
+    rows = [
+        {"scenario": s, "cells": [_marked_cell(cells[s].get(e)) for e in engines]}
+        for s in scenarios
+    ]
     return {"engines": engines, "rows": rows}
 
 
@@ -140,7 +153,10 @@ def _run_matrix_view(
     columns = grid["columns"]
     scenarios = grid["scenarios"]
     cells = grid["cells"]
-    rows = [{"scenario": s, "cells": [cells[s].get(c) for c in columns]} for s in scenarios]
+    rows = [
+        {"scenario": s, "cells": [_marked_cell(cells[s].get(c)) for c in columns]}
+        for s in scenarios
+    ]
     return {"columns": columns, "rows": rows}
 
 
@@ -180,6 +196,8 @@ def html_report(
     identity: Sequence[Mapping[str, object]] = (),
     annotations: Sequence[Mapping[str, Any]] = (),
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
+    mask: Callable[[str], str] | None = None,
 ) -> str:
     """A self-contained interactive HTML report (inline CSS + JS, no external assets).
 
@@ -202,8 +220,13 @@ def html_report(
     at run level, in a panel that stays outside every pass and fail count. `rerun` is set for a
     `run --rerun-failed` run (BE-0531): the report names the run it reran, lists each cell it could
     not find, and counts those and any not-applicable run as failures, as the manifest's `ok` does.
+    `aborted` is the reason the run stopped before its own report: the header reads FAIL and the
+    reason leads the notices.
+    `mask` scrubs the element trees, which travel compressed and so out of reach of any pass over
+    the returned page.
     """
     passed = sum(1 for r in results if r.ok)
+    cancelled = sum(1 for r in results if not r.ok and is_cancelled_failure(r.failure))
     # A rerun was asked to confirm every cell it collected, so a cell it did not run fails it.
     unconfirmed = (len(rerun.not_found) + len(not_applicable)) if rerun is not None else 0
 
@@ -214,12 +237,14 @@ def html_report(
     def _plan(seq: list[Any] | None, i: int) -> Any | None:
         return seq[i % len(seq)] if seq else None
 
+    trees = TreeStore(mask)
     scenarios = [
         _scenario_data(
             r,
             run_dir,
             _plan(definitions, i),
             _plan(sources, i),
+            trees,
             _plan(source_files, i),
             _plan(step_lines, i),
         )
@@ -256,8 +281,10 @@ def html_report(
         .render(
             run_id=run_id,
             passed=passed,
-            failed=len(results) - passed + unconfirmed,
-            overall=run_ok(results, not_applicable, rerun),
+            failed=len(results) - passed - cancelled + unconfirmed,
+            cancelled=cancelled,
+            run_cancelled=run_cancelled(results, not_applicable, rerun, aborted),
+            overall=run_ok(results, not_applicable, rerun, aborted),
             rerun_of=rerun.of if rerun is not None else "",
             not_found=[
                 {"name": not_found_name(record), "reason": NOT_FOUND_MESSAGE}
@@ -269,6 +296,7 @@ def html_report(
             css=_asset("report.css"),
             js=_asset("report.js"),
             scenarios=scenarios,
+            tree_blob=trees.blob(),
             matrix=_matrix_view(results),
             run_matrix=_run_matrix_view(results, not_applicable),
             not_applicable=[
@@ -281,7 +309,7 @@ def html_report(
             ],
             source_name=source_name,
             description=description,
-            notices=list(notices),
+            notices=[*([f"run aborted: {aborted}"] if aborted else []), *notices],
             hook_phases=list(hook_phases),
             identity=list(identity),
             annotations=run_annotations,
@@ -316,6 +344,7 @@ def write_html_and_junit(
     step_lines: list[list[int] | None] | None = None,
     not_applicable: Sequence[Mapping[str, str]] = (),
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> None:
     """Write (or rewrite) report.html + junit.xml + ctrf.json under run_dir, leaving manifest.json untouched.
 
@@ -332,7 +361,12 @@ def write_html_and_junit(
     sink.write_json(
         "ctrf.json",
         ctrf_json(
-            run_id, results, provenance=provenance, not_applicable=not_applicable, rerun=rerun
+            run_id,
+            results,
+            provenance=provenance,
+            not_applicable=not_applicable,
+            rerun=rerun,
+            aborted=aborted,
         ),
     )
     # The two rendered files take the `redact.patterns` rules on every input instead (BE-0539): a
@@ -345,7 +379,10 @@ def write_html_and_junit(
         if rerun is not None
         else None
     )
-    sink.write_text("junit.xml", junit_xml(shown, skipped, shown_rerun), patterns=False)
+    shown_aborted = red.mask_tree(aborted, Scope())
+    sink.write_text(
+        "junit.xml", junit_xml(shown, skipped, shown_rerun, shown_aborted), patterns=False
+    )
     sink.write_text(
         "report.html",
         html_report(
@@ -364,6 +401,8 @@ def write_html_and_junit(
             red.mask_tree(identity_lines(provenance), Scope(leaves=frozenset({"target"}))),
             red.mask_tree(report_annotations((provenance or {}).get(HOOKS_KEY)), _ANNOTATIONS),
             shown_rerun,
+            shown_aborted,
+            mask=functools.partial(sink.mask_embedded, "report.html"),
         ),
         patterns=False,
     )
@@ -386,6 +425,7 @@ def write_report(
     not_applicable: list[dict[str, str]] | None = None,
     request_headers: list[dict[str, object]] | None = None,
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> Path:
     """Write manifest.json (the versioned render model), junit.xml, and report.html under run_dir.
 
@@ -410,6 +450,7 @@ def write_report(
             not_applicable=not_applicable,
             request_headers=request_headers,
             rerun=rerun,
+            aborted=aborted,
         )
     )
     # Over the manifest as it lands on disk, which the value and credential-shape passes of the
@@ -445,6 +486,7 @@ def write_report(
         step_lines,
         not_applicable or (),
         rerun,
+        aborted,
     )
     if sink.redactor.pattern_counts is not None:
         write_manifest()

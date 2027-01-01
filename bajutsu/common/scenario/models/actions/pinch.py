@@ -19,5 +19,7 @@ class Pinch(_Model):
     @model_validator(mode="after")
     def _positive(self) -> Self:
         if self.scale <= 0:
-            raise ValueError("pinch scale must be positive (>1 zooms in, <1 zooms out) (§6.2)")
+            raise ValueError(
+                "pinch scale must be positive (>1 zooms in, <1 zooms out) (see docs/reference/scenario/steps-input.md)"
+            )
         return self

@@ -13,7 +13,7 @@ The match is intentionally tolerant of what `record` legitimately varies:
     case-insensitively, since the `-noax` app carries no stable ids for an exact selector compare.
 
 It stays honest about what structural grading *cannot* verify. When `record` falls all the way down
-the stability ladder (DESIGN §5) to a coordinate / index-only selector, the recorded step has no
+the stability ladder to a coordinate / index-only selector, the recorded step has no
 text to match, so we can't confirm it hit the intended element from the YAML alone. That op is
 graded `COORD` (unverifiable), distinct from `MISS` (nothing plausible there at all) — the coord
 ratio is itself a record-quality signal, not a pass.

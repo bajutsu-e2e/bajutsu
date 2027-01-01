@@ -93,6 +93,7 @@ _PROTOCOLS: tuple[type, ...] = (
     base.DisplayScaleProvider,
     base.EvidenceProvider,
     base.InterruptionPolicyTarget,
+    base.PageEventReporter,
     base.RawSourceProvider,
     base.ReadLagProvider,
     base.ReadOrderProvider,

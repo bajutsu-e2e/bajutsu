@@ -21,12 +21,8 @@ private val GESTURE_FIELDS = listOf("x0s", "y0s", "x0e", "y0e", "x1s", "y1s", "x
  */
 internal fun answerGesture(request: Request): Answer {
     val coords = GESTURE_FIELDS.map(request::requiredInt)
-    val durationMs =
-        request.param("durationMs")?.toLongOrNull()?.takeIf { it > 0 }
-            ?: refuse(BAD_REQUEST, "no usable durationMs\n")
-    val steps =
-        request.param("steps")?.toIntOrNull()?.takeIf { it > 0 }
-            ?: refuse(BAD_REQUEST, "no usable steps\n")
+    val durationMs = request.positiveLong("durationMs")
+    val steps = request.positiveInt("steps")
     // x0s y0s x0e y0e x1s y1s x1e y1e, in the order GESTURE_FIELDS names them.
     val first = Contact(coords[0], coords[1], coords[2], coords[3])
     val second = Contact(coords[4], coords[5], coords[6], coords[7])

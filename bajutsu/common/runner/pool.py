@@ -283,7 +283,7 @@ def device_pool(  # noqa: C901, PLR0915
     def lease(eff: Effective, scenario: Scenario) -> Lease:  # noqa: C901, PLR0915
         udid = free.get()
         # Resolve the actuator for *this* scenario — the cheapest one its own steps can run on
-        # (BE-0240). The single-actuator-per-device rule (DESIGN §3.3/§5) is unchanged; its unit
+        # (BE-0240). The single-actuator-per-device rule is unchanged; its unit
         # narrows from "one CLI invocation" to "one scenario execution" — still exactly one actuator
         # on the leased device at any instant, never a mid-scenario swap.
         actuator = select_actuator_for_scenario(backends, scenario, available)

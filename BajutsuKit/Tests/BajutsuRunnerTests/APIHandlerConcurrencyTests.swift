@@ -3,11 +3,10 @@ import XCTest
 
 @testable import BajutsuRunner
 
-/// The XCUITest-operation serialization guard, on the stack Unit 4 makes the production path (BE-0381).
+/// The XCUITest-operation serialization guard, on the production path (BE-0381).
 ///
-/// `APIHandler.operations` is what carries BE-0323 now — no two XCUITest operations may run, or
-/// *re-enter*, at once — and this suite is what would keep guarding it if `Router` and
-/// `RouterConcurrencyTests` were deleted together.
+/// `APIHandler.operations` is what carries BE-0323 — no two XCUITest operations may run, or
+/// *re-enter*, at once — and this suite is what guards it.
 ///
 /// The regression it has to catch is an operation that stops routing through the queue, not someone
 /// typing `attributes: .concurrent`. So each case holds one operation on the main thread and then
@@ -22,9 +21,7 @@ import XCTest
 /// counting its own overlap inside the provider still reports 1, because libdispatch does not run a
 /// second main-queue block while the first is executing (a marker dispatched during a
 /// `RunLoop.run(until:)` spin inside a main block does not run; the same marker outside one does).
-/// That is also why BE-0323's abort only ever appeared under XCUITest's own run loop, and why
-/// `RouterConcurrencyTests`' counterpart assertion passes with `Router.actuationLock` removed
-/// outright.
+/// That is also why BE-0323's abort only ever appeared under XCUITest's own run loop.
 ///
 /// A listener swap is the one change these assertions are blind to: they would have to be re-pointed
 /// at whatever serializes there.

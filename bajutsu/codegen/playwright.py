@@ -160,17 +160,25 @@ def _re_raw(pattern: str) -> str:
 # is a regex over the *request* body (`match_request` tests `ex.request_body`, failing when it is
 # None), so the predicate reads `e.body` and guards `!== null` first (BE-0085).
 
-# Installed before navigation so it captures the whole flow. Captured on 'requestfinished' — the same
-# event the runtime web collector uses (`bajutsu/common/drivers/web_network.py`), so `status` is null when a request
+# Installed before navigation so it captures the whole flow. Captured on 'requestfinished' and
+# 'requestfailed' — the same
+# events the runtime web collector uses (`bajutsu/common/drivers/web_network.py`), so `status` is null when a request
 # has no response, matching the collector's finished-exchange list (an earlier 'response' hook could
 # not represent that case). The explicit `+` joins keep each list item one string (no implicit
 # adjacent-literal concatenation, which reads as a missing comma).
 _RECORDER_SETUP = [
-    "// Record finished exchanges so the request assertions below read the traffic observed so far",
+    "// Record finished and failed exchanges so the request assertions below read the traffic observed so far",
     "// (like the runner's collector), not only future traffic.",
     "const exchanges: { method: string; url: string; status: number | null; "
     + "body: string | null }[] = [];",
     "page.on('requestfinished', async req => {",
+    "  const res = await req.response();",
+    "  exchanges.push({ method: req.method(), url: req.url(), "
+    + "status: res ? res.status() : null, body: req.postData() });",
+    "});",
+    "page.on('requestfailed', async req => {",
+    "  // A request the page cancelled is not counted: whether the cancel lands in time is a race.",
+    "  if (/ERR_ABORTED|NS_BINDING_ABORTED|cancelled/.test(req.failure()?.errorText ?? '')) return;",
     "  const res = await req.response();",
     "  exchanges.push({ method: req.method(), url: req.url(), "
     + "status: res ? res.status() : null, body: req.postData() });",

@@ -16,6 +16,7 @@ Exact behavior of the scenario language, the command line, the config, and the o
 | [Config: tap resolution](config-step-execution.md) | The iOS `driver.runner.stepExecution` key that picks where a single tap resolves its selector. |
 | [Config: scroll speed](config-scroll-velocity.md) | The iOS `driver.runner.scrollVelocity` key that pins one speed for every `scroll` drag. |
 | [Outputs](outputs.md) | The run directory tree, the `manifest.json` fields, the JUnit, Common Test Report Format, and HTML exports, and the exit codes. |
+| [Manifest schema versions](manifest-versions.md) | The `manifest.json` fields each `schemaVersion` carries. |
 | [Platform support](platform-support.md) | The backends, the operating system each needs, and capability preflight. |
 | [Glossary](glossary.md) | Definitions of the terms the CLI, config, and scenario files use, with category pages for concepts, architecture, and features. |
 | [Glossary: concepts and architecture](glossary-concepts-architecture.md) | The tiers, the layers, and how the runner stays deterministic. |
