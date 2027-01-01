@@ -322,7 +322,7 @@ def _connect_failure(error: Exception) -> Exception:
     """The step's own failure for what the handshake raised, quoting no address or response body."""
     from websockets import exceptions
 
-    if isinstance(error, exceptions.InvalidProxy):
+    if isinstance(error, getattr(exceptions, "InvalidProxy", ())):  # absent before websockets 15
         # Its own message holds the proxy URL, credentials included.
         return _WebsocketError("websocket: the configured proxy address is not valid")
     if isinstance(error, exceptions.InvalidStatus):
