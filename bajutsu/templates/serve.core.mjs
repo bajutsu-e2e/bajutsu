@@ -193,7 +193,9 @@ async function getJSON(url,fallback){
 async function sendRequest(url,init,failure){
   let res,body=null;
   try{res=await fetch(url,init)}catch(e){return {error:failure,unsent:true}}
-  try{body=await res.json()}catch(e){/* not JSON: writeResult names the HTTP status */}
+  // `unreadable`: an answer with no JSON body, such as a proxy's error page, says nothing about
+  // what the server did with the request.
+  try{body=await res.json()}catch(e){return {...writeResult(res.ok,res.status,null,failure),unreadable:true}}
   return writeResult(res.ok,res.status,body,failure);
 }
 function sendJSON(url,method,body,failure='request failed'){

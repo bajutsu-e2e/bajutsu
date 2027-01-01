@@ -69,11 +69,11 @@ def _response(status: int, body: str) -> str:
         (_response(500, "{ok:false}"), {"ok": False, "error": "request failed (HTTP 500)"}),
         (
             "async()=>({ok:false,status:502,json:async()=>{throw new SyntaxError('html')}})",
-            {"error": "request failed (HTTP 502)"},
+            {"error": "request failed (HTTP 502)", "unreadable": True},
         ),
         (
             "async()=>({ok:true,status:200,json:async()=>{throw new SyntaxError('html')}})",
-            {"error": "request failed (HTTP 200)"},
+            {"error": "request failed (HTTP 200)", "unreadable": True},
         ),
         ("async()=>{throw new TypeError('offline')}", {"error": "request failed", "unsent": True}),
     ],

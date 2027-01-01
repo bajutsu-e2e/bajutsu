@@ -229,12 +229,12 @@ async function confirmAdd(){
   if(slug===NEW){
     slug=$('#col-add-slug').value.trim();
     const title=$('#col-add-title').value.trim()||slug;
-    const made=await sendJSON('/api/collections','POST',{slug,title});
-    if(made.error){menuStatus(made.error||'could not create the collection');return}
+    const made=await sendJSON('/api/collections','POST',{slug,title},'could not create the collection');
+    if(made.error){menuStatus(made.error);return}
   }
   if(members.length){
-    const added=await sendJSON(url(slug,'/members'),'POST',{members,includeReruns:$('#col-add-reruns').checked});
-    if(added.error){menuStatus(added.error||'could not add');return}
+    const added=await sendJSON(url(slug,'/members'),'POST',{members,includeReruns:$('#col-add-reruns').checked},'could not add');
+    if(added.error){menuStatus(added.error);return}
   }
   closeAddMenu();
   await loadCollections();
@@ -256,8 +256,8 @@ async function patchOrder(id,delta){
   const ids=col.view.members.map(m=>m.id),i=ids.indexOf(id),j=i+delta;
   if(i<0||j<0||j>=ids.length)return;
   [ids[i],ids[j]]=[ids[j],ids[i]];
-  const r=await sendJSON(url(col.slug),'PATCH',{order:ids});
-  if(r.error){alert(r.error||'could not reorder');return}
+  const r=await sendJSON(url(col.slug),'PATCH',{order:ids},'could not reorder');
+  if(r.error){alert(r.error);return}
   await refreshOpen();
 }
 async function refreshOpen(){
@@ -298,28 +298,28 @@ function initCollections(){
     }else if(a==='col-up')await patchOrder(act.dataset.id,-1);
     else if(a==='col-down')await patchOrder(act.dataset.id,1);
     else if(a==='col-remove'){
-      const r=await sendJSON(url(col.slug,'/members/'+encodeURIComponent(act.dataset.id)),'DELETE');
-      if(r.error)alert(r.error||'could not remove');
+      const r=await sendJSON(url(col.slug,'/members/'+encodeURIComponent(act.dataset.id)),'DELETE',undefined,'could not remove');
+      if(r.error)alert(r.error);
       await refreshOpen();
     }else if(a==='col-save'){
-      const r=await sendJSON(url(col.slug),'PATCH',{title:$('#ev-col-title').value,note:$('#ev-col-note').value});
-      if(r.error)alert(r.error||'could not save');
+      const r=await sendJSON(url(col.slug),'PATCH',{title:$('#ev-col-title').value,note:$('#ev-col-note').value},'could not save');
+      if(r.error)alert(r.error);
       await refreshOpen();
     }else if(a==='col-protect'){
       const reason=askReason(`protect collection ${col.slug}`,col.view.protection&&col.view.protection.reason);
       if(reason===null)return;
-      const r=await sendJSON(url(col.slug,'/protection'),'POST',{reason});
-      if(r.error)alert(r.error||'could not protect');
+      const r=await sendJSON(url(col.slug,'/protection'),'POST',{reason},'could not protect');
+      if(r.error)alert(r.error);
       await refreshOpen();
     }else if(a==='col-unprotect'){
       if(!confirm(`Release the protection on collection ${col.slug}?\n\n${releaseWarning()}`))return;
-      const r=await sendJSON(url(col.slug,'/protection'),'DELETE');
-      if(r.error)alert(r.error||'could not release');
+      const r=await sendJSON(url(col.slug,'/protection'),'DELETE',undefined,'could not release');
+      if(r.error)alert(r.error);
       await refreshOpen();
     }else if(a==='col-delete'){
       if(!confirm(`Delete collection ${col.slug}? The runs stay.`))return;
-      const r=await sendJSON(url(col.slug),'DELETE');
-      if(r.error){alert(r.error||'could not delete');return;}
+      const r=await sendJSON(url(col.slug),'DELETE',undefined,'could not delete');
+      if(r.error){alert(r.error);return;}
       closeCollectionPage();
       // Drop the held address too: syncShareAddress would otherwise put the deleted collection back.
       hook('holdShareAddress')('');

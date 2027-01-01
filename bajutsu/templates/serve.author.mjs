@@ -579,7 +579,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     auStatus('Saving…','run');
     try{
       const d=await postJSON('/api/capture/finish',{target:$('#au-target').value});
-      if(d.unsent){auStatus(d.error,'ng');return;}  // keep Finish, so the session can be saved on a retry
+      if(d.unsent||d.unreadable){auStatus(d.error,'ng');return;}  // keep Finish, so the session can be saved on a retry
       capActive=false;
       $('#au-start').hidden=false;$('#au-finish').hidden=true;
       if(d.error){auStatus(d.error,'ng');return;}
