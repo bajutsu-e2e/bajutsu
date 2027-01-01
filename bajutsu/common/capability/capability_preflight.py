@@ -92,7 +92,7 @@ from bajutsu.common.scenario import (
     find_css,
     find_tag,
 )
-from bajutsu.common.scenario.step_walk import STEP_CONTAINERS, step_bodies
+from bajutsu.common.scenario.step_walk import STEP_CONTAINERS, StepContainer, step_bodies
 
 if TYPE_CHECKING:
     from bajutsu.common.capability.worker_capability import WorkerCapability
@@ -131,10 +131,9 @@ def _walk_steps(steps: list[Step], prefix: str = "") -> Iterator[tuple[str, Step
             yield from _walk_steps(body, f"{path} > {container.name}")
 
 
-def _context_bodies(step: Step) -> Iterator[tuple[str, list[Step]]]:
+def _context_bodies(step: Step) -> Iterator[tuple[StepContainer, list[Step]]]:
     """Each `web:` / `app:` body of *step*, which `_walk_steps` leaves out."""
-    for container, body in step_bodies(step, skip={"flow", "parallel", "group", "block"}):
-        yield container.name, body
+    yield from step_bodies(step, skip={"flow", "parallel", "group", "block"})
 
 
 def _walk_scenario(sc: Scenario) -> Iterator[tuple[str, Step]]:
@@ -237,8 +236,8 @@ def _deep_step_locations(matches: Callable[[Step], bool]) -> Callable[[Scenario]
         for path, step in pairs:
             if matches(step):
                 yield path
-            for name, body in _context_bodies(step):
-                yield from found(_walk_steps(body, f"{path} > {name}"))
+            for container, body in _context_bodies(step):
+                yield from found(_walk_steps(body, f"{path} > {container.name}"))
 
     def locations(sc: Scenario) -> list[str]:
         paths = list(found(_walk_scenario(sc)))
@@ -324,8 +323,10 @@ def _scoped_steps(sc: Scenario) -> Iterator[tuple[str, Step, bool]]:
     def found(pairs: Iterator[tuple[str, Step]], in_web: bool) -> Iterator[tuple[str, Step, bool]]:
         for path, step in pairs:
             yield path, step, in_web
-            for name, body in _context_bodies(step):
-                yield from found(_walk_steps(body, f"{path} > {name}"), in_web or name == "web")
+            for container, body in _context_bodies(step):
+                yield from found(
+                    _walk_steps(body, f"{path} > {container.name}"), in_web or container.dom
+                )
 
     yield from found(_walk_scenario(sc), False)
     for i, entry in enumerate(sc.interrupts):
@@ -407,8 +408,8 @@ def _deep_assertion_locations(
                 if matches(a):
                     yield f"{path} > assert[{j}]"
             yield from _condition_paths(step, path, matches)
-            for name, body in _context_bodies(step):
-                yield from found(_walk_steps(body, f"{path} > {name}"))
+            for container, body in _context_bodies(step):
+                yield from found(_walk_steps(body, f"{path} > {container.name}"))
 
     def locations(sc: Scenario) -> list[str]:
         paths = [f"expect[{i}]" for i, a in enumerate(sc.expect or []) if matches(a)]

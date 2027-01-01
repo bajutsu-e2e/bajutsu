@@ -1561,7 +1561,9 @@ def _install_steps(s: Scenario) -> Iterator[Step]:
     """Every `installApp` step *s* holds, nested ones included."""
 
     def walk(steps: list[Step]) -> Iterator[Step]:
-        # A block or a `parallel` step cannot hold one, and expansion has removed every `group`.
+        # A `web:` / `app:` block or a `parallel` step cannot hold one, and expansion has removed
+        # every `group`. A bare `steps` list is a conditional setup block, still undecided before
+        # the run (BE-0513), so this walk keeps it.
         for _, step in iter_steps(steps, skip={"context", "parallel", "group"}):
             if step.install_app is not None:
                 yield step
@@ -2093,7 +2095,7 @@ def _walk_visual_steps(steps: list[Step]) -> Iterator[Step]:
     for step in steps:
         yield step
         for container, body in step_bodies(step, skip={"parallel", "group"}):
-            if container.name != "web":
+            if not container.dom:
                 yield from _walk_visual_steps(body)
 
 

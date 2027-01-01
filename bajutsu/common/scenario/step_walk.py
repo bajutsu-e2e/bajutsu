@@ -34,6 +34,8 @@ class StepContainer:
     keys: tuple[str, ...]
     # A run takes at most one of a step's exclusive bodies.
     exclusive: bool = False
+    # The body runs on a DOM context, out of the native driver's reach.
+    dom: bool = False
 
 
 STEP_CONTAINERS: tuple[StepContainer, ...] = (
@@ -42,7 +44,7 @@ STEP_CONTAINERS: tuple[StepContainer, ...] = (
     StepContainer("if > else", "flow", ("if_", "else_"), ("if", "else"), exclusive=True),
     StepContainer("forEach", "flow", ("for_each", "steps"), ("forEach", "steps")),
     StepContainer("while", "flow", ("while_", "steps"), ("while", "steps")),
-    StepContainer("web", "context", ("web", "steps"), ("web", "steps")),
+    StepContainer("web", "context", ("web", "steps"), ("web", "steps"), dom=True),
     StepContainer("app", "context", ("app", "steps"), ("app", "steps")),
     StepContainer("parallel", "parallel", ("parallel", "steps"), ("parallel", "steps")),
     StepContainer("group", "group", ("group", "steps"), ("group", "steps")),

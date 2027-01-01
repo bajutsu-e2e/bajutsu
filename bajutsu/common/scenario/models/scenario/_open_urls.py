@@ -43,4 +43,4 @@ def _check_steps(steps: list[Step], *, in_web: bool) -> None:
                 if problem is not None:
                     raise ValueError(problem)
         for container, body in step_bodies(step):
-            _check_steps(body, in_web=in_web or container.name == "web")
+            _check_steps(body, in_web=in_web or container.dom)

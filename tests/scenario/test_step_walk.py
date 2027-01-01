@@ -63,3 +63,7 @@ def test_map_bodies_replaces_a_bare_steps_list() -> None:
     block = Step.model_validate({"target": "app", "steps": [_TAP]})
     updated = block.model_copy(update=map_bodies(block, lambda _, body: body * 2))
     assert updated.steps is not None and len(updated.steps) == 2
+
+
+def test_only_the_web_body_runs_on_a_dom_context() -> None:
+    assert [c.name for c in STEP_CONTAINERS if c.dom] == ["web"]
