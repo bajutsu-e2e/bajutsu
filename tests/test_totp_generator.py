@@ -9,7 +9,7 @@ import pytest
 from conftest import el
 from pydantic import ValidationError
 
-from bajutsu.codegen.common import totp_todo
+from bajutsu.codegen.common import RUNNER_ONLY_EMITTERS, emit_by_kind
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.orchestrator import run_scenario
@@ -386,10 +386,8 @@ def test_the_otp_label_names_the_requirement() -> None:
             {"totp": {"secret": _SEED, "into": {"var": "code"}}},
             "// TODO: totp(into: code) — RFC 6238 OTP; not generated",
         ),
-        ({"tap": {"id": "a"}}, None),
     ],
 )
-def test_codegen_names_the_generator_never_the_secret(
-    step: dict[str, object], todo: str | None
-) -> None:
-    assert totp_todo(Step.model_validate(step)) == todo
+def test_codegen_names_the_generator_never_the_secret(step: dict[str, object], todo: str) -> None:
+    parsed = Step.model_validate(step)
+    assert emit_by_kind(RUNNER_ONLY_EMITTERS, parsed) == [todo]

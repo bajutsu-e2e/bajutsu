@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from bajutsu.common.scenario import (
+    STEP_ACTIONS,
     Assertion,
     Interrupt,
     InterruptEntry,
@@ -16,7 +17,19 @@ from bajutsu.common.scenario import (
     find_css,
     find_tag,
 )
-from bajutsu.common.scenario.models.actions import bypass_hint
+from bajutsu.common.scenario.models.actions import (
+    Eval,
+    Generate,
+    InstallApp,
+    Manual,
+    Otp,
+    ParseJson,
+    SetPrimaryTarget,
+    Totp,
+    Websocket,
+    bypass_hint,
+)
+from bajutsu.common.scenario.models.steps import Parallel
 
 from .code_generator import CodeGenerator
 from .codegen_error import CodegenError
@@ -243,103 +256,143 @@ def placeholder_todo(model: Step | Assertion, kind: str) -> str | None:
     return None
 
 
-def device_group_todo(step: Step) -> str | None:
-    """The `// TODO` for an `installApp` or `setPrimaryTarget` step (BE-0447), else None.
+def install_app_todo(install: InstallApp) -> list[str]:
+    """The `// TODO` for an `installApp` step (BE-0447).
 
-    `installApp` installs another device-group member's build on a shared device; `setPrimaryTarget`
-    only moves the target later steps follow, and is legal with a single declared target, the one
-    shape that reaches these generators today. A generated test drives one app on one device, so
-    neither has a form there; like the device-control TODOs, each renders as a labeled comment,
-    never a silent skip.
+    It installs another device-group member's build on a shared device. A generated test drives one
+    app on one device, so it renders as a labeled comment, never a silent skip.
     """
-    if step.install_app is not None:
-        return (
-            f"// TODO: installApp(from: {_collapse_line_terminators(step.install_app.from_)}) — "
-            "installs another target's build on a shared device; not generated"
-        )
-    if step.set_primary_target is not None:
-        return (
-            "// TODO: setPrimaryTarget(target: "
-            f"{_collapse_line_terminators(step.set_primary_target.target)}) — "
-            "moves the default target across targets; not generated"
-        )
-    return None
+    return [
+        f"// TODO: installApp(from: {_collapse_line_terminators(install.from_)}) — "
+        "installs another target's build on a shared device; not generated"
+    ]
 
 
-def eval_todo(step: Step) -> str | None:
-    """The `// TODO` for an `eval` step (BE-0472), else None.
+def set_primary_target_todo(primary: SetPrimaryTarget) -> list[str]:
+    """The `// TODO` for a `setPrimaryTarget` step (BE-0447).
+
+    It only moves the target later steps follow, and is legal with a single declared target, the one
+    shape that reaches these generators today.
+    """
+    return [
+        "// TODO: setPrimaryTarget(target: "
+        f"{_collapse_line_terminators(primary.target)}) — "
+        "moves the default target across targets; not generated"
+    ]
+
+
+def eval_todo(evaluation: Eval) -> list[str]:
+    """The `// TODO` for an `eval` step (BE-0472).
 
     `eval` transforms a `${vars.*}` value inside the bajutsu runner; no generated test has that
     runner, so — like `generate` — it renders as a labeled comment naming the variables it would
     have written, never a silent skip.
     """
-    if step.eval_ is None:
-        return None
-    names = ", ".join(_collapse_line_terminators(n) for n in step.eval_.into.names)
-    return f"// TODO: eval(into: {names}) — runner-computed value; not generated"
+    names = ", ".join(_collapse_line_terminators(n) for n in evaluation.into.names)
+    return [f"// TODO: eval(into: {names}) — runner-computed value; not generated"]
 
 
-def parse_json_todo(step: Step) -> str | None:
-    """The `// TODO` for a `parseJson` step (BE-0516), else None.
+def parse_json_todo(parse: ParseJson) -> list[str]:
+    """The `// TODO` for a `parseJson` step (BE-0516).
 
     Like `eval`, it computes `${vars.*}` values inside the bajutsu runner, so it renders as a labeled
     comment naming the variables it would have written, never a silent skip.
     """
-    if step.parse_json is None:
-        return None
-    names = ", ".join(_collapse_line_terminators(f.var) for f in step.parse_json.extract)
-    return f"// TODO: parseJson(into: {names}) — runner-computed values; not generated"
+    names = ", ".join(_collapse_line_terminators(f.var) for f in parse.extract)
+    return [f"// TODO: parseJson(into: {names}) — runner-computed values; not generated"]
 
 
-def websocket_todo(step: Step) -> str | None:
-    """The `// TODO` for a `websocket` step (BE-0533), else None.
+def websocket_todo(websocket: Websocket) -> list[str]:
+    """The `// TODO` for a `websocket` step (BE-0533).
 
     The bajutsu runner opens the connection, sends the frames, and judges the replies; no generated
     test has an equivalent, so it renders as a labeled comment giving the count, never the address
     or a header.
     """
-    if step.websocket is None:
-        return None
-    return (
-        f"// TODO: websocket({len(step.websocket.send or [])} frames sent) — "
+    return [
+        f"// TODO: websocket({len(websocket.send or [])} frames sent) — "
         "a runner-side protocol exchange; not generated"
-    )
+    ]
 
 
-def parallel_todo(step: Step) -> str | None:
-    """The `// TODO` for a `parallel` step (BE-0522), else None.
+def parallel_todo(parallel: Parallel) -> list[str]:
+    """The `// TODO` for a `parallel` step (BE-0522).
 
     The bajutsu runner sends the requests together and judges their statuses; no generated test does
     either, so it renders as a labeled comment giving the count, never a URL.
     """
-    if step.parallel is None:
-        return None
-    return (
-        f"// TODO: parallel({len(step.parallel.steps)} http requests) — "
+    return [
+        f"// TODO: parallel({len(parallel.steps)} http requests) — "
         "sent together by the runner; not generated"
-    )
+    ]
 
 
-def totp_todo(step: Step) -> str | None:
-    """The `// TODO` for a `totp` or `otp` step (BE-0046), else None.
+def totp_todo(totp: Totp) -> list[str]:
+    """The `// TODO` for a `totp` step (BE-0046).
 
-    Both compute an RFC 6238 code inside the bajutsu runner from a secret no generated test holds,
-    so they render as a labeled comment naming the generator and the variable, never the secret.
+    The bajutsu runner computes the RFC 6238 code from a secret no generated test holds, so it
+    renders as a labeled comment naming the generator and the variable, never the secret.
     """
     parts: list[str] = []
-    if step.totp is not None:
-        kind = "totp"
-        if step.totp.name is not None:
-            parts.append(f"name: {_collapse_line_terminators(step.totp.name)}")
-        if step.totp.into is not None:
-            parts.append(f"into: {_collapse_line_terminators(step.totp.into.var)}")
-    elif step.otp is not None:
-        kind = "otp"
-        parts.append(f"from: {_collapse_line_terminators(step.otp.from_)}")
-        parts.append(f"into: {_collapse_line_terminators(step.otp.into.var)}")
-    else:
-        return None
-    return f"// TODO: {kind}({', '.join(parts)}) — RFC 6238 OTP; not generated"
+    if totp.name is not None:
+        parts.append(f"name: {_collapse_line_terminators(totp.name)}")
+    if totp.into is not None:
+        parts.append(f"into: {_collapse_line_terminators(totp.into.var)}")
+    return [f"// TODO: totp({', '.join(parts)}) — RFC 6238 OTP; not generated"]
+
+
+def otp_todo(otp: Otp) -> list[str]:
+    """The `// TODO` for an `otp` step (BE-0046), naming the generator and the variable."""
+    return [
+        f"// TODO: otp(from: {_collapse_line_terminators(otp.from_)}, "
+        f"into: {_collapse_line_terminators(otp.into.var)}) — RFC 6238 OTP; not generated"
+    ]
+
+
+def generate_todo(generate: Generate) -> list[str]:
+    """The `// TODO` for a `generate` step (BE-0377).
+
+    The value is a generator draw or a clock read in the bajutsu runner, which no generated test has.
+    """
+    kind = "random" if generate.random is not None else "datetime"
+    return [
+        f"// TODO: generate({kind}, into: {generate.into.var}) — runner-computed value; "
+        "not generated"
+    ]
+
+
+def manual_step_todo(manual: Manual) -> list[str]:
+    """The `// TODO` for a `manual` step, which only a human can perform (BE-0185)."""
+    return [f"// TODO: manual step — {manual_todo(manual.label, manual.bypass)}"]
+
+
+def unsupported_step(_action: object) -> list[str]:
+    """The `// TODO` for a step kind a target has no translation for."""
+    return ["// TODO: unsupported step"]
+
+
+type StepEmitters = Mapping[str, Callable[[Any], list[str]]]
+"""A target's line builder for each step kind, called with the value of that step's action."""
+
+# The kinds no target can translate, because the bajutsu runner or a person does the work.
+RUNNER_ONLY_EMITTERS: StepEmitters = {
+    "generate": generate_todo,
+    "manual": manual_step_todo,
+    "install_app": install_app_todo,
+    "set_primary_target": set_primary_target_todo,
+    "eval_": eval_todo,
+    "parse_json": parse_json_todo,
+    "parallel": parallel_todo,
+    "websocket": websocket_todo,
+    "totp": totp_todo,
+    "otp": otp_todo,
+}
+
+
+def emit_by_kind(emitters: StepEmitters, step: Step) -> list[str]:
+    """The lines *emitters* gives for the one action *step* carries."""
+    kind = next(a for a in STEP_ACTIONS if getattr(step, a) is not None)
+    return emitters[kind](getattr(step, kind))
 
 
 def permissions_setup_lines(scenario: Scenario) -> list[str]:

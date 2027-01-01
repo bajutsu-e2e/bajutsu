@@ -29,29 +29,26 @@ import re
 from pathlib import Path
 
 from bajutsu.codegen.common import (
+    RUNNER_ONLY_EMITTERS,
     CleanupEmission,
     IdentAllocator,
+    StepEmitters,
     class_name,
-    device_group_todo,
+    emit_by_kind,
     escape_literal,
-    eval_todo,
     indent_lines,
     interrupts_setup_lines,
     is_plain_substring,
-    manual_todo,
     ms,
     network_unsupported,
-    parallel_todo,
-    parse_json_todo,
     permissions_setup_lines,
     placeholder_todo,
     render_test_file,
     sleep_comment,
     sleep_ms,
     step_lines,
-    totp_todo,
+    unsupported_step,
     web_selector_todo,
-    websocket_todo,
 )
 from bajutsu.common.assertions import request_label
 from bajutsu.common.backend_cli.adb import CLIPBOARD_ACTION, CLIPBOARD_RESULT_OK
@@ -66,7 +63,36 @@ from bajutsu.common.scenario import (
     Step,
     WaitRequest,
 )
+from bajutsu.common.scenario.models.actions import (
+    Back,
+    Clear,
+    ClearClipboard,
+    Copy,
+    Delete,
+    Drag,
+    Email,
+    HandleSystemAlert,
+    LongPress,
+    Navigate,
+    OpenUrl,
+    Orientation,
+    Paste,
+    Pinch,
+    Push,
+    Relaunch,
+    Rotate,
+    Scroll,
+    SelectText,
+    SetClipboard,
+    SetLocation,
+    SetPickerValue,
+    SetViewport,
+    Sleep,
+    Swipe,
+    TypeText,
+)
 from bajutsu.common.scenario.models.assertions import CountMatch, TextMatch, Wait
+from bajutsu.common.scenario.models.point_selector import PointSelector
 
 # The adb backend has no network-interception surface (common/drivers/adb.py CAPABILITIES), so a network
 # `request` assertion / `until: { request }` wait has no faithful translation — a labeled TODO
@@ -293,190 +319,261 @@ _FREEZE_ROTATION = {
 }
 
 
-# One branch per scenario step kind: the count tracks the schema's size, not tangled logic, and a
-# split would leave no single place a new scenario step kind clearly belongs (BE-0386).
-def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
+def _tap_step(sel: PointSelector) -> list[str]:
+    return _act(sel.as_selector(), "click()")
+
+
+def _double_tap_step(_action: PointSelector) -> list[str]:
+    return ["// TODO: doubleTap — UI Automator has no double-tap gesture; not generated"]
+
+
+def _sleep_step(sleep: Sleep) -> list[str]:
+    return [sleep_comment(sleep.reason), f"Thread.sleep({sleep_ms(sleep.seconds)})"]
+
+
+def _back_step(_action: Back) -> list[str]:
+    # UI Automator has a native system back — the peer of the adb driver's `keyevent 4` — so
+    # codegen emits it faithfully rather than an unlabeled TODO (BE-0210).
+    return ["device.pressBack()"]
+
+
+def _long_press_step(long_press: LongPress) -> list[str]:
+    # UiObject2.longClick() uses the platform long-press timeout; the scenario's duration has no
+    # parameter here, so it is dropped (the honest closest gesture, not a wrong fixed sleep).
+    return _act(long_press.sel.as_selector(), "longClick()")
+
+
+def _type_step(typed: TypeText) -> list[str]:
+    if typed.into is not None:
+        return _act(typed.into.as_selector(), f"text = {_s(typed.text)}")
+    return [
+        "// TODO: type without a target — UI Automator types into a resolved element; not generated"
+    ]
+
+
+def _clear_step(clear: Clear) -> list[str]:
+    # UiObject2.clear() empties the focused field — the faithful peer of the driver's
+    # select-all-then-backspace clear (BE-0265).
+    return _act(clear.into.as_selector(), "clear()")
+
+
+def _delete_step(delete: Delete) -> list[str]:
+    by = _by(delete.into.as_selector())
+    if by is None:
+        return [_unsupported_selector_todo(delete.into.as_selector())]
+    # Focus, then backspace `count` times (KEYCODE_DEL) — one key event per character (BE-0265).
+    return [
+        f"act({by}).click()",
+        f"repeat({delete.count}) {{ device.pressKeyCode(KeyEvent.KEYCODE_DEL) }}",
+    ]
+
+
+def _select_step(select: SelectText) -> list[str]:
+    by = _by(select.into.as_selector())
+    if by is None:
+        return [_unsupported_selector_todo(select.into.as_selector())]
+    # Focus, then Ctrl+A selects the whole field (BE-0265).
+    return [
+        f"act({by}).click()",
+        "device.pressKeyCode(KeyEvent.KEYCODE_A, KeyEvent.META_CTRL_ON)",
+    ]
+
+
+def _copy_step(_action: Copy) -> list[str]:
+    return ["device.pressKeyCode(KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON)"]
+
+
+def _paste_step(paste: Paste) -> list[str]:
+    by = _by(paste.into.as_selector())
+    if by is None:
+        return [_unsupported_selector_todo(paste.into.as_selector())]
+    # Focus, then Ctrl+V pastes the clipboard at the caret — the driver's own chord.
+    return [
+        f"act({by}).click()",
+        "device.pressKeyCode(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON)",
+    ]
+
+
+def _swipe_step(sw: Swipe) -> list[str]:
+    if sw.on is not None and sw.direction is not None:
+        return _act(
+            sw.on.as_selector(),
+            f"swipe(Direction.{_DIRECTION[sw.direction]}, {_SWIPE_PERCENT})",
+        )
+    return ["// TODO: coordinate swipe (from/to) is not generated"]
+
+
+def _drag_step(drag: Drag) -> list[str]:
+    # UiObject2.swipe is a real drag, so an element-anchored `drag` (BE-0227) emits the same
+    # primitive a directional `swipe` does — on Android a drag both scrolls and moves handles.
+    return _act(
+        drag.on.as_selector(),
+        f"swipe(Direction.{_DIRECTION[drag.direction]}, {_SWIPE_PERCENT})",
+    )
+
+
+def _scroll_step(sc: Scroll) -> list[str]:
+    # UI Automator has a native scroll-to-element: `UiScrollable.scrollIntoView` searches the
+    # scrollable list, bounded by `setMaxSearchSwipes` — the peer of `maxScrolls` (BE-0326).
+    # `direction` picks the list orientation; `within` has no faithful UiScrollable scope, so it
+    # is left to the first scrollable container. `amount` has no faithful mapping either —
+    # scrollIntoView does its own stepping (BE-0400).
+    ui = _ui_selector(sc.to.as_selector())
+    if ui is None:
+        return [_unsupported_selector_todo(sc.to.as_selector())]
+    orient = "setAsHorizontalList" if sc.direction in ("left", "right") else "setAsVerticalList"
+    return [
+        f"UiScrollable(UiSelector().scrollable(true)).{orient}()"
+        f".setMaxSearchSwipes({sc.max_scrolls}).scrollIntoView({ui})"
+    ]
+
+
+def _pinch_step(pinch: Pinch) -> list[str]:
+    # UiObject2 pinchOpen / pinchClose take the gesture extent as a fraction; scale >= 1 zooms in.
+    call = "pinchOpen(0.5f)" if pinch.scale >= 1 else "pinchClose(0.5f)"
+    return _act(pinch.sel.as_selector(), call)
+
+
+def _rotate_step(_action: Rotate) -> list[str]:
+    return ["// TODO: rotate — UI Automator has no rotate gesture; not generated"]
+
+
+def _set_picker_value_step(spv: SetPickerValue) -> list[str]:
+    # `run` walks the wheel through the resident server's accessibility scroll actions (BE-0480),
+    # which `UiObject2` does not expose, so a faithful translation needs a helper of its own.
+    sel = json.dumps(spv.sel.as_selector(), ensure_ascii=False, sort_keys=True)
+    return [
+        f"// TODO: setPickerValue(sel: {sel}, value: {_s(spv.value)}) — walks a NumberPicker "
+        "through accessibility scroll actions UiObject2 does not expose; not generated"
+    ]
+
+
+def _relaunch_step(_action: Relaunch) -> list[str]:
+    return ["launch(extras)"]
+
+
+def _set_orientation_step(set_orientation: Orientation) -> list[str]:
+    return [
+        f"uiAutomation().setRotation(android.app.UiAutomation.{_FREEZE_ROTATION[set_orientation]})"
+    ]
+
+
+def _set_clipboard_step(set_clipboard: SetClipboard) -> list[str]:
+    return [f'clipboard("set", {_s(set_clipboard.text)})']
+
+
+def _clear_clipboard_step(_action: ClearClipboard) -> list[str]:
+    return ['clipboard("clear")']
+
+
+def _assert_step(assertions: list[Assertion]) -> list[str]:
+    return [line for a in assertions for line in _emit_assertion(a)]
+
+
+def _navigate_step(navigate: Navigate) -> list[str]:
+    # Web-only (BE-0464); an Android intent is a separate item, so there is nothing to generate.
+    return [f"// TODO: navigate(url: {_s(navigate.url)}) — web-only; not generated"]
+
+
+def _set_viewport_step(v: SetViewport) -> list[str]:
+    # Web-only (BE-0528): a device's screen has no size a test can set.
+    return [f"// TODO: setViewport(width: {v.width}, height: {v.height}) — web-only; not generated"]
+
+
+def _set_location_step(loc: SetLocation) -> list[str]:
+    # `run` drives it on adb (BE-0211, BE-0481); only the generated test lacks that route.
+    return [
+        f"// TODO: setLocation(lat: {loc.lat}, lon: {loc.lon}) — the emulator console / "
+        "in-app location receiver route (BE-0211, BE-0481) is not generated"
+    ]
+
+
+def _push_step(_action: Push) -> list[str]:
+    return ["// TODO: push — not generated; run it with bajutsu run"]
+
+
+def _email_step(email: Email) -> list[str]:
+    return [f"// TODO: email(into: {email.extract.var}) — poll mailbox + extract; not generated"]
+
+
+def _open_url_step(open_url: OpenUrl) -> list[str]:
+    # The adb driver sends a scoped `am start` VIEW intent (BE-0487); the generated test has no
+    # shell channel to send one from.
+    return [f"// TODO: openUrl({_s(open_url.url)}) — am start VIEW intent; not generated"]
+
+
+def _handle_system_alert_step(_action: HandleSystemAlert) -> list[str]:
+    # An iOS SpringBoard prompt (BE-0316); no Android equivalent — a system dialog is reached by
+    # an ordinary tap there. A labeled TODO, consistent with the device-family fallbacks above.
+    return ["// TODO: handleSystemAlert — iOS-only (tap the system dialog directly); not generated"]
+
+
+def _wait_step(wait: Wait) -> list[str]:
+    return _emit_wait(wait)
+
+
+# One entry per scenario step kind, so a kind the schema gains has to be placed here (BE-0386).
+_STEP_EMITTERS: StepEmitters = {
+    **RUNNER_ONLY_EMITTERS,
+    "tap": _tap_step,
+    "tap_point": unsupported_step,
+    "double_tap": _double_tap_step,
+    "long_press": _long_press_step,
+    "type": _type_step,
+    "select": _select_step,
+    "clear": _clear_step,
+    "delete": _delete_step,
+    "copy_": _copy_step,
+    "paste": _paste_step,
+    "press": _press,
+    "select_option": unsupported_step,
+    "select_photos": unsupported_step,
+    "set_picker_value": _set_picker_value_step,
+    "choose_files": unsupported_step,
+    "swipe": _swipe_step,
+    "drag": _drag_step,
+    "scroll": _scroll_step,
+    "back": _back_step,
+    "navigate": _navigate_step,
+    "open_url": _open_url_step,
+    "set_viewport": _set_viewport_step,
+    "pinch": _pinch_step,
+    "rotate": _rotate_step,
+    "wait": _wait_step,
+    "sleep": _sleep_step,
+    "assert_": _assert_step,
+    "relaunch": _relaunch_step,
+    "set_location": _set_location_step,
+    "set_posture": unsupported_step,
+    "set_orientation": _set_orientation_step,
+    "push": _push_step,
+    "use": unsupported_step,
+    "http": unsupported_step,
+    "email": _email_step,
+    "clear_keychain": unsupported_step,
+    "clear_clipboard": _clear_clipboard_step,
+    "set_clipboard": _set_clipboard_step,
+    "set_mocks": unsupported_step,
+    "background": unsupported_step,
+    "foreground": unsupported_step,
+    "override_status_bar": unsupported_step,
+    "clear_status_bar": unsupported_step,
+    "handle_system_alert": _handle_system_alert_step,
+    "web": unsupported_step,
+    "app": unsupported_step,
+    "steps": unsupported_step,
+    "if_": unsupported_step,
+    "for_each": unsupported_step,
+    "while_": unsupported_step,
+    "group": unsupported_step,
+}
+
+
+def _emit_step(step: Step) -> list[str]:
     # An `assert` step keeps its checkable assertions: only the css ones become a TODO each.
     if step.assert_ is None and (todo := web_selector_todo(step, _s)) is not None:
         return [todo]
-    if step.tap is not None:
-        return _act(step.tap.as_selector(), "click()")
-    if step.double_tap is not None:
-        return ["// TODO: doubleTap — UI Automator has no double-tap gesture; not generated"]
-    if step.sleep is not None:
-        return [sleep_comment(step.sleep.reason), f"Thread.sleep({sleep_ms(step.sleep.seconds)})"]
-    if step.back is not None:
-        # UI Automator has a native system back — the peer of the adb driver's `keyevent 4` — so
-        # codegen emits it faithfully rather than an unlabeled TODO (BE-0210).
-        return ["device.pressBack()"]
-    if step.long_press is not None:
-        # UiObject2.longClick() uses the platform long-press timeout; the scenario's duration has no
-        # parameter here, so it is dropped (the honest closest gesture, not a wrong fixed sleep).
-        return _act(step.long_press.sel.as_selector(), "longClick()")
-    if step.type is not None:
-        if step.type.into is not None:
-            return _act(step.type.into.as_selector(), f"text = {_s(step.type.text)}")
-        return [
-            "// TODO: type without a target — UI Automator types into a resolved element; "
-            "not generated"
-        ]
-    if step.clear is not None:
-        # UiObject2.clear() empties the focused field — the faithful peer of the driver's
-        # select-all-then-backspace clear (BE-0265).
-        return _act(step.clear.into.as_selector(), "clear()")
-    if step.delete is not None:
-        by = _by(step.delete.into.as_selector())
-        if by is None:
-            return [_unsupported_selector_todo(step.delete.into.as_selector())]
-        # Focus, then backspace `count` times (KEYCODE_DEL) — one key event per character (BE-0265).
-        return [
-            f"act({by}).click()",
-            f"repeat({step.delete.count}) {{ device.pressKeyCode(KeyEvent.KEYCODE_DEL) }}",
-        ]
-    if step.select is not None:
-        by = _by(step.select.into.as_selector())
-        if by is None:
-            return [_unsupported_selector_todo(step.select.into.as_selector())]
-        # Focus, then Ctrl+A selects the whole field (BE-0265).
-        return [
-            f"act({by}).click()",
-            "device.pressKeyCode(KeyEvent.KEYCODE_A, KeyEvent.META_CTRL_ON)",
-        ]
-    if step.copy_ is not None:
-        return ["device.pressKeyCode(KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON)"]
-    if step.paste is not None:
-        by = _by(step.paste.into.as_selector())
-        if by is None:
-            return [_unsupported_selector_todo(step.paste.into.as_selector())]
-        # Focus, then Ctrl+V pastes the clipboard at the caret — the driver's own chord.
-        return [
-            f"act({by}).click()",
-            "device.pressKeyCode(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON)",
-        ]
-    if step.press is not None:
-        return _press(step.press)
-    if step.swipe is not None:
-        sw = step.swipe
-        if sw.on is not None and sw.direction is not None:
-            return _act(
-                sw.on.as_selector(),
-                f"swipe(Direction.{_DIRECTION[sw.direction]}, {_SWIPE_PERCENT})",
-            )
-        return ["// TODO: coordinate swipe (from/to) is not generated"]
-    if step.drag is not None:
-        # UiObject2.swipe is a real drag, so an element-anchored `drag` (BE-0227) emits the same
-        # primitive a directional `swipe` does — on Android a drag both scrolls and moves handles.
-        return _act(
-            step.drag.on.as_selector(),
-            f"swipe(Direction.{_DIRECTION[step.drag.direction]}, {_SWIPE_PERCENT})",
-        )
-    if step.scroll is not None:
-        # UI Automator has a native scroll-to-element: `UiScrollable.scrollIntoView` searches the
-        # scrollable list, bounded by `setMaxSearchSwipes` — the peer of `maxScrolls` (BE-0326).
-        # `direction` picks the list orientation; `within` has no faithful UiScrollable scope, so it
-        # is left to the first scrollable container. `amount` has no faithful mapping either —
-        # scrollIntoView does its own stepping (BE-0400).
-        sc = step.scroll
-        ui = _ui_selector(sc.to.as_selector())
-        if ui is None:
-            return [_unsupported_selector_todo(sc.to.as_selector())]
-        orient = "setAsHorizontalList" if sc.direction in ("left", "right") else "setAsVerticalList"
-        return [
-            f"UiScrollable(UiSelector().scrollable(true)).{orient}()"
-            f".setMaxSearchSwipes({sc.max_scrolls}).scrollIntoView({ui})"
-        ]
-    if step.pinch is not None:
-        # UiObject2 pinchOpen / pinchClose take the gesture extent as a fraction; scale >= 1 zooms in.
-        call = "pinchOpen(0.5f)" if step.pinch.scale >= 1 else "pinchClose(0.5f)"
-        return _act(step.pinch.sel.as_selector(), call)
-    if step.rotate is not None:
-        return ["// TODO: rotate — UI Automator has no rotate gesture; not generated"]
-    if step.set_picker_value is not None:
-        # `run` walks the wheel through the resident server's accessibility scroll actions (BE-0480),
-        # which `UiObject2` does not expose, so a faithful translation needs a helper of its own.
-        spv = step.set_picker_value
-        sel = json.dumps(spv.sel.as_selector(), ensure_ascii=False, sort_keys=True)
-        return [
-            f"// TODO: setPickerValue(sel: {sel}, value: {_s(spv.value)}) — walks a NumberPicker "
-            "through accessibility scroll actions UiObject2 does not expose; not generated"
-        ]
-    if step.wait is not None:
-        return _emit_wait(step.wait)
-    if step.relaunch is not None:
-        return ["launch(extras)"]
-    if step.set_orientation is not None:
-        return [
-            "uiAutomation().setRotation(android.app.UiAutomation."
-            f"{_FREEZE_ROTATION[step.set_orientation]})"
-        ]
-    if step.set_clipboard is not None:
-        return [f'clipboard("set", {_s(step.set_clipboard.text)})']
-    if step.clear_clipboard is not None:
-        return ['clipboard("clear")']
-    if step.assert_ is not None:
-        return [line for a in step.assert_ for line in _emit_assertion(a)]
-    return [_device_control_todo(step)]
-
-
-def _web_only_todo(step: Step) -> str | None:
-    """A labeled `// TODO` for a step only the web backend runs, or None for any other step."""
-    if step.navigate is not None:
-        # Web-only (BE-0464); an Android intent is a separate item, so there is nothing to generate.
-        return f"// TODO: navigate(url: {_s(step.navigate.url)}) — web-only; not generated"
-    if step.set_viewport is not None:
-        # Web-only (BE-0528): a device's screen has no size a test can set.
-        v = step.set_viewport
-        return (
-            f"// TODO: setViewport(width: {v.width}, height: {v.height}) — web-only; not generated"
-        )
-    return None
-
-
-def _device_control_todo(step: Step) -> str:
-    """A labeled `// TODO` for a step a generated test does not drive (device control / helpers)."""
-    if step.set_location is not None:
-        loc = step.set_location
-        # `run` drives it on adb (BE-0211, BE-0481); only the generated test lacks that route.
-        return (
-            f"// TODO: setLocation(lat: {loc.lat}, lon: {loc.lon}) — the emulator console / "
-            "in-app location receiver route (BE-0211, BE-0481) is not generated"
-        )
-    if step.push is not None:
-        return "// TODO: push — not generated; run it with bajutsu run"
-    if (todo := totp_todo(step)) is not None:
-        return todo
-    if step.email is not None:
-        return f"// TODO: email(into: {step.email.extract.var}) — poll mailbox + extract; not generated"
-    if step.generate is not None:
-        # A value computed in the bajutsu runner, not on the device; no UI Automator form (BE-0377).
-        kind = "random" if step.generate.random is not None else "datetime"
-        return (
-            f"// TODO: generate({kind}, into: {step.generate.into.var}) — runner-computed value; "
-            "not generated"
-        )
-    if step.manual is not None:
-        # A human takeover (BE-0185): no generated-test equivalent — a labeled TODO, not a silent skip.
-        return f"// TODO: manual step — {manual_todo(step.manual.label, step.manual.bypass)}"
-    if (todo := device_group_todo(step)) is not None:
-        return todo
-    # Work only the bajutsu runner does (BE-0472, BE-0516, BE-0522, BE-0533).
-    runner_only = eval_todo(step) or parse_json_todo(step) or parallel_todo(step)
-    if (todo := runner_only or websocket_todo(step)) is not None:
-        return todo
-    web_only = _web_only_todo(step)
-    if web_only is not None:
-        return web_only
-    if step.open_url is not None:
-        # The adb driver sends a scoped `am start` VIEW intent (BE-0487); the generated test has no
-        # shell channel to send one from.
-        return f"// TODO: openUrl({_s(step.open_url.url)}) — am start VIEW intent; not generated"
-    if step.handle_system_alert is not None:
-        # An iOS SpringBoard prompt (BE-0316); no Android equivalent — a system dialog is reached by
-        # an ordinary tap there. A labeled TODO, consistent with the device-family fallbacks above.
-        return (
-            "// TODO: handleSystemAlert — iOS-only (tap the system dialog directly); not generated"
-        )
-    return "// TODO: unsupported step"
+    return emit_by_kind(_STEP_EMITTERS, step)
 
 
 def _emit_wait(w: Wait) -> list[str]:

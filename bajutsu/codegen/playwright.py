@@ -27,25 +27,22 @@ from typing import Any
 
 from bajutsu.codegen._playwright_dict_match import DICT_MATCH_JS
 from bajutsu.codegen.common import (
+    RUNNER_ONLY_EMITTERS,
     WHITESPACE_ESCAPES,
     CleanupEmission,
-    device_group_todo,
+    StepEmitters,
+    emit_by_kind,
     escape_literal,
-    eval_todo,
     indent_lines,
     interrupts_setup_lines,
-    manual_todo,
     ms,
-    parallel_todo,
-    parse_json_todo,
     permissions_setup_lines,
     placeholder_todo,
     render_test_file,
     sleep_comment,
     sleep_ms,
     step_lines,
-    totp_todo,
-    websocket_todo,
+    unsupported_step,
 )
 from bajutsu.common.assertions import request_label
 from bajutsu.common.drivers import base
@@ -59,6 +56,27 @@ from bajutsu.common.scenario import (
     Scenario,
     Step,
 )
+from bajutsu.common.scenario.models.actions import (
+    Back,
+    Clear,
+    Copy,
+    Delete,
+    Drag,
+    HandleSystemAlert,
+    LongPress,
+    Navigate,
+    OpenUrl,
+    Paste,
+    Pinch,
+    Relaunch,
+    Rotate,
+    Scroll,
+    SelectText,
+    SetViewport,
+    Sleep,
+    Swipe,
+    TypeText,
+)
 from bajutsu.common.scenario.models.assertions import (
     AttributeMatch,
     CountMatch,
@@ -66,6 +84,7 @@ from bajutsu.common.scenario.models.assertions import (
     Wait,
     WaitRequest,
 )
+from bajutsu.common.scenario.models.point_selector import PointSelector
 
 # Wheel-scroll distance (px) a directional swipe emits — intrinsic to the gesture (BE-0227). The
 # delta is the physical scroll direction: an `up` swipe pushes the surface up, so the page scrolls
@@ -507,139 +526,210 @@ def _press(press: Press) -> list[str]:
     return lines + [f"await page.keyboard.press({_ts(press.key)});"] * press.count
 
 
-# One branch per scenario step kind: the count tracks the schema's size, not tangled logic, and a
-# split would leave no single place a new scenario step kind clearly belongs (BE-0386).
-def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
-    if step.tap is not None:
-        return _act(step.tap.as_selector(), "click()")
-    if step.double_tap is not None:
-        return _act(step.double_tap.as_selector(), "dblclick()")
-    if step.sleep is not None:
-        return [
-            sleep_comment(step.sleep.reason),
-            f"await page.waitForTimeout({sleep_ms(step.sleep.seconds)});",
-        ]
-    if step.back is not None:
-        # The web's `back` is browser history — the same primitive the driver's `back()` uses
-        # (`page.go_back()`), so codegen emits it faithfully rather than an unlabeled TODO (BE-0210).
-        return ["await page.goBack();"]
-    if step.navigate is not None:
-        url = step.navigate.url
-        if "${" in url:
-            # Substituted by the runner at run time; the generated test has no binding to read it from.
-            return [f"// TODO: navigate({_ts(url)}) — runtime-substituted URL; not generated"]
-        # `new URL(ref, base)` resolves a reference exactly as the driver's `urljoin` does (BE-0464).
-        return [f"await page.goto(new URL({_ts(url)}, BASE_URL).toString());"]
-    if step.set_viewport is not None:
-        v = step.set_viewport
-        # The same condition the driver waits on (BE-0528): the page reporting the new size.
-        return [
-            f"await page.setViewportSize({{ width: {v.width}, height: {v.height} }});",
-            "await page.waitForFunction(([w, h]) => window.innerWidth === w && "
-            f"window.innerHeight === h, [{v.width}, {v.height}], {{ timeout: {ms(v.timeout)} }});",
-        ]
-    if step.open_url is not None:
-        # Mobile-only (BE-0487): the web backend opens a URL with `navigate`.
-        return [f"// TODO: openUrl({_ts(step.open_url.url)}) — iOS / Android only; not generated"]
-    if step.long_press is not None:
-        return _act(
-            step.long_press.sel.as_selector(),
-            f"click({{ delay: {ms(step.long_press.duration)} }})",
-        )
-    if step.type is not None:
-        if step.type.into is not None:
-            return _act(step.type.into.as_selector(), f"fill({_ts(step.type.text)})")
-        return [f"await page.keyboard.type({_ts(step.type.text)});"]
-    if step.clear is not None:
-        # Playwright's Locator.clear() focuses and empties the field — the faithful peer of the
-        # driver's select-all-then-backspace clear (BE-0265).
-        return _act(step.clear.into.as_selector(), "clear()")
-    if step.delete is not None:
-        sel = step.delete.into.as_selector()
+def _tap_step(sel: PointSelector) -> list[str]:
+    return _act(sel.as_selector(), "click()")
+
+
+def _double_tap_step(sel: PointSelector) -> list[str]:
+    return _act(sel.as_selector(), "dblclick()")
+
+
+def _sleep_step(sleep: Sleep) -> list[str]:
+    return [
+        sleep_comment(sleep.reason),
+        f"await page.waitForTimeout({sleep_ms(sleep.seconds)});",
+    ]
+
+
+def _back_step(_action: Back) -> list[str]:
+    # The web's `back` is browser history — the same primitive the driver's `back()` uses
+    # (`page.go_back()`), so codegen emits it faithfully rather than an unlabeled TODO (BE-0210).
+    return ["await page.goBack();"]
+
+
+def _navigate_step(navigate: Navigate) -> list[str]:
+    url = navigate.url
+    if "${" in url:
+        # Substituted by the runner at run time; the generated test has no binding to read it from.
+        return [f"// TODO: navigate({_ts(url)}) — runtime-substituted URL; not generated"]
+    # `new URL(ref, base)` resolves a reference exactly as the driver's `urljoin` does (BE-0464).
+    return [f"await page.goto(new URL({_ts(url)}, BASE_URL).toString());"]
+
+
+def _set_viewport_step(v: SetViewport) -> list[str]:
+    # The same condition the driver waits on (BE-0528): the page reporting the new size.
+    return [
+        f"await page.setViewportSize({{ width: {v.width}, height: {v.height} }});",
+        "await page.waitForFunction(([w, h]) => window.innerWidth === w && "
+        f"window.innerHeight === h, [{v.width}, {v.height}], {{ timeout: {ms(v.timeout)} }});",
+    ]
+
+
+def _open_url_step(open_url: OpenUrl) -> list[str]:
+    # Mobile-only (BE-0487): the web backend opens a URL with `navigate`.
+    return [f"// TODO: openUrl({_ts(open_url.url)}) — iOS / Android only; not generated"]
+
+
+def _long_press_step(long_press: LongPress) -> list[str]:
+    return _act(
+        long_press.sel.as_selector(),
+        f"click({{ delay: {ms(long_press.duration)} }})",
+    )
+
+
+def _type_step(typed: TypeText) -> list[str]:
+    if typed.into is not None:
+        return _act(typed.into.as_selector(), f"fill({_ts(typed.text)})")
+    return [f"await page.keyboard.type({_ts(typed.text)});"]
+
+
+def _clear_step(clear: Clear) -> list[str]:
+    # Playwright's Locator.clear() focuses and empties the field — the faithful peer of the
+    # driver's select-all-then-backspace clear (BE-0265).
+    return _act(clear.into.as_selector(), "clear()")
+
+
+def _delete_step(delete: Delete) -> list[str]:
+    sel = delete.into.as_selector()
+    loc = _locator(sel)
+    if loc is None:
+        return [_unsupported_selector_todo(sel)]
+    # Focus, then backspace `count` times from the end — no repeat-count on a single press.
+    return [f"await {loc}.focus();"] + [
+        "await page.keyboard.press('Backspace');" for _ in range(delete.count)
+    ]
+
+
+def _select_step(select: SelectText) -> list[str]:
+    # Locator.selectText() selects the whole content — the web peer of select-all (BE-0265).
+    return _act(select.into.as_selector(), "selectText()")
+
+
+def _copy_step(_action: Copy) -> list[str]:
+    # `ControlOrMeta`, as for paste below: a bare Ctrl+C copies nothing in Chromium on macOS.
+    return ["await page.keyboard.press('ControlOrMeta+c');"]
+
+
+def _paste_step(paste: Paste) -> list[str]:
+    sel = paste.into.as_selector()
+    loc = _locator(sel)
+    if loc is None:
+        return [_unsupported_selector_todo(sel)]
+    # Focus, then the paste chord — `ControlOrMeta` so the generated spec pastes on a macOS host too.
+    return [f"await {loc}.focus();", "await page.keyboard.press('ControlOrMeta+v');"]
+
+
+def _swipe_step(sw: Swipe) -> list[str]:
+    if sw.on is not None and sw.direction is not None:
+        sel = sw.on.as_selector()
         loc = _locator(sel)
         if loc is None:
             return [_unsupported_selector_todo(sel)]
-        # Focus, then backspace `count` times from the end — no repeat-count on a single press.
-        return [f"await {loc}.focus();"] + [
-            "await page.keyboard.press('Backspace');" for _ in range(step.delete.count)
-        ]
-    if step.select is not None:
-        # Locator.selectText() selects the whole content — the web peer of select-all (BE-0265).
-        return _act(step.select.into.as_selector(), "selectText()")
-    if step.copy_ is not None:
-        # `ControlOrMeta`, as for paste below: a bare Ctrl+C copies nothing in Chromium on macOS.
-        return ["await page.keyboard.press('ControlOrMeta+c');"]
-    if step.paste is not None:
-        sel = step.paste.into.as_selector()
-        loc = _locator(sel)
-        if loc is None:
-            return [_unsupported_selector_todo(sel)]
-        # Focus, then the paste chord — `ControlOrMeta` so the generated spec pastes on a macOS host too.
-        return [f"await {loc}.focus();", "await page.keyboard.press('ControlOrMeta+v');"]
-    if step.press is not None:
-        return _press(step.press)
-    if step.swipe is not None:
-        sw = step.swipe
-        if sw.on is not None and sw.direction is not None:
-            sel = sw.on.as_selector()
-            loc = _locator(sel)
-            if loc is None:
-                return [_unsupported_selector_todo(sel)]
-            return _emit_swipe_direction(loc, sw.direction)
-        return ["// TODO: coordinate swipe (from/to) is not generated"]
-    if step.drag is not None:
-        sel = step.drag.on.as_selector()
-        loc = _locator(sel)
-        if loc is None:
-            return [_unsupported_selector_todo(sel)]
-        return _emit_drag_direction(loc, step.drag.direction)
-    if step.scroll is not None:
-        # A Playwright locator auto-scrolls its target into view before acting, so `scroll` maps to
-        # `scrollIntoViewIfNeeded` on the target — `direction` / `within` / `maxScrolls` / `amount`
-        # are subsumed by the browser's own scroll into view, which does its own stepping (BE-0326,
-        # BE-0400).
-        return _act(step.scroll.to.as_selector(), "scrollIntoViewIfNeeded()")
-    if step.wait is not None:
-        return _emit_wait(step.wait)
-    if step.pinch is not None:
-        return ["// TODO: multi-touch (pinch) is not generated for web"]
-    if step.rotate is not None:
-        return ["// TODO: multi-touch (rotate) is not generated for web"]
-    if step.handle_system_alert is not None:
-        # An iOS SpringBoard permission prompt (BE-0316); the web has no OS-level prompt, so there is
-        # nothing to generate — a labeled TODO, like the multi-touch fallbacks above.
-        return [
-            "// TODO: handleSystemAlert — iOS-only; the web has no OS-level prompt; not generated"
-        ]
-    if step.relaunch is not None:
-        return ["await page.goto(BASE_URL);"]
-    if step.assert_ is not None:
-        return [line for a in step.assert_ for line in _emit_assertion(a)]
-    if step.generate is not None:
-        # A value computed in the bajutsu runner (a generator draw or a clock read), not in the
-        # page; no Playwright form, so a labeled TODO names what to wire (BE-0377).
-        kind = "random" if step.generate.random is not None else "datetime"
-        return [
-            f"// TODO: generate({kind}, into: {step.generate.into.var}) — runner-computed value; "
-            "not generated"
-        ]
-    if step.manual is not None:
-        # A human takeover (BE-0185): an operation only a human can perform, rendered as a labeled
-        # TODO rather than a silent skip — the same honest boundary the device-control TODOs keep.
-        return [f"// TODO: manual step — {manual_todo(step.manual.label, step.manual.bypass)}"]
-    if (todo := device_group_todo(step)) is not None:
-        return [todo]
-    if (todo := eval_todo(step)) is not None:
-        return [todo]
-    if (todo := parse_json_todo(step)) is not None:
-        return [todo]
-    if (todo := parallel_todo(step)) is not None:
-        return [todo]
-    if (todo := websocket_todo(step)) is not None:
-        return [todo]
-    if (todo := totp_todo(step)) is not None:
-        return [todo]
-    return ["// TODO: unsupported step"]
+        return _emit_swipe_direction(loc, sw.direction)
+    return ["// TODO: coordinate swipe (from/to) is not generated"]
+
+
+def _drag_step(drag: Drag) -> list[str]:
+    sel = drag.on.as_selector()
+    loc = _locator(sel)
+    if loc is None:
+        return [_unsupported_selector_todo(sel)]
+    return _emit_drag_direction(loc, drag.direction)
+
+
+def _scroll_step(scroll: Scroll) -> list[str]:
+    # A Playwright locator auto-scrolls its target into view before acting, so `scroll` maps to
+    # `scrollIntoViewIfNeeded` on the target — `direction` / `within` / `maxScrolls` / `amount`
+    # are subsumed by the browser's own scroll into view, which does its own stepping (BE-0326,
+    # BE-0400).
+    return _act(scroll.to.as_selector(), "scrollIntoViewIfNeeded()")
+
+
+def _pinch_step(_action: Pinch) -> list[str]:
+    return ["// TODO: multi-touch (pinch) is not generated for web"]
+
+
+def _rotate_step(_action: Rotate) -> list[str]:
+    return ["// TODO: multi-touch (rotate) is not generated for web"]
+
+
+def _handle_system_alert_step(_action: HandleSystemAlert) -> list[str]:
+    # An iOS SpringBoard permission prompt (BE-0316); the web has no OS-level prompt, so there is
+    # nothing to generate — a labeled TODO, like the multi-touch fallbacks above.
+    return ["// TODO: handleSystemAlert — iOS-only; the web has no OS-level prompt; not generated"]
+
+
+def _relaunch_step(_action: Relaunch) -> list[str]:
+    return ["await page.goto(BASE_URL);"]
+
+
+def _assert_step(assertions: list[Assertion]) -> list[str]:
+    return [line for a in assertions for line in _emit_assertion(a)]
+
+
+def _wait_step(wait: Wait) -> list[str]:
+    return _emit_wait(wait)
+
+
+# One entry per scenario step kind, so a kind the schema gains has to be placed here (BE-0386).
+_STEP_EMITTERS: StepEmitters = {
+    **RUNNER_ONLY_EMITTERS,
+    "tap": _tap_step,
+    "tap_point": unsupported_step,
+    "double_tap": _double_tap_step,
+    "long_press": _long_press_step,
+    "type": _type_step,
+    "select": _select_step,
+    "clear": _clear_step,
+    "delete": _delete_step,
+    "copy_": _copy_step,
+    "paste": _paste_step,
+    "press": _press,
+    "select_option": unsupported_step,
+    "select_photos": unsupported_step,
+    "set_picker_value": unsupported_step,
+    "choose_files": unsupported_step,
+    "swipe": _swipe_step,
+    "drag": _drag_step,
+    "scroll": _scroll_step,
+    "back": _back_step,
+    "navigate": _navigate_step,
+    "open_url": _open_url_step,
+    "set_viewport": _set_viewport_step,
+    "pinch": _pinch_step,
+    "rotate": _rotate_step,
+    "wait": _wait_step,
+    "sleep": _sleep_step,
+    "assert_": _assert_step,
+    "relaunch": _relaunch_step,
+    "set_location": unsupported_step,
+    "set_posture": unsupported_step,
+    "set_orientation": unsupported_step,
+    "push": unsupported_step,
+    "use": unsupported_step,
+    "http": unsupported_step,
+    "email": unsupported_step,
+    "clear_keychain": unsupported_step,
+    "clear_clipboard": unsupported_step,
+    "set_clipboard": unsupported_step,
+    "set_mocks": unsupported_step,
+    "background": unsupported_step,
+    "foreground": unsupported_step,
+    "override_status_bar": unsupported_step,
+    "clear_status_bar": unsupported_step,
+    "handle_system_alert": _handle_system_alert_step,
+    "web": unsupported_step,
+    "app": unsupported_step,
+    "steps": unsupported_step,
+    "if_": unsupported_step,
+    "for_each": unsupported_step,
+    "while_": unsupported_step,
+    "group": unsupported_step,
+}
+
+
+def _emit_step(step: Step) -> list[str]:
+    return emit_by_kind(_STEP_EMITTERS, step)
 
 
 def _emit_wait(w: Wait) -> list[str]:
