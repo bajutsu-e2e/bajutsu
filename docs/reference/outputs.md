@@ -196,7 +196,7 @@ The keys are the fields of [`StepOutcome`](../../bajutsu/common/orchestrator/typ
 | `actuations`, `dropped_actuations` | What the driver did: gesture, channel, coordinates, and their unit |
 | `before_screenshot` | Where `before.png` came from: `source` (`fresh` or `reused`), and `declined`, why a previous image was not copied |
 | `generated` | Value a `generate` step produced |
-| `warnings` | Non-fatal notes such as a wall-clock jump during `totp`. On the web, also each JavaScript dialog the run dismissed and each uncaught page error, up to 20 per step |
+| `warnings` | Non-fatal notes such as a wall-clock jump during `totp`. On the web, also each popup or new tab that opened, each JavaScript dialog the run dismissed, and each uncaught page error, up to 20 per step |
 | `parallel_exchanges` | One record per request of a `parallel` step |
 | `while_runs`, `while_checks` | Body run count and every condition check of a `while` step |
 | `app_crashed` | `true` when the driver confirmed the app crashed |

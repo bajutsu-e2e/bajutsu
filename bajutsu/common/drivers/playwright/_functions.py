@@ -9,6 +9,7 @@ import math
 import re
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any, cast
+from urllib.parse import urlsplit
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.devices.browsers import browser_launch
@@ -641,6 +642,17 @@ def _nav_reason(exc: BaseException, target: str) -> str:
         return type(exc).__name__
     first = lines[0].replace(target, "<url>")
     return re.sub(r"\s+at\s+\S+\s*$", "", first)
+
+
+def _page_address(url: str) -> str:
+    """*url* without credentials, query, or fragment, any of which can carry a secret.
+
+    A non-HTTP address is cut to its scheme: a `data:` URL holds the whole document.
+    """
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https"):
+        return f"{parts.scheme}:" if parts.scheme else "an unknown address"
+    return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}{parts.path}"
 
 
 def web_is_alive(driver: PlaywrightDriver, elements: list[base.Element]) -> bool:

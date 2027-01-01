@@ -46,6 +46,7 @@ from ._functions import (
     _is_main_frame,
     _is_playwright_timeout,
     _nav_reason,
+    _page_address,
     _playwright_error_types,
     _rotate_point,
     _size_context_kwargs,
@@ -455,6 +456,10 @@ class PlaywrightDriver:
         self._navigation_pending = False
         self._cdp = None  # the old CDP session belonged to the previous context; re-open lazily
         self._register_health_handlers()
+        # Bound after the context's own page exists, so only a popup or a new tab reaches it.
+        on = getattr(self._context, "on", None)
+        if on is not None:
+            on("page", self._on_new_page)
 
     def _register_health_handlers(self) -> None:
         on = getattr(self._page, "on", None)
@@ -478,6 +483,43 @@ class PlaywrightDriver:
             self._page_events.append(note)
         else:
             self._page_events_omitted += 1
+
+    def _on_new_page(self, page: Any) -> None:
+        """Record a popup or new tab in the step's evidence, which the driver does not follow."""
+        if page is self._page:  # the context's own page, never a popup
+            return
+        self._note_page_event(
+            f"a new page (popup or tab) opened at {_page_address(page.url)}; "
+            "the run keeps driving the original page"
+        )
+        on = getattr(page, "on", None)
+        if on is not None:
+            on("dialog", self._on_new_page_dialog)
+            on("pageerror", self._on_new_page_error)
+            if page.url in ("", "about:blank"):
+                self._note_first_address(on)
+
+    def _note_first_address(self, on: Any) -> None:
+        # `window.open` then a script navigation reports the popup before it has an address.
+        noted = False
+
+        def navigated(frame: Any) -> None:
+            nonlocal noted
+            if noted or not _is_main_frame(frame) or frame.url in ("", "about:blank"):
+                return
+            noted = True
+            self._note_page_event(f"the new page navigated to {_page_address(frame.url)}")
+
+        on("framenavigated", navigated)
+
+    def _on_new_page_error(self, error: Any) -> None:
+        # Not added to `_page_errors`: the crawl's crash signal covers the page it drives.
+        self._note_page_event(f"uncaught error on a new page: {error}")
+
+    def _on_new_page_dialog(self, dialog: Any) -> None:
+        kind = getattr(dialog, "type", "dialog")
+        self._note_page_event(f"JavaScript {kind} dialog on a new page dismissed: {dialog.message}")
+        dialog.dismiss()
 
     def _on_response(self, response: Any) -> None:
         # Only the top-level (main-frame) navigation's status signals a "navigated to an error";
@@ -514,7 +556,7 @@ class PlaywrightDriver:
         dialog.dismiss()  # fixed, non-destructive policy (alert→close, confirm→cancel, stay)
 
     def drain_page_events(self) -> list[str]:
-        """Dialogs and uncaught errors since the last call, for the step's evidence.
+        """New pages, dialogs, and uncaught errors since the last call, for the step's evidence.
 
         Separate from `pop_dialogs` / `pop_page_errors`, which the crawl consumes.
         """
@@ -1913,12 +1955,15 @@ class PlaywrightDriver:
         """A collector hooked to this driver's page (Playwright sees every request natively).
 
         Lets the run loop's `request` assertion + network evidence work on web (BE-0054). `mocks` are
-        fulfilled in-process via `page.route`. Imported lazily to keep the page private.
+        fulfilled in-process. The whole context is observed and mocked, so a popup's requests
+        count too. Imported lazily to keep the page private.
         """
         from bajutsu.common.drivers.web_network import WebNetworkCollector
 
         self._delays_mocks = any(m.respond.delay_ms for m in mocks or [])
-        return WebNetworkCollector(self._page, mocks, injected=self.injected_header_names)
+        return WebNetworkCollector(
+            self._page, mocks, injected=self.injected_header_names, context=self._context
+        )
 
     # Runs anywhere Bajutsu runs (BE-0450): None means no host restriction.
     HOST_OS: frozenset[str] | None = None
