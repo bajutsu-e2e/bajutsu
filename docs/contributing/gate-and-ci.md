@@ -155,8 +155,8 @@ A newer push to a PR cancels the stale run. Each merge to `main` keeps its own r
 
 `CodeQL` analyzes the product code and skips `tests/`, which
 [`codeql-config.yml`](../../.github/codeql/codeql-config.yml) excludes. The tests pass made-up
-secrets to product functions. A scan that covered them would report the product line as handling a
-real secret and fail the required check.
+secrets to product functions. A scan of the tests would report that product line as handling a real
+secret. The required check would then fail.
 
 ### Required checks
 
