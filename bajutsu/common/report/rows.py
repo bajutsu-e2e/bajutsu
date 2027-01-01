@@ -816,7 +816,7 @@ def _expects_data(r: RunResult, definition: dict[str, Any] | None) -> dict[str, 
             "dropped_expect_actuations": r.dropped_expect_actuations,
             "warnings": r.expect_warnings,
         }
-    if not planned:
+    if not planned and not r.expect_warnings:
         return None
     rows = []
     for a in planned:

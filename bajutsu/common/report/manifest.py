@@ -552,6 +552,9 @@ def scenario_result_dict(r: RunResult) -> dict[str, object]:
     `manifest.json` carries for the scenario under `scenarios`, stamped with the manifest's
     `schemaVersion` so a reader knows which shape it holds. `manifest.json` stays the run's single
     source of truth; this file is the partial record a crashed run leaves behind.
+
+    A scenario that raised before its verdict leaves one too: a failed entry with the reason, and
+    no steps, artifacts, or duration.
     """
     return {"schemaVersion": SCHEMA_VERSION, "scenario": _scenario_dict(r)}
 

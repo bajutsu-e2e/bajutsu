@@ -59,3 +59,14 @@ def test_a_derived_secret_is_masked_in_expect_warnings() -> None:
     )
     mask_derived_text(result, Redactor(None).with_values(["tok-123456"]))
     assert "tok-123456" not in result.expect_warnings[0]
+
+
+def test_an_unevaluated_expect_still_shows_what_the_page_said() -> None:
+    result = RunResult(
+        scenario="e", ok=False, steps=[], expect_warnings=["uncaught page error: boom"]
+    )
+    definition = _scenario({"name": "e", "steps": [{"assert": _PRESENT}], "expect": _PRESENT})
+    for definitions in ([definition.model_dump(by_alias=True, exclude_none=True)], None):
+        page = html_report("r", [result], definitions=definitions)
+        assert "expectations (not evaluated)" in page
+        assert "uncaught page error: boom" in page

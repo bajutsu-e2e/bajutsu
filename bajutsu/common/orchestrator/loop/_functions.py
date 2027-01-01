@@ -1625,10 +1625,16 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 runtimes = (
                     roster.live(target_runtimes) if roster is not None else target_runtimes or {}
                 )
-                for each_driver in dict.fromkeys(
-                    (driver, *(rt.driver for rt in runtimes.values()))
-                ):
-                    expect_warnings.extend(drain_page_events(each_driver))
+                expect_warnings.extend(drain_page_events(driver))
+                drained = {id(driver)}
+                for name, rt in runtimes.items():
+                    if id(rt.driver) in drained:
+                        continue
+                    drained.add(id(rt.driver))
+                    # Named, so the one flat list still says which page raised each event.
+                    expect_warnings.extend(
+                        f"{name}: {event}" for event in drain_page_events(rt.driver)
+                    )
             if chain is not None:
                 # After `expect` settles, so a retry's earlier results are not chained, and before
                 # `cleanup`, the order the manifest's chain walks the phases in.
