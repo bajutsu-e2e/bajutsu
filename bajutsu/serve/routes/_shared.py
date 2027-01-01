@@ -292,12 +292,13 @@ ROUTES: tuple[Route, ...] = (
         "GET", "/api/environments", lambda state, _ctx: ops.list_environments(state), role="viewer"
     ),
     # --- GET: text responses (content_type) ---
+    # Admin: the series name every org and worker, across tenants.
     Route(
         "GET",
         "/metrics",
         lambda state, _ctx: ops.render_metrics(state),
         content_type=ops.PROMETHEUS_CONTENT_TYPE,
-        role="viewer",
+        role="admin",
     ),
     Route(
         "GET",
@@ -709,13 +710,14 @@ ROUTES: tuple[Route, ...] = (
         ),
         role="editor",
     ),
+    # Editor: it reads the screen of the deployment's device.
     Route(
         "POST",
         "/api/doctor",
         lambda state, ctx: ops.doctor_check(
             state, ctx.body(), actor=ctx.actor(), session=ctx.session()
         ),
-        role="viewer",
+        role="editor",
     ),
     Route(
         "POST",
