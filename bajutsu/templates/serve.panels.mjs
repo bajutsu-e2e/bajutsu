@@ -5,7 +5,7 @@
 // (the record/replay job ids, the selected run, the Run-result show/hide hooks) lives on the shared
 // `state` object rather than module-level lets, since more than one module writes it.
 import {
-  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, postFile, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, once,
+  $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, postFile, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, savedJob, once,
   openModal, closeModal, showView, pushAddress, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable, hook, registerHooks,
   restoreRun, purgeRun, retentionDays, canRelease, lockBadge, releaseHold, labelParam, setLabelChoice, copyShareLink,
@@ -482,6 +482,7 @@ async function runTriage(id){
     url:'/api/triage',body:{runId:id,target,scenario,ai},
     onStart:d=>{if(current())state.triageJobId=d.jobId;},
     onEnd:()=>{if(current())state.triageJobId=null;},
+    onReset:()=>{const l=tq('#triage-log');if(l)l.textContent='';},
     onLog:line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},onDone:j=>triageDone(id,target,scenario,j)});
   // A later Triage owns the panel now, so this run's stream must not write into it.
   // That Triage may sit under the other root, leaving this panel on the page, so free its button too.
@@ -857,17 +858,20 @@ function initPanels(){
     const rep0=$('#rec-report');if(rep0)rep0.innerHTML='';
     const rs0=$('#rec-runstatus');if(rs0)setStatus(rs0,'','');
     hideReportPanel();hideHandoffPanel();
-    state.recPoll=await startJob({
-      prev:state.recPoll,btn:$('#rec-go'),stop:$('#rec-stop'),busyLabel:'Authoring…',status:$('#rec-status'),
-      url:'/api/record',body:{
-        goal,target:$('#rec-target').value,
-        udid:$('#rec-device').value||'booted',name:$('#rec-name').value.trim()||undefined,
-        erase:$('#rec-erase').checked,systemAlertHandling:$('#rec-nodismiss').checked?false:undefined,
-        headed:$('#rec-headed').checked||undefined},
-      onStart:d=>{state.recPath=d.path;state.recJobId=d.jobId;},
-      onEnd:()=>{state.recPoll=null;state.recJobId=null;hideHandoffPanel();syncRecActions();},
-      onLog:line=>appendLine($('#rec-out'),line),onDone:recDone,onHuman:onHandoffRequest});
+    state.recPoll=await recordJob({body:{
+      goal,target:$('#rec-target').value,
+      udid:$('#rec-device').value||'booted',name:$('#rec-name').value.trim()||undefined,
+      erase:$('#rec-erase').checked,systemAlertHandling:$('#rec-nodismiss').checked?false:undefined,
+      headed:$('#rec-headed').checked||undefined}});
   };
+  // One record start, or (with `resume`) the one a reload left running.
+  const recordJob=extra=>startJob({
+    prev:state.recPoll,btn:$('#rec-go'),stop:$('#rec-stop'),busyLabel:'Authoring…',status:$('#rec-status'),
+    url:'/api/record',key:'record',...extra,
+    onStart:d=>{state.recPath=d.path;state.recJobId=d.jobId;},
+    onEnd:()=>{state.recPoll=null;state.recJobId=null;hideHandoffPanel();syncRecActions();},
+    onReset:()=>{$('#rec-out').textContent='';},
+    onLog:line=>appendLine($('#rec-out'),line),onDone:recDone,onHuman:onHandoffRequest});
   // Run the current scenario in place, without switching to Replay. Persist the YAML first (creating
   // the file for hand-pasted YAML; a parse error means it isn't runnable, so it's surfaced and Run
   // stops), then start a normal run: the live log streams to the Progress console (like Generate) and
@@ -894,6 +898,7 @@ function initPanels(){
       },
       onStart:d=>{state.recRunJobId=d.jobId;},
       onEnd:()=>{state.recRunPoll=null;state.recRunJobId=null;},
+      onReset:()=>{$('#rec-out').textContent='';},
       onLog:line=>appendLine($('#rec-out'),line),onDone:recRunDone});
   };
   const saveRecYaml=()=>once('rec-save',$('#rec-save'),async()=>{
@@ -907,6 +912,14 @@ function initPanels(){
   // Replay.
   wireFileZone($('#replay-upload-pick'),$('#replay-upload-file'),$('#replay-upload-drop'),chooseReplayUpload);
   initRunBinary();
+  // One Replay run start, or (with `resume`) the one a reload left running.
+  const replayJob=extra=>startJob({
+    prev:state.poll,btn:$('#go'),stop:$('#stop'),busyLabel:'Running…',status:$('#status'),
+    url:'/api/run',key:'run',...extra,
+    onStart:d=>{state.runJobId=d.jobId;clearRunBinary();},
+    onEnd:()=>{state.poll=null;state.runJobId=null;},
+    onReset:()=>{$('#out').textContent='';},
+    onLog:line=>appendLine($('#out'),line),onDone:runDone});
   const startReplayRun=async()=>{
     if(hook('fanOut')())return hook('dispatchRunSet')();  // the server routes each job by platform (BE-0484)
     // A binary still hashing or uploading is not yet named by the run, so starting now would run
@@ -914,18 +927,17 @@ function initPanels(){
     if(runBinaryBusy){setStatus($('#status'),'the binary is still uploading — try again once it finishes','ng');return;}
     $('#out').textContent='';  // Replay's own pane clearing (the shared start skeleton lives in startJob)
     clearReport(NO_REPORT_YET);
-    state.poll=await startJob({
-      prev:state.poll,btn:$('#go'),stop:$('#stop'),busyLabel:'Running…',status:$('#status'),
-      url:'/api/run',body:{
-        scenario:$('#scn').value,target:$('#target').value,udid:pickedUdids().join(',')||'booted',
-        workers:parseInt($('#workers').value,10)||1,headed:$('#headed').checked||undefined,
-        erase:$('#erasedev').checked||undefined,rebuild:$('#rebuild').checked||undefined,
-        systemAlertHandling:$('#nodismiss').checked?false:undefined,...runBinaryOverride()},
-      onStart:d=>{state.runJobId=d.jobId;clearRunBinary();},
-      onEnd:()=>{state.poll=null;state.runJobId=null;},
-      onLog:line=>appendLine($('#out'),line),onDone:runDone});
+    state.poll=await replayJob({body:{
+      scenario:$('#scn').value,target:$('#target').value,udid:pickedUdids().join(',')||'booted',
+      workers:parseInt($('#workers').value,10)||1,headed:$('#headed').checked||undefined,
+      erase:$('#erasedev').checked||undefined,rebuild:$('#rebuild').checked||undefined,
+      systemAlertHandling:$('#nodismiss').checked?false:undefined,...runBinaryOverride()}});
     if(!state.poll)clearReport(NO_REPORT);  // the run never started
   };
+  // Reattach to the jobs a reload left running in this tab.
+  const record=savedJob('record'),replay=savedJob('run');
+  if(record){$('#rec-run').disabled=true;recordJob({resume:record}).then(es=>{state.recPoll=es;});}
+  if(replay)replayJob({resume:replay}).then(es=>{state.poll=es;});
   // Record and Replay (BE-0560 unit 3, rule 4): one delegated listener per event type on each
   // screen root, dispatching on the control's id, instead of a binding per control. The two
   // modals Record/Replay own (the human handoff and the scenario viewer) are their own roots

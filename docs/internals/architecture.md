@@ -99,7 +99,7 @@ Practical consequences:
 | New config key | [`bajutsu/common/config/schema/`](../../bajutsu/common/config/schema/) (`target_config.py`, `defaults.py`, or `platform/`) | Expose it in [`bajutsu/common/config/effective/`](../../bajutsu/common/config/effective/). Run `make docs-reference`. |
 | New evidence kind | `_CAPTURE_KINDS` in [`bajutsu/common/scenario/models/_base.py`](../../bajutsu/common/scenario/models/_base.py) | Writer branch in `capture()` in [`bajutsu/common/evidence/core/_functions.py`](../../bajutsu/common/evidence/core/_functions.py). |
 | New AI provider | [`bajutsu/common/ai/`](../../bajutsu/common/ai/) (`<name>.py`) | Register in [`bajutsu/common/ai/registry.py`](../../bajutsu/common/ai/registry.py) (see [recording-agent](recording-agent.md)). |
-| New serve endpoint | `Route` in [`bajutsu/serve/routes/_shared.py`](../../bajutsu/serve/routes/_shared.py), logic in [`bajutsu/serve/operations/`](../../bajutsu/serve/operations/) | Role in [`bajutsu/serve/authz.py`](../../bajutsu/serve/authz.py) (`required_role`). |
+| New serve endpoint | `Route` in [`bajutsu/serve/routes/_shared.py`](../../bajutsu/serve/routes/_shared.py), logic in [`bajutsu/serve/operations/`](../../bajutsu/serve/operations/) | The `role` of the `Route`, which [`authz.py`](../../bajutsu/serve/authz.py) reads. |
 
 Generated references under `docs/reference/generated/` come from `make docs-reference`. Never edit them by hand.
 

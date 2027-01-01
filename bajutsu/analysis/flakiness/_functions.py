@@ -12,7 +12,7 @@ from bajutsu.analysis.audit import canonical_os, classify_stability, unknown_os_
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.os import DeviceOS
 from bajutsu.common.devices.runs import coordinates_from_manifest
-from bajutsu.common.report.manifest import scenario_cancelled
+from bajutsu.common.report.manifest import scenario_cancelled, scenario_unfinished
 from bajutsu.common.run_meta.id import parse_run_id_timestamp
 from bajutsu.serve.server.db import RunRecord
 
@@ -40,11 +40,12 @@ def _scenario_name(record: RunRecord) -> str:
 def _scenario_results(record: RunRecord) -> list[tuple[str, bool | None]]:
     """The per-scenario (name, ok) verdicts a run's summary carries, or empty for a legacy row.
 
-    `ok` is None for a scenario a cancel stopped, which judged nothing.
+    `ok` is None for a scenario a cancel stopped, or an aborted run never finished: neither judged
+    anything.
     """
     raw = record.summary.get("scenarioResults")
     return [
-        (name, None if item.get("cancelled") else bool(item.get("ok")))
+        (name, None if item.get("cancelled") or item.get("unfinished") else bool(item.get("ok")))
         for item in (raw if isinstance(raw, list) else [])
         if isinstance(item, Mapping) and isinstance(name := item.get("name"), str) and name
     ]
@@ -259,6 +260,7 @@ def _record_from_manifest(manifest: Mapping[str, object]) -> RunRecord:
             "scenarioResults": [
                 {"name": s["scenario"], "ok": bool(s.get("ok"))}
                 | ({"cancelled": True} if scenario_cancelled(s) else {})
+                | ({"unfinished": True} if scenario_unfinished(manifest, s) else {})
                 for s in entries
             ],
         },

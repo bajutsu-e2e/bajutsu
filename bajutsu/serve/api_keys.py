@@ -25,7 +25,7 @@ from datetime import UTC, datetime, timedelta
 from bajutsu.common.run_identity.signing import format_signing_key, generate_signing_pair
 from bajutsu.serve import oplog
 from bajutsu.serve.authz import _ROLE_RANK, _record_audit
-from bajutsu.serve.gate import forbidden_for_api_key
+from bajutsu.serve.gate import Refusal, forbidden_for_api_key
 from bajutsu.serve.sessions import API_KEY, Principal, api_key_identity
 from bajutsu.serve.state import ServeState
 
@@ -56,14 +56,6 @@ class NewKey:
     # which is shown once beside `value` and never stored (BE-0576).
     public_key: str = ""
     signing_key: str = ""
-
-
-@dataclass(frozen=True)
-class Refusal:
-    """How to turn away a request whose key does not admit it. The body says no more than that."""
-
-    status: int
-    error: str
 
 
 _UNAUTHORIZED = Refusal(401, "unauthorized")

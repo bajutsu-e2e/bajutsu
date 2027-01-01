@@ -88,6 +88,8 @@ After a config change, you can decline and keep the text to copy. The page does 
 
 Triage shows a proposed fix as a diff. **Apply fix** and **Apply & re-run** write it. A fix that would weaken or break the scenario shows its warnings and has no apply button. The panel decides this in [`serve.pure.mjs`](../../bajutsu/templates/serve.pure.mjs). [`triage --apply --write`](../reference/cli.md#triage) follows the same rule.
 
+Reloading the tab during a run, record, crawl, or run set brings back its log and Stop.
+
 A job whose result names an error ends its panel's log with an `error:` line.
 
 A log follows its newest line while you are at its bottom, and stays put once you scroll up.

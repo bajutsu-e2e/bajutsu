@@ -9,7 +9,8 @@ from .route import MAX_JSON_BODY_BYTES, Route
 
 def _match_template(template: str, path: str) -> dict[str, str] | None:
     """Match a concrete *path* against one FastAPI-style *template*, returning the bound path
-    parameters (raw, not URL-decoded) or None. A `{name}` binds exactly one segment; a
+    parameters (raw, not URL-decoded) or None. A `{name}` binds exactly one segment, and
+    `{name}.zip` a segment with that suffix; a
     `{name:path}` (only valid as the final segment) binds the greedy remainder including slashes."""
     if "{" not in template:  # exact route — the common case
         return {} if template == path else None
@@ -17,14 +18,16 @@ def _match_template(template: str, path: str) -> dict[str, str] | None:
     p_segs = path.split("/")
     params: dict[str, str] = {}
     for i, seg in enumerate(t_segs):
-        if seg.startswith("{") and seg.endswith("}"):
-            name = seg[1:-1]
+        if seg.startswith("{") and "}" in seg:
+            name, _, suffix = seg[1:].partition("}")
             if name.endswith(":path"):  # greedy remainder, must be the last template segment
                 params[name[: -len(":path")]] = "/".join(p_segs[i:])
                 return params
             if i >= len(p_segs):
                 return None
-            params[name] = p_segs[i]
+            if not p_segs[i].endswith(suffix):
+                return None
+            params[name] = p_segs[i].removesuffix(suffix)
         elif i >= len(p_segs) or p_segs[i] != seg:
             return None
     return params if len(p_segs) == len(t_segs) else None

@@ -119,6 +119,19 @@ def test_a_failing_cell_names_its_failing_step(tmp_path: Path) -> None:
     assert cell["failingStep"] == {"phase": "main", "index": 0, "action": "tap", "reason": "boom"}
 
 
+def test_a_cancelled_cell_reads_cancelled_not_failed(tmp_path: Path) -> None:
+    _write_run(tmp_path, "r1", {"a": False})
+    path = tmp_path / "r1" / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["scenarios"][0]["failure"] = "cancelled"
+    path.write_text(json.dumps(manifest))
+
+    chain = resolve(_doc({"run": "r1"}), _reader(tmp_path))["chains"][0]
+
+    assert (chain["cells"][0]["outcome"], chain["cells"][0]["failingStep"]) == ("cancelled", None)
+    assert (chain["passing"], chain["total"]) == (0, 1)
+
+
 def test_a_scenario_member_keeps_only_that_scenario(tmp_path: Path) -> None:
     _write_run(tmp_path, "r1", {"a": True, "b": False})
 

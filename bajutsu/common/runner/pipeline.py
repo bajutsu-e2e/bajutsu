@@ -785,7 +785,7 @@ class _ScenarioRunner:
             return None
         return RunArtifactWriter(self.run_dir, self.redactor.with_values(derived))
 
-    def _masked_fault(self, fault: Exception | None, derived: DerivedSecrets) -> str:
+    def _masked_fault(self, fault: BaseException | None, derived: DerivedSecrets) -> str:
         """An infrastructure fault's text, masked: it can quote what the backend was sent."""
         # Result-bound, so no `redact.fields` rules: one would cut the message off at a key (BE-0331).
         redactor = self.result_redactor.with_values(derived.values)
@@ -1068,6 +1068,43 @@ class _ScenarioRunner:
             result.failure = f"{result.failure}; {reason}" if result.failure else reason
             result.ok = False
 
+    def _record_raised(
+        self,
+        s: Scenario,
+        sid: str,
+        exc: BaseException,
+        before: HookPhaseResult | None,
+        scratch_dir: Path | None,
+        derived: DerivedSecrets,
+    ) -> None:
+        """Keep why a scenario raised, and what its teardown then did, in its `result.json`.
+
+        The two scenario lists are a pair, so a `beforeScenario` that already seeded must be undone
+        even when the scenario never reached a verdict of its own (BE-0491). Writing the result is
+        what lets the aborted run's report name this reason. Nothing here may replace *exc*.
+        """
+        fault = f"{type(exc).__name__}: {self._masked_fault(exc, derived)}".removesuffix(": ")
+        result = RunResult(
+            scenario=s.name,
+            ok=False,
+            steps=[],
+            backend=self.actuator or "",
+            sid=sid,
+            failure=f"the scenario raised before it produced a verdict: {fault}",
+        )
+        try:
+            self._after_scenario(s, sid, result, before, scratch_dir)
+        except Exception as teardown:  # noqa: BLE001  # it joins the reason instead
+            why = self._masked_fault(teardown, derived)
+            result.failure = f"{result.failure}; afterScenario raised: {why}"
+            _logger.warning(
+                "scenario %s: afterScenario also raised: %s",
+                s.name,
+                self.redactor.mask_printed(why),
+            )
+        mask_derived_text(result, Redactor(None).with_values(derived.values))
+        self._write_result(s, sid, result)
+
     def _run_one_recorded(
         self, i: int, s: Scenario, sid: str, derived: DerivedSecrets
     ) -> RunResult:
@@ -1178,30 +1215,8 @@ class _ScenarioRunner:
         try:
             result = self._run_one_impl(i, s, sid, derived, outputs, scratch)
         except BaseException as exc:
-            # A `DeviceError` is re-raised on purpose deeper in, and a crash can escape too. The two
-            # scenario lists are a pair, so a `beforeScenario` that already seeded must be undone
-            # even when the scenario never reached a verdict of its own (BE-0491).
-            try:
-                self._after_scenario(
-                    s,
-                    sid,
-                    RunResult(
-                        scenario=s.name,
-                        ok=False,
-                        steps=[],
-                        backend=self.actuator or "",
-                        sid=sid,
-                        failure=f"the scenario raised before it produced a verdict: {exc}",
-                    ),
-                    before,
-                    scratch_dir,
-                )
-            except Exception as teardown:  # noqa: BLE001  # it must not replace `exc`
-                _logger.warning(
-                    "scenario %s: afterScenario also raised: %s",
-                    s.name,
-                    self.redactor.mask_printed(self._masked_fault(teardown, derived)),
-                )
+            # A `DeviceError` is re-raised on purpose deeper in, and a crash can escape too.
+            self._record_raised(s, sid, exc, before, scratch_dir, derived)
             raise
         self._finish_hooks(s, sid, result, before, scratch_dir, derived)
         # Every consumer from here on — result.json, the manifest and reports, CI annotations, a
