@@ -33,6 +33,7 @@ from bajutsu.common.report.html import html_report
 from bajutsu.common.report.load import _step
 from bajutsu.common.report.richtext import _step_desc_parts
 from bajutsu.common.report.rows import _step_run_row
+from bajutsu.common.report.tree_store import TreeStore
 from bajutsu.common.scenario import Component, Scenario, Step, expand_components
 from bajutsu.common.scenario.models.scenario._functions import _iter_steps
 from bajutsu.common.scenario.models.scenario._open_urls import _children
@@ -295,7 +296,9 @@ def test_exchanges_survive_the_manifest_round_trip() -> None:
         result = _run([_race(url, "/a", "/b")])
     stored = json.loads(json.dumps(asdict(result.steps[0])))
     assert _step(stored).parallel_exchanges == result.steps[0].parallel_exchanges
-    row = _step_run_row(1, {"parallel": {"steps": [{}, {}]}}, result.steps[0], None, 0.0)
+    row = _step_run_row(
+        1, {"parallel": {"steps": [{}, {}]}}, result.steps[0], None, TreeStore(), 0.0
+    )
     assert [(e["position"], e["result"]) for e in row["parallel_exchanges"]] == [
         (1, "201"),
         (2, "409"),

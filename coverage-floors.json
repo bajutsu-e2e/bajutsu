@@ -392,6 +392,7 @@
     "bajutsu/common/report/panels.py": 95.06,
     "bajutsu/common/report/richtext.py": 100.0,
     "bajutsu/common/report/rows.py": 98.34,
+    "bajutsu/common/report/tree_store.py": 100.0,
     "bajutsu/common/run_identity/app_version.py": 93.61,
     "bajutsu/common/run_identity/attestation.py": 92.05,
     "bajutsu/common/run_identity/axml.py": 93.45,
