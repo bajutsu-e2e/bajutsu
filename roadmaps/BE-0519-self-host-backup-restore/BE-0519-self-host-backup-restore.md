@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0519](BE-0519-self-host-backup-restore.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0519") |
+| Implementing PR | [#3283](https://github.com/bajutsu-e2e/bajutsu/pull/3283) |
 | Topic | Hosting the web UI |
 | Related | [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md), [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md), [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out.md), [BE-0168](../BE-0168-self-host-high-availability/BE-0168-self-host-high-availability.md) |
 | Origin | [BE-0168](../BE-0168-self-host-high-availability/BE-0168-self-host-high-availability.md) |
@@ -105,9 +106,13 @@ The restore drill is the real test:
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Postgres backup and restore: a scheduled `pg_dump` copied off the node, with a restore drill.
-- [ ] Artifact bucket backup: a scheduled `mc mirror` to an off-node target sized for video.
-- [ ] Single-node risk statement in the deploy README and the self-hosting guide.
+- [x] Postgres backup and restore: a scheduled `pg_dump` copied off the node, with a restore drill.
+- [x] Artifact bucket backup: a scheduled `mc mirror` to an off-node target sized for video.
+- [x] Single-node risk statement in the deploy README and the self-hosting guide.
+
+Log:
+
+- 2026-12-21: Shipped all three units. `docs/` has no translated mirror, so the guide's statement is in English alone ([#3283](https://github.com/bajutsu-e2e/bajutsu/pull/3283)).
 
 ## References
 

@@ -34,6 +34,8 @@ dist/
 **/provider-settings.json
 # The self-host launch config is mounted at run time (docker-compose.yml), never baked in.
 deploy/self-host/config
+# Database dumps written by backup.sh.
+deploy/self-host/backups
 
 # Local run output and scratch — never part of a reproducible image.
 **/tmp

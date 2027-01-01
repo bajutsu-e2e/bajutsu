@@ -10,4 +10,5 @@ Run the web UI, a server, and workers on your own machines. Pick single-machine 
 | [Registered environments](executors.md) | Register the workers and runners that sign a run, so it imports as `attested`. |
 | [Workers](workers.md) | Adding Mac and Linux workers that lease queued jobs and upload results. |
 | [Serve and workers](../../internals/serve-and-workers.md) | How the server and its workers share one job, for readers who want the model before the setup. |
+| [Back up and restore](backup.md) | What the single node risks, and how to copy its data off the machine and restore it. |
 | [Operations](operations.md) | Day-two tasks for a server you run, from reading logs to upgrading it. |

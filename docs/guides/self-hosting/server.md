@@ -88,7 +88,7 @@ All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack
    GIT_COMMIT=$(git rev-parse HEAD) docker compose build bajutsu
    ```
 
-Keep `BIND_ADDR` on loopback or a tailnet address. MinIO must never be public. The server image installs `.[server,worker,db,oauth,redis]` ([`Dockerfile`](../../../deploy/self-host/Dockerfile)). In your own image, add `gcs` for a `gs://` store and `githubapp` for GitHub App credentials.
+The stack runs one copy of Postgres, MinIO, and the load balancer. Read [what has no spare](backup.md#what-has-no-spare), and [schedule a backup](backup.md#schedule-the-backup) before the team relies on the server. Keep `BIND_ADDR` on loopback or a tailnet address. MinIO must never be public. The server image installs `.[server,worker,db,oauth,redis]` ([`Dockerfile`](../../../deploy/self-host/Dockerfile)). In your own image, add `gcs` for a `gs://` store and `githubapp` for GitHub App credentials.
 
 ## Sign in with GitHub
 
