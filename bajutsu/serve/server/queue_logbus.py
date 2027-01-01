@@ -11,12 +11,11 @@ from __future__ import annotations
 import logging
 import os
 import threading
-import time
 from collections import OrderedDict
 from collections.abc import Generator, Iterator
 from typing import TYPE_CHECKING
 
-from bajutsu.serve.logbus import InMemoryLogBus, LogBus
+from bajutsu.serve.logbus import InMemoryLogBus, LogBus, Pause, Sleep
 from bajutsu.serve.server.db import TERMINAL_JOB_STATUSES
 from bajutsu.serve.server.logbus import RedisLike, RedisLogBus
 from bajutsu.serve.server.post_completion_logbus import PostCompletionLogBus
@@ -111,7 +110,7 @@ class QueueLogBus(PostCompletionLogBus):
             live = None
         return live if live is not None else super().final(job_id)
 
-    def stream(self, job_id: str, *, timeout: float | None = None) -> Iterator[str | None]:
+    def steps(self, job_id: str, *, timeout: float | None = None) -> Iterator[str | Pause | None]:
         info = self._repo.get_job(job_id)
         if info is not None and info["status"] in TERMINAL_JOB_STATUSES:
             stored = self._console_log_of(info, job_id)
@@ -124,7 +123,7 @@ class QueueLogBus(PostCompletionLogBus):
         except Exception:  # noqa: BLE001  # a live-bus fault falls back to the durable stream
             self._warn_live()
             if delivered[0] == 0:
-                yield from super().stream(job_id, timeout=timeout)
+                yield from super().steps(job_id, timeout=timeout)
             else:
                 yield from self._until_terminal(job_id, timeout)
             return
@@ -136,20 +135,23 @@ class QueueLogBus(PostCompletionLogBus):
 
     def _live_lines(
         self, job_id: str, timeout: float | None, delivered: list[int]
-    ) -> Generator[str | None]:
+    ) -> Generator[str | Pause | None]:
         """The live bus's lines for *job_id*, ended by its close or the jobs table, counted into
         ``delivered[0]`` as each one is yielded."""
         idle = 0.0
         ending = False
         # The live bus is always read with the poll interval as its timeout, whatever the caller
         # asked for, so an idle stream wakes up to check the jobs table.
-        live = self._live.stream(job_id, timeout=self._poll)
+        live = self._live.steps(job_id, timeout=self._poll)
         try:
             for line in live:
-                if line is not None:
+                if isinstance(line, str):
                     delivered[0] += 1
                     idle = 0.0
                     yield line
+                    continue
+                if line is not None:
+                    yield line  # the live bus's own wait, for our caller to sit out
                     continue
                 if ending:
                     break  # terminal, and the live bus has gone quiet: every posted line is out
@@ -167,11 +169,11 @@ class QueueLogBus(PostCompletionLogBus):
             if isinstance(live, Generator):
                 live.close()
 
-    def _until_terminal(self, job_id: str, timeout: float | None) -> Iterator[None]:
+    def _until_terminal(self, job_id: str, timeout: float | None) -> Iterator[Pause | None]:
         """Heartbeats every *timeout* seconds until the jobs table shows *job_id* finished."""
         idle = 0.0
         while not self._terminal(job_id):
-            time.sleep(self._poll)
+            yield Sleep(self._poll)
             if timeout is not None:
                 idle += self._poll
                 if idle >= timeout:

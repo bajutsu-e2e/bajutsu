@@ -235,7 +235,7 @@ A collection is a named, ordered list of references to runs, scenarios, and step
 
 1. Create the collection with `POST /api/collections` and a lowercase slug.
 2. Add members with `POST /api/collections/<slug>/members`. Pass `"includeReruns": true` to bring in every `run --rerun-failed` run of an added run.
-3. Read `GET /api/collections/<slug>`. A run and its reruns form one chain. Each scenario cell shows its latest recorded outcome and keeps the earlier ones as history. A member whose run is in the Trash or deleted reads as `missing`. It returns when you restore the run.
+3. Read `GET /api/collections/<slug>`. A run and its reruns form one chain. Each scenario cell shows its latest recorded outcome and keeps the earlier ones as history. A cell that a cancel stopped reads `cancelled` and still counts as not passing. A member whose run is in the Trash or deleted reads as `missing`. It returns when you restore the run.
 4. Share the group with `/?tab=evidence&collection=<slug>`. Download it with `GET /api/collections/<slug>.zip` or `bajutsu export --collection <slug>`. The archive holds `<slug>/collection.json`, `index.html`, and one `<runId>/` folder per run. It carries no hold and no protection.
 
 The `consistency` field of the view and of `collection.json` compares recorded hashes, never a device:

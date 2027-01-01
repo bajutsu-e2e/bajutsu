@@ -36,6 +36,10 @@ def _author_js(tmp_path: Path) -> str:
     return _fetch(tmp_path, "/serve.author.mjs")
 
 
+def _tiling_js(tmp_path: Path) -> str:
+    return _fetch(tmp_path, "/serve.tiling.mjs")
+
+
 # ---------------------------------------------------------------------------
 # The unified Author tab replaces the separate Capture / Editor top-level tabs.
 # ---------------------------------------------------------------------------
@@ -249,7 +253,7 @@ def test_author_js_wires_codegen(tmp_path: Path) -> None:
 
 def test_author_registered_in_tiling_specs(tmp_path: Path) -> None:
     """The tiler's SPECS lists view-authoring with the editor as its own pane (BE-0263)."""
-    text = _author_js(tmp_path)
+    text = _tiling_js(tmp_path)
     assert "'view-authoring'" in text
     # The four panes the spec addresses, each by the selector the tiler grabs.
     assert ".rec-stack .yamlpanel" in text
@@ -260,10 +264,13 @@ def test_author_registered_in_tiling_specs(tmp_path: Path) -> None:
 def test_tiling_follows_the_narrow_tier_across_resizes(tmp_path: Path) -> None:
     """Crossing the phone breakpoint after load re-applies the layout tier (#1801): widening a
     page opened narrow tiles it, and narrowing a tiled page restores the single-column markup."""
-    text = _author_js(tmp_path)
+    text = _tiling_js(tmp_path)
     assert "NARROW_MQ.addEventListener('change',applyLayoutTier)" in text
     # The load-time decision goes through the same function, not a one-shot guard.
     assert "applyLayoutTier();" in text
+    # The entry module starts it — nothing in serve.tiling.mjs runs on import.
+    (tmp_path / "entry").mkdir()
+    assert "initLayout();" in _author_js(tmp_path / "entry")
     assert "if(!NARROW_MQ.matches)initTiling();" not in text
     # Narrowing puts the pre-tiling DOM back rather than leaving the tiled root in place.
     assert "tiler.unmount()" in text

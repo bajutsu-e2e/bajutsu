@@ -87,6 +87,7 @@ from bajutsu.common.orchestrator.types import (
     drain_banner_dismissals,
     drain_channel_notes,
     drain_interruptions,
+    drain_page_events,
     scenario_slug,
     undeclared_interruption_note,
 )
@@ -522,6 +523,7 @@ def _do_clocked_step(
     exchanges: list[ParallelExchange] | None,
     on_exchange: Callable[[list[dict[str, Any]]], None] | None = None,
     secret_bearing: bool = False,
+    mask_text: Callable[[str], str] = str,
 ) -> str:
     """Run a step that needs the clock: `sleep`, `parallel`, `websocket`, or any `http` step. Every
     `http` step sends on this path, so `requestTimeout` and cancellation apply with or without
@@ -536,7 +538,9 @@ def _do_clocked_step(
         records = exchanges if exchanges is not None else []
         failure = _do_parallel(step.parallel, bindings, clock, cancelled, records)
     elif step.websocket is not None:
-        _do_websocket(step.websocket, bindings, clock, cancelled, on_exchange, secret_bearing)
+        _do_websocket(
+            step.websocket, bindings, clock, cancelled, on_exchange, secret_bearing, mask_text
+        )
     else:
         assert step.http is not None
         _do_http(step.http, bindings, clock, cancelled)
@@ -660,6 +664,7 @@ def _run_step_body(
     deferred_writes: list[Callable[[], None]] | None = None,
     websocket_log: list[dict[str, Any]] | None = None,
     secret_bearing: bool = False,
+    mask_text: Callable[[str], str] = str,
 ) -> tuple[bool, str, list[AssertionResult], list[base.Element] | None]:
     """Execute one step's effect, returning (ok, reason, assertion_results, snapshot).
 
@@ -766,6 +771,7 @@ def _run_step_body(
                     websocket_log if websocket_log is not None else [],
                 ),
                 secret_bearing,
+                mask_text,
             )
             return not failure, failure, [], None
         if kind == "email":
@@ -1352,6 +1358,8 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     expect_dropped_actuations = 0
     # What the guard saw blocking the screen during the `expect` retry and could not clear (BE-0402).
     expect_block_note = ""
+    # Dialogs and page errors seen after the last step drained, up to the end of `expect`.
+    expect_warnings: list[str] = []
     failure: str | None = None
     artifacts: list[Artifact] = []
     # Whether the run got as far as `expect`, and what a failure there left on screen.
@@ -1457,6 +1465,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             cycle_settle,
             on_device_timeout,
             reuse_before_screenshot,
+            internal_error.mask,
         )
 
     try:
@@ -1617,6 +1626,21 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                     derived=derived,
                     expect_alerts=expect_alerts,
                 )
+            if in_expect:
+                # Ahead of `cleanup` too, whose first step would otherwise claim them.
+                runtimes = (
+                    roster.live(target_runtimes) if roster is not None else target_runtimes or {}
+                )
+                expect_warnings.extend(drain_page_events(driver))
+                drained = {id(driver)}
+                for name, rt in runtimes.items():
+                    if id(rt.driver) in drained:
+                        continue
+                    drained.add(id(rt.driver))
+                    # Named, so the one flat list still says which page raised each event.
+                    expect_warnings.extend(
+                        f"{name}: {event}" for event in drain_page_events(rt.driver)
+                    )
             if chain is not None:
                 # After `expect` settles, so a retry's earlier results are not chained, and before
                 # `cleanup`, the order the manifest's chain walks the phases in.
@@ -1721,6 +1745,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         expect_alerts=expect_alerts,
         expect_actuations=expect_actuations,
         dropped_expect_actuations=expect_dropped_actuations,
+        expect_warnings=expect_warnings,
         channel_notes=[note for d in channel_drivers for note in drain_channel_notes(d)],
         channel_degraded="; ".join(filter(None, map(channel_degraded, channel_drivers))),
         before_outcomes=list(before_outcomes),
@@ -2208,6 +2233,7 @@ def _run_steps(
     cycle_settle: CycleSettle | None = None,
     on_device_timeout: Callable[[], None] | None = None,
     reuse_before_screenshot: bool = True,
+    mask_text: Callable[[str], str] = str,
 ) -> str | None:
     """Run one phase's step loop, appending outcomes; return the failure string or None.
 
@@ -2273,6 +2299,7 @@ def _run_steps(
         cycle_settle=cycle_settle or CycleSettle(),
         on_device_timeout=on_device_timeout,
         reuse_before_screenshot=reuse_before_screenshot,
+        mask_text=mask_text,
     )
     # Imported in the body, not at module load: `_StepRunner` calls six helpers from this module,
     # so rule 5 breaks the cycle the split creates on the single edge back into it.

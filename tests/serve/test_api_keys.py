@@ -545,14 +545,16 @@ def test_only_the_bearer_check_builds_a_key_principal() -> None:
     assert Principal.from_stored("alice", None, HUMAN).role is None
 
 
-@pytest.mark.parametrize("method", ["POST", "DELETE"])
+@pytest.mark.parametrize(
+    ("method", "path"), [("POST", "/api/lint"), ("DELETE", "/api/account/keys/k1")]
+)
 def test_a_viewer_key_cannot_write_where_no_role_is_named(
-    monkeypatch: pytest.MonkeyPatch, method: str
+    monkeypatch: pytest.MonkeyPatch, method: str, path: str
 ) -> None:
-    # `required_role` answers None for this path under both verbs.
-    _open_routes(monkeypatch, (method, "/api/lint"))
-    assert gate.forbidden_for_api_key(method, "/api/lint", role="viewer")
-    assert not gate.forbidden_for_api_key(method, "/api/lint", role="editor")
+    # `required_role` answers None for both of these writes.
+    _open_routes(monkeypatch, (method, path))
+    assert gate.forbidden_for_api_key(method, path, role="viewer")
+    assert not gate.forbidden_for_api_key(method, path, role="editor")
 
 
 def test_a_key_with_no_role_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -2,11 +2,12 @@
 
 The iOS path ([`network.py`](network.py)) observes traffic out-of-process: the app POSTs each
 exchange to an HTTP receiver. The web has it natively — Playwright sees every request the page
-makes — so this collector hooks the page's `requestfinished` and `requestfailed` events into the
+makes — so this collector hooks the browser context's `requestfinished` and `requestfailed` events
+(every page in it, popups included) into the
 *same* `NetworkExchange` model and satisfies the same `Collector` protocol, so the `request`
 assertion, evidence writer, and run loop drive web traffic unchanged.
 
-Mocks (`scenario.mocks`) are fulfilled in-process via `page.route`: a matching outgoing request
+Mocks (`scenario.mocks`) are fulfilled in-process via the context's `route`: a matching outgoing request
 gets the canned response (no live server) instead of going out, and is recorded with
 `mocked=True`. Matching reuses the deterministic request matcher, so a mock matches exactly what
 a `request` assertion would. No model is consulted anywhere — prime directive #1 holds.
@@ -36,7 +37,7 @@ ABORTED_FAILURE_PATTERN = "ERR_ABORTED|NS_BINDING_ABORTED|cancelled"
 
 
 class WebNetworkCollector:
-    """Collects the page's network exchanges and fulfills mocks, satisfying `Collector`.
+    """Collects the browser context's network exchanges and fulfills mocks, satisfying `Collector`.
 
     Holds each exchange with the monotonic time it completed (like `NetworkCollector`), so the
     report can place it on the scenario timeline. Unlike the iOS collector — whose HTTP-server
@@ -50,6 +51,7 @@ class WebNetworkCollector:
         mocks: list[Mock] | None = None,
         now: Callable[[], float] = time.monotonic,
         injected: Callable[[str, str], list[str]] | None = None,
+        context: Any = None,
     ) -> None:
         self._items: list[tuple[NetworkExchange, float]] = []
         self._now = now
@@ -61,10 +63,12 @@ class WebNetworkCollector:
         self._mocked: set[int] = set()
         # Those of them whose mock sends no body, which no response header reveals afterwards.
         self._mocked_empty: set[int] = set()
-        page.on("requestfinished", self._on_finished)
-        page.on("requestfailed", self._on_failed)
+        # The context also covers popups and new tabs; an injected test page has no context.
+        source = page if context is None else context
+        source.on("requestfinished", self._on_finished)
+        source.on("requestfailed", self._on_failed)
         if self._mocks:
-            page.route("**/*", self._on_route)
+            source.route("**/*", self._on_route)
 
     # --- Collector protocol ---
 
@@ -85,7 +89,7 @@ class WebNetworkCollector:
         self._mocked_empty.clear()
 
     def stop(self) -> None:
-        # Handlers live on the page; closing the driver disposes it, so there is nothing to tear
+        # Handlers live on the browser context; closing the driver disposes it, so there is nothing to tear
         # down here. Defined to satisfy the protocol (the iOS collector stops an HTTP server).
         pass
 
@@ -122,6 +126,8 @@ class WebNetworkCollector:
         )
 
     def _record(self, request: Any, error: str | None = None) -> None:
+        if _from_service_worker(request):
+            return
         response = _response_or_gone(request)
         if response is _TARGET_GONE:
             return
@@ -148,6 +154,9 @@ class WebNetworkCollector:
 
     def _on_route(self, route: Any) -> None:
         request = route.request
+        if _from_service_worker(request):
+            route.continue_()
+            return
         probe = NetworkExchange(**_request_fields(request))
         for mock in self._mocks:
             if _mock_matches(probe, mock.match):
@@ -179,6 +188,14 @@ class WebNetworkCollector:
             return
         # Outside the `try`: a fulfil fault leaves the page waiting, so it must surface.
         _fulfill(route, respond)
+
+
+def _from_service_worker(request: Any) -> bool:
+    """Whether a Service Worker made the request, which only the context-wide events report.
+
+    Counting it would record a page request the worker forwards twice.
+    """
+    return getattr(request, "service_worker", None) is not None
 
 
 _TARGET_GONE = object()

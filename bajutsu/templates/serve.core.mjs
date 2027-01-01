@@ -72,7 +72,7 @@ async function _bjLogin(){
 
 const $=s=>document.querySelector(s);
 // Cross-panel mutable state. A plain `export let` gives importers a read-only live binding, so state
-// that another module *reassigns* (panels drives the record/replay jobs; author's tiler sets the
+// that another module *reassigns* (panels drives the record/replay jobs; serve.tiling.mjs sets the
 // Run-result show/hide hooks) can't live in one — it lives on this object instead, whose properties
 // any importer mutates. State only this module ever writes (scnFiles, aiAvailable) stays an
 // `export let` below, read cross-module through the live binding.
@@ -104,7 +104,8 @@ async function cancelJob(id,stop){
   }catch{stop.disabled=false;stop.textContent='Stop failed'}
 }
 // Live-stream a job's log over SSE (BE-0015): a `log` event per line, then one `done` event with
-// the job's final view. Returns the EventSource so a restart can close it. Replaces 1s polling.
+// the job's final view. A reconnect resumes after the last line received; a `reset` event means the
+// server could not, and sends the whole log again, so the caller empties its pane. Returns the EventSource so a restart can close it. Replaces 1s polling.
 // onNotice receives a queued job's no-worker notice (BE-0449): its text while no worker can take
 // the job, then null once one does. onArtifact receives a live artifact snapshot the job's worker
 // posted ({name, data}, or {name, truncated} once the job's live budget is spent) — crawl's
@@ -324,6 +325,11 @@ function wireHistoryList(o){
   });
   return sel;
 }
+// A running job's ids survive a reload in sessionStorage, which is per tab: the page reattaches its
+// log and Stop to them. A blocked or full storage only means a reload forgets the job.
+function saveJob(key,data){try{sessionStorage.setItem('bj-job:'+key,JSON.stringify(data))}catch{/* a reload forgets it */}}
+function savedJob(key){try{return JSON.parse(sessionStorage.getItem('bj-job:'+key))}catch{return null}}
+function forgetJob(key){try{sessionStorage.removeItem('bj-job:'+key)}catch{/* nothing was stored */}}
 // Shared skeleton for the run / record / crawl / triage "start" buttons (BE-0202): close any live stream,
 // flip the button busy, POST the request, and on a clean {jobId} hand the stream to streamJob. The
 // button goes busy before anything is awaited and a call made while it is busy changes nothing, so
@@ -337,27 +343,36 @@ function wireHistoryList(o){
 // `body` may be an async function, for work that must precede the POST while the button is already
 // busy; it resolves to null (having reported why) to abandon the start. `status` may be a function
 // returning the element, for a status line that body() brings onto the page.
-//   o: {prev, btn, stop, busyLabel, status, url, body, onStart, onEnd, onLog, onDone, onHuman, onArtifact}
+//   o: {prev, btn, stop, busyLabel, status, url, body, onStart, onEnd, onLog, onReset, onDone, onHuman, onArtifact, key, resume}
+// With `key`, the started job is remembered until it ends; `resume` is such a remembered start, which
+// reattaches to its job instead of posting one.
 async function startJob(o){
   if(o.btn.classList.contains('running'))return o.prev;
   if(o.prev)o.prev.close();
   setBusy(o.btn,o.stop,true,o.busyLabel);
   const say=(text,cls)=>{const el=typeof o.status==='function'?o.status():o.status;if(el)setStatus(el,text,cls)};
-  const end=()=>{setBusy(o.btn,o.stop,false);if(o.onEnd)o.onEnd();};
+  const forget=()=>{if(o.key)forgetJob(o.key);};
+  const end=()=>{forget();setBusy(o.btn,o.stop,false);if(o.onEnd)o.onEnd();};
   const fail=msg=>{say(msg,'ng');end();return null;};
   say('','run');
-  let data;
-  try{
-    const body=typeof o.body==='function'?await o.body():o.body;
-    if(!body){end();return null;}
-    say('','run');
-    const r=await fetch(o.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    data=await r.json();
-  }catch(e){return fail('request failed');}  // network drop or non-JSON body
-  if(data.error)return fail(data.error);
-  if(!data.jobId)return fail('no job started');  // a non-2xx without an {error} field still can't stream
+  let data=o.resume;
+  if(!data){
+    try{
+      const body=typeof o.body==='function'?await o.body():o.body;
+      if(!body){end();return null;}
+      say('','run');
+      const r=await fetch(o.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      data=await r.json();
+    }catch(e){return fail('request failed');}  // network drop or non-JSON body
+    if(data.error)return fail(data.error);
+    if(!data.jobId)return fail('no job started');  // a non-2xx without an {error} field still can't stream
+  }
+  if(o.key)saveJob(o.key,data);
   if(o.onStart)o.onStart(data);
-  return streamJob(data.jobId,o.onLog,o.onDone,o.onHuman,n=>say(n||'',n?'ng':'run'),o.onArtifact,end);
+  const done=j=>{forget();o.onDone(j);};
+  const es=streamJob(data.jobId,o.onLog,done,o.onHuman,n=>say(n||'',n?'ng':'run'),o.onArtifact,end);
+  if(o.onReset)es.addEventListener('reset',o.onReset);
+  return es;
 }
 // Run `fn` once at a time per `key`: a repeat while it is in flight is dropped, and `btn` (when the
 // action has one) is disabled meanwhile and comes back however `fn` ends.
@@ -1228,7 +1243,7 @@ async function loadSims(){
 // exported at their declarations above; everything here is a plain shared helper or orchestrator.
 export {
   copyShareLink, switchOrg,
-  $, setBusy, cancelJob, streamJob, appendLine, whenVisible, pollWhileVisible, showJobError, esc, setStatus, getJSON, postJSON, startJob, once,
+  $, setBusy, cancelJob, saveJob, savedJob, forgetJob, streamJob, appendLine, whenVisible, pollWhileVisible, showJobError, esc, setStatus, getJSON, postJSON, startJob, once,
   FETCH_ERROR, isFetchError, unavailableReason,
   renderGradeBadge, wireDoctor,
   openModal, closeModal, openSheet, closeSheet, showView, loadConfig, loadVersion, setCfgName, closeFs,

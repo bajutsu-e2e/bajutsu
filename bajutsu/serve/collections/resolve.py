@@ -10,6 +10,7 @@ import json
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from bajutsu.common.report.manifest import scenario_cancelled
 from bajutsu.run.rerun import snapshot_hashes
 
 from ._functions import RUN, protection_of
@@ -18,6 +19,7 @@ from ._functions import RUN, protection_of
 Reader = Callable[[str, str], bytes | None]
 
 PASSED, FAILED, NOT_APPLICABLE = "passed", "failed", "notApplicable"
+CANCELLED = "cancelled"
 MISMATCH, UNCHECKED, CONSISTENT = "mismatch", "unchecked", "consistent"
 
 
@@ -59,14 +61,17 @@ def _cells(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
         if not isinstance(entry, dict) or not _text(entry, "scenario"):
             continue
         evidence = "/".join(p for p in (_text(entry, "evidence_prefix"), _text(entry, "sid")) if p)
+        cancelled = scenario_cancelled(entry)
+        failed = entry.get("ok") is not True
         out.append(
             {
                 "scenario": _text(entry, "scenario"),
                 "engine": _text(entry, "engine"),
                 "coordinates": _text(entry, "coordinates"),
-                "outcome": PASSED if entry.get("ok") is True else FAILED,
-                "failure": entry.get("failure") if entry.get("ok") is not True else None,
-                "failingStep": _failing_step(entry) if entry.get("ok") is not True else None,
+                "outcome": CANCELLED if cancelled else FAILED if failed else PASSED,
+                "failure": entry.get("failure") if failed else None,
+                # A cancel judged no step, so none is named as the failing one.
+                "failingStep": _failing_step(entry) if failed and not cancelled else None,
                 "dir": evidence,
             }
         )

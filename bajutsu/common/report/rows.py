@@ -820,8 +820,9 @@ def _expects_data(r: RunResult, definition: dict[str, Any] | None) -> dict[str, 
             "alerts": _alert_rows(r.expect_alerts),
             "actuations": _actuation_rows(r.expect_actuations),
             "dropped_expect_actuations": r.dropped_expect_actuations,
+            "warnings": r.expect_warnings,
         }
-    if not planned:
+    if not planned and not r.expect_warnings:
         return None
     rows = []
     for a in planned:
@@ -837,4 +838,5 @@ def _expects_data(r: RunResult, definition: dict[str, Any] | None) -> dict[str, 
                 "reason": None,
             }
         )
-    return {"label": "expectations (not evaluated)", "rows": rows}
+    # An `expect` read that faulted leaves no result, but the page may still have said why.
+    return {"label": "expectations (not evaluated)", "rows": rows, "warnings": r.expect_warnings}

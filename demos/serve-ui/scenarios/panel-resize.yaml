@@ -6,7 +6,7 @@
 #
 # The Replay view tiles into a controls column beside a report-over-log stack (default weights [2, 3]
 # outside, [3, 2] inside) → controls 40%, and within the stack report 60%, log 40%. The web backend reads no geometry, so each panel mirrors its weight share (integer %)
-# into a visually-hidden `*.size.*` readout (serve.js initTiling). We drag the OUTER divider
+# into a visually-hidden `*.size.*` readout (serve.tiling.mjs initTiling). We drag the OUTER divider
 # (controls↔stack) right and assert the stack's own split is STILL 60 / 40 — under the bug it dropped to ~0.
 description: >-
   Panel resize is local — dragging the Replay controls↔stack divider redistributes only that pair
