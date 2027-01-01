@@ -72,7 +72,7 @@ async function _bjLogin(){
 
 const $=s=>document.querySelector(s);
 // Cross-panel mutable state. A plain `export let` gives importers a read-only live binding, so state
-// that another module *reassigns* (panels drives the record/replay jobs; author's tiler sets the
+// that another module *reassigns* (panels drives the record/replay jobs; serve.tiling.mjs sets the
 // Run-result show/hide hooks) can't live in one — it lives on this object instead, whose properties
 // any importer mutates. State only this module ever writes (scnFiles, aiAvailable) stays an
 // `export let` below, read cross-module through the live binding.

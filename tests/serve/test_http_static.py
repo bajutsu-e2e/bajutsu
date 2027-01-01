@@ -109,7 +109,8 @@ def test_http_serves_each_js_module(tmp_path: Path) -> None:
             "serve.design.mjs": "function loadDesign",  # the Design tab (BE-0553)
             "serve.share.mjs": "function parseShareQuery",  # share URLs (BE-0544)
             "serve.compare.mjs": "function compareRuns",  # the evidence library logic (BE-0554)
-            "serve.author.mjs": "function initTiling",  # layout + Author + boot
+            "serve.tiling.mjs": "function initTiling",  # splitters + tiler + narrow tier
+            "serve.author.mjs": "function makeCodegen",  # codegen + Author + boot
         }
         assert set(markers) == set(srv.handler._JS_MODULES)  # every served module is covered here
         modules = {}
