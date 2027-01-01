@@ -44,12 +44,21 @@ Steps outside `make check`:
 | Command | Use |
 |---|---|
 | `make lint-pr` | Advisory: scoped commit subjects, PR-title prefix, behavior change without a test, coverage drift ([`lint_pr.py`](../../scripts/lint_pr.py), [`coverage_drift.py`](../../scripts/coverage_drift.py)) |
+| `make typecheck-tests` | The `tests/` run alone, with `--no-warn-unused-ignores` |
 | `make preflight` | Fetch, rebase on `origin/main`, then the gate and a done checklist ([`preflight.sh`](../../scripts/preflight.sh)) |
 | `make lint-swift-analyze` | SwiftLint's analyzer rules over clean macOS and iOS builds; macOS only ([`lint_swift.sh`](../../scripts/lint_swift.sh)) |
 | `make lint-android-sdk` | Android Lint with every check on; needs the Android SDK ([`lint.xml`](../../lint.xml)) |
 | `make docs-reference` | Regenerate `docs/reference/generated/` after a model, capability, or CLI change ([`build_reference_docs.py`](../../scripts/build_reference_docs.py)) |
 | `make roadmap-find`, `make roadmap-status` | Find roadmap items ([`proposals.py`](../../.bagu/lib/proposals.py) `find`) |
 | `make repo-map` | Index of docs pages and code modules ([`repo_map.py`](../../scripts/repo_map.py)) |
+
+## The two `mypy` runs
+
+`typecheck` runs `mypy` twice. The second run covers `tests/` with `--allow-untyped-defs`. pytest never reads a test's return annotation.
+
+- A `[[tool.mypy.overrides]]` block cannot select the tests. `tests/` has no `__init__.py`, so `mypy` names each module by its basename. A module pattern takes `*` as a whole component and nothing smaller.
+- For the same reason, two files under `tests/` must not share a name. A collision aborts the run with `Duplicate module named`.
+- The second run keeps its own cache in `.mypy_cache/tests`. `mypy` stores the options in each module's cache metadata. A shared cache makes each run re-analyze `bajutsu/`.
 
 ## Marker-gated tests need a lane
 
