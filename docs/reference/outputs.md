@@ -238,7 +238,7 @@ The history views of the command line skip a rerun by default. `stats`, `flakine
 
 ## Aborted runs
 
-A device error or an unexpected exception can abort a run. `run` then writes a manifest and reports that do not pass ([`run/cli.py`](../../bajutsu/run/cli.py)). `ok` is `false`, and `aborted` holds the reason. A finished scenario keeps the verdict in its `result.json`, and so does the reason of one that raised. Every other scenario does not pass. JUnit and CTRF add a `run aborted` case. `SIGKILL` and an out-of-memory stop leave no time to write any of this. That directory keeps `run.json` and each finished `result.json`.
+A device error or an unexpected exception can abort a run. `run` then writes a manifest and reports that do not pass ([`run/cli.py`](../../bajutsu/run/cli.py)). `ok` is `false`, and `aborted` holds the reason. A finished scenario keeps its verdict in its `result.json`. A scenario that raised before reaching a verdict keeps the reason it raised for. Every other scenario does not pass. JUnit and CTRF add a `run aborted` case. `SIGKILL` and an out-of-memory stop leave no time to write any of this. That directory keeps `run.json` and each finished `result.json`.
 
 ## report.html and regeneration
 
