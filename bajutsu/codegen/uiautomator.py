@@ -129,7 +129,9 @@ _LOG_TAG = "BajutsuCodegen"
 
 
 # The Kotlin every generated file starts with. Each `__NAME__` in it takes a value from here, so
-# the constants stay where Python shares them with the adb backend. The literals the template fixes:
+# the constants stay where Python shares them with the adb backend.
+#
+# The literals the template itself fixes:
 #
 # - LAUNCH_TIMEOUT_MS is one launch attempt's window wait, generous enough that a slow cold start is
 #   waited out instead of restarted. A window that never arrives within it is stuck rather than
@@ -142,6 +144,9 @@ _LOG_TAG = "BajutsuCodegen"
 # - CACHE_REREAD_SLICE_MS is how long one accessibility read is believed before `waitSliced` drops
 #   the cache behind it. It is not a sleep. It is small enough that a wedged read costs a fraction
 #   of a second, and large enough that a healthy wait pays only a couple of cache drops per second.
+#
+# The values `file_preamble` fills in, each defined above or imported from the adb backend:
+#
 # - DIAGNOSTICS_DIR sits in the directory the Android Gradle Plugin copies off the device
 #   (android-e2e-signals.yml uploads it). It is not the app's external files directory, which `adb`
 #   cannot read from Android 11 on.

@@ -54,7 +54,7 @@ Steps outside `make check`:
 
 ## The two `mypy` runs
 
-`typecheck` runs `mypy` twice. The second run covers `tests/` with `--allow-untyped-defs`. pytest never reads a test's return annotation.
+`typecheck` runs `mypy` twice. The second run covers `tests/` with `--allow-untyped-defs`. The reason: pytest never reads a test's return annotation.
 
 - A `[[tool.mypy.overrides]]` block cannot select the tests. `tests/` has no `__init__.py`, so `mypy` names each module by its basename. A module pattern takes `*` as a whole component and nothing smaller.
 - For the same reason, two files under `tests/` must not share a name. A collision aborts the run with `Duplicate module named`.
