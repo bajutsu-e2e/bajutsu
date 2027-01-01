@@ -37,6 +37,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+import gh_cli
+
 Gh = Callable[[Sequence[str]], str]
 
 SIGNATURES_BRANCH = "cla-signatures"
@@ -93,12 +95,6 @@ class Verdict:
     @property
     def ok(self) -> bool:
         return not self.missing and not self.unresolved
-
-
-def _gh(args: Sequence[str]) -> str:
-    return subprocess.run(
-        ["gh", *args], text=True, capture_output=True, check=True, errors="replace"
-    ).stdout
 
 
 def is_signing_comment(body: str) -> bool:
@@ -406,7 +402,7 @@ def _rerun_check(gh: Gh, repo: str, pr: int) -> None:
         print(f"::warning::re-run refused: {(exc.stderr or '').strip()}")
 
 
-def main(argv: Sequence[str] | None = None, *, gh: Gh = _gh) -> int:
+def main(argv: Sequence[str] | None = None, *, gh: Gh = gh_cli.output) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     sub = parser.add_subparsers(dest="mode", required=True)
     for name in ("check", "sign"):

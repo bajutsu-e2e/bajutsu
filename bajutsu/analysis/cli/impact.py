@@ -28,6 +28,7 @@ from bajutsu.cli._shared import (
     _effective_for,
     _load_config_with_source,
 )
+from bajutsu.cli.options import ConfigOption, JsonReportFlag, TargetOption
 from bajutsu.common.scenario import load_scenarios_dir
 
 # Git repository-location variables that would override `-C <repo>` and point git at the wrong tree.
@@ -42,8 +43,8 @@ def _git_env() -> dict[str, str]:
 
 
 def impact(
-    target_name: str = typer.Option(..., "--target"),
-    config: str = typer.Option(DEFAULT_CONFIG),
+    target_name: TargetOption,
+    config: ConfigOption = DEFAULT_CONFIG,
     range_: str = typer.Option(
         "HEAD",
         "--range",
@@ -58,7 +59,7 @@ def impact(
     repo: str = typer.Option(
         "", "--repo", help="the git repository to diff in (default: the current directory)"
     ),
-    as_json: bool = typer.Option(False, "--json", help="emit the report as JSON instead of text"),
+    as_json: JsonReportFlag = False,
 ) -> None:
     """Report which scenario steps a source change is likely to affect (read-only, advisory).
 

@@ -15,13 +15,18 @@ the device's point-space screen regardless of the screenshot's pixel scale.
 from ._functions import _decision_of as _decision_of
 from .alert_decision import AlertDecision
 from .alert_locator import AlertLocator
-from .claude_alert_locator import LOCATOR_MODEL, LOCATOR_SYSTEM, LOCATOR_TOOL, ClaudeAlertLocator
+from .claude_alert_locator import (
+    ALERT_LOCATOR_SYSTEM_PROMPT,
+    LOCATOR_MODEL,
+    LOCATOR_TOOL,
+    ClaudeAlertLocator,
+)
 from .system_alert_guard import SystemAlertGuard
 from .system_alert_guard import _logger as _logger
 
 __all__ = [
+    "ALERT_LOCATOR_SYSTEM_PROMPT",
     "LOCATOR_MODEL",
-    "LOCATOR_SYSTEM",
     "LOCATOR_TOOL",
     "AlertDecision",
     "AlertLocator",

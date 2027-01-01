@@ -21,7 +21,7 @@ from ._functions import _targets_of as _targets_of
 from ._functions import _uikit_addressable_tabs as _uikit_addressable_tabs
 from ._functions import addressable_tabs, needs_vision_tabs, tab_bar_present
 from .claude_tab_locator import _FIND_TABS_TOOL as _FIND_TABS_TOOL
-from .claude_tab_locator import _SYSTEM as _SYSTEM
+from .claude_tab_locator import _TAB_LOCATOR_SYSTEM_PROMPT as _TAB_LOCATOR_SYSTEM_PROMPT
 from .claude_tab_locator import TAB_LOCATOR_MODEL, ClaudeTabLocator
 from .tab_locator import TabLocator
 from .tab_target import TabTarget

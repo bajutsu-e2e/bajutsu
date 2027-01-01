@@ -31,14 +31,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_annotations
 import ci_capacity_cancel as cancel
+import gh_cli
 
 MAX_ATTEMPTS = 5
-
-
-def _gh(args: Sequence[str]) -> str:
-    return subprocess.run(
-        ["gh", *args], text=True, capture_output=True, check=True, errors="replace"
-    ).stdout
 
 
 def first_capacity_cancelled(gh: cancel.Gh, repo: str, run_id: str) -> tuple[int, str] | None:
@@ -63,7 +58,7 @@ def is_current(gh: cancel.Gh, repo: str, branch: str, sha: str) -> bool:
     return head.strip() == sha
 
 
-def main(argv: Sequence[str] | None = None, *, gh: cancel.Gh = _gh) -> int:
+def main(argv: Sequence[str] | None = None, *, gh: cancel.Gh = gh_cli.output) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--repo", required=True, help="owner/name")
     parser.add_argument("--run-id", required=True)

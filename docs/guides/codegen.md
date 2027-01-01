@@ -99,4 +99,5 @@ The generators map each step as the table shows ([`xcuitest.py`](../../bajutsu/c
 - [`xcuitest.py`](../../bajutsu/codegen/xcuitest.py)
 - [`playwright.py`](../../bajutsu/codegen/playwright.py)
 - [`uiautomator.py`](../../bajutsu/codegen/uiautomator.py)
+- [`UiAutomatorPreamble.kt`](../../bajutsu/codegen/templates/UiAutomatorPreamble.kt) (the Kotlin every UI Automator file starts with)
 - [`bajutsu/codegen/common/`](../../bajutsu/codegen/common/)

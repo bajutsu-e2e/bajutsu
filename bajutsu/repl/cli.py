@@ -4,26 +4,27 @@ from __future__ import annotations
 
 import sys
 from dataclasses import replace
-from pathlib import Path
-from typing import Annotated
 
 import typer
 
 from bajutsu.cli._shared import (
     DEFAULT_CONFIG,
-    WORKER_CONFIG_HELP,
+    _claim_device_or_exit,
     _command_preconditions_or_exit,
-    _device_udid_or_exit,
-    _first_run_or_exit,
     _load_device_worker_or_exit,
     _load_effective,
     _resolve_browser,
     _resolve_kind,
-    _select_actuator_or_exit,
     _start_hooks_or_exit,
     _with_context_hooks_or_exit,
     _with_headed,
-    _with_worker_device,
+)
+from bajutsu.cli.options import (
+    BackendOption,
+    ConfigOption,
+    TargetOption,
+    UdidOption,
+    WorkerConfigOption,
 )
 from bajutsu.common.config import (
     Effective,
@@ -102,9 +103,9 @@ def _check_attach_or_exit(actuator: str, udid: str, eff: Effective, erase: bool 
 
 
 def repl(
-    target_name: str = typer.Option(..., "--target"),
-    udid: str = typer.Option("booted"),
-    backend: str = typer.Option(""),
+    target_name: TargetOption,
+    udid: UdidOption = "booted",
+    backend: BackendOption = "",
     erase: bool | None = typer.Option(
         None,
         "--erase/--no-erase",
@@ -140,10 +141,8 @@ def repl(
         "Simulator without erasing, installing, or relaunching it; an app that is not running is "
         "launched, still without erasing or installing anything",
     ),
-    worker_config: Annotated[
-        Path | None, typer.Option("--worker-config", help=WORKER_CONFIG_HELP)
-    ] = None,
-    config: str = typer.Option(DEFAULT_CONFIG),
+    worker_config: WorkerConfigOption = None,
+    config: ConfigOption = DEFAULT_CONFIG,
 ) -> None:
     """Open a manual shell against the running app: read the element tree, act on an id.
 
@@ -158,13 +157,7 @@ def repl(
     eff = _resolve_kind(eff, kind, single=True)
     eff = _resolve_browser(eff, browser)
     worker = _load_device_worker_or_exit(worker_config)
-    eff = _with_worker_device(eff, worker)
-    actuator, _ = _select_actuator_or_exit(backend, eff, [], worker)
-    # The device comes through the target's provider, as in `run`: the `--udid` pool, or the grid
-    # an `appium` environment names (BE-0452).
-    udid = _device_udid_or_exit(eff, udid)
-    # Under `runsOn` conditions the command takes the first run's device, never several (BE-0452).
-    eff, udid = _first_run_or_exit(eff, actuator, udid)
+    eff, actuator, udid = _claim_device_or_exit(eff, worker, backend, udid)
     if attach:
         _check_attach_or_exit(actuator, udid, eff, erase)
         erase = False

@@ -19,7 +19,7 @@ MODEL = "claude-opus-4-8"
 
 # --- Claude-backed proposer ---------------------------------------------------------------
 
-_SYSTEM = f"""You drive a breadth-first crawl of an iOS app to discover as many distinct screens \
+_CRAWL_GUIDE_SYSTEM_PROMPT = f"""You drive a breadth-first crawl of an iOS app to discover as many distinct screens \
 as possible. You are given the current screen (a screenshot and its element list) and the \
 operations a DETERMINISTIC inspector already found here. Reason about what is possible and \
 propose the operations most likely to reveal a NEW screen or to unblock a disabled control whose \
@@ -128,7 +128,7 @@ class ClaudeActionProposer(ClaudeBackedAgent):
         content = _content(elements, screenshot, candidates, dismissed, self._redactor)
         response = self._ensure_backend().create_message(
             MessageRequest(
-                system=_SYSTEM + self._lang,
+                system=_CRAWL_GUIDE_SYSTEM_PROMPT + self._lang,
                 messages=[Message(role="user", content=content)],
                 tools=[_PROPOSE_TOOL],
                 tool_choice=NamedTool(name="propose_actions"),

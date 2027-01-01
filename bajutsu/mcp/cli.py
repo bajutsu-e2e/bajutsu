@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated
 
 import typer
 
-from bajutsu.cli._shared import DEFAULT_CONFIG, WORKER_CONFIG_HELP, _load_device_worker_or_exit
+from bajutsu.cli._shared import DEFAULT_CONFIG, _load_device_worker_or_exit
+from bajutsu.cli.options import WorkerConfigOption
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 
 _MCP_TRANSPORTS = ("stdio", "sse")
@@ -19,9 +19,7 @@ def mcp(
     transport: str = typer.Option(
         "stdio", "--transport", help="MCP transport: stdio (Claude Desktop/Code) or sse"
     ),
-    worker_config: Annotated[
-        Path | None, typer.Option("--worker-config", help=WORKER_CONFIG_HELP)
-    ] = None,
+    worker_config: WorkerConfigOption = None,
 ) -> None:
     """Start the MCP server for AI agent integration (Model Context Protocol)."""
     if transport not in _MCP_TRANSPORTS:

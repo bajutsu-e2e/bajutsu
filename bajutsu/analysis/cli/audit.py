@@ -23,7 +23,7 @@ import dataclasses
 import json
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING
 
 import typer
 import yaml
@@ -31,7 +31,6 @@ import yaml
 from bajutsu.analysis import audit as _audit
 from bajutsu.cli._shared import (
     DEFAULT_CONFIG,
-    WORKER_CONFIG_HELP,
     _backends,
     _device_udid_or_exit,
     _effective_for,
@@ -50,6 +49,7 @@ from bajutsu.cli._shared import (
     component_config_dir,
     read_manifests,
 )
+from bajutsu.cli.options import BackendOption, ConfigOption, UdidOption, WorkerConfigOption
 from bajutsu.common.backends import ensure_web_runtime, select_actuator_for_scenario
 from bajutsu.common.config import Effective, web_engine
 from bajutsu.common.devices import errors as device_errors
@@ -112,12 +112,10 @@ def audit(
         "--include-reruns",
         help="with --history, also count the runs `run --rerun-failed` started (skipped by default)",
     ),
-    backend: str = typer.Option("", "--backend"),
-    udid: str = typer.Option("booted", "--udid"),
-    config: str = typer.Option(DEFAULT_CONFIG, "--config"),
-    worker_config: Annotated[
-        Path | None, typer.Option("--worker-config", help=WORKER_CONFIG_HELP)
-    ] = None,
+    backend: BackendOption = "",
+    udid: UdidOption = "booted",
+    config: ConfigOption = DEFAULT_CONFIG,
+    worker_config: WorkerConfigOption = None,
 ) -> None:
     """Score a scenario's determinism — statically, by repeated execution, or over run history.
 

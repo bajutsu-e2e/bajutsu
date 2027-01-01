@@ -28,21 +28,21 @@ from ._shared import _TARGET_PROPS as _TARGET_PROPS
 from ._target_args import _TargetArgs as _TargetArgs
 from ._tool_args import _ToolArgs as _ToolArgs
 from .claude_agent import (
+    AUTHOR_SYSTEM_PROMPT,
     MODEL,
-    PLAN_SYSTEM,
     PLAN_TIMEOUT_S,
     PLAN_TOOL,
-    SYSTEM_PROMPT,
+    PLANNER_SYSTEM_PROMPT,
     TOOLS,
     ClaudeAgent,
 )
 
 __all__ = [
+    "AUTHOR_SYSTEM_PROMPT",
     "MODEL",
-    "PLAN_SYSTEM",
+    "PLANNER_SYSTEM_PROMPT",
     "PLAN_TIMEOUT_S",
     "PLAN_TOOL",
-    "SYSTEM_PROMPT",
     "TOOLS",
     "ClaudeAgent",
     "proposal_from_call",

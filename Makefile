@@ -182,43 +182,13 @@ lint-android-sdk:
 	cd BajutsuAndroidUIAutomatorServer && ../scripts/gradle_retry_429.sh ./gradlew :server:lintDebug --continue
 	cd IdentifierTool/sample && ../../scripts/gradle_retry_429.sh ./gradlew :app:lintDebug --continue
 
-# BE-0388: `tests/` runs under the same strict mypy as the rest, with one setting relaxed for the
-# pattern a pytest suite conventionally uses — a bare `def test_x():` carries no return annotation,
-# because pytest never inspects one. It is a second invocation rather than a
-# `[[tool.mypy.overrides]]` block because `tests/` has no `__init__.py` (its helper modules are
-# imported by bare name, the way pytest's prepend import mode puts `tests/` on `sys.path`), so mypy
-# names every module under it by basename and no per-module pattern can select them: mypy requires
-# `*` to be a whole component, so neither `tests.*` nor `test_*` matches. Basename naming has a
-# second consequence: no two files under `tests/` may share a name, because a collision aborts the
-# whole run with `Duplicate module named …` and reports no errors at all.
-#
-# `--cache-dir` keeps the two runs off each other's cache. `--allow-untyped-defs` is per-module, and
-# mypy stores the options in every module's cache metadata, so a shared directory would make each
-# run abandon the other's metadata ("options differ") and re-analyse from source — over all of
-# `bajutsu/` too, which `tests` imports. Nesting the second cache under `.mypy_cache/` keeps
-# `.gitignore` as is.
+# Why `tests/` gets its own run and cache: docs/contributing/gate-and-ci.md, "The two `mypy` runs".
 typecheck:
 	uv run mypy bajutsu demos scripts .github/actions/post-evidence/post_evidence.py .github/actions/post-evidence/pr_artifact.py
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs tests
 	$(MAKE) typecheck-ty
 
-# BE-0388: the same strict mypy, over `tests/`, with the two settings a pytest suite conventionally
-# needs relaxed. A bare `def test_x():` carries no return annotation because pytest never inspects
-# one, and `--no-warn-unused-ignores` holds only while the existing `# type: ignore` comments are
-# swept directory by directory. It is a second invocation rather than a `[[tool.mypy.overrides]]`
-# block because `tests/` has no `__init__.py` — its helper modules are imported by bare name, the way
-# pytest's prepend import mode puts `tests/` on `sys.path` — so mypy names every module under it by
-# basename, and a per-module pattern cannot select them (mypy requires `*` to be a whole component,
-# so neither `tests.*` nor `test_*` matches). Basename naming has a second consequence: no two files
-# under `tests/` may share a name, because a collision aborts the whole run with `Duplicate module
-# named …` and reports no errors at all.
-#
-# `--cache-dir` keeps the two runs off each other's cache. Both relaxed settings are per-module, and
-# mypy stores the options in every module's cache metadata, so a shared directory makes each run
-# abandon the other's metadata ("options differ") and re-analyse from source — over all of `bajutsu/`
-# too, which `tests` imports. Nesting the second cache under `.mypy_cache/` keeps `.gitignore` as is.
-#
-# Not in `check` yet: it joins `typecheck` once every directory is clean.
+# The `tests/` half of `typecheck`, tolerating unused `# type: ignore` comments. Not part of `check`.
 typecheck-tests:
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs --no-warn-unused-ignores tests
 
@@ -461,37 +431,19 @@ ja-register-check:
 repo-map:
 	uv run python scripts/repo_map.py $(ARGS)
 
-# BE-0385: fail when a source file's branch coverage drops below the floor recorded for it in
-# coverage-floors.json, when a measured file has no floor, or when a floor names a file that is gone
-# — so a new file cannot land unmeasured against anything and a rename cannot shed a floor. The global `fail_under` is one number over the whole package, so a file can
-# fall from 65% to 40% while the total stays above the floor and the rest of the tree absorbs the
-# loss; a per-file floor catches that. Check-only — it never writes the snapshot, mirroring the
-# `format` / `format-check` split so the gate can't quietly move the bar it enforces. A rise never
-# fails: blocking a PR for improving coverage would punish what the ratchet exists to encourage.
-# `test` is a prerequisite, not just an earlier line in `check`, so the coverage.json this reads is
-# the one this invocation produced — and since make builds a phony target once per run, `make check`
-# still runs the suite exactly once.
-# It also compares the snapshot with the branch point, since a check against the branch's own snapshot
-# cannot see a floor the branch lowered. Without `origin/main` there is no branch point, so the
-# comparison is skipped and says so. `ACCEPT_COVERAGE_DROP=1` reports a lowered floor instead of
-# failing; CI takes it from the `accept-coverage-drop` label, which a person's approval goes with.
+# The per-file coverage ratchet (docs/contributing/gate-and-ci.md, "The coverage ratchet"). `test` is
+# a prerequisite so that the coverage.json read here is this invocation's; make still runs it once.
 COVERAGE_BASE = $(shell git merge-base HEAD origin/main 2>/dev/null)
 lint-coverage-floors: test
 	@if [ -z "$(COVERAGE_BASE)" ]; then echo "lint-coverage-floors: no origin/main; skipping the branch-point comparison"; fi
 	uv run python scripts/coverage_floors.py $(if $(COVERAGE_BASE),--base $(COVERAGE_BASE)) $(if $(ACCEPT_COVERAGE_DROP),--accept-drop)
 
-# The deliberate counterpart to the check above: rewrite coverage-floors.json to what the suite just
-# measured, then commit it. Normally run once coverage has risen; it is also the escape hatch for a
-# drop a human decides to accept, so it prints rises and drops separately. Deliberately NOT in
-# `check` — a gate that rewrote its own bar would ratchet in both directions.
-# Both write targets refuse to record a new file below `fail_under`; `ARGS=--allow-below-minimum`
-# records it anyway, for a rename of a file that was already below it.
+# Rewrite coverage-floors.json to what the suite just measured. Not in `check`: a gate that rewrote
+# its own bar would ratchet in both directions.
 coverage-floors: test
 	uv run python scripts/coverage_floors.py --write $(ARGS)
 
-# The write for a change that adds, renames, or deletes a module: record a floor for each unrecorded
-# file and drop each stale entry, leaving every existing floor alone. It touches only that change's
-# own lines of the snapshot, so two branches that each add a file do not rewrite each other's floors.
+# Record floors for new files and drop stale entries, leaving every existing floor alone.
 coverage-floors-new: test
 	uv run python scripts/coverage_floors.py --write-new $(ARGS)
 

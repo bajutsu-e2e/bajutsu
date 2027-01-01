@@ -24,19 +24,15 @@ import json
 import subprocess
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Annotated
 
 import typer
 
 from bajutsu import crawl as crawl_engine
 from bajutsu.cli._shared import (
-    CONFIG_SOURCE_HELP,
     DEFAULT_CONFIG,
-    WORKER_CONFIG_HELP,
     _build_alert_guard,
+    _claim_device_or_exit,
     _command_preconditions_or_exit,
-    _device_udid_or_exit,
-    _first_run_or_exit,
     _install_command_gate_or_exit,
     _install_usage_ledger,
     _load_device_worker_or_exit,
@@ -45,12 +41,19 @@ from bajutsu.cli._shared import (
     _require_ai_credential,
     _resolve_kind,
     _resolve_language,
-    _select_actuator_or_exit,
     _start_hooks_or_exit,
     _with_context_hooks_or_exit,
     _with_headed,
-    _with_worker_device,
     resolve_system_alert_handling_flag,
+)
+from bajutsu.cli.options import (
+    AlertVisionInstructionOption,
+    BackendOption,
+    ConfigOption,
+    ConfigSourceOption,
+    EraseOption,
+    TargetOption,
+    WorkerConfigOption,
 )
 from bajutsu.common.agents.ai_redaction import ai_redactor
 from bajutsu.common.ai import announce_ai
@@ -450,7 +453,7 @@ def _finish(plan: _CrawlPlan, screen_map: crawl_engine.ScreenMap) -> None:
 
 
 def crawl(
-    target_name: str = typer.Option(..., "--target"),
+    target_name: TargetOption,
     udid: str = typer.Option(
         "booted",
         help="simulator(s) to crawl on: a single udid, or a comma list for a parallel pool "
@@ -463,7 +466,7 @@ def crawl(
         "simulators on iOS (BE-0064, capped to the --udid devices), or this many browser processes "
         "on web (BE-0077). Default 1 = single-worker crawl.",
     ),
-    backend: str = typer.Option(""),
+    backend: BackendOption = "",
     max_screens: int = typer.Option(
         50, "--max-screens", help="stop after discovering this many distinct screens"
     ),
@@ -474,23 +477,13 @@ def crawl(
         help="explore a global control (a tab/nav reused across screens) once instead of from every "
         "screen that shows it (on by default; the WebUI lets you resume a pruned branch on demand)",
     ),
-    erase: bool = typer.Option(
-        True,
-        "--erase/--no-erase",
-        help="erase the device before launching (app must be installed); the target's "
-        "subject.reinstall: erase "
-        "does not apply here (default: erase)",
-    ),
+    erase: EraseOption = True,
     system_alert_handling: bool | None = typer.Option(
         None,
         "--system-alert-handling/--no-system-alert-handling",
         help="handle unexpected OS prompts while crawling (default: on; uses the same API key)",
     ),
-    alert_vision_instruction: str = typer.Option(
-        "",
-        "--alert-vision-instruction",
-        help="free text the AI vision guard reads instead of dismissing the prompt",
-    ),
+    alert_vision_instruction: AlertVisionInstructionOption = "",
     out: str = typer.Option(
         "", "--out", help="run dir for the screen map (default: runs/<timestamp>)"
     ),
@@ -531,13 +524,9 @@ def crawl(
         help="AI output language for the guide's streamed reasoning — ja / en / auto; overrides "
         "`ai.language`, default leaves the config (auto stays English for crawl)",
     ),
-    config_origin: str = typer.Option(
-        "operator", "--config-source", hidden=True, help=CONFIG_SOURCE_HELP
-    ),
-    worker_config: Annotated[
-        Path | None, typer.Option("--worker-config", help=WORKER_CONFIG_HELP)
-    ] = None,
-    config: str = typer.Option(DEFAULT_CONFIG),
+    config_origin: ConfigSourceOption = "operator",
+    worker_config: WorkerConfigOption = None,
+    config: ConfigOption = DEFAULT_CONFIG,
 ) -> None:
     """Explore the app breadth-first and write a screen map (`screenmap.json`).
 
@@ -567,13 +556,7 @@ def crawl(
     worker = _load_device_worker_or_exit(worker_config)
     # The worker's command policy governs the config's server and runner build (BE-0492).
     _install_command_gate_or_exit(config_origin, worker, config_dir=eff.base_dir)
-    eff = _with_worker_device(eff, worker)
-    actuator, _ = _select_actuator_or_exit(backend, eff, [], worker)
-    # The device comes through the target's provider, as in `run`: the `--udid` pool, or the grid
-    # an `appium` environment names (BE-0452).
-    udid = _device_udid_or_exit(eff, udid)
-    # Under `runsOn` conditions the command takes the first run's device, never several (BE-0452).
-    eff, udid = _first_run_or_exit(eff, actuator, udid)
+    eff, actuator, udid = _claim_device_or_exit(eff, worker, backend, udid)
     # Fail closed (BE-0097 / BE-0047): the guide and the alert guard both reach the model via the
     # resolved SDK provider (Anthropic / Bedrock / ant), so a missing credential is an actionable
     # error, not a quiet fallback. Placed after backend selection so a config/backend error surfaces
