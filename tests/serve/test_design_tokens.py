@@ -161,7 +161,7 @@ _SHARED = ("--ok", "--ng", "--bg", "--bg2", "--card", "--line", "--mut", "--fg")
 
 
 def _report_root(css: str) -> dict[str, str]:
-    m = re.search(r":root\s*\{([^}]*)\}", css)
+    m = re.search(r":root[^{]*\{([^}]*)\}", css)
     assert m
     return dict(re.findall(r"(--[\w-]+)\s*:\s*([^;}]+)", m.group(1)))
 

@@ -160,6 +160,7 @@ from bajutsu.common.scenario import (
 from bajutsu.common.scenario.component_file import NO_CONFIG, ConfigDir
 from bajutsu.common.scenario.fixture_refs import resolve_scenario_fixtures
 from bajutsu.common.scenario.hook_components import expand_scenario_hook_uses
+from bajutsu.common.scenario.step_walk import iter_steps, step_bodies
 from bajutsu.common.scenario.system_alerts import (
     UncoveredSystemAlertLocale,
     alert_surfaces,
@@ -1559,19 +1560,12 @@ def _install_steps(s: Scenario) -> Iterator[Step]:
     """Every `installApp` step *s* holds, nested ones included."""
 
     def walk(steps: list[Step]) -> Iterator[Step]:
-        for step in steps:
+        # A `web:` / `app:` block or a `parallel` step cannot hold one, and expansion has removed
+        # every `group`. A bare `steps` list is a conditional setup block, still undecided before
+        # the run (BE-0513), so this walk keeps it.
+        for _, step in iter_steps(steps, skip={"context", "parallel", "group"}):
             if step.install_app is not None:
                 yield step
-            if step.if_ is not None:
-                yield from walk(step.if_.then)
-                yield from walk(step.if_.else_ or [])
-            if step.for_each is not None:
-                yield from walk(step.for_each.steps)
-            if step.while_ is not None:
-                yield from walk(step.while_.steps)
-            # A conditional setup block, still undecided before the run (BE-0513).
-            if step.steps is not None:
-                yield from walk(step.steps)
 
     yield from walk(s.steps)
     yield from walk(s.setup)
@@ -2099,18 +2093,9 @@ def _walk_visual_steps(steps: list[Step]) -> Iterator[Step]:
     """
     for step in steps:
         yield step
-        if step.if_ is not None:
-            yield from _walk_visual_steps(step.if_.then)
-            yield from _walk_visual_steps(step.if_.else_ or [])
-        if step.for_each is not None:
-            yield from _walk_visual_steps(step.for_each.steps)
-        if step.while_ is not None:
-            yield from _walk_visual_steps(step.while_.steps)
-        if step.app is not None:
-            yield from _walk_visual_steps(step.app.steps)
-        # A conditional setup block, still undecided before the run (BE-0513).
-        if step.steps is not None:
-            yield from _walk_visual_steps(step.steps)
+        for container, body in step_bodies(step, skip={"parallel", "group"}):
+            if not container.dom:
+                yield from _walk_visual_steps(body)
 
 
 def _visual_asserting_scenarios(scenarios: list[Scenario]) -> set[int]:
@@ -2383,20 +2368,9 @@ def _mock_swaps(
         runs_on = step.target or target
         if step.set_mocks is not None:
             yield step, block, runs_on
-        if step.if_ is not None:
-            yield from _mock_swaps(step.if_.then, block, runs_on)
-            yield from _mock_swaps(step.if_.else_ or [], block, runs_on)
-        if step.for_each is not None:
-            yield from _mock_swaps(step.for_each.steps, block, runs_on)
-        if step.while_ is not None:
-            yield from _mock_swaps(step.while_.steps, block, runs_on)
-        if step.app is not None:
-            yield from _mock_swaps(step.app.steps, block or "app", runs_on)
-        if step.web is not None:
-            yield from _mock_swaps(step.web.steps, block or "web", runs_on)
-        # A conditional setup block, still undecided before the run (BE-0513).
-        if step.steps is not None:
-            yield from _mock_swaps(step.steps, block, runs_on)
+        for container, body in step_bodies(step, skip={"parallel", "group"}):
+            inner = (block or container.name) if container.kind == "context" else block
+            yield from _mock_swaps(body, inner, runs_on)
 
 
 def _scenario_mock_swaps(s: Scenario) -> list[_MockSwap]:

@@ -3,7 +3,7 @@
 // largest section — the ~400-line graph lives here, kept together with its panel. Its body only
 // defines; every top-level listener (the form, the graph interaction, the lightbox) is wired by
 // initCrawl(), which the entry module (serve.author.mjs) calls after all sections evaluate.
-import {$, esc, getJSON, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, savedJob, openModal, closeModal, loadSims, showView, registerHooks} from './serve.core.mjs';
+import {$, esc, getJSON, setStatus, pushAddress, setBusy, cancelJob, appendLine, showJobError, startJob, savedJob, openModal, closeModal, loadSims, showView, registerHooks} from './serve.core.mjs';
 import {component} from './serve.components.mjs';
 import {sequence} from './serve.pure.mjs';
 
@@ -99,7 +99,7 @@ function exitCrawlHistory(){
 // The evidence library's way into a past crawl (BE-0554): its map opens here read-only, and
 // `continue` goes on to explore its remaining frontier with this form's target and budget.
 function openPastCrawl(r,{cont=false}={}){
-  showView('crawl');
+  pushAddress(()=>showView('crawl'));
   viewCrawlRun(r);
   if(cont&&r.frontier>0)continuePastRun(r.id);
 }

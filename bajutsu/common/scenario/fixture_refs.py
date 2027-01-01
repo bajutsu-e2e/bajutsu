@@ -14,21 +14,15 @@ import hashlib
 import os
 from collections.abc import Iterable, Iterator
 from pathlib import Path
-from typing import Any
 
 from bajutsu.common.scenario.load_expanded import contained_ref
 from bajutsu.common.scenario.models import Interrupt, Scenario, Step
-from bajutsu.common.scenario.step_walk import STEP_CONTAINERS
+from bajutsu.common.scenario.step_walk import nested_steps, step_bodies
 
 
 def _children(step: Step) -> Iterator[list[Step]]:
-    """Each body *step* nests, in `STEP_CONTAINERS` order."""
-    for attrs, _ in STEP_CONTAINERS:
-        nested: Any = step
-        for attr in attrs:
-            nested = getattr(nested, attr, None)
-        if nested:
-            yield nested
+    """Each body *step* nests, except a `group`'s, which expansion has removed."""
+    return (body for _, body in step_bodies(step, skip={"group"}))
 
 
 def numbered_screen_interrupts(scenario: Scenario) -> Iterator[tuple[int, Interrupt]]:
@@ -193,13 +187,6 @@ def copy_scenario_fixture_state(source: Scenario, target: Scenario) -> None:
         copy_step_lists(src, dst)
 
 
-def _walk(steps: list[Step]) -> Iterator[Step]:
-    for step in steps:
-        yield step
-        for body in _children(step):
-            yield from _walk(body)
-
-
 def fixture_digests(scenarios: Iterable[Scenario]) -> list[tuple[str, str]]:
     """Each fixture the scenarios send, as (authored ref, `sha256:` digest), in step order.
 
@@ -210,7 +197,7 @@ def fixture_digests(scenarios: Iterable[Scenario]) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     for s in scenarios:
         for steps in scenario_step_lists(s):
-            for step in _walk(steps):
+            for step in nested_steps(steps):
                 if step.choose_files is not None:
                     choose = step.choose_files
                     resolved = choose.resolved_files
@@ -254,7 +241,7 @@ def holds_fixture_ref(scenarios: Iterable[Scenario], *, steps_only: bool = False
     """
     for s in scenarios:
         for steps in [s.steps] if steps_only else scenario_step_lists(s):
-            for step in _walk(steps):
+            for step in nested_steps(steps):
                 if step.websocket is not None and step.websocket.sends_files:
                     refs = ", ".join(repr(r) for r in step.websocket.fixture_refs())
                     return f"scenario {s.name!r}: a websocket step sends {refs}"

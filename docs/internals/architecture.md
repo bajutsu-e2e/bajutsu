@@ -50,8 +50,9 @@ List the modules of any package with `make repo-map ARGS="--code"`. Add `--grep 
 | 1 | Deterministic core is independent of the periphery | forbidden | The sources below must not import `bajutsu.serve`, `bajutsu.mcp`, `bajutsu.codegen`, `bajutsu.common.agents`, `bajutsu.triage`, `bajutsu.record`, `bajutsu.common.screenshots`, `bajutsu.crawl.guide`, `bajutsu.common.github.actions`, `bajutsu.run`, or `bajutsu.repl`. |
 | 2 | Deterministic core stays free of the `db/oauth` hosting extras | forbidden | `bajutsu.common.config`, `bajutsu.common.drivers`, `bajutsu.common.runner`, and `bajutsu.common.scenario` must not import `sqlalchemy`, `alembic`, `psycopg`, `authlib`, `joserfc`, or `cryptography`. |
 | 3 | Scenario schema and Driver Protocol stay a portable inner contract | forbidden | `bajutsu.common.scenario`, `bajutsu.common.drivers.base`, and `bajutsu.common.drivers.actuation` must not import the orchestrator, runner, assertions, evidence, report, config, `capability.preflight`, doctor, or lint modules. |
-| 4 | Only the artifact sink can derive a writable run directory | protected | Only `bajutsu.common.evidence.sink` may import `bajutsu.common.run_meta.root`. |
-| 5 | Bundle packaging stays provider-neutral | forbidden | `bajutsu.common.packaging`, `bajutsu.common.project_bundle`, and `bajutsu.cli.commands.bundle` must not import `bajutsu.common.cloud`. |
+| 4 | Shared code is independent of the record, triage, and crawl features | forbidden | `bajutsu.common` must not import `bajutsu.record`, `bajutsu.triage`, or `bajutsu.crawl`. |
+| 5 | Only the artifact sink can derive a writable run directory | protected | Only `bajutsu.common.evidence.sink` may import `bajutsu.common.run_meta.root`. |
+| 6 | Bundle packaging stays provider-neutral | forbidden | `bajutsu.common.packaging`, `bajutsu.common.project_bundle`, and `bajutsu.cli.commands.bundle` must not import `bajutsu.common.cloud`. |
 
 import-linter reads static imports, so an import made by name at run time slips past it. [`tests/test_run_no_model_backend.py`](../../tests/test_run_no_model_backend.py) covers the model modules on the run path. It drives a real `run` to its verdict. A run that imports the model SDK or a provider adapter, or calls a model entry point, fails it.
 

@@ -73,16 +73,6 @@ def test_get_json_rejects_a_non_2xx_body(tmp_path: Path) -> None:
     assert "failedJSON(fallback,data)" in body  # …the failure value is substituted for it instead
 
 
-def test_post_json_still_hands_back_a_write_s_error_body(tmp_path: Path) -> None:
-    """`postJSON` deliberately keeps the old contract: its callers render the server's message from a
-    non-2xx body (a purge's 403 becomes "Only an admin can permanently delete a run"), so gating it
-    on `res.ok` would replace every specific reason with a generic one."""
-    text = _fetch(tmp_path, "/serve.core.mjs")
-    # `.ok`, not `res.ok`: postJSON binds no `res`, so a future `if(!r.ok)return fallback` would
-    # slip past the narrower spelling while breaking exactly the contract this pins.
-    assert ".ok" not in _fn_body(text, "async function postJSON(")
-
-
 def test_the_failure_sentinel_ships_and_is_exported(tmp_path: Path) -> None:
     # Since the core split (BE-0560 unit 4) the sentinel is defined in the pure layer; core
     # re-exports it, so the sections that import it from core keep working.

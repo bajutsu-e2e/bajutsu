@@ -33,10 +33,19 @@ MANUAL_ONLY: dict[str, str] = {
     "test_web_network_empty_body_web.py": (
         "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
     ),
+    "test_report_tree_viewer_web.py": (
+        "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
+    ),
     "test_report_layout_web.py": (
         "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
     ),
     "test_report_listeners_web.py": (
+        "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
+    ),
+    "test_keyboard_history_web.py": (
+        "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
+    ),
+    "test_signin_cancel_web.py": (
         "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
     ),
 }

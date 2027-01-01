@@ -34,6 +34,7 @@ from bajutsu.common.orchestrator import (
 from bajutsu.common.orchestrator.actions.handlers.parallel import _do_parallel
 from bajutsu.common.orchestrator.types import SelectionState
 from bajutsu.common.scenario import Assertion, Scenario, Selector, Step
+from bajutsu.common.scenario.authoring import describe_selector, describe_step, settle_step
 from bajutsu.common.scenario.models.actions import bypass_hint
 from bajutsu.common.screenshots import screenshot_bytes
 from bajutsu.crawl import screen_identity
@@ -52,24 +53,6 @@ def _format_elapsed(seconds: float) -> str:
     return f"{minutes}m {secs:02d}s"
 
 
-def _describe_selector(sel: Selector | None) -> str:
-    """A compact human label for a selector — id if present, else label/value/traits[index]."""
-    if sel is None:
-        return "?"
-    if sel.id:
-        return f"#{sel.first_id()}"  # primary candidate, not a raw list, for a candidate-list id
-    parts = []
-    if sel.label is not None:
-        parts.append(f"label={sel.label!r}")
-    if sel.value is not None:
-        parts.append(f"value={sel.value!r}")
-    if sel.traits:
-        parts.append(f"traits={sel.traits}")
-    if sel.index is not None:
-        parts.append(f"index={sel.index}")
-    return " ".join(parts) or "?"
-
-
 def _summarize_screen(elements: list[base.Element]) -> str:
     """A one-line summary of the screen for a handoff request (a terminal responder has no image)."""
     labels = [
@@ -80,24 +63,6 @@ def _summarize_screen(elements: list[base.Element]) -> str:
     tail = ", …" if len(labels) > 8 else ""
     listed = f": {', '.join(labels[:8])}{tail}" if labels else ""
     return f"{len(elements)} element(s) on screen{listed}"
-
-
-def describe_step(step: Step) -> str:
-    """A one-line summary of a proposed step, for live record output."""
-    if step.tap is not None:
-        return f"tap {_describe_selector(step.tap)}"
-    if step.tap_point is not None:
-        return f"tap point ({step.tap_point.x:.2f}, {step.tap_point.y:.2f}) [located in screenshot]"
-    if step.swipe is not None and step.swipe.direction is not None:
-        extent = f" {step.swipe.amount:.0%}" if step.swipe.amount is not None else ""
-        return f"swipe {step.swipe.direction}{extent} on {_describe_selector(step.swipe.on)}"
-    if step.type is not None:
-        return f"type {step.type.text!r} into {_describe_selector(step.type.into)}"
-    if step.wait is not None:
-        return f"wait for {_describe_selector(step.wait.for_)}"
-    if step.manual is not None:
-        return f"manual takeover: {step.manual.label}"
-    return next((f for f in step.model_dump(exclude_none=True)), "step")
 
 
 class RecordingIncomplete(RuntimeError):
@@ -493,37 +458,6 @@ def _ask_agent(agent: Agent, observation: Observation, say: Reporter, turn: int)
     raise _AgentTurnFailed(detail)
 
 
-def _settle_target(assertion: Assertion) -> base.Selector | None:
-    """The selector of a positive-existence assertion (something that must be present)."""
-    if assertion.exists is not None and not assertion.exists.negate:
-        return assertion.exists.sel.as_selector()
-    if assertion.value is not None:
-        return assertion.value.sel.as_selector()
-    if assertion.label is not None:
-        return assertion.label.sel.as_selector()
-    if assertion.attribute is not None:
-        return assertion.attribute.sel.as_selector()
-    for state in (assertion.enabled, assertion.disabled, assertion.selected):
-        if state is not None:
-            return state.as_selector()
-    return None  # notExists / count: no single element to wait for
-
-
-def settle_step(expect: list[Assertion], timeout: float = 5.0) -> Step | None:
-    """A wait for the first asserted element, recorded before the assertions.
-
-    The agent observes a settled screen between turns, but deterministic replay runs
-    fast and can verify before an async transition (e.g. a sheet) has rendered. A wait
-    for an asserted element makes the recorded scenario self-sufficient without adding
-    implicit timing to `run`.
-    """
-    for assertion in expect:
-        target = _settle_target(assertion)
-        if target is not None:
-            return Step.model_validate({"wait": {"for": target, "timeout": timeout}})
-    return None
-
-
 def execute(
     driver: base.Driver,
     step: Step,
@@ -834,7 +768,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
             # Name the field the value goes into when the agent flagged one (BE-0182), so the human
             # knows where the value lands.
             target = (
-                f"the {_describe_selector(proposal.human_field)} field"
+                f"the {describe_selector(proposal.human_field)} field"
                 if proposal.human_field is not None
                 else ""
             )

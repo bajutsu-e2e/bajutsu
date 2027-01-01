@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 
 from bajutsu.common.config import Effective
-from bajutsu.crawl import AliveCheck, ClearBlocking, Recover, Reset
+from bajutsu.common.crawl_seams import AliveCheck, ClearBlocking, Recover, Reset
 
 
 @runtime_checkable

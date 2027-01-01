@@ -54,7 +54,7 @@ _STUB_AGENT = """\
 import os
 from pathlib import Path
 
-import bajutsu.common.agents.claude_triage as _claude_triage
+import bajutsu.triage.claude as _claude_triage
 from bajutsu.triage.heuristic import HeuristicTriageAgent
 
 

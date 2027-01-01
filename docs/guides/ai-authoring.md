@@ -95,7 +95,7 @@ The limits default to 50 screens and 200 actions ([`cli.py`](../../bajutsu/crawl
 
 The rule-based agent ([`heuristic/`](../../bajutsu/triage/heuristic/)) sorts the cause into `selector`, `timing`, `assertion`, or `unknown`. When an id is missing but a similar one is on screen, it suggests the rename. It can also propose three fixes: `renameId`, `addIndex`, and `raiseTimeout`.
 
-`--flaky` contrasts the passing and failing runs of one scenario in `--history`. It compares runs of the same scenario content alone. With no passing or no failing run it exits 0 with a note. Without `--ai` it exits 2 ([`cli.py`](../../bajutsu/triage/cli.py)). The AI agents are in [`claude_triage/`](../../bajutsu/common/agents/claude_triage/).
+`--flaky` contrasts the passing and failing runs of one scenario in `--history`. It compares runs of the same scenario content alone. With no passing or no failing run it exits 0 with a note. Without `--ai` it exits 2 ([`cli.py`](../../bajutsu/triage/cli.py)). The AI agents are in [`triage/claude/`](../../bajutsu/triage/claude/).
 
 To apply a suggested fix:
 

@@ -23,6 +23,7 @@ from bajutsu.common.report.richtext import (
     _assert_parts,
     _step_desc_parts,
 )
+from bajutsu.common.report.tree_store import TreeStore
 
 
 def _anchor_for(r: RunResult, target: str) -> float:
@@ -147,7 +148,7 @@ def _screen_rect(elements: list[dict[str, Any]]) -> tuple[str | None, str | None
     return _gnum(w), _gnum(h)
 
 
-def _view_data(out: Any, run_dir: Path | None) -> dict[str, Any]:
+def _view_data(out: Any, run_dir: Path | None, trees: TreeStore) -> dict[str, Any]:
     # One screenshot and one tree per step, resolved by `step_view` — the same choice the serve
     # editor's picker and the triage context make, so no consumer disagrees about which screen a
     # step "is". The candidates are filtered to the files that are actually there: a report
@@ -158,28 +159,26 @@ def _view_data(out: Any, run_dir: Path | None) -> dict[str, Any]:
         ((a.kind, a.name, a.depicts) for a in out.artifacts),
         exists=None if run_dir is None else lambda name: (run_dir / name).exists(),
     )
-    # Embed the captured elements inline so the report shows them in an overlay (no
-    # new tab), matching how logs/network are embedded for offline (file://) viewing.
-    tree_rows: list[dict[str, Any]] | None = None
-    screen_w = screen_h = None
+    # The captured elements travel inside the report (`TreeStore`), so the viewer also works on a
+    # report opened from `file://`.
+    tree: int | None = None
+    count = 0
     if view.elements is not None and run_dir is not None:
         data = _read_json(run_dir, view.elements)
         if isinstance(data, list):
             els = [e for e in data if isinstance(e, dict)]
-            tree_rows = [_tree_row(e) for e in els]
             # The extent goes out only for a pair that describes one screen. It is the whole input
             # to the viewer's frame mapping, so withholding it is all `report.js` needs to draw no
             # frame at all (`tvHighlight` hides the box unless the extent is positive) — the honest
             # rendering when the frames would land on pixels they never described.
-            if view.paired:
-                screen_w, screen_h = _screen_rect(els)
+            screen_w, screen_h = _screen_rect(els) if view.paired else (None, None)
+            count = len(els)
+            tree = trees.add([_tree_row(e) for e in els], screen_w, screen_h)
     return {
         "shot": view.screenshot,
         "tree": view.elements,
-        "tree_rows": tree_rows,
-        "tree_count": len(tree_rows) if tree_rows is not None else 0,
-        "screen_w": screen_w,
-        "screen_h": screen_h,
+        "tree_index": tree,
+        "tree_count": count,
         "unpaired": not view.paired,
         "alt": f"step {out.index} result",
     }
@@ -190,6 +189,7 @@ def _step_run_row(
     step_def: dict[str, Any] | None,
     out: Any,
     run_dir: Path | None,
+    trees: TreeStore,
     at: float,
     from_: str | None = None,
     line: int | None = None,
@@ -247,7 +247,7 @@ def _step_run_row(
         "at": at_text,
         "elapsed": elapsed,
         "at_end": end_text if end_text != at_text else None,
-        "view": _view_data(out, run_dir),
+        "view": _view_data(out, run_dir, trees),
         "reason": out.reason if (not out.ok and out.reason) else None,
         "expand": None,
         "alerts": _alert_rows(out.alerts),
@@ -540,6 +540,7 @@ def _merged_rows(
     plan: list[dict[str, Any]],
     exchanges: list[tuple[str, dict[str, Any]]],
     run_dir: Path | None,
+    trees: TreeStore,
     step_lines: list[int] | None = None,
 ) -> list[dict[str, Any]]:
     """Step rows plus the observed exchanges (split request/response) interleaved in time order.
@@ -594,6 +595,7 @@ def _merged_rows(
                         step_def,
                         out,
                         run_dir,
+                        trees,
                         at,
                         shown_from[i],
                         line(i),
@@ -622,6 +624,7 @@ def _phase_rows(
     plan: list[dict[str, Any]],
     r: RunResult,
     run_dir: Path | None,
+    trees: TreeStore,
 ) -> list[dict[str, Any]]:
     """A `setup` / `cleanup` phase's step rows (BE-0392), in the order the phase ran them.
 
@@ -654,6 +657,7 @@ def _phase_rows(
                 step_def,
                 out,
                 run_dir,
+                trees,
                 at,
                 from_,
                 group=group,
@@ -678,6 +682,7 @@ def _cleanup_rows(
     r: RunResult,
     rules: list[dict[str, Any]],
     run_dir: Path | None,
+    trees: TreeStore,
 ) -> list[dict[str, Any]]:
     """The `cleanup` phase's step rows (BE-0392), each lined up with the rule that declared it.
 
@@ -724,6 +729,7 @@ def _cleanup_rows(
                     step_def,
                     out,
                     run_dir,
+                    trees,
                     at,
                     shown_from[i],
                     group=group,

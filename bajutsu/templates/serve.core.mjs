@@ -11,7 +11,7 @@
 // core and the sections used to form a cycle that was safe only because every cross-module
 // binding was read at call time. serve.author.mjs is the entry module the page loads; it imports
 // every section, so the registry is complete before any dispatch happens.
-import {latest, jobErrorLine, esc, FETCH_ERROR, isFetchError, failedJSON, gradeSummary, GRADE_CLASS, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass} from './serve.pure.mjs';
+import {latest, jobErrorLine, esc, writeResult, FETCH_ERROR, isFetchError, failedJSON, gradeSummary, GRADE_CLASS, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass} from './serve.pure.mjs';
 import {parseScreenQuery, screenQuery, shareUrl, stashReturnQuery, viewQuery} from './serve.share.mjs';
 import {prefersReducedMotion, motionOff, playEnter} from './serve.theme.mjs';
 
@@ -29,7 +29,11 @@ export function hook(name){const fn=sectionHooks[name];if(!fn)throw new Error('u
 // session cookie), then reload. No-op on an open server (BE-0051 token; BE-0015 7b-2 OAuth). ----
 const _bjFetch=window.fetch.bind(window);
 let _bjLoginShown=false;
+// Set while the signed-out screen is up: every request is answered here as a 401, so polling loops
+// stop reaching the server and no new token prompt opens over the screen.
+let _bjHalted=false;
 window.fetch=async(...a)=>{
+  if(_bjHalted)return new Response('{"error":"signed out"}',{status:401});
   const r=await _bjFetch(...a);
   if(r.status===401 && !/\/api\/log(in|out)/.test(String(a[0]))) _bjLogin();
   return r;
@@ -39,13 +43,14 @@ window.fetch=async(...a)=>{
 // user in again, so it waits for an explicit Sign in.
 const _BJ_SIGNED_OUT='bj-signed-out';
 function _bjShowSignedOut(){
+  _bjHalted=true;
   const el=document.createElement('div');
   el.setAttribute('data-testid','signedout');
   el.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1em;background:Canvas;color:CanvasText';
   el.innerHTML='<div>You are signed out.</div><button class="cfgbtn" type="button" data-testid="signedout.signin">Sign in</button>';
   el.querySelector('button').addEventListener('click',()=>{
     try{sessionStorage.removeItem(_BJ_SIGNED_OUT);}catch{/* storage may be blocked or corrupt: keep the default */}
-    el.remove();_bjLoginShown=false;_bjLogin();
+    el.remove();_bjLoginShown=false;_bjHalted=false;_bjLogin();
   });
   document.body.appendChild(el);
 }
@@ -64,7 +69,7 @@ async function _bjLogin(){
     }
   }catch{/* no sign-in probe: fall through to the token prompt */}
   const t=prompt('This bajutsu server requires a token:');
-  if(!t){_bjLoginShown=false;return;}
+  if(!t){_bjShowSignedOut();return;}
   _bjFetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t})})
     .then(r=>{if(r.ok){location.reload()}else{_bjLoginShown=false;alert('invalid token')}})
     .catch(()=>{_bjLoginShown=false});
@@ -165,7 +170,7 @@ function whenVisible(fn){
 }
 // `setInterval` for a read nobody sees while the tab is hidden, with a refresh as it comes back.
 function pollWhileVisible(fn,ms){
-  setInterval(()=>{if(!document.hidden)fn()},ms);
+  setInterval(()=>{if(!document.hidden&&!_bjHalted)fn()},ms);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)fn()});
 }
 function setStatus(el,t,c){el.textContent=t;el.className='status '+c}
@@ -182,12 +187,28 @@ async function getJSON(url,fallback){
   try{res=await fetch(url);data=await res.json()}catch(e){return failedJSON(fallback,null)}
   return res.ok?data:failedJSON(fallback,data);
 }
-// No `res.ok` check here, unlike getJSON: a write's non-2xx body is exactly what its callers render
-// — `purgeRun`'s 403 becomes "Only an admin can permanently delete a run", a rebind's 4xx becomes
-// the alert text — so discarding it would replace every specific reason with a generic one.
-async function postJSON(url,body,fallback){
-  try{return await (await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json()}
-  catch(e){return fallback}
+// Every write with a body goes through here and resolves, never rejects: the body on success, else
+// an object whose `error` says why (see writeResult). The body of a refusal is kept, since callers render
+// the server's specific reason and some read other fields of it. `unsent` marks a request that got no
+// answer at all, for a caller whose server-side session may still be open.
+async function sendRequest(url,init,failure){
+  let res,body=null;
+  try{res=await fetch(url,init)}catch(e){return {error:failure,unsent:true}}
+  // `unreadable`: an answer with no JSON body, such as a proxy's error page, says nothing about
+  // what the server did with the request.
+  try{body=await res.json()}catch(e){return {...writeResult(res.ok,res.status,null,failure),unreadable:true}}
+  return writeResult(res.ok,res.status,body,failure);
+}
+function sendJSON(url,method,body,failure='request failed'){
+  const init=body===undefined?{method}
+    :{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+  return sendRequest(url,init,failure);
+}
+// `failure` is what an unanswered or unexplained refusal reads as.
+function postJSON(url,body,failure){return sendJSON(url,'POST',body,failure)}
+// A file sent as the raw request body.
+function postFile(url,file,type){
+  return sendRequest(url,{method:'POST',headers:{'Content-Type':type},body:file},'upload failed');
 }
 
 // ---- run deletion (BE-0239): the soft-delete / restore / purge API, shared by the run and crawl
@@ -216,17 +237,13 @@ function trashWindowNote(){
     ?`restorable from the Trash view for ${retentionDays} day${retentionDays===1?'':'s'}`
     :'restorable from the Trash view until it is permanently deleted';
 }
-async function reqJSON(url,method){
-  try{return await (await fetch(url,{method})).json()}
-  catch(e){return {error:'request failed'}}
-}
 // Soft-delete, restore, and purge all key on the run id alone (`delete_run` is org-scoped by id and
 // type-agnostic), so — like the bulk-delete route — one /api/runs route serves both regular and
 // crawl runs, and the three actions stay symmetric.
-function softDeleteRun(id){return reqJSON('/api/runs/'+encodeURIComponent(id),'DELETE')}
-function restoreRun(id){return postJSON('/api/runs/'+encodeURIComponent(id)+'/restore',{},{error:'request failed'})}
-function purgeRun(id){return reqJSON('/api/runs/'+encodeURIComponent(id)+'?purge=true','DELETE')}
-function bulkDeleteRuns(ids){return postJSON('/api/runs/bulk-delete',{ids},{error:'request failed'})}
+function softDeleteRun(id){return sendJSON('/api/runs/'+encodeURIComponent(id),'DELETE')}
+function restoreRun(id){return postJSON('/api/runs/'+encodeURIComponent(id)+'/restore',{})}
+function purgeRun(id){return sendJSON('/api/runs/'+encodeURIComponent(id)+'?purge=true','DELETE')}
+function bulkDeleteRuns(ids){return postJSON('/api/runs/bulk-delete',{ids})}
 // Confirm + soft-delete one row, then reload the caller's list. `noun` (e.g. 'run'/'crawl') only
 // changes the confirm wording — shared by every history list so that wording and error handling
 // (fail loudly via alert, rather than silently dropping the row) live in one place.
@@ -256,13 +273,13 @@ function releaseWarning(){
 async function placeHold(id,current){
   const reason=askReason(`keep run ${id}`,current);
   if(reason===null)return false;
-  const d=await postJSON('/api/runs/'+encodeURIComponent(id)+'/hold',{reason},{error:'request failed'});
+  const d=await postJSON('/api/runs/'+encodeURIComponent(id)+'/hold',{reason});
   if(d&&d.error)window.alert('Hold failed: '+d.error);
   return true;
 }
 async function releaseHold(id){
   if(!window.confirm(`Release the hold on run ${id}?\n\n${releaseWarning()}`))return false;
-  const d=await reqJSON('/api/runs/'+encodeURIComponent(id)+'/hold','DELETE');
+  const d=await sendJSON('/api/runs/'+encodeURIComponent(id)+'/hold','DELETE');
   if(d&&d.error)window.alert('Release failed: '+d.error);
   return true;
 }
@@ -361,11 +378,10 @@ async function startJob(o){
       const body=typeof o.body==='function'?await o.body():o.body;
       if(!body){end();return null;}
       say('','run');
-      const r=await fetch(o.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      data=await r.json();
-    }catch(e){return fail('request failed');}  // network drop or non-JSON body
+      data=await postJSON(o.url,body);
+    }catch(e){return fail('request failed');}  // the caller's body builder threw
     if(data.error)return fail(data.error);
-    if(!data.jobId)return fail('no job started');  // a non-2xx without an {error} field still can't stream
+    if(!data.jobId)return fail('no job started');  // a success naming no job can't stream
   }
   if(o.key)saveJob(o.key,data);
   if(o.onStart)o.onStart(data);
@@ -419,11 +435,9 @@ function wireDoctor(ids,getTarget){
     const my=++seq;
     setStatus(status,'checking…','run');badge.hidden=true;checks.innerHTML='';findings.hidden=true;
     try{
-      const r=await fetch('/api/doctor',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target})});
-      const d=await r.json();
+      const d=await postJSON('/api/doctor',{target});
       if(my!==seq)return;  // a newer check superseded this one
-      if(!r.ok){setStatus(status,d.error||('doctor failed ('+r.status+')'),'ng');return;}
+      if(d.error){setStatus(status,d.error,'ng');return;}
       renderDoctorChecks(checks,d.checks);
       renderDoctorScore(badge,d.score);
       const f=d.score?doctorFindings(d.score):[];
@@ -466,6 +480,27 @@ document.querySelectorAll('.viewswitch').forEach(sw=>{
   }));
 });
 
+// ---- focus for what is laid over the page: it moves in on open and goes back on close ----
+const FOCUSABLE='button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const focusables=el=>[...el.querySelectorAll(FOCUSABLE)].filter(n=>n.getClientRects().length);
+const returnFocus=new WeakMap();
+// Only when focus is still in what closed (or was dropped with it), so a close never steals it back.
+function restoreFocus(el){
+  const to=returnFocus.get(el);returnFocus.delete(el);
+  const at=document.activeElement;
+  if(to&&to.isConnected&&(!at||at===document.body||el.contains(at)))to.focus();
+}
+// A modal keeps Tab inside itself, and Escape presses its `data-escape-closes` button if it has one.
+document.addEventListener('keydown',e=>{
+  const modal=[...document.querySelectorAll('.modal')].filter(m=>!m.hidden&&!m.classList.contains('is-leaving')).pop();
+  if(!modal)return;
+  if(e.key==='Escape'){modal.querySelector('[data-escape-closes]')?.click();return;}
+  if(e.key!=='Tab')return;
+  const items=focusables(modal);if(!items.length)return;
+  const first=items[0],last=items[items.length-1],at=document.activeElement;
+  const wrap=!modal.contains(at)?first:e.shiftKey&&at===first?last:!e.shiftKey&&at===last?first:null;
+  if(wrap){e.preventDefault();wrap.focus();}
+});
 // Close a modal with its leave animation, then hide it (and run an optional content-reset once the
 // animation is done, so nothing blanks mid-fade). Hidden instantly under reduced motion or when
 // --motion-modal-leave is none (no animationend would fire) — the dogfood path is the former.
@@ -475,7 +510,7 @@ function closeModal(el,cleanup){
   // left the listener attached after the close finished: it then fired again on the modal's next
   // animationend — the enter animation of the *next* open — and re-hid the just-reopened modal, so
   // every modal became un-openable a second time.
-  const finish=()=>{el.classList.remove('is-leaving');el.hidden=true;if(el._closeAbort){el._closeAbort.abort();el._closeAbort=null;}if(cleanup)cleanup();};
+  const finish=()=>{el.classList.remove('is-leaving');el.hidden=true;restoreFocus(el);if(el._closeAbort){el._closeAbort.abort();el._closeAbort=null;}if(cleanup)cleanup();};
   if(prefersReducedMotion()||motionOff('--motion-modal-leave')){finish();return;}
   el.classList.remove('is-entering');  // cancel an in-flight enter so the leave starts clean
   el.classList.add('is-leaving');
@@ -503,11 +538,14 @@ document.querySelectorAll('.modal').forEach(m=>new MutationObserver(muts=>{
 // hidden→visible open animates via the observer; a mid-leave reopen fires no `hidden` mutation, so
 // replay the enter animation here too rather than snapping straight to visible.
 function openModal(el){
-  const wasLeaving=el.classList.contains('is-leaving');
+  const wasLeaving=el.classList.contains('is-leaving'),wasHidden=el.hidden;
   if(el._closeAbort){el._closeAbort.abort();el._closeAbort=null;}
   el.classList.remove('is-leaving');
+  if(wasHidden)returnFocus.set(el,document.activeElement);
   el.hidden=false;
   if(wasLeaving)playEnter(el,'--motion-modal-enter');
+  // Already open, focus is where the user left it.
+  if(wasHidden||wasLeaving)focusables(el)[0]?.focus();
 }
 
 // ---- top-level Record / Replay / Crawl views ----
@@ -579,11 +617,24 @@ function showView(name){
   if(name==='metrics')hook('loadMetrics')();
   if(name==='trash')hook('loadTrash')();  // BE-0239: list soft-deleted runs on entry
 }
-document.querySelectorAll('.toptab:not([data-screen]),.subtab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
+// A choice the user makes — a tab, a run — adds a history entry, so Back returns to what was on view.
+// `change` writes the new address in place, as every sync below does; this then keeps the old one
+// beneath it. A change that leaves the address alone adds nothing. Settings and Admin own their
+// entries (openScreen), and a tab that leaves them unwinds instead.
+function pushAddress(change){
+  if(activeScreen){change();return}
+  const before=location.href,state=history.state;
+  change();
+  const after=location.href;
+  if(after===before)return;
+  history.replaceState(state,'',before);
+  history.pushState(null,'',after);
+}
+document.querySelectorAll('.toptab:not([data-screen]),.subtab').forEach(t=>t.addEventListener('click',()=>pushAddress(()=>showView(t.dataset.view))));
 // Every daily view keeps its selection in the address: the tab, a Run mode or Insights section, the
 // Authoring mode, and Evidence's list (that last one in serve.evidence.mjs, which also carries a run's
-// share link). Written in place, so choosing a tab adds no history entry; Settings and Admin push
-// their own entries (openScreen). `name` defaults to the leaf on screen.
+// share link). Written in place: pushAddress decides which changes earn a history entry, and Settings
+// and Admin push their own (openScreen). `name` defaults to the leaf on screen.
 export function syncViewAddress(name=currentView()){
   if(activeScreen||name==='evidence')return;
   const mode=document.querySelector('.modetab.active')?.dataset.mode;
@@ -624,7 +675,8 @@ function wireList(list,choose){
     md.querySelector('.bj-md-item.is-selected')?.focus();
   });
 }
-wireList($('#view-insights .bj-md-list'),i=>showView(i.dataset.view));
+// An arrow move rewrites the entry in place, as it does on Settings.
+wireList($('#view-insights .bj-md-list'),(i,{keyboard}={})=>keyboard?showView(i.dataset.view):pushAddress(()=>showView(i.dataset.view)));
 
 // ---- Settings and Admin: full screens with an address ----
 // Each section change goes through the browser's history, so the browser's Back steps back through the
@@ -695,6 +747,8 @@ window.addEventListener('popstate',()=>{
   const s=parseScreenQuery(location.search);
   const kept=history.state&&typeof history.state.bjDetail==='boolean'?history.state.bjDetail:!!(s&&s.section);
   if(s){openScreen(s.screen,s.section,{push:false,detail:kept});return}
+  // A daily view's address says what was on it; one that names nothing leaves a screen as before.
+  if(location.search){activeScreen=null;screenWanted=null;hook('restoreAddress')(location.search);return}
   if(activeScreen)leaveScreen();
 });
 document.querySelectorAll('[data-screen]').forEach(b=>b.addEventListener('click',()=>{
@@ -817,7 +871,7 @@ function setCfgOrigin(origin,org){
 async function switchOrg(slug){
   const resync=async()=>{const c=await getJSON('/api/config',{hasConfig:false});setOrgBadge(c.actor,c.org,c.orgs)};
   if(!hook('authorConfirmDiscard')()){await resync();return false}
-  const d=await postJSON('/api/org',{org:slug},{error:'switch failed'});
+  const d=await postJSON('/api/org',{org:slug},'switch failed');
   // Re-read the boot payload and re-render the header alone, rather than re-running `loadConfig`:
   // its tail opens the "Open config" modal when no config is bound, so a refused switch would pop a
   // dialog over whatever the user was doing.
@@ -857,9 +911,9 @@ async function browseFs(dir){
   if(d.error){$('#fslist').innerHTML='<li class="muted">'+esc(d.error)+'</li>';return}
   $('#fspath').textContent=d.cwd;
   let h='';
-  if(d.parent!=null)h+=`<li class="dir" data-dir="${esc(d.parent)}"><span class="ic">&#8593;</span><span class="nm">..</span></li>`;
-  h+=d.dirs.map(n=>`<li class="dir" data-dir="${esc(d.cwd+'/'+n)}"><span class="ic">&#128193;</span><span class="nm">${esc(n)}</span></li>`).join('');
-  h+=d.files.map(n=>`<li class="file" data-file="${esc(d.cwd+'/'+n)}"><span class="ic">&#128196;</span><span class="nm">${esc(n)}</span></li>`).join('');
+  if(d.parent!=null)h+=`<li class="dir" data-dir="${esc(d.parent)}"><button type="button"><span class="ic">&#8593;</span><span class="nm">..</span></button></li>`;
+  h+=d.dirs.map(n=>`<li class="dir" data-dir="${esc(d.cwd+'/'+n)}"><button type="button"><span class="ic">&#128193;</span><span class="nm">${esc(n)}</span></button></li>`).join('');
+  h+=d.files.map(n=>`<li class="file" data-file="${esc(d.cwd+'/'+n)}"><button type="button"><span class="ic">&#128196;</span><span class="nm">${esc(n)}</span></button></li>`).join('');
   $('#fslist').innerHTML=h||'<li class="muted">empty</li>';
   $('#fslist').querySelectorAll('li[data-dir]').forEach(li=>li.addEventListener('click',()=>browseFs(li.dataset.dir)));
   $('#fslist').querySelectorAll('li[data-file]').forEach(li=>li.addEventListener('click',()=>chooseConfig(li.dataset.file)));
@@ -933,10 +987,7 @@ async function loadGitCred(){applyGitCred(await getJSON('/api/gitcredential',{se
 // Store the entered credential, clearing the input on success and showing the error inline on
 // failure. Returns whether it stored — the callers (Save, and Load's save-first step) branch on it.
 async function storeGitCred(value,err){
-  let d;try{
-    const r=await fetch('/api/gitcredential',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({value})});
-    d=await r.json();
-  }catch(e){d={error:'request failed'}}
+  const d=await postJSON('/api/gitcredential',{value});
   if(d.error){err.textContent=d.error;err.hidden=false;return false}
   $('#gitcred').value='';applyGitCred(d);return true;
 }
@@ -959,10 +1010,13 @@ function openSheet(name,title){
   if(screen&&$('#sheet-host').parentElement!==screen)screen.append($('#sheet-host'));
   sh.querySelectorAll('[data-sheet-panel]').forEach(p=>{p.hidden=p.dataset.sheetPanel!==name});
   $('#sheet-title').textContent=title;
+  const opening=sh.hidden||sh.classList.contains('is-leaving');
+  if(sh.hidden)returnFocus.set(sh,document.activeElement);
   sh.classList.remove('is-leaving');
   sh.dataset.panel=name;
   document.documentElement.style.setProperty('--sheet-max',sheetMax()+'px');
   sh.hidden=false;
+  if(opening)$('#sheet-close').focus();
   playEnter(sh,'--motion-view-enter');
 }
 // Closing slides the sheet back out before it is hidden. A reduced-motion setting, a token that turns
@@ -971,7 +1025,7 @@ function openSheet(name,title){
 function closeSheet(immediate){
   const sh=$('#sheet');
   if(sh.hidden||sh.classList.contains('is-leaving'))return;
-  const finish=()=>{sh.classList.remove('is-leaving');sh.hidden=true;};
+  const finish=()=>{sh.classList.remove('is-leaving');sh.hidden=true;restoreFocus(sh);};
   if(immediate||prefersReducedMotion()||motionOff('--motion-modal-leave')){finish();return;}
   sh.classList.remove('is-entering');
   sh.classList.add('is-leaving');
@@ -1097,17 +1151,10 @@ async function refreshAiAvailability(){
     const b=$(btn);if(b)b.disabled=!ok||!!b.dataset.legBlocked||b.classList.contains('running');
   });
 }
-// Bind a config. A failure to answer reads as an {error}, so both pickers report it the same way.
-async function postConfig(body){
-  try{
-    const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    return await r.json();
-  }catch(e){return {error:'request failed'};}
-}
 // Both pickers share one `once` key: a second pick must not rebind while the first is loading.
 function chooseConfig(path){
   return once('config',null,async()=>{
-    const d=await postConfig({path});
+    const d=await postJSON('/api/config',{path});
     if(d.error){$('#fslist').innerHTML='<li class="muted">'+esc(d.error)+'</li>';return}
     setCfgName(d.config,true);closeSheet();closeFs();await loadShared();
   });
@@ -1122,7 +1169,7 @@ function chooseGitConfig(){
     // Store any freshly-entered credential first (BE-0224), so the in-process fetch below can read it.
     const cred=$('#gitcred').value.trim();
     if(cred && !await storeGitCred(cred,err))return;
-    const d=await postConfig({git});
+    const d=await postJSON('/api/config',{git});
     if(d.error){err.textContent=d.error;err.hidden=false;return}
     setCfgName(d.config,true);closeFs();await loadShared();
   });
@@ -1243,13 +1290,13 @@ async function loadSims(){
 // exported at their declarations above; everything here is a plain shared helper or orchestrator.
 export {
   copyShareLink, switchOrg,
-  $, setBusy, cancelJob, saveJob, savedJob, forgetJob, streamJob, appendLine, whenVisible, pollWhileVisible, showJobError, esc, setStatus, getJSON, postJSON, startJob, once,
+  $, setBusy, cancelJob, saveJob, savedJob, forgetJob, streamJob, appendLine, whenVisible, pollWhileVisible, showJobError, esc, setStatus, getJSON, sendJSON, postJSON, postFile, startJob, once,
   FETCH_ERROR, isFetchError, unavailableReason,
   renderGradeBadge, wireDoctor,
   openModal, closeModal, openSheet, closeSheet, showView, loadConfig, loadVersion, setCfgName, closeFs,
   loadShared, loadScenarios, loadSims, refreshAiAvailability, storeGitCred, refreshLegGate,
   lockBadge, askReason, releaseWarning, placeHold, releaseHold,
-  restoreRun, purgeRun, wireHistoryList, labelParam, loadLabels, setLabelChoice,
+  restoreRun, purgeRun, wireHistoryList, pushAddress, labelParam, loadLabels, setLabelChoice,
   openScreen, screenSectionsChanged,
 };
 

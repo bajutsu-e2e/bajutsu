@@ -470,6 +470,19 @@ ignore_imports = [
     "bajutsu.common.drivers.base.evidence_provider -> bajutsu.common.evidence.network",
 ]
 
+# Shared code sits below the features: `record`, `triage`, and `crawl` import it, never the reverse.
+[[tool.importlinter.contracts]]
+name = "Shared code is independent of the record, triage, and crawl features"
+type = "forbidden"
+source_modules = [
+    "bajutsu.common",
+]
+forbidden_modules = [
+    "bajutsu.record",
+    "bajutsu.triage",
+    "bajutsu.crawl",
+]
+
 # The redaction boundary (BE-0331): `run_root` derives the writable filesystem path of a run
 # directory, and only the sink may reach it. A path into a run directory is writable, so a module
 # that can derive one can `write_text` into the run and reach it without crossing redaction.

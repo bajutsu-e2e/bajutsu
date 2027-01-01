@@ -23,7 +23,12 @@ from bajutsu.common.scenario import (
     dump_scenario_file,
     load_expanded_scenarios,
 )
-from bajutsu.common.scenario.fixture_refs import fixture_digests, holds_fixture_ref
+from bajutsu.common.scenario.fixture_refs import (
+    copy_fixture_state,
+    fixture_digests,
+    holds_fixture_ref,
+    resolve_step_fixtures,
+)
 
 _URL = "https://api.example.test/v1/upload"
 
@@ -448,3 +453,22 @@ def test_a_substitution_keeps_a_body_file_path(tmp_path: Path) -> None:
     [s] = _load(path)
     rebuilt = _interp_step(s.steps[0], {"secrets.k": "k"})
     assert rebuilt.http is not None and rebuilt.http.resolved_body_file == fixture.resolve()
+
+
+def test_a_rebuilt_websocket_step_keeps_its_resolved_fixture(tmp_path: Path) -> None:
+    fixture = tmp_path / "frame.txt"
+    fixture.write_text("hi", encoding="utf-8")
+    raw = {
+        "websocket": {
+            "url": "wss://api.example.test/ws",
+            "send": [{"file": "frame.txt"}],
+            "until": {"text": {"contains": "ok"}},
+            "timeout": 1,
+        }
+    }
+    source = Step.model_validate(raw)
+    resolve_step_fixtures([source], root=tmp_path, base=tmp_path)
+    rebuilt = Step.model_validate(source.model_dump(by_alias=True, exclude_unset=True))
+    copy_fixture_state(source, rebuilt)
+    assert rebuilt.websocket is not None and rebuilt.websocket.send is not None
+    assert rebuilt.websocket.send[0].resolved_file == fixture.resolve()

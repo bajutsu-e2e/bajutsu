@@ -177,6 +177,7 @@ from bajutsu.common.scenario.fixture_refs import fixture_digests
 from bajutsu.common.scenario.interp import find_tokens
 from bajutsu.common.scenario.models.hook_command import SCENARIO_LEVEL
 from bajutsu.common.scenario.models.web_context import holds_hook_token
+from bajutsu.common.scenario.step_walk import step_bodies
 
 # Re-exported from `recovery` (BE-0334): the crash-retry count/budget bookkeeping now lives there so
 # the on-device conformance harness drives the same recovery and the two cannot drift. Kept importable
@@ -2792,15 +2793,10 @@ def _fill_target(step: Step, target: str) -> None:
     # Mutates a private deep copy in place; `_Model` validates neither assignment nor freezes.
     if step.target is None:
         step.target = target
-    nested: list[Step] = []
-    if step.if_ is not None:
-        nested += step.if_.then + (step.if_.else_ or [])
-    if step.for_each is not None:
-        nested += step.for_each.steps
-    if step.while_ is not None:
-        nested += step.while_.steps
-    for child in nested:
-        _fill_target(child, target)
+    # Only the control-flow bodies inherit: a `web` / `app` step must omit `target`.
+    for _, body in step_bodies(step, skip={"context", "parallel", "group", "block"}):
+        for child in body:
+            _fill_target(child, target)
 
 
 def run_conditions(
