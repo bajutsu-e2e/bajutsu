@@ -362,7 +362,7 @@ def scenario_slug(name: str) -> str:
     """A filesystem-safe id derived from a scenario name (for its evidence dir).
 
     Capped at `_MAX_SLUG_CHARS` (BE-0420). `rstrip` drops a hyphen the cut can leave dangling. Two
-    long names can now collide here; `_evidence_sid` still tells them apart by its own `NN-`
+    long names can now collide here; `evidence_sid` still tells them apart by its own `NN-`
     prefix, and BE-0420's *Not doing* accepts the collision for the two callers that build a bare
     slug without one.
     """

@@ -76,7 +76,7 @@ def _run_backend(results: list[RunResult]) -> str:
 # The render model's version. Bump it when a field the report needs is added, so an older run can be
 # detected and its newer-only sections shown as "not captured" rather than failing (BE-0068), and add
 # the row to docs/reference/manifest-versions.md.
-SCHEMA_VERSION = 36
+SCHEMA_VERSION = 37
 
 REDACTION_RULES_KEY = "redactionRules"
 
@@ -272,6 +272,7 @@ def run_ok(
     results: Sequence[RunResult],
     not_applicable: Sequence[Mapping[str, str]] = (),
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> bool:
     """The run's verdict: every result passed, and the run left nothing it was asked to run unrun.
 
@@ -279,7 +280,10 @@ def run_ok(
     and a `notApplicable` record is `ok` (BE-0452). A rerun is stricter: a cell it could not find, or one no
     device took, is a cell it was asked to confirm and did not, so either fails the run. One
     definition serves the manifest, the report, and the exit code, so they cannot disagree.
+    An *aborted* run is never `ok`, even when every scenario had finished and passed.
     """
+    if aborted:
+        return False
     passed = bool(results) and all(r.ok for r in results)
     if rerun is not None:
         return passed and not rerun.not_found and not not_applicable
@@ -296,9 +300,9 @@ def manifest_cancelled(manifest: Mapping[str, object]) -> bool:
 
     Such a run keeps `ok: false` and its exit code. History views show it apart and leave it out of
     pass rates. A run that also holds a failure of its own, or a rerun cell it could not confirm,
-    stays a failed run.
+    stays a failed run, as does one that aborted.
     """
-    if manifest.get("ok") is True or manifest.get("notFound"):
+    if manifest.get("ok") is True or manifest.get("notFound") or manifest.get("aborted"):
         return False
     if is_rerun(manifest) and manifest.get("notApplicable"):
         return False
@@ -315,13 +319,19 @@ def run_cancelled(
     results: Sequence[RunResult],
     not_applicable: Sequence[Mapping[str, str]] = (),
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> bool:
     """`manifest_cancelled` for a run still in memory, for the report's header."""
+    if aborted:
+        return False
     if rerun is not None and (rerun.not_found or not_applicable):
         return False
     red = [r for r in results if not r.ok]
     return bool(red) and all(is_cancelled_failure(r.failure) for r in red)
 
+
+# The test-case name an aborted run adds to JUnit and CTRF, so neither export reads all green.
+ABORTED_TEST_NAME = "run aborted"
 
 NOT_FOUND_MESSAGE = "not found in the current suite, so it did not run"
 
@@ -353,6 +363,7 @@ def manifest_dict(
     not_applicable: list[dict[str, str]] | None = None,
     request_headers: list[dict[str, object]] | None = None,
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> dict[str, object]:
     """Build the manifest — the run's canonical, versioned render model (BE-0068).
 
@@ -374,16 +385,19 @@ def manifest_dict(
     invocation that executed nothing never reports green. `request_headers` names each header the
     run injected into web requests and its scope, never a value (BE-0565). `rerun` is set for a
     `run --rerun-failed` run (BE-0531): it adds `rerunOf` and `notFound`, and `run_ok` fails the run
-    while either `notFound` or `notApplicable` holds a record.
+    while either `notFound` or `notApplicable` holds a record. `aborted` is the run-level reason
+    a run stopped before its own report; it fails the run whatever its scenarios say.
     """
     manifest: dict[str, object] = {
         "schemaVersion": SCHEMA_VERSION,
         "runId": run_id,
-        "ok": run_ok(results, not_applicable or (), rerun),
+        "ok": run_ok(results, not_applicable or (), rerun, aborted),
         "backend": _run_backend(results),
         "sourceName": source_name,
         "scenarios": [_scenario_dict(r) for r in results],
     }
+    if aborted:
+        manifest["aborted"] = aborted
     if target:
         manifest["target"] = target
     if label:
@@ -533,8 +547,8 @@ def result_test_name(r: RunResult) -> str:
 def scenario_result_dict(r: RunResult) -> dict[str, object]:
     """Build one finished scenario's `<sid>/result.json`, written the moment that scenario ends.
 
-    The runner writes `manifest.json` only once every scenario has finished, so a run killed midway
-    would otherwise leave no verdict for the scenarios it did complete. The entry is the same shape
+    The runner writes `manifest.json` only once the run has ended, so a run killed midway would
+    otherwise leave no verdict for the scenarios it did complete. The entry is the same shape
     `manifest.json` carries for the scenario under `scenarios`, stamped with the manifest's
     `schemaVersion` so a reader knows which shape it holds. `manifest.json` stays the run's single
     source of truth; this file is the partial record a crashed run leaves behind.
@@ -639,6 +653,7 @@ def junit_xml(
     results: list[RunResult],
     not_applicable: Sequence[Mapping[str, str]] = (),
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> str:
     """One testcase per scenario; a failing scenario gets a <failure>.
 
@@ -653,16 +668,18 @@ def junit_xml(
 
     A rerun (BE-0531) has no such word for what it could not confirm: each cell it did not find, and
     each one no device took, is a `<failure>` case, so the file agrees with the run's verdict.
+    An aborted run adds one failing case carrying the reason, for the same agreement.
     """
     not_found = rerun.not_found if rerun is not None else ()
     skipped = () if rerun is not None else not_applicable
     failures = sum(0 if r.ok else 1 for r in results) + len(not_found)
     if rerun is not None:
         failures += len(not_applicable)
+    failures += 1 if aborted else 0
     suite = ET.Element(
         "testsuite",
         name="bajutsu",
-        tests=str(len(results) + len(not_applicable) + len(not_found)),
+        tests=str(len(results) + len(not_applicable) + len(not_found) + (1 if aborted else 0)),
         failures=str(failures),
     )
     if skipped:
@@ -699,5 +716,8 @@ def junit_xml(
     for record in not_found:
         case = ET.SubElement(suite, "testcase", name=not_found_name(record), classname="bajutsu")
         ET.SubElement(case, "failure", message=NOT_FOUND_MESSAGE)
+    if aborted:
+        case = ET.SubElement(suite, "testcase", name=ABORTED_TEST_NAME, classname="bajutsu")
+        ET.SubElement(case, "failure", message=aborted)
     # Once on the whole document, so an attribute added later cannot reopen the hole.
     return _xml_safe(ET.tostring(suite, encoding="unicode"))

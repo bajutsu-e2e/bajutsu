@@ -195,6 +195,7 @@ def html_report(
     identity: Sequence[Mapping[str, object]] = (),
     annotations: Sequence[Mapping[str, Any]] = (),
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> str:
     """A self-contained interactive HTML report (inline CSS + JS, no external assets).
 
@@ -217,6 +218,8 @@ def html_report(
     at run level, in a panel that stays outside every pass and fail count. `rerun` is set for a
     `run --rerun-failed` run (BE-0531): the report names the run it reran, lists each cell it could
     not find, and counts those and any not-applicable run as failures, as the manifest's `ok` does.
+    `aborted` is the reason the run stopped before its own report: the header reads FAIL and the
+    reason leads the notices.
     """
     passed = sum(1 for r in results if r.ok)
     cancelled = sum(1 for r in results if not r.ok and is_cancelled_failure(r.failure))
@@ -274,8 +277,8 @@ def html_report(
             passed=passed,
             failed=len(results) - passed - cancelled + unconfirmed,
             cancelled=cancelled,
-            run_cancelled=run_cancelled(results, not_applicable, rerun),
-            overall=run_ok(results, not_applicable, rerun),
+            run_cancelled=run_cancelled(results, not_applicable, rerun, aborted),
+            overall=run_ok(results, not_applicable, rerun, aborted),
             rerun_of=rerun.of if rerun is not None else "",
             not_found=[
                 {"name": not_found_name(record), "reason": NOT_FOUND_MESSAGE}
@@ -299,7 +302,7 @@ def html_report(
             ],
             source_name=source_name,
             description=description,
-            notices=list(notices),
+            notices=[*([f"run aborted: {aborted}"] if aborted else []), *notices],
             hook_phases=list(hook_phases),
             identity=list(identity),
             annotations=run_annotations,
@@ -334,6 +337,7 @@ def write_html_and_junit(
     step_lines: list[list[int] | None] | None = None,
     not_applicable: Sequence[Mapping[str, str]] = (),
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> None:
     """Write (or rewrite) report.html + junit.xml + ctrf.json under run_dir, leaving manifest.json untouched.
 
@@ -350,7 +354,12 @@ def write_html_and_junit(
     sink.write_json(
         "ctrf.json",
         ctrf_json(
-            run_id, results, provenance=provenance, not_applicable=not_applicable, rerun=rerun
+            run_id,
+            results,
+            provenance=provenance,
+            not_applicable=not_applicable,
+            rerun=rerun,
+            aborted=aborted,
         ),
     )
     # The two rendered files take the `redact.patterns` rules on every input instead (BE-0539): a
@@ -363,7 +372,10 @@ def write_html_and_junit(
         if rerun is not None
         else None
     )
-    sink.write_text("junit.xml", junit_xml(shown, skipped, shown_rerun), patterns=False)
+    shown_aborted = red.mask_tree(aborted, Scope())
+    sink.write_text(
+        "junit.xml", junit_xml(shown, skipped, shown_rerun, shown_aborted), patterns=False
+    )
     sink.write_text(
         "report.html",
         html_report(
@@ -382,6 +394,7 @@ def write_html_and_junit(
             red.mask_tree(identity_lines(provenance), Scope(leaves=frozenset({"target"}))),
             red.mask_tree(report_annotations((provenance or {}).get(HOOKS_KEY)), _ANNOTATIONS),
             shown_rerun,
+            shown_aborted,
         ),
         patterns=False,
     )
@@ -404,6 +417,7 @@ def write_report(
     not_applicable: list[dict[str, str]] | None = None,
     request_headers: list[dict[str, object]] | None = None,
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> Path:
     """Write manifest.json (the versioned render model), junit.xml, and report.html under run_dir.
 
@@ -428,6 +442,7 @@ def write_report(
             not_applicable=not_applicable,
             request_headers=request_headers,
             rerun=rerun,
+            aborted=aborted,
         )
     )
     # Over the manifest as it lands on disk, which the value and credential-shape passes of the
@@ -463,6 +478,7 @@ def write_report(
         step_lines,
         not_applicable or (),
         rerun,
+        aborted,
     )
     if sink.redactor.pattern_counts is not None:
         write_manifest()

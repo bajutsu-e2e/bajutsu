@@ -346,6 +346,11 @@ def _target_devices(raw: Any) -> dict[str, TargetDeviceInfo]:
     return out
 
 
+def result_from_entry(entry: dict[str, Any]) -> RunResult:
+    """Reconstruct one `RunResult` from a `scenarios` entry, as `<sid>/result.json` carries it."""
+    return _result(entry)
+
+
 def results_from_manifest(data: dict[str, Any]) -> list[RunResult]:
     """Reconstruct the `RunResult`s from a parsed `manifest.json` (the inverse of `manifest_dict`)."""
     return [_result(s) for s in data.get("scenarios") or []]
@@ -369,6 +374,8 @@ class RenderModel:
     not_applicable: list[dict[str, str]] = field(default_factory=list)
     # The run this one reran and the cells it could not find (BE-0531); None on an ordinary run.
     rerun: RerunRecord | None = None
+    # Why the run stopped before its own report; None for a run that finished.
+    aborted: str | None = None
 
 
 def _rerun_record(manifest: Mapping[str, Any]) -> RerunRecord | None:
@@ -443,6 +450,7 @@ def load_run(run_dir: Path) -> RenderModel:
             provenance=manifest.get("provenance"),
             not_applicable=_not_applicable(manifest.get("notApplicable")),
             rerun=_rerun_record(manifest),
+            aborted=_typed(manifest.get("aborted"), str),
         )
     except (yaml.YAMLError, TypeError, KeyError, AttributeError) as e:
         # json.JSONDecodeError and pydantic's ValidationError are already ValueErrors; normalize the
@@ -464,6 +472,7 @@ def rerender_html(run_dir: Path) -> str:
         m.description,
         not_applicable=m.not_applicable,
         rerun=m.rerun,
+        aborted=m.aborted,
         notices=report_notices(m.provenance),
         hook_phases=report_hook_phases((m.provenance or {}).get(HOOKS_KEY)),
         identity=identity_lines(m.provenance),
@@ -488,4 +497,5 @@ def rebake(run_dir: Path) -> None:
         m.provenance,
         not_applicable=m.not_applicable,
         rerun=m.rerun,
+        aborted=m.aborted,
     )
