@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Any
+from dataclasses import dataclass, field
+from typing import Any, Literal
 
 from bajutsu.serve.state import ServeState
 
@@ -22,6 +22,12 @@ Handle = Callable[[ServeState, RequestCtx], tuple[Any, int]]
 MAX_JSON_BODY_BYTES = 32 * 1024 * 1024
 
 
+# The role a route asks of a signed-in user. `none`: signing in and out, where no role applies.
+# `viewer`: any signed-in caller. `editor` / `admin`: that role or higher. `worker`: the worker
+# protocol, which an OAuth deployment opens to the shared token alone (`gate.py`).
+RouteRole = Literal["none", "viewer", "editor", "admin", "worker"]
+
+
 @dataclass(frozen=True)
 class Route:
     """One endpoint's declaration, shared by both backends (BE-0253).
@@ -29,6 +35,8 @@ class Route:
     Attributes:
         method: HTTP method — "GET", "POST", "PATCH", or "DELETE".
         path: FastAPI-style path template (e.g. "/api/orgs/{slug}/membership").
+        role: The role the gate asks of a signed-in user. It has no default, so a route declared
+            without one fails at import.
         handle: The uniform `(state, ctx) -> (payload, status)` adapter, or None for an
             `off_loop` route each backend handles bespoke.
         off_loop: The route writes its own response (streaming, file serve, raw upload, redirect)
@@ -47,3 +55,4 @@ class Route:
     local_only: bool = False
     content_type: str | None = None
     max_body: int = MAX_JSON_BODY_BYTES
+    role: RouteRole = field(kw_only=True)

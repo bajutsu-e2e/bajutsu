@@ -17,7 +17,7 @@ import pytest
 
 from bajutsu.serve import gate
 from bajutsu.serve.authz import required_role
-from bajutsu.serve.routes import ROUTES
+from bajutsu.serve.routes import ROUTES, Route, match_route
 
 _ROLES: dict[tuple[str, str], str] = {
     ("GET", "/api/jobs/{job_id}/events"): "viewer",
@@ -171,6 +171,28 @@ def test_the_table_names_every_route() -> None:
     ("method", "template", "role"), [(m, p, role) for (m, p), role in _ROLES.items()]
 )
 def test_route_asks_for_the_pinned_role(method: str, template: str, role: str) -> None:
+    declared = {(r.method, r.path): r.role for r in ROUTES}
+    assert declared[method, template] == role
     path = _concrete(template)
     assert required_role(method, path) == (role if role in ("editor", "admin") else None)
     assert gate._is_worker_route(path) == (role == "worker")
+
+
+def test_a_route_cannot_be_declared_without_a_role() -> None:
+    with pytest.raises(TypeError, match="role"):
+        Route("GET", "/api/new", off_loop=True)  # type: ignore[call-arg]
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+def test_a_write_no_route_declares_asks_for_admin(method: str) -> None:
+    assert required_role(method, "/api/no-such-route") == "admin"
+
+
+def test_a_read_no_route_declares_asks_for_no_role() -> None:
+    assert required_role("GET", "/api/no-such-route") is None
+
+
+def test_the_collection_archive_matches_its_own_route() -> None:
+    matched = match_route(ROUTES, "GET", "/api/collections/rel.zip")
+    assert matched is not None
+    assert (matched[0].path, matched[1]) == ("/api/collections/{slug}.zip", {"slug": "rel"})

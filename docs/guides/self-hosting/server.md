@@ -116,7 +116,7 @@ An expired sign-in stops working at once. A new sign-in deletes up to 1000 expir
 
 ## Roles
 
-The route-to-role map is in [`authz.py`](../../../bajutsu/serve/authz.py).
+Each route declares its role in the [route table](../../../bajutsu/serve/routes/_shared.py).
 
 | Role | How a login gets it | May do |
 |---|---|---|

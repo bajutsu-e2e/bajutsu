@@ -5,7 +5,7 @@ and moves to the Trash. A run keeps its hold where its listing reads its Trash s
 when it has one, else a ``.hold`` entry in the artifact store. A read asks both homes, since a
 repository `None` cannot tell a run with no row from a row with no hold. Placing a hold is the
 editor's; releasing one re-enables an irreversible removal, so it is the admin's, like a purge (both
-by path in `authz.required_role`). A protected collection holds its members' runs too
+by their route declarations, `Route.role`). A protected collection holds its members' runs too
 (`serve.collections`). Deterministic reads and writes of stored state, no verdict.
 """
 
