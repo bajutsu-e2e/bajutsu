@@ -9,6 +9,7 @@ validates the run id and each file path so a worker can't escape the run's key n
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -51,10 +52,12 @@ def _state(
     *,
     evidence: EvidenceTarget | None,
     evidence_prefix: str = "",
+    org: str = "acme",
 ) -> ServeState:
-    """A control plane where worker ``w1`` holds the lease on job ``j1`` of org ``acme``."""
+    """A control plane where worker ``w1`` holds the lease on job ``j1`` of *org*."""
     repo = _repo()
-    repo.enqueue_job("j1", org_id="acme", spec={"evidence_prefix": evidence_prefix})
+    repo.ensure_org(org, slug=org, name=org)
+    repo.enqueue_job("j1", org_id=org, spec={"evidence_prefix": evidence_prefix})
     assert repo.lease_job("w1") is not None
     state = ServeState(runs_dir=tmp_path / "runs", cwd=tmp_path, repository=repo)
     state.evidence = evidence
@@ -84,11 +87,11 @@ def test_signs_one_put_url_per_file_keyed_under_the_jobs_prefix_and_run_id(tmp_p
     assert status == 200
     assert payload["urls"] == {
         "00-login/after.png": (
-            "https://signed.example/evidence/main/abc1234/20260702-143000/00-login/after.png"
+            "https://signed.example/evidence/acme/main/abc1234/20260702-143000/00-login/after.png"
             "?ct=image/png"
         ),
         "manifest.json": (
-            "https://signed.example/evidence/main/abc1234/20260702-143000/manifest.json"
+            "https://signed.example/evidence/acme/main/abc1234/20260702-143000/manifest.json"
             "?ct=application/json"
         ),
     }
@@ -101,7 +104,59 @@ def test_a_prefix_in_the_request_is_ignored(tmp_path: Path) -> None:
     )
     assert status == 200
     assert payload["urls"]["manifest.json"].startswith(
-        "https://signed.example/evidence/20260702-143000/manifest.json"
+        "https://signed.example/evidence/acme/20260702-143000/manifest.json"
+    )
+
+
+@pytest.mark.parametrize(
+    ("prefix", "key"),
+    [
+        ("", "evidence/20260702-143000/"),
+        ("main", "evidence/main/20260702-143000/"),
+        ("acme-web/", "evidence/acme-web/20260702-143000/"),
+        ("main/acme/", "evidence/main/acme/20260702-143000/"),
+    ],
+)
+def test_the_default_org_keeps_the_layout_without_an_org_segment(
+    tmp_path: Path, prefix: str, key: str
+) -> None:
+    state = _state(tmp_path, evidence=_target(), evidence_prefix=prefix, org="default")
+    payload, status = ops.generate_upload_urls(state, _RUN_ID, _body("manifest.json"))
+    assert status == 200
+    assert payload["urls"]["manifest.json"].startswith(f"https://signed.example/{key}manifest.json")
+
+
+@pytest.mark.parametrize("prefix", ["acme", "acme/", "acme/main/", "./acme/"])
+def test_a_default_org_prefix_inside_another_orgs_partition_is_refused(
+    tmp_path: Path, prefix: str
+) -> None:
+    state = _state(tmp_path, evidence=_target(), evidence_prefix=prefix, org="default")
+    payload, status = ops.generate_upload_urls(state, _RUN_ID, _body("manifest.json"))
+    assert status == 400
+    assert "urls" not in payload
+
+
+def test_a_default_org_run_id_naming_another_org_is_refused(tmp_path: Path) -> None:
+    state = _state(tmp_path, evidence=_target(), org="default")
+    _, status = ops.generate_upload_urls(state, "acme", _body("manifest.json"))
+    assert status == 400
+
+
+def test_a_deleted_orgs_partition_is_still_refused(tmp_path: Path) -> None:
+    state = _state(tmp_path, evidence=_target(), evidence_prefix="gone/", org="default")
+    assert state.repository is not None
+    assert state.repository.create_org(slug="gone", name="gone")
+    assert state.repository.soft_delete_org("gone", at=datetime.now(UTC))
+    _, status = ops.generate_upload_urls(state, _RUN_ID, _body("manifest.json"))
+    assert status == 400
+
+
+def test_another_org_may_use_an_org_name_inside_its_own_partition(tmp_path: Path) -> None:
+    state = _state(tmp_path, evidence=_target(), evidence_prefix="other/")
+    payload, status = ops.generate_upload_urls(state, _RUN_ID, _body("manifest.json"))
+    assert status == 200
+    assert payload["urls"]["manifest.json"].startswith(
+        f"https://signed.example/evidence/acme/other/{_RUN_ID}/"
     )
 
 
@@ -187,7 +242,7 @@ def test_http_upload_urls_route_signs_urls(tmp_path: Path) -> None:
         status, resp = _post(port, f"/api/runs/{_RUN_ID}/upload-urls", _body("manifest.json"))
         assert status == 200
         assert resp["urls"]["manifest.json"].startswith(
-            "https://signed.example/evidence/20260702-143000/manifest.json"
+            "https://signed.example/evidence/acme/20260702-143000/manifest.json"
         )
     finally:
         server.shutdown()
@@ -209,6 +264,19 @@ def test_start_run_rejects_an_unsafe_evidence_prefix(tmp_path: Path) -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_start_run_rejects_a_prefix_inside_another_orgs_partition(tmp_path: Path) -> None:
+    scn_dir, cfg, runs = project(tmp_path)
+    state = srv.ServeState(
+        scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path, repository=_repo()
+    )
+    state.evidence = _target()
+    payload, status = ops.start_run(
+        state, {"scenario": "smoke.yaml", "target": "demo", "evidence_prefix": "acme/"}
+    )
+    assert status == 400
+    assert payload == {"error": "evidence_prefix is inside another org's partition"}
 
 
 def test_build_state_holds_the_evidence_target(tmp_path: Path) -> None:
