@@ -276,7 +276,7 @@ async function placeHold(id,current){
 }
 async function releaseHold(id){
   if(!window.confirm(`Release the hold on run ${id}?\n\n${releaseWarning()}`))return false;
-  const d=await reqJSON('/api/runs/'+encodeURIComponent(id)+'/hold','DELETE');
+  const d=await sendJSON('/api/runs/'+encodeURIComponent(id)+'/hold','DELETE');
   if(d&&d.error)window.alert('Release failed: '+d.error);
   return true;
 }
