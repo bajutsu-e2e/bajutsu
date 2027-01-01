@@ -14,6 +14,7 @@ from _shared import _serve
 from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
+from bajutsu.common.handoff import REQUEST_LINE_PREFIX
 from bajutsu.serve import operations as ops
 from bajutsu.serve.logbus import InMemoryLogBus, Pause, Sleep, blocking, drive
 from bajutsu.serve.server.app import make_app
@@ -194,3 +195,11 @@ def test_a_line_published_before_the_wait_ends_it_at_once() -> None:
     bus.publish("j", "line")
     asyncio.run(asyncio.wait_for(pause.wait(), 1))
     assert next(steps) == "line"
+
+
+def test_a_resume_counts_an_answered_handoff_request_without_sending_it(tmp_path: Path) -> None:
+    answered = REQUEST_LINE_PREFIX + "{}"
+    seen = _ids(_frames(_state(tmp_path, "one", answered, "two")))
+    resumed = _frames(_state(tmp_path, "one", answered, "two", "three"), seen[-1])
+    assert _data(resumed) == ["three"]
+    assert _data(resumed, "human-request") == []

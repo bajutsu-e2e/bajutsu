@@ -78,3 +78,23 @@ def test_the_list_is_served_over_http(tmp_path: Path) -> None:
     repo.enqueue_job("1", org_id="default", spec=_RUN)
     client = TestClient(make_app(_state(tmp_path, repo)), base_url="http://127.0.0.1")
     assert [job["id"] for job in client.get("/api/jobs").json()["jobs"]] == ["1"]
+
+
+def test_a_job_row_of_an_org_the_machine_cannot_read_is_left_out(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    repo.enqueue_job("1", org_id="globex", spec=_RUN)
+    repo.enqueue_job("2", org_id="default", spec=_RUN)
+    state = _state(tmp_path, repo)
+
+    assert [j["id"] for j in ops.active_jobs(state, machine_org="globex")[0]["jobs"]] == ["1"]
+
+
+def test_a_queued_job_whose_row_already_ended_is_left_out(tmp_path: Path) -> None:
+    # A held job holds no cap slot, so nothing releases it when its row ends elsewhere.
+    repo = _repo(tmp_path)
+    repo.enqueue_job("1", org_id="default", spec=_RUN)
+    repo.cancel_job("1")
+    state = _state(tmp_path, repo)
+    state.jobs["1"] = srv.Job(id="1", cmd=[], status="queued")
+
+    assert ops.active_jobs(state)[0]["jobs"] == []
