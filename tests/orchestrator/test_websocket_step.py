@@ -938,6 +938,8 @@ def test_the_failure_reason_masks_the_frame_before_it_cuts_and_quotes(
     assert not result.ok
     assert "last text frame: " in result.steps[0].reason
     assert secret[:4] not in result.steps[0].reason
+    # The escape case leaks as the spelling `repr` gives, which `secret[:4]` cannot match.
+    assert repr(secret)[1:-1] not in result.steps[0].reason
 
 
 def test_a_secret_bearing_step_does_not_quote_the_received_frame(tmp_path: Path) -> None:
