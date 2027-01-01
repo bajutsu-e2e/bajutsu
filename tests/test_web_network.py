@@ -39,6 +39,7 @@ class _FakeRequest:
         response: _FakeResponse | None = None,
         failure: str | None = None,
     ) -> None:
+        self.service_worker: object | None = None
         self.failure = failure
         self.method = method
         self.url = url
@@ -376,3 +377,26 @@ def test_the_web_collector_has_no_screen_transitions_and_nothing_to_stop() -> No
     collector = WebNetworkCollector(_FakePage())
     collector.stop()
     assert collector.transitions_snapshot_timed() == []
+
+
+def test_observes_and_mocks_the_whole_context_when_one_is_given() -> None:
+    page, context = _FakePage(), _FakePage()
+    mock = Mock.model_validate({"match": {"path": "/api"}, "respond": {"body": "x"}})
+    collector = WebNetworkCollector(page, [mock], context=context)
+    assert page._handlers == {} and page._routes == []
+    context.finish(_FakeRequest("GET", "https://api.test/popup", response=_FakeResponse(200, {})))
+    assert [ex.path for ex in collector.snapshot()] == ["/popup"]
+    assert len(context._routes) == 1
+
+
+def test_a_service_worker_request_is_neither_recorded_nor_mocked() -> None:
+    page = _FakePage()
+    mock = Mock.model_validate({"match": {"path": "/api"}, "respond": {"body": "x"}})
+    collector = WebNetworkCollector(page, [mock])
+    request = _FakeRequest("GET", "https://api.test/api", response=_FakeResponse(200, {}))
+    request.service_worker = object()
+    route = _FakeRoute(request)
+    page.route_request(route)
+    page.finish(request)
+    assert route.continued is True and route.fulfilled is None
+    assert collector.snapshot() == []
