@@ -487,7 +487,7 @@ def test_the_operation_sees_the_key_as_its_actor_not_the_cookie_sent_with_it(
     state = api_state(tmp_path)
     seen: dict[str, Any] = {}
 
-    def start_run(api_state: ServeState, _body: dict[str, Any], **kwargs: Any) -> tuple[Any, int]:
+    def start_run(_state: ServeState, _body: dict[str, Any], **kwargs: Any) -> tuple[Any, int]:
         seen.update(kwargs)
         return {"ok": True}, 200
 
