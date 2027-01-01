@@ -95,6 +95,9 @@ class RunResult:
     # A damaged `expect_actuations` record the report loader had to drop — `dropped_actuations`'
     # scenario-level counterpart, since this list has no step of its own to carry the disclosure.
     dropped_expect_actuations: int = 0
+    # Dialogs and uncaught page errors seen after the last step, while `expect` ran: the
+    # scenario-level counterpart of a step's `warnings`. Evidence only.
+    expect_warnings: list[str] = field(default_factory=list)
     # What the driver's read channel did that the steps' own `warnings` could not carry: anything that
     # happened after the last step drained. Evidence only, like those.
     channel_notes: list[str] = field(default_factory=list)

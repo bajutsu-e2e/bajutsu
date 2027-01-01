@@ -666,7 +666,7 @@ def select_actuator_for_scenario(
 
     An explicit single-actuator request (or a single-actuator platform) is a hard pin with no
     capability escalation, exactly like `select_actuator` and consistent with `--backend <one>`
-    behaving like `--udid` (DESIGN §3.3): this scenario-aware selection only activates when the
+    behaving like `--udid`: this scenario-aware selection only activates when the
     requested backends resolve to more than one candidate. Since BE-0290 retired idb, iOS is a single
     actuator and always takes the hard-pin path; the escalation logic stays for a future
     multi-actuator platform (`backend: [<a>, <b>]`).

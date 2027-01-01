@@ -1038,7 +1038,7 @@ jobs:
         run: make -C demos/showcase/android compose-build
 
       # Build the resident UI Automator server APKs (BE-0245) so the reads run over the resident channel
-      # by default (bajutsu/platform_lifecycle.py) — the adb-specific read path the contract now pins.
+      # by default (bajutsu/common/platform_lifecycle/environments/android/android_environment.py) — the adb-specific read path the contract now pins.
       - name: Build the resident UI Automator server APKs
         run: make -C BajutsuAndroidUIAutomatorServer build
 

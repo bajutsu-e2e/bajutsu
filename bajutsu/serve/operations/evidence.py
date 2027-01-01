@@ -4,19 +4,42 @@ The control plane holds the evidence store's credentials; a worker asks for a pr
 file and uploads over plain HTTP, so it needs no cloud credentials of its own. Like the artifact
 uploads (`worker_uploads.py`), signing is tied to the lease on a job: the org and the per-run prefix
 come from that job, and the run id and each file path are validated, so a worker can't write outside
-the run's key namespace.
+the run's key namespace. Keys are partitioned by org with the same `org_prefix` as run artifacts.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from pathlib import PurePosixPath
+from typing import TYPE_CHECKING, Any
 
 from bajutsu.serve.helpers import valid_relative_key, valid_run_id
 from bajutsu.serve.operations.presign import sign_put_urls
 from bajutsu.serve.operations.worker_uploads import held_job
 from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.run_assignment import run_id_refusal
+from bajutsu.serve.server.object_store import org_prefix
 from bajutsu.serve.state import ServeState
+
+if TYPE_CHECKING:
+    # Type-only: `server.db` loads SQLAlchemy, which the default serve path never does.
+    from bajutsu.serve.server.db.repository import Repository
+
+
+def in_another_org_partition(repository: Repository, org: str, relative_key: str) -> bool:
+    """Whether *org*'s *relative_key*, under the evidence base, lands in another org's partition.
+
+    Only the default org can: its partition is the base itself, while every other org's keys start
+    with its own ``<org>/``. A soft-deleted org counts, since its objects are still there.
+    """
+    if org != DEFAULT_ORG:
+        return False
+    # Segment-wise, so `./acme` and `acme//x` match and `acme-web` does not.
+    key = "".join(f"{part}/" for part in PurePosixPath(relative_key).parts)
+    return any(
+        key.startswith(f"{other.id}/")
+        for other in repository.list_orgs(include_deleted=True)
+        if other.id != DEFAULT_ORG
+    )
 
 
 def generate_upload_urls(
@@ -24,10 +47,10 @@ def generate_upload_urls(
 ) -> tuple[dict[str, Any], int]:
     """Issue one presigned PUT URL per file for uploading *run_id*'s evidence.
 
-    Keys nest as ``<base_prefix><evidence_prefix><run_id>/<file>`` — the server's base prefix, the
-    leased job's optional per-run prefix (which selects the cloud lifecycle policy), then the run id,
-    so runs never collide. Returns empty ``urls`` when no evidence store is configured, so a worker
-    can always ask and simply upload nothing.
+    Keys nest as ``<base_prefix><org>/<evidence_prefix><run_id>/<file>`` — the server's base prefix,
+    the leased job's org (no segment for the default org), the job's optional per-run prefix (which
+    selects the cloud lifecycle policy), then the run id, so runs never collide. Returns empty ``urls``
+    when no evidence store is configured, so a worker can always ask and simply upload nothing.
 
     The job may name only the run id `run_id_refusal` allows it, and never one another org's
     recorded run holds.
@@ -39,9 +62,10 @@ def generate_upload_urls(
 
     Returns:
         ``({"urls": {file: url, ...}}, 200)``, or an error payload: 400 for a missing id or an
-        unsafe run id, prefix, or file path, 404 for an unknown job, 409 when the worker does not
-        hold the job's lease or the job may not name the run id, and 503 when no database is
-        wired to read the lease from.
+        unsafe run id, prefix, or file path or a default-org key inside another org's partition, 404
+        for an unknown job, 409 when the worker does not hold the job's lease, the run id belongs to
+        another org, or the job may not name it, and 503 when no database is wired to read the lease
+        from.
     """
     target = state.evidence
     if target is None:
@@ -52,8 +76,9 @@ def generate_upload_urls(
     assert info is not None and state.repository is not None  # `held_job` found the job in it
     if not valid_run_id(run_id):
         return {"error": "invalid runId"}, 400
+    org = info.get("org_id") or DEFAULT_ORG
     recorded = state.repository.get_run(run_id)
-    if recorded is not None and recorded.org_id != (info.get("org_id") or DEFAULT_ORG):
+    if recorded is not None and recorded.org_id != org:
         return {"error": "run id is held by another org"}, 409
     if refused := run_id_refusal(
         state.repository, str(body["job_id"]), info.get("spec") or {}, run_id
@@ -64,7 +89,10 @@ def generate_upload_urls(
         return {"error": "invalid evidence_prefix"}, 400
     if evidence_prefix and not evidence_prefix.endswith("/"):
         evidence_prefix += "/"
-    prefix = f"{target.base_prefix}{evidence_prefix}{run_id}/"
+    # Checked here as well as at enqueue: the org can be created while the job waits.
+    if in_another_org_partition(state.repository, org, f"{evidence_prefix}{run_id}"):
+        return {"error": "evidence key is inside another org's partition"}, 400
+    prefix = f"{org_prefix(target.base_prefix, org)}{evidence_prefix}{run_id}/"
     urls, sign_err = sign_put_urls(target.store, prefix, body.get("files"))
     if sign_err is not None:
         return sign_err

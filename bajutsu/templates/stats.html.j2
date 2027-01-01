@@ -46,6 +46,9 @@ a.drill:hover { color: var(--acc, #0969da); text-decoration: underline; }
 </head>
 <body>
 <h1>Run stats</h1>
+{%- if stats.cancelled_runs %}
+<p class="sub">{{ stats.cancelled_runs }} cancelled run(s), not counted in the pass rate.</p>
+{%- endif %}
 {%- if not stats.runs %}
 <p class="empty">No runs to aggregate — point <code>--runs</code> at a directory of runs (each with a <code>manifest.json</code>).</p>
 {%- else %}

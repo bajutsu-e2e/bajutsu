@@ -120,7 +120,8 @@ The rules:
 - **Device fault.** A `DeviceError` ([`device_error.py`](../../bajutsu/common/devices/errors/device_error.py)) during a step or `expect` fails that scenario.
   The reason carries `device fault:`. Earlier steps keep their results, `cleanup` runs, and the next scenario starts.
   After a `DeviceTimeout`, the device service has stopped answering. Later scenarios fail at once without a lease.
-  A `DeviceError` while leasing a device ends the run with exit 2 and no report.
+  A `DeviceError` while leasing a device exits 2 and aborts the whole run.
+  It still writes a report that does not pass ([aborted runs](../reference/outputs.md#aborted-runs)).
   A forced-erase retry differs. A refused lease falls back to a plain respawn.
   A lease that times out fails that scenario and every later one.
 - **Internal error.** A step, `setup`, `cleanup`, or `expect` can raise an exception nothing handles.
@@ -131,6 +132,11 @@ The rules:
   `KeyboardInterrupt`, `BackendCrashError`, and `DeviceError` are not internal errors.
 - **Cancel.** A cancel request raises `RunCancelled` ([`cancellation.py`](../../bajutsu/common/cancellation.py)) at a step boundary or inside a poll.
   The scenario ends with `failure: "cancelled"`.
+  A cancel can also stop `beforeScenario` or `afterScenario`.
+  The reason starts with `cancelled: ` when every unsuccessful entry in that phase stopped that way.
+  A scenario can already carry a `failure` when `afterScenario` runs.
+  The reason from `afterScenario` then follows it, with no `cancelled: ` of its own.
+  [Reports](../guides/reports.md#cancelled-runs) says how history views count a cancel.
 - **`--step` gate.** A scenario driven by hand under `--step`
   gets `failure: "interactive: <action>"`. It gets this even if all assertions passed.
 

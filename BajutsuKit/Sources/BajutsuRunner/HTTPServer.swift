@@ -32,7 +32,7 @@ internal final class HTTPServer {
     // below for the life of the process, and enough of them starve `/health`, which the driver then
     // reads as a dead runner (BE-0287's whole point is that `/health` stays answerable). The driver
     // reconnects at half this window (`_KEEPALIVE_IDLE_RECONNECT_SECONDS`, 5s, in
-    // `bajutsu/common/drivers/xcuitest.py`), so it retires an idle connection well before this side
+    // `bajutsu/common/drivers/xcuitest/_functions.py`), so it retires an idle connection well before this side
     // closes it out from under a request; that constant is derived from this one and has to be
     // revisited whenever this value changes.
     internal static let defaultReceiveTimeout: TimeInterval = 10
@@ -40,7 +40,7 @@ internal final class HTTPServer {
     // A reply is written to a peer that is waiting for it, so only a peer that stopped reading — yet
     // left the connection open — stalls a send. The driver's own windows are 15s for a read and 30s
     // for an actuation (`_SOCKET_TIMEOUT_SECONDS` / `_ACTUATION_TIMEOUT_SECONDS` in
-    // `bajutsu/common/drivers/xcuitest.py`), so this matches the wider of the two rather than exceeding it.
+    // `bajutsu/common/drivers/xcuitest/_functions.py`), so this matches the wider of the two rather than exceeding it.
     // That is enough because the only reply large enough to approach the bound is a screenshot's
     // PNG, which travels the 15s read path; an actuation's reply is a few bytes of JSON.
     internal static let defaultSendTimeout: TimeInterval = 30

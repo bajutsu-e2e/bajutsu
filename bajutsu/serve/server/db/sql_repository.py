@@ -1880,6 +1880,24 @@ class SqlRepository:
         with Session(self._engine) as session:
             return [list(spec.get("cmd") or []) for spec in session.scalars(stmt)]
 
+    def unfinished_jobs(self, actor: str | None) -> list[dict[str, Any]]:
+        from sqlalchemy import func, select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobRecord
+
+        keys = ("id", "org_id", "status", "group_id", "spec")
+        stmt = (
+            select(*(getattr(JobRecord, key) for key in keys))
+            .where(
+                JobRecord.actor == actor,  # `== None` renders as IS NULL
+                JobRecord.status.not_in(TERMINAL_JOB_STATUSES),
+            )
+            .order_by(JobRecord.created_at, func.length(JobRecord.id), JobRecord.id)
+        )
+        with Session(self._engine) as session:
+            return [dict(zip(keys, row, strict=True)) for row in session.execute(stmt)]
+
     def quota_snapshot(self, caps: ConcurrencyCaps) -> QuotaSnapshot:
         from sqlalchemy import func, or_, select
         from sqlalchemy.orm import Session

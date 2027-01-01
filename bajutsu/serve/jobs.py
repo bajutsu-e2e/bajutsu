@@ -46,7 +46,11 @@ from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.handoff import REQUEST_LINE_PREFIX as _HANDOFF_REQUEST_PREFIX
 from bajutsu.common.report.library import library_summary
-from bajutsu.common.report.manifest import history_summary, stamped_app_versions
+from bajutsu.common.report.manifest import (
+    history_summary,
+    manifest_cancelled,
+    stamped_app_versions,
+)
 from bajutsu.common.run_identity.attestation import attest_in_place
 from bajutsu.common.run_identity.executor import (
     ATTESTATION_KEY,
@@ -353,6 +357,22 @@ def _request_graceful_stop(proc: Any) -> None:
     timer.start()
 
 
+@contextlib.contextmanager
+def _spawn_announced(job: Job) -> Generator[None]:
+    """Mark *job*'s child as on its way while `popen` runs; `_register_proc` takes the mark off.
+
+    A Ctrl-Z landing between the two would otherwise stop the caller and leave the child running.
+    """
+    with job.lock:
+        job.spawning = True
+    try:
+        yield
+    except BaseException:
+        with job.lock:
+            job.spawning = False
+        raise
+
+
 def _register_proc(job: Job, proc: Any, *, graceful: bool = False) -> bool:
     """Attach *proc* as the job's live subprocess so a cancel request can reach it.  If a cancel
     already arrived, stop *proc* at once and return False so the caller stops before streaming; a
@@ -370,6 +390,7 @@ def _register_proc(job: Job, proc: Any, *, graceful: bool = False) -> bool:
         # waits for it to exit still reaches it.
         job.proc = proc
         job.proc_graceful = graceful and not kill
+        job.spawning = False
     if kill:
         if hard:
             _kill(proc)
@@ -624,18 +645,19 @@ def _build_app(state: ServeState, job: Job) -> bool:
         _log(job, f"app binary missing ({job.app_path}) — building: {job.build}")
     expired = threading.Event()
     try:
-        proc = state.popen(
-            shlex.split(job.build),
-            cwd=str(cwd),
-            env=_spawn_env(job),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            bufsize=1,
-            start_new_session=True,  # own process group, so a cancel can stop its children too
-        )
+        with _spawn_announced(job):
+            proc = state.popen(
+                shlex.split(job.build),
+                cwd=str(cwd),
+                env=_spawn_env(job),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                bufsize=1,
+                start_new_session=True,  # own process group, so a cancel can stop its children too
+            )
         output = None
         with _build_deadline(proc, job.build_timeout, expired):
             if _register_proc(job, proc):
@@ -728,6 +750,7 @@ def run_job(
 def _finish_job(state: ServeState, job: Job) -> None:
     """The tail every finished job goes through, however it ended."""
     _record_provenance(state, job)
+    _note_cancelled_run(state, job)
     _persist_run(state, job)
     if job.bus is not None:  # the job finished — end the live stream
         # Record the terminal status on the bus so a control-plane replica reading a
@@ -754,7 +777,7 @@ def fail_unrun_job(state: ServeState, job: Job, reason: str) -> None:
 def _record_provenance(state: ServeState, job: Job) -> None:
     """Record an uploaded bundle's provenance into its run's manifest.json (BE-0073). The run
     subprocess owns the manifest; serve, which alone knows the upload's filename + zip sha256, adds
-    a `provenance` block afterward so "what did this run execute?" is answerable (DESIGN §2). The
+    a `provenance` block afterward so "what did this run execute?" is answerable. The
     record of a build the worker ran before the run joins it too (BE-0492). A no-op for a run with
     neither, or one that produced no run id (a build/boot failure). Best-effort: a failure here is logged, never raised — it must not strand job
     finalization (this runs in run_job's `finally`)."""
@@ -802,6 +825,24 @@ def _record_provenance(state: ServeState, job: Job) -> None:
         attest_in_place(run_dir)
     except (OSError, ValueError):
         logger.warning("failed to record bundle provenance into %s", run_dir, exc_info=True)
+
+
+def _note_cancelled_run(state: ServeState, job: Job) -> None:
+    """Mark *job* cancelled when its run's manifest says so, though no cancel came through serve.
+
+    A `run` can be signalled without serve relaying it; the live view would then read as failed
+    while the history list reads the same run as cancelled (`manifest_cancelled`).
+    """
+    if job.cancelled or job.exit_code == 0 or job.run_id is None or not valid_run_id(job.run_id):
+        return
+    run_dir = (state.base_cwd / state.runs_dir / job.run_id).resolve()
+    try:
+        data = json.loads(RunArtifactReader(run_dir).read_text("manifest.json"))
+    except (OSError, ValueError):
+        return
+    if isinstance(data, dict) and manifest_cancelled(data):
+        with job.lock:
+            job.cancelled = True
 
 
 def _persist_run(state: ServeState, job: Job) -> None:
@@ -1252,9 +1293,10 @@ def _spawned(state: ServeState, job: Job, cwd: str, **streams: Any) -> Generator
             env[PARENT_FD_ENV] = str(alive_r)
             extra["pass_fds"] = (alive_r,)
         try:
-            proc = state.popen(
-                job.cmd, cwd=cwd, env=env, start_new_session=True, **streams, **extra
-            )
+            with _spawn_announced(job):
+                proc = state.popen(
+                    job.cmd, cwd=cwd, env=env, start_new_session=True, **streams, **extra
+                )
         finally:
             if alive_r is not None:
                 os.close(alive_r)

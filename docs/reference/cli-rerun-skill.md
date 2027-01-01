@@ -36,6 +36,8 @@ bajutsu run scenarios/ --target shop --rerun-failed <run-id>  # run those cells 
   Compare `provenance.scenarioHash` in the two manifests to see which scenarios changed ([`rerun.py`](../../bajutsu/run/rerun.py)).
 - **An ambiguous name exits 2.** Two scenarios in the suite may share the name of an unconfirmed cell.
   Then `run` cannot tell which one the earlier run meant ([`rerun.py`](../../bajutsu/run/rerun.py)).
+- **An aborted run with every scenario passed exits 2.** It names no scenario to rerun.
+  Run the suite again.
 - **An unreadable run exits 2.** The run, its manifest, or its JSON may be missing or broken ([`rerun.py`](../../bajutsu/run/rerun.py)).
 
 The `serve` run view has no rerun button. History commands skip rerun runs unless you pass

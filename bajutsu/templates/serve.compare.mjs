@@ -83,7 +83,7 @@ function runTime(id){
 }
 const SINCE={'24h':864e5,'7d':6048e5,'30d':2592e6};
 
-// The runs a filter keeps. `f` holds q (free text), verdict ('pass' | 'fail' | ''), evidence (kinds
+// The runs a filter keeps. `f` holds q (free text), verdict ('pass' | 'fail' | 'cancelled' | ''), evidence (kinds
 // that must all be present), platform ('' for any), since (a key of SINCE, or ''), and ids (a set a
 // deep link names, or null). `now` is passed in so the result never depends on when it runs.
 function filterRuns(runs,f,now){
@@ -92,7 +92,8 @@ function filterRuns(runs,f,now){
   return runs.filter(r=>{
     if(f.ids&&!f.ids.has(r.id))return false;
     if(f.verdict==='pass'&&!r.ok)return false;
-    if(f.verdict==='fail'&&r.ok)return false;
+    if(f.verdict==='fail'&&(r.ok||r.cancelled))return false;
+    if(f.verdict==='cancelled'&&!r.cancelled)return false;
     if(f.platform&&r.platform!==f.platform)return false;
     if(f.trust==='bound'){if(!(r.ciAttestation&&r.ciAttestation.bound))return false;}
     else if(f.trust&&((r.executor&&r.executor.trust)||'unknown')!==f.trust)return false;

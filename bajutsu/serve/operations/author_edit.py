@@ -2,7 +2,7 @@
 
 Static and AI-free, like `lint_scenario`: these transform the YAML the editor holds — Edit's Apply
 writes a picked selector into a step, Enrich's Accept inserts proposed assertions and a settle wait
-— through the scenario model and the canonical serializer (`bajutsu/scenario/edit.py`), never by
+— through the scenario model and the canonical serializer (`bajutsu/common/scenario/edit.py`), never by
 string-splicing in the browser. They operate purely on the request payload, so they need no
 `ServeState`. The result flows back into the textarea for the existing live lint before a human
 Saves; nothing here bypasses `save_scenario`.

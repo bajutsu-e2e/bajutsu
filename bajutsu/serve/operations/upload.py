@@ -947,7 +947,7 @@ def restore_uploaded_config(
     reached the org row from a client-shaped bind, so its
     `sha256` is untrusted: it must be a full lowercase hex digest (`valid_sha256`) before it is ever
     turned into a path (`uploads_dir / sha256`) or object-store key, the same way the Git source
-    validates a resolved commit SHA before doing the same (`bajutsu/common/config_source.py`) — an
+    validates a resolved commit SHA before doing the same (`bajutsu/common/config_source/_functions.py`) — an
     unvalidated value could otherwise walk `materialize_bundle` outside the cache root (a `../`) or
     step into a different, already-extracted cache entry — which is why the check stays ahead of the
     cache lookup BE-0393 unit 5 moved in front of the object store. Otherwise resolves the org-scoped

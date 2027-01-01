@@ -187,6 +187,21 @@ class BajutsuNetTest {
                 .setBody(Buffer().writeUtf8("a".repeat(1000)))
                 .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
         call(truncated).use { response -> assertFailsWith<IOException> { response.body!!.string() } }
-        assertEquals(200, assertNotNull(report()).getInt("status"))
+        val report = assertNotNull(report())
+        assertEquals(200, report.getInt("status"))
+        assertFalse(report.getString("error").isEmpty())
+    }
+
+    // A transport failure reaches the interceptor with no response, so the report says why it
+    // failed rather than only that nothing completed.
+    @Test
+    fun transportFailureHasError() {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        val request = Request.Builder().url(server.url("/path")).build()
+        assertFailsWith<IOException> { client.newCall(request).execute() }
+        val report = assertNotNull(report())
+        assertEquals("/path", report.getString("path"))
+        assertFalse(report.has("status"))
+        assertFalse(report.getString("error").isEmpty())
     }
 }

@@ -14,7 +14,7 @@ class Upload:
     unbinding leaves it in place for reuse; ``config`` is the located bundle config, whose parent is
     the bundle root every run/record/crawl off it uses as its working directory.
     ``filename``/``sha256``/``size`` are the upload's provenance, recorded into each run's manifest so
-    "what did this run execute?" stays answerable (DESIGN §2).
+    "what did this run execute?" stays answerable.
 
     ``sha256`` holds two different things depending on the bind (see ``artifact_shas`` below): for a
     legacy single-zip bind, a real content hash verifiable against the uploaded bytes; for a composed
@@ -81,7 +81,7 @@ class Upload:
     def provenance(self) -> dict[str, str]:
         """The ``provenance`` block recorded into a run's manifest for a run off this bundle: the
         uploaded file name + zip sha256 + size, so the run's source is answerable after the sandbox
-        is gone (DESIGN §2). Sizes are stringified to keep the block all-strings, like the audit log.
+        is gone. Sizes are stringified to keep the block all-strings, like the audit log.
 
         A composed triple bind (BE-0268, ``artifact_shas`` set) reports ``compositionId`` and one
         ``<kind>Sha`` entry per supplied artifact instead of a top-level ``sha256`` — which would

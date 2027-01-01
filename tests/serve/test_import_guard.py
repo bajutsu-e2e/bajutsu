@@ -160,7 +160,7 @@ def test_the_run_entry_and_the_worker_load_no_investigator() -> None:
         "anthropic",
         "bajutsu.triage",
         "bajutsu.common.agents.claude",
-        "bajutsu.common.agents.claude_triage",
+        "bajutsu.triage.claude",
         "bajutsu.common.agents.claude_backed",
         # The Anthropic SDK adapter. `bajutsu.common.ai.claude_code` is left off: the worker loads it
         # through `bajutsu.common.agents.availability` for credential messages, and loading it

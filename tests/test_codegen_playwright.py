@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 
 from bajutsu.cli import app
 from bajutsu.codegen.playwright import describe_name_for, to_playwright
+from bajutsu.common.drivers.web_network import ABORTED_FAILURE_PATTERN
 from bajutsu.common.scenario import load_scenarios
 
 BASE = "http://localhost:3000"
@@ -295,12 +296,17 @@ def test_network_assertions_install_an_exchange_recorder_before_navigation() -> 
     assert "status: res ? res.status() : null" in code
     assert "exchanges.push({" in code
     assert code.index("page.on('requestfinished'") < code.index("await page.goto(BASE_URL)")
+    # The collector's other event, with the same filter on requests the page aborted.
+    assert "page.on('requestfailed', async req => {" in code
+    assert code.index("page.on('requestfailed'") < code.index("await page.goto(BASE_URL)")
+    assert f"if (/{ABORTED_FAILURE_PATTERN}/.test(req.failure()?.errorText ?? '')) return;" in code
 
 
 def test_no_recorder_without_network_constructs() -> None:
     # A scenario that asserts nothing over the network must not carry the recorder scaffold.
     code = _gen("- name: x\n  steps:\n    - tap: { id: a }\n  expect:\n    - exists: { id: t }\n")
     assert "page.on('requestfinished'" not in code
+    assert "page.on('requestfailed'" not in code
     assert "exchanges" not in code
 
 

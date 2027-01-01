@@ -2,11 +2,12 @@
 
 The iOS path ([`network.py`](network.py)) observes traffic out-of-process: the app POSTs each
 exchange to an HTTP receiver. The web has it natively — Playwright sees every request the page
-makes — so this collector hooks the page's `requestfinished` event into the *same*
-`NetworkExchange` model and satisfies the same `Collector` protocol, so the `request` assertion,
-evidence writer, and run loop drive web traffic unchanged.
+makes — so this collector hooks the browser context's `requestfinished` and `requestfailed` events
+(every page in it, popups included) into the
+*same* `NetworkExchange` model and satisfies the same `Collector` protocol, so the `request`
+assertion, evidence writer, and run loop drive web traffic unchanged.
 
-Mocks (`scenario.mocks`) are fulfilled in-process via `page.route`: a matching outgoing request
+Mocks (`scenario.mocks`) are fulfilled in-process via the context's `route`: a matching outgoing request
 gets the canned response (no live server) instead of going out, and is recorded with
 `mocked=True`. Matching reuses the deterministic request matcher, so a mock matches exactly what
 a `request` assertion would. No model is consulted anywhere — prime directive #1 holds.
@@ -15,6 +16,7 @@ a `request` assertion would. No model is consulted anywhere — prime directive 
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
@@ -30,9 +32,12 @@ if TYPE_CHECKING:
 
 _logger = logging.getLogger(__name__)
 
+# The failure texts of a request the page itself cancelled: Chromium, Firefox, WebKit.
+ABORTED_FAILURE_PATTERN = "ERR_ABORTED|NS_BINDING_ABORTED|cancelled"
+
 
 class WebNetworkCollector:
-    """Collects the page's network exchanges and fulfills mocks, satisfying `Collector`.
+    """Collects the browser context's network exchanges and fulfills mocks, satisfying `Collector`.
 
     Holds each exchange with the monotonic time it completed (like `NetworkCollector`), so the
     report can place it on the scenario timeline. Unlike the iOS collector — whose HTTP-server
@@ -46,6 +51,7 @@ class WebNetworkCollector:
         mocks: list[Mock] | None = None,
         now: Callable[[], float] = time.monotonic,
         injected: Callable[[str, str], list[str]] | None = None,
+        context: Any = None,
     ) -> None:
         self._items: list[tuple[NetworkExchange, float]] = []
         self._now = now
@@ -55,9 +61,14 @@ class WebNetworkCollector:
         self._injected = injected
         # Requests fulfilled from a mock, by identity, so `requestfinished` records them as mocked.
         self._mocked: set[int] = set()
-        page.on("requestfinished", self._on_finished)
+        # Those of them whose mock sends no body, which no response header reveals afterwards.
+        self._mocked_empty: set[int] = set()
+        # The context also covers popups and new tabs; an injected test page has no context.
+        source = page if context is None else context
+        source.on("requestfinished", self._on_finished)
+        source.on("requestfailed", self._on_failed)
         if self._mocks:
-            page.route("**/*", self._on_route)
+            source.route("**/*", self._on_route)
 
     # --- Collector protocol ---
 
@@ -75,31 +86,50 @@ class WebNetworkCollector:
     def clear(self) -> None:
         self._items.clear()
         self._mocked.clear()
+        self._mocked_empty.clear()
 
     def stop(self) -> None:
-        # Handlers live on the page; closing the driver disposes it, so there is nothing to tear
+        # Handlers live on the browser context; closing the driver disposes it, so there is nothing to tear
         # down here. Defined to satisfy the protocol (the iOS collector stops an HTTP server).
         pass
 
     # --- Playwright event handlers ---
 
     def _on_finished(self, request: Any) -> None:
-        try:
-            response = request.response()
-        except Exception as exc:
-            # A `requestfinished` can still fire while the page is navigating or after the
-            # context/browser has closed; `response()` then raises a Playwright error (e.g.
-            # TargetClosedError). The target is gone, so there is no exchange to observe — drop the
-            # late event rather than let it surface as an unhandled error on Playwright's event loop.
-            # Narrow to Playwright's own error family (the same recognition `_wedge_guard` uses) so a
-            # genuine bug still fails loudly (prime directive 2) instead of vanishing from the collector.
-            from bajutsu.common.drivers.playwright import _playwright_error_types
+        self._record(request)
 
-            if not isinstance(exc, _playwright_error_types()):
-                raise
-            _logger.debug(
-                "request.response() unavailable (target closing?): %s", exc, exc_info=True
-            )
+    def _on_failed(self, request: Any) -> None:
+        """Keep a request that got no complete response (refused, reset).
+
+        A request the page aborted is dropped: whether the cancel beats the transport is a race, so
+        counting it would let a `request` assertion's verdict change between runs. A bodiless
+        response the page never reads ends the same way in Chromium, and that one is complete.
+        It is recorded even if the page did cancel it: with nothing left to transfer, a cancel
+        after the headers is a cancel after completion, which keeps any request recorded.
+        """
+        error = request.failure or "request failed"
+        if re.search(ABORTED_FAILURE_PATTERN, error) is None:
+            self._record(request, error=error)
+        elif error == "net::ERR_ABORTED" and self._is_bodiless(request):
+            self._record(request)
+
+    def _is_bodiless(self, request: Any) -> bool:
+        """Whether a response arrived with nothing left to transfer."""
+        response = _response_or_gone(request)
+        if response is _TARGET_GONE:
+            return False
+        return response is not None and (
+            request.method == "HEAD"
+            or response.status in (204, 205, 304)
+            or dict(response.headers or {}).get("content-length") == "0"
+            or id(request) in self._mocked_empty
+        )
+
+    def _record(self, request: Any, error: str | None = None) -> None:
+        if _from_service_worker(request):
+            return
+        response = _response_or_gone(request)
+        if response is _TARGET_GONE:
             return
         mocked = id(request) in self._mocked
         fields = _request_fields(request)
@@ -115,17 +145,24 @@ class WebNetworkCollector:
             **fields,
             status=response.status if response is not None else None,
             responseHeaders=dict(response.headers or {}) if response is not None else {},
-            responseBody=_body(response),
+            # A failed transfer has no complete body to read.
+            responseBody=None if error is not None else _body(response),
             mocked=mocked,
+            error=error,
         )
         self._items.append((exchange, self._now()))
 
     def _on_route(self, route: Any) -> None:
         request = route.request
+        if _from_service_worker(request):
+            route.continue_()
+            return
         probe = NetworkExchange(**_request_fields(request))
         for mock in self._mocks:
             if _mock_matches(probe, mock.match):
                 self._mocked.add(id(request))
+                if not mock.respond.body:
+                    self._mocked_empty.add(id(request))
                 if mock.respond.delay_ms:
                     self._fulfill_later(route, mock.respond)
                 else:
@@ -151,6 +188,36 @@ class WebNetworkCollector:
             return
         # Outside the `try`: a fulfil fault leaves the page waiting, so it must surface.
         _fulfill(route, respond)
+
+
+def _from_service_worker(request: Any) -> bool:
+    """Whether a Service Worker made the request, which only the context-wide events report.
+
+    Counting it would record a page request the worker forwards twice.
+    """
+    return getattr(request, "service_worker", None) is not None
+
+
+_TARGET_GONE = object()
+
+
+def _response_or_gone(request: Any) -> Any:
+    """The request's response, `None` when it has none, `_TARGET_GONE` for a late event.
+
+    A `requestfinished` / `requestfailed` can still fire while the page is navigating or after the
+    context/browser has closed; `response()` then raises a Playwright error (e.g. TargetClosedError),
+    and there is no exchange to observe. Narrowed to Playwright's own error family (the recognition
+    `_wedge_guard` uses) so a genuine bug still fails loudly (prime directive 2).
+    """
+    try:
+        return request.response()
+    except Exception as exc:
+        from bajutsu.common.drivers.playwright import _playwright_error_types
+
+        if not isinstance(exc, _playwright_error_types()):
+            raise
+        _logger.debug("request.response() unavailable (target closing?): %s", exc, exc_info=True)
+        return _TARGET_GONE
 
 
 def _fulfill(route: Any, respond: MockResponse) -> None:

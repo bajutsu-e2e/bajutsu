@@ -4,7 +4,7 @@
 # transient toast, which the scenario then watches disappear (`wait until gone`).
 #
 # The request deliberately carries Authorization + a `password` body field; with a `redact`
-# policy those are masked in the captured evidence (SPEC §6 / DESIGN §9).
+# policy those are masked in the captured evidence (SPEC §6).
 - name: log submit answered by a mock, toast appears and clears
   tags: [network]
   preconditions:

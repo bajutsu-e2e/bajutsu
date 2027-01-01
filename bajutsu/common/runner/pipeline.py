@@ -177,6 +177,7 @@ from bajutsu.common.scenario.fixture_refs import fixture_digests
 from bajutsu.common.scenario.interp import find_tokens
 from bajutsu.common.scenario.models.hook_command import SCENARIO_LEVEL
 from bajutsu.common.scenario.models.web_context import holds_hook_token
+from bajutsu.common.scenario.step_walk import step_bodies
 
 # Re-exported from `recovery` (BE-0334): the crash-retry count/budget bookkeeping now lives there so
 # the on-device conformance harness drives the same recovery and the two cannot drift. Kept importable
@@ -246,7 +247,7 @@ def _launch_unconfirmed(readiness: ReadinessResult | None) -> bool:
     return readiness is None or not readiness.ready or readiness.signal == "count"
 
 
-def _evidence_sid(i: int, s: Scenario) -> str:
+def evidence_sid(i: int, s: Scenario) -> str:
     """The `NN-slug` evidence-dir id for scenario `s` at run-order index `i` (BE-0417).
 
     The slug is `s`'s own source file's stem, sanitized for safe use in an unescaped HTML
@@ -358,6 +359,14 @@ def _device_version(lease: Lease, eff: Effective) -> tuple[Axis | None, Version 
         level = getattr(lease.driver, "api_level", None)
         return Axis.ANDROID_API, Version(level) if isinstance(level, int) else None
     return None, None
+
+
+def _hook_failure(phase: HookPhaseResult) -> str:
+    """A failed hook phase as a scenario's `failure`, led by the cancel spelling when one stopped it."""
+    failed = [r for r in phase.records if r.failure is not None]
+    if failed and all(r.cancelled for r in failed):
+        return f"{CANCELLED_FAILURE}: {phase.reason}"
+    return phase.reason
 
 
 @dataclass(frozen=True)
@@ -777,7 +786,7 @@ class _ScenarioRunner:
             return None
         return RunArtifactWriter(self.run_dir, self.redactor.with_values(derived))
 
-    def _masked_fault(self, fault: Exception | None, derived: DerivedSecrets) -> str:
+    def _masked_fault(self, fault: BaseException | None, derived: DerivedSecrets) -> str:
         """An infrastructure fault's text, masked: it can quote what the backend was sent."""
         # Result-bound, so no `redact.fields` rules: one would cut the message off at a key (BE-0331).
         redactor = self.result_redactor.with_values(derived.values)
@@ -813,7 +822,7 @@ class _ScenarioRunner:
             i: The scenario's zero-based index, used for its ordered `NN-slug` evidence dir.
             s: The scenario to run.
         """
-        sid = _evidence_sid(i, s)
+        sid = evidence_sid(i, s)
         # What this scenario's `eval` steps derive from a secret (BE-0472). Created here, once per
         # scenario rather than per attempt, so a crash retry and every writer after a raise still
         # mask what an earlier attempt derived; never stored on the shared runner.
@@ -1038,8 +1047,64 @@ class _ScenarioRunner:
         self.hooks.records += after.records
         if after.ok:
             return
-        result.failure = f"{result.failure}; {after.reason}" if result.failure else after.reason
+        result.failure = (
+            f"{result.failure}; {after.reason}" if result.failure else _hook_failure(after)
+        )
         result.ok = False
+
+    def _finish_hooks(
+        self,
+        s: Scenario,
+        sid: str,
+        result: RunResult,
+        before: HookPhaseResult | None,
+        scratch_dir: Path | None,
+        derived: DerivedSecrets,
+    ) -> None:
+        """`_after_scenario` for a scenario with a verdict, which a teardown fault must not discard."""
+        try:
+            self._after_scenario(s, sid, result, before, scratch_dir)
+        except Exception as teardown:  # noqa: BLE001  # it joins the verdict instead
+            reason = f"afterScenario raised: {self._masked_fault(teardown, derived)}"
+            result.failure = f"{result.failure}; {reason}" if result.failure else reason
+            result.ok = False
+
+    def _record_raised(
+        self,
+        s: Scenario,
+        sid: str,
+        exc: BaseException,
+        before: HookPhaseResult | None,
+        scratch_dir: Path | None,
+        derived: DerivedSecrets,
+    ) -> None:
+        """Keep why a scenario raised, and what its teardown then did, in its `result.json`.
+
+        The two scenario lists are a pair, so a `beforeScenario` that already seeded must be undone
+        even when the scenario never reached a verdict of its own (BE-0491). Writing the result is
+        what lets the aborted run's report name this reason. Nothing here may replace *exc*.
+        """
+        fault = f"{type(exc).__name__}: {self._masked_fault(exc, derived)}".removesuffix(": ")
+        result = RunResult(
+            scenario=s.name,
+            ok=False,
+            steps=[],
+            backend=self.actuator or "",
+            sid=sid,
+            failure=f"the scenario raised before it produced a verdict: {fault}",
+        )
+        try:
+            self._after_scenario(s, sid, result, before, scratch_dir)
+        except Exception as teardown:  # noqa: BLE001  # it joins the reason instead
+            why = self._masked_fault(teardown, derived)
+            result.failure = f"{result.failure}; afterScenario raised: {why}"
+            _logger.warning(
+                "scenario %s: afterScenario also raised: %s",
+                s.name,
+                self.redactor.mask_printed(why),
+            )
+        mask_derived_text(result, Redactor(None).with_values(derived.values))
+        self._write_result(s, sid, result)
 
     def _run_one_recorded(
         self, i: int, s: Scenario, sid: str, derived: DerivedSecrets
@@ -1099,6 +1164,15 @@ class _ScenarioRunner:
         if before is not None:
             assert self.hooks is not None  # `_before_scenario` returns None without a session
             self.hooks.records += before.records
+        outputs = (before.outputs if before is not None else None) or (
+            self.hooks.outputs if self.hooks is not None else None
+        )
+        if outputs is not None:
+            # A `mask: true` hook value is a secret of this scenario's evidence too: registering it
+            # here masks it in every artifact the scenario writes from now on, and in the finished
+            # result, not only in the hook's own log (BE-0472's seam). Ahead of the early returns,
+            # whose teardown fault can quote it.
+            derived.register(outputs.secret_values())
         if before is not None and not before.ok:
             result = RunResult(
                 scenario=s.name,
@@ -1106,14 +1180,11 @@ class _ScenarioRunner:
                 steps=[],
                 backend=self.actuator or "",
                 sid=sid,
-                failure=before.reason,
+                failure=_hook_failure(before),
             )
-            self._after_scenario(s, sid, result, before, scratch_dir)
+            self._finish_hooks(s, sid, result, before, scratch_dir, derived)
             self._write_result(s, sid, result)
             return result
-        outputs = (before.outputs if before is not None else None) or (
-            self.hooks.outputs if self.hooks is not None else None
-        )
         scratch = self._scratch_view(scratch_dir)
         if (
             outputs is not None
@@ -1129,16 +1200,12 @@ class _ScenarioRunner:
                 sid=sid,
                 failure=why,
             )
-            self._after_scenario(s, sid, result, before, scratch_dir)
+            self._finish_hooks(s, sid, result, before, scratch_dir, derived)
             self._write_result(s, sid, result)
             return result
         if outputs is not None:
-            # A `mask: true` hook value is a secret of this scenario's evidence too: registering it
-            # here masks it in every artifact the scenario writes from now on, and in the finished
-            # result, not only in the hook's own log (BE-0472's seam).
-            derived.register(outputs.secret_values())
-            # So is a header value that reads a hook's output, whether or not the entry set `mask`
-            # (BE-0565): the page's own view never shows it, and no artifact should either.
+            # A header value that reads a hook's output is a secret too, whether or not the entry set
+            # `mask` (BE-0565): the page's own view never shows it, and no artifact should either.
             derived.register(
                 hook_header_values(
                     [t.eff for t in self.targets.values()] if self.targets else [self.eff],
@@ -1149,25 +1216,10 @@ class _ScenarioRunner:
         try:
             result = self._run_one_impl(i, s, sid, derived, outputs, scratch)
         except BaseException as exc:
-            # A `DeviceError` is re-raised on purpose deeper in, and a crash can escape too. The two
-            # scenario lists are a pair, so a `beforeScenario` that already seeded must be undone
-            # even when the scenario never reached a verdict of its own (BE-0491).
-            self._after_scenario(
-                s,
-                sid,
-                RunResult(
-                    scenario=s.name,
-                    ok=False,
-                    steps=[],
-                    backend=self.actuator or "",
-                    sid=sid,
-                    failure=f"the scenario raised before it produced a verdict: {exc}",
-                ),
-                before,
-                scratch_dir,
-            )
+            # A `DeviceError` is re-raised on purpose deeper in, and a crash can escape too.
+            self._record_raised(s, sid, exc, before, scratch_dir, derived)
             raise
-        self._after_scenario(s, sid, result, before, scratch_dir)
+        self._finish_hooks(s, sid, result, before, scratch_dir, derived)
         # Every consumer from here on — result.json, the manifest and reports, CI annotations, a
         # webhook — reads these fields, so masking them once here covers each (BE-0472).
         mask_derived_text(result, Redactor(None).with_values(derived.values))
@@ -1177,7 +1229,7 @@ class _ScenarioRunner:
     def _write_result(self, s: Scenario, sid: str, result: RunResult) -> None:
         """Persist the finished scenario's verdict to `<sid>/result.json` before the next one starts.
 
-        `manifest.json` is written only after the whole run, so this is what survives a run killed
+        `manifest.json` is written only once the run ends, so this is what survives a run killed
         midway. Each worker writes its own `<sid>`, so parallel workers never share a file.
         """
         if self.run_dir is None:
@@ -1538,7 +1590,9 @@ class _ScenarioRunner:
                             # Leaves the retry loop, so the `finally` below still bills this
                             # scenario's own recovery time and the failure block still reports it.
                             break
-                        if not forced_erase:
+                        # A refused precondition is the scenario's own starting state, which no
+                        # respawn can change.
+                        if not forced_erase or isinstance(exc, device_errors.PreconditionError):
                             raise
                         _logger.warning(
                             "scenario %s: forced-erase prep failed (%s); "
@@ -1584,6 +1638,23 @@ class _ScenarioRunner:
                             lz, others, handler, i, s, sid, derived, actuator, hook_outputs
                         ),
                         lz,
+                    )
+                except device_errors.PreconditionError as exc:
+                    reason = self.redactor.with_values(derived.values).redact_text(str(exc))
+                    if self.progress is not None:
+                        self.progress(
+                            f"✘ scenario {i + 1}/{self.total}: {s.name} "
+                            f"({app_text(self.progress, reason)})"
+                        )
+                    return RunResult(
+                        scenario=s.name,
+                        ok=False,
+                        steps=[],
+                        backend=actuator or "",
+                        sid=sid,
+                        failure=reason,
+                        derived_secrets=list(derived.values),
+                        injected_contexts=self._injected_contexts(s),
                     )
                 except RunCancelled:
                     # A cancel stopped this attempt's bring-up (a runner build). Without a result
@@ -2722,15 +2793,10 @@ def _fill_target(step: Step, target: str) -> None:
     # Mutates a private deep copy in place; `_Model` validates neither assignment nor freezes.
     if step.target is None:
         step.target = target
-    nested: list[Step] = []
-    if step.if_ is not None:
-        nested += step.if_.then + (step.if_.else_ or [])
-    if step.for_each is not None:
-        nested += step.for_each.steps
-    if step.while_ is not None:
-        nested += step.while_.steps
-    for child in nested:
-        _fill_target(child, target)
+    # Only the control-flow bodies inherit: a `web` / `app` step must omit `target`.
+    for _, body in step_bodies(step, skip={"context", "parallel", "group", "block"}):
+        for child in body:
+            _fill_target(child, target)
 
 
 def run_conditions(
@@ -3448,6 +3514,7 @@ def report_run_matrix(
     cancelled: CancelSource = not_cancelled,
     pattern_counter: PatternCounter | None = None,
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> Path:
     """Write ONE report for the runs `runsOn` conditions formed across *scenarios* (BE-0452).
 
@@ -3455,6 +3522,7 @@ def report_run_matrix(
     with its coordinates; this only assembles the report. *plan_order* names the scenario each result
     ran, since a scenario contributes one result per run. *not_applicable* records the runs no
     available device fell in an open range for, which the manifest lists apart from the results.
+    *aborted* is the reason a run stopped early; an aborted run of any shape is reported here.
 
     Returns:
         The path to the written `manifest.json`.
@@ -3501,6 +3569,7 @@ def report_run_matrix(
         patterns=union_redact_patterns([eff, *(target_effs or {}).values()]),
         pattern_counter=pattern_counter,
         rerun=rerun,
+        aborted=aborted,
     )
 
 
@@ -3536,7 +3605,7 @@ def _cancelled_pass(
             steps=[],
             backend="",
             engine=engine,
-            sid=_evidence_sid(position, scenarios[i]),
+            sid=evidence_sid(position, scenarios[i]),
             failure=(worker_failures or {}).get(i, CANCELLED_FAILURE),
         )
         for position, i in enumerate(chosen)
@@ -3601,6 +3670,7 @@ def _assemble_report(
     pattern_counter: PatternCounter | None = None,
     request_headers: list[dict[str, object]] | None = None,
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> Path:
     """Write the run's report artifacts under `run_dir` from its (possibly engine-tagged) results.
 
@@ -3688,4 +3758,5 @@ def _assemble_report(
         not_applicable=not_applicable,
         request_headers=request_headers,
         rerun=rerun,
+        aborted=aborted,
     )

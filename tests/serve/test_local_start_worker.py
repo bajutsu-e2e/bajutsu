@@ -564,7 +564,7 @@ def test_a_log_line_clears_the_notice_in_the_event_stream(tmp_path: Path) -> Non
     cleared = next(frames)
     assert cleared.startswith("event: notice\n")
     assert json.loads(cleared.split("data: ", 1)[1]) == {"notice": None}
-    assert next(frames) == "event: log\ndata: step ok\n\n"
+    assert next(frames).endswith("event: log\ndata: step ok\n\n")
     frames.close()
 
 

@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import base64
+import gzip
+import json
+import re
 from typing import Any
 
 from bajutsu.common.drivers import base
@@ -19,6 +23,15 @@ def _el(identifier: str, label: str, traits: list[str] | None = None) -> base.El
         "frame": (0.0, 0.0, 10.0, 10.0),
         "nativeZ": None,
     }
+
+
+def _trees(out: str) -> dict[str, Any]:
+    """The element trees a rendered report carries, decoded as report.js decodes them."""
+    match = re.search(r'<div class="treeblob" hidden>([^<]+)</div>', out)
+    if match is None:
+        return {"rows": [], "trees": []}
+    data: dict[str, Any] = json.loads(gzip.decompress(base64.b64decode(match[1])))
+    return data
 
 
 def _passing() -> RunResult:

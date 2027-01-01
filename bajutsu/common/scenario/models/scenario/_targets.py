@@ -17,6 +17,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
+from bajutsu.common.scenario.step_walk import map_bodies, step_bodies
+
 if TYPE_CHECKING:
     from bajutsu.common.scenario.models.assertions import Assertion
     from bajutsu.common.scenario.models.steps import Step
@@ -83,42 +85,16 @@ def _expand_steps(
 
 
 def _expand_nested(step: Step, *, inside_web: bool) -> Step:
-    """*step*, with a target group expanded away inside its own `if`/`forEach`/`web`/`app` body."""
-    updates: dict[str, object] = {}
-    if step.if_ is not None:
-        else_ = step.if_.else_
-        updates["if_"] = step.if_.model_copy(
-            update={
-                "then": _expand_steps(step.if_.then, group_target=None, inside_web=inside_web),
-                "else_": (
-                    _expand_steps(else_, group_target=None, inside_web=inside_web)
-                    if else_ is not None
-                    else None
-                ),
-            }
-        )
-    if step.for_each is not None:
-        updates["for_each"] = step.for_each.model_copy(
-            update={
-                "steps": _expand_steps(
-                    step.for_each.steps, group_target=None, inside_web=inside_web
-                )
-            }
-        )
-    if step.while_ is not None:
-        updates["while_"] = step.while_.model_copy(
-            update={
-                "steps": _expand_steps(step.while_.steps, group_target=None, inside_web=inside_web)
-            }
-        )
-    if step.web is not None:
-        updates["web"] = step.web.model_copy(
-            update={"steps": _expand_steps(step.web.steps, group_target=None, inside_web=True)}
-        )
-    if step.app is not None:
-        updates["app"] = step.app.model_copy(
-            update={"steps": _expand_steps(step.app.steps, group_target=None, inside_web=True)}
-        )
+    """*step*, with a target group expanded away inside each of its own bodies."""
+    updates = map_bodies(
+        step,
+        lambda container, body: _expand_steps(
+            body, group_target=None, inside_web=inside_web or container.kind == "context"
+        ),
+        # A `group:` keeps its steps for component expansion, and a bare `steps` list is the
+        # target group `_expand_steps` itself expands.
+        skip={"group", "block"},
+    )
     return step.model_copy(update=updates) if updates else step
 
 
@@ -503,65 +479,34 @@ def _check_target_requirements(scenario: Scenario) -> None:  # noqa: C901
             if step.assert_ is not None:
                 for a in step.assert_:
                     _reject_assertion_target(a, context=f"step {_step_label(step)}: assert")
-            if step.if_ is not None:
-                _reject_assertion_target(
-                    step.if_.condition, context=f"step {_step_label(step)}: if condition"
-                )
-                for body in (step.if_.then, step.if_.else_ or []):
-                    walk_steps(
-                        body, mode=mode, caller=caller, primary=primary, entry_target=entry_target
+            for kind, block in (("if", step.if_), ("while", step.while_)):
+                if block is not None:
+                    _reject_assertion_target(
+                        block.condition, context=f"step {_step_label(step)}: {kind} condition"
                     )
-            if step.for_each is not None:
-                walk_steps(
-                    step.for_each.steps,
-                    mode=mode,
-                    caller=caller,
-                    primary=primary,
-                    entry_target=entry_target,
-                )
-            if step.while_ is not None:
-                _reject_assertion_target(
-                    step.while_.condition, context=f"step {_step_label(step)}: while condition"
-                )
-                walk_steps(
-                    step.while_.steps,
-                    mode=mode,
-                    caller=caller,
-                    primary=primary,
-                    entry_target=entry_target,
-                )
-            if step.group is not None:
-                # Expansion has not yet stamped the group's `target` onto its children, so it is
+            # A `steps` list is a conditional block here, which the pass over `setup` walks.
+            for container, body in step_bodies(step, skip={"block"}):
+                if container.kind == "context":
+                    # A `web:` or `app:` block's steps always run against the device the
+                    # enclosing step already routed to, so each omits `target` (BE-0428).
+                    walk_steps(body, mode="forbidden")
+                    continue
+                # Expansion has not yet stamped a `group:`'s `target` onto its children, so it is
                 # passed down as their caller rather than checking them as bare steps, which would
-                # reject a valid `group:` naming one under two targets (BE-0446). Its children
-                # splice into the caller's own list, so a top-level group may hold a
+                # reject a valid `group:` naming one under two targets (BE-0446). A `parallel`
+                # step's children run against its own target the same way (BE-0522). A group's
+                # children splice into the caller's own list, so a top-level group may hold a
                 # `setPrimaryTarget` (BE-0447).
                 walk_steps(
-                    step.group.steps,
+                    body,
                     mode=mode,
-                    caller=step.target or caller,
+                    caller=step.target or caller
+                    if container.kind in ("group", "parallel")
+                    else caller,
                     primary=primary,
-                    top=top,
+                    top=top and container.kind == "group",
                     entry_target=entry_target,
                 )
-            if step.parallel is not None:
-                # The children run against the `parallel` step's own target, so they are walked
-                # the way a `group:`'s are (BE-0522).
-                walk_steps(
-                    step.parallel.steps,
-                    mode=mode,
-                    caller=step.target or caller,
-                    primary=primary,
-                    entry_target=entry_target,
-                )
-            if step.web is not None:
-                walk_steps(step.web.steps, mode="forbidden")
-            if step.app is not None:
-                # `app:` reuses the same native driver throughout, unlike `web:`'s separate
-                # `WebContextDriver` — but a nested step still always runs against the device the
-                # enclosing step already routed to, so the same omit-`target` rule applies
-                # (BE-0428).
-                walk_steps(step.app.steps, mode="forbidden")
 
     # The top-level steps one at a time, so a `setPrimaryTarget` moves the primary every later step
     # that omits `target` resolves to — statically, in order (BE-0447). A `use:` / `group:` step

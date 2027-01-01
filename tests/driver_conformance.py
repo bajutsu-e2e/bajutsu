@@ -727,7 +727,7 @@ class DriverConformanceContract:
                 driver.leave_app()
 
     def test_select_photos_capability_matches_behavior(self, harness: ConformanceHarness) -> None:
-        # capabilities() is a promise (roadmap item): a SELECT_PHOTOS backend must not raise
+        # capabilities() is a promise (BE-0433): a SELECT_PHOTOS backend must not raise
         # UnsupportedAction for select_photos; one without it must raise rather than silently
         # no-op'ing (the same shape as PICKER_WHEEL / SELECT_OPTION). A supporting backend may still
         # fail some other way — the seeded element is an ordinary one, not a real PHPicker grid cell,

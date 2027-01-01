@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -1153,6 +1154,28 @@ def test_dialog_is_auto_dismissed_and_recorded() -> None:
     assert drv.pop_dialogs() == []  # consumed
 
 
+def test_page_events_drain_apart_from_the_crawl_buffers() -> None:
+    drv, page = _driver([])
+    page.fire("dialog", _FakeDialog("Sure?", type="confirm"))
+    page.fire("pageerror", "TypeError: boom")
+    assert drv.drain_page_events() == [
+        "JavaScript confirm dialog dismissed: Sure?",
+        "uncaught page error: TypeError: boom",
+    ]
+    assert drv.drain_page_events() == []
+    assert drv.pop_dialogs() == ["Sure?"]
+    assert drv.pop_page_errors() == ["TypeError: boom"]
+
+
+def test_page_events_are_capped_and_the_rest_counted() -> None:
+    drv, page = _driver([])
+    for i in range(23):
+        page.fire("pageerror", f"e{i}")
+    events = drv.drain_page_events()
+    assert len(events) == 21
+    assert events[-1] == "3 more page event(s) omitted"
+
+
 def test_web_is_alive_flags_each_crash_signal() -> None:
     from bajutsu.common.drivers.playwright import web_is_alive
 
@@ -1862,6 +1885,7 @@ class _FakeVideoPage(_FakePage):
     def __init__(self, records: list[dict[str, Any]], video: _FakeVideo) -> None:
         super().__init__(records)
         self.video = video
+        self.url = "about:blank"  # a page the context reports as new is read for its address
 
 
 class _VideoContext:
@@ -1869,6 +1893,18 @@ class _VideoContext:
         self.record_video_dir = record_video_dir
         self._page = page
         self.closed = False
+        self.handlers: dict[str, Any] = {}
+
+    def on(self, event: str, handler: Any) -> None:
+        # Playwright keeps every listener, and the driver adds two for a new page.
+        earlier = self.handlers.get(event)
+
+        def both(arg: Any) -> None:
+            if earlier is not None:
+                earlier(arg)
+            handler(arg)
+
+        self.handlers[event] = both
 
     def new_page(self) -> Any:
         return self._page
@@ -2014,6 +2050,65 @@ def test_failed_video_move_deletes_the_staged_recording(
     assert sink.take_dropped_captures() == [
         ("video", "the recording could not be finalized (OSError); its files were deleted")
     ]
+
+
+def test_video_finalize_deletes_popup_recordings(tmp_path: Any) -> None:
+    src = tmp_path / "raw.webm"
+    popup = tmp_path / "popup.webm"
+    other_lane = tmp_path / "other-lane.webm"
+    for f in (src, popup, other_lane):
+        f.write_bytes(b"vid")
+    drv, browser = _video_driver(tmp_path, src)
+    opened = browser.contexts[-1].handlers["page"]  # what Playwright calls for each new page
+    opened(_FakeVideoPage([], _FakeVideo(src)))
+    opened(_FakeVideoPage([], _FakeVideo(popup)))
+    interval = drv.driver_interval("video", tmp_path / "out" / "scenario.webm")
+    assert interval is not None
+    interval.stop()
+    assert (tmp_path / "out" / "scenario.webm").exists()
+    assert not popup.exists()
+    assert other_lane.exists()  # another lane's recording in the shared staging directory
+
+
+def test_a_popup_recording_that_cannot_be_deleted_keeps_the_scenarios_video(
+    tmp_path: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    src = tmp_path / "raw.webm"
+    src.write_bytes(b"vid")
+    stuck = tmp_path / "stuck.webm"
+    stuck.mkdir()  # `unlink` refuses a directory, as a locked file would be refused
+    drv, _ = _video_driver(tmp_path, src)
+    drv._recorded_pages = [_FakeVideoPage([], _FakeVideo(stuck))]
+    interval = drv.driver_interval("video", tmp_path / "out" / "scenario.webm")
+    assert interval is not None
+    interval.stop()
+    assert (tmp_path / "out" / "scenario.webm").exists()
+    assert "could not delete the stray recording" in caplog.text
+
+
+def test_a_popup_whose_recording_never_arrived_keeps_the_scenarios_video(
+    tmp_path: Any, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bajutsu.common.drivers.playwright import playwright_driver
+
+    class _PageClosed(Exception):
+        pass
+
+    class _NoFrames:
+        def path(self) -> str:
+            raise _PageClosed("Page closed")
+
+    monkeypatch.setattr(playwright_driver, "_playwright_error_types", lambda: (_PageClosed,))
+
+    src = tmp_path / "raw.webm"
+    src.write_bytes(b"vid")
+    drv, browser = _video_driver(tmp_path, src)
+    browser.contexts[-1].handlers["page"](_FakeVideoPage([], _NoFrames()))  # type: ignore[arg-type]
+    interval = drv.driver_interval("video", tmp_path / "out" / "scenario.webm")
+    assert interval is not None
+    interval.stop()
+    assert (tmp_path / "out" / "scenario.webm").exists()
+    assert "could not delete the stray recording" in caplog.text
 
 
 def test_enter_app_and_leave_app_unsupported() -> None:
@@ -2577,4 +2672,71 @@ def test_custom_id_attributes_reach_the_iframe_walk() -> None:
     assert child.evaluated == [
         _call_script(_FRAME_QUERY_JS, ids),
         _call_script(_FRAME_ATTRIBUTE_QUERY_JS, ["href"], ids),
+    ]
+
+
+# --- popups and new tabs ---
+
+
+class _FakeEventContext(_FakeContext):
+    def __init__(self, page: _FakePage) -> None:
+        super().__init__(page)
+        self.handlers: dict[str, list[Any]] = {}
+
+    def on(self, event: str, handler: Any) -> None:
+        self.handlers.setdefault(event, []).append(handler)
+
+
+class _FakePopup:
+    def __init__(self, url: str) -> None:
+        self.url = url
+        self.handlers: dict[str, Any] = {}
+
+    def on(self, event: str, handler: Any) -> None:
+        self.handlers[event] = handler
+
+
+@pytest.mark.parametrize(
+    ("url", "shown"),
+    [
+        ("https://user:pw@shop.test:8443/pay?token=abc#frag", "https://shop.test:8443/pay"),
+        ("data:text/html,<p>secret</p>", "data:"),
+        ("", "an unknown address"),
+    ],
+)
+def test_a_new_page_is_noted_without_the_parts_that_carry_secrets(url: str, shown: str) -> None:
+    drv, page = _driver([])
+    context = _FakeEventContext(page)
+    drv._context = context
+    drv._bind(page)
+    popup = _FakePopup(url)
+    context.handlers["page"][0](popup)
+    dialog = _FakeDialog("Pay?", type="confirm")
+    popup.handlers["dialog"](dialog)
+    popup.handlers["pageerror"]("boom")
+    assert drv.drain_page_events() == [
+        f"a new page (popup or tab) opened at {shown}; the run keeps driving the original page",
+        "JavaScript confirm dialog on a new page dismissed: Pay?",
+        "uncaught error on a new page: boom",
+    ]
+    assert dialog.dismissed is True
+    # The crawl's signals stay those of the page it drives.
+    assert drv.pop_dialogs() == []
+    assert drv.pop_page_errors() == []
+
+
+def test_a_popup_opened_blank_is_noted_again_once_it_has_an_address() -> None:
+    drv, page = _driver([])
+    context = _FakeEventContext(page)
+    drv._context = context
+    drv._bind(page)
+    context.handlers["page"][0](page)  # the driven page is never a popup
+    popup = _FakePopup("about:blank")
+    context.handlers["page"][0](popup)
+    navigated = popup.handlers["framenavigated"]
+    for url in ("about:blank", "https://shop.test/pay?token=abc", "https://shop.test/done"):
+        navigated(SimpleNamespace(url=url, parent_frame=None))
+    assert drv.drain_page_events() == [
+        "a new page (popup or tab) opened at about:; the run keeps driving the original page",
+        "the new page navigated to https://shop.test/pay",
     ]

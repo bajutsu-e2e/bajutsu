@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from bajutsu.common.cancellation import is_cancelled_failure
 from bajutsu.common.evidence import Artifact
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.report.format import (
@@ -30,6 +31,7 @@ from bajutsu.common.report.rows import (
     _phase_rows,
     _preconditions_rows,
 )
+from bajutsu.common.report.tree_store import TreeStore
 from bajutsu.common.run_meta.object_store import content_type_for
 
 # --- panel data (Result / Network / Device Log / App Trace) ---
@@ -234,6 +236,7 @@ def _result_panel(
     source: str | None,
     exchanges: list[tuple[str, dict[str, Any]]],
     run_dir: Path | None,
+    trees: TreeStore,
     step_lines: list[int] | None,
     http_items: dict[tuple[str, int], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
@@ -241,9 +244,11 @@ def _result_panel(
     # The lifecycle phases render as their own blocks (BE-0392), never folded into the numbered
     # steps: a reviewer can tell setup and teardown from the scenario under test at a glance,
     # which a `preconditions.setup` prelude spliced into `steps` gives no way to do.
-    setuprows = _phase_rows(r.before_outcomes, (definition or {}).get("setup") or [], r, run_dir)
-    steprows = _merged_rows(r, plan, exchanges, run_dir, step_lines)
-    cleanuprows = _cleanup_rows(r, (definition or {}).get("cleanup") or [], run_dir)
+    setuprows = _phase_rows(
+        r.before_outcomes, (definition or {}).get("setup") or [], r, run_dir, trees
+    )
+    steprows = _merged_rows(r, plan, exchanges, run_dir, trees, step_lines)
+    cleanuprows = _cleanup_rows(r, (definition or {}).get("cleanup") or [], run_dir, trees)
     for phase, rows in (("setup", setuprows), ("", steprows), ("cleanup", cleanuprows)):
         _attach_http(rows, phase, http_items)
     noted = _note_red_step(setuprows + steprows + cleanuprows, r.device_notes)
@@ -471,6 +476,7 @@ def _scenario_data(
     run_dir: Path | None,
     definition: dict[str, Any] | None,
     source: str | None,
+    trees: TreeStore,
     source_file: str | None = None,
     step_lines: list[int] | None = None,
 ) -> dict[str, Any]:
@@ -500,7 +506,9 @@ def _scenario_data(
         for key, item in _http_items(all_exchanges, anchor).items():
             http_items[key] = {**item, "panel": panel["key"]}
     panels: list[dict[str, Any]] = [
-        _result_panel(r, definition, source, step_exchanges, run_dir, step_lines, http_items),
+        _result_panel(
+            r, definition, source, step_exchanges, run_dir, trees, step_lines, http_items
+        ),
         _environment_panel(r),
         *network_panels,
     ]
@@ -515,6 +523,10 @@ def _scenario_data(
         # so one scenario's runs read apart; empty for a run no condition formed.
         "coordinates": r.coordinates,
         "ok": r.ok,
+        # Shown in the header: a failure that no step or assertion row carries (a crash, an
+        # unsupported step, a cancel) would otherwise be nowhere on the page.
+        "failure": None if r.ok else r.failure,
+        "cancelled": not r.ok and is_cancelled_failure(r.failure),
         # A multi-target scenario's chips name every declared target's backend and device rather
         # than one of them (BE-0428); the singular fields are empty there.
         "backend": r.backend

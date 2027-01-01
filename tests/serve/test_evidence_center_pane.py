@@ -29,4 +29,6 @@ def test_the_crawl_paths_close_an_open_collection_page() -> None:
     evidence = (_TEMPLATES / "serve.evidence.mjs").read_text(encoding="utf-8")
     close = r"\s*hook\('closeCollectionPage'\)\(\);"
     assert re.search(r"async function openCrawl\(r\)\{" + close, evidence)
-    assert re.search(r"closest\('\.kindtab'\);if\(!b\)return;" + close, evidence)
+    # The Runs and Crawls tabs go through showList.
+    assert "pushAddress(()=>showList(b.dataset.kind));" in evidence
+    assert re.search(r"function showList\(kind\)\{" + close, evidence)

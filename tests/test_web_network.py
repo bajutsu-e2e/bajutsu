@@ -37,7 +37,10 @@ class _FakeRequest:
         post_data: str | None = None,
         headers: dict[str, str] | None = None,
         response: _FakeResponse | None = None,
+        failure: str | None = None,
     ) -> None:
+        self.service_worker: object | None = None
+        self.failure = failure
         self.method = method
         self.url = url
         self.post_data = post_data
@@ -78,6 +81,10 @@ class _FakePage:
         for handler in self._handlers.get("requestfinished", []):
             handler(request)
 
+    def fail(self, request: _FakeRequest) -> None:
+        for handler in self._handlers.get("requestfailed", []):
+            handler(request)
+
     def route_request(self, route: _FakeRoute) -> None:
         for handler in self._routes:
             handler(route)
@@ -100,6 +107,41 @@ def test_records_a_completed_request_as_an_exchange() -> None:
     assert ex.path == "/items"  # query stripped, for matching
     assert ex.status == 200
     assert ex.mocked is False
+
+
+def test_records_a_failed_request_with_its_error() -> None:
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+    page.fail(_FakeRequest("GET", "https://api.test/down", failure="net::ERR_CONNECTION_REFUSED"))
+    [ex] = collector.snapshot()
+    assert ex.status is None
+    assert ex.path == "/down"
+    assert ex.error == "net::ERR_CONNECTION_REFUSED"
+
+
+@pytest.mark.parametrize(
+    "failure", ["net::ERR_ABORTED", "NS_BINDING_ABORTED", "Load request cancelled"]
+)
+def test_a_request_the_page_aborted_is_not_recorded(failure: str) -> None:
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+    page.fail(_FakeRequest("GET", "https://api.test/items", failure=failure))
+    assert collector.snapshot() == []
+
+
+def test_a_transfer_failing_after_its_response_keeps_the_status_and_reads_no_body() -> None:
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+    page.fail(
+        _FakeRequest(
+            "GET",
+            "https://api.test/cut",
+            response=_FakeResponse(200, body="partial"),
+            failure="net::ERR_CONNECTION_RESET",
+        )
+    )
+    [ex] = collector.snapshot()
+    assert (ex.status, ex.response_body, ex.error) == (200, None, "net::ERR_CONNECTION_RESET")
 
 
 class _FakePwError(Exception):
@@ -249,3 +291,112 @@ def test_request_assertion_passes_over_web_collected_exchanges() -> None:
     assertion = Assertion(request=RequestMatch(method="POST", pathMatches="login", count=1))
     result = evaluate_one([], assertion, collector.snapshot())
     assert result.ok is True
+
+
+class _FailedRequest(_FakeRequest):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.failure = "net::ERR_ABORTED"
+
+
+def _fail(page: _FakePage, request: _FakeRequest) -> None:
+    for handler in page._handlers["requestfailed"]:
+        handler(request)
+
+
+@pytest.mark.parametrize(
+    ("method", "response"),
+    [
+        ("GET", _FakeResponse(204)),
+        ("HEAD", _FakeResponse(200)),
+        ("GET", _FakeResponse(200, {"content-length": "0"})),
+    ],
+)
+def test_bodiless_response_reported_as_failed_is_recorded(
+    method: str, response: _FakeResponse
+) -> None:
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+    _fail(page, _FailedRequest(method, "https://api.test/x", response=response))
+    assert [ex.status for ex in collector.snapshot()] == [response.status]
+
+
+def test_empty_mock_reported_as_failed_is_recorded() -> None:
+    page = _FakePage()
+    mock = Mock(match=RequestMatch(path="/x"), respond=MockResponse(status=200))
+    collector = WebNetworkCollector(page, [mock])
+    request = _FailedRequest("POST", "https://api.test/x", response=_FakeResponse(200))
+    page.route_request(_FakeRoute(request))
+    _fail(page, request)
+    [ex] = collector.snapshot()
+    assert ex.mocked is True
+
+
+@pytest.mark.parametrize("response", [None, _FakeResponse(200)])
+def test_other_failed_requests_are_not_recorded(response: _FakeResponse | None) -> None:
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+    _fail(page, _FailedRequest("GET", "https://api.test/x", response=response))
+    assert collector.snapshot() == []
+
+
+@pytest.mark.parametrize("raised", [_FakePwError("closed"), ValueError("a real driver bug")])
+def test_an_aborted_request_whose_response_is_unavailable(
+    monkeypatch: Any, raised: Exception
+) -> None:
+    # A closed target drops the event; anything else still fails loudly (prime directive 2).
+    monkeypatch.setattr("bajutsu.common.drivers.playwright._functions._PW_ERRORS", (_FakePwError,))
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+
+    class _Unavailable(_FailedRequest):
+        def response(self) -> _FakeResponse | None:
+            raise raised
+
+    request = _Unavailable("GET", "https://api.test/x")
+    if isinstance(raised, _FakePwError):
+        _fail(page, request)
+    else:
+        with pytest.raises(ValueError, match="real driver bug"):
+            _fail(page, request)
+    assert collector.snapshot() == []
+
+
+def test_a_body_that_cannot_be_read_is_recorded_as_absent() -> None:
+    class _Unreadable(_FakeResponse):
+        def text(self) -> str:
+            raise ValueError("binary body")
+
+    page = _FakePage()
+    collector = WebNetworkCollector(page)
+    page.finish(_FakeRequest("GET", "https://api.test/bin", response=_Unreadable(200)))
+    assert [ex.response_body for ex in collector.snapshot()] == [None]
+
+
+def test_the_web_collector_has_no_screen_transitions_and_nothing_to_stop() -> None:
+    collector = WebNetworkCollector(_FakePage())
+    collector.stop()
+    assert collector.transitions_snapshot_timed() == []
+
+
+def test_observes_and_mocks_the_whole_context_when_one_is_given() -> None:
+    page, context = _FakePage(), _FakePage()
+    mock = Mock.model_validate({"match": {"path": "/api"}, "respond": {"body": "x"}})
+    collector = WebNetworkCollector(page, [mock], context=context)
+    assert page._handlers == {} and page._routes == []
+    context.finish(_FakeRequest("GET", "https://api.test/popup", response=_FakeResponse(200, {})))
+    assert [ex.path for ex in collector.snapshot()] == ["/popup"]
+    assert len(context._routes) == 1
+
+
+def test_a_service_worker_request_is_neither_recorded_nor_mocked() -> None:
+    page = _FakePage()
+    mock = Mock.model_validate({"match": {"path": "/api"}, "respond": {"body": "x"}})
+    collector = WebNetworkCollector(page, [mock])
+    request = _FakeRequest("GET", "https://api.test/api", response=_FakeResponse(200, {}))
+    request.service_worker = object()
+    route = _FakeRoute(request)
+    page.route_request(route)
+    page.finish(request)
+    assert route.continued is True and route.fulfilled is None
+    assert collector.snapshot() == []

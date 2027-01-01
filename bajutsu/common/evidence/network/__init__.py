@@ -1,7 +1,7 @@
 """Network observation — the exchange model and the in-process collector.
 
-How traffic is observed (DESIGN: network): a Simulator app runs as a host process
-and shares the Mac's loopback, so the app POSTs each request/response it makes to a
+How traffic is observed (see docs/reference/scenario/network.md): a Simulator app runs as a host
+process and shares the Mac's loopback, so the app POSTs each request/response it makes to a
 small collector bajutsu runs on `127.0.0.1:<port>` (the port is injected into the app
 via launch env, `BAJUTSU_COLLECTOR`, and a per-run shared token via
 `BAJUTSU_COLLECTOR_TOKEN` — the collector accepts only requests that prove that token, so

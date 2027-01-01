@@ -172,8 +172,8 @@ def test_posted_lines_stream_live_and_the_result_closes_the_stream(tmp_path: Pat
     # Live: the lines are out on the stream while the job is still running, before any result.
     frames = ops.job_sse(state, "j1", keepalive=5.0)
     assert frames is not None
-    assert next(frames) == "event: log\ndata: step 1 ok\n\n"
-    assert next(frames) == "event: log\ndata: step 2 ok\n\n"
+    assert next(frames).endswith("event: log\ndata: step 1 ok\n\n")
+    assert next(frames).endswith("event: log\ndata: step 2 ok\n\n")
     assert repo.get_job("j1")["status"] == "leased"  # type: ignore[index]
 
     run_id = leased.json()["spec"]["assigned_run_id"]
@@ -759,7 +759,7 @@ def test_a_late_viewer_reads_console_log_not_the_live_backlog(tmp_path: Path) ->
 
 
 class _BrokenLive(srv.InMemoryLogBus):
-    def stream(self, job_id: str, *, timeout: float | None = None) -> Any:
+    def steps(self, job_id: str, *, timeout: float | None = None) -> Any:
         raise ConnectionError("redis down")
 
     def final(self, job_id: str) -> str | None:
@@ -984,7 +984,7 @@ def test_the_live_budget_stays_closed_once_the_byte_cap_truncates() -> None:
 
 
 class _FailingMidStream(srv.InMemoryLogBus):
-    def stream(self, job_id: str, *, timeout: float | None = None) -> Any:
+    def steps(self, job_id: str, *, timeout: float | None = None) -> Any:
         yield "live 1\n"
         raise ConnectionError("redis down")
 

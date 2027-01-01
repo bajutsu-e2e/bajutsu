@@ -303,6 +303,8 @@ def test_the_default_org_keeps_every_unclaimed_target(
     assert _target_forbidden(state, "default", "spare") is False
     assert _target_forbidden(state, "default", "checkout") is True
     assert _target_forbidden(state, "acme", "spare") is True
+    # An undeclared name is unknown rather than another org's, so the caller reports it missing.
+    assert _target_forbidden(state, "acme", "nowhere") is False
 
 
 def test_an_org_literally_named_default_owns_nothing_it_declares(

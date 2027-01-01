@@ -477,6 +477,36 @@ class Redactor:
             text = text.replace(value, PLACEHOLDER)
         return text
 
+    def redact_json(self, body: str, *, indent: int | None = 2) -> str:
+        """`redact_values` for a serialized JSON document, keeping it parseable.
+
+        Replacing text in the document would turn a number holding a numeric secret into a bare
+        placeholder, so the values are masked on the parsed tree and a matching number becomes a
+        string. A document that masking leaves unchanged is returned as it came.
+
+        Args:
+            body: The document `json.dumps` wrote.
+            indent: The layout to write a masked document in; None writes it compact.
+        """
+        if not self._values:
+            return body
+        data = json.loads(body)
+        masked = self._mask_names_and_numbers(data, self.redact_values)
+        if masked == data:
+            return body
+        separators = (",", ":") if indent is None else None
+        return json.dumps(masked, ensure_ascii=False, indent=indent, separators=separators)
+
+    def redact_derived_tree(self, data: Any) -> Any:
+        """`redact_derived` over a parsed document's key names, strings, and numbers.
+
+        For a document a recorder wrote: `redact_structure` leaves its key names and numbers alone,
+        and `redact_json` masks the configured values only.
+        """
+        if not self._derived_terms:
+            return data
+        return self._mask_names_and_numbers(data, self.redact_derived)
+
     def redact_structure(self, data: Any, *, keys: bool = True) -> Any:
         """Mask secrets in a JSON-shaped structure, before anything serializes it.
 
@@ -709,9 +739,9 @@ class Redactor:
             return self.redact_text(body)
         data, named = parse_json(body, self._key_names)
         if named:
-            tree = self._redact_derived_names(self.redact_structure(data))
+            tree = self._mask_names_and_numbers(self.redact_structure(data), self.redact_derived)
             masked = json.dumps(tree, ensure_ascii=False, separators=(",", ":"))
-            return self.redact_values(masked)
+            return self.redact_json(masked, indent=None)
         if data is None:
             if "xml" in content_type or body.lstrip().startswith("<"):
                 body = mask_xml(body, self._key_names, PLACEHOLDER)
@@ -719,25 +749,27 @@ class Redactor:
                 body = mask_form(body, self._key_names, PLACEHOLDER)
         return self.redact_text(body)
 
-    def _redact_derived_names(self, data: Any) -> Any:
-        """`redact_derived` over what `redact_structure` leaves alone: key names and numbers.
+    def _mask_names_and_numbers(self, data: Any, mask: Callable[[str], str]) -> Any:
+        """*mask* over every key name, string, and number of a JSON-shaped tree.
 
-        Applied per node so the body still parses, with a matching number becoming a string.
+        Applied per node so the document still parses, with a matching number becoming a string.
         """
         if isinstance(data, dict):
             masked: dict[str, Any] = {}
             for key, value in data.items():
-                # Keys differing only in a derived value mask to one name; keep every entry.
-                name = self.redact_derived(key)
+                # Keys differing only in a masked value mask to one name; keep every entry.
+                name = mask(key)
                 while name in masked:
                     name += "_"
-                masked[name] = self._redact_derived_names(value)
+                masked[name] = self._mask_names_and_numbers(value, mask)
             return masked
         if isinstance(data, list):
-            return [self._redact_derived_names(v) for v in data]
+            return [self._mask_names_and_numbers(v, mask) for v in data]
+        if isinstance(data, str):
+            return mask(data)
         if isinstance(data, int | float) and not isinstance(data, bool):
             text = json.dumps(data)
-            return data if self.redact_derived(text) == text else PLACEHOLDER
+            return data if mask(text) == text else PLACEHOLDER
         return data
 
     def _mask_multipart_parts(self, body: str, boundary: str) -> tuple[str, set[int]]:

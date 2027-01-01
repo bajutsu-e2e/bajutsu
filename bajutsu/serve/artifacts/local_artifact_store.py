@@ -17,6 +17,7 @@ from bajutsu.common.run_meta.object_store import content_type_for
 from bajutsu.serve.helpers import list_crawl_runs, list_runs, valid_run_id
 
 from .artifact import Artifact
+from .report_cache import ReportCache
 
 # Where a soft-deleted run's tree is parked, relative to ``runs_dir`` (BE-0239). A single hidden
 # segment under ``runs_dir`` keeps trashed runs inside the same path-containment guarantee as live
@@ -36,6 +37,7 @@ class LocalArtifactStore:
     def __init__(self, runs_dir: Path) -> None:
         self._runs_dir = runs_dir
         self._trash_dir = runs_dir / _TRASH
+        self._reports = ReportCache()
 
     def _confined(self, rel: str) -> Path | None:
         """Resolve *rel* under ``runs_dir`` to an existing file, or None if it escapes / is absent."""
@@ -77,7 +79,8 @@ class LocalArtifactStore:
 
     def render_report(self, run_id: str) -> Artifact | None:
         # Render from the stored model (manifest.json + scenario.yaml) with the current template, so
-        # serving the report reflects template/feature changes without a re-bake (BE-0068). A run is a
+        # serving the report reflects template/feature changes without a re-bake (BE-0068). The page is
+        # kept until the run's model changes; a new template arrives with a new process. A run is a
         # single id segment (reject `r1/sub`), confined to runs_dir; a dir with no manifest → None.
         if not valid_run_id(run_id):
             return None
@@ -85,10 +88,10 @@ class LocalArtifactStore:
         if run_dir is None or not (run_dir / "manifest.json").is_file():
             return None
         try:
-            html = rerender_html(run_dir)
+            body = self._reports.get(run_dir, rerender_html)
         except (OSError, ValueError):
             return None  # a manifest with a missing/corrupt scenario.yaml — fall back to the baked file
-        return Artifact(content_type="text/html", body=html.encode("utf-8"))
+        return Artifact(content_type="text/html", body=body)
 
     def list_runs(self) -> list[dict[str, Any]]:
         return list_runs(self._runs_dir)

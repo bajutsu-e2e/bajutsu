@@ -15,7 +15,7 @@
 # scoped to the `devicefarm` Environment; the project and device-pool ARNs come from repository
 # variables. With any of the three unset the job is a green no-op (a `::notice::`, never red), so it
 # stays dormant until an operator wires the account up. The real-account serial-resolution PoC is a
-# documented human procedure (docs/devicefarm.md), deliberately kept out of the deterministic gate.
+# documented human procedure (BE-0235), deliberately kept out of the deterministic gate.
 # The `ios-simulator` route (BE-0557) builds the unsigned SwiftUI Simulator app on macOS and submits
 # it to a pool of Device Farm Simulators named by its own repository variable.
 name: Device Farm submit

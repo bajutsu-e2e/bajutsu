@@ -13,9 +13,9 @@ exempt, since a run takes only one branch.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from bajutsu.common.scenario.step_walk import STEP_CONTAINERS
+from bajutsu.common.scenario.step_walk import step_bodies
 
 from ._functions import _scenario_step_phases
 
@@ -26,7 +26,6 @@ if TYPE_CHECKING:
 
 # The branches taken on the way to a step: each enclosing `if` step, by identity, and which body.
 _Path = tuple[tuple[int, str], ...]
-_BRANCHES: dict[tuple[str, ...], str] = {("if_", "then"): "then", ("if_", "else_"): "else"}
 
 
 def _saves(steps: list[Step], path: _Path) -> Iterator[tuple[str, _Path]]:
@@ -34,17 +33,9 @@ def _saves(steps: list[Step], path: _Path) -> Iterator[tuple[str, _Path]]:
         http = step.http
         if http is not None and http.save_events is not None and "${" not in http.save_events:
             yield http.save_events, path
-        # `STEP_CONTAINERS` has no `group:` entry, so that body is walked here too, as
-        # `_open_urls.py`'s own `_children` does.
-        for attrs in (*(a for a, _ in STEP_CONTAINERS), ("group", "steps")):
-            nested: Any = step
-            for attr in attrs:
-                nested = getattr(nested, attr, None)
-            if not nested:
-                continue
-            branch = _BRANCHES.get(attrs)
-            inner = (*path, (id(step), branch)) if branch is not None else path
-            yield from _saves(nested, inner)
+        for container, body in step_bodies(step):
+            inner = (*path, (id(step), container.name)) if container.exclusive else path
+            yield from _saves(body, inner)
 
 
 def _exclusive(a: _Path, b: _Path) -> bool:

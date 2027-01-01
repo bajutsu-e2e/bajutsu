@@ -109,7 +109,8 @@ def test_http_serves_each_js_module(tmp_path: Path) -> None:
             "serve.design.mjs": "function loadDesign",  # the Design tab (BE-0553)
             "serve.share.mjs": "function parseShareQuery",  # share URLs (BE-0544)
             "serve.compare.mjs": "function compareRuns",  # the evidence library logic (BE-0554)
-            "serve.author.mjs": "function initTiling",  # layout + Author + boot
+            "serve.tiling.mjs": "function initTiling",  # splitters + tiler + narrow tier
+            "serve.author.mjs": "function makeCodegen",  # codegen + Author + boot
         }
         assert set(markers) == set(srv.handler._JS_MODULES)  # every served module is covered here
         modules = {}
@@ -181,8 +182,8 @@ def test_http_index_carries_responsive_layout(tmp_path: Path) -> None:
         for label in ("Form", "Log", "Report", "Progress", "Output", "Graph", "Plan", "Console"):
             assert f">{label}</button>" in text
         assert ".viewswitch" in text  # the switcher's own styling ships (inline CSS)
-        # The narrow guard lives in the author module now — don't apply desktop layouts on a phone.
-        assert "NARROW_MQ" in _get(port, "/serve.author.mjs")[1].decode("utf-8")
+        # The narrow guard lives in the tiling module — don't apply desktop layouts on a phone.
+        assert "NARROW_MQ" in _get(port, "/serve.tiling.mjs")[1].decode("utf-8")
         # Crawl-graph touch handlers live in the crawl module: pan + pinch reuse the zoom/pan math,
         # and touchcancel runs the same cleanup as touchend so a cancelled gesture can't leave the
         # graph stuck.

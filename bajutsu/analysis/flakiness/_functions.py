@@ -12,6 +12,7 @@ from bajutsu.analysis.audit import canonical_os, classify_stability, unknown_os_
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.os import DeviceOS
 from bajutsu.common.devices.runs import coordinates_from_manifest
+from bajutsu.common.report.manifest import scenario_cancelled, scenario_unfinished
 from bajutsu.common.run_meta.id import parse_run_id_timestamp
 from bajutsu.serve.server.db import RunRecord
 
@@ -36,11 +37,15 @@ def _scenario_name(record: RunRecord) -> str:
     return ""
 
 
-def _scenario_results(record: RunRecord) -> list[tuple[str, bool]]:
-    """The per-scenario (name, ok) verdicts a run's summary carries, or empty for a legacy row."""
+def _scenario_results(record: RunRecord) -> list[tuple[str, bool | None]]:
+    """The per-scenario (name, ok) verdicts a run's summary carries, or empty for a legacy row.
+
+    `ok` is None for a scenario a cancel stopped, or an aborted run never finished: neither judged
+    anything.
+    """
     raw = record.summary.get("scenarioResults")
     return [
-        (name, bool(item.get("ok")))
+        (name, None if item.get("cancelled") or item.get("unfinished") else bool(item.get("ok")))
         for item in (raw if isinstance(raw, list) else [])
         if isinstance(item, Mapping) and isinstance(name := item.get("name"), str) and name
     ]
@@ -110,13 +115,19 @@ def rank_flakiness(
         # scenario name on that scenario's own verdict, as `audit --history` does. A row without
         # per-scenario results (recorded before they were stored) keeps its run-level verdict
         # under its first scenario's name.
-        results = _scenario_results(record) or [(_scenario_name(record), record.ok)]
+        results = _scenario_results(record)
+        if not results and not record.summary.get("cancelled"):
+            results = [(_scenario_name(record), record.ok)]
         # A `runsOn` scenario carries one result per condition, so fold them to one verdict per
         # name: a run is one observation of a scenario, and it passed only if every condition did.
-        per_name: dict[str, bool] = {}
+        # A condition a cancel stopped leaves the name unobserved unless another one really failed.
+        per_name: dict[str, bool | None] = {}
         for name, ok in results:
-            per_name[name] = per_name.get(name, True) and ok
+            seen = per_name.get(name, True)
+            per_name[name] = False if seen is False or ok is False else (seen and ok)
         for name, ok in per_name.items():
+            if ok is None:
+                continue
             key = (
                 record.scenario_hash,
                 name,
@@ -246,7 +257,12 @@ def _record_from_manifest(manifest: Mapping[str, object]) -> RunRecord:
         created_at=parse_run_id_timestamp(run_id),
         summary={
             "scenarios": names,
-            "scenarioResults": [{"name": s["scenario"], "ok": bool(s.get("ok"))} for s in entries],
+            "scenarioResults": [
+                {"name": s["scenario"], "ok": bool(s.get("ok"))}
+                | ({"cancelled": True} if scenario_cancelled(s) else {})
+                | ({"unfinished": True} if scenario_unfinished(manifest, s) else {})
+                for s in entries
+            ],
         },
         scenario_hash=scenario_hash if isinstance(scenario_hash, str) else None,
         # "" — determined, no single OS — rather than None, which marks a row whose OS was never

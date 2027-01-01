@@ -17,14 +17,22 @@ from bajutsu.common.backend_cli.adb_resident._functions import (
 )
 from bajutsu.common.drivers.adb._functions import _HEADS_UP_STATUS_BAR, _NOTIFICATION_ROW
 
-_SERVER = (
-    Path(__file__).resolve().parents[1]
-    / "BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server"
+_SERVER = Path(__file__).resolve().parents[1] / "BajutsuAndroidUIAutomatorServer/server/src"
+_PACKAGE = "java/dev/bajutsu/android/server"
+# Both source sets whole, so a check on what calls what covers every file the server is split into.
+_SOURCE = "\n".join(
+    path.read_text(encoding="utf-8")
+    for source_set in ("androidTest", "main")
+    for path in sorted((_SERVER / source_set / _PACKAGE).glob("*.kt"))
 )
-# The whole package, so a check on what calls what covers every file the server is split into.
-_SOURCE = "\n".join(path.read_text(encoding="utf-8") for path in sorted(_SERVER.glob("*.kt")))
 # Comments may name `waitForIdle`; only code can call it.
 _CODE = re.sub(r"/\*.*?\*/|//[^\n]*", "", _SOURCE, flags=re.DOTALL)
+_SETTLE_LOOP = re.sub(
+    r"/\*.*?\*/|//[^\n]*",
+    "",
+    (_SERVER / "main" / _PACKAGE / "SettleLoop.kt").read_text(encoding="utf-8"),
+    flags=re.DOTALL,
+)
 
 
 def _seconds(name: str) -> float:
@@ -85,19 +93,14 @@ def test_no_idle_wait_escapes_the_budget() -> None:
 
 
 def test_every_dump_runs_under_a_bound_of_its_own() -> None:
-    # `dumpWindowHierarchy` waits for idle inside itself, where no argument reaches it. `settled` is
-    # the only caller, and it sets the bound before each read.
+    # `dumpWindowHierarchy` waits for idle inside itself, where no argument reaches it. Only the
+    # reads `settled` makes call it, and that loop sets the bound before each one.
     # Every call, not only the ones that forward `traverse`: a third call site would otherwise slip
     # past, and a dump outside `settled` waits under whatever bound `Configurator` last held.
     calls = re.findall(r"dumpHierarchy\(device[,)]", _CODE)
     assert len(calls) == 2, calls  # `settledDump` and `settledActBounds`
-    opened = _CODE.index("private fun <T> settled")
-    closed = _CODE.index("internal fun settledDump")
-    # `_SOURCE` concatenates the package's files by name, so the slice is the `settled` body only
-    # while both anchors keep this order. Inverted, it is empty and the count below compares zeroes.
-    assert opened < closed, "settledDump no longer follows settled in the concatenated source"
-    settled = _CODE[opened:closed]
-    assert settled.count("budget.capDumpWaits()") == settled.count("read()")
+    assert _SETTLE_LOOP.count("read()") == 2
+    assert _SETTLE_LOOP.count("budget.capDumpWaits()") == _SETTLE_LOOP.count("read()")
 
 
 def _int_const(name: str) -> int:

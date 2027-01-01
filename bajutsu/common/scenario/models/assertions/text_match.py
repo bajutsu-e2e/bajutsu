@@ -22,7 +22,9 @@ class TextMatch(_Model):
     @model_validator(mode="after")
     def _one_op(self, info: ValidationInfo) -> Self:
         if sum(o is not None for o in (self.equals, self.contains, self.matches)) != 1:
-            raise ValueError("value/label requires exactly one of equals/contains/matches (§6.4)")
+            raise ValueError(
+                "value/label requires exactly one of equals/contains/matches (see docs/reference/scenario/assertions.md)"
+            )
         reject_empty(info, contains=self.contains, matches=self.matches)
         if self.matches:
             check_regex(self.matches, "matches")

@@ -93,3 +93,5 @@ class _LoopConfig:
     # Told when a device command ran out its deadline, so the run can spare later scenarios the same
     # wait on a host that stopped answering (BE-0374). None on a caller with no run behind it.
     on_device_timeout: Callable[[], None] | None = None
+    # The run's masking, for a step that has to mask app or peer text before it cuts or escapes it.
+    mask_text: Callable[[str], str] = str

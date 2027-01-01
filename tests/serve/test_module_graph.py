@@ -74,6 +74,7 @@ def test_the_pure_layer_and_components_import_no_shared_module() -> None:
         "serve.evidence.mjs",
         "serve.design.mjs",
         "serve.settings.mjs",
+        "serve.tiling.mjs",
         "serve.author.mjs",
         "serve.components.mjs",
     }

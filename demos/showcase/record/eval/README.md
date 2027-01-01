@@ -3,7 +3,7 @@
 This folder holds a lightweight harness that measures how accurately and how *consistently*
 `record` (Tier 1 AI authoring) produces the intended operations for a natural-language goal. The
 practice ground is the showcase **`-noax`** apps (no accessibility identifiers), where `record`
-must fall down the stability ladder to `label` / `traits` / coordinates (DESIGN §5, SPEC §8). That
+must fall down the stability ladder to `label` / `traits` / coordinates (SPEC §8). That
 fallback is exactly where `record` is hardest to get right, so it is the most informative surface
 to grade.
 

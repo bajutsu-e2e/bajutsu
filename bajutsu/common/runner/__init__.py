@@ -12,6 +12,7 @@ from __future__ import annotations
 from bajutsu.common.evidence.sink import prepare_run_dir
 from bajutsu.common.runner.launch import ReadinessResult, await_ready, launch_driver
 from bajutsu.common.runner.pipeline import (
+    evidence_sid,
     report_run_matrix,
     reroot_evidence,
     run_all,
@@ -31,6 +32,7 @@ __all__ = [
     "device_control",
     "device_pool",
     "device_relauncher",
+    "evidence_sid",
     "launch_driver",
     "prepare_run_dir",
     "report_run_matrix",

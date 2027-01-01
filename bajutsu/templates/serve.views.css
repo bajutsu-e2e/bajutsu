@@ -735,6 +735,8 @@ pre.out:empty::before{content:attr(data-empty);color:var(--mut)}
 
 .dot.ng{background:var(--ng)}
 
+.dot.cancel{background:var(--mut)}
+
 .hid{font-variant-numeric:tabular-nums}
 
 .hsum{color:var(--mut);font-size:var(--fs-xs);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -927,6 +929,11 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
 .fslist{list-style:none;margin:0;padding:0;overflow:auto;flex:1;border:1px solid var(--line);border-radius:var(--radius-md)}
 
 .fslist li{padding:.4rem .6rem;cursor:pointer;display:flex;gap:.5rem;align-items:center}
+
+.fslist li>button{display:flex;flex:1;gap:.5rem;align-items:center;min-width:0}
+
+/* A row's main part is a button so the keyboard reaches it; it keeps the row's own look. */
+.fslist li>button,button.evmain{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 
 .fslist li:hover{background:var(--bg2)}
 

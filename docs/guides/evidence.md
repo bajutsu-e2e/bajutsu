@@ -129,6 +129,9 @@ A clip that never confirmed its start adds a note to a result that did not pass.
 The step loop ([`_step_runner.py`](../../bajutsu/common/orchestrator/loop/_step_runner.py)) and the sink ([`core/`](../../bajutsu/common/evidence/core/)) write these.
 
 - Every action step writes `before.png`, `after.png`, and `elements.json`, passing or failing.
+- When a step fails without a screenshot or a tree, the run adds `after.png` and `elements.json`. Examples are an `if` block and a device fault ([`failure_evidence.py`](../../bajutsu/common/orchestrator/loop/failure_evidence.py)).
+- When `expect` fails, the run writes both files under `<sid>/expect/` before `cleanup`. A multi-target scenario gets one `<sid>/expect/<target>/` per running target that `expect` names. The primary's folder stands for a target that is not running.
+- This capture is best-effort. A device that cannot answer leaves the file out, and the verdict stays the same.
 - A `wait` with `for:` that times out writes `wait-timeout.json`. It holds the element tree, readiness, and poll counts.
 - An abnormal exit of the app under test writes the platform's report under `app-crash/`.
 - An abnormal exit of the backend's own runner writes `crash-diagnostics/`.
@@ -143,10 +146,10 @@ A step's `before.png` is fresh, or copies the previous `after.png`. The report n
 |---|---|
 | No alert guard, no screen `interrupts` entry | Always |
 | No alert guard, a screen `interrupts` entry | Never |
-| Alert guard | The step's own first read proves the screen is unchanged |
+| Alert guard on Playwright, adb, or the live XCUITest grid (they handle no system alerts), no screen `interrupts` entry | Always |
+| Any other alert guard | The step's own first read proves the screen is unchanged |
 
-Under an alert guard, that read must meet these conditions:
-
+Where the step's own read has to prove it, that read must meet these conditions:
 - The backend answers alerts inside its reads, as XCUITest does.
 - The read ran its SpringBoard check, and reports no alert or banner since the previous step.
 - Its element tree matches the previous step's tree in every field a selector reads.
@@ -204,7 +207,7 @@ A scenario's `redact:` adds its `labels`, `headers`, and `fields` to the config'
   - A GitHub token or a JWT
   - A Privacy Enhanced Mail (PEM) private key
 
-The run also masks a secret value's percent-encoded, HTML-escaped, JSON-escaped, and base64 forms. It masks a Basic auth token that carries one too. A value under six bytes gets no base64 form.
+The run also masks a secret value's percent-encoded, HTML-escaped, JSON-escaped, and base64 forms. It masks a Basic auth token that carries one too. A value under six bytes gets no base64 form. In a JSON artifact, a number that holds a secret value becomes the string `[REDACTED]`. The file still parses.
 
 In a network body, a name in `headers` or `fields` masks the whole value. Names match JSON keys, form and query pairs, and XML elements and attributes ([`body_redaction.py`](../../bajutsu/common/evidence/body_redaction.py)). Any other body, including one that does not parse, falls back to a text pattern. That pattern reaches one scalar after the name.
 
@@ -232,7 +235,7 @@ A collection is a named, ordered list of references to runs, scenarios, and step
 
 1. Create the collection with `POST /api/collections` and a lowercase slug.
 2. Add members with `POST /api/collections/<slug>/members`. Pass `"includeReruns": true` to bring in every `run --rerun-failed` run of an added run.
-3. Read `GET /api/collections/<slug>`. A run and its reruns form one chain. Each scenario cell shows its latest recorded outcome and keeps the earlier ones as history. A member whose run is in the Trash or deleted reads as `missing`. It returns when you restore the run.
+3. Read `GET /api/collections/<slug>`. A run and its reruns form one chain. Each scenario cell shows its latest recorded outcome and keeps the earlier ones as history. A cell that a cancel stopped reads `cancelled` and still counts as not passing. A member whose run is in the Trash or deleted reads as `missing`. It returns when you restore the run.
 4. Share the group with `/?tab=evidence&collection=<slug>`. Download it with `GET /api/collections/<slug>.zip` or `bajutsu export --collection <slug>`. The archive holds `<slug>/collection.json`, `index.html`, and one `<runId>/` folder per run. It carries no hold and no protection.
 
 The `consistency` field of the view and of `collection.json` compares recorded hashes, never a device:

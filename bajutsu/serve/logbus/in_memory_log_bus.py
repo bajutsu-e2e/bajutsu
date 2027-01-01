@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import threading
 from collections import deque
 from collections.abc import Iterator
 
 from ._channel import _Channel
+from .pause import Pause, blocking
 
 # How many discarded jobs keep an empty ended stub channel (see `InMemoryLogBus.discard`).
 _KEEP_DISCARDED = 10_000
@@ -33,13 +36,13 @@ class InMemoryLogBus:
         ch = self._chan(job_id)
         with ch.cond:
             ch.lines.append(line)
-            ch.cond.notify_all()
+            ch.wake()
 
     def publish_many(self, job_id: str, lines: list[str]) -> None:
         ch = self._chan(job_id)
         with ch.cond:
             ch.lines.extend(lines)
-            ch.cond.notify_all()
+            ch.wake()
 
     def discard(self, job_id: str) -> None:
         """Release *job_id*'s buffered lines and leave an empty ended channel in their place.
@@ -59,7 +62,7 @@ class InMemoryLogBus:
             # A reader already waiting holds the old channel itself, so end that one too.
             with old.cond:
                 old.closed = True
-                old.cond.notify_all()
+                old.wake()
 
     def close(self, job_id: str, final: str | None = None) -> None:
         ch = self._chan(job_id)
@@ -67,7 +70,7 @@ class InMemoryLogBus:
             ch.closed = True
             if final is not None:
                 ch.final = final
-            ch.cond.notify_all()
+            ch.wake()
 
     def final(self, job_id: str) -> str | None:
         with self._lock:
@@ -78,19 +81,61 @@ class InMemoryLogBus:
             return ch.final
 
     def stream(self, job_id: str, *, timeout: float | None = None) -> Iterator[str | None]:
+        return blocking(self.steps(job_id, timeout=timeout))
+
+    def steps(self, job_id: str, *, timeout: float | None = None) -> Iterator[str | Pause | None]:
         ch = self._chan(job_id)
         i = 0
+        waited = False
         while True:
             with ch.cond:
-                if i >= len(ch.lines) and not ch.closed:
-                    ch.cond.wait(timeout)  # wakes on a new line, close, or (if set) the timeout
                 batch = ch.lines[i:]
                 i = len(ch.lines)
                 done = ch.closed
             if batch:
+                waited = False
                 yield from batch  # yield outside the lock so a slow consumer can't block producers
             elif done:
                 return
-            elif timeout is not None:
+            elif waited and timeout is not None:
+                waited = False
                 yield None  # waited `timeout` with no new line and not closed → heartbeat
-            # else (no timeout): a spurious wakeup with no lines — loop and block again
+            else:  # first read, or (no timeout) a spurious wakeup with no lines — wait again
+                waited = True
+                yield _ChannelPause(ch, i, timeout)
+
+
+class _ChannelPause:
+    """A wait for *ch* to hold more than *seen* lines or to close, for at most *timeout*."""
+
+    def __init__(self, ch: _Channel, seen: int, timeout: float | None) -> None:
+        self._ch = ch
+        self._seen = seen
+        self._timeout = timeout
+
+    def _ready(self) -> bool:
+        return self._ch.closed or len(self._ch.lines) > self._seen
+
+    def block(self) -> None:
+        with self._ch.cond:
+            self._ch.cond.wait_for(self._ready, self._timeout)
+
+    async def wait(self) -> None:
+        loop = asyncio.get_running_loop()
+        changed = asyncio.Event()
+
+        def waker() -> None:
+            # A publisher thread can outlive the loop that was waiting on it.
+            with contextlib.suppress(RuntimeError):
+                loop.call_soon_threadsafe(changed.set)
+
+        with self._ch.cond:
+            if self._ready():
+                return
+            self._ch.wakers.add(waker)
+        try:
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(changed.wait(), self._timeout)
+        finally:
+            with self._ch.cond:
+                self._ch.wakers.discard(waker)

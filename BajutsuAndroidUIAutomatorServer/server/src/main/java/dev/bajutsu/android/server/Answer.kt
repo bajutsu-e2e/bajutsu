@@ -3,29 +3,40 @@ package dev.bajutsu.android.server
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets
 
-internal const val OK_STATUS = "200 OK"
-internal const val TEXT = "text/plain; charset=utf-8"
-internal const val BAD_REQUEST = "400 Bad Request"
+/** The request was served. */
+const val OK_STATUS = "200 OK"
 
-// A resolved-but-changed target: the identity the host sent no longer names the same number of
-// nodes here, so the screen moved between its resolve and this call. 409 rather than 404 —
-// nothing is missing, the state simply conflicts — and the host answers by re-resolving, as the
-// XCUITest channel does for its own stale handles (BE-0289).
-internal const val STALE_STATUS = "409 Conflict"
+/** The content type of a plain-text reply. */
+const val TEXT = "text/plain; charset=utf-8"
 
-// The platform rejected the injection (`UiDevice.click` /
-// `UiAutomation.injectInputEvent` returned false). That is not proof nothing landed: a double
-// tap's second tap can be refused after the first landed, a tap or long press can lose its
-// UP, and an injection timeout can still dispatch afterwards. The host's
-// `adb_resident.act` raises `AdbGestureRejected` for it and does not re-inject by coordinate.
-internal const val INJECT_FAILED_STATUS = "500 Internal Server Error"
+/** The request is missing something, or carries something unreadable. */
+const val BAD_REQUEST = "400 Bad Request"
 
-// The device understood a `/type` request and will not perform it on this field. Any non-200
-// fails the step on the host, so the distinct status only keeps the wire honest.
-internal const val UNPROCESSABLE_STATUS = "422 Unprocessable Entity"
+/**
+ * A resolved-but-changed target: the identity the host sent no longer names the same number of
+ * nodes here, so the screen moved between its resolve and this call. 409 rather than 404 —
+ * nothing is missing, the state simply conflicts — and the host answers by re-resolving, as the
+ * XCUITest channel does for its own stale handles (BE-0289).
+ */
+const val STALE_STATUS = "409 Conflict"
+
+/**
+ * The platform rejected the injection (`UiDevice.click` /
+ * `UiAutomation.injectInputEvent` returned false). That is not proof nothing landed: a double
+ * tap's second tap can be refused after the first landed, a tap or long press can lose its
+ * UP, and an injection timeout can still dispatch afterwards. The host's
+ * `adb_resident.act` raises `AdbGestureRejected` for it and does not re-inject by coordinate.
+ */
+const val INJECT_FAILED_STATUS = "500 Internal Server Error"
+
+/**
+ * The device understood a `/type` request and will not perform it on this field. Any non-200
+ * fails the step on the host, so the distinct status only keeps the wire honest.
+ */
+const val UNPROCESSABLE_STATUS = "422 Unprocessable Entity"
 
 /** One reply, computed in full before any of it is written. */
-internal class Answer(
+class Answer(
     private val status: String,
     private val contentType: String,
     private val body: ByteArray,
@@ -64,11 +75,11 @@ internal class Answer(
 }
 
 /** A reply whose body is plain text; [message] carries its own newline. */
-internal fun textAnswer(
+fun textAnswer(
     status: String,
     message: String,
     extraHeaders: Map<String, String> = emptyMap(),
-) = Answer(status, TEXT, message.toByteArray(StandardCharsets.UTF_8), extraHeaders)
+): Answer = Answer(status, TEXT, message.toByteArray(StandardCharsets.UTF_8), extraHeaders)
 
 /**
  * A request the server will not perform, carrying the reply that says why.
@@ -76,12 +87,13 @@ internal fun textAnswer(
  * Deliberately not a [RuntimeException]: `/setPickerValue` answers one of those as a fault of its walk,
  * and must let a refusal through. It carries no stack trace, because a refusal is an ordinary answer.
  */
-internal class Refusal(
+class Refusal(
+    /** The reply to send instead. */
     val answer: Answer,
 ) : Exception(null, null, false, false)
 
 /** Stop serving this request and answer [status] with [message] instead. */
-internal fun refuse(
+fun refuse(
     status: String,
     message: String,
 ): Nothing = throw Refusal(textAnswer(status, message))

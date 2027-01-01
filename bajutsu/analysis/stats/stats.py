@@ -29,3 +29,4 @@ class Stats:
     failing_steps: list[Hotspot]  # step actions that fail most, by frequency
     failing_assertions: list[Hotspot]  # assertion kinds that fail most, by frequency
     scenarios_skipped: int  # runs with no scenarioHash — can't join a fingerprinted series
+    cancelled_runs: int = 0  # red only because of a cancel; in none of the run counts above

@@ -1571,13 +1571,13 @@ def test_recorded_scenario_with_no_out_flag_yields_a_sid_within_the_cap() -> Non
     legible on disk and blocks nothing; what must stay bounded is the directory every later run of
     that file creates.
     """
-    from bajutsu.common.runner.pipeline import _evidence_sid
+    from bajutsu.common.runner.pipeline import evidence_sid
     from bajutsu.serve.helpers import scenario_out_name
 
     scenario = Scenario.model_validate({"name": _LONG_GOAL, "steps": [{"tap": {"id": "ok"}}]})
     scenario.set_source_stem(Path(scenario_out_name(_LONG_GOAL)).stem)
 
-    sid = _evidence_sid(0, scenario)
+    sid = evidence_sid(0, scenario)
     assert len(sid) <= len("00-") + _MAX_SLUG_CHARS
     assert sid == "00-log_in_with_a_saved_card__confirm_the_checkout_total_matches"
 
@@ -1585,10 +1585,10 @@ def test_recorded_scenario_with_no_out_flag_yields_a_sid_within_the_cap() -> Non
 def test_slugs_colliding_after_truncation_still_get_distinct_sids() -> None:
     """Truncation adds no collision the run-order prefix does not already resolve (BE-0420).
 
-    Why the item adds no duplicate-suffix counter: every `sid` `_evidence_sid` builds carries the
+    Why the item adds no duplicate-suffix counter: every `sid` `evidence_sid` builds carries the
     `{i:02d}-` index, which is what keeps two scenarios apart within a run — capped slug or not.
     """
-    from bajutsu.common.runner.pipeline import _evidence_sid
+    from bajutsu.common.runner.pipeline import evidence_sid
 
     shared = "checkout_" * 20
     first = Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})
@@ -1597,7 +1597,7 @@ def test_slugs_colliding_after_truncation_still_get_distinct_sids() -> None:
     second.set_source_stem(shared + "_two")
 
     assert sanitize_source_stem(shared + "_one") == sanitize_source_stem(shared + "_two")
-    assert _evidence_sid(0, first) != _evidence_sid(1, second)
+    assert evidence_sid(0, first) != evidence_sid(1, second)
 
 
 def test_scenario_runner_sid_prefers_source_stem_over_name_and_sanitizes_it() -> None:

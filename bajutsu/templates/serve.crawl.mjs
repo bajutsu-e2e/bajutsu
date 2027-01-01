@@ -3,12 +3,13 @@
 // largest section — the ~400-line graph lives here, kept together with its panel. Its body only
 // defines; every top-level listener (the form, the graph interaction, the lightbox) is wired by
 // initCrawl(), which the entry module (serve.author.mjs) calls after all sections evaluate.
-import {$, esc, getJSON, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, openModal, closeModal, loadSims, showView, registerHooks} from './serve.core.mjs';
+import {$, esc, getJSON, setStatus, pushAddress, setBusy, cancelJob, appendLine, showJobError, startJob, savedJob, openModal, closeModal, loadSims, showView, registerHooks} from './serve.core.mjs';
 import {component} from './serve.components.mjs';
 import {sequence} from './serve.pure.mjs';
 
 // ---- Crawl: explore the app and watch the screen map grow live ----
 let crawlPoll=null,crawlJobId=null,crawlRunId=null;
+let crawlReadOwed=false;  // the stream died in a hidden tab, so the map is one read behind
 // Orders the graph's draws. A live snapshot, or a switch of the map on show, claims at once, so no
 // read asked for before it can draw over it.
 const graphTurn=sequence();
@@ -98,7 +99,7 @@ function exitCrawlHistory(){
 // The evidence library's way into a past crawl (BE-0554): its map opens here read-only, and
 // `continue` goes on to explore its remaining frontier with this form's target and budget.
 function openPastCrawl(r,{cont=false}={}){
-  showView('crawl');
+  pushAddress(()=>showView('crawl'));
   viewCrawlRun(r);
   if(cont&&r.frontier>0)continuePastRun(r.id);
 }
@@ -133,15 +134,17 @@ function onCrawlArtifact(a){
   if(crawlRunId){dropGraphReads();showGraph(a.data,crawlRunId);}
 }
 // Start, continue, or resume a crawl on the Crawl button: one button, one live job.
-async function launchCrawl(busyLabel,body){
+async function launchCrawl(busyLabel,body,resume){
   crawlPoll=await startJob({
     prev:crawlPoll,btn:$('#crawl-go'),stop:$('#crawl-stop'),busyLabel,status:$('#crawl-status'),
-    url:'/api/crawl',body,
-    onStart:d=>{dropGraphReads();crawlJobId=d.jobId;crawlRunId=d.runId;crawlPollFile=true;},
-    onEnd:()=>{crawlPoll=null;crawlJobId=null;},
+    url:'/api/crawl',body,key:'crawl',resume,
+    onStart:d=>{dropGraphReads();crawlJobId=d.jobId;crawlRunId=d.runId;crawlPollFile=true;crawlReadOwed=false;},
+    onEnd:()=>{crawlPoll=null;crawlJobId=null;crawlReadOwed=document.hidden;},
+    onReset:()=>{$('#crawl-out').textContent='';},
     onLog:line=>{
       appendLine($('#crawl-out'),line);
-      if(crawlPollFile&&crawlRunId)loadGraph(crawlRunId);  // no live snapshot yet, or past the budget
+      // No live snapshot yet, or past the budget. A hidden tab reads nothing; initCrawl catches it up.
+      if(crawlPollFile&&crawlRunId&&!document.hidden)loadGraph(crawlRunId);
     },onArtifact:onCrawlArtifact,onDone:crawlDone});
 }
 // Continue and resume start from outside the button (a plan row, the evidence library), so they
@@ -603,6 +606,13 @@ function initCrawl(){
     if(e.target.closest('#crawl-prune')){prunePlan=e.target.checked;if(crawlGraphData)renderPlan(crawlGraphData)}
   });
   initGraphInteraction();
+  document.addEventListener('visibilitychange',()=>{
+    // Only while a job is live or owes a read: a finished run's id stays set after its map is cleared.
+    if(document.hidden)return;
+    const owed=crawlReadOwed;crawlReadOwed=false;  // owed to this return, not to the first that can read
+    if(!(crawlPoll||owed)||!crawlPollFile||!crawlRunId)return;
+    loadGraph(crawlRunId);
+  });
   // A screen row in the plan tree opens that screen's lightbox, same as a graph node.
   $('#crawl-plan').addEventListener('click',e=>{
     // A struck-through pruned op: resume exploring that branch (re-crawl from its screen).
@@ -625,6 +635,9 @@ function initCrawl(){
     if($('#shotmodal').hidden)return;
     if(e.key==='ArrowRight')shotStep('fwd');else if(e.key==='ArrowLeft')shotStep('prev');else if(e.key==='Escape')closeShot();
   });
+  // Reattach to the crawl a reload left running in this tab.
+  const running=savedJob('crawl');
+  if(running)launchCrawl('Crawling…',null,running);
 }
 
 registerHooks({onCrawlSimChange, openPastCrawl, crawlArtifactLinks});

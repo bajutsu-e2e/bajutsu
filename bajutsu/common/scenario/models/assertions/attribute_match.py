@@ -50,7 +50,7 @@ class AttributeMatch(_Model):
         ops = (self.equals, self.contains, self.matches, self.absent)
         if sum(o is not None for o in ops) != 1:
             raise ValueError(
-                "attribute requires exactly one of equals/contains/matches/absent (§6.4)"
+                "attribute requires exactly one of equals/contains/matches/absent (see docs/reference/scenario/assertions.md)"
             )
         reject_empty(info, contains=self.contains, matches=self.matches)
         if self.matches:

@@ -25,6 +25,7 @@ from bajutsu.common.scenario.models import (
     _expand_target_groups,
 )
 from bajutsu.common.scenario.models._base import check_expanded
+from bajutsu.common.scenario.step_walk import map_bodies
 
 # A `group` invocation's id must stay unique across every expansion call for one scenario, not
 # just within one call: a component called from the target's `hooks` expands when the config loads,
@@ -130,36 +131,14 @@ def _expand_bodies(
     each step there must omit `target` and runs against the block's own device. A `parallel` body
     stops it too, since the step's own `target` already covers its children (BE-0522).
     """
-    updates: dict[str, object] = {}
-    if step.if_ is not None:
-        else_ = step.if_.else_
-        updates["if_"] = step.if_.model_copy(
-            update={
-                "then": expand_body(step.if_.then, "if", body_target),
-                "else_": expand_body(else_, "if", body_target) if else_ is not None else None,
-            }
-        )
-    if step.for_each is not None:
-        updates["for_each"] = step.for_each.model_copy(
-            update={"steps": expand_body(step.for_each.steps, "forEach", body_target)}
-        )
-    if step.while_ is not None:
-        updates["while_"] = step.while_.model_copy(
-            update={"steps": expand_body(step.while_.steps, "while", body_target)}
-        )
-    if step.parallel is not None:
-        updates["parallel"] = step.parallel.model_copy(
-            update={"steps": expand_body(step.parallel.steps, "parallel", None)}
-        )
-    if step.web is not None:
-        updates["web"] = step.web.model_copy(
-            update={"steps": expand_body(step.web.steps, "web", None)}
-        )
-    if step.app is not None:
-        updates["app"] = step.app.model_copy(
-            update={"steps": expand_body(step.app.steps, "app", None)}
-        )
-    return updates
+    return map_bodies(
+        step,
+        lambda container, body: expand_body(
+            body, container.keys[0], body_target if container.kind == "flow" else None
+        ),
+        # `expand` handles a `group:` and a bare `steps` list itself, before it reaches here.
+        skip={"group", "block"},
+    )
 
 
 # The count folds in the nested `expand` recursion, which closes over `max_depth` (BE-0386).

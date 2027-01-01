@@ -1,5 +1,5 @@
 .PHONY: step-bench ios-reset-probe setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze lint-android lint-android-sdk typecheck typecheck-tests typecheck-ty \
-        lock-check lint-tools lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
+        lock-check lint-tools lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-source-paths lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors coverage-floors-new lint-maestro-compat maestro-compat \
         check new-roadmap-item \
@@ -105,7 +105,7 @@ SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .g
 # Modules whose public surface has migrated to the Google-style docstring standard (BE-0065),
 # enforced by `lint-docstrings`. This list GROWS module-by-module as more migrate; keep it the
 # allowlist (not an ignore list) so an unmigrated module never accidentally falls under the gate.
-DOCSTRING_PATHS := bajutsu/common/ai bajutsu/common/drivers/base bajutsu/common/drivers/actuation bajutsu/common/drivers/coordinate_tree.py bajutsu/common/drivers/fake bajutsu/common/drivers/xcuitest bajutsu/common/drivers/adb bajutsu/common/drivers/playwright bajutsu/common/drivers/xcuitest_live bajutsu/common/assertions bajutsu/common/evidence/network bajutsu/common/runner bajutsu/common/scenario bajutsu/mcp bajutsu/cli bajutsu/common/doctor bajutsu/analysis/audit bajutsu/analysis/coverage bajutsu/analysis/stats bajutsu/analysis/trace.py bajutsu/triage/heuristic bajutsu/common/report bajutsu/common/evidence/core bajutsu/common/evidence/intervals bajutsu/common/evidence/redaction.py bajutsu/common/config bajutsu/common/config_source bajutsu/codegen/xcuitest.py bajutsu/codegen/common bajutsu/codegen/playwright.py bajutsu/common/backends.py bajutsu/common/capability/capability_preflight.py bajutsu/common/provisioning/requirements bajutsu/common/provisioning/provision bajutsu/crawl/core bajutsu/crawl/serialize.py bajutsu/crawl/guide bajutsu/crawl/tabs bajutsu/common/agents/protocols bajutsu/common/agents/factory.py bajutsu/common/agents/claude bajutsu/common/agents/claude_backed.py bajutsu/common/agents/claude_triage bajutsu/common/agents/alerts bajutsu/common/agents/ai_config.py bajutsu/common/agents/anthropic_client.py bajutsu/record/loop.py bajutsu/common/screenshots.py bajutsu/common/evidence/visual.py bajutsu/common/drivers/web_network.py bajutsu/common/report/from_grouping.py
+DOCSTRING_PATHS := bajutsu/common/ai bajutsu/common/drivers/base bajutsu/common/drivers/actuation bajutsu/common/drivers/coordinate_tree.py bajutsu/common/drivers/fake bajutsu/common/drivers/xcuitest bajutsu/common/drivers/adb bajutsu/common/drivers/playwright bajutsu/common/drivers/xcuitest_live bajutsu/common/assertions bajutsu/common/evidence/network bajutsu/common/runner bajutsu/common/scenario bajutsu/mcp bajutsu/cli bajutsu/common/doctor bajutsu/analysis/audit bajutsu/analysis/coverage bajutsu/analysis/stats bajutsu/analysis/trace.py bajutsu/triage/heuristic bajutsu/common/report bajutsu/common/evidence/core bajutsu/common/evidence/intervals bajutsu/common/evidence/redaction.py bajutsu/common/config bajutsu/common/config_source bajutsu/codegen/xcuitest.py bajutsu/codegen/common bajutsu/codegen/playwright.py bajutsu/common/backends.py bajutsu/common/capability/capability_preflight.py bajutsu/common/provisioning/requirements bajutsu/common/provisioning/provision bajutsu/crawl/core bajutsu/common/crawl_seams.py bajutsu/crawl/serialize.py bajutsu/crawl/guide bajutsu/crawl/tabs bajutsu/common/agents/protocols bajutsu/common/agents/factory.py bajutsu/common/agents/claude bajutsu/common/agents/claude_backed.py bajutsu/triage/claude bajutsu/common/agents/alerts bajutsu/common/agents/ai_config.py bajutsu/common/agents/anthropic_client.py bajutsu/record/loop.py bajutsu/common/screenshots.py bajutsu/common/evidence/visual.py bajutsu/common/drivers/web_network.py bajutsu/common/report/from_grouping.py
 
 # An environment that exports PYTHONDONTWRITEBYTECODE=1 (some agent harnesses do) leaves no `.pyc`
 # behind, so every xdist worker re-runs pytest's assertion rewriter over all of `tests/` and
@@ -311,6 +311,10 @@ lint-proposals:
 lint-be-refs:
 	uv run python scripts/lint_be_refs.py $(ARGS)
 
+# Every `bajutsu/….py` and `docs/….md` path a source file cites must exist (scripts/lint_source_paths.py).
+lint-source-paths:
+	uv run python scripts/lint_source_paths.py
+
 # Enforce the mechanical documentation rules of docs/AGENTS.md: no roadmap ids or history wording,
 # the per-page line budget, a title and summary, existing paths and link targets, nav registration,
 # and generated reference files that match the code. Offline and deterministic.
@@ -495,13 +499,13 @@ coverage-floors-new: test
 # predicts "green in CI". The uv-native checks run identically everywhere; actionlint and gitleaks
 # are the exceptions — CI installs each one, and locally `make lint-tools` does. Both steps fail
 # when the tool is absent (see lint-actions / lint-secrets above).
-check: hooks lint-tools format-check lint lint-swift lint-android lint-docstrings lint-imports lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
+check: hooks lint-tools format-check lint lint-swift lint-android lint-docstrings lint-imports lint-sh lint-actions lint-zizmor lint-js lint-roadmap lint-proposals lint-be-refs lint-source-paths lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
 
 # Generated API reference (BE-0065). Deliberately NOT in `check`: like on-device E2E, the
 # reference build is a separate, heavier path (it pulls the `docs` extra) and must not slow the
 # gate. `--strict` fails on a broken reference (e.g. an unresolved symbol). `docs-serve` previews
 # it locally with live reload.
-# Regenerate the roadmap dashboard page from live BE metadata (BE-XXXX). A docs build artifact
+# Regenerate the roadmap dashboard page from live BE metadata (BE-0094). A docs build artifact
 # (gitignored), so every `docs` / `docs-serve` regenerates it first — the page can never drift from
 # the committed roadmap. Needs only stdlib, so it runs without the docs extra.
 roadmap-dashboard:

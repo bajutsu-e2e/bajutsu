@@ -64,6 +64,8 @@ class EarlierRun:
     cells: tuple[RerunCell, ...]
     # The earlier run's `scenario.yaml`, or None when the run kept none.
     snapshot: str | None
+    # Whether the run stopped before its own report, so its failure may sit in no scenario.
+    aborted: bool = False
 
     @property
     def engines(self) -> list[str]:
@@ -119,6 +121,7 @@ def read_earlier_run(
         target=target if isinstance(target, str) and target else None,
         cells=cells,
         snapshot=snapshot,
+        aborted=bool(data.get("aborted")),
     )
 
 

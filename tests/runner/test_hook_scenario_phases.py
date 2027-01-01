@@ -7,6 +7,7 @@ checked on the deterministic run path rather than on the runner in isolation.
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
@@ -15,9 +16,10 @@ import pytest
 from _runner import _eff, _fake_driver, _lease
 
 from bajutsu.common.config import Effective, HookCommand, HookPhases
+from bajutsu.common.devices.errors import DeviceError
 from bajutsu.common.runner.hook_commands import HookRunner, raw_root
 from bajutsu.common.runner.hook_session import HookSession, phases_of, start_session
-from bajutsu.common.runner.pipeline import run_all
+from bajutsu.common.runner.pipeline import _ScenarioRunner, run_all
 from bajutsu.common.scenario import Scenario
 
 
@@ -683,3 +685,90 @@ def test_a_failed_log_copy_does_not_end_the_run(
     result = session.after_run("success")
     assert result.ok  # the phase itself succeeded
     assert session.finished is result  # latched, so a second call cannot re-run the teardown
+
+
+def test_a_teardown_that_raises_does_not_replace_the_scenarios_own_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A full disk while keeping the teardown's log, say, must not stand in for the fault that
+    # stopped the scenario.
+    phases = HookPhases(after_scenario=[HookCommand(cmd=_script(tmp_path, "a.sh", "true"))])
+    session, eff = _session(tmp_path, phases)
+
+    def lease(e: object, s: object) -> object:
+        raise DeviceError("the device is gone")
+
+    def copy_log(*_: object) -> str:
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(session.runner, "copy_log", copy_log)
+    with pytest.raises(DeviceError, match="the device is gone"):
+        run_all(eff, [_scenario()], lease, hooks=session)  # type: ignore[arg-type]
+    assert "afterScenario also raised" in caplog.text and "no space left" in caplog.text
+
+
+def test_a_teardown_that_raises_keeps_the_verdict_and_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    phases = HookPhases(before_scenario=[HookCommand(cmd=_script(tmp_path, "b.sh", "exit 1"))])
+    session, eff = _session(tmp_path, phases)
+
+    def teardown(*_: object) -> None:
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(_ScenarioRunner, "_after_scenario", teardown)
+
+    def lease(e: object, s: object) -> object:
+        raise AssertionError("a failed beforeScenario leases nothing")
+
+    results = run_all(eff, [_scenario()], lease, hooks=session)  # type: ignore[arg-type]
+
+    assert [r.ok for r in results] == [False]
+    failure = results[0].failure or ""
+    assert "beforeScenario" in failure
+    assert "afterScenario raised: no space left on device" in failure
+
+
+def test_a_scenario_that_raises_keeps_its_reason_and_the_teardowns(tmp_path: Path) -> None:
+    phases = HookPhases(after_scenario=[HookCommand(cmd=_script(tmp_path, "a.sh", "exit 3"))])
+    session, eff = _session(tmp_path, phases)
+
+    def lease(e: object, s: object) -> object:
+        raise DeviceError("the device rejected sekret99")
+
+    with pytest.raises(DeviceError):
+        run_all(
+            eff,
+            [_scenario()],
+            lease,  # type: ignore[arg-type]
+            hooks=session,
+            run_dir=tmp_path / "run",
+            secret_values=["sekret99"],
+        )
+
+    [stored] = (tmp_path / "run").glob("*/result.json")
+    failure = json.loads(stored.read_text(encoding="utf-8"))["scenario"]["failure"]
+    assert "raised before it produced a verdict: DeviceError: the device rejected" in failure
+    assert "afterScenario" in failure and "exited 3" in failure
+    assert "sekret99" not in failure
+
+
+def test_a_scenario_that_raises_keeps_a_teardown_that_raised_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session, eff = _session(tmp_path, HookPhases())
+
+    def teardown(*_: object) -> None:
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(_ScenarioRunner, "_after_scenario", teardown)
+
+    def lease(e: object, s: object) -> object:
+        raise DeviceError("the device is gone")
+
+    with pytest.raises(DeviceError):
+        run_all(eff, [_scenario()], lease, hooks=session, run_dir=tmp_path / "run")  # type: ignore[arg-type]
+
+    [stored] = (tmp_path / "run").glob("*/result.json")
+    failure = json.loads(stored.read_text(encoding="utf-8"))["scenario"]["failure"]
+    assert failure.endswith("the device is gone; afterScenario raised: no space left on device")

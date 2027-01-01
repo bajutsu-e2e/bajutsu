@@ -28,6 +28,7 @@ Form: `http: { url, method?, headers?, body?, status?, saveBody?, saveStatus?, .
 - A refused connection, a status mismatch, and a read past the time limit each fail the step.
 - Each step leaves one exchange in the run's network record.
 - The step converts a non-ASCII `url`: `IDNA` for the domain, UTF-8 percent codes elsewhere.
+- A `url` must start with `http://` or `https://`. When it does not, the message and the record name its protocol at most.
 - A URL, method, header, or body that HTTP cannot carry fails the step. The message quotes no value.
 - A redirect that changes the origin (protocol, domain, or port) drops every header in `headers`.
 - A redirect to anything but `http` or `https` fails the step
@@ -80,6 +81,16 @@ Form: `websocket: { url, until, timeout, send?, headers?, saveMessages?, saveMat
   frame.
 - The step fails on a handshake error, a close code, or the deadline. It also fails on a frame over
   1 MiB or more than 1000 unmatched frames. Every outcome writes `websocket-<n>.json` as evidence.
+- A `send` text that is not valid Unicode (a lone surrogate) fails the step before it connects.
+- A server that closes before every `send` frame went out fails the step, even after a match.
+- A frame from the server that breaks the protocol also fails the step, which names the close code.
+  Text that is not UTF-8 is one example.
+- The step's reason quotes the last text frame. The run masks that frame whole, then cuts it to 4096
+  characters.
+- A step that sends a secret leaves the frame out of the reason. The evidence file still records it,
+  masked.
+- A step that meets an unusable proxy address in the environment fails and never quotes that address.
+- A frame nested too deeply to read as JSON never satisfies `until.json`.
 - It needs the `websocket` extra: `pip install 'bajutsu[websocket]'`.
 
 ## parseJson

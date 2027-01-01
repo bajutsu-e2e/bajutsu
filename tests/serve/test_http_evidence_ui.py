@@ -130,8 +130,8 @@ def test_following_and_making_share_urls_is_wired(tmp_path: Path) -> None:
 
 
 def test_the_library_tiles_its_three_panes(tmp_path: Path) -> None:
-    author, index = _fetch_many(tmp_path, "/serve.author.mjs", "/")
-    assert "{id:'view-evidence',def:{d:'row',k:['list','report','actions']" in author
+    tiling, index = _fetch_many(tmp_path, "/serve.tiling.mjs", "/")
+    assert "{id:'view-evidence',def:{d:'row',k:['list','report','actions']" in tiling
     # The action pane redraws an inner body, so the tiler's grip on the pane itself survives.
     assert '<div class="evact-body" id="ev-actions">' in _view(index)
 

@@ -2,14 +2,6 @@ package dev.bajutsu.android.server
 
 import android.util.Log
 
-// The response header POST /act stamps when an accessibility event postdated the injection it
-// just made (BE-0339 Unit 5): the device-clock time of that event. Its *absence* is the answer
-// when none came, which is also what an older server returns — see `publishHeader`. Kept in
-// sync with the host side (`bajutsu/common/backend_cli/adb_resident.py` `_ACT_PUBLISH_HEADER`).
-internal const val ACT_PUBLISH_HEADER = "X-Bajutsu-Act-Publish"
-
-internal const val HIERARCHY_CONTENT_TYPE = "application/xml; charset=utf-8"
-
 // How long POST /act waits for its own gesture to publish before answering unconfirmed.
 //
 // Not a correctness bound — but not free either, and the difference is what sizes it. The
@@ -56,7 +48,7 @@ internal fun landedAnswer(
     injectedAt: Long,
     idleCapMs: Long,
 ): Answer {
-    val wantTree = request.param("tree") != "0"
+    val wantTree = request.wantsTree()
     val traverse = request.readsByTraversal()
     val published = publishHeader(session.readMark, injectedAt)
     if (published.isEmpty() || !wantTree) return textAnswer(OK_STATUS, "ok\n")
@@ -101,6 +93,5 @@ private fun publishHeader(
     injectedAt: Long,
 ): Map<String, String> {
     readMark.awaitPostdate(injectedAt.toDouble(), ACT_PUBLISH_BUDGET_MS)
-    val published = readMark.current()
-    return if (published > injectedAt) mapOf(ACT_PUBLISH_HEADER to published.toString()) else emptyMap()
+    return publishHeaders(readMark.current(), injectedAt)
 }

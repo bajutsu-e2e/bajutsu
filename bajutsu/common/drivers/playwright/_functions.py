@@ -9,9 +9,11 @@ import math
 import re
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any, cast
+from urllib.parse import urlsplit
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.devices.browsers import browser_launch
+from bajutsu.common.devices.errors import PreconditionError
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.dom import (
     ATTRIBUTE_QUERY_JS,
@@ -101,15 +103,15 @@ def _add_cookies(context: Any, web_context: WebContext | None) -> None:
     """Overlay the block's cookies on a fresh context, after any storage state it started from.
 
     A value that still holds a `${...}` token was never resolved (the token names nothing the run
-    provides), so the run fails here rather than sending the literal token to the app as a session.
-    The message names the cookie and never its value.
+    provides), so the scenario fails here rather than sending the literal token to the app as a
+    session. A cookie the browser itself refuses fails the same way. The message names the cookie
+    and never its value.
     """
     if web_context is None or not web_context.cookies:
         return
-    cookies: list[dict[str, Any]] = []
     for c in web_context.cookies:
         if "${" in c.value or "${" in (c.domain or ""):
-            raise ValueError(
+            raise PreconditionError(
                 f"cookie {c.name!r} still holds an unresolved ${{...}} token: "
                 "its value is not a secret or hook output this run provides"
             )
@@ -126,8 +128,18 @@ def _add_cookies(context: Any, web_context: WebContext | None) -> None:
             cookie["sameSite"] = c.same_site
         if c.expires is not None:
             cookie["expires"] = c.expires
-        cookies.append(cookie)
-    context.add_cookies(cookies)
+        # One at a time, so a refusal names its cookie.
+        try:
+            context.add_cookies([cookie])
+        except _playwright_error_types() as exc:
+            # A closed, crashed, or hung browser judged nothing: leave it to be reported as that.
+            if _is_browser_fault(exc, "") or type(exc).__name__ == "TimeoutError":
+                raise
+            # The browser's own message is dropped: nothing bounds what it quotes.
+            raise PreconditionError(
+                f"the browser refused cookie {c.name!r}: check its name, value, domain, path, "
+                "expires, secure, and sameSite"
+            ) from None
 
 
 def _start_browser(
@@ -630,6 +642,17 @@ def _nav_reason(exc: BaseException, target: str) -> str:
         return type(exc).__name__
     first = lines[0].replace(target, "<url>")
     return re.sub(r"\s+at\s+\S+\s*$", "", first)
+
+
+def _page_address(url: str) -> str:
+    """*url* without credentials, query, or fragment, any of which can carry a secret.
+
+    A non-HTTP address is cut to its scheme: a `data:` URL holds the whole document.
+    """
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https"):
+        return f"{parts.scheme}:" if parts.scheme else "an unknown address"
+    return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}{parts.path}"
 
 
 def web_is_alive(driver: PlaywrightDriver, elements: list[base.Element]) -> bool:

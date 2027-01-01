@@ -20,6 +20,7 @@ from bajutsu import __version__
 from bajutsu.common.orchestrator import RunResult, StepOutcome
 from bajutsu.common.report.identity_view import identity_extra
 from bajutsu.common.report.manifest import (
+    ABORTED_TEST_NAME,
     NOT_FOUND_MESSAGE,
     RerunRecord,
     _details,
@@ -274,6 +275,7 @@ def ctrf_json(
     provenance: dict[str, object] | None = None,
     not_applicable: Sequence[Mapping[str, str]] = (),
     rerun: RerunRecord | None = None,
+    aborted: str | None = None,
 ) -> dict[str, object]:
     """Project the run's result model into a CTRF document (BE-0161).
 
@@ -292,6 +294,7 @@ def ctrf_json(
         not_applicable: The manifest's not-applicable records (BE-0452), each a `skipped` test.
         rerun: Set for a `run --rerun-failed` run (BE-0531), where each not-found record and each
             not-applicable one is a `failed` test, so the export agrees with the run's verdict.
+        aborted: The run-level reason a run aborted, added as one `failed` test.
 
     Returns:
         The CTRF document as a plain dict, ready to serialize beside `manifest.json`.
@@ -303,6 +306,10 @@ def ctrf_json(
         _unconfirmed_test(record, f"not applicable: {record.get('reason', '')}")
         for record in (not_applicable if rerun is not None else ())
     ]
+    if aborted:
+        unconfirmed.append(
+            {"name": ABORTED_TEST_NAME, "status": "failed", "duration": 0, "message": aborted}
+        )
     tool: dict[str, object] = {"name": "bajutsu"}
     tool["version"] = (provenance or {}).get("toolVersion") or __version__
     inner: dict[str, object] = {

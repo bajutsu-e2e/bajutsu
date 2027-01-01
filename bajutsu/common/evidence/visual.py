@@ -309,7 +309,7 @@ def downscale_png(data: bytes, max_long_edge: int) -> bytes:
     bytes, not a re-encode), so a small screenshot is never upscaled and never re-compressed.
     Aspect ratio is preserved, so a caller's normalized [0,1] coordinates map to the identical
     screen point. The format stays PNG: Anthropic bills by pixel dimensions, so re-encoding to a
-    lossy format would save no tokens while risking blur on small on-screen text (design §2).
+    lossy format would save no tokens while risking blur on small on-screen text.
 
     Returns:
         The downscaled PNG bytes, or *data* itself when the long edge already fits.

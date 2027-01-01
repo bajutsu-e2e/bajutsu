@@ -13,6 +13,11 @@ from jinja2 import Environment, FileSystemLoader
 from bajutsu.analysis.audit import longitudinal, unknown_os_note
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.os import DeviceOS
+from bajutsu.common.report.manifest import (
+    manifest_cancelled,
+    scenario_unfinished,
+    scenario_unjudged,
+)
 
 from ._hotspot_tally import _HotspotTally
 from .day_point import DayPoint
@@ -53,7 +58,8 @@ def aggregate_runs(manifests: Iterable[Mapping[str, object]]) -> Stats:
     """
     runs = [m for m in manifests if isinstance(m, Mapping) and isinstance(m.get("scenarios"), list)]
 
-    by_run = [_run_point(m) for m in runs]
+    # A cancelled run judged nothing, so it is counted apart and kept off the run-level trend.
+    by_run = [_run_point(m) for m in runs if not manifest_cancelled(m)]
     by_run.sort(key=lambda p: p.run_id)
     passed_runs = sum(1 for p in by_run if p.ok)
 
@@ -94,6 +100,7 @@ def aggregate_runs(manifests: Iterable[Mapping[str, object]]) -> Stats:
         failing_steps=_failing_steps(runs),
         failing_assertions=_failing_assertions(runs),
         scenarios_skipped=hist.skipped,
+        cancelled_runs=len(runs) - len(by_run),
     )
 
 
@@ -148,7 +155,9 @@ def _percentile(values: list[float], q: float) -> float:
 def _run_point(m: Mapping[str, object]) -> RunPoint:
     """Reduce one manifest to its trend-line point — verdict, scenario tally, duration, backend."""
     scenarios = [s for s in _as_list(m.get("scenarios")) if isinstance(s, Mapping)]
-    passed = sum(1 for s in scenarios if s.get("ok"))
+    # The aborted run itself still counts; the scenarios it never finished leave its tally.
+    finished = [s for s in scenarios if not scenario_unfinished(m, s)]
+    passed = sum(1 for s in finished if s.get("ok"))
     run_id = _as_str(m.get("runId"))
     raw_ok = m.get("ok")
     ok = raw_ok if isinstance(raw_ok, bool) else all(s.get("ok") for s in scenarios)
@@ -157,8 +166,8 @@ def _run_point(m: Mapping[str, object]) -> RunPoint:
         day=_day_of(run_id),
         ok=ok,
         passed=passed,
-        total=len(scenarios),
-        duration_s=sum(_as_float(s.get("duration_s")) for s in scenarios),
+        total=len(finished),
+        duration_s=sum(_as_float(s.get("duration_s")) for s in finished),
         backend=_as_str(m.get("backend")),
     )
 
@@ -210,7 +219,7 @@ def _scenario_durations(
         if not isinstance(scenario_hash, str):
             continue
         for s in _as_list(m.get("scenarios")):
-            if not isinstance(s, Mapping):
+            if not isinstance(s, Mapping) or scenario_unjudged(m, s):
                 continue
             name = s.get("scenario")
             duration = _opt_float(s.get("duration_s"))
@@ -226,7 +235,7 @@ def _failing_scenarios(runs: list[Mapping[str, object]]) -> list[Hotspot]:
     for m in runs:
         run_id = _as_str(m.get("runId"))
         for s in _as_list(m.get("scenarios")):
-            if isinstance(s, Mapping) and not s.get("ok"):
+            if isinstance(s, Mapping) and not s.get("ok") and not scenario_unjudged(m, s):
                 name = s.get("scenario")
                 if isinstance(name, str) and name:
                     tally.add(name, _as_str(s.get("failure")), run_id)
@@ -239,7 +248,7 @@ def _failing_steps(runs: list[Mapping[str, object]]) -> list[Hotspot]:
     for m in runs:
         run_id = _as_str(m.get("runId"))
         for s in _as_list(m.get("scenarios")):
-            if not isinstance(s, Mapping):
+            if not isinstance(s, Mapping) or scenario_unjudged(m, s):
                 continue
             name = _str_or(s.get("scenario"), "?")
             for step in _as_list(s.get("steps")):
@@ -255,7 +264,7 @@ def _failing_assertions(runs: list[Mapping[str, object]]) -> list[Hotspot]:
     for m in runs:
         run_id = _as_str(m.get("runId"))
         for s in _as_list(m.get("scenarios")):
-            if not isinstance(s, Mapping):
+            if not isinstance(s, Mapping) or scenario_unjudged(m, s):
                 continue
             checks = list(_as_list(s.get("expect_results")))
             for step in _as_list(s.get("steps")):
@@ -292,12 +301,15 @@ def render(s: Stats) -> str:
     Leads with the headline pass-rate and run volume, then the slowest and flakiest scenarios and
     the top failure hotspots. Read-only and advisory, like every other stats output.
     """
+    cancelled = f"cancelled: {s.cancelled_runs} run(s), not counted"
     if not s.runs:
-        return "no runs to aggregate"
+        return "\n".join(["no runs to aggregate", *([cancelled] if s.cancelled_runs else [])])
     lines = [
         f"runs: {s.runs} ({s.passed_runs} passed, {s.failed_runs} failed, {s.pass_rate:.0%})",
         f"total duration: {s.total_duration_s:.1f}s",
     ]
+    if s.cancelled_runs:
+        lines.insert(1, cancelled)
     if s.by_backend:
         # Match the HTML view's "(unknown)" so a run with no recorded backend doesn't read as "=N".
         lines.append(

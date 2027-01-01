@@ -68,6 +68,7 @@ _MIN_DERIVED_BODY = 8
 # well inside the format's 70-character limit (RFC 2046).
 _BOUNDARY_PREFIX = "bajutsu-"
 _OCTET_STREAM = "application/octet-stream"
+_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*")  # RFC 3986
 # Stands for a file part's bytes in the recorded `multipart` body; the number is the part's
 # `requestFiles` index, so a reader (and the redactor) can pair the two records.
 _FILE_PLACEHOLDER = "[file:{index}]"
@@ -289,8 +290,16 @@ def _body(request: HttpRequest) -> tuple[bytes | None, dict[str, str], _Sent | N
 def _prepare(request: HttpRequest) -> Request:
     """Build the request, refusing any protocol but http/https."""
     if not request.url.startswith(("http://", "https://")):
+        # The scheme alone: the rest of a URL can carry values that do not belong in a report.
+        # `://` is required, so the user name in `user:password@host` is not taken for one.
+        scheme, sep, _ = request.url.partition("://")
+        got = (
+            f"scheme {scheme!r}"
+            if sep and _SCHEME.fullmatch(scheme)
+            else "a URL with no `scheme://`"
+        )
         raise _HttpError(
-            f"http: only http/https URLs are allowed, got {request.url!r}", "disallowed protocol"
+            f"http: only http/https URLs are allowed, got {got}", "disallowed protocol"
         )
     try:
         data, headers, sent = _body(request)
@@ -711,6 +720,14 @@ def _url_path(url: str) -> str:
         return ""
 
 
+def _recorded_url(url: str) -> str:
+    """A refused URL is recorded by its scheme alone: nothing was sent, and the rest can be secret."""
+    if url.startswith(("http://", "https://")):
+        return url
+    scheme, sep, _ = url.partition("://")
+    return f"{scheme}://" if sep and _SCHEME.fullmatch(scheme) else ""
+
+
 def _exchange(http: HttpRequest, log: _Attempts) -> NetworkExchange:
     """The step's record: the request as sent, and the last response or why there was none.
 
@@ -729,10 +746,11 @@ def _exchange(http: HttpRequest, log: _Attempts) -> NetworkExchange:
             text = response.raw.decode("utf-8")
         except UnicodeDecodeError:
             binary_bytes = len(response.raw)
+    url = _recorded_url(http.url)
     return NetworkExchange(
         method=http.method,
-        url=http.url,
-        path=_url_path(http.url),
+        url=url,
+        path=_url_path(url),
         status=response.status if response is not None else None,
         requestHeaders=dict(sent.headers if sent else http.headers or {}),
         requestBody=sent.body if sent else http.body,
@@ -788,10 +806,11 @@ def _stream_exchange(
     http: HttpRequest, outcome: StreamOutcome, error: str | None, sent: _Sent | None = None
 ) -> NetworkExchange:
     """A stream step's record: the request and the response head; the events go to `events.json`."""
+    url = _recorded_url(http.url)
     return NetworkExchange(
         method=http.method,
-        url=http.url,
-        path=_url_path(http.url),
+        url=url,
+        path=_url_path(url),
         status=outcome.status,
         requestHeaders=dict(sent.headers if sent else http.headers or {}),
         requestBody=sent.body if sent else http.body,

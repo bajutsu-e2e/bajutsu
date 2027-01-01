@@ -487,7 +487,7 @@ runs:
         exit 0
 
     # One machine-readable record per job, written on green jobs too, so a recurring flake can be
-    # compared against the runs that did not flake (docs/ci.md, "Measuring a flaky lane across runs").
+    # compared against the runs that did not flake (see scripts/ci_telemetry.py).
     # It only re-reads what the steps above and the run already wrote: no device call, no network,
     # well under a second. System `python3` for the same reason as the synthesis-stream recorder —
     # the script is stdlib-only and not every job has synced an environment by now.

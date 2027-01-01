@@ -24,7 +24,9 @@ class ClipboardMatch(_Model):
     @model_validator(mode="after")
     def _one_op(self, info: ValidationInfo) -> Self:
         if sum(o is not None for o in (self.equals, self.matches)) != 1:
-            raise ValueError("clipboard requires exactly one of equals/matches (§6.4)")
+            raise ValueError(
+                "clipboard requires exactly one of equals/matches (see docs/reference/scenario/assertions.md)"
+            )
         reject_empty(info, matches=self.matches)
         if self.matches:
             check_regex(self.matches, "clipboard matches")

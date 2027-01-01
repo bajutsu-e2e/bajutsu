@@ -87,6 +87,7 @@ from bajutsu.common.orchestrator.types import (
     drain_banner_dismissals,
     drain_channel_notes,
     drain_interruptions,
+    drain_page_events,
     scenario_slug,
     undeclared_interruption_note,
 )
@@ -131,9 +132,10 @@ from ._loop_config import _LoopConfig
 from ._shared import _ExecSteps, _logger, _with_attributes, raise_on_invalid_css
 from ._step_counter import _StepCounter
 from .app_crash_latches import AppCrashLatches
+from .failure_evidence import keep_failure_evidence
 from .internal_errors import InternalErrors
 from .step_loop_state import StepLoopState
-from .target_roster import TargetRoster
+from .target_roster import MemberStatus, TargetRoster
 
 # BE-0572: what a result that did not pass says about a webcam clip whose first frame never arrived,
 # the counterpart of the screen recording's stalled-start note (BE-0520). It states the observation
@@ -521,6 +523,7 @@ def _do_clocked_step(
     exchanges: list[ParallelExchange] | None,
     on_exchange: Callable[[list[dict[str, Any]]], None] | None = None,
     secret_bearing: bool = False,
+    mask_text: Callable[[str], str] = str,
 ) -> str:
     """Run a step that needs the clock: `sleep`, `parallel`, `websocket`, or any `http` step. Every
     `http` step sends on this path, so `requestTimeout` and cancellation apply with or without
@@ -535,7 +538,9 @@ def _do_clocked_step(
         records = exchanges if exchanges is not None else []
         failure = _do_parallel(step.parallel, bindings, clock, cancelled, records)
     elif step.websocket is not None:
-        _do_websocket(step.websocket, bindings, clock, cancelled, on_exchange, secret_bearing)
+        _do_websocket(
+            step.websocket, bindings, clock, cancelled, on_exchange, secret_bearing, mask_text
+        )
     else:
         assert step.http is not None
         _do_http(step.http, bindings, clock, cancelled)
@@ -659,6 +664,7 @@ def _run_step_body(
     deferred_writes: list[Callable[[], None]] | None = None,
     websocket_log: list[dict[str, Any]] | None = None,
     secret_bearing: bool = False,
+    mask_text: Callable[[str], str] = str,
 ) -> tuple[bool, str, list[AssertionResult], list[base.Element] | None]:
     """Execute one step's effect, returning (ok, reason, assertion_results, snapshot).
 
@@ -765,6 +771,7 @@ def _run_step_body(
                     websocket_log if websocket_log is not None else [],
                 ),
                 secret_bearing,
+                mask_text,
             )
             return not failure, failure, [], None
         if kind == "email":
@@ -1351,8 +1358,13 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     expect_dropped_actuations = 0
     # What the guard saw blocking the screen during the `expect` retry and could not clear (BE-0402).
     expect_block_note = ""
+    # Dialogs and page errors seen after the last step drained, up to the end of `expect`.
+    expect_warnings: list[str] = []
     failure: str | None = None
     artifacts: list[Artifact] = []
+    # Whether the run got as far as `expect`, and what a failure there left on screen.
+    in_expect = False
+    expect_artifacts: list[Artifact] = []
     # Every other declared target's own video anchor (BE-0428), filled in the `finally` below once
     # its recording (if any) is finalized; absent for a target that recorded no video, the same
     # "empty means not applicable" convention `target_devices` already uses.
@@ -1453,6 +1465,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             cycle_settle,
             on_device_timeout,
             reuse_before_screenshot,
+            internal_error.mask,
         )
 
     try:
@@ -1467,6 +1480,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                         failure = "setup: " + reason
                 if failure is None:
                     failure = run_phase(scenario.steps, outcomes, "", cancelled)
+                in_expect = failure is None and bool(scenario.expect)
                 if failure is None and roster is not None:
                     # An entry naming a member that is not running would otherwise poll a retired
                     # build's replacement or another app's tree (BE-0447).
@@ -1598,6 +1612,35 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 raise  # the run pipeline's crash retry owns this
             except Exception as exc:  # noqa: BLE001  # one scenario's fault must not end the run
                 failure = internal_error(exc)
+            if in_expect and failure is not None and failure != CANCELLED_FAILURE:
+                # Ahead of `cleanup`, which moves the screen on.
+                expect_artifacts = _keep_expect_evidence(
+                    driver,
+                    sink,
+                    scenario.expect,
+                    sid,
+                    target_runtimes=target_runtimes,
+                    primary_target=primary_target,
+                    roster=roster,
+                    nests=nests,
+                    derived=derived,
+                    expect_alerts=expect_alerts,
+                )
+            if in_expect:
+                # Ahead of `cleanup` too, whose first step would otherwise claim them.
+                runtimes = (
+                    roster.live(target_runtimes) if roster is not None else target_runtimes or {}
+                )
+                expect_warnings.extend(drain_page_events(driver))
+                drained = {id(driver)}
+                for name, rt in runtimes.items():
+                    if id(rt.driver) in drained:
+                        continue
+                    drained.add(id(rt.driver))
+                    # Named, so the one flat list still says which page raised each event.
+                    expect_warnings.extend(
+                        f"{name}: {event}" for event in drain_page_events(rt.driver)
+                    )
             if chain is not None:
                 # After `expect` settles, so a retry's earlier results are not chained, and before
                 # `cleanup`, the order the manifest's chain walks the phases in.
@@ -1683,7 +1726,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         steps=list(outcomes),
         expect_results=expect_results,
         failure=failure,
-        artifacts=artifacts,
+        artifacts=artifacts + expect_artifacts,
         backend=getattr(driver, "name", ""),
         duration_s=max(0.0, clock.now() - scenario_start),
         video_anchor_s=scenario_wall_start + video_start_offset,
@@ -1702,6 +1745,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         expect_alerts=expect_alerts,
         expect_actuations=expect_actuations,
         dropped_expect_actuations=expect_dropped_actuations,
+        expect_warnings=expect_warnings,
         channel_notes=[note for d in channel_drivers for note in drain_channel_notes(d)],
         channel_degraded="; ".join(filter(None, map(channel_degraded, channel_drivers))),
         before_outcomes=list(before_outcomes),
@@ -1710,6 +1754,54 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         interactive=manual_action or "",
         derived_secrets=list(derived.values),
     )
+
+
+def _keep_expect_evidence(
+    driver: base.Driver,
+    sink: EvidenceSink,
+    expect: list[Assertion],
+    sid: str,
+    *,
+    target_runtimes: Mapping[str, TargetRuntime] | None,
+    primary_target: str,
+    roster: TargetRoster | None,
+    nests: bool,
+    derived: DerivedSecrets,
+    expect_alerts: list[AlertEvent],
+) -> list[Artifact]:
+    """A screenshot and tree per target a failed `expect` block involved, under `<sid>/expect/`."""
+    runtimes = roster.live(target_runtimes) if roster is not None else target_runtimes or {}
+    primary = roster.primary if roster is not None else primary_target
+    names = dict.fromkeys(
+        # A member that is not running has no screen of its own: the primary's stands for it.
+        primary
+        if roster is not None
+        and a.target
+        and roster.status_of(a.target) is not MemberStatus.RUNNING
+        else a.target or primary
+        for a in expect
+    )
+    out: list[Artifact] = []
+    for name in names:
+        rt = runtimes.get(name)
+        group_driver = driver if rt is None else rt.driver
+        group_sink = sink if rt is None else rt.sink
+        # A member brought up mid-run has a sink the derived values never reached.
+        if derived.values:
+            group_sink.add_secret_values(derived.values)
+        step_id = f"{sid}/expect/{name}" if nests and name else f"{sid}/expect"
+        taken: list[Artifact] = []
+        if (
+            keep_failure_evidence(group_sink, group_driver, group_driver, step_id, taken)
+            is not None
+        ):
+            # The next phase must not drain what interrupted this read as its own.
+            try:
+                expect_alerts.extend(drain_interruptions(group_driver).alerts)
+            except Exception as exc:  # noqa: BLE001  # evidence never becomes a second failure
+                _logger.warning("draining after failure evidence failed (%s)", type(exc).__name__)
+        out.extend(replace(a, target=name if nests else "") for a in taken)
+    return out
 
 
 def _dismiss_blocking_tip(driver: base.Driver, scenario: Scenario) -> bool:
@@ -2141,6 +2233,7 @@ def _run_steps(
     cycle_settle: CycleSettle | None = None,
     on_device_timeout: Callable[[], None] | None = None,
     reuse_before_screenshot: bool = True,
+    mask_text: Callable[[str], str] = str,
 ) -> str | None:
     """Run one phase's step loop, appending outcomes; return the failure string or None.
 
@@ -2206,6 +2299,7 @@ def _run_steps(
         cycle_settle=cycle_settle or CycleSettle(),
         on_device_timeout=on_device_timeout,
         reuse_before_screenshot=reuse_before_screenshot,
+        mask_text=mask_text,
     )
     # Imported in the body, not at module load: `_StepRunner` calls six helpers from this module,
     # so rule 5 breaks the cycle the split creates on the single edge back into it.

@@ -76,13 +76,12 @@ def test_a_replica_streams_the_end_of_a_job_it_did_not_create(
     job_id = _submit(a)
     ops.cancel_job(a, job_id)
 
-    events = ops.job_log_events(b, job_id)
     frames = ops.job_sse(b, job_id, keepalive=1.0)
 
-    assert events is not None and frames is not None
-    ((event, data),) = list(events)
-    assert event == "done" and json.loads(data)["cancelled"] is True
-    assert list(frames)[-1].startswith("event: done\n")
+    assert frames is not None
+    (done,) = list(frames)
+    event, data = done.splitlines()[:2]
+    assert event == "event: done" and json.loads(data.removeprefix("data: "))["cancelled"] is True
 
 
 def test_a_cancel_taken_by_one_replica_shows_on_the_other(
@@ -105,7 +104,7 @@ def test_a_cancel_taken_by_one_replica_shows_on_the_other(
 def test_an_unknown_job_stays_unknown(serve_engine: Callable[..., Engine], tmp_path: Path) -> None:
     a, _ = _replicas(serve_engine, tmp_path)
     assert ops.job_view(a, "999")[1] == 404
-    assert ops.job_log_events(a, "999") is None
+    assert ops.job_sse(a, "999") is None
 
 
 def test_a_job_read_from_its_row_stays_scoped_to_its_org(
@@ -117,7 +116,6 @@ def test_a_job_read_from_its_row_stays_scoped_to_its_org(
 
     assert ops.job_view(b, job_id, machine_org="acme")[1] == 200
     assert ops.job_view(b, job_id, machine_org="globex")[1] == 404
-    assert ops.job_log_events(b, job_id, machine_org="globex") is None
     assert ops.job_sse(b, job_id, keepalive=1.0, machine_org="globex") is None
 
 

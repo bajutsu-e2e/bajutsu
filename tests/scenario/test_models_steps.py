@@ -327,7 +327,7 @@ def test_handle_system_alert_accepts_labelmatches_and_index() -> None:
 )
 def test_handle_system_alert_rejects_non_label_selector_fields(field: dict[str, object]) -> None:
     # A SpringBoard alert button carries only its visible text, so any id/trait/value/within field is
-    # a scenario error caught at parse time (§6.2), not a match that can never succeed at run time.
+    # a scenario error caught at parse time, not a match that can never succeed at run time.
     with pytest.raises(ValidationError, match="handleSystemAlert sel accepts only"):
         Step.model_validate({"handleSystemAlert": {"sel": field, "timeout": 5}})
 

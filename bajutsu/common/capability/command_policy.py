@@ -6,7 +6,7 @@ hook commands (`hooks.beforeRun` and the three lists beside it, BE-0491), the ap
 `worker.yaml` decides, per trust level of the config — its *source* — whether each kind runs.
 
 The decision is a table lookup on the source and the command's kind, so the same file, source, and
-command always give the same answer (DESIGN §2), and no model sits anywhere on the path.
+command always give the same answer, and no model sits anywhere on the path.
 """
 
 from __future__ import annotations

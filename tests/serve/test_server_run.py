@@ -1061,7 +1061,7 @@ def test_sse_route_delivers_keepalive_over_the_wire(
     # connection (B). Breaking out closes the socket — exercising the route's disconnect path.
     from bajutsu.serve.server import app as app_module
 
-    monkeypatch.setattr(app_module, "_SSE_KEEPALIVE", 0.05)
+    monkeypatch.setattr(app_module, "SSE_KEEPALIVE", 0.05)
     state = _state(tmp_path)
     state.jobs["w"] = srv.Job(id="w", cmd=[])
     state.logbus.publish(
