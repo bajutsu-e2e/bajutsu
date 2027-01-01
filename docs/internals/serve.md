@@ -59,6 +59,16 @@ The standard library transport bounds a request body in four ways:
 
 The paths come from [`routes/_shared.py`](../../bajutsu/serve/routes/_shared.py). To add an endpoint, add a `Route` and put the logic in `operations/`. Then set its role in [`authz.required_role`](../../bajutsu/serve/authz.py).
 
+## Live log stream
+
+Both transports serve `/api/jobs/{id}/events` from [`operations/sse.py`](../../bajutsu/serve/operations/sse.py).
+
+A `LogBus` stream never blocks. It yields a `Pause` where it has to wait ([`pause.py`](../../bajutsu/serve/logbus/pause.py)). The FastAPI app awaits the pause on the event loop, so an open stream holds no pool thread. The standard library server waits on its request thread.
+
+Each line's event carries an `id`, made of the line count and a checksum of the lines. A browser sends it back as `Last-Event-ID` when it reconnects. The server then sends the later lines.
+
+The log may not begin with the lines the browser has. The server then sends `reset` and the whole log, and the page empties its pane.
+
 ## Job queue
 
 `JobKind` is `run`, `run-set`, or `record`. It can also be `crawl` or `triage`. The `Repository` Protocol ([`repository.py`](../../bajutsu/serve/server/db/repository.py)) is the queue. [`JobKind`](../../bajutsu/serve/state/job.py) lists the kinds.

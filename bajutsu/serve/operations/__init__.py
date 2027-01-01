@@ -138,12 +138,11 @@ from bajutsu.serve.operations.runs import (
     sweep_expired_trash,
 )
 from bajutsu.serve.operations.sse import (
-    _job_event_pairs,
     _job_sse_frames,
     _terminal_payload,
     format_sse,
-    job_log_events,
     job_sse,
+    job_sse_steps,
 )
 from bajutsu.serve.operations.target_comparison import target_metrics_view
 from bajutsu.serve.operations.triage import start_triage
@@ -192,7 +191,6 @@ __all__ = [
     "_confined_config_path",
     "_default_driver_factory",
     "_device_args",
-    "_job_event_pairs",
     "_job_sse_frames",
     "_primary_backend",
     "_register_and_dispatch",
@@ -256,8 +254,8 @@ __all__ = [
     "hold_run",
     "import_run",
     "job_group_view",
-    "job_log_events",
     "job_sse",
+    "job_sse_steps",
     "job_view",
     "lint_scenario",
     "list_api_keys",

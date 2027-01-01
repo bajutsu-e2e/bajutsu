@@ -140,6 +140,7 @@ async function launchCrawl(busyLabel,body){
     url:'/api/crawl',body,
     onStart:d=>{dropGraphReads();crawlJobId=d.jobId;crawlRunId=d.runId;crawlPollFile=true;crawlReadOwed=false;},
     onEnd:()=>{crawlPoll=null;crawlJobId=null;crawlReadOwed=document.hidden;},
+    onReset:()=>{$('#crawl-out').textContent='';},
     onLog:line=>{
       appendLine($('#crawl-out'),line);
       // No live snapshot yet, or past the budget. A hidden tab reads nothing; initCrawl catches it up.

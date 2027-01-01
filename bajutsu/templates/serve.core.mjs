@@ -104,7 +104,8 @@ async function cancelJob(id,stop){
   }catch{stop.disabled=false;stop.textContent='Stop failed'}
 }
 // Live-stream a job's log over SSE (BE-0015): a `log` event per line, then one `done` event with
-// the job's final view. Returns the EventSource so a restart can close it. Replaces 1s polling.
+// the job's final view. A reconnect resumes after the last line received; a `reset` event means the
+// server could not, and sends the whole log again, so the caller empties its pane. Returns the EventSource so a restart can close it. Replaces 1s polling.
 // onNotice receives a queued job's no-worker notice (BE-0449): its text while no worker can take
 // the job, then null once one does. onArtifact receives a live artifact snapshot the job's worker
 // posted ({name, data}, or {name, truncated} once the job's live budget is spent) — crawl's
@@ -337,7 +338,7 @@ function wireHistoryList(o){
 // `body` may be an async function, for work that must precede the POST while the button is already
 // busy; it resolves to null (having reported why) to abandon the start. `status` may be a function
 // returning the element, for a status line that body() brings onto the page.
-//   o: {prev, btn, stop, busyLabel, status, url, body, onStart, onEnd, onLog, onDone, onHuman, onArtifact}
+//   o: {prev, btn, stop, busyLabel, status, url, body, onStart, onEnd, onLog, onReset, onDone, onHuman, onArtifact}
 async function startJob(o){
   if(o.btn.classList.contains('running'))return o.prev;
   if(o.prev)o.prev.close();
@@ -357,7 +358,9 @@ async function startJob(o){
   if(data.error)return fail(data.error);
   if(!data.jobId)return fail('no job started');  // a non-2xx without an {error} field still can't stream
   if(o.onStart)o.onStart(data);
-  return streamJob(data.jobId,o.onLog,o.onDone,o.onHuman,n=>say(n||'',n?'ng':'run'),o.onArtifact,end);
+  const es=streamJob(data.jobId,o.onLog,o.onDone,o.onHuman,n=>say(n||'',n?'ng':'run'),o.onArtifact,end);
+  if(o.onReset)es.addEventListener('reset',o.onReset);
+  return es;
 }
 // Run `fn` once at a time per `key`: a repeat while it is in flight is dropped, and `btn` (when the
 // action has one) is disabled meanwhile and comes back however `fn` ends.

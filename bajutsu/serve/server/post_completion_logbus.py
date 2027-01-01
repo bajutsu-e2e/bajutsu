@@ -15,10 +15,10 @@ lines workers post, and keeps this read of ``console.log`` as its fallback."""
 
 from __future__ import annotations
 
-import time
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
+from bajutsu.serve.logbus import Pause, Sleep, blocking
 from bajutsu.serve.server.db import TERMINAL_JOB_STATUSES
 
 if TYPE_CHECKING:
@@ -80,6 +80,9 @@ class PostCompletionLogBus:
         return None
 
     def stream(self, job_id: str, *, timeout: float | None = None) -> Iterator[str | None]:
+        return blocking(self.steps(job_id, timeout=timeout))
+
+    def steps(self, job_id: str, *, timeout: float | None = None) -> Iterator[str | Pause | None]:
         idle = 0.0
         while True:
             if self._repo.job_status(job_id) in TERMINAL_JOB_STATUSES:
@@ -89,7 +92,7 @@ class PostCompletionLogBus:
                 if info is not None:
                     yield from self._console_log_of(info, job_id)
                 return
-            time.sleep(self._poll)
+            yield Sleep(self._poll)
             if timeout is not None:
                 idle += self._poll
                 if idle >= timeout:

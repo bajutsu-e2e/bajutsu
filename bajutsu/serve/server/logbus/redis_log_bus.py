@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import time
 from collections.abc import Iterator
+
+from bajutsu.serve.logbus import Pause, Sleep, blocking
 
 from .redis_like import RedisLike
 
@@ -65,6 +66,9 @@ class RedisLogBus:
         return None if text == "1" else text  # "1" = closed without a payload
 
     def stream(self, job_id: str, *, timeout: float | None = None) -> Iterator[str | None]:
+        return blocking(self.steps(job_id, timeout=timeout))
+
+    def steps(self, job_id: str, *, timeout: float | None = None) -> Iterator[str | Pause | None]:
         key = _LINES + job_id
         seen = 0
         idle = 0.0  # seconds since the last line, to pace heartbeats when *timeout* is set
@@ -87,7 +91,7 @@ class RedisLogBus:
                 for line in tail:
                     yield self._text(line)
                 continue
-            time.sleep(self._poll)
+            yield Sleep(self._poll)
             if timeout is not None:
                 idle += self._poll
                 if idle >= timeout:

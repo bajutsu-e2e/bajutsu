@@ -142,8 +142,7 @@ function toggleRow(set,row){
   const log=row.el.querySelector('.rs-log');log.textContent='';log.hidden=false;
   row.el.querySelector('.rs-toggle').setAttribute('aria-expanded','true');
   const es=streamJob(row.id,line=>appendLine(log,line),v=>{showJobError(v,log);if(set===runSet)applyView(row,v);});
-  // Every (re)connect replays the log from its first line, so a reconnect starts the pane over.
-  es.addEventListener('open',()=>{log.textContent='';});
+  es.addEventListener('reset',()=>{log.textContent='';});
   set.open={row,es};
 }
 function onRowClick(e){

@@ -15,6 +15,7 @@ from __future__ import annotations
 import contextlib
 import functools
 import json
+import re
 import sys
 import threading
 import time
@@ -756,20 +757,20 @@ def test_handoff_requests_past_the_jobs_budget_are_refused(tmp_path: Path) -> No
 
 
 def test_a_reconnecting_page_gets_no_request_the_job_stopped_waiting_on(tmp_path: Path) -> None:
-    from bajutsu.serve.operations.sse import job_log_events
-
     state, job_id = _leased_record(tmp_path)
     state.logbus = InMemoryLogBus()
     ops.worker_handoff(state, {"worker_id": "w1", "job_id": job_id, "request": _REQUEST})
     state.logbus.publish(job_id, "after")
     state.logbus.close(job_id)
-    waiting = job_log_events(state, job_id)
-    assert waiting is not None
-    assert [event for event, _data in waiting][:2] == ["human-request", "log"]
+
+    def events() -> list[str]:
+        sent = ops.job_sse(state, job_id, keepalive=0.01)
+        assert sent is not None
+        return re.findall(r"^event: (\S+)$", "".join(sent), re.MULTILINE)
+
+    assert [e for e in events() if e != "notice"][:2] == ["human-request", "log"]
     ops.respond_human(state, job_id, {"values": [_OTP]})
-    replay = job_log_events(state, job_id)
-    assert replay is not None
-    assert [event for event, _data in replay] == ["log", "done"]
+    assert [e for e in events() if e != "notice"] == ["log", "done"]
     # The page's own stream, the one it reconnects to, skips it the same way.
     frames = ops.job_sse(state, job_id, keepalive=0.01)
     assert frames is not None

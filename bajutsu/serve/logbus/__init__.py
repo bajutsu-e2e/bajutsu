@@ -13,5 +13,15 @@ from ._channel import _Channel as _Channel
 from .in_memory_log_bus import InMemoryLogBus
 from .live_line_budget import LiveLineBudget
 from .log_bus import ARTIFACT_LINE_PREFIX, LogBus
+from .pause import Pause, Sleep, blocking, drive
 
-__all__ = ["ARTIFACT_LINE_PREFIX", "InMemoryLogBus", "LiveLineBudget", "LogBus"]
+__all__ = [
+    "ARTIFACT_LINE_PREFIX",
+    "InMemoryLogBus",
+    "LiveLineBudget",
+    "LogBus",
+    "Pause",
+    "Sleep",
+    "blocking",
+    "drive",
+]

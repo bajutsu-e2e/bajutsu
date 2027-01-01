@@ -498,6 +498,7 @@ async function runTriage(id){
     url:'/api/triage',body:{runId:id,target,scenario,ai},
     onStart:d=>{if(current())state.triageJobId=d.jobId;},
     onEnd:()=>{if(current())state.triageJobId=null;},
+    onReset:()=>{const l=tq('#triage-log');if(l)l.textContent='';},
     onLog:line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},onDone:j=>triageDone(id,target,scenario,j)});
   // A later Triage owns the panel now, so this run's stream must not write into it.
   // That Triage may sit under the other root, leaving this panel on the page, so free its button too.
@@ -895,6 +896,7 @@ function initPanels(){
         headed:$('#rec-headed').checked||undefined},
       onStart:d=>{state.recPath=d.path;state.recJobId=d.jobId;},
       onEnd:()=>{state.recPoll=null;state.recJobId=null;hideHandoffPanel();syncRecActions();},
+      onReset:()=>{$('#rec-out').textContent='';},
       onLog:line=>appendLine($('#rec-out'),line),onDone:recDone,onHuman:onHandoffRequest});
   };
   // Run the current scenario in place, without switching to Replay. Persist the YAML first (creating
@@ -923,6 +925,7 @@ function initPanels(){
       },
       onStart:d=>{state.recRunJobId=d.jobId;},
       onEnd:()=>{state.recRunPoll=null;state.recRunJobId=null;},
+      onReset:()=>{$('#rec-out').textContent='';},
       onLog:line=>appendLine($('#rec-out'),line),onDone:recRunDone});
   };
   const saveRecYaml=()=>once('rec-save',$('#rec-save'),async()=>{
@@ -957,6 +960,7 @@ function initPanels(){
         systemAlertHandling:$('#nodismiss').checked?false:undefined,...runBinaryOverride()},
       onStart:d=>{state.runJobId=d.jobId;clearRunBinary();},
       onEnd:()=>{state.poll=null;state.runJobId=null;},
+      onReset:()=>{$('#out').textContent='';},
       onLog:line=>appendLine($('#out'),line),onDone:runDone});
     if(!state.poll)clearReport(NO_REPORT);  // the run never started
   };
