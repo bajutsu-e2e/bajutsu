@@ -149,3 +149,28 @@ def test_a_standalone_report_still_handles_its_keys() -> None:
         assert "open" not in (overlay.get_attribute("class") or "")
         assert errors == []
         browser.close()
+
+
+def test_the_report_css_styles_a_shadow_root_as_written(base_url: str) -> None:
+    report = html_report("r1", [RunResult(scenario="s1", ok=True, steps=[], expect_results=[])])
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.goto(base_url + "/")
+        # The app's own `--ok` differs, so each reading tells which rule supplied it.
+        got = page.evaluate(
+            """html => {
+              document.documentElement.style.setProperty('--ok', 'rgb(1, 2, 3)');
+              const css = new DOMParser().parseFromString(html, 'text/html').querySelector('style');
+              return [false, true].map(embed => {
+                const host = document.body.appendChild(document.createElement('div'));
+                host.toggleAttribute('data-embed', embed);
+                host.attachShadow({mode: 'open'}).innerHTML = `<style>${css.textContent}</style>`;
+                const style = getComputedStyle(host);
+                return [style.getPropertyValue('--ok').trim(), style.marginTop];
+              });
+            }""",
+            report,
+        )
+        assert got == [["#1a7f37", "0px"], ["rgb(1, 2, 3)", "0px"]]
+        browser.close()

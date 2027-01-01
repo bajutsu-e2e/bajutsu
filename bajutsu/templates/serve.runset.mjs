@@ -40,7 +40,7 @@ async function dispatchRunSet(){
   // A new fan-out replaces the panel, which would orphan the running rows and their Stop all.
   if(runSetLive()){setStatus(status,'a run-set is still running — Stop all or wait','ng');return;}
   setBusy($('#go'),$('#stop'),true,'Dispatching…');setStatus(status,'','run');
-  const d=await postJSON('/api/run-set',{target:$('#target').value,scenarios},{error:'request failed'});
+  const d=await postJSON('/api/run-set',{target:$('#target').value,scenarios});
   setBusy($('#go'),$('#stop'),false);
   if(d.error){setStatus(status,d.error,'ng');return;}
   if(!Array.isArray(d.jobIds)){setStatus(status,'no jobs started','ng');return;}
