@@ -103,6 +103,28 @@ def test_artifact_upload_operation_raise_becomes_json_500(
         server.server_close()
 
 
+@pytest.mark.parametrize(
+    ("operation", "path"),
+    [("import_run", "/api/runs/import"), ("upload_scenarios", "/api/scenarios/upload?target=a")],
+)
+def test_other_raw_upload_raise_becomes_json_500(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str, path: str
+) -> None:
+    # The remaining raw-body routes carry the same boundary of their own.
+    scn_dir, cfg, runs = project(tmp_path)
+    server, port = _serve(
+        srv.ServeState(scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path)
+    )
+    monkeypatch.setattr(ops, operation, _boom)
+    try:
+        code, body = _post_bytes(port, path, _zip_bytes())
+        assert code == 500
+        assert "kaboom in the operation" in body["error"]
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_get_operation_raise_becomes_json_500(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

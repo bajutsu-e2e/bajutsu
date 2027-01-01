@@ -64,7 +64,6 @@ from bajutsu.serve.helpers import (
 )
 from bajutsu.serve.routes import ROUTES, Handle, Route, json_body_cap
 from bajutsu.serve.server.file_object_store import FileObjectStore, PendingPut
-from bajutsu.serve.sessions import Principal
 from bajutsu.serve.state import ConfigUnavailable, ServeState
 from bajutsu.serve.upload_artifacts import StoredKind
 from bajutsu.serve.uploads import (
@@ -402,121 +401,49 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
     # The `file://` store's routes exist only when this server is that store (BE-0449).
     file_store = state.object_store if isinstance(state.object_store, FileObjectStore) else None
 
-    def _authenticate(request: Request, path: str) -> gate.Caller | None:
-        return gate.authenticate(
-            state.auth,
-            request.headers.get("authorization", ""),
-            request.cookies.get(_SESSION_COOKIE),
-            path=path,
-        )
-
-    def _gate_session(request: Request, method: str, path: str) -> Response | None:
-        """The shared-token and session half of the gate: the refusal to send, or None to admit."""
-        caller = _authenticate(request, path)
-        if caller is None:
-            return JSONResponse({"error": "unauthorized"}, status_code=401)
-        if gate.forbidden_without_token(state.auth, caller, path):
-            return JSONResponse({"error": "forbidden"}, status_code=403)
-        # A machine session (BE-0414) carries an identity like a human one, so its own gate runs
-        # first and unconditionally — the role gate below would read it as a user with no row and
-        # default it to viewer.
-        principal = caller.principal
-        is_machine = caller.method == "machine"
-        if is_machine and gate.forbidden_for_machine(
-            method, path, org=principal.org if principal is not None else None
-        ):
-            return JSONResponse({"error": "forbidden"}, status_code=403)
-        request.state.caller = caller
-        if is_machine and principal is not None:
-            request.state.machine_org = principal.org
-            request.state.ci_job = principal.ci_job
-        # Enforce the user's role on mutating endpoints for an OAuth session (an identity)
-        # when a database is wired (BE-0015 7c-2); token/Bearer has no identity and stays
-        # full-access. A machine principal never reaches that gate — the allowlist above is
-        # the whole of what governs it.
-        login = None if is_machine else caller.identity
-        if (
-            login is not None
-            and state.repository is not None
-            and ops.forbidden_for_role(state, login, method, path)
-        ):
-            return JSONResponse({"error": "forbidden"}, status_code=403)
-        return None
-
-    def _gate_api_key(
-        request: Request, path: str, key: Principal | api_keys.Refusal
-    ) -> Response | None:
-        """The API-key half (BE-0509): such a request has no session to read and no user row for
-        the role gate, so what `admit` answered is the whole verdict."""
-        if isinstance(key, api_keys.Refusal):
-            return JSONResponse({"error": key.error}, status_code=key.status)
-        caller = gate.Caller("api-key", key)
-        if gate.forbidden_without_token(state.auth, caller, path):
-            return JSONResponse({"error": "forbidden"}, status_code=403)
-        request.state.caller = caller
-        # The same slot a machine session fills, so `state.org_for` answers the key's org.
-        request.state.machine_org = key.org
-        # Bound on the request's own context, which the endpoint copies: the threadpool binding
-        # inside `admit` does not come back out of it.
-        oplog.bind_actor(key.identity)
-        return None
-
-    @app.middleware("http")
-    async def _security_gate(request: Request, call_next: Any) -> Response:
-        """Host allowlist + auth + CSRF + hardening headers, mirroring the stdlib handler's
-        `_gate`/`_host_ok`/`_csrf_ok`/`end_headers` exactly so the two backends enforce the same
-        policy (BE-0051/BE-0121)."""
-        oplog.bind_request(oplog.new_request_id())
-        # DNS-rebinding defense (BE-0121): a Host that names no bound interface is refused ahead of
-        # everything else, regardless of the token/CSRF posture. An empty allowlist (a wildcard bind,
-        # set by make_asgi_server) accepts any Host, so this is off unless we bound a named interface.
-        if not gate.host_allowed(state.allowed_hosts, request.headers.get("host", "")):
-            return _hardened(JSONResponse({"error": "host not allowed"}, status_code=403))
-        # Block cross-origin state-changing requests unconditionally (BE-0121) — not only when a token
-        # is configured. A no-token server would otherwise leave every POST as an unguarded CSRF
-        # surface (the CSRF-to-arbitrary-config hole this closes). DELETE (delete a run,
-        # BE-0225) is equally state-changing, so it is guarded too. No Origin (a non-browser client)
-        # passes, matching the stdlib `_csrf_ok`.
-        if request.method in ("POST", "PATCH", "DELETE") and not gate.csrf_ok(
-            request.headers.get("origin"), request.headers.get("host") or ""
-        ):
-            return _hardened(
-                JSONResponse({"error": "cross-origin request blocked"}, status_code=403)
-            )
+    def _facts(request: Request) -> gate.RequestFacts:
         # The router's own path. `request.url.path` is rebuilt as a URL and stops at a decoded `?`
         # or `#`, so it can name a different route from the one that runs.
         path, method = request.scope["path"], request.method
-        # The router's patterns end in `$`, which also matches ahead of a final line break, so such
-        # a path would run a route that no gate comparison names. No route takes one: refuse it.
-        if path.endswith("\n"):
-            return _hardened(JSONResponse({"error": "not found"}, status_code=404))
-        # An open endpoint skips *both* gates, exactly as the stdlib handler's `_gate` returns
-        # early on `is_open` before either runs. Keeping the machine check inside this branch is
-        # what stops the two backends disagreeing about whether a caller holding a machine cookie
-        # may still load the index or re-exchange its token — a divergence on a security branch is
-        # the failure BE-0253 put this policy in `gate.py` to prevent.
-        signed_store_route = file_store is not None and gate.is_signed_store_route(method, path)
-        if not state.auth.gated:
-            request.state.caller = _authenticate(request, path)
-        elif not signed_store_route and not gate.is_open(
-            method, path, oidc=state.auth.oidc is not None
-        ):
-            # An API key (BE-0509) is judged ahead of the session gates, as in the stdlib handler.
-            # Off the event loop, since it reads and writes the database — but only for a bearer
-            # shaped like one, so no other request waits on the shared threadpool to be gated.
-            header = request.headers.get("authorization", "")
-            key = (
-                await run_in_threadpool(api_keys.admit, state, header, method, path)
-                if api_keys.bearer_key(header) is not None
-                else None
-            )
-            refusal = (
-                _gate_session(request, method, path)
-                if key is None
-                else _gate_api_key(request, path, key)
-            )
-            if refusal is not None:
-                return _hardened(refusal)
+        header = request.headers.get("authorization", "")
+        return gate.RequestFacts(
+            method=method,
+            path=path,
+            host=request.headers.get("host", ""),
+            origin=request.headers.get("origin"),
+            authorization=header,
+            auth=state.auth,
+            allowed_hosts=state.allowed_hosts,
+            session_value=lambda: request.cookies.get(_SESSION_COOKIE),
+            admit_key=lambda: api_keys.admit(state, header, method, path),
+            forbidden_for_role=lambda login: (
+                state.repository is not None and ops.forbidden_for_role(state, login, method, path)
+            ),
+            signed_store=file_store is not None and gate.is_signed_store_route(method, path),
+        )
+
+    @app.middleware("http")
+    async def _security_gate(request: Request, call_next: Any) -> Response:
+        """The shared gate (`gate.decide`) and hardening headers, as in the stdlib handler."""
+        oplog.bind_request(oplog.new_request_id())
+        facts = _facts(request)
+        # An API key reads and writes the database, so gate such a request off the event loop — but
+        # only for a bearer shaped like one, so no other request waits on the shared threadpool.
+        if state.auth.gated and api_keys.bearer_key(facts.authorization) is not None:
+            decision = await run_in_threadpool(gate.decide, facts)
+        else:
+            decision = gate.decide(facts)
+        refusal = decision.refusal
+        if refusal is not None:
+            return _hardened(JSONResponse({"error": refusal.error}, status_code=refusal.status))
+        caller = decision.caller
+        request.state.caller = caller
+        request.state.machine_org = decision.machine_org
+        request.state.ci_job = decision.ci_job
+        if caller is not None and caller.method == "api-key":
+            # Bound on the request's own context, which the endpoint copies: the threadpool binding
+            # inside `admit` does not come back out of it.
+            oplog.bind_actor(caller.identity)
         try:
             response = await call_next(request)
         except Exception:
@@ -738,7 +665,7 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         `/api/scenarios/upload` (BE-0340, passing a smaller *cap* — a scenario zip has no reason to
         approach the whole-bundle wire size)) — the size cap is enforced both up front
         (Content-Length) and while reading, so a lying length can't overrun it. CSRF/Origin is
-        already enforced unconditionally by the `gate` middleware above, so this only needs the size
+        already enforced unconditionally by the gate middleware above, so this only needs the size
         cap and the streamed read. Returns the receiver on success, or an `(error, status)` pair the
         caller passes straight to `_result` on any failure — a missing/oversized Content-Length, a
         short read, or a mid-stream cap/disconnect/OS error — cleaning the receiver up itself in that
@@ -750,10 +677,9 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         caller with its own, smaller bound."""
         effective_cap = MAX_UPLOAD_BYTES if cap is None else cap
         length = int(request.headers.get("content-length") or 0)
-        if length <= 0:
-            return {"error": "empty upload"}, 400
-        if length > effective_cap:
-            return {"error": f"upload too large (max {effective_cap} bytes)"}, 413
+        refusal = gate.upload_refusal(length, effective_cap)
+        if refusal is not None:
+            return {"error": refusal.error}, refusal.status
         receiver = BoundedZipReceiver() if cap is None else BoundedZipReceiver(cap=cap)
         try:
             async for chunk in request.stream():
