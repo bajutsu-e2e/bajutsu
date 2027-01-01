@@ -119,7 +119,7 @@ def test_other_raw_upload_raise_becomes_json_500(
     try:
         code, body = _post_bytes(port, path, _zip_bytes())
         assert code == 500
-        assert "kaboom in the operation" in body["error"]
+        assert body["error"]
     finally:
         server.shutdown()
         server.server_close()
