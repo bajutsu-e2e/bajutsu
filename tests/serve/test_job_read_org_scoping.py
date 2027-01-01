@@ -56,7 +56,7 @@ def test_a_member_still_views_the_job_after_switching_org(tmp_path: Path) -> Non
     job = _register(state, "acme")
     assert repo.select_active_org("alice", "globex", role="editor")
     assert ops.job_view(state, job.id, actor="alice")[1] == 200
-    assert ops.job_log_events(state, job.id, actor="alice") is not None
+    assert ops.job_sse(state, job.id, actor="alice") is not None
 
 
 def test_a_machine_views_only_its_own_orgs_job(tmp_path: Path) -> None:
@@ -71,18 +71,18 @@ def test_single_tenant_callers_are_unscoped(tmp_path: Path) -> None:
     job = _register(state, "default")
     assert ops.job_view(state, job.id)[1] == 200
     assert ops.job_view(state, job.id, actor="anyone")[1] == 200
-    assert ops.job_log_events(state, job.id, actor="anyone") is not None
+    assert ops.job_sse(state, job.id, actor="anyone") is not None
 
 
 def test_both_stream_entry_points_refuse_another_orgs_job(tmp_path: Path) -> None:
     state, _ = _state(tmp_path)
     job = _register(state, "acme")
-    assert ops.job_log_events(state, job.id, actor="bob") is None
-    assert ops.job_sse(state, job.id, keepalive=1.0, actor="bob") is None
-    assert ops.job_log_events(state, job.id, machine_org="globex") is None
+    assert ops.job_sse(state, job.id, actor="bob") is None
+    assert ops.job_sse_steps(state, job.id, actor="bob") is None
+    assert ops.job_sse(state, job.id, machine_org="globex") is None
     state.logbus.close(job.id, "{}")
-    assert ops.job_log_events(state, job.id, actor="alice") is not None
-    assert ops.job_sse(state, job.id, keepalive=1.0, actor="alice") is not None
+    assert ops.job_sse(state, job.id, actor="alice") is not None
+    assert ops.job_sse_steps(state, job.id, actor="alice") is not None
 
 
 # --- the wiring, on both transports ---------------------------------------------------------------

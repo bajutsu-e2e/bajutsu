@@ -226,3 +226,20 @@ def test_a_superseded_triage_start_closes_its_stream_and_frees_the_button(
     )
     page.locator("#box #triage-go:not(.running):enabled").wait_for(state="attached")
     page.locator("#box #triage-stop").wait_for(state="hidden")
+
+
+def test_a_reset_event_replaces_the_log_pane(page: Page, base_url: str) -> None:
+    _posts(page, "**/api/scenario", {"path": "a.yaml"})
+    _posts(page, "**/api/run", {"jobId": "1"})
+    stream = (
+        "event: log\ndata: stale\n\nevent: reset\ndata: \n\n"
+        'event: log\ndata: fresh\n\nevent: done\ndata: {"status": "done", "ok": true}\n\n'
+    )
+    page.route(
+        "**/api/jobs/1/events",
+        lambda r: r.fulfill(content_type="text/event-stream", body=stream),
+    )
+    _open_record(page, base_url)
+    page.fill("#rec-yaml", "- name: a\n  steps: []\n")
+    page.click("#rec-run")
+    page.wait_for_function("() => document.querySelector('#rec-out').textContent === 'fresh'")

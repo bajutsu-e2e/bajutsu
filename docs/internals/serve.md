@@ -43,7 +43,7 @@ The standard library transport bounds a request body in four ways:
 
 | Area | Paths |
 |---|---|
-| Reads | `/api/scenarios`, `/api/targets`, `/api/config*`, `/api/runs`, `/api/jobs/{id}`, `/api/jobs/{id}/events` (SSE), `/runs/{rel}`, `/runs/{id}/archive.zip` |
+| Reads | `/api/scenarios`, `/api/targets`, `/api/config*`, `/api/runs`, `/api/jobs`, `/api/jobs/{id}`, `/api/jobs/{id}/events` (SSE), `/runs/{rel}`, `/runs/{id}/archive.zip` |
 | Dispatch | `POST /api/run`, `/api/run-set`, `/api/record`, `/api/crawl`, `/api/triage` |
 | Authoring | `/api/scenario`, `/api/lint`, `/api/enrich`, `/api/codegen`, `/api/approve`, `/api/doctor`, `/api/coverage`, `/api/audit` |
 | Capture | `/api/capture/*` (`local_only`) |
@@ -58,6 +58,22 @@ The standard library transport bounds a request body in four ways:
 | Metrics | `/metrics`, `/stats`, `/flakiness`, `/usage` |
 
 The paths come from [`routes/_shared.py`](../../bajutsu/serve/routes/_shared.py). To add an endpoint, add a `Route` and put the logic in `operations/`. Then set its role in [`authz.required_role`](../../bajutsu/serve/authz.py).
+
+## Live log stream
+
+Both transports serve `/api/jobs/{id}/events` from [`operations/sse.py`](../../bajutsu/serve/operations/sse.py).
+
+A `LogBus` stream never blocks. It yields a `Pause` where it has to wait ([`pause.py`](../../bajutsu/serve/logbus/pause.py)). The FastAPI app awaits the pause on the event loop, so an open stream holds no pool thread. The standard library server waits on its request thread.
+
+Each line's event carries an `id`, made of the line count and a checksum of the lines. A browser sends it back as `Last-Event-ID` when it reconnects. The server then sends the later lines.
+
+The log might not begin with the lines the browser has. The server then sends `reset` and the whole log, and the page empties its pane.
+
+## Jobs across a reload or restart
+
+A process might not hold a job. The job view and stream then read its jobs-table row and check the org. `GET /api/jobs` lists the caller's unfinished jobs from the same table ([`active_jobs.py`](../../bajutsu/serve/operations/active_jobs.py)).
+
+The page keeps the ids of a running run, record, crawl, and run set in `sessionStorage`. On load it reattaches the log and Stop to them.
 
 ## Job queue
 

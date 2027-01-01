@@ -254,13 +254,19 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
 
         def _sse_job(self, job_id: str) -> None:
             """Stream a job's log over SSE via the shared event stream: a `log` event per line
-            (backlog + live from the LogBus), then a terminal `done` event carrying the job's final
-            view. The buffered bus means a subscriber that attaches after the job finished still
-            replays everything."""
-            events = ops.job_log_events(
-                state, job_id, actor=self._actor(), machine_org=self._machine_org
+            (backlog + live from the LogBus), `notice` and `:keepalive` frames, then a terminal
+            `done` event carrying the job's final view. A subscriber that attaches after the job
+            finished still replays everything. One that reconnects with `Last-Event-ID` resumes
+            after that line, or gets a `reset` frame and the whole log when the server cannot
+            resume."""
+            frames = ops.job_sse(
+                state,
+                job_id,
+                last_event_id=self.headers.get("Last-Event-ID"),
+                actor=self._actor(),
+                machine_org=self._machine_org,
             )
-            if events is None:
+            if frames is None:
                 self._json({"error": "no such job"}, 404)
                 return
             self.send_response(200)
@@ -269,8 +275,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             self.send_header("X-Accel-Buffering", "no")  # don't let a proxy buffer the stream
             self.end_headers()
             try:
-                for event, data in events:
-                    self.wfile.write(ops.format_sse(event, data).encode())
+                for frame in frames:
+                    self.wfile.write(frame.encode())
                     self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the client navigated away; stop streaming

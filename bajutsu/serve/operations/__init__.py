@@ -24,6 +24,7 @@ from bajutsu.serve.operations._common import (
     _resolve_org_or_forbid,
 )
 from bajutsu.serve.operations.account import account_info, logout
+from bajutsu.serve.operations.active_jobs import active_jobs
 from bajutsu.serve.operations.api_keys import create_api_key, list_api_keys, revoke_api_key
 from bajutsu.serve.operations.audit import audit_scenario
 from bajutsu.serve.operations.author_edit import apply_enrichment_edit, apply_selector_edit
@@ -138,12 +139,11 @@ from bajutsu.serve.operations.runs import (
     sweep_expired_trash,
 )
 from bajutsu.serve.operations.sse import (
-    _job_event_pairs,
     _job_sse_frames,
     _terminal_payload,
     format_sse,
-    job_log_events,
     job_sse,
+    job_sse_steps,
 )
 from bajutsu.serve.operations.target_comparison import target_metrics_view
 from bajutsu.serve.operations.triage import start_triage
@@ -192,7 +192,6 @@ __all__ = [
     "_confined_config_path",
     "_default_driver_factory",
     "_device_args",
-    "_job_event_pairs",
     "_job_sse_frames",
     "_primary_backend",
     "_register_and_dispatch",
@@ -204,6 +203,7 @@ __all__ = [
     "_valid_key_env_name",
     "_valid_step_id",
     "account_info",
+    "active_jobs",
     "active_key_env",
     "add_members",
     "ant_login",
@@ -256,8 +256,8 @@ __all__ = [
     "hold_run",
     "import_run",
     "job_group_view",
-    "job_log_events",
     "job_sse",
+    "job_sse_steps",
     "job_view",
     "lint_scenario",
     "list_api_keys",

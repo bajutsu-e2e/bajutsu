@@ -25,12 +25,14 @@ response headers.
 
 from __future__ import annotations
 
+import contextlib
 import errno
+import functools
 import json
 import logging
 import os
 import stat
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
@@ -62,6 +64,8 @@ from bajutsu.serve.helpers import (
     range_reply,
     valid_run_id,
 )
+from bajutsu.serve.logbus import drive
+from bajutsu.serve.operations.sse import SSE_KEEPALIVE
 from bajutsu.serve.routes import ROUTES, Handle, Route, json_body_cap
 from bajutsu.serve.server.file_object_store import FileObjectStore, PendingPut
 from bajutsu.serve.state import ConfigUnavailable, ServeState
@@ -74,18 +78,6 @@ from bajutsu.serve.uploads import (
     bounded_zip_receiver,
 )
 from bajutsu.serve.uploads.run_bundle import MAX_RUN_IMPORT_BYTES
-
-# How long an idle SSE stream waits before sending a `:keepalive` comment (and rechecking for a
-# client disconnect). Short enough to stay under a reverse proxy's idle timeout (BE-0015).
-_SSE_KEEPALIVE = 15.0
-
-
-def _next_frame(frames: Iterator[str]) -> str | None:
-    # `next` with a default, as a typed function: the overloaded builtin loses the frame type
-    # through `run_in_threadpool`'s ParamSpec. None marks exhaustion, because `StopIteration`
-    # cannot cross the threadpool/coroutine boundary cleanly.
-    return next(frames, None)
-
 
 # Route-path constants reused as FastAPI decorators below. The open-endpoint list itself lives in
 # `gate.is_open`, shared with the stdlib backend (BE-0253).
@@ -542,32 +534,35 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
 
     @app.get("/api/jobs/{job_id}/events")
     async def job_events(job_id: str, request: Request) -> Response:
-        frames = ops.job_sse(
-            state,
-            job_id,
-            keepalive=_SSE_KEEPALIVE,
-            actor=_actor(request),
-            machine_org=_machine_org(request),
+        # Off the loop: finding the job and checking its org can read the database.
+        steps = await run_in_threadpool(
+            functools.partial(
+                ops.job_sse_steps,
+                state,
+                job_id,
+                keepalive=SSE_KEEPALIVE,
+                last_event_id=request.headers.get("last-event-id"),
+                actor=_actor(request),
+                machine_org=_machine_org(request),
+            )
         )
-        if frames is None:
+        if steps is None:
             return _result(({"error": "no such job"}, 404))
 
-        # The shared frame stream blocks (LogBus.stream), so pull each frame in a threadpool to keep
-        # the event loop free. The stream's keepalive timeout bounds each pull, so between frames we
-        # can check for a client disconnect and stop — freeing the worker thread within one
-        # keepalive interval instead of parking it until the job ends. X-Accel-Buffering off so a
+        # An open stream waits on the event loop, not in a pool thread, so any number of them leaves
+        # the pool to the API. Only reading the next frames is offloaded. Each wait is bounded by the
+        # keepalive, so a client that left is noticed within one interval. X-Accel-Buffering off so a
         # proxy doesn't buffer the stream.
         async def body() -> AsyncIterator[str]:
-            # `next(it, _DONE)` returns the sentinel at exhaustion rather than raising StopIteration,
-            # which can't cross the threadpool/coroutine boundary cleanly.
-            while True:
-                if await request.is_disconnected():
-                    frames.close()
-                    return
-                frame = await run_in_threadpool(_next_frame, frames)
-                if frame is None:
-                    return
-                yield frame
+            async def offload(fn: Callable[[], Any]) -> Any:
+                return await run_in_threadpool(fn)
+
+            async with contextlib.aclosing(drive(steps, offload)) as batches:
+                async for frames in batches:
+                    if frames:  # none while a resuming page's lines are being matched
+                        yield "".join(frames)
+                    if await request.is_disconnected():
+                        return
 
         return StreamingResponse(
             body(),

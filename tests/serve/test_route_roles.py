@@ -60,6 +60,7 @@ _ROLES: dict[tuple[str, str], str] = {
     ("GET", "/api/compose/current"): "admin",
     ("GET", "/api/scenario"): "viewer",
     ("GET", "/api/schema"): "viewer",
+    ("GET", "/api/jobs"): "viewer",
     ("GET", "/api/jobs/{job_id}"): "viewer",
     ("GET", "/api/run-set/{group_id}"): "viewer",
     ("GET", "/api/environments"): "viewer",

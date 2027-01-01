@@ -153,7 +153,7 @@ def test_streaming_route_stays_outside_the_boundary(
     server, port = _serve(
         srv.ServeState(scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path)
     )
-    monkeypatch.setattr(ops, "job_log_events", _boom)
+    monkeypatch.setattr(ops, "job_sse", _boom)
     try:
         with pytest.raises((urllib.error.URLError, http.client.RemoteDisconnected)):
             urllib.request.urlopen(f"http://127.0.0.1:{port}/api/jobs/whatever/events", timeout=5)

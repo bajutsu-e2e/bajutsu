@@ -321,6 +321,11 @@ jobs:
       - name: Serve start actions (Playwright)
         run: uv run --no-sync pytest tests/serve/test_start_actions_web.py -m web -n0
 
+      # A reload reattaching to running jobs lives in the page's scripts; same `-m web -n0`
+      # reasoning as above.
+      - name: Serve job restore (Playwright)
+        run: uv run --no-sync pytest tests/serve/test_job_restore_web.py -m web -n0
+
       # Which of two answers arriving out of order the serve page draws is decided in its own
       # scripts; same `-m web -n0` reasoning as above.
       - name: Serve stale responses (Playwright)
