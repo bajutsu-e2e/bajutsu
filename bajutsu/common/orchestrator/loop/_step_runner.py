@@ -814,8 +814,8 @@ class _StepRunner:
             base.Capability.HANDLE_SYSTEM_ALERT not in self.cfg.driver.capabilities()
             and not self._interrupts()
         ):
-            # This backend has no native alert for the configured guard to answer, so no read of
-            # its can report one: the unguarded case above (BE-0407).
+            # The configured guard answers no native alert on this backend, so nothing it does can
+            # change the screen between two steps: the unguarded case above (BE-0407).
             shot.take(reuse=True)
         elif resolving is None:
             shot.take(declined=before_capture.DECLINED_NO_REPORT)
