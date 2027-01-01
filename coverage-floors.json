@@ -48,6 +48,7 @@
     "bajutsu/cli/handoff/_functions.py": 94.44,
     "bajutsu/cli/handoff/prompt_handoff.py": 88.57,
     "bajutsu/cli/handoff/stream_handoff.py": 100.0,
+    "bajutsu/cli/options.py": 100.0,
     "bajutsu/codegen/cli.py": 88.46,
     "bajutsu/codegen/common/__init__.py": 100.0,
     "bajutsu/codegen/common/_functions.py": 100.0,

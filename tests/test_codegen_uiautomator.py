@@ -1118,3 +1118,23 @@ def test_uiautomator_preamble_inserts_a_value_without_expanding_it() -> None:
     # One substitution pass: a package that looks like a placeholder or a template stays literal.
     code = to_uiautomator([], "T", "a.__LOG_TAG__.$b")
     assert 'private const val PACKAGE = "a.__LOG_TAG__.\\$b"' in code
+
+
+def test_scroll_to_an_id_list_matches_any_candidate() -> None:
+    code = _gen("- name: s\n  steps:\n    - scroll: { to: { id: [a.b, a_b] }, direction: down }\n")
+    assert 'Pattern.quote("a.b") + "|" + Pattern.quote("a_b")' in code
+
+
+def test_scroll_to_a_label_uses_a_ui_selector_text() -> None:
+    code = _gen("- name: s\n  steps:\n    - scroll: { to: { label: Done }, direction: down }\n")
+    assert 'scrollIntoView(UiSelector().text("Done"))' in code
+
+
+@pytest.mark.parametrize(
+    "step",
+    ["delete: { into: { label: a, id: b }, count: 1 }", "select: { into: { label: a, id: b } }"],
+)
+def test_text_editing_on_a_compound_selector_is_a_todo(step: str) -> None:
+    assert "// TODO: unsupported selector (id, label)" in _gen(
+        f"- name: s\n  steps:\n    - {step}\n"
+    )
