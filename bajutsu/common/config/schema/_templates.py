@@ -205,9 +205,9 @@ def _rebase_uses(steps: object, rebase: Callable[[object], object]) -> None:
             ref = use.get("component")
             if isinstance(ref, str) and is_component_file_ref(ref):
                 use["component"] = _as_file_ref(str(rebase(ref)))
-        for _, keys in STEP_CONTAINERS:
+        for container in STEP_CONTAINERS:
             nested: Any = step
-            for key in keys:
+            for key in container.keys:
                 nested = nested.get(key) if isinstance(nested, dict) else None
             _rebase_uses(nested, rebase)
 
