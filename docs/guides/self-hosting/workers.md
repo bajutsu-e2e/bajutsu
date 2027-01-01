@@ -134,9 +134,13 @@ The endpoints live in [`worker_uploads.py`](../../../bajutsu/serve/operations/wo
 2. The server holds the store credentials and fixes the key prefix per org. The server checks each worker-supplied file path, so a worker cannot write outside its job's prefix.
 3. The server may set `--evidence-store` (or `BAJUTSU_EVIDENCE_STORE`). Then the worker uploads a copy after the verdict. It gets the URLs from `POST /api/runs/{id}/upload-urls` while it holds the job's lease. The per-run prefix selects the cloud lifecycle policy. The server takes it from the job, not from the worker. That copy is best-effort. An error in it goes to the log. It never changes the result.
 
+The worker does not follow a redirect that the object store sends for an upload. The error names the redirect target. Check first that `BAJUTSU_S3_ENDPOINT` and `BAJUTSU_S3_REGION` on the [server](server.md#bring-it-up) match the bucket.
+
+The worker never uploads symlinks or files outside the run directory. It posts log lines to the server while the job runs. The server caps a post at 500 lines of 8 KiB each. The full console log arrives with the upload.
+
 ### Evidence store keys
 
-In the table, `<base>` is the prefix in the `--evidence-store` URI. `<prefix>` is the `evidence_prefix` of the run request, which may be empty ([`evidence.py`](../../../bajutsu/serve/operations/evidence.py)).
+In the table, `<base>` is the prefix in the `--evidence-store` URI. `<prefix>` is the `evidence_prefix` of the run request. The server appends a `/` when it lacks one. It may be empty ([`evidence.py`](../../../bajutsu/serve/operations/evidence.py)).
 
 | Org of the run | Object key |
 |---|---|
@@ -151,13 +155,11 @@ A lifecycle rule that filters by prefix matches from the start of the key:
 - A rule on `<base>` covers every org.
 - A rule on `<base><org>/` covers one org.
 
-Objects uploaded before keys carried the org stay where they are. A CI step that builds the location for [`--rerun-failed`](../../reference/cli-rerun-skill.md) must include the `<org>/` segment.
+Creating an org claims its slug as a top-level segment. A `default` org `evidence_prefix` under that segment is then refused. Objects already there fall inside the new org's partition. Pick a slug that no `default` org prefix uses.
+
+A CI step that builds the location for [`--rerun-failed`](../../reference/cli-rerun-skill.md) must include the `<org>/` segment.
 
 A local `bajutsu run --evidence-store` has no org, so its keys carry none.
-
-The worker does not follow a redirect that the object store sends for an upload. The error names the redirect target. Check first that `BAJUTSU_S3_ENDPOINT` and `BAJUTSU_S3_REGION` on the [server](server.md#bring-it-up) match the bucket.
-
-The worker never uploads symlinks or files outside the run directory. It posts log lines to the server while the job runs. The server caps a post at 500 lines of 8 KiB each. The full console log arrives with the upload.
 
 ## References
 
