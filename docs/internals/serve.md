@@ -43,7 +43,7 @@ The standard library transport bounds a request body in four ways:
 
 | Area | Paths |
 |---|---|
-| Reads | `/api/scenarios`, `/api/targets`, `/api/config*`, `/api/runs`, `/api/jobs/{id}`, `/api/jobs/{id}/events` (SSE), `/runs/{rel}`, `/runs/{id}/archive.zip` |
+| Reads | `/api/scenarios`, `/api/targets`, `/api/config*`, `/api/runs`, `/api/jobs`, `/api/jobs/{id}`, `/api/jobs/{id}/events` (SSE), `/runs/{rel}`, `/runs/{id}/archive.zip` |
 | Dispatch | `POST /api/run`, `/api/run-set`, `/api/record`, `/api/crawl`, `/api/triage` |
 | Authoring | `/api/scenario`, `/api/lint`, `/api/enrich`, `/api/codegen`, `/api/approve`, `/api/doctor`, `/api/coverage`, `/api/audit` |
 | Capture | `/api/capture/*` (`local_only`) |
@@ -68,6 +68,12 @@ A `LogBus` stream never blocks. It yields a `Pause` where it has to wait ([`paus
 Each line's event carries an `id`, made of the line count and a checksum of the lines. A browser sends it back as `Last-Event-ID` when it reconnects. The server then sends the later lines.
 
 The log may not begin with the lines the browser has. The server then sends `reset` and the whole log, and the page empties its pane.
+
+## Jobs across a reload or restart
+
+A process may not hold a job. The job view and stream then read its jobs-table row and check the org. `GET /api/jobs` lists the caller's unfinished jobs from the same table ([`active_jobs.py`](../../bajutsu/serve/operations/active_jobs.py)).
+
+The page keeps the ids of a running run, record, crawl, and run set in `sessionStorage`. On load it reattaches the log and Stop to them.
 
 ## Job queue
 

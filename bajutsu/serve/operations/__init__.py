@@ -24,6 +24,7 @@ from bajutsu.serve.operations._common import (
     _resolve_org_or_forbid,
 )
 from bajutsu.serve.operations.account import account_info, logout
+from bajutsu.serve.operations.active_jobs import active_jobs
 from bajutsu.serve.operations.api_keys import create_api_key, list_api_keys, revoke_api_key
 from bajutsu.serve.operations.audit import audit_scenario
 from bajutsu.serve.operations.author_edit import apply_enrichment_edit, apply_selector_edit
@@ -202,6 +203,7 @@ __all__ = [
     "_valid_key_env_name",
     "_valid_step_id",
     "account_info",
+    "active_jobs",
     "active_key_env",
     "add_members",
     "ant_login",

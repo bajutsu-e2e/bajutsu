@@ -3,7 +3,7 @@
 // largest section — the ~400-line graph lives here, kept together with its panel. Its body only
 // defines; every top-level listener (the form, the graph interaction, the lightbox) is wired by
 // initCrawl(), which the entry module (serve.author.mjs) calls after all sections evaluate.
-import {$, esc, getJSON, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, openModal, closeModal, loadSims, showView, registerHooks} from './serve.core.mjs';
+import {$, esc, getJSON, setStatus, setBusy, cancelJob, appendLine, showJobError, startJob, savedJob, openModal, closeModal, loadSims, showView, registerHooks} from './serve.core.mjs';
 import {component} from './serve.components.mjs';
 import {sequence} from './serve.pure.mjs';
 
@@ -134,10 +134,10 @@ function onCrawlArtifact(a){
   if(crawlRunId){dropGraphReads();showGraph(a.data,crawlRunId);}
 }
 // Start, continue, or resume a crawl on the Crawl button: one button, one live job.
-async function launchCrawl(busyLabel,body){
+async function launchCrawl(busyLabel,body,resume){
   crawlPoll=await startJob({
     prev:crawlPoll,btn:$('#crawl-go'),stop:$('#crawl-stop'),busyLabel,status:$('#crawl-status'),
-    url:'/api/crawl',body,
+    url:'/api/crawl',body,key:'crawl',resume,
     onStart:d=>{dropGraphReads();crawlJobId=d.jobId;crawlRunId=d.runId;crawlPollFile=true;crawlReadOwed=false;},
     onEnd:()=>{crawlPoll=null;crawlJobId=null;crawlReadOwed=document.hidden;},
     onReset:()=>{$('#crawl-out').textContent='';},
@@ -635,6 +635,9 @@ function initCrawl(){
     if($('#shotmodal').hidden)return;
     if(e.key==='ArrowRight')shotStep('fwd');else if(e.key==='ArrowLeft')shotStep('prev');else if(e.key==='Escape')closeShot();
   });
+  // Reattach to the crawl a reload left running in this tab.
+  const running=savedJob('crawl');
+  if(running)launchCrawl('Crawling…',null,running);
 }
 
 registerHooks({onCrawlSimChange, openPastCrawl, crawlArtifactLinks});

@@ -640,6 +640,7 @@
     "bajutsu/serve/operations/__init__.py": 100.0,
     "bajutsu/serve/operations/_common.py": 100.0,
     "bajutsu/serve/operations/account.py": 100.0,
+    "bajutsu/serve/operations/active_jobs.py": 98.0,
     "bajutsu/serve/operations/api_keys.py": 100.0,
     "bajutsu/serve/operations/audit.py": 100.0,
     "bajutsu/serve/operations/author_edit.py": 75.0,

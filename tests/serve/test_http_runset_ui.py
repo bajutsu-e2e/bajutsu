@@ -146,7 +146,7 @@ def test_a_404_poll_ends_the_row_unknown_and_keeps_it_cancellable(tmp_path: Path
     assert "if(!set.rows.some(r=>r.lost))" in js
     # Once every row has ended, the button leaves "Stopping…" even when a lost row keeps it enabled.
     assert (
-        "if(set.rows.every(r=>r.terminal)){const stop=$('#runset-stop');"
+        "if(set.rows.every(r=>r.terminal)){forgetJob('runset');const stop=$('#runset-stop');"
         "stop.textContent=stop.dataset.idle;" in js
     )
 

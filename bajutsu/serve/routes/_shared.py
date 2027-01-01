@@ -225,6 +225,11 @@ ROUTES: tuple[Route, ...] = (
     Route("GET", "/api/schema", lambda _state, _ctx: ops.scenario_schema()),
     Route(
         "GET",
+        "/api/jobs",
+        lambda state, ctx: ops.active_jobs(state, actor=ctx.actor(), machine_org=ctx.machine_org()),
+    ),
+    Route(
+        "GET",
         "/api/jobs/{job_id}",
         lambda state, ctx: ops.job_view(
             state,
