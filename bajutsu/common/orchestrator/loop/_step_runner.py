@@ -1560,6 +1560,7 @@ class _StepRunner:
                     deferred_writes=deferred_writes,
                     websocket_log=websocket_log,
                     secret_bearing=secret_bearing,
+                    mask_text=self.cfg.mask_text,
                 )
 
             # Push the interruption monitor this step's own declared alert for the
@@ -1617,6 +1618,7 @@ class _StepRunner:
                     deferred_writes=deferred_writes,
                     websocket_log=websocket_log,
                     secret_bearing=secret_bearing,
+                    mask_text=self.cfg.mask_text,
                 )
                 # Ahead of any retry below, which may act again.
                 before_shot.ensure()

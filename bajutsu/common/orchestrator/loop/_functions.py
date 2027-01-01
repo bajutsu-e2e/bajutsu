@@ -523,6 +523,7 @@ def _do_clocked_step(
     exchanges: list[ParallelExchange] | None,
     on_exchange: Callable[[list[dict[str, Any]]], None] | None = None,
     secret_bearing: bool = False,
+    mask_text: Callable[[str], str] = str,
 ) -> str:
     """Run a step that needs the clock: `sleep`, `parallel`, `websocket`, or any `http` step. Every
     `http` step sends on this path, so `requestTimeout` and cancellation apply with or without
@@ -537,7 +538,9 @@ def _do_clocked_step(
         records = exchanges if exchanges is not None else []
         failure = _do_parallel(step.parallel, bindings, clock, cancelled, records)
     elif step.websocket is not None:
-        _do_websocket(step.websocket, bindings, clock, cancelled, on_exchange, secret_bearing)
+        _do_websocket(
+            step.websocket, bindings, clock, cancelled, on_exchange, secret_bearing, mask_text
+        )
     else:
         assert step.http is not None
         _do_http(step.http, bindings, clock, cancelled)
@@ -661,6 +664,7 @@ def _run_step_body(
     deferred_writes: list[Callable[[], None]] | None = None,
     websocket_log: list[dict[str, Any]] | None = None,
     secret_bearing: bool = False,
+    mask_text: Callable[[str], str] = str,
 ) -> tuple[bool, str, list[AssertionResult], list[base.Element] | None]:
     """Execute one step's effect, returning (ok, reason, assertion_results, snapshot).
 
@@ -767,6 +771,7 @@ def _run_step_body(
                     websocket_log if websocket_log is not None else [],
                 ),
                 secret_bearing,
+                mask_text,
             )
             return not failure, failure, [], None
         if kind == "email":
@@ -1460,6 +1465,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             cycle_settle,
             on_device_timeout,
             reuse_before_screenshot,
+            internal_error.mask,
         )
 
     try:
@@ -2227,6 +2233,7 @@ def _run_steps(
     cycle_settle: CycleSettle | None = None,
     on_device_timeout: Callable[[], None] | None = None,
     reuse_before_screenshot: bool = True,
+    mask_text: Callable[[str], str] = str,
 ) -> str | None:
     """Run one phase's step loop, appending outcomes; return the failure string or None.
 
@@ -2292,6 +2299,7 @@ def _run_steps(
         cycle_settle=cycle_settle or CycleSettle(),
         on_device_timeout=on_device_timeout,
         reuse_before_screenshot=reuse_before_screenshot,
+        mask_text=mask_text,
     )
     # Imported in the body, not at module load: `_StepRunner` calls six helpers from this module,
     # so rule 5 breaks the cycle the split creates on the single edge back into it.
