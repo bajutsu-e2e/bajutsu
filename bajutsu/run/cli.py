@@ -3677,8 +3677,9 @@ def _run_cell(
                 # A listed engine may not be installed yet; the web backend installs it on demand.
                 ensure_web_runtime(setup.backends, engine)
             except RuntimeError as e:
-                typer.echo(str(e))
-                raise typer.Exit(2) from None
+                # Raised rather than echoed and exited, so a cell that already ran still reaches
+                # history, and `_dispatch` records the fault's own text.
+                raise device_errors.DeviceError(str(e)) from None
             eff = _resolve_browser(eff, engine)
         kind = cell.kinds.get(name, "")
         if kind:

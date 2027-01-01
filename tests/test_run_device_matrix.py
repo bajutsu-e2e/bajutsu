@@ -927,3 +927,53 @@ def test_an_abort_between_cells_fails_the_cells_that_never_ran(
     # Two cells never ran, and the fourth has no device at all.
     assert len(by_cell) == 4 and len(finished) == 1
     assert sum("no device fits" in (s["failure"] or "") for s in by_cell.values()) == 1
+
+
+def test_an_engine_that_cannot_be_installed_keeps_the_cells_that_ran(
+    tmp_path: Path, harness: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def install(_backends: object, engine: str) -> None:
+        if engine == "firefox":
+            raise RuntimeError("could not install firefox")
+
+    monkeypatch.setattr("bajutsu.cli._shared.select_actuator", lambda backends: "playwright")
+    monkeypatch.setattr("bajutsu.cli._shared.ensure_web_runtime", lambda *a: None)
+    monkeypatch.setattr("bajutsu.run.cli.ensure_web_runtime", install)
+    monkeypatch.setattr("bajutsu.run.cli.device_pool", lambda *a, **k: (object(), lambda: None))
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        "targets:\n  site:\n    platform: web\n    subject: {url: 'http://localhost:1/'}\n"
+        "    runsOn: {browser: {kind: [webkit, firefox]}}\n",
+        encoding="utf-8",
+    )
+    worker = tmp_path / "worker.yaml"
+    worker.write_text("version: 1\ndrivers: [playwright]\n", encoding="utf-8")
+    file = tmp_path / "s.yaml"
+    file.write_text(
+        "- name: s\n  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n",
+        encoding="utf-8",
+    )
+
+    result = invoke(
+        runner,
+        app,
+        [
+            "run",
+            "--scenario",
+            str(file),
+            "--target",
+            "site",
+            "--config",
+            str(cfg),
+            "--worker-config",
+            str(worker),
+            "--runs-dir",
+            str(tmp_path / "runs"),
+        ],
+    )
+
+    assert result.exit_code == 2, result.output
+    assert "could not install firefox" in result.output
+    manifest = _manifest(tmp_path)
+    assert manifest["aborted"] == "DeviceError: could not install firefox"
+    assert len(manifest["scenarios"]) == 2
