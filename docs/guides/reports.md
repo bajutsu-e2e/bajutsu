@@ -30,6 +30,8 @@ History views treat a cancel as no result:
 - `stats` keeps a cancelled run out of its run totals and reports that count apart.
 - The `bajutsu serve` database marks a cancel when it records the run. A row without the mark counts as not passed.
 
+An aborted run still counts against the pass rate. A scenario it never finished carries `did not finish: the run aborted`. `stats`, `flakiness`, and `audit --history` skip that scenario.
+
 ## Regenerate a report
 
 [`bajutsu report`](../reference/generated/cli.md#bajutsu-report) rebuilds `report.html`, `junit.xml`, and `ctrf.json` from the stored `manifest.json`. Use it when a report is missing or out of date.

@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.os import DeviceOS
 from bajutsu.common.drivers import base
-from bajutsu.common.report.manifest import scenario_cancelled
+from bajutsu.common.report.manifest import scenario_unjudged
 from bajutsu.common.scenario import (
     Assertion,
     CycleSettle,
@@ -690,8 +690,8 @@ def longitudinal(manifests: Iterable[Mapping[str, object]]) -> LongitudinalRepor
         scenarios = m.get("scenarios")
         for s in scenarios if isinstance(scenarios, list) else []:
             name = s.get("scenario") if isinstance(s, dict) else None
-            # A cancel stopped it before it could judge anything, so it is no observation.
-            if isinstance(name, str) and name and not scenario_cancelled(s):
+            # A cancel or an abort stopped it before it could judge anything: no observation.
+            if isinstance(name, str) and name and not scenario_unjudged(m, s):
                 key = (scenario_hash, name, device_os.parse(s.get("device_runtime")))
                 groups.setdefault(key, []).append(bool(s.get("ok")))
 
