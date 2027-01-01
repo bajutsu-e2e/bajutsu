@@ -87,3 +87,4 @@ def test_a_browser_without_decompression_gets_a_link_to_the_file(page: Any, tmp_
     link = page.locator("#tv .tv-tree a")
     link.wait_for()
     assert link.get_attribute("href") == "00-s1/step0/elements.json"
+    assert "this browser" in (link.text_content() or "")

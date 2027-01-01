@@ -357,10 +357,12 @@
       tvFilter(tvInput ? tvInput.value : '');
     }).catch(() => {
       if(shown !== tvShown) return;
-      // A browser without DecompressionStream still reaches the step's own file.
+      // The step's own file stays reachable, whether the browser or the embedded data is at fault.
       const link = document.createElement('a');
       link.href = treeBtn.dataset.href; link.target = '_blank'; link.rel = 'noopener';
-      link.textContent = 'open elements.json (this browser cannot show the embedded tree)';
+      link.textContent = typeof DecompressionStream === 'undefined'
+        ? 'open elements.json (this browser cannot show the embedded tree)'
+        : 'open elements.json (the embedded tree could not be read)';
       tree.appendChild(link);
     });
     if(tvInput) tvInput.value = '';
