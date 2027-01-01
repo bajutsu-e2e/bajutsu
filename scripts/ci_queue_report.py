@@ -30,6 +30,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_annotations
+import gh_cli
 
 Gh = Callable[[Sequence[str]], str]
 
@@ -43,10 +44,6 @@ DEFAULT_WORKFLOWS = (
     "android-e2e-signals.yml",
     "web-e2e.yml",
 )
-
-
-def _gh(args: Sequence[str]) -> str:
-    return subprocess.run(["gh", *args], capture_output=True, text=True, check=True).stdout
 
 
 def _seconds(start: str | None, end: str | None) -> float | None:
@@ -66,7 +63,7 @@ def percentile(values: Sequence[float], share: float) -> float | None:
 
 
 def collect(
-    workflows: Iterable[str], limit: int, *, repo: str, gh: Gh = _gh
+    workflows: Iterable[str], limit: int, *, repo: str, gh: Gh = gh_cli.output
 ) -> list[dict[str, Any]]:
     """One record per finished job of each workflow's last `limit` completed runs.
 
@@ -181,7 +178,7 @@ def render(rows: Sequence[Mapping[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def main(argv: Sequence[str] | None = None, *, gh: Gh = _gh) -> int:
+def main(argv: Sequence[str] | None = None, *, gh: Gh = gh_cli.output) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--workflow", action="append", help="repeatable; default: the gate set")
     parser.add_argument("--limit", type=int, default=30, help="completed runs per workflow")

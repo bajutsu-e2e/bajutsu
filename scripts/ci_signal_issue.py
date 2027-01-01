@@ -19,8 +19,9 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 from collections.abc import Callable, Mapping, Sequence
+
+import gh_cli
 
 Gh = Callable[[Sequence[str]], str]
 
@@ -35,10 +36,6 @@ _TITLES = {
 # A job killed by its `timeout-minutes` reports `cancelled`, so it counts as a failure; a cancelled
 # *run* never reaches this script, because the calling job is guarded on `!cancelled()`.
 _FAILED = ("failure", "cancelled")
-
-
-def _gh(args: Sequence[str]) -> str:
-    return subprocess.run(["gh", *args], capture_output=True, text=True, check=True).stdout
 
 
 def failed_jobs(needs: Mapping[str, Mapping[str, object]]) -> list[str]:
@@ -93,7 +90,7 @@ def failure_report(
     return "\n".join(lines)
 
 
-def report(env: Mapping[str, str], *, gh: Gh = _gh) -> str:
+def report(env: Mapping[str, str], *, gh: Gh = gh_cli.output) -> str:
     """Open, update, or close the lane's Issue for one run, and say which happened."""
     lane = env["LANE"]
     repo = env["GITHUB_REPOSITORY"]

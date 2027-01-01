@@ -1,7 +1,6 @@
 """Shared ``gh`` CLI subprocess wrapper (BE-0149).
 
-Every script that talks to GitHub through ``gh`` (``check_stale_roadmap_prs.py``,
-``refresh_pr.py``) shares this helper; this is the one
+Every script that talks to GitHub through ``gh`` shares these helpers; this is the one
 place that invocation lives, so a fix (retry, error formatting) lands once instead of drifting
 across copies — the same reasoning that justified ``scripts/roadmap_ids.py``.
 """
@@ -9,6 +8,7 @@ across copies — the same reasoning that justified ``scripts/roadmap_ids.py``.
 from __future__ import annotations
 
 import subprocess
+from collections.abc import Sequence
 
 
 def run(args: list[str], *, capture: bool = False, stdin: str | None = None) -> str:
@@ -22,6 +22,16 @@ def run(args: list[str], *, capture: bool = False, stdin: str | None = None) -> 
         ["gh", *args], text=True, capture_output=capture, check=True, input=stdin
     )
     return result.stdout if capture else ""
+
+
+def output(args: Sequence[str]) -> str:
+    """Run ``gh <args>`` and return stdout, raising on a non-zero exit.
+
+    Undecodable bytes (a job log or a comment can hold any) are replaced rather than raised.
+    """
+    return subprocess.run(
+        ["gh", *args], text=True, capture_output=True, check=True, errors="replace"
+    ).stdout
 
 
 def run_allow_failure(args: list[str]) -> subprocess.CompletedProcess[str]:
