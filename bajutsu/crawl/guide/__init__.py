@@ -23,8 +23,8 @@ from ._functions import _secure_fields as _secure_fields
 from ._functions import _text_block as _text_block
 from ._secure_fields import _SecureFields as _SecureFields
 from .action_proposer import ActionProposer
+from .claude_action_proposer import _CRAWL_GUIDE_SYSTEM_PROMPT as _CRAWL_GUIDE_SYSTEM_PROMPT
 from .claude_action_proposer import _PROPOSE_TOOL as _PROPOSE_TOOL
-from .claude_action_proposer import _SYSTEM as _SYSTEM
 from .claude_action_proposer import MODEL, ClaudeActionProposer
 from .proposal import Proposal
 

@@ -28,15 +28,15 @@ from .claude_cross_run_triage_agent import (
     CROSS_RUN_TOOLS,
     ClaudeCrossRunTriageAgent,
 )
-from .claude_triage_agent import SYSTEM_PROMPT, TOOLS, ClaudeTriageAgent
+from .claude_triage_agent import TOOLS, TRIAGE_SYSTEM_PROMPT, ClaudeTriageAgent
 
 __all__ = [
     "CROSS_RUN_SYSTEM_PROMPT",
     "CROSS_RUN_TOOLS",
     "MODEL",
     "NO_DIAGNOSIS_SUMMARY",
-    "SYSTEM_PROMPT",
     "TOOLS",
+    "TRIAGE_SYSTEM_PROMPT",
     "ClaudeCrossRunTriageAgent",
     "ClaudeTriageAgent",
 ]

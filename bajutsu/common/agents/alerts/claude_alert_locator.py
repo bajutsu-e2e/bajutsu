@@ -27,7 +27,7 @@ LOCATOR_MODEL = "claude-sonnet-5"
 
 # --- Claude vision locator (the production brain) ---
 
-LOCATOR_SYSTEM = """You clear an unexpected iOS system prompt that is blocking an \
+ALERT_LOCATOR_SYSTEM_PROMPT = """You clear an unexpected iOS system prompt that is blocking an \
 automated UI test. You are given a screenshot of the screen. A "system prompt" is an \
 OS-level alert, action sheet, or dialog that is NOT part of the app under test — for \
 example "Save Password?", a notification-permission alert, "Allow Paste", or a \
@@ -92,7 +92,7 @@ class ClaudeAlertLocator(ClaudeBackedAgent):
             text += f"\nInstruction for the prompt: {instruction}"
         response = self._ensure_backend().create_message(
             MessageRequest(
-                system=LOCATOR_SYSTEM,
+                system=ALERT_LOCATOR_SYSTEM_PROMPT,
                 messages=[
                     Message(
                         role="user",

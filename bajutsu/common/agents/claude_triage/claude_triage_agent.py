@@ -12,7 +12,7 @@ from bajutsu.triage.heuristic import FIX_KINDS, Triage, TriageContext
 from ._functions import _CATEGORIES, _forced_diagnose, _to_triage, _user_content
 from ._shared import MODEL
 
-SYSTEM_PROMPT = f"""You are an iOS end-to-end test triage assistant. A deterministic test \
+TRIAGE_SYSTEM_PROMPT = f"""You are an iOS end-to-end test triage assistant. A deterministic test \
 scenario ran against an app on the iOS Simulator and a step or expectation failed. Explain \
 the ROOT CAUSE of the failure and propose the minimal fix a human should apply.
 
@@ -114,7 +114,7 @@ class ClaudeTriageAgent(ClaudeBackedAgent):
         response = _forced_diagnose(
             self._ensure_backend(),
             _user_content(context, self._redactor),
-            system=SYSTEM_PROMPT,
+            system=TRIAGE_SYSTEM_PROMPT,
             tools=TOOLS,
             model=self._model,
             max_tokens=self._max_tokens,
