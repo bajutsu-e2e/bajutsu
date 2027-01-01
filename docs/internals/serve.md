@@ -119,11 +119,11 @@ Other seams:
 
 ## Auth layers
 
-Both transports call one function, `gate.decide`, which returns a refusal or the admitted caller ([`gate.py`](../../bajutsu/serve/gate.py), [`authz.py`](../../bajutsu/serve/authz.py)). Each transport still reads the request and writes the reply itself. A raw upload's length check is shared too (`gate.upload_refusal`).
+Both transports call one function, `gate.decide`. It returns a refusal or the admitted caller. See [`gate.py`](../../bajutsu/serve/gate.py), [`authz.py`](../../bajutsu/serve/authz.py). Each transport still reads the request and writes the reply itself. Both also call `gate.upload_refusal` to check a raw upload's length.
 
 Checks run in this order for each request. Steps 2 to 5 apply when the deployment has a token or GitHub OAuth. With neither, every endpoint is open.
 
-1. **Transport hardening.** A `Host` allowlist (off on a wildcard bind). A CSRF check that `Origin` equals `Host`. Security headers. See [`gate.py`](../../bajutsu/serve/gate.py). The FastAPI app checks `Origin` here. The standard library handler checks it after step 5 and the body-size check. So an anonymous cross-origin write gets 401 there and 403 on FastAPI.
+1. **Transport hardening.** A `Host` allowlist (off on a wildcard bind). A CSRF check that `Origin` equals `Host`. Security headers. See [`gate.py`](../../bajutsu/serve/gate.py). The FastAPI app checks `Origin` here. The standard library handler checks it after step 5 and the body-size check. An anonymous cross-origin write gets 401 there and 403 on FastAPI.
 2. **Open routes.** The index, `/api/login`, and frontend modules. Also OAuth login and callback. Also `/api/oidc/exchange` when OIDC settings exist ([`gate.py`](../../bajutsu/serve/gate.py)).
 3. **Bearer token.** `BAJUTSU_SERVE_TOKEN` reaches everything. With GitHub OAuth configured it reaches worker routes alone. Those routes then take nothing else. A signed-in user of any role gets 403 on `/api/worker/*` and `/api/runs/{id}/upload-urls`.
 4. **`_SESSION_COOKIE`.** The identity kind is `human`, `machine`, or `api-key` ([`principal.py`](../../bajutsu/serve/sessions/principal.py)). With GitHub OAuth configured, one that names no user gets 401.
