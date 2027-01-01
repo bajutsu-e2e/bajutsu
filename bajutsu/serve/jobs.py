@@ -46,7 +46,11 @@ from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.handoff import REQUEST_LINE_PREFIX as _HANDOFF_REQUEST_PREFIX
 from bajutsu.common.report.library import library_summary
-from bajutsu.common.report.manifest import history_summary, stamped_app_versions
+from bajutsu.common.report.manifest import (
+    history_summary,
+    manifest_cancelled,
+    stamped_app_versions,
+)
 from bajutsu.common.run_identity.attestation import attest_in_place
 from bajutsu.common.run_identity.executor import (
     ATTESTATION_KEY,
@@ -742,6 +746,7 @@ def run_job(
 def _finish_job(state: ServeState, job: Job) -> None:
     """The tail every finished job goes through, however it ended."""
     _record_provenance(state, job)
+    _note_cancelled_run(state, job)
     _persist_run(state, job)
     if job.bus is not None:  # the job finished — end the live stream
         # Record the terminal status on the bus so a control-plane replica reading a
@@ -816,6 +821,24 @@ def _record_provenance(state: ServeState, job: Job) -> None:
         attest_in_place(run_dir)
     except (OSError, ValueError):
         logger.warning("failed to record bundle provenance into %s", run_dir, exc_info=True)
+
+
+def _note_cancelled_run(state: ServeState, job: Job) -> None:
+    """Mark *job* cancelled when its run's manifest says so, though no cancel came through serve.
+
+    A `run` can be signalled without serve relaying it; the live view would then read as failed
+    while the history list reads the same run as cancelled (`manifest_cancelled`).
+    """
+    if job.cancelled or job.exit_code == 0 or job.run_id is None or not valid_run_id(job.run_id):
+        return
+    run_dir = (state.base_cwd / state.runs_dir / job.run_id).resolve()
+    try:
+        data = json.loads(RunArtifactReader(run_dir).read_text("manifest.json"))
+    except (OSError, ValueError):
+        return
+    if isinstance(data, dict) and manifest_cancelled(data):
+        with job.lock:
+            job.cancelled = True
 
 
 def _persist_run(state: ServeState, job: Job) -> None:

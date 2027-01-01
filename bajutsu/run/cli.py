@@ -100,6 +100,7 @@ from bajutsu.common.report.manifest import (
     RerunRecord,
     _run_backend,
     not_found_name,
+    run_cancelled,
     run_ok,
 )
 from bajutsu.common.run_identity.attestation import attest_in_place
@@ -3844,6 +3845,7 @@ def _finish(
         reported,
         manifest.parent / "report.html",
         ok=ok,
+        cancelled=run_cancelled(results, not_applicable, plan.rerun),
         unconfirmed=[
             (not_found_name(m), NOT_FOUND_MESSAGE)
             for m in (plan.rerun.not_found if plan.rerun is not None else ())

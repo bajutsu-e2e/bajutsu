@@ -74,7 +74,7 @@ function collectionsHolding(ids){
 }
 
 // ---- the page ----
-const OUTCOME={passed:'ok',failed:'ng',notApplicable:'na'};
+const OUTCOME={passed:'ok',failed:'ng',cancelled:'cancel',notApplicable:'na'};
 function cellLabel(c){
   const where=c.engine||c.coordinates;
   return esc(c.scenario)+(where?` <span class="muted">[${esc(where)}]</span>`:'');
@@ -83,6 +83,7 @@ function memberAddress(c,slug){
   return '/'+shareQuery({run:c.run,scenario:c.dir||null,org:activeOrg,collection:slug});
 }
 function failing(c){
+  if(c.outcome==='cancelled')return `<span class="muted">⊘ ${esc(c.failure||'cancelled')}</span>`;
   const f=c.failingStep;
   if(f)return `<span class="evfail">✗ ${esc(f.phase)}-${esc(String(f.index))} ${esc(f.action)}${f.reason?' — '+esc(f.reason):''}</span>`;
   return c.failure?`<span class="evfail">✗ ${esc(c.failure)}</span>`:'';

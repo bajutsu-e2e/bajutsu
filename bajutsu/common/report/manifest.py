@@ -295,6 +295,26 @@ def scenario_cancelled(entry: Mapping[str, object]) -> bool:
     return not entry.get("ok") and is_cancelled_failure(entry.get("failure"))
 
 
+# The failure an aborted run gives a scenario it left without a result, ahead of the abort's reason.
+UNFINISHED_FAILURE = "did not finish: the run aborted"
+
+
+def scenario_unfinished(manifest: Mapping[str, object], entry: Mapping[str, object]) -> bool:
+    """Whether an aborted run ended before *entry*'s scenario had a verdict of its own."""
+    failure = entry.get("failure")
+    return (
+        bool(manifest.get("aborted"))
+        and not entry.get("ok")
+        and isinstance(failure, str)
+        and failure.startswith(UNFINISHED_FAILURE)
+    )
+
+
+def scenario_unjudged(manifest: Mapping[str, object], entry: Mapping[str, object]) -> bool:
+    """Whether *entry* is no observation for a history view: cancelled, or never finished."""
+    return scenario_cancelled(entry) or scenario_unfinished(manifest, entry)
+
+
 def manifest_cancelled(manifest: Mapping[str, object]) -> bool:
     """Whether a stored run is red only because it was cancelled.
 
@@ -460,6 +480,7 @@ def history_summary(manifest: Mapping[str, object], *, vetted: bool = False) -> 
         "scenarioResults": [
             {"name": str(s.get("scenario", "")), "ok": bool(s.get("ok"))}
             | ({"cancelled": True} if scenario_cancelled(s) else {})
+            | ({"unfinished": True} if scenario_unfinished(manifest, s) else {})
             for s in scenarios
         ],
     }

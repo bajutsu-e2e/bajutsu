@@ -20,7 +20,7 @@ from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.report.load import rebake, result_from_entry
-from bajutsu.common.report.manifest import SCHEMA_VERSION, git_revision
+from bajutsu.common.report.manifest import SCHEMA_VERSION, UNFINISHED_FAILURE, git_revision
 from bajutsu.common.runner import evidence_sid, reroot_evidence
 from bajutsu.common.scenario import Redact, RedactPattern, Scenario
 
@@ -129,7 +129,7 @@ def recover_results(run_dir: Path, slots: Sequence[Slot], reason: str) -> list[R
                 scenario=slot.scenario.name,
                 ok=False,
                 steps=[],
-                failure=slot.failure or f"did not finish: the run aborted ({reason})",
+                failure=slot.failure or f"{UNFINISHED_FAILURE} ({reason})",
             )
         result.engine = slot.engine
         result.coordinates = slot.coordinates
