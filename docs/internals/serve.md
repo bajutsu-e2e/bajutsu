@@ -57,7 +57,7 @@ The standard library transport bounds a request body in four ways:
 | Worker | `/api/worker/{lease,decline,heartbeat,log,artifact,chain,handoff,handoff-response,batch-run,result,artifact-urls,scenario-url}` |
 | Metrics | `/metrics`, `/stats`, `/flakiness`, `/usage` |
 
-The paths come from [`routes/_shared.py`](../../bajutsu/serve/routes/_shared.py). To add an endpoint, add a `Route` with its `role` and put the logic in `operations/`. [`authz.required_role`](../../bajutsu/serve/authz.py) reads that role from the matched route.
+The paths come from [`routes/_shared.py`](../../bajutsu/serve/routes/_shared.py). To add an endpoint, add a `Route` with its `role` and put the logic in `operations/`.
 
 ## Live log stream
 
