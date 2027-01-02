@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _waits import wait_until
 from _worker_fakes import answer_posts
 
 from bajutsu.serve import jobs
@@ -125,9 +126,7 @@ def _cancel_on_the_log_route(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, 
     def execute(_spec: Any, *, on_job: Any, **_k: Any) -> Job:
         job = Job(cmd=["x"])
         on_job(job)
-        deadline = time.monotonic() + 5.0
-        while not job.cancelled and time.monotonic() < deadline:
-            time.sleep(0.01)
+        wait_until(lambda: job.cancelled, 5.0)
         return job
 
     monkeypatch.setattr(worker_http, "post_json", post)

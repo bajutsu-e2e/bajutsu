@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 import httpx
 import pytest
 from _shared import FakeProc
+from _waits import wait_until
 from _worker_fakes import answer_posts, fake_advertised_capabilities
 from fastapi.testclient import TestClient
 
@@ -588,7 +589,6 @@ def test_sigterm_to_a_worker_cancels_its_leased_run_and_ends_the_child(
 ) -> None:
     import socket
     import threading
-    import time
 
     # An Android fake target: a real worker refuses `--platform ios` off macOS (BE-0450), and this
     # test spawns one on whatever host runs the suite.
@@ -621,9 +621,7 @@ def test_sigterm_to_a_worker_cancels_its_leased_run_and_ends_the_child(
     thread.start()
     worker = None
     try:
-        deadline = time.time() + 10
-        while not server.started and time.time() < deadline:
-            time.sleep(0.02)
+        wait_until(lambda: server.started, 10, interval=0.02)
         started = httpx.post(
             f"http://127.0.0.1:{port}/api/run",
             json={"target": "demo", "scenario": slow.name, "backend": "fake"},
@@ -657,17 +655,13 @@ def test_sigterm_to_a_worker_cancels_its_leased_run_and_ends_the_child(
             stderr=subprocess.DEVNULL,
         )
         assert state.repository is not None
-        deadline = time.time() + 60
-        while time.time() < deadline and not _processes_naming(str(slow)):
-            time.sleep(0.2)
+        wait_until(lambda: _processes_naming(str(slow)), 60, interval=0.2)
         assert _processes_naming(str(slow)), "the worker never started the run"
         worker.send_signal(signal.SIGTERM)
         assert worker.wait(timeout=60) == 128 + signal.SIGTERM
         row = state.repository.get_job(job_id)
         assert row is not None and row["status"] == "cancelled"
-        deadline = time.time() + 10
-        while time.time() < deadline and _processes_naming(str(slow)):
-            time.sleep(0.2)
+        wait_until(lambda: not _processes_naming(str(slow)), 10, interval=0.2)
         assert not _processes_naming(str(slow)), "the run outlived its worker"
     finally:
         if worker is not None and worker.poll() is None:
@@ -1033,14 +1027,11 @@ def test_the_default_workspace_names_its_owner(tmp_path: Path) -> None:
 
 
 def test_the_current_job_records_its_process_group_for_a_supervisor(tmp_path: Path) -> None:
-    import time
 
     pgid_file = tmp_path / worker_workspace.JOB_PGID_FILE
     current = worker_mod._CurrentJob(pgid_file=pgid_file)
     current.attach(_Relay())  # type: ignore[arg-type]
-    deadline = time.time() + 5
-    while time.time() < deadline and not pgid_file.exists():
-        time.sleep(0.05)
+    wait_until(pgid_file.exists, 5)
     assert pgid_file.read_text(encoding="utf-8").strip() == "42"
     current.detach()
     assert not pgid_file.exists()
@@ -1100,7 +1091,6 @@ class _ExitedRelay(_Relay):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX process groups")
 def test_the_recorded_group_is_dropped_once_it_is_empty(tmp_path: Path) -> None:
-    import time
 
     child = subprocess.Popen(
         [sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True
@@ -1110,16 +1100,12 @@ def test_the_recorded_group_is_dropped_once_it_is_empty(tmp_path: Path) -> None:
     relay = _ExitedRelay(child.pid)
     try:
         current.attach(relay)  # type: ignore[arg-type]
-        deadline = time.time() + 5
-        while time.time() < deadline and not pgid_file.exists():
-            time.sleep(0.05)
+        wait_until(pgid_file.exists, 5)
         assert pgid_file.read_text(encoding="utf-8").strip() == str(child.pid)
         relay.group = None  # the job has no live child now
         child.kill()
         child.wait()
-        deadline = time.time() + 5
-        while time.time() < deadline and pgid_file.exists():
-            time.sleep(0.05)
+        wait_until(lambda: not pgid_file.exists(), 5)
         assert not pgid_file.exists()
     finally:
         current.detach()

@@ -9,12 +9,12 @@ from __future__ import annotations
 import io
 import json
 import threading
-import time
 import zipfile
 from pathlib import Path
 from typing import Any
 
 import pytest
+from _waits import wait_until
 
 from bajutsu.common.cloud.devicefarm import DeviceFarmError
 from bajutsu.serve import batch_provider as bp
@@ -69,9 +69,7 @@ class _Client:
             refuse = self.reject_all
         if refuse:
             # Held until a second job attempts too, so the two jobs' uploads overlap.
-            give_up = time.monotonic() + 30
-            while self.attempts < 2 and time.monotonic() < give_up:
-                time.sleep(0.01)
+            wait_until(lambda: self.attempts >= 2, 30)
             raise _RejectedUpload(refuse)
         with self._lock:
             used = {kwargs["appArn"], kwargs["test"]["testPackageArn"]}
@@ -242,10 +240,8 @@ def test_a_package_that_lacks_the_jobs_scenario_is_not_reused(tmp_path: Path) ->
         kwargs={"work_dir": only_a, "dest": tmp_path / "d0", "share": _SHARE},
     )
     first.start()
-    give_up = time.monotonic() + 30
-    while not client.scheduled:
-        assert first.is_alive() and time.monotonic() < give_up, "the first job never scheduled"
-        time.sleep(0.01)
+    wait_until(lambda: client.scheduled or not first.is_alive(), 30)
+    assert client.scheduled and first.is_alive(), "the first job never scheduled"
 
     errors = _together(provider, tmp_path, [(both, "b.yaml", _SHARE)])
     first.join(timeout=30)

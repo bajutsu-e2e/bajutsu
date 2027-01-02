@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _waits import wait_until
 from _worker_fakes import answer_posts
 from conftest import FakeObjectStore
 from sqlalchemy import create_engine
@@ -285,10 +286,7 @@ def _start_worker(
 
 
 def _until(condition: Callable[[], bool]) -> None:
-    give_up = time.monotonic() + _WAIT
-    while not condition():
-        assert time.monotonic() < give_up, "timed out"
-        time.sleep(0.01)
+    assert wait_until(condition, _WAIT), "timed out"
 
 
 def _status(state: ServeState, job_id: str) -> dict[str, Any]:

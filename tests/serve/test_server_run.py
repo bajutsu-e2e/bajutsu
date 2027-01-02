@@ -13,12 +13,12 @@ from __future__ import annotations
 import logging
 import socket
 import threading
-import time
 from pathlib import Path
 
 import httpx
 import pytest
 from _shared import log_field, patch_gcs_client, project
+from _waits import wait_until
 
 from bajutsu import serve as srv
 from bajutsu.serve import bootstrap
@@ -1040,9 +1040,7 @@ def test_asgi_server_serves_the_app_over_a_real_socket(tmp_path: Path) -> None:
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     try:
-        deadline = time.time() + 10
-        while not server.started and time.time() < deadline:
-            time.sleep(0.02)
+        wait_until(lambda: server.started, 10, interval=0.02)
         assert server.started, "uvicorn server did not start"
         resp = httpx.get(f"http://127.0.0.1:{port}/api/runs", timeout=5)
         assert resp.status_code == 200 and resp.json() == []
@@ -1073,9 +1071,7 @@ def test_sse_route_delivers_keepalive_over_the_wire(
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     try:
-        deadline = time.time() + 10
-        while not server.started and time.time() < deadline:
-            time.sleep(0.02)
+        wait_until(lambda: server.started, 10, interval=0.02)
         assert server.started
         seen_line = seen_keepalive = False
         with httpx.stream("GET", f"http://127.0.0.1:{port}/api/jobs/w/events", timeout=5) as r:

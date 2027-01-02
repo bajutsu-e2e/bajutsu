@@ -8,12 +8,12 @@ heuristic diagnosis itself runs for real in the HTTP integration test.
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 from _shared import FakeProc, WorkerStandIn, project
+from _waits import wait_until
 
 from bajutsu.serve import operations as ops
 from bajutsu.serve.state import ServeState
@@ -41,11 +41,7 @@ def _write_run(state: ServeState, run_id: str) -> str:
 
 
 def _await_done(state: ServeState, job_id: str) -> None:
-    for _ in range(300):
-        if state.jobs[job_id].status == "done":
-            return
-        time.sleep(0.01)
-    raise AssertionError("job did not finish")
+    assert wait_until(lambda: state.jobs[job_id].status == "done", 10), "job did not finish"
 
 
 def test_start_triage_requires_config(tmp_path: Path) -> None:

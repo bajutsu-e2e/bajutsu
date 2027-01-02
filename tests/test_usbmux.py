@@ -13,13 +13,13 @@ import plistlib
 import socket
 import struct
 import threading
-import time
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+from _waits import wait_until
 
 from bajutsu.common.platform_lifecycle.environments.xcuitest import _usbmux as usbmux
 from bajutsu.common.platform_lifecycle.environments.xcuitest._usbmux import (
@@ -299,10 +299,7 @@ def test_close_wakes_a_live_tunnel(mux_path: Path) -> None:
         with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
             silent.settimeout(5)
             device_side, _ = silent.accept()  # the splice is live and idle
-            deadline = time.monotonic() + 5
-            while not fwd._open and time.monotonic() < deadline:
-                time.sleep(0.01)
-            assert fwd._open, "the tunnel never registered as open"
+            assert wait_until(lambda: fwd._open, 5), "the tunnel never registered as open"
             fwd.close()
             assert _read_to_eof(client) == b""
             device_side.close()

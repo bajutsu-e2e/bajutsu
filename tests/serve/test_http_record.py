@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -19,6 +18,7 @@ from _shared import (
     _serve,
     project,
 )
+from _waits import wait_until
 
 from bajutsu import serve as srv
 
@@ -54,12 +54,8 @@ def test_http_record_authors_scenario(tmp_path: Path) -> None:
         )
         resp = json.loads(urllib.request.urlopen(req).read())
         assert resp["path"].endswith("authored.yaml")
-        j: Any = None
-        for _ in range(100):
-            j = _get_json(port, "/api/jobs/" + resp["jobId"])
-            if j["status"] == "done":
-                break
-            time.sleep(0.02)
+        wait_until(lambda: _get_json(port, "/api/jobs/" + resp["jobId"])["status"] == "done", 10)
+        j = _get_json(port, "/api/jobs/" + resp["jobId"])
         assert j["status"] == "done" and j["ok"] is True
         assert j["outPath"] == resp["path"]
         cmd = captured[0]

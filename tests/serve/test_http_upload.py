@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import io
 import json
-import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -19,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from _shared import FakeObjectStore, FakeProc, WorkerStandIn, _get_json, _post, _serve, fake_popen
+from _waits import wait_until
 
 from bajutsu import serve as srv
 from bajutsu.serve import handler as handler_mod
@@ -116,28 +116,27 @@ def _extracted_dirs(tmp_path: Path) -> list[Path]:
 
 
 def _wait_done(port: int, job_id: str) -> dict[str, Any]:
-    for _ in range(200):
+    def job() -> dict[str, Any]:
         j = _get_json(port, "/api/jobs/" + job_id)
         assert isinstance(j, dict)
-        if j["status"] == "done":
-            assert isinstance(j, dict)
-            return j
-        time.sleep(0.02)
-    raise AssertionError("job did not finish")
+        return j
+
+    assert wait_until(lambda: job()["status"] == "done", 10, interval=0.02), "job did not finish"
+    return job()
 
 
 def _eventually(predicate: Any) -> bool:
     """Poll *predicate* until it holds — provenance recording runs in the job's `finally` (just before
     the live stream closes), so it lands a hair after `status: done`. A predicate that raises (e.g.
     reading a file mid-write) counts as "not yet", not a failure."""
-    for _ in range(200):
+
+    def holds() -> bool:
         try:
-            if predicate():
-                return True
+            return bool(predicate())
         except Exception:
-            pass  # a transient read of a file mid-write (etc.) — treat as "not ready", poll again
-        time.sleep(0.02)
-    return False
+            return False  # a transient read of a file mid-write (etc.): poll again
+
+    return wait_until(holds, 10, interval=0.02)
 
 
 def test_upload_binds_as_active_config(tmp_path: Path) -> None:
