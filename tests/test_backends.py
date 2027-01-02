@@ -24,6 +24,7 @@ from bajutsu.common.backends import (
 )
 from bajutsu.common.config import DeviceProvider, Effective, IosConfig, WebConfig, XcuitestConfig
 from bajutsu.common.drivers import base
+from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.drivers.adb import HierarchyRead
 from bajutsu.common.scenario import Redact, Scenario
 
@@ -300,6 +301,15 @@ def test_make_driver_fake() -> None:
     fake = make_driver("fake", "U")
     assert fake.name == "fake"
     assert base.Capability.QUERY in fake.capabilities()
+
+
+def test_make_driver_refuses_another_actuators_deps() -> None:
+    with pytest.raises(TypeError, match=r"XcuitestDeps.*AdbDeps"):
+        make_driver("xcuitest", "UDID-1", AdbDeps())
+
+
+def test_make_driver_fake_ignores_the_deps_it_is_given() -> None:
+    assert isinstance(make_driver("fake", "U", AdbDeps()), FakeDriver)
 
 
 def test_make_driver_threads_fetch_hierarchy_to_the_adb_driver() -> None:
