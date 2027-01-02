@@ -77,7 +77,7 @@ The page keeps the ids of a running run, record, crawl, and run set in `sessionS
 
 ## Job queue
 
-`JobKind` is `run`, `run-set`, or `record`. It can also be `crawl` or `triage`. The `Repository` Protocol ([`repository.py`](../../bajutsu/serve/server/db/repository.py)) is the queue. [`JobKind`](../../bajutsu/serve/state/job.py) lists the kinds.
+`JobKind` is `run`, `run-set`, or `record`. It can also be `crawl` or `triage`. The `Repository` Protocol ([`repository.py`](../../bajutsu/serve/server/db/repository.py)) is the queue. It composes one Protocol per concern, such as `RunStore`, `JobStore`, and `LeaseStore`. [`JobKind`](../../bajutsu/serve/state/job.py) lists the kinds.
 
 | Method | Meaning |
 |---|---|
