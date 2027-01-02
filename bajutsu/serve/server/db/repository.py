@@ -241,6 +241,9 @@ class Repository(Protocol):
     def user_org(self, user_id: str) -> str | None:
         """The user's org id, or None if there is no such user (BE-0015 multi-tenancy)."""
 
+    def list_org_member_ids(self, org_id: str) -> list[str]:
+        """Every user who is in *org_id* or may switch into it."""
+
     def set_user_orgs(self, user_id: str, memberships: dict[str, str]) -> None:
         """Replace the set of orgs *user_id* may act as, mapping each org id to its role.
 

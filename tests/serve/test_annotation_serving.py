@@ -48,19 +48,20 @@ def test_an_attached_file_is_served_sandboxed(tmp_path: Path) -> None:
     client = TestClient(make_app(_runs(tmp_path)))
     attached = client.get(f"/runs/{_ATTACHED}")
     assert attached.status_code == 200
-    assert attached.headers["Content-Security-Policy"] == "sandbox"
+    assert "sandbox" in attached.headers.get_list("Content-Security-Policy")
     ranged = client.get(f"/runs/{_ATTACHED}", headers={"Range": "bytes=0-3"})
-    assert ranged.headers["Content-Security-Policy"] == "sandbox"
-    assert "Content-Security-Policy" not in client.get("/runs/r1/report.html").headers
+    assert "sandbox" in ranged.headers.get_list("Content-Security-Policy")
+    report = client.get("/runs/r1/report.html")
+    assert "sandbox" not in report.headers.get_list("Content-Security-Policy")
 
 
 def test_the_stdlib_handler_serves_an_attached_file_sandboxed(tmp_path: Path) -> None:
     server, port = _serve(_runs(tmp_path))
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/runs/{_ATTACHED}") as attached:
-            assert attached.headers["Content-Security-Policy"] == "sandbox"
+            assert "sandbox" in attached.headers.get_all("Content-Security-Policy")
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/runs/r1/report.html") as report:
-            assert report.headers["Content-Security-Policy"] is None
+            assert "sandbox" not in report.headers.get_all("Content-Security-Policy")
     finally:
         server.shutdown()
         server.server_close()

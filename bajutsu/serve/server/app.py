@@ -25,6 +25,7 @@ response headers.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import errno
 import functools
@@ -48,7 +49,7 @@ from starlette.requests import ClientDisconnect
 from starlette.types import Receive, Scope, Send
 
 from bajutsu.common.run_meta.object_store import content_type_for
-from bajutsu.serve import api_keys, gate, oplog
+from bajutsu.serve import api_keys, authz, gate, oplog
 from bajutsu.serve import operations as ops
 from bajutsu.serve.artifacts import SANDBOX_POLICY
 from bajutsu.serve.handler import (
@@ -87,6 +88,21 @@ _OAUTH_LOGIN = "/api/oauth/login"
 _OAUTH_CALLBACK = "/api/oauth/callback"
 
 _logger = logging.getLogger(__name__)
+
+
+def _https(request: Request) -> bool:
+    return gate.served_over_https(request.url.scheme, request.headers.get("x-forwarded-proto"))
+
+
+def _set_session_cookie(resp: Response, request: Request, sid: str) -> None:
+    resp.set_cookie(
+        _SESSION_COOKIE,
+        sid,
+        httponly=True,
+        samesite="strict",
+        path="/",
+        secure=_https(request),
+    )
 
 
 def _result(payload_status: tuple[Any, int]) -> Response:
@@ -427,7 +443,9 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
             decision = gate.decide(facts)
         refusal = decision.refusal
         if refusal is not None:
-            return _hardened(JSONResponse({"error": refusal.error}, status_code=refusal.status))
+            return _hardened(
+                request, JSONResponse({"error": refusal.error}, status_code=refusal.status)
+            )
         caller = decision.caller
         request.state.caller = caller
         request.state.machine_org = decision.machine_org
@@ -454,13 +472,22 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
             # uncaught exception here is more likely to carry another tenant's data or config.
             # CodeQL's py/stack-trace-exposure flagged exactly this divergence; the full message
             # and traceback still reach oplog above, only the client-visible body is generic.
-            return _hardened(JSONResponse({"error": "internal server error"}, status_code=500))
-        return _hardened(response)
+            return _hardened(
+                request, JSONResponse({"error": "internal server error"}, status_code=500)
+            )
+        return _hardened(request, response)
 
-    def _hardened(response: Response) -> Response:
+    def _hardened(request: Request, response: Response) -> Response:
         # The shared hardening headers on every response (BE-0051); defined once in `gate` so both
         # backends emit the identical set (BE-0253).
-        response.headers.update(gate.HARDENING_HEADERS)
+        for name, value in gate.HARDENING_HEADERS.items():
+            # Appended, so a sandboxed artifact keeps its own policy beside this one.
+            if name == "Content-Security-Policy":
+                response.headers.append(name, value)
+            else:
+                response.headers[name] = value
+        if _https(request):
+            response.headers[gate.HSTS_HEADER[0]] = gate.HSTS_HEADER[1]
         return response
 
     # --- SPA + static run artifacts (off_loop, bespoke) ---
@@ -578,9 +605,10 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         if isinstance(body, Response):
             return body
         payload, status, sid = ops.login(state, str(body.get("token", "") or ""))
+        await asyncio.sleep(authz.login_delay(status))
         resp = JSONResponse(payload, status_code=status)
         if sid is not None:
-            resp.set_cookie(_SESSION_COOKIE, sid, httponly=True, samesite="strict", path="/")
+            _set_session_cookie(resp, request, sid)
         return resp
 
     @app.post(_LOGOUT_PATH)
@@ -591,7 +619,13 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         )
         resp = JSONResponse(payload, status_code=status)
         if status == 200:
-            resp.delete_cookie(_SESSION_COOKIE, path="/", httponly=True, samesite="strict")
+            resp.delete_cookie(
+                _SESSION_COOKIE,
+                path="/",
+                httponly=True,
+                samesite="strict",
+                secure=_https(request),
+            )
         return resp
 
     @app.post(gate.OIDC_EXCHANGE_PATH)
@@ -614,11 +648,11 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         )
         resp = JSONResponse(payload, status_code=status)
         if sid is not None:
-            resp.set_cookie(_SESSION_COOKIE, sid, httponly=True, samesite="strict", path="/")
+            _set_session_cookie(resp, request, sid)
         return resp
 
     @app.get(_OAUTH_LOGIN)
-    async def oauth_login() -> Response:
+    async def oauth_login(request: Request) -> Response:
         # Mirror of the stdlib handler's `_oauth_login`: redirect to GitHub, stash the CSRF state in
         # a short-lived SameSite=Lax cookie (so it survives the redirect back).
         payload, status, csrf = ops.oauth_login(state)
@@ -626,7 +660,13 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
             return JSONResponse(payload, status_code=status)
         resp = RedirectResponse(payload["redirect"], status_code=302)
         resp.set_cookie(
-            _OAUTH_STATE_COOKIE, csrf, httponly=True, samesite="lax", path="/", max_age=600
+            _OAUTH_STATE_COOKIE,
+            csrf,
+            httponly=True,
+            samesite="lax",
+            path="/",
+            max_age=600,
+            secure=_https(request),
         )
         return resp
 
@@ -646,8 +686,8 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         if status != 200 or sid is None:
             return JSONResponse(payload, status_code=status)
         resp = RedirectResponse("/", status_code=302)
-        resp.set_cookie(_SESSION_COOKIE, sid, httponly=True, samesite="strict", path="/")
-        resp.delete_cookie(_OAUTH_STATE_COOKIE, path="/")
+        _set_session_cookie(resp, request, sid)
+        resp.delete_cookie(_OAUTH_STATE_COOKIE, path="/", secure=_https(request))
         return resp
 
     # --- raw-body uploads (off_loop) ---

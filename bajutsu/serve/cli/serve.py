@@ -40,6 +40,28 @@ def _is_loopback(host: str) -> bool:
         return False  # a hostname we can't classify — treat as non-loopback (needs a token)
 
 
+# A token reachable over the network has to outlast guessing.
+_MIN_TOKEN_LENGTH = 16
+
+
+def _require_network_token(host: str, token: str) -> None:
+    """Refuse to expose the server beyond loopback without a token that resists guessing."""
+    if _is_loopback(host):
+        return
+    if not token:
+        typer.echo(
+            f"refusing to bind non-loopback host {host!r} without a token — "
+            "pass --token or set BAJUTSU_SERVE_TOKEN"
+        )
+        raise typer.Exit(2)
+    if len(token) < _MIN_TOKEN_LENGTH:
+        typer.echo(
+            f"refusing to bind non-loopback host {host!r}: the token must be at least "
+            f"{_MIN_TOKEN_LENGTH} characters (`openssl rand -hex 24` makes one)"
+        )
+        raise typer.Exit(2)
+
+
 def _refuse_removed_command_policy(*, upload_exec: str, allow_remote_build: bool) -> None:
     """Refuse the server-wide command options BE-0492 moved onto each worker, naming the new home.
 
@@ -199,12 +221,7 @@ def serve(
     from bajutsu.serve import serve as _serve
 
     resolved_token = token or os.environ.get("BAJUTSU_SERVE_TOKEN") or ""
-    if not _is_loopback(host) and not resolved_token:
-        typer.echo(
-            f"refusing to bind non-loopback host {host!r} without a token — "
-            "pass --token or set BAJUTSU_SERVE_TOKEN"
-        )
-        raise typer.Exit(2)
+    _require_network_token(host, resolved_token)
 
     if backend:
         # Deprecated for one release (BE-0449): a typo still fails loudly, and a known value only

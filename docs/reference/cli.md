@@ -212,7 +212,7 @@ A variable already set to a non-empty value in the real environment always wins.
 - Starts the UI and the API ([`serve.py`](../../bajutsu/serve/cli/serve.py)).
 - It binds `--host` (default `127.0.0.1`) and `--port` (default 8765).
 - Every job waits in the queue for a `bajutsu worker`. `make serve` starts one beside the server.
-- A non-loopback address needs `--token` or `BAJUTSU_SERVE_TOKEN`, else exit 2.
+- A non-loopback address needs `--token` or `BAJUTSU_SERVE_TOKEN` of 16 characters or more, else exit 2.
 - See [serve internals](../internals/serve.md) and [web UI](../guides/web-ui.md).
 
 ### worker

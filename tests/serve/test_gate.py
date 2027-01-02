@@ -13,12 +13,22 @@ from bajutsu.serve.sessions import MACHINE
 from bajutsu.serve.state import SessionManager
 
 
-def test_hardening_headers_are_the_three_documented_ones() -> None:
-    assert gate.HARDENING_HEADERS == {
+def test_hardening_headers_are_the_documented_ones() -> None:
+    headers = dict(gate.HARDENING_HEADERS)
+    csp = headers.pop("Content-Security-Policy")
+    assert csp.startswith("script-src 'self' 'sha256-")
+    assert headers == {
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
         "Referrer-Policy": "no-referrer",
     }
+
+
+def test_https_is_seen_directly_or_through_a_proxy() -> None:
+    assert gate.served_over_https("https", None)
+    assert gate.served_over_https("http", "HTTPS, http")
+    assert not gate.served_over_https("http", None)
+    assert not gate.served_over_https("http", "http")
 
 
 def test_allowed_hosts_loopback_bind_accepts_every_loopback_name() -> None:

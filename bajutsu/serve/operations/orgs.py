@@ -202,8 +202,9 @@ def update_org_membership(
 
     The same granularity a configuration edit already had, rather than per-entry add/remove: an
     admin sees the whole roster and sends back the whole roster, so two concurrent edits can't
-    interleave into a membership neither of them asked for. Takes effect on the next sign-in, like
-    every other membership change (BE-0313 recomputes on every login).
+    interleave into a membership neither of them asked for. A change ends the sessions of everyone
+    in the org or able to switch into it, apart from the acting admin, so it takes effect at their
+    next sign-in (BE-0313 recomputes on every login).
     """
     if state.repository is None:
         return _NO_ORG_STORE
@@ -216,7 +217,8 @@ def update_org_membership(
         return {
             "error": f"{DEFAULT_ORG!r} is the sign-in fallback; its membership is not editable"
         }, 409
-    if state.repository.get_org(slug) is None:
+    before = state.repository.get_org(slug)
+    if before is None:
         return {"error": f"no org named {slug!r}"}, 404
     members, invalid = _string_list(body.get("members"), "members")
     if invalid is not None:
@@ -254,6 +256,22 @@ def update_org_membership(
         allowed_repositories=allowed_repositories,
     ):
         return {"error": f"no org named {slug!r}"}, 404
+    changed = any(
+        set(old) != set(new)
+        for old, new in (
+            (before.members, members),
+            (before.github_orgs, github_orgs),
+            (before.github_teams, github_teams),
+            (before.editor_teams, editor_teams),
+        )
+    )
+    revoked = 0
+    if changed:
+        # A role is computed only at sign-in, so a live session keeps the access it was issued
+        # with. The acting admin is admitted by their admin Team, which this roster cannot remove.
+        affected = set(state.repository.list_org_member_ids(slug)) - {actor}
+        revoked = state.auth.sessions.revoke_identities(sorted(affected))
+        state.drop_revoked_bindings()
     _record_audit(
         state,
         actor,
@@ -270,6 +288,7 @@ def update_org_membership(
             "githubOrgs": github_orgs,
             "githubTeams": github_teams,
             "editorTeams": editor_teams,
+            "sessionsRevoked": revoked,
             **(
                 {"allowedRepositories": allowed_repositories}
                 if allowed_repositories is not None

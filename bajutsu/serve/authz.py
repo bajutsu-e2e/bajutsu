@@ -36,6 +36,15 @@ if TYPE_CHECKING:  # keeps the default serve/CLI path free of `serve.server` (se
 _logger = logging.getLogger(__name__)
 
 
+# Slows one connection's guessing; the minimum token length is what bounds a parallel attempt.
+LOGIN_FAILURE_DELAY_SECONDS = 1.0
+
+
+def login_delay(status: int) -> float:
+    """Seconds the transport holds back a `login` answer of *status*."""
+    return LOGIN_FAILURE_DELAY_SECONDS if status == 401 else 0.0
+
+
 def login(state: ServeState, token: str) -> tuple[Any, int, str | None]:
     """Validate the shared token and, on success, mint a session id for the shell to set as a
     cookie. Returns ``(payload, status, session_id | None)``.
