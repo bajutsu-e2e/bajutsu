@@ -2745,3 +2745,35 @@ def test_device_pool_asks_for_the_prestarted_kinds_the_scenario_requests(
     assert [r.kinds for r in requests] == ([expected] if expected else [])
     if expected:
         assert requests[0].staging_dir.is_dir()
+
+
+def test_device_pool_returns_the_device_when_a_lease_fails_before_launch() -> None:
+    # Resolving the actuator and its evidence runs before the launch; a failure there must not keep
+    # the udid out of the free queue, or the next lease would block forever.
+    def _broken_providers(*_args: object) -> tuple[dict[str, str], dict[str, str]]:
+        raise RuntimeError("no provider")
+
+    lease, shutdown = device_pool(
+        ["UDID-A"],
+        ["fake"],
+        _eff(),
+        Path("runs"),
+        available=lambda b: True,
+        evidence_providers=_broken_providers,
+    )
+    errors: list[str] = []
+
+    def _lease_twice() -> None:
+        for _ in range(2):
+            try:
+                lease(_eff(), _scn("a"))
+            except RuntimeError as e:
+                errors.append(str(e))
+
+    # A daemon thread, so a leaked device fails this test instead of hanging the suite.
+    worker = threading.Thread(target=_lease_twice, daemon=True)
+    worker.start()
+    worker.join(timeout=10)
+    shutdown()
+
+    assert errors == ["no provider", "no provider"]
