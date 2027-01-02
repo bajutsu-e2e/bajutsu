@@ -709,21 +709,26 @@ def test_resident_read_fallback_captures_stall_diagnostics(monkeypatch: pytest.M
     assert captured == [("U", "resident-read")]
 
 
-def test_the_act_path_never_captures_stall_diagnostics(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "reply",
+    [
+        pytest.param(AdbActUnsupported("no /act endpoint"), id="act-unsupported"),
+        pytest.param(adb_driver_mod.AdbActUncertain("reply lost"), id="act-uncertain"),
+        pytest.param(AdbResidentError("connection reset"), id="connection-reset"),
+    ],
+)
+def test_the_act_path_never_captures_stall_diagnostics(
+    reply: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # `AdbActUnsupported` (an older server with no /act endpoint) and `AdbActUncertain` (a lost
     # response the driver deliberately treats as landed) both fire during perfectly healthy runs and
     # mean the opposite of a stall. Capturing there would spend the per-run cap before a genuine
     # stall could use it — the one case the probe exists for — so the act path is excluded outright.
-    for reply in (
-        AdbActUnsupported("no /act endpoint"),
-        adb_driver_mod.AdbActUncertain("reply lost"),
-        AdbResidentError("connection reset"),
-    ):
-        captured = _recording_stall_capture(monkeypatch)
-        act, _seen = _recording_act([reply, True])
-        run, _calls = _capturing_run([FIXTURE])
-        AdbDriver("U", run=run, act=act).tap({"id": "stable.submit"})
-        assert captured == [], reply
+    captured = _recording_stall_capture(monkeypatch)
+    act, _seen = _recording_act([reply, True])
+    run, _calls = _capturing_run([FIXTURE])
+    AdbDriver("U", run=run, act=act).tap({"id": "stable.submit"})
+    assert captured == [], reply
 
 
 def test_resident_failure_latches_to_dump_for_the_rest_of_the_lease() -> None:
@@ -866,7 +871,7 @@ def test_viewport_prefers_override_size() -> None:
     assert AdbDriver("U", run=run).viewport() == (720.0, 1600.0)
 
 
-def test_type_text_passes_value_over_stdin_not_argv(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_type_text_passes_value_over_stdin_not_argv() -> None:
     # BE-0155: a typed value (which may be a secret / OTP) goes to `adb shell` on
     # stdin, never in the adb argv where `ps` could read it.
     calls: list[tuple[list[str], str]] = []
@@ -874,8 +879,7 @@ def test_type_text_passes_value_over_stdin_not_argv(monkeypatch: pytest.MonkeyPa
     def fake_run_text(cmd: list[str], script: str) -> None:
         calls.append((cmd, script))
 
-    monkeypatch.setattr(AdbDriver, "_run_text", staticmethod(fake_run_text))
-    AdbDriver("U", run=lambda a: "").type_text("${secrets.password} val")
+    AdbDriver("U", run=lambda a: "", run_text=fake_run_text).type_text("${secrets.password} val")
 
     ((cmd, script),) = calls
     assert cmd == ["adb", "-s", "U", "shell"]  # no command on the argv
@@ -921,35 +925,36 @@ def _no_shell(_cmd: list[str], _script: str) -> None:
 
 
 @pytest.mark.parametrize("text", ["馬術", "a%sb馬"])
-def test_type_text_routes_what_input_text_cannot_carry_to_the_server(
-    monkeypatch: pytest.MonkeyPatch, text: str
-) -> None:
-    monkeypatch.setattr(AdbDriver, "_run_text", staticmethod(_no_shell))
+def test_type_text_routes_what_input_text_cannot_carry_to_the_server(text: str) -> None:
     typed: list[str] = []
-    AdbDriver("U", run=lambda a: "", type_on_device=lambda t, _since: typed.append(t)).type_text(
-        text
-    )
+    AdbDriver(
+        "U",
+        run=lambda a: "",
+        run_text=_no_shell,
+        type_on_device=lambda t, _since: typed.append(t),
+    ).type_text(text)
     assert typed == [text]
 
 
-def test_type_text_keeps_plain_ascii_on_input_text(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_type_text_keeps_plain_ascii_on_input_text() -> None:
     # Real key events stay the route for what they can express, so existing scenarios do not change.
     scripts: list[str] = []
-    monkeypatch.setattr(
-        AdbDriver, "_run_text", staticmethod(lambda _cmd, script: scripts.append(script))
-    )
 
     def _no_server(_text: str, _since: float | None) -> None:
         raise AssertionError("plain ASCII must stay on `input text`")
 
-    AdbDriver("U", run=lambda a: "", type_on_device=_no_server).type_text("horse")
+    AdbDriver(
+        "U",
+        run=lambda a: "",
+        run_text=lambda _cmd, script: scripts.append(script),
+        type_on_device=_no_server,
+    ).type_text("horse")
     assert scripts == ["input text horse"]
 
 
-def test_type_text_fails_the_step_without_a_server(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(AdbDriver, "_run_text", staticmethod(_no_shell))
+def test_type_text_fails_the_step_without_a_server() -> None:
     with pytest.raises(base.UnsupportedAction, match="needs the resident UI Automator server"):
-        AdbDriver("U", run=lambda a: "").type_text("馬")
+        AdbDriver("U", run=lambda a: "", run_text=_no_shell).type_text("馬")
 
 
 @pytest.mark.parametrize(
@@ -969,16 +974,14 @@ def test_type_text_fails_the_step_on_a_refusal_naming_the_reason(
         AdbDriver("U", run=lambda a: "", type_on_device=_refuse).type_text("馬")
 
 
-def test_server_text_entry_postdates_the_previous_entry_on_either_route(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_server_text_entry_postdates_the_previous_entry_on_either_route() -> None:
     # `/type` rewrites the whole field from its read, so a read older than the last entry would erase it.
-    monkeypatch.setattr(AdbDriver, "_run_text", staticmethod(lambda _cmd, _script: None))
     clock = iter([10.0, 20.0, 30.0])
     sent: list[float | None] = []
     driver = AdbDriver(
         "U",
         run=lambda a: "",
+        run_text=lambda _cmd, _script: None,
         fetch_clock=lambda: next(clock),
         type_on_device=lambda _t, since: sent.append(since),
     )
@@ -1008,111 +1011,102 @@ def test_type_text_does_not_resend_after_a_lost_reply(caplog: pytest.LogCaptureF
 
 
 def _keys_driver(
-    monkeypatch: pytest.MonkeyPatch,
     keys: Callable[[str, float | None], float | None],
     **kwargs: Any,
 ) -> tuple[AdbDriver, list[str]]:
     """A driver offered the `/keys` route, and the scripts its `input text` route ran."""
     scripts: list[str] = []
-    monkeypatch.setattr(
-        AdbDriver, "_run_text", staticmethod(lambda _cmd, script: scripts.append(script))
+    driver = AdbDriver(
+        "U",
+        run=lambda a: "",
+        run_text=lambda _cmd, script: scripts.append(script),
+        keys_on_device=keys,
+        **kwargs,
     )
-    return AdbDriver("U", run=lambda a: "", keys_on_device=keys, **kwargs), scripts
+    return driver, scripts
 
 
 @pytest.mark.parametrize("text", ["horse", " 100%sure"])
-def test_type_text_types_7_bit_text_through_the_servers_key_events(
-    monkeypatch: pytest.MonkeyPatch, text: str
-) -> None:
+def test_type_text_types_7_bit_text_through_the_servers_key_events(text: str) -> None:
     # `%s` included: only `input text` needs it split into two calls.
     typed: list[str] = []
-    driver, scripts = _keys_driver(monkeypatch, lambda t, _since: typed.append(t))
+    driver, scripts = _keys_driver(lambda t, _since: typed.append(t))
     driver.type_text(text)
     assert typed == [text]
     assert scripts == []
 
 
-def test_type_text_keeps_text_beyond_7_bits_on_type(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_type_text_keeps_text_beyond_7_bits_on_type() -> None:
     typed: list[str] = []
 
     def _no_keys(_text: str, _since: float | None) -> float | None:
         raise AssertionError("no key map holds this text")
 
-    driver, _ = _keys_driver(monkeypatch, _no_keys, type_on_device=lambda t, _s: typed.append(t))
+    driver, _ = _keys_driver(_no_keys, type_on_device=lambda t, _s: typed.append(t))
     driver.type_text("馬")
     assert typed == ["馬"]
 
 
-def test_a_server_without_keys_costs_one_request_per_lease(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_server_without_keys_costs_one_request_per_lease() -> None:
     calls: list[str] = []
 
     def _old(text: str, _since: float | None) -> float | None:
         calls.append(text)
         raise AdbActUnsupported("resident server has no /keys endpoint (HTTP 404)")
 
-    driver, scripts = _keys_driver(monkeypatch, _old)
+    driver, scripts = _keys_driver(_old)
     driver.type_text("one")
     driver.type_text("two")
     assert calls == ["one"]
     assert scripts == ["input text one", "input text two"]
 
 
-def test_a_request_that_never_left_falls_back_without_latching(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_request_that_never_left_falls_back_without_latching() -> None:
     calls: list[str] = []
 
     def _unreachable(text: str, _since: float | None) -> float | None:
         calls.append(text)
         raise AdbResidentUnreachable("connect refused")
 
-    driver, scripts = _keys_driver(monkeypatch, _unreachable)
+    driver, scripts = _keys_driver(_unreachable)
     driver.type_text("one")
     driver.type_text("two")
     assert calls == ["one", "two"]
     assert scripts == ["input text one", "input text two"]
 
 
-def test_a_focused_node_that_is_not_editable_takes_input_text_without_latching(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_focused_node_that_is_not_editable_takes_input_text_without_latching() -> None:
     calls: list[str] = []
 
     def _declined(text: str, _since: float | None) -> float | None:
         calls.append(text)
         raise AdbKeysDeclined("the focused node is not editable")
 
-    driver, scripts = _keys_driver(monkeypatch, _declined)
+    driver, scripts = _keys_driver(_declined)
     driver.type_text("1234")
     driver.type_text("5678")
     assert calls == ["1234", "5678"]
     assert scripts == ["input text 1234", "input text 5678"]
 
 
-def test_an_answered_refusal_fails_the_step_and_never_retypes(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_an_answered_refusal_fails_the_step_and_never_retypes() -> None:
     def _rejected(_text: str, _since: float | None) -> float | None:
         raise AdbResidentError("resident key entry returned HTTP 500: a key was rejected")
 
-    driver, scripts = _keys_driver(monkeypatch, _rejected)
+    driver, scripts = _keys_driver(_rejected)
     with pytest.raises(base.UnsupportedAction, match="HTTP 500"):
         driver.type_text("abc")
     assert scripts == []
 
 
-def test_a_lost_keys_reply_is_not_resent(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_a_lost_keys_reply_is_not_resent(caplog: pytest.LogCaptureFixture) -> None:
     calls: list[str] = []
 
     def _lost(text: str, _since: float | None) -> float | None:
         calls.append(text)
         raise AdbActUncertain("reply lost")
 
-    driver, scripts = _keys_driver(monkeypatch, _lost)
+    driver, scripts = _keys_driver(_lost)
     driver.type_text("s3cret")
     assert calls == ["s3cret"]
     assert scripts == []
@@ -1126,18 +1120,16 @@ def test_a_lost_keys_reply_is_not_resent(
     ids=["confirmed", "unconfirmed", "mark-not-after-entry"],
 )
 def test_only_a_text_change_after_the_entry_spares_the_read_barrier(
-    monkeypatch: pytest.MonkeyPatch, published: float | None, armed: bool
+    published: float | None, armed: bool
 ) -> None:
-    driver, _ = _keys_driver(monkeypatch, lambda _t, _s: published, fetch_clock=lambda: 10.0)
+    driver, _ = _keys_driver(lambda _t, _s: published, fetch_clock=lambda: 10.0)
     driver.type_text("abc")  # no read yet, so there is no projection to lend the barrier
     assert (driver._catchup is not None) is armed
     if driver._catchup is not None:
         assert driver._catchup.actuation_mark == 10.0
 
 
-def test_a_keys_entry_postdates_the_previous_text_entry(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_keys_entry_postdates_the_previous_text_entry() -> None:
     clock = iter([10.0, 20.0])
     sent: list[float | None] = []
 
@@ -1145,7 +1137,7 @@ def test_a_keys_entry_postdates_the_previous_text_entry(
         sent.append(since)
         return 100.0
 
-    driver, _ = _keys_driver(monkeypatch, _record, fetch_clock=lambda: next(clock))
+    driver, _ = _keys_driver(_record, fetch_clock=lambda: next(clock))
     driver.type_text("a")
     driver.type_text("b")
     assert sent == [None, 10.0]
@@ -1654,7 +1646,7 @@ def test_select_option_unsupported() -> None:
         driver.select_option({"id": "nav.theme-picker"}, "midnight")
 
 
-def test_screenshot_writes_capture_bytes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_screenshot_writes_capture_bytes(tmp_path: Path) -> None:
     captured: list[list[str]] = []
 
     def fake_capture(cmd: list[str], path: str) -> None:
@@ -1662,18 +1654,15 @@ def test_screenshot_writes_capture_bytes(tmp_path: Path, monkeypatch: pytest.Mon
         with Path(path).open("wb") as f:
             f.write(b"PNG")
 
-    monkeypatch.setattr(adb.Env, "_run_capture", staticmethod(fake_capture))
     out = tmp_path / "shot.png"
-    AdbDriver("U", run=lambda a: "").screenshot(str(out))
+    AdbDriver("U", run=lambda a: "", capture=fake_capture).screenshot(str(out))
     assert out.read_bytes() == b"PNG"
     assert captured == [["adb", "-s", "U", "exec-out", "screencap", "-p"]]
 
 
-def test_background_screenshot_goes_through_the_same_capture_seam(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_background_screenshot_goes_through_the_same_capture_seam(tmp_path: Path) -> None:
     # The deferred shot (BE-0407 Unit 2) must be the *same* capture, only joined later: it routes
-    # through `screenshot`, so the binary seam a test patches stays the one path pixels take.
+    # through `screenshot`, so the injected binary capture stays the one path pixels take.
     gate = threading.Event()
     captured: list[list[str]] = []
 
@@ -1682,9 +1671,9 @@ def test_background_screenshot_goes_through_the_same_capture_seam(
         captured.append(cmd)
         Path(path).write_bytes(b"PNG")
 
-    monkeypatch.setattr(adb.Env, "_run_capture", staticmethod(fake_capture))
     out = tmp_path / "shot.png"
-    join = AdbDriver("U", run=lambda a: "").screenshot_in_background(str(out))
+    driver = AdbDriver("U", run=lambda a: "", capture=fake_capture)
+    join = driver.screenshot_in_background(str(out))
     assert not out.exists()  # the caller was handed a join, not a completed capture
 
     gate.set()
@@ -1693,16 +1682,14 @@ def test_background_screenshot_goes_through_the_same_capture_seam(
     assert captured == [["adb", "-s", "U", "exec-out", "screencap", "-p"]]
 
 
-def test_a_failed_background_screenshot_surfaces_at_the_join(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_failed_background_screenshot_surfaces_at_the_join(tmp_path: Path) -> None:
     # The failure crosses the thread boundary unchanged, so a caller's error handling is the same as
     # it would be for the synchronous shot — the thread must not swallow it into a silent evidence gap.
     def fake_capture(cmd: list[str], path: str) -> None:
         raise subprocess.CalledProcessError(1, cmd)
 
-    monkeypatch.setattr(adb.Env, "_run_capture", staticmethod(fake_capture))
-    join = AdbDriver("U", run=lambda a: "").screenshot_in_background(str(tmp_path / "shot.png"))
+    driver = AdbDriver("U", run=lambda a: "", capture=fake_capture)
+    join = driver.screenshot_in_background(str(tmp_path / "shot.png"))
     with pytest.raises(subprocess.CalledProcessError):
         join()
 
@@ -2672,12 +2659,11 @@ def test_every_actuator_invalidates_the_cached_tree() -> None:
         assert driver._settled_key is None, f"{actuate} left a stale _settled_key trustable"
 
 
-def test_type_text_invalidates_the_cached_tree(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_type_text_invalidates_the_cached_tree() -> None:
     # `type_text` goes through the static `_run_text`, bypassing `_act`, so it carries its own
     # invalidation — typing changes the screen as much as any tap.
-    monkeypatch.setattr(AdbDriver, "_run_text", staticmethod(lambda cmd, script: None))
     run, _ = _capturing_run([FIXTURE])
-    driver = AdbDriver("U", run=run)
+    driver = AdbDriver("U", run=run, run_text=lambda cmd, script: None)
     driver.query()
     driver._settled_key = ()  # seed a stale "proven" key `_settle` must not trust after this input
     driver.type_text("horse")
@@ -2780,20 +2766,39 @@ def test_read_lag_default_spans_the_measured_ci_lag() -> None:
     assert AdbDriver._READ_LAG_S >= 2.0
 
 
-def test_checked_serial_accepts_real_serials() -> None:
+@pytest.mark.parametrize(
+    "good",
+    [
+        pytest.param("emulator-5554", id="emulator-5554"),
+        pytest.param("booted", id="booted"),
+        pytest.param("192.168.1.5:5555", id="192.168.1.5-5555"),
+        pytest.param("[::1]:5555", id="ipv6-port"),
+        pytest.param("usb_serial.01", id="usb_serial.01"),
+    ],
+)
+def test_checked_serial_accepts_real_serials(good: str) -> None:
     # Concrete serials, the `booted` alias, and IP:port `adb connect` targets pass unchanged —
     # every command builder embeds the serial via `_adb`.
-    for good in ["emulator-5554", "booted", "192.168.1.5:5555", "[::1]:5555", "usb_serial.01"]:
-        assert adb._adb(good, "devices") == ["adb", "-s", good, "devices"]
+    assert adb._adb(good, "devices") == ["adb", "-s", good, "devices"]
 
 
-def test_checked_serial_rejects_injection() -> None:
+@pytest.mark.parametrize(
+    "bad",
+    [
+        pytest.param("-s", id="short-option"),
+        pytest.param("--help", id="long-option"),
+        pytest.param("a b", id="space"),
+        pytest.param("a;b", id="semicolon"),
+        pytest.param("", id="empty"),
+        pytest.param("x" * 129, id="too-long"),
+    ],
+)
+def test_checked_serial_rejects_injection(bad: str) -> None:
     # A serial that could inject an adb option (leading `-`) or reach argv with a shell
     # metacharacter / space is rejected. adb keeps its own error type (`adb.DeviceError`, an
     # exit-2 device fault) even though the underlying policy is shared with serve.
-    for bad in ["-s", "--help", "a b", "a;b", "", "x" * 129]:
-        with pytest.raises(adb.DeviceError, match="invalid device serial"):
-            adb._adb(bad, "devices")
+    with pytest.raises(adb.DeviceError, match="invalid device serial"):
+        adb._adb(bad, "devices")
 
 
 # --- resident UI Automator server command builders (BE-0245) ---

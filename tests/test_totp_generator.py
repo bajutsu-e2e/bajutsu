@@ -142,13 +142,21 @@ def test_a_register_only_step_still_rejects_a_bad_secret() -> None:
     assert generator_key("main") not in bindings
 
 
-def test_no_token_can_read_a_registered_secret() -> None:
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("${totp}main}", id="totp-main"),
+        pytest.param("${totp.main}", id="totp.main"),
+        pytest.param("${totp}", id="totp"),
+        pytest.param("${main}", id="main"),
+    ],
+)
+def test_no_token_can_read_a_registered_secret(text: str) -> None:
     # The key holds a `}`, which the `${...}` grammar cannot contain, so no spelling reaches it.
     bindings = {generator_key("main"): _SEED}
-    for text in ("${totp}main}", "${totp.main}", "${totp}", "${main}"):
-        step = Step.model_validate({"type": {"text": text, "into": {"id": "f"}}})
-        resolved = _interp_step(step, bindings)
-        assert resolved.type is not None and _SEED not in resolved.type.text
+    step = Step.model_validate({"type": {"text": text, "into": {"id": "f"}}})
+    resolved = _interp_step(step, bindings)
+    assert resolved.type is not None and _SEED not in resolved.type.text
 
 
 def test_the_otp_snapshot_carries_no_secret() -> None:

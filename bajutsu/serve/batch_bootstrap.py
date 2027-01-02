@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import importlib
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import cast
 
@@ -93,7 +93,10 @@ def _load_hooks(env: Mapping[str, str]) -> list[BatchLifecycleHook]:
 
 
 def register_batch_providers(
-    env: Mapping[str, str] | None = None, *, source_root: Path | None = None
+    env: Mapping[str, str] | None = None,
+    *,
+    source_root: Path | None = None,
+    client_factory: Callable[[str], DeviceFarmClient] | None = None,
 ) -> list[str]:
     """Register concrete batch providers named by the environment; return the kinds registered.
 
@@ -105,6 +108,7 @@ def register_batch_providers(
         env: The environment to read (defaults to ``os.environ``); injected in tests.
         source_root: The Bajutsu source tree each job's package is composed from; the checkout this
             module runs from (`bajutsu_source_root`) when None.
+        client_factory: Builds the Device Farm client for a region; the boto3 one when None.
 
     Returns:
         The provider kinds registered, in registration order — empty when none is configured.
@@ -128,7 +132,7 @@ def register_batch_providers(
     region = resolved.get(_REGION_ENV) or _DEFAULT_REGION
     hooks = _load_hooks(resolved)
     provider = batch_provider.DeviceFarmBatchProvider(
-        client=_make_devicefarm_client(region),
+        client=(client_factory or _make_devicefarm_client)(region),
         transfer=HttpTransfer(),
         project_arn=project_arn,
         hooks=hooks,

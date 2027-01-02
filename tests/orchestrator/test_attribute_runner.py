@@ -63,26 +63,32 @@ def test_an_ambiguous_selector_fails_without_a_read() -> None:
     assert result.failure is not None and "2 elements matched" in result.failure
 
 
-def test_an_if_condition_reads_the_attribute_to_pick_the_branch() -> None:
-    for state, want in (("ready", "go"), ("idle", "cart")):
-        driver = _driver(state)
-        sc = _scenario(
-            {
-                "name": "a",
-                "steps": [
-                    {
-                        "if": {
-                            "condition": _state("ready"),
-                            "then": [{"tap": {"id": "go"}}],
-                            "else": [{"tap": {"id": "cart"}}],
-                        }
+@pytest.mark.parametrize(
+    ("state", "want"),
+    [
+        pytest.param("ready", "go", id="ready"),
+        pytest.param("idle", "cart", id="idle"),
+    ],
+)
+def test_an_if_condition_reads_the_attribute_to_pick_the_branch(state: str, want: str) -> None:
+    driver = _driver(state)
+    sc = _scenario(
+        {
+            "name": "a",
+            "steps": [
+                {
+                    "if": {
+                        "condition": _state("ready"),
+                        "then": [{"tap": {"id": "go"}}],
+                        "else": [{"tap": {"id": "cart"}}],
                     }
-                ],
-            }
-        )
-        result = run_scenario(driver, sc, clock=FakeClock())
-        assert result.ok, result.failure
-        assert [a for a in driver.actions if a[0] == "tap"] == [("tap", {"id": want})]
+                }
+            ],
+        }
+    )
+    result = run_scenario(driver, sc, clock=FakeClock())
+    assert result.ok, result.failure
+    assert [a for a in driver.actions if a[0] == "tap"] == [("tap", {"id": want})]
 
 
 def test_an_interrupt_condition_reads_the_attribute_to_fire() -> None:

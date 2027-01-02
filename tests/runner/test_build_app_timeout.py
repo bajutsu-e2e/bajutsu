@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import pytest
+from _waits import wait_until
 
 from bajutsu.common.runner.build import BuildError, build_app
 
@@ -48,10 +49,9 @@ def test_stopping_the_run_stops_the_build(tmp_path: Path, signum: signal.Signals
     proc = subprocess.Popen([sys.executable, "-c", code], cwd=tmp_path)
     pidfile = tmp_path / "pid"
     try:
-        deadline = time.monotonic() + 30
-        while not (pidfile.exists() and pidfile.read_text().strip()):
-            assert time.monotonic() < deadline, "the build never started"
-            time.sleep(0.05)
+        assert wait_until(
+            lambda: pidfile.exists() and pidfile.read_text().strip(), 30, interval=0.05
+        ), "the build never started"
         proc.send_signal(signum)
         assert proc.wait(timeout=10) == -signum
     finally:

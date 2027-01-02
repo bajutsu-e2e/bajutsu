@@ -13,10 +13,10 @@ import json
 import signal
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
+from _waits import wait_until
 
 from scripts import synthesis_stream_record
 from scripts.synthesis_stream_record import record, stream_cmd, to_record
@@ -363,9 +363,7 @@ def test_sigterm_closes_the_running_session_with_a_stopped_record(tmp_path: Path
     )
     try:
         # A bounded wait on the condition the test needs, not a fixed pause.
-        deadline = time.monotonic() + 10
-        while not (out.exists() and out.read_text()) and time.monotonic() < deadline:
-            time.sleep(0.05)
+        wait_until(lambda: out.exists() and out.read_text(), 10, interval=0.05)
         proc.send_signal(signal.SIGTERM)
         assert proc.wait(timeout=10) == 0
     finally:

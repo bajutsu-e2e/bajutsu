@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 from _runner import _el, _ios_eff
+from _xcuitest_env_fakes import fix_bridge_port
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import Effective, ResolvedPreconditions, XcuitestConfig, require_ios
@@ -43,10 +44,7 @@ def _xcuitest_eff(tmp_path: Path, **ios_kwargs: object) -> Effective:
 
 def _mock_runner_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
     """Stub the `xcodebuild` runner spawn and its driver so a launch exercises only the simctl prep."""
-    monkeypatch.setattr(
-        "bajutsu.common.platform_lifecycle.environments.xcuitest.xcuitest_environment._allocate_port",
-        lambda: 54321,
-    )
+    fix_bridge_port(monkeypatch, lambda: 54321)
 
     class _FakePopen:
         def __init__(self, cmd: list[str], **kwargs: object) -> None:

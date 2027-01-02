@@ -24,6 +24,8 @@ from typing import Any
 
 import pytest
 from _shared import FakeProc
+from _waits import wait_until
+from _worker_fakes import fake_advertised_capabilities
 from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
@@ -190,7 +192,7 @@ def _worker_thread(
         return resp.status_code, (resp.json() if resp.content else {})
 
     monkeypatch.setattr(worker_http, "post_json", post)
-    monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *_a: ["platform:ios"])
+    fake_advertised_capabilities(monkeypatch)
 
     def loop() -> None:
         with contextlib.suppress(_StopLoop):
@@ -232,11 +234,7 @@ def _events(client: TestClient, job_id: str, into: list[tuple[str, str]]) -> thr
 
 
 def _wait_for(check: Any, *, timeout: float = 20.0) -> None:
-    deadline = time.monotonic() + timeout
-    while not check():
-        if time.monotonic() > deadline:
-            raise AssertionError("timed out waiting")
-        time.sleep(0.05)
+    assert wait_until(check, timeout, interval=0.05), "timed out waiting"
 
 
 def _awaiting_human(state: srv.ServeState, job_id: str) -> bool:

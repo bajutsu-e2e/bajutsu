@@ -23,7 +23,8 @@ from typing import Any
 import pytest
 import typer
 import yaml
-from _devicefarm_fakes import SCENARIO, RecordingExecutor, storage_state
+from _devicefarm_fakes import SCENARIO, RecordingExecutor, recording_client, storage_state
+from _worker_fakes import answer_posts
 from typer.testing import CliRunner
 
 from bajutsu.cli import app
@@ -238,10 +239,10 @@ def test_a_provider_that_cannot_be_built_stops_the_worker(monkeypatch: pytest.Mo
 def test_registration_needs_a_source_checkout(monkeypatch: pytest.MonkeyPatch) -> None:
     # An installed Bajutsu carries no pyproject.toml or tests/, so no job's package could validate.
     monkeypatch.setattr(batch_bootstrap, "bajutsu_source_root", lambda: None)
-    monkeypatch.setattr(batch_bootstrap, "_make_devicefarm_client", lambda _region: object())
     with pytest.raises(DeviceFarmError, match="source checkout"):
         batch_bootstrap.register_batch_providers(
-            {"DEVICEFARM_PROJECT_ARN": "arn:aws:devicefarm:us-west-2:1:project:p"}
+            {"DEVICEFARM_PROJECT_ARN": "arn:aws:devicefarm:us-west-2:1:project:p"},
+            client_factory=recording_client([]),
         )
 
 
@@ -779,7 +780,7 @@ def test_a_job_outside_the_workers_environment_is_refused(
 def test_a_leased_job_outside_the_environment_fails_before_it_is_fetched(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (200, {}))
+    answer_posts(monkeypatch)
     result, abandoned, _work = worker_execution._run_with_heartbeat(
         {"cmd": ["x"], "bundle": {"id": "a" * 64}},
         job_id="j1",

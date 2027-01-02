@@ -8,9 +8,11 @@ wiring is exercised without the ``aws`` extra or any real AWS call.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
+from _devicefarm_fakes import recording_client
 
 from bajutsu.serve import batch_bootstrap
 from bajutsu.serve import batch_provider as bp
@@ -40,30 +42,16 @@ def test_source_root_points_at_the_checkout_root() -> None:
     assert (root / "bajutsu").is_dir()
 
 
-def _recording_client(regions: list[str]) -> Callable[[str], object]:
-    """A `_make_devicefarm_client` stand-in that records the region it was asked for."""
-
-    def make(region: str) -> object:
-        regions.append(region)
-        return object()
-
-    return make
-
-
 def test_registers_devicefarm_when_project_arn_is_set(monkeypatch: pytest.MonkeyPatch) -> None:
     regions: list[str] = []
-    monkeypatch.setattr(
-        batch_bootstrap,
-        "_make_devicefarm_client",
-        _recording_client(regions),
-    )
     monkeypatch.setattr(batch_bootstrap, "HttpTransfer", object)
 
     # The ARN embeds a *different* region on purpose: the default must come from the code, not be
     # parsed back out of the ARN, so an ARN naming ap-northeast-1 must still reach the client as
     # us-west-2 (Device Farm's control plane lives only there).
     registered = batch_bootstrap.register_batch_providers(
-        {"DEVICEFARM_PROJECT_ARN": "arn:aws:devicefarm:ap-northeast-1:1:project:abc"}
+        {"DEVICEFARM_PROJECT_ARN": "arn:aws:devicefarm:ap-northeast-1:1:project:abc"},
+        client_factory=recording_client(regions),
     )
 
     assert registered == ["devicefarm"]
@@ -75,11 +63,6 @@ def test_registers_devicefarm_when_project_arn_is_set(monkeypatch: pytest.Monkey
 
 def test_region_override_reaches_the_client_factory(monkeypatch: pytest.MonkeyPatch) -> None:
     regions: list[str] = []
-    monkeypatch.setattr(
-        batch_bootstrap,
-        "_make_devicefarm_client",
-        _recording_client(regions),
-    )
     monkeypatch.setattr(batch_bootstrap, "HttpTransfer", object)
 
     # ARN region and the override differ, so the region reaching the client must be DEVICEFARM_REGION,
@@ -88,21 +71,20 @@ def test_region_override_reaches_the_client_factory(monkeypatch: pytest.MonkeyPa
         {
             "DEVICEFARM_PROJECT_ARN": "arn:aws:devicefarm:us-east-1:1:project:abc",
             "DEVICEFARM_REGION": "eu-west-1",
-        }
+        },
+        client_factory=recording_client(regions),
     )
 
     assert regions == ["eu-west-1"]
 
 
-def test_no_devicefarm_without_project_arn(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_no_devicefarm_without_project_arn() -> None:
     # No project ARN → nothing registered, so a mis-dispatched cloud-batch job fails loud at resolve()
     # rather than silently vanishing (fail-closed, prime directive 2).
-    def _boom(_region: str) -> object:
+    def _boom(_region: str) -> Any:
         raise AssertionError("the client factory must not run without a project ARN")
 
-    monkeypatch.setattr(batch_bootstrap, "_make_devicefarm_client", _boom)
-
-    registered = batch_bootstrap.register_batch_providers({})
+    registered = batch_bootstrap.register_batch_providers({}, client_factory=_boom)
 
     assert registered == []
     with pytest.raises(ValueError, match="unknown batch provider 'devicefarm'"):
@@ -116,16 +98,15 @@ def test_register_batch_providers_raises_when_client_factory_fails(
     # so the serve() caller can catch it and keep the process running rather than dying at boot.
     from bajutsu.common.cloud.devicefarm import DeviceFarmError
 
-    monkeypatch.setattr(
-        batch_bootstrap,
-        "_make_devicefarm_client",
-        lambda _region: (_ for _ in ()).throw(DeviceFarmError("cloud-batch dispatch needs boto3")),
-    )
+    def broken(_region: str) -> Any:
+        raise DeviceFarmError("cloud-batch dispatch needs boto3")
+
     monkeypatch.setattr(batch_bootstrap, "HttpTransfer", object)
 
     with pytest.raises(DeviceFarmError, match="boto3"):
         batch_bootstrap.register_batch_providers(
-            {"DEVICEFARM_PROJECT_ARN": "arn:aws:devicefarm:us-west-2:1:project:abc"}
+            {"DEVICEFARM_PROJECT_ARN": "arn:aws:devicefarm:us-west-2:1:project:abc"},
+            client_factory=broken,
         )
 
 
@@ -134,17 +115,14 @@ def test_register_batch_providers_raises_when_client_factory_fails(
 # ---------------------------------------------------------------------------
 
 
-def _patch_aws(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Patch the AWS seams so register_batch_providers doesn't need boto3 or HTTP."""
-    monkeypatch.setattr(batch_bootstrap, "_make_devicefarm_client", _recording_client([]))
+def _register(monkeypatch: pytest.MonkeyPatch, env: dict[str, str]) -> list[str]:
+    """Register providers from *env* without boto3 or HTTP."""
     monkeypatch.setattr(batch_bootstrap, "HttpTransfer", object)
+    return batch_bootstrap.register_batch_providers(env, client_factory=recording_client([]))
 
 
 def test_no_hooks_env_var_produces_empty_hooks(monkeypatch: pytest.MonkeyPatch) -> None:
-    _patch_aws(monkeypatch)
-    batch_bootstrap.register_batch_providers(
-        {"DEVICEFARM_PROJECT_ARN": "arn:aws:devicefarm:us-west-2:1:project:abc"}
-    )
+    _register(monkeypatch, {"DEVICEFARM_PROJECT_ARN": "arn:aws:devicefarm:us-west-2:1:project:abc"})
     provider = bp.resolve("devicefarm")
     assert isinstance(provider, bp.DeviceFarmBatchProvider)
     assert provider._hooks == []
@@ -155,17 +133,17 @@ def test_bajutsu_batch_hooks_loads_hook_factory(monkeypatch: pytest.MonkeyPatch)
     import sys
     from types import ModuleType
 
-    _patch_aws(monkeypatch)
     sentinel = object()
     fake_mod = ModuleType("_test_hook_module_single")
     fake_mod.make_hook = lambda: sentinel  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "_test_hook_module_single", fake_mod)
 
-    batch_bootstrap.register_batch_providers(
+    _register(
+        monkeypatch,
         {
             "DEVICEFARM_PROJECT_ARN": "arn:aws:devicefarm:us-west-2:1:project:abc",
             "BAJUTSU_BATCH_HOOKS": "_test_hook_module_single:make_hook",
-        }
+        },
     )
 
     provider = bp.resolve("devicefarm")
@@ -179,7 +157,6 @@ def test_bajutsu_batch_hooks_loads_multiple_comma_separated(
     import sys
     from types import ModuleType
 
-    _patch_aws(monkeypatch)
     hook_a = object()
     hook_b = object()
     mod_a = ModuleType("_test_hook_mod_a")
@@ -189,11 +166,12 @@ def test_bajutsu_batch_hooks_loads_multiple_comma_separated(
     monkeypatch.setitem(sys.modules, "_test_hook_mod_a", mod_a)
     monkeypatch.setitem(sys.modules, "_test_hook_mod_b", mod_b)
 
-    batch_bootstrap.register_batch_providers(
+    _register(
+        monkeypatch,
         {
             "DEVICEFARM_PROJECT_ARN": "arn:aws:devicefarm:us-west-2:1:project:abc",
             "BAJUTSU_BATCH_HOOKS": "_test_hook_mod_a:factory, _test_hook_mod_b:factory",
-        }
+        },
     )
 
     provider = bp.resolve("devicefarm")
@@ -203,12 +181,12 @@ def test_bajutsu_batch_hooks_loads_multiple_comma_separated(
 
 def test_bajutsu_batch_hooks_invalid_format_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     # An entry without the module:factory colon separator must raise, not silently skip.
-    _patch_aws(monkeypatch)
 
     with pytest.raises(ValueError, match="module:factory"):
-        batch_bootstrap.register_batch_providers(
+        _register(
+            monkeypatch,
             {
                 "DEVICEFARM_PROJECT_ARN": "arn:aws:devicefarm:us-west-2:1:project:abc",
                 "BAJUTSU_BATCH_HOOKS": "bad_entry_no_colon",
-            }
+            },
         )

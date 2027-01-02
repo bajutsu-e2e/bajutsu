@@ -13,7 +13,7 @@ import logging
 import socketserver
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,6 +22,7 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 import typer
+from _worker_fakes import answer_posts, fake_advertised_capabilities
 
 from bajutsu.serve import InMemoryLogBus
 from bajutsu.serve.capabilities import WORKER_CAPABILITIES_ENV
@@ -67,7 +68,7 @@ def _stub_advertised_capabilities(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the worker's startup capability derivation hermetic (BE-0166): stub it to a fixed set so
     no test shells out to real `simctl` or `devicectl` (BE-0468). The derivation itself is covered by
     test_capabilities.py; a test that cares about flag wiring overrides this with its own recorder."""
-    monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *a, **k: ["platform:ios"])
+    fake_advertised_capabilities(monkeypatch)
     monkeypatch.setattr(worker_capabilities, "devicectl_capabilities", lambda **k: set())
     # The per-lease adb read (BE-0518) must not see whatever emulator this machine has running.
     monkeypatch.setattr(worker_mod, "_route_reader", lambda devices, *_a: devices)
@@ -596,7 +597,7 @@ def test_worker_logs_result_post_failure(monkeypatch: pytest.MonkeyPatch, tmp_pa
 
 
 def test_worker_idle_polls_when_no_job(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (204, {}))
+    answer_posts(monkeypatch, 204)
 
     def stop_sleep(_seconds: float) -> None:
         raise _StopLoop
@@ -731,7 +732,11 @@ def test_worker_hands_the_leases_override_urls_to_the_run(monkeypatch: pytest.Mo
 
 
 def _run_hb(
-    tmp_path: Path, *, bundle_urls: Any = None, spec: dict[str, Any] | None = None
+    tmp_path: Path,
+    *,
+    bundle_urls: Any = None,
+    spec: dict[str, Any] | None = None,
+    bundle_workspace: Callable[[Path, dict[str, Any], Any], Path] | None = None,
 ) -> tuple[dict[str, Any] | None, bool, Path]:
     return worker_execution._run_with_heartbeat(
         spec if spec is not None else {"cmd": "run"},
@@ -744,6 +749,7 @@ def _run_hb(
         auth_token=None,
         heartbeat_interval=0.02,
         io=None,
+        bundle_workspace=bundle_workspace,
     )
 
 
@@ -752,7 +758,7 @@ def test_run_with_heartbeat_normal_completion(
 ) -> None:
     # Stub post_json so that if the fast job somehow outlives the short join timeout, the stray
     # heartbeat stays in-process rather than reaching out to http://cp/… — keeps the test hermetic.
-    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))
+    answer_posts(monkeypatch)
     monkeypatch.setattr(worker_execution, "execute_job_spec", lambda *a, **k: _FakeJob())
     result, abandoned, job_work = _run_hb(tmp_path)
     assert abandoned is False
@@ -761,7 +767,7 @@ def test_run_with_heartbeat_normal_completion(
 
 
 def test_run_with_heartbeat_job_exception(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))  # keep hermetic
+    answer_posts(monkeypatch)  # keep hermetic
 
     def boom(*a: Any, **k: Any) -> Any:
         raise RuntimeError("job blew up")
@@ -834,7 +840,6 @@ def test_run_with_heartbeat_covers_the_bundle_fetch(
         release.wait(2.0)  # stay alive until the heartbeat fires
         return work
 
-    monkeypatch.setattr(worker_workspace, "_bundle_workspace", slow_workspace)
     # Keep the real executor out of reach: if `release.wait` ever times out on a slow runner, the
     # thread would otherwise fall into `subprocess.Popen` with a spec that carries no `cmd`.
     monkeypatch.setattr(worker_execution, "execute_job_spec", lambda *a, **k: _FakeJob())
@@ -847,7 +852,10 @@ def test_run_with_heartbeat_covers_the_bundle_fetch(
 
     monkeypatch.setattr(worker_http, "post_json", hb_409)
     _result, abandoned, _job_work = _run_hb(
-        tmp_path, bundle_urls={"bundle": "https://signed/bundle"}, spec={"bundle": {"id": "a" * 64}}
+        tmp_path,
+        bundle_urls={"bundle": "https://signed/bundle"},
+        spec={"bundle": {"id": "a" * 64}},
+        bundle_workspace=slow_workspace,
     )
     assert abandoned is True
 
@@ -878,7 +886,6 @@ def test_run_with_heartbeat_never_starts_the_run_once_the_lease_is_lost_mid_fetc
         started.set()  # would prove the bug if this ever fires
         return _FakeJob()
 
-    monkeypatch.setattr(worker_workspace, "_bundle_workspace", slow_workspace)
     monkeypatch.setattr(worker_execution, "execute_job_spec", recording_execute)
 
     def hb_409(
@@ -888,7 +895,10 @@ def test_run_with_heartbeat_never_starts_the_run_once_the_lease_is_lost_mid_fetc
 
     monkeypatch.setattr(worker_http, "post_json", hb_409)
     _result, abandoned, _job_work = _run_hb(
-        tmp_path, bundle_urls={"bundle": "https://signed/bundle"}, spec={"bundle": {"id": "a" * 64}}
+        tmp_path,
+        bundle_urls={"bundle": "https://signed/bundle"},
+        spec={"bundle": {"id": "a" * 64}},
+        bundle_workspace=slow_workspace,
     )
     assert abandoned is True
     assert not started.is_set()
@@ -966,11 +976,13 @@ def test_run_with_heartbeat_skips_the_run_when_cancelled_during_the_fetch(
             relayed.set()
         return 200, {"ok": True, "cancel": True}
 
-    monkeypatch.setattr(worker_workspace, "_bundle_workspace", slow_workspace)
     monkeypatch.setattr(worker_execution, "execute_job_spec", recording_execute)
     monkeypatch.setattr(worker_http, "post_json", hb_cancel)
     result, abandoned, _job_work = _run_hb(
-        tmp_path, bundle_urls={"bundle": "https://signed/bundle"}, spec={"bundle": {"id": "a" * 64}}
+        tmp_path,
+        bundle_urls={"bundle": "https://signed/bundle"},
+        spec={"bundle": {"id": "a" * 64}},
+        bundle_workspace=slow_workspace,
     )
     assert abandoned is False
     assert result == cancelled_job_result("j1")
@@ -995,10 +1007,12 @@ def test_run_with_heartbeat_leaves_a_transient_fetch_failure_to_lapse(
     def failing_workspace(work: Path, spec: dict[str, Any], urls: Any) -> Path:
         raise worker_workspace._TransientFetch("could not fetch bundle: connection reset")
 
-    monkeypatch.setattr(worker_workspace, "_bundle_workspace", failing_workspace)
-    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))
+    answer_posts(monkeypatch)
     result, abandoned, _job_work = _run_hb(
-        tmp_path, bundle_urls={"bundle": "https://signed/bundle"}, spec={"bundle": {"id": "a" * 64}}
+        tmp_path,
+        bundle_urls={"bundle": "https://signed/bundle"},
+        spec={"bundle": {"id": "a" * 64}},
+        bundle_workspace=failing_workspace,
     )
     assert result is None
     assert abandoned is False
@@ -1009,7 +1023,7 @@ def test_run_with_heartbeat_reports_a_permanent_fetch_failure(
 ) -> None:
     # An invalid bundle id is permanent: no worker could ever start this job, so it is reported
     # failed rather than left for the queue to keep re-leasing forever.
-    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))
+    answer_posts(monkeypatch)
     result, abandoned, _job_work = _run_hb(
         tmp_path, bundle_urls={}, spec={"bundle": {"id": "not-a-digest"}}
     )
@@ -1462,10 +1476,12 @@ def test_run_with_heartbeat_reports_a_failure_raised_after_the_download(
     def bad_tree(work: Path, spec: dict[str, Any], urls: Any) -> Path:
         raise FileExistsError("appPath collides with a file the scenarios zip placed")
 
-    monkeypatch.setattr(worker_workspace, "_bundle_workspace", bad_tree)
-    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))
+    answer_posts(monkeypatch)
     result, abandoned, _job_work = _run_hb(
-        tmp_path, bundle_urls={"bundle": "https://signed/bundle"}, spec={"bundle": {"id": "a" * 64}}
+        tmp_path,
+        bundle_urls={"bundle": "https://signed/bundle"},
+        spec={"bundle": {"id": "a" * 64}},
+        bundle_workspace=bad_tree,
     )
     assert abandoned is False
     assert result is not None

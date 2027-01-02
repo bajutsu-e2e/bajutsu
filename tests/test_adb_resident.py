@@ -371,18 +371,24 @@ def test_a_reply_without_a_read_mark_carries_no_tree() -> None:
         server.shutdown()
 
 
-def test_a_tree_the_reply_could_not_carry_intact_is_dropped_not_raised() -> None:
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(b"\xff\xfe not utf-8", id="not-utf-8"),
+        pytest.param(b"<hierarchy>truncated", id="truncated-xml"),
+    ],
+)
+def test_a_tree_the_reply_could_not_carry_intact_is_dropped_not_raised(body: bytes) -> None:
     # The gesture itself landed. Losing this optimisation costs the read it would have saved and
     # nothing else, so an undecodable or unparseable body degrades to "read again" rather than failing
     # an actuation that actually happened.
-    for body in (b"\xff\xfe not utf-8", b"<hierarchy>truncated"):
-        port, server = _serve_act_tree(body=body)
-        try:
-            outcome = _tap(port)
-            assert outcome.acted is True
-            assert outcome.read is None
-        finally:
-            server.shutdown()
+    port, server = _serve_act_tree(body=body)
+    try:
+        outcome = _tap(port)
+        assert outcome.acted is True
+        assert outcome.read is None
+    finally:
+        server.shutdown()
 
 
 def test_an_unreadable_socket_counts_as_stale_rather_than_reused() -> None:
@@ -1588,21 +1594,26 @@ def test_gesture_sends_both_paths_rounded_to_pixels() -> None:
     }  # fmt: skip
 
 
-def test_gesture_maps_each_answer_to_its_fault() -> None:
+@pytest.mark.parametrize(
+    ("status", "raised", "match"),
+    [
+        pytest.param(404, AdbActUnsupported, "no /gesture endpoint", id="404-older-server"),
+        pytest.param(500, AdbGestureRejected, "HTTP 500", id="500-rejected"),
+        pytest.param(503, AdbResidentError, "HTTP 503", id="503-resident-error"),
+    ],
+)
+def test_gesture_maps_each_answer_to_its_fault(
+    status: int, raised: type[Exception], match: str
+) -> None:
     # 404 is an older server (nothing injected); anything else is a refusal the step fails on.
-    for status, raised, match in (
-        (404, AdbActUnsupported, "no /gesture endpoint"),
-        (500, AdbGestureRejected, "HTTP 500"),
-        (503, AdbResidentError, "HTTP 503"),
-    ):
-        port, server = _serve_once()
-        _SourceHandler.gesture_status = status
-        try:
-            with pytest.raises(raised, match=match):
-                adb_resident.gesture(port, _START, _END)
-        finally:
-            _SourceHandler.gesture_status = 200
-            server.shutdown()
+    port, server = _serve_once()
+    _SourceHandler.gesture_status = status
+    try:
+        with pytest.raises(raised, match=match):
+            adb_resident.gesture(port, _START, _END)
+    finally:
+        _SourceHandler.gesture_status = 200
+        server.shutdown()
 
 
 def test_gesture_separates_a_lost_reply_from_one_never_sent() -> None:

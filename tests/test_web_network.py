@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from _playwright_fakes import use_playwright_errors
 
 from bajutsu.common.assertions import evaluate_one
 from bajutsu.common.drivers.web_network import WebNetworkCollector
@@ -154,7 +155,7 @@ def test_late_requestfinished_after_target_closed_is_dropped(
     # A `requestfinished` can fire while the page navigates or after the context/browser closes;
     # `response()` then raises a Playwright error (TargetClosedError). The handler must swallow it
     # and record nothing, rather than let it surface as an unhandled error on Playwright's event loop.
-    monkeypatch.setattr("bajutsu.common.drivers.playwright._functions._PW_ERRORS", (_FakePwError,))
+    use_playwright_errors(monkeypatch, (_FakePwError,))
     page = _FakePage()
     collector = WebNetworkCollector(page)
 
@@ -169,7 +170,7 @@ def test_late_requestfinished_after_target_closed_is_dropped(
 def test_non_playwright_error_in_on_finished_propagates(monkeypatch: Any) -> None:
     # Only Playwright's own error family is treated as a benign teardown; a genuine bug must fail
     # loudly (prime directive 2) rather than be silently dropped from the collector.
-    monkeypatch.setattr("bajutsu.common.drivers.playwright._functions._PW_ERRORS", (_FakePwError,))
+    use_playwright_errors(monkeypatch, (_FakePwError,))
     page = _FakePage()
     WebNetworkCollector(page)
 
@@ -252,7 +253,7 @@ def test_mock_honors_delay_ms_before_fulfilling() -> None:
 
 
 def test_a_delayed_mock_response_is_dropped_when_the_page_closes(monkeypatch: Any) -> None:
-    monkeypatch.setattr("bajutsu.common.drivers.playwright._functions._PW_ERRORS", (_FakePwError,))
+    use_playwright_errors(monkeypatch, (_FakePwError,))
     page = _FakePage()
 
     def closed(ms: float) -> None:
@@ -268,7 +269,7 @@ def test_a_delayed_mock_response_is_dropped_when_the_page_closes(monkeypatch: An
 
 def test_a_delayed_mock_fulfil_fault_is_not_swallowed(monkeypatch: Any) -> None:
     # A response that never arrives leaves the page waiting, so the cause has to surface.
-    monkeypatch.setattr("bajutsu.common.drivers.playwright._functions._PW_ERRORS", (_FakePwError,))
+    use_playwright_errors(monkeypatch, (_FakePwError,))
     page = _FakePage()
     page.wait_for_timeout = lambda ms: None  # type: ignore[attr-defined]
     mock = Mock(match=RequestMatch(path="/slow"), respond=MockResponse(delayMs=50.0))
@@ -345,7 +346,7 @@ def test_an_aborted_request_whose_response_is_unavailable(
     monkeypatch: Any, raised: Exception
 ) -> None:
     # A closed target drops the event; anything else still fails loudly (prime directive 2).
-    monkeypatch.setattr("bajutsu.common.drivers.playwright._functions._PW_ERRORS", (_FakePwError,))
+    use_playwright_errors(monkeypatch, (_FakePwError,))
     page = _FakePage()
     collector = WebNetworkCollector(page)
 

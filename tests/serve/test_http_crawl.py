@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import time
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -21,6 +20,7 @@ from _shared import (
     fake_popen,
     project,
 )
+from _waits import wait_until
 
 from bajutsu import serve as srv
 
@@ -68,12 +68,8 @@ def test_http_crawl_explores_and_streams_the_map(tmp_path: Path) -> None:
         )
         resp = json.loads(urllib.request.urlopen(req).read())
         assert resp["runId"]
-        j: Any = None
-        for _ in range(100):
-            j = _get_json(port, "/api/jobs/" + resp["jobId"])
-            if j["status"] == "done":
-                break
-            time.sleep(0.02)
+        wait_until(lambda: _get_json(port, "/api/jobs/" + resp["jobId"])["status"] == "done", 10)
+        j = _get_json(port, "/api/jobs/" + resp["jobId"])
         assert j["status"] == "done" and j["ok"] is True
         cmd = captured[0]
         assert cmd[1:5] == ["-m", "bajutsu", "crawl", "--target"]
@@ -120,10 +116,7 @@ def test_http_crawl_boots_pool_and_passes_workers(tmp_path: Path) -> None:
     try:
         status, _resp = _post(port, "/api/crawl", {"target": "demo", "udid": "A,B,C", "workers": 3})
         assert status == 200
-        for _ in range(100):
-            if captured:
-                break
-            time.sleep(0.02)
+        wait_until(lambda: captured, 10)
         cmd = captured[0]
         assert cmd[cmd.index("--udid") + 1] == "A,B,C"
         assert cmd[cmd.index("--workers") + 1] == "3"
@@ -311,12 +304,8 @@ def test_http_crawl_continue_reuses_run_and_passes_continue_flag(tmp_path: Path)
         )
         assert status == 200
         assert resp["runId"] == "20260101-000000"  # reused (appends), not a fresh timestamp id
-        j: Any = None
-        for _ in range(100):
-            j = _get_json(port, "/api/jobs/" + resp["jobId"])
-            if j["status"] == "done":
-                break
-            time.sleep(0.02)
+        wait_until(lambda: _get_json(port, "/api/jobs/" + resp["jobId"])["status"] == "done", 10)
+        j = _get_json(port, "/api/jobs/" + resp["jobId"])
         assert j["status"] == "done"
         cmd = captured[0]
         assert "--continue" in cmd
@@ -358,12 +347,9 @@ def test_http_crawl_continue_is_a_strict_boolean(tmp_path: Path) -> None:
         )
         assert status == 200
         assert resp["runId"] != "20260101-000000"  # a fresh run, not a continuation of the given id
-        j: Any = None
-        for _ in range(100):
-            j = _get_json(port, "/api/jobs/" + resp["jobId"])
-            if j["status"] == "done":
-                break
-            time.sleep(0.02)
+        assert wait_until(
+            lambda: _get_json(port, "/api/jobs/" + resp["jobId"])["status"] == "done", 10
+        ), "the crawl job never finished"
         assert "--continue" not in captured[0]
     finally:
         server.shutdown()

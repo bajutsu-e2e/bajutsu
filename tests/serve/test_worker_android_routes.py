@@ -11,6 +11,7 @@ from collections.abc import Callable
 import pytest
 
 from bajutsu.common.capability.route_tokens import route_tokens, worker_routes
+from bajutsu.common.capability.settings_support import Route
 from bajutsu.common.capability.worker_capability import (
     RESERVED_ROUTING_PREFIXES,
     WorkerCapability,
@@ -162,9 +163,18 @@ def test_the_route_prefix_is_reserved() -> None:
     assert reserved_routing_tokens(["route:android-device", "ipad"]) == ["route:android-device"]
 
 
-def test_every_route_set_names_its_own_route() -> None:
-    for route in ("ios-simulator", "ios-device", "android-emulator", "android-device", "web"):
-        assert f"route:{route}" in route_tokens(route)
+@pytest.mark.parametrize(
+    "route",
+    [
+        pytest.param("ios-simulator", id="ios-simulator"),
+        pytest.param("ios-device", id="ios-device"),
+        pytest.param("android-emulator", id="android-emulator"),
+        pytest.param("android-device", id="android-device"),
+        pytest.param("web", id="web"),
+    ],
+)
+def test_every_route_set_names_its_own_route(route: Route) -> None:
+    assert f"route:{route}" in route_tokens(route)
 
 
 def test_an_unknown_android_kind_is_refused() -> None:

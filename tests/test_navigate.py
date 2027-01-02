@@ -7,10 +7,10 @@ run-time re-check after substitution, and the web driver's URL resolution and er
 
 from __future__ import annotations
 
-import sys
 from typing import Any, cast
 
 import pytest
+from _playwright_fakes import use_playwright_errors
 from pydantic import ValidationError
 
 from bajutsu.common.capability import capability_preflight
@@ -304,9 +304,7 @@ class TargetClosedError(_PwError):
 
 @pytest.fixture
 def _pw_errors(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        sys.modules["bajutsu.common.drivers.playwright._functions"], "_PW_ERRORS", (_PwError,)
-    )
+    use_playwright_errors(monkeypatch, (_PwError,))
 
 
 @pytest.mark.usefixtures("_pw_errors")

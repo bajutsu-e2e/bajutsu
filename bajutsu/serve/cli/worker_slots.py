@@ -50,6 +50,8 @@ def _serve_slots(
     shutdown: _SlotShutdown,
     stopped: Callable[[], bool],
     environment: str,
+    lease_bundle: Callable[..., list[dict[str, Any]]] | None = None,
+    run_job: Callable[..., tuple[dict[str, Any] | None, bool, Path]] | None = None,
 ) -> None:
     """Lease jobs into at most *slots* concurrent slots until stopped; the slot model (BE-0448).
 
@@ -87,6 +89,7 @@ def _serve_slots(
         "heartbeat_interval": heartbeat_interval,
         "worker_file": worker_file,
         "environment": environment,
+        "run_job": run_job,
     }
 
     try:
@@ -97,7 +100,7 @@ def _serve_slots(
                     places.wait(timeout=poll_interval)
                     continue
             # The control plane refuses a larger ask; the slots past it fill on the next poll.
-            bodies = _lease_bundle(
+            bodies = (lease_bundle or _lease_bundle)(
                 url, auth_token, worker_id, caps, min(free_slots, MAX_LEASE_JOBS), environment
             )
             if not bodies:
@@ -136,6 +139,7 @@ def _run_slot(
     heartbeat_interval: float,
     worker_file: Path | None,
     environment: str,
+    run_job: Callable[..., tuple[dict[str, Any] | None, bool, Path]] | None = None,
 ) -> None:
     """Run one leased job in a slot of its own, and give its place back once its result is posted.
 
@@ -194,7 +198,7 @@ def _run_slot(
         streamer = _LogStreamer(post)
         shutdown.attach(lost)
         try:
-            result, abandoned, job_work = _run_with_heartbeat(
+            result, abandoned, job_work = (run_job or _run_with_heartbeat)(
                 spec,
                 job_id=job_id,
                 work=slot_work,

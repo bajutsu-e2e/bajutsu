@@ -13,7 +13,6 @@ import http.client
 import json
 import re
 import socket
-import time
 import weakref
 from collections.abc import Mapping
 from pathlib import Path
@@ -820,17 +819,19 @@ def test_health_ready_probes_the_raw_transport_not_the_retried_one() -> None:
     assert driver._probe_transport is not driver._transport
 
 
-def test_health_ready_returns_promptly_on_a_refused_connection() -> None:
-    # The timing signature of the regression above: through the retried transport, a down runner
-    # costs _BACKOFF_BASE_SECONDS * (1 + 2) = 1.5s of sleep before health_ready() returns; through the
-    # raw single-attempt transport it returns as soon as the connection is refused. A generous bound
-    # well under 1.5s catches a reintroduction of the bug without being timing-flaky.
-    start = time.monotonic()
-    # Port 1 is a privileged port nothing listens on locally — refused immediately, no hang.
-    ready = XcuitestDriver(host="127.0.0.1", port=1).health_ready()
-    elapsed = time.monotonic() - start
-    assert ready is False
-    assert elapsed < 1.0
+def test_health_ready_tries_a_refused_connection_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The signature of the regression above: the retried transport connects to a down runner up to
+    # _MAX_ATTEMPTS times with backoff between; the raw single-attempt transport connects once.
+    connects: list[object] = []
+
+    def refuse(address: object, *_args: object) -> socket.socket:
+        connects.append(address)
+        raise ConnectionRefusedError
+
+    # `HTTPConnection` takes its connector from here when it is built.
+    monkeypatch.setattr(socket, "create_connection", refuse)
+    assert XcuitestDriver(host="127.0.0.1", port=1).health_ready() is False
+    assert connects == [("127.0.0.1", 1)]
 
 
 def test_a_runner_crash_mid_action_fails_loudly_not_as_not_found() -> None:

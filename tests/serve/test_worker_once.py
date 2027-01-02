@@ -893,10 +893,16 @@ def test_a_queued_spec_with_a_build_command_is_accepted() -> None:
 
 
 @pytest.mark.parametrize("rel", ["../scenario.yaml", "/etc/scenario.yaml", "a/../../b.yaml", ""])
-def test_a_material_that_escapes_the_workspace_is_refused(tmp_path: Path, rel: str) -> None:
-    for work in (None, tmp_path):
-        reason = one_shot.refusal({"cmd": ["x"], "materials": {rel: "y"}}, work)
-        assert reason is not None and "inside the workspace" in reason
+@pytest.mark.parametrize(
+    "has_workspace",
+    [pytest.param(False, id="no-workspace"), pytest.param(True, id="workspace")],
+)
+def test_a_material_that_escapes_the_workspace_is_refused(
+    has_workspace: bool, tmp_path: Path, rel: str
+) -> None:
+    work = tmp_path if has_workspace else None
+    reason = one_shot.refusal({"cmd": ["x"], "materials": {rel: "y"}}, work)
+    assert reason is not None and "inside the workspace" in reason
 
 
 def test_a_material_reaching_out_through_a_link_is_refused(tmp_path: Path) -> None:

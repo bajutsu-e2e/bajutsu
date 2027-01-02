@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _waits import wait_until
 
 from bajutsu.serve import jobs
 from bajutsu.serve.server import one_shot
@@ -163,11 +164,11 @@ def test_an_over_long_label_is_refused_before_anything_runs(workspace: Path) -> 
 
 
 def _wait_for(path: Path, text: str, deadline: float) -> None:
-    while time.monotonic() < deadline:
-        if path.is_file() and text in path.read_text(encoding="utf-8", errors="replace"):
-            return
-        time.sleep(0.05)
-    pytest.fail(f"{text!r} never appeared in {path}")
+    def appeared() -> bool:
+        return path.is_file() and text in path.read_text(encoding="utf-8", errors="replace")
+
+    if not wait_until(appeared, deadline - time.monotonic(), interval=0.05):
+        pytest.fail(f"{text!r} never appeared in {path}")
 
 
 @pytest.fixture
@@ -332,12 +333,16 @@ _needs_pgrep = pytest.mark.skipif(
 
 
 def _child_of(pid: int, deadline: float) -> int:
-    while time.monotonic() < deadline:
+    children: list[str] = []
+
+    def found() -> bool:
         out = subprocess.run(["pgrep", "-P", str(pid)], capture_output=True, text=True, check=False)
-        if out.stdout.split():
-            return int(out.stdout.split()[0])
-        time.sleep(0.05)
-    raise AssertionError(f"process {pid} never started a child")
+        children[:] = out.stdout.split()
+        return bool(children)
+
+    if not wait_until(found, deadline - time.monotonic(), interval=0.05):
+        raise AssertionError(f"process {pid} never started a child")
+    return int(children[0])
 
 
 def _alive(pid: int) -> bool:
@@ -356,15 +361,6 @@ def _state(pid: int) -> str:
         ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False
     )
     return out.stdout.strip()
-
-
-def _wait_until(predicate: Any, seconds: float = 20) -> bool:
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        if predicate():
-            return True
-        time.sleep(0.05)
-    return False
 
 
 @_needs_pgrep
@@ -386,7 +382,9 @@ def test_a_killed_wrapper_takes_the_run_down_with_it(workspace: Path) -> None:
             _wait_for(err, "step 1: sleep", time.monotonic() + 30)
             proc.kill()
             proc.wait(timeout=10)
-            assert _wait_until(lambda: not _alive(child)), "the run outlived its wrapper"
+            assert wait_until(lambda: not _alive(child), 20, interval=0.05), (
+                "the run outlived its wrapper"
+            )
         finally:
             if proc.poll() is None:
                 proc.kill()
@@ -429,11 +427,11 @@ def test_a_second_ctrl_c_stops_the_child_at_once(
         assert proc.stdout is not None and proc.stdout.readline() == b"ready\n"
         child = _child_of(proc.pid, time.monotonic() + 30)
         proc.send_signal(signal.SIGINT)
-        assert _wait_until((workspace / "sigterm.marker").exists)
+        assert wait_until((workspace / "sigterm.marker").exists, 20, interval=0.05)
         assert _alive(child)  # the graceful request alone does not end this child
         proc.send_signal(signal.SIGINT)
         assert proc.wait(timeout=10) == 128 + signal.SIGINT
-        assert _wait_until(lambda: not _alive(child), 10)
+        assert wait_until(lambda: not _alive(child), 10, interval=0.05)
     finally:
         if proc.poll() is None:
             proc.kill()
@@ -449,11 +447,13 @@ def test_ctrl_z_stops_and_continues_the_child_with_the_wrapper(
         assert proc.stdout is not None and proc.stdout.readline() == b"ready\n"
         child = _child_of(proc.pid, time.monotonic() + 30)
         proc.send_signal(signal.SIGTSTP)
-        assert _wait_until(
-            lambda: _state(child).startswith("T") and _state(proc.pid).startswith("T")
+        assert wait_until(
+            lambda: _state(child).startswith("T") and _state(proc.pid).startswith("T"),
+            20,
+            interval=0.05,
         )
         proc.send_signal(signal.SIGCONT)
-        assert _wait_until(lambda: not _state(child).startswith("T"))
+        assert wait_until(lambda: not _state(child).startswith("T"), 20, interval=0.05)
         assert not _state(proc.pid).startswith("T")
     finally:
         proc.kill()
@@ -474,10 +474,14 @@ def test_ctrl_z_before_the_child_is_registered_still_reaches_it(
     try:
         assert proc.stdout is not None and proc.stdout.readline() == b"ready\n"
         child = _child_of(proc.pid, time.monotonic() + 30)
-        assert _wait_until((workspace / "slowed.marker").exists)  # the registration is held
+        assert wait_until(
+            (workspace / "slowed.marker").exists, 20, interval=0.05
+        )  # the registration is held
         proc.send_signal(signal.SIGTSTP)
-        assert _wait_until(
-            lambda: _state(child).startswith("T") and _state(proc.pid).startswith("T")
+        assert wait_until(
+            lambda: _state(child).startswith("T") and _state(proc.pid).startswith("T"),
+            20,
+            interval=0.05,
         )
     finally:
         proc.kill()

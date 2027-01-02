@@ -151,18 +151,23 @@ def test_a_query_that_names_neither_screen_is_not_a_screen_address(search: str) 
     assert _node(f"m.parseScreenQuery({json.dumps(search)})") is None
 
 
-def test_a_daily_view_address_round_trips_through_the_parser() -> None:
-    for view, kwargs, tab in [
-        ("replay", "", "run"),
-        ("crawl", "", "run"),
-        ("coverage", "", "insights"),
-        ("trash", "", "trash"),
-        ("authoring", "{mode: 'edit'}", "authoring"),
-    ]:
-        query = _node(f"m.viewQuery('{view}', {kwargs or '{}'})")
-        parsed = _node(f"m.parseViewQuery({json.dumps(query)})")
-        assert parsed["tab"] == tab
-        assert parsed["view"] == view
+@pytest.mark.parametrize(
+    ("view", "kwargs", "tab"),
+    [
+        pytest.param("replay", "", "run", id="replay"),
+        pytest.param("crawl", "", "run", id="crawl"),
+        pytest.param("coverage", "", "insights", id="coverage"),
+        pytest.param("trash", "", "trash", id="trash"),
+        pytest.param("authoring", "{mode: 'edit'}", "authoring", id="authoring"),
+    ],
+)
+def test_a_daily_view_address_round_trips_through_the_parser(
+    view: str, kwargs: str, tab: str
+) -> None:
+    query = _node(f"m.viewQuery('{view}', {kwargs or '{}'})")
+    parsed = _node(f"m.parseViewQuery({json.dumps(query)})")
+    assert parsed["tab"] == tab
+    assert parsed["view"] == view
 
 
 def test_a_run_and_an_insights_address_name_their_section() -> None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import socket
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -310,7 +310,11 @@ class _Channel:
 
 
 def _driver(
-    channel: _Channel, dumps: list[list[str]] | None = None, *, keys: bool = False
+    channel: _Channel,
+    dumps: list[list[str]] | None = None,
+    *,
+    keys: bool = False,
+    run_text: Callable[[list[str], str], None] | None = None,
 ) -> AdbDriver:
     def run(args: list[str]) -> str:
         if dumps is not None:
@@ -325,13 +329,18 @@ def _driver(
         type_on_device=channel.type_text,
         keys_on_device=channel.press_keys if keys else None,
         channel_recovery=channel.recovery,
+        run_text=run_text,
     )
 
 
 def _lost(
-    channel: _Channel, dumps: list[list[str]] | None = None, *, keys: bool = False
+    channel: _Channel,
+    dumps: list[list[str]] | None = None,
+    *,
+    keys: bool = False,
+    run_text: Callable[[list[str], str], None] | None = None,
 ) -> AdbDriver:
-    driver = _driver(channel, dumps, keys=keys)
+    driver = _driver(channel, dumps, keys=keys, run_text=run_text)
     channel.up = False
     driver.query()
     return driver
@@ -375,10 +384,9 @@ def test_text_fails_the_way_it_always_did_when_the_server_will_not_come_back() -
     assert driver.channel_degraded() == "channel lost"
 
 
-def test_ascii_text_does_not_restart_anything(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(AdbDriver, "_run_text", staticmethod(lambda _cmd, _script: None))
+def test_ascii_text_does_not_restart_anything() -> None:
     channel = _Channel()
-    driver = _lost(channel)
+    driver = _lost(channel, run_text=lambda _cmd, _script: None)
     driver.type_text("horse")
     assert channel.revive_calls == 0
     assert driver.channel_degraded() == "channel lost"
@@ -392,15 +400,10 @@ def test_7_bit_text_brings_a_lost_channel_back_for_the_keys_route() -> None:
     assert [text for text, _ in channel.typed] == ["horse"]
 
 
-def test_7_bit_text_uses_input_text_when_the_server_will_not_come_back(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_7_bit_text_uses_input_text_when_the_server_will_not_come_back() -> None:
     scripts: list[str] = []
-    monkeypatch.setattr(
-        AdbDriver, "_run_text", staticmethod(lambda _cmd, script: scripts.append(script))
-    )
     channel = _Channel(revives=False)
-    driver = _lost(channel, keys=True)
+    driver = _lost(channel, keys=True, run_text=lambda _cmd, script: scripts.append(script))
     driver.type_text("horse")
     driver.type_text("mane")
     assert channel.revive_calls == 1

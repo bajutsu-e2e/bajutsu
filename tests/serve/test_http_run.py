@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -19,6 +18,7 @@ from _shared import (
     fake_popen,
     project,
 )
+from _waits import wait_until
 
 from bajutsu import serve as srv
 
@@ -42,12 +42,8 @@ def test_http_run_then_job_status(tmp_path: Path) -> None:
             headers={"Content-Type": "application/json"},
         )
         job_id = json.loads(urllib.request.urlopen(req).read())["jobId"]
-        j: Any = None
-        for _ in range(100):
-            j = _get_json(port, "/api/jobs/" + job_id)
-            if j["status"] == "done":
-                break
-            time.sleep(0.02)
+        wait_until(lambda: _get_json(port, "/api/jobs/" + job_id)["status"] == "done", 10)
+        j = _get_json(port, "/api/jobs/" + job_id)
         assert j["status"] == "done" and j["ok"] is True and j["runId"] == "done-1"
     finally:
         server.shutdown()
@@ -125,10 +121,7 @@ def test_http_run_boots_pool_and_passes_workers(tmp_path: Path) -> None:
             headers={"Content-Type": "application/json"},
         )
         urllib.request.urlopen(req).read()
-        for _ in range(100):  # the job runs on a background thread; wait for the spawn
-            if captured:
-                break
-            time.sleep(0.02)
+        wait_until(lambda: captured, 10)  # the job runs on a background thread; wait for the spawn
         cmd = captured[0]
         assert cmd[cmd.index("--udid") + 1] == "A,B"
         assert cmd[cmd.index("--workers") + 1] == "2"
@@ -267,10 +260,7 @@ def test_run_cmd_always_points_runs_dir_at_the_store(tmp_path: Path) -> None:
             headers={"Content-Type": "application/json"},
         )
         urllib.request.urlopen(req).read()
-        for _ in range(100):  # the job spawns on a background thread
-            if captured:
-                break
-            time.sleep(0.02)
+        wait_until(lambda: captured, 10)  # the job spawns on a background thread
         cmd = captured[0]
         assert "--runs-dir" in cmd
         assert cmd[cmd.index("--runs-dir") + 1] == str(state.runs_dir)

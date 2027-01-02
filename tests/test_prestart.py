@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from _waits import wait_until
 
 from bajutsu.common import stall_diagnostics
 from bajutsu.common.backend_cli import simctl
@@ -133,6 +134,8 @@ def test_stopping_before_the_confirmation_withdraws_the_stall_capture(
     )
     _no_display(monkeypatch)
 
+    waited: list[bool] = []
+
     class _Silent(_Proc):
         signalled = False
 
@@ -140,8 +143,8 @@ def test_stopping_before_the_confirmation_withdraws_the_stall_capture(
             self.signalled = True
 
         def await_stderr(self, needle: str, timeout: float) -> float | None:
-            while not self.signalled:
-                time.sleep(0.01)
+            # Recorded, not asserted here: `stop()` swallows a capture's exception.
+            waited.append(wait_until(lambda: self.signalled, 30))
             return None
 
     interval = intervals.start_video(
@@ -152,6 +155,7 @@ def test_stopping_before_the_confirmation_withdraws_the_stall_capture(
         defer_confirmation=True,
     )
     interval.stop()
+    assert waited == [True], "stop() waited on stderr before signalling"
     assert captured == []
 
 

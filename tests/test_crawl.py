@@ -13,6 +13,7 @@ import time
 from collections.abc import Callable
 from dataclasses import replace
 
+import pytest
 from conftest import el, json_list, json_obj
 
 from bajutsu.common.devices import errors as device_errors
@@ -485,15 +486,18 @@ def test_screenmap_round_trips_through_dict_for_resume() -> None:
     ]
 
 
-def test_action_dict_round_trips_every_kind() -> None:
-    for a in [
-        crawl.Action("tap", target="a"),
-        crawl.Action("type", target="f", value="v"),
-        crawl.Action("tap", label="L", index=2),
-        crawl.Action("fill", fields=(("a", "1"), ("b", "2"))),
-        crawl.Action("tap_point", label="Home", point=(0.5, 0.9)),
-    ]:
-        assert serialize.action_from_dict(serialize.action_to_dict(a)) == a
+@pytest.mark.parametrize(
+    "a",
+    [
+        pytest.param(crawl.Action("tap", target="a"), id="tap-target"),
+        pytest.param(crawl.Action("type", target="f", value="v"), id="type"),
+        pytest.param(crawl.Action("tap", label="L", index=2), id="tap-label-index"),
+        pytest.param(crawl.Action("fill", fields=(("a", "1"), ("b", "2"))), id="fill"),
+        pytest.param(crawl.Action("tap_point", label="Home", point=(0.5, 0.9)), id="tap_point"),
+    ],
+)
+def test_action_dict_round_trips_every_kind(a: crawl.Action) -> None:
+    assert serialize.action_from_dict(serialize.action_to_dict(a)) == a
 
 
 def test_crawl_discovers_every_reachable_screen() -> None:
@@ -1505,7 +1509,6 @@ def test_action_targets_empty_without_dimensions() -> None:
 
 from pathlib import Path  # noqa: E402
 
-import pytest  # noqa: E402
 from typer.testing import CliRunner  # noqa: E402
 
 from bajutsu.cli import app  # noqa: E402

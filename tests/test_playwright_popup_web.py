@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
 import pytest
+from _waits import wait_until
 
 from bajutsu.common.drivers.playwright import PlaywrightDriver
 from bajutsu.common.scenario.models.mocks import Mock
@@ -47,10 +47,13 @@ def test_popup_is_noted_observed_and_mocked() -> None:
         drv.navigate()
         drv.tap({"id": "go"})
         events: list[str] = []
-        deadline = time.monotonic() + 10
-        while len(events) < 3 and time.monotonic() < deadline:
-            drv.idle(0.05)
-            events += drv.drain_page_events()
+
+        def enough() -> bool:
+            drv.idle(0.05)  # lets Playwright dispatch the events this then drains
+            events.extend(drv.drain_page_events())
+            return len(events) >= 3
+
+        wait_until(enough, 10, interval=0)
     finally:
         drv.close()
         server.shutdown()

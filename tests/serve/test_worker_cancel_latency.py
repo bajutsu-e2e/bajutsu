@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _waits import wait_until
+from _worker_fakes import answer_posts
 
 from bajutsu.serve import jobs
 from bajutsu.serve.cli import worker as worker_mod
@@ -25,7 +27,7 @@ from bajutsu.serve.state import Job
 
 def _relayed(monkeypatch: pytest.MonkeyPatch, code: int, body: Any) -> tuple[bool, bool]:
     """Whether one log post answered *code* and *body* cancelled the run, and marked it lost."""
-    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (code, body))
+    answer_posts(monkeypatch, code, body)
     relay, lost = CancelRelay(), threading.Event()
     worker_log._post_log("http://cp", "w1", "j1", None, [], relay=relay, lost=lost)
     return relay.requested, lost.is_set()
@@ -48,14 +50,13 @@ def test_a_409_on_the_log_route_stops_the_run_and_drops_it(
 def test_a_409_on_the_heartbeat_stops_the_run_and_drops_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (409, {}))
+    answer_posts(monkeypatch, 409)
     relay, lost = CancelRelay(), threading.Event()
     assert worker_heartbeat._heartbeat("http://cp", "w1", "j1", None, 30.0, relay, lost) == 409
     assert (relay.requested, lost.is_set()) == (True, True)
 
 
-def test_a_quiet_run_still_asks_about_cancel(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(worker_log, "_LOG_IDLE_POLL", 0.02)
+def test_a_quiet_run_still_asks_about_cancel() -> None:
     asked = threading.Event()
 
     def post(lines: list[str], **_kwargs: object) -> int:
@@ -63,7 +64,7 @@ def test_a_quiet_run_still_asks_about_cancel(monkeypatch: pytest.MonkeyPatch) ->
             asked.set()
         return 200
 
-    streamer = worker_log._LogStreamer(post)
+    streamer = worker_log._LogStreamer(post, idle_poll=0.02)
     streamer.start(0.01)
     try:
         assert asked.wait(5.0)
@@ -71,15 +72,14 @@ def test_a_quiet_run_still_asks_about_cancel(monkeypatch: pytest.MonkeyPatch) ->
         streamer.stop(flush=False)
 
 
-def test_a_409_on_the_idle_poll_marks_the_lease_lost(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(worker_log, "_LOG_IDLE_POLL", 0.02)
+def test_a_409_on_the_idle_poll_marks_the_lease_lost() -> None:
     asked = threading.Event()
 
     def post(lines: list[str], **_kwargs: object) -> int:
         asked.set()
         return 409
 
-    streamer = worker_log._LogStreamer(post)
+    streamer = worker_log._LogStreamer(post, idle_poll=0.02)
     streamer.start(0.01)
     try:
         assert asked.wait(5.0)
@@ -89,10 +89,7 @@ def test_a_409_on_the_idle_poll_marks_the_lease_lost(monkeypatch: pytest.MonkeyP
 
 
 @pytest.mark.parametrize("code", [401, 404, 405])
-def test_the_idle_poll_turns_the_streamer_off_without_a_log_route(
-    monkeypatch: pytest.MonkeyPatch, code: int
-) -> None:
-    monkeypatch.setattr(worker_log, "_LOG_IDLE_POLL", 0.02)
+def test_the_idle_poll_turns_the_streamer_off_without_a_log_route(code: int) -> None:
     asked = threading.Event()
     posts: list[list[str]] = []
 
@@ -101,7 +98,7 @@ def test_the_idle_poll_turns_the_streamer_off_without_a_log_route(
         asked.set()
         return code
 
-    streamer = worker_log._LogStreamer(post)
+    streamer = worker_log._LogStreamer(post, idle_poll=0.02)
     streamer.start(0.01)
     try:
         assert asked.wait(5.0)
@@ -129,9 +126,7 @@ def _cancel_on_the_log_route(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, 
     def execute(_spec: Any, *, on_job: Any, **_k: Any) -> Job:
         job = Job(cmd=["x"])
         on_job(job)
-        deadline = time.monotonic() + 5.0
-        while not job.cancelled and time.monotonic() < deadline:
-            time.sleep(0.01)
+        wait_until(lambda: job.cancelled, 5.0)
         return job
 
     monkeypatch.setattr(worker_http, "post_json", post)
@@ -183,7 +178,7 @@ def test_a_slot_cancels_a_run_from_the_log_route(
 def test_a_409_on_a_log_post_with_no_run_to_stop_is_only_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (409, {}))
+    answer_posts(monkeypatch, 409)
     assert worker_log._post_log("http://cp", "w1", "j1", None, []) == 409
 
 

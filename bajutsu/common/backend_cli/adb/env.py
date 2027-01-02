@@ -6,7 +6,7 @@ import contextlib
 import errno
 import logging
 import subprocess
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -121,11 +121,20 @@ _PERMANENT_SPAWN_ERRNOS = frozenset({errno.ENOEXEC, errno.ELOOP, errno.ENAMETOOL
 class Env:
     """Thin adb front end for one device/emulator."""
 
-    def __init__(self, serial: str, run: RunFn = real_run, push_run: RunFn | None = None) -> None:
+    def __init__(
+        self,
+        serial: str,
+        run: RunFn = real_run,
+        push_run: RunFn | None = None,
+        *,
+        capture: Callable[[list[str], str], None] | None = None,
+    ) -> None:
         # Validate at construction (like AdbDriver): Env is what AndroidEnvironment.start drives
         # for the real device-lifecycle path, so a bad serial fails here, not deep in a command.
         self.serial = checked_serial(serial)
         self._run = run
+        # The binary capture behind `screenshot`; None uses `_run_capture`.
+        self._capture = capture
         # The push broadcast runs under a bound (BE-0498). Derived from `run` when not given, so a
         # caller that fakes `run` fakes the push too and can never reach a real device by omission.
         if push_run is None:
@@ -307,10 +316,11 @@ class Env:
     def screenshot(self, path: str, display_id: str | None = None) -> None:
         """Write a PNG screenshot to `path` from `screencap`'s binary stdout.
 
-        Routed through a class-level attribute (like `simctl.Env._run_pbcopy`) so tests can patch
-        the binary capture without a device, and so the PNG bytes never pass through the text RunFn.
+        Routed through the injected `capture` callable (defaulting to `_run_capture`) so a caller can
+        stand in the binary capture without a device, and so the PNG bytes never pass through the
+        text RunFn.
         """
-        self._run_capture(screencap_cmd(self.serial, display_id), path)
+        (self._capture or self._run_capture)(screencap_cmd(self.serial, display_id), path)
 
     @staticmethod
     def _run_capture(cmd: list[str], path: str) -> None:
