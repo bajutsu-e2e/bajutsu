@@ -105,7 +105,7 @@ from bajutsu.common.report.manifest import (
 from bajutsu.common.run_identity.attestation import attest_in_place
 from bajutsu.common.run_identity.stamp import RunIdentity, read_run_identity
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
-from bajutsu.common.run_meta.id import reserve_run_id
+from bajutsu.common.run_meta.id import claim_run_id, reserve_run_id, valid_run_id
 from bajutsu.common.runner import (
     device_pool,
     prepare_run_dir,
@@ -167,7 +167,7 @@ from bajutsu.common.scenario.system_alerts import (
     covered_languages,
     system_alert_shapes,
 )
-from bajutsu.run import abort
+from bajutsu.run import ASSIGNED_RUN_ID_ENV, abort
 from bajutsu.run.device_matrix import (
     Cell,
     DeviceMatrix,
@@ -310,6 +310,26 @@ def _resolve_primary_target(target_name: str, scenario: list[str]) -> str:
     return primary
 
 
+def _take_run_id(runs_dir: str | Path, assigned: str | None) -> str:
+    """This run's id, its directory claimed: the one a server assigned, else a freshly minted one."""
+    if not assigned:
+        return reserve_run_id(runs_dir)
+    if not valid_run_id(assigned):
+        typer.echo(
+            f"error: the assigned run id {assigned!r} is not a safe directory name", err=True
+        )
+        raise typer.Exit(2)
+    try:
+        claim_run_id(runs_dir, assigned)
+    except FileExistsError:
+        typer.echo(
+            f"error: the assigned run id {assigned!r} already has a directory under {runs_dir}",
+            err=True,
+        )
+        raise typer.Exit(2) from None
+    return assigned
+
+
 @dataclass
 class _RerunRun:
     """What `--rerun-failed` adds to a run, inert (and every method a no-op) without the flag.
@@ -361,6 +381,7 @@ class _RerunRun:
         plan_sources: Mapping[str, ScenarioPlanSource],
         config_source: dict[str, str] | None,
         label: str,
+        assigned_run_id: str | None,
     ) -> None:
         """Record a rerun none of whose cells is in the current suite, then exit 1.
 
@@ -375,7 +396,7 @@ class _RerunRun:
                 eff=eff,
                 scenarios=[],
                 runs_dir=runs_dir,
-                run_id=reserve_run_id(runs_dir),
+                run_id=_take_run_id(runs_dir, assigned_run_id),
                 secret_values=[],
                 source_name=source_name,
                 description=description,
@@ -3991,7 +4012,7 @@ def device_demand(params: Mapping[str, Any]) -> dict[str, Any]:
     return {"pools": list(pools.values()), "workers": max(1, params["workers"])}
 
 
-def run_body(
+def run_body(  # noqa: PLR0915  # a flat sequence of setup steps, each already its own helper
     # --- Target & scenario selection ---
     target_name: str = typer.Option(
         "",
@@ -4278,6 +4299,8 @@ def run_body(
     `--no-system-alert-handling`) only clears an OS prompt that blocked a step, answering the
     scenario's and the target's `systemAlert` interrupts entries.
     """
+    # Taken out of the environment before anything is spawned, so no command or nested run sees it.
+    assigned_run_id = os.environ.pop(ASSIGNED_RUN_ID_ENV, None)
     # Resolve the run's inputs from the flags — each step is an independently testable helper — then
     # assemble the plan and hand it to dispatch/finish. `run` itself stays a thin sequence.
     #
@@ -4391,6 +4414,7 @@ def run_body(
         plan_sources=plan_sources,
         config_source=config_source,
         label=label,
+        assigned_run_id=assigned_run_id,
     )
     if not explicit_target and scenarios and not _uses_target(scenarios, target_name):
         # The primary inferred from the first file's first target belongs to a scenario `--tag` /
@@ -4497,7 +4521,7 @@ def run_body(
                 eff=eff,
                 scenarios=all_scenarios,
                 runs_dir=Path(runs_dir),
-                run_id=reserve_run_id(runs_dir),
+                run_id=_take_run_id(runs_dir, assigned_run_id),
                 secret_values=secret_values,
                 source_name=source_name,
                 description=description,
@@ -4613,7 +4637,7 @@ def run_body(
         # The run id is settled before the hook session, which stamps it into every command's
         # `BAJUTSU_RUN_ID` and names the raw area the commands write their output and logs to.
         # One match counter per run (BE-0539), handed to every site that builds a redactor.
-        run_id, pattern_counter = reserve_run_id(runs_dir), PatternCounter()
+        run_id, pattern_counter = _take_run_id(runs_dir, assigned_run_id), PatternCounter()
         hook_session, conditions = _hook_session_or_exit(
             {**target_effs, target_name: eff},
             run_id=run_id,

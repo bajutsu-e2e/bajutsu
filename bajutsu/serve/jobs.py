@@ -61,7 +61,7 @@ from bajutsu.common.run_identity.executor import (
 )
 from bajutsu.common.run_identity.step_chain import CHAIN_LINE_PREFIX, REPORT_ENV
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR, RunArtifactReader
-from bajutsu.run import PARENT_FD_ENV
+from bajutsu.run import ASSIGNED_RUN_ID_ENV, PARENT_FD_ENV
 from bajutsu.serve.helpers import unsafe_env_name, valid_run_id, warn_unsafe_env_name
 from bajutsu.serve.logbus import ARTIFACT_LINE_PREFIX
 from bajutsu.serve.orgs import DEFAULT_ORG
@@ -118,6 +118,10 @@ def _spawn_env(job: Job) -> dict[str, str]:
     e[JOB_SECRET_NAMES_ENV] = job_secret_names_value(job.secret_env)
     if job.report_chain:
         e[REPORT_ENV] = "1"
+    # Only this job's own assignment: an inherited one belongs to some other run.
+    e.pop(ASSIGNED_RUN_ID_ENV, None)
+    if job.assigned_run_id:
+        e[ASSIGNED_RUN_ID_ENV] = job.assigned_run_id
     if not job.keep_caller_path:
         bindir = str(Path(sys.executable).parent)
         e["PATH"] = bindir + os.pathsep + e.get("PATH", "")

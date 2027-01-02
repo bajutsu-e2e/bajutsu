@@ -186,13 +186,13 @@ def test_a_finished_job_no_longer_signs(tmp_path: Path) -> None:
     assert status == 409
 
 
-@pytest.mark.parametrize(("org", "expected"), [("other", 409), ("acme", 200)])
-def test_a_recorded_run_of_another_org_is_refused(tmp_path: Path, org: str, expected: int) -> None:
+@pytest.mark.parametrize("org", ["other", "acme"])
+def test_a_job_with_no_assigned_id_cannot_name_a_recorded_run(tmp_path: Path, org: str) -> None:
     state = _state(tmp_path, evidence=_target())
     assert state.repository is not None
     state.repository.record_run(RunRecord(id=_RUN_ID, org_id=org, status="done"))
     _, status = ops.generate_upload_urls(state, _RUN_ID, _body("manifest.json"))
-    assert status == expected
+    assert status == 409
 
 
 def test_no_database_means_no_lease_to_sign_under(tmp_path: Path) -> None:

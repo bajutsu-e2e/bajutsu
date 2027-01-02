@@ -15,6 +15,7 @@ from bajutsu.common.run_meta.object_store import content_type_for
 from bajutsu.serve.helpers import valid_relative_key, valid_run_id, valid_scenario_ref
 from bajutsu.serve.operations.presign import sign_put_urls
 from bajutsu.serve.orgs import DEFAULT_ORG
+from bajutsu.serve.run_assignment import run_id_refusal
 from bajutsu.serve.server.object_store import artifact_prefix, org_prefix, scenario_prefix
 from bajutsu.serve.state import ServeState
 
@@ -67,15 +68,25 @@ def worker_artifact_urls(state: ServeState, body: dict[str, Any]) -> tuple[dict[
     Args:
         body: ``{"job_id", "worker_id", "run_id", "files": [<relative path>, ...]}`` — the worker's
             leased job and id, the run id, and the relative file paths to sign.
+
+    Returns:
+        ``({"urls": {file: url, ...}}, 200)``, or an error payload: 409 when the worker does not
+        hold the job's lease or the job may not name the run id (`run_id_refusal`).
     """
     if state.object_store is None:
         return {"urls": {}}, 200
-    org, err = _job_org(state, body.get("job_id"), body.get("worker_id"))
+    info, err = held_job(state, body.get("job_id"), body.get("worker_id"))
     if err is not None:
         return err
+    assert info is not None and state.repository is not None  # `held_job` found the job in it
     run_id = body.get("run_id")
     if not isinstance(run_id, str) or not valid_run_id(run_id):
         return {"error": "invalid run_id"}, 400
+    if refused := run_id_refusal(
+        state.repository, str(body["job_id"]), info.get("spec") or {}, run_id
+    ):
+        return {"error": refused}, 409
+    org = info.get("org_id")
     base = artifact_prefix(org_prefix(state.object_store_prefix, org or DEFAULT_ORG))
     urls, sign_err = sign_put_urls(state.object_store, f"{base}{run_id}/", body.get("files"))
     if sign_err is not None:

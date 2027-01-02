@@ -682,6 +682,16 @@ class Repository(Protocol):
         Stops a fail-fast group and calls *on_stopped* as `complete_job` does.
         """
 
+    def run_id_taken(self, run_id: str, *, job_id: str | None = None) -> bool:
+        """Whether *run_id* names a recorded run, or belongs to an unfinished job other than *job_id*.
+
+        An unfinished job holds the id of its latest lease attempt, and a crawl job the run
+        directory its command writes into.
+        """
+
+    def mint_run_id(self) -> str:
+        """A timestamp run id for the current second that no recorded run or unfinished job holds."""
+
     def cancel_job(self, job_id: str) -> tuple[str, bool] | None:
         """Cancel a job wherever it is in the queue, returning its status afterwards (BE-0449).
 

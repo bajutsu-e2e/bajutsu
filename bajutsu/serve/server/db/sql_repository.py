@@ -1774,7 +1774,7 @@ class SqlRepository:
         if _rowcount(claimed) != 1:
             return []
         caps = list(row.capabilities or [])
-        spec = dict(row.spec)
+        spec = self._assign_run_id(session, row.id, dict(row.spec), advertised)
         # A worker from before BE-0467 serves the job on today's tokens alone, so the job carries
         # that on to its report. Set or cleared on every lease: a job re-queued after such a worker
         # died, then run by a checking one, reports no stale note. Judged by the job's own list,
@@ -1786,6 +1786,7 @@ class SqlRepository:
             provenance.update(UNCHECKED_PROVENANCE)
         if provenance != (spec.get("provenance") or {}):
             spec["provenance"] = provenance or None
+        if spec != row.spec:
             row.spec = spec
         return [
             LeasedJob(
@@ -1797,6 +1798,75 @@ class SqlRepository:
                 compat_key=row.compat_key,
             )
         ]
+
+    def _assign_run_id(
+        self, session: Session, job_id: str, spec: dict[str, Any], advertised: set[str]
+    ) -> dict[str, Any]:
+        """*spec* carrying the run id of this lease attempt, or none for a job that takes none.
+
+        Runs inside the claim's transaction, so two leasers never mint one id: SQLite's write lock
+        is already held by the claim, and PostgreSQL takes an advisory lock until the commit.
+        """
+        from sqlalchemy import func, select
+
+        from bajutsu.serve.run_assignment import ASSIGNED_RUN_ID_KEY, assigns_run_id
+
+        earlier = spec.pop(ASSIGNED_RUN_ID_KEY, None)
+        if not assigns_run_id(spec, advertised):
+            return spec
+        if self._skip_locked:
+            session.execute(select(func.pg_advisory_xact_lock(_RUN_ID_SCOPE, 0)))
+        spec[ASSIGNED_RUN_ID_KEY] = self._mint_run_id(session, job_id=job_id, also=earlier)
+        return spec
+
+    def mint_run_id(self) -> str:
+        from sqlalchemy.orm import Session
+
+        with Session(self._engine) as session:
+            return self._mint_run_id(session)
+
+    def _mint_run_id(
+        self, session: Session, *, job_id: str | None = None, also: str | None = None
+    ) -> str:
+        """An id for the current second that no run, no job other than *job_id*, nor *also* holds."""
+        from bajutsu.common.run_meta.id import unused_run_id
+        from bajutsu.serve.server.models import Run
+
+        # The job scan is read once: nothing changes it between one candidate and the next.
+        held = self._held_run_ids(session, job_id)
+        return unused_run_id(
+            lambda run_id: run_id == also or run_id in held or session.get(Run, run_id) is not None
+        )
+
+    def run_id_taken(self, run_id: str, *, job_id: str | None = None) -> bool:
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import Run
+
+        with Session(self._engine) as session:
+            if session.get(Run, run_id) is not None:
+                return True
+            return run_id in self._held_run_ids(session, job_id)
+
+    def _held_run_ids(self, session: Session, job_id: str | None) -> set[str]:
+        """The ids the unfinished jobs other than *job_id* hold."""
+        from sqlalchemy import select
+
+        from bajutsu.serve.run_assignment import ASSIGNED_RUN_ID_KEY, crawl_run_id
+        from bajutsu.serve.server.models import JobRecord
+
+        # Only the two keys that name an id are read, never the whole spec with its materials.
+        query = select(
+            JobRecord.spec[ASSIGNED_RUN_ID_KEY].as_string(), JobRecord.spec["cmd"]
+        ).where(JobRecord.status.not_in(TERMINAL_JOB_STATUSES))
+        if job_id is not None:
+            query = query.where(JobRecord.id != job_id)
+        return {
+            run_id
+            for assigned, cmd in session.execute(query)
+            for run_id in (assigned, crawl_run_id(list(cmd or [])))
+            if run_id
+        }
 
     def unfinished_job_commands(self, org_id: str) -> list[list[str]]:
         from sqlalchemy import select
@@ -2928,6 +2998,8 @@ class SqlRepository:
 
 # The advisory-lock namespaces of the three capped scopes, in the order a lease takes them.
 _DEPLOYMENT_SCOPE, _ORG_SCOPE, _USER_SCOPE = 1, 2, 3
+# The advisory-lock namespace under which a lease mints its run id.
+_RUN_ID_SCOPE = 4
 
 
 def _not_declined(environment: str | None) -> ColumnElement[bool]:
