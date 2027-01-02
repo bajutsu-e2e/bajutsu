@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _evidence import _body, _FakeStore, _repo, _state, _target
 from sqlalchemy import Engine
-from test_evidence_upload_urls import _body, _FakeStore, _repo, _state, _target
 
 from bajutsu.common.run_meta import id as run_id_mod
 from bajutsu.serve import operations as ops
