@@ -107,6 +107,7 @@ from bajutsu.common.run_identity.stamp import RunIdentity, read_run_identity
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 from bajutsu.common.run_meta.id import claim_run_id, reserve_run_id, valid_run_id
 from bajutsu.common.runner import (
+    ReportMeta,
     device_pool,
     prepare_run_dir,
     report_run_matrix,
@@ -2871,6 +2872,21 @@ class _RunPlan:
     engine_scenarios: Mapping[str, Sequence[int]] | None = None
 
 
+def _report_meta(plan: _RunPlan) -> ReportMeta:
+    """What every report of *plan* records about the run's origin."""
+    return ReportMeta(
+        source_name=plan.source_name,
+        description=plan.description,
+        plan_sources=plan.plan_sources,
+        config_source=plan.config_source,
+        identity=plan.identity,
+        command_executions=plan.command_gate.records,
+        unbound_secrets=plan.unbound_secrets,
+        label=plan.label or None,
+        rerun=plan.rerun,
+    )
+
+
 def _finish_hooks(plan: _RunPlan) -> None:
     """Run every target's `afterRun` entries after a run that did not finish (BE-0491).
 
@@ -3184,21 +3200,13 @@ def _report_abort(plan: _RunPlan, reason: str) -> Path | None:
             plan.run_id,
             target_effs={name: setup.eff for name, setup in plan.targets.items()},
             not_applicable=not_applicable,
-            source_name=plan.source_name,
-            description=plan.description,
-            plan_sources=plan.plan_sources,
             secret_values=plan.secret_values,
             pattern_counter=plan.pattern_counter,
-            config_source=plan.config_source,
-            identity=plan.identity,
-            command_executions=plan.command_gate.records,
-            unbound_secrets=plan.unbound_secrets,
-            label=plan.label or None,
+            meta=_report_meta(plan),
             worker_failures=plan.worker_failures,
             hooks=plan.hooks,
             conditions=plan.conditions,
             cancelled=plan.cancelled,
-            rerun=plan.rerun,
             aborted=reason,
         )
     except Exception as e:  # noqa: BLE001  # the abort being reported must stay the error raised
@@ -3320,17 +3328,19 @@ def _fail_before_scenarios(run: _UnstartedRun, message: str, *, exit_code: int =
         run.run_id,
         secret_values=run.secret_values,
         hooks=run.hooks,
-        source_name=run.source_name,
-        description=run.description,
-        plan_sources=run.plan_sources,
         worker_failures=dict.fromkeys(range(len(run.scenarios)), message),
-        config_source=run.config_source,
-        command_executions=run.gate.records if run.gate is not None else None,
-        unbound_secrets=run.unbound_secrets,
-        label=run.label or None,
         pattern_counter=run.pattern_counter,
         patterns=patterns,
-        rerun=run.rerun,
+        meta=ReportMeta(
+            source_name=run.source_name,
+            description=run.description,
+            plan_sources=run.plan_sources,
+            config_source=run.config_source,
+            command_executions=run.gate.records if run.gate is not None else None,
+            unbound_secrets=run.unbound_secrets,
+            label=run.label or None,
+            rerun=run.rerun,
+        ),
     )
     typer.echo(PatternMasker(patterns).mask(message))
     typer.echo(f"FAIL  {manifest}")
@@ -3411,9 +3421,7 @@ def _dispatch_single(
             bindings=plan.secret_bindings,
             secret_values=plan.secret_values,
             pattern_counter=plan.pattern_counter,
-            source_name=plan.source_name,
-            description=plan.description,
-            plan_sources=plan.plan_sources,
+            meta=_report_meta(plan),
             progress=progress_fn,
             baselines_dir=plan.baselines_dir,
             schemas_dir=plan.schemas_dir,
@@ -3423,11 +3431,6 @@ def _dispatch_single(
             # that need it (iOS is single-actuator since BE-0290, so `[ios]` collapses too).
             resolve_actuator=lambda s: select_actuator_for_scenario(plan.backends, s),
             worker_failures=plan.worker_failures,
-            config_source=plan.config_source,
-            identity=plan.identity,
-            command_executions=plan.command_gate.records,
-            unbound_secrets=plan.unbound_secrets,
-            label=plan.label or None,
             golden_context=plan.golden_context,
             lease_udid_spec=plan.udid_spec,
             # `--score`: fold doctor's entry-screen grade into this run's own first lease, so CI reads
@@ -3440,7 +3443,6 @@ def _dispatch_single(
             step_gate=plan.step_gate,
             hooks=plan.hooks,
             conditions=plan.conditions,
-            rerun=plan.rerun,
         )
     finally:
         close_pools(pools)
@@ -3517,22 +3519,14 @@ def _dispatch_matrix(
         run_pass,
         plan.runs_dir,
         plan.run_id,
-        source_name=plan.source_name,
-        description=plan.description,
-        plan_sources=plan.plan_sources,
         secret_values=plan.secret_values,
         pattern_counter=plan.pattern_counter,
-        label=plan.label or None,
-        config_source=plan.config_source,
-        identity=plan.identity,
-        command_executions=plan.command_gate.records,
-        unbound_secrets=plan.unbound_secrets,
+        meta=_report_meta(plan),
         cancelled=plan.cancelled,
         worker_failures=plan.worker_failures,
         hooks=plan.hooks,
         conditions=plan.conditions,
         engine_scenarios=plan.engine_scenarios,
-        rerun=plan.rerun,
     )
 
 
@@ -3624,21 +3618,13 @@ def _dispatch_runs(
         plan.run_id,
         target_effs={name: setup.eff for name, setup in plan.targets.items()},
         not_applicable=not_applicable,
-        source_name=plan.source_name,
-        description=plan.description,
-        plan_sources=plan.plan_sources,
         secret_values=plan.secret_values,
         pattern_counter=plan.pattern_counter,
-        config_source=plan.config_source,
-        identity=plan.identity,
-        command_executions=plan.command_gate.records,
-        unbound_secrets=plan.unbound_secrets,
-        label=plan.label or None,
+        meta=_report_meta(plan),
         worker_failures=plan.worker_failures,
         hooks=plan.hooks,
         conditions=plan.conditions,
         cancelled=plan.cancelled,
-        rerun=plan.rerun,
     )
     return results, manifest, not_applicable
 

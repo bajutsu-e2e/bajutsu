@@ -102,8 +102,6 @@ from bajutsu.common.orchestrator.types import (
 )
 from bajutsu.common.platform_lifecycle.protocols import ReadinessResult
 from bajutsu.common.report import (
-    RerunRecord,
-    ScenarioPlanSource,
     git_revision,
     run_provenance,
     scenario_render_inputs,
@@ -112,7 +110,6 @@ from bajutsu.common.report import (
     write_report,
 )
 from bajutsu.common.run_identity.executor import local_executor
-from bajutsu.common.run_identity.stamp import RunIdentity
 from bajutsu.common.run_identity.step_chain import (
     ChainReporter,
     ScenarioChainEmitter,
@@ -139,6 +136,7 @@ from bajutsu.common.runner.hook_commands import (
 from bajutsu.common.runner.hook_scratch import ScratchView
 from bajutsu.common.runner.hook_session import HookSession
 from bajutsu.common.runner.mailbox import build_mailbox_reader
+from bajutsu.common.runner.options import NO_META, ReportMeta
 from bajutsu.common.runner.recovery import (
     CrashRecoveryBudget,
     RunCrashRecoveryBudget,
@@ -3238,20 +3236,13 @@ def run_and_report(
     workers: int = 1,
     bindings: Mapping[str, str] | None = None,
     secret_values: list[str] | None = None,
-    source_name: str | None = None,
-    description: str | None = None,
-    plan_sources: Mapping[str, ScenarioPlanSource] | None = None,
+    meta: ReportMeta = NO_META,
     progress: ProgressFn | None = None,
     baselines_dir: Path | None = None,
     schemas_dir: Path | None = None,
     actuator: str | None = None,
     resolve_actuator: Callable[[Scenario], str] | None = None,
     worker_failures: Mapping[int, str] | None = None,
-    config_source: dict[str, str] | None = None,
-    identity: RunIdentity | None = None,
-    command_executions: list[dict[str, Any]] | None = None,
-    unbound_secrets: list[dict[str, str]] | None = None,
-    label: str | None = None,
     golden_context: GoldenContext | None = None,
     lease_udid_spec: str = "booted",
     on_score: Callable[[Score], None] | None = None,
@@ -3263,7 +3254,6 @@ def run_and_report(
     conditions: ConditionContext | None = None,
     pattern_counter: PatternCounter | None = None,
     patterns: Sequence[RedactPattern] | None = None,
-    rerun: RerunRecord | None = None,
 ) -> tuple[list[RunResult], Path]:
     """Run the scenarios, then write the run's artifacts under `runs_dir/run_id`.
 
@@ -3274,12 +3264,7 @@ def run_and_report(
     `cancelled`, and `trace_driver` pass
     straight through — see their docstrings there), `runs_dir` + `run_id` locate this run's artifact directory
     (`runs_dir/run_id`),
-    `source_name` / `description` are recorded in the report, `plan_sources` (keyed by declared
-    scenario name — `run/cli.py`'s `_load_scenarios`) feeds the report's verbatim YAML / per-step
-    line numbers, and `config_source` — the Git source the config came from (BE-0063), or None for
-    a local config — is stamped into the manifest's provenance so a branch-based run states the
-    exact commit it executed. `identity` adds which app builds and sources the run exercised
-    (BE-0506).
+    and `meta` is what the report records about the run's origin (`ReportMeta`).
 
     Returns:
         The per-scenario results and the path to the written `manifest.json`.
@@ -3343,16 +3328,9 @@ def run_and_report(
         results,
         run_dir,
         run_id,
-        description=description,
-        source_name=source_name,
-        plan_sources=plan_sources,
+        meta=meta,
         secret_values=secret_values,
-        config_source=config_source,
-        identity=identity,
-        command_executions=command_executions,
-        unbound_secrets=unbound_secrets,
         target=eff.target,
-        label=label,
         request_headers=request_header_records(_effs_of(targets).values() or [eff], scenarios),
         hook_records=hooks.records if hooks is not None else (),
         patterns=(
@@ -3361,7 +3339,6 @@ def run_and_report(
             else union_redact_patterns(_effs_of(targets).values() or [eff])
         ),
         pattern_counter=counter,
-        rerun=rerun,
     )
     return results, manifest
 
@@ -3374,22 +3351,14 @@ def run_matrix_and_report(
     runs_dir: Path,
     run_id: str,
     *,
-    source_name: str | None = None,
-    description: str | None = None,
-    plan_sources: Mapping[str, ScenarioPlanSource] | None = None,
+    meta: ReportMeta = NO_META,
     secret_values: list[str] | None = None,
-    config_source: dict[str, str] | None = None,
-    identity: RunIdentity | None = None,
-    command_executions: list[dict[str, Any]] | None = None,
-    unbound_secrets: list[dict[str, str]] | None = None,
-    label: str | None = None,
     cancelled: CancelSource = not_cancelled,
     worker_failures: Mapping[int, str] | None = None,
     hooks: HookSession | None = None,
     conditions: ConditionContext | None = None,
     pattern_counter: PatternCounter | None = None,
     engine_scenarios: Mapping[str, Sequence[int]] | None = None,
-    rerun: RerunRecord | None = None,
 ) -> tuple[list[RunResult], Path]:
     """Run the scenarios once per engine, then assemble ONE report at `runs_dir/run_id` (BE-0076).
 
@@ -3469,22 +3438,14 @@ def run_matrix_and_report(
         results,
         run_dir,
         run_id,
-        description=description,
-        source_name=source_name,
-        plan_sources=plan_sources,
+        meta=meta,
         secret_values=secret_values,
-        config_source=config_source,
-        identity=identity,
-        command_executions=command_executions,
-        unbound_secrets=unbound_secrets,
         target=eff.target,
-        label=label,
         request_headers=request_header_records([eff], scenarios),
         hook_records=hooks.records if hooks is not None else (),
         patterns=eff.redact.patterns,
         pattern_counter=pattern_counter,
         plan_order=None if engine_scenarios is None else plan_order,
-        rerun=rerun,
     )
     return results, manifest
 
@@ -3499,21 +3460,13 @@ def report_run_matrix(
     *,
     target_effs: Mapping[str, Effective] | None = None,
     not_applicable: list[dict[str, str]] | None = None,
-    source_name: str | None = None,
-    description: str | None = None,
-    plan_sources: Mapping[str, ScenarioPlanSource] | None = None,
+    meta: ReportMeta = NO_META,
     secret_values: list[str] | None = None,
-    config_source: dict[str, str] | None = None,
-    identity: RunIdentity | None = None,
-    command_executions: list[dict[str, Any]] | None = None,
-    unbound_secrets: list[dict[str, str]] | None = None,
-    label: str | None = None,
     worker_failures: Mapping[int, str] | None = None,
     hooks: HookSession | None = None,
     conditions: ConditionContext | None = None,
     cancelled: CancelSource = not_cancelled,
     pattern_counter: PatternCounter | None = None,
-    rerun: RerunRecord | None = None,
     aborted: str | None = None,
 ) -> Path:
     """Write ONE report for the runs `runsOn` conditions formed across *scenarios* (BE-0452).
@@ -3552,23 +3505,15 @@ def report_run_matrix(
         results,
         run_dir,
         run_id,
-        description=description,
-        source_name=source_name,
-        plan_sources=plan_sources,
+        meta=meta,
         secret_values=secret_values,
-        config_source=config_source,
-        identity=identity,
-        command_executions=command_executions,
-        unbound_secrets=unbound_secrets,
         target=eff.target,
-        label=label,
         request_headers=request_header_records([eff, *(target_effs or {}).values()], scenarios),
         plan_order=plan_order,
         not_applicable=not_applicable,
         hook_records=hooks.records if hooks is not None else (),
         patterns=union_redact_patterns([eff, *(target_effs or {}).values()]),
         pattern_counter=pattern_counter,
-        rerun=rerun,
         aborted=aborted,
     )
 
@@ -3653,23 +3598,15 @@ def _assemble_report(
     run_dir: Path,
     run_id: str,
     *,
-    source_name: str | None = None,
-    description: str | None = None,
-    plan_sources: Mapping[str, ScenarioPlanSource] | None = None,
+    meta: ReportMeta = NO_META,
     secret_values: list[str] | None = None,
-    config_source: dict[str, str] | None = None,
-    identity: RunIdentity | None = None,
-    command_executions: list[dict[str, Any]] | None = None,
-    unbound_secrets: list[dict[str, str]] | None = None,
     target: str | None = None,
-    label: str | None = None,
     plan_order: Sequence[int] | None = None,
     not_applicable: list[dict[str, str]] | None = None,
     hook_records: Sequence[HookRecord] = (),
     patterns: Sequence[RedactPattern] = (),
     pattern_counter: PatternCounter | None = None,
     request_headers: list[dict[str, object]] | None = None,
-    rerun: RerunRecord | None = None,
     aborted: str | None = None,
 ) -> Path:
     """Write the run's report artifacts under `run_dir` from its (possibly engine-tagged) results.
@@ -3680,7 +3617,7 @@ def _assemble_report(
     Every one of them goes through a sink carrying the run's bound secret values, so a literal that
     reached a run-level artifact (an assertion's expected/actual text in the manifest or the HTML) is
     masked on the way in rather than rewritten afterwards (BE-0331). The scenario definitions already
-    hold tokens, not values, so this only ever catches result text. `plan_sources` feeds the report's
+    hold tokens, not values, so this only ever catches result text. `meta.plan_sources` feeds the report's
     YAML tab from each scenario's own on-disk text instead of a re-dump — the sink's own
     scrub (above) still runs over it like every other artifact, on top of the structural TOTP-secret
     masking `scenario_sources` already applied when it read the file.
@@ -3696,13 +3633,13 @@ def _assemble_report(
     # The merged Result tab renders each scenario as a structured view (definitions) with a toggle
     # to the raw YAML (sources). The same helper feeds the offline re-render, so the two match
     # whenever `plan_sources` is unavailable there too (an older run, or one BE-cli didn't produce).
-    definitions, sources = scenario_render_inputs(snapshot, plan_sources)
+    definitions, sources = scenario_render_inputs(snapshot, meta.plan_sources)
     # What the run's condition decision dropped (BE-0513): the folded scenario no longer holds a
     # skipped block, so the report would otherwise show nothing where the author wrote one.
     for definition, s in zip(definitions, scenarios, strict=True):
         if s.skipped_blocks:
             definition["skippedBlocks"] = [dict(b) for b in s.skipped_blocks]
-    source_files, step_lines = scenario_source_meta(snapshot, plan_sources)
+    source_files, step_lines = scenario_source_meta(snapshot, meta.plan_sources)
     if plan_order is not None:
         definitions = [definitions[i] for i in plan_order]
         sources = [sources[i] for i in plan_order]
@@ -3714,15 +3651,15 @@ def _assemble_report(
     )
     # Keep the executed scenario alongside its results (re-runnable / reviewable). No
     # `redact.patterns`: it records the author's own input, and must replay what ran (BE-0539).
-    scenario_yaml = dump_scenario_file(snapshot, description)
+    scenario_yaml = dump_scenario_file(snapshot, meta.description)
     writer.write_text("scenario.yaml", scenario_yaml, patterns=False)
     # Stamp the run's identity (scenario fingerprint + tool/git version) so accumulated runs can be
     # grouped to tell true flakiness from an edited scenario (BE-0049); pure metadata, never a verdict.
     provenance = run_provenance(
         scenario_yaml,
         git_revision=git_revision(),
-        config_source=config_source,
-        identity=identity,
+        config_source=meta.config_source,
+        identity=meta.identity,
         # The originals, not `snapshot`: its round-trip through the model drops the resolved paths.
         fixtures=fixture_digests(scenarios),
         # A CLI run claims itself; a serving host overwrites it with the principal it authenticated.
@@ -3731,12 +3668,12 @@ def _assemble_report(
     # Every command the config declared that the run met, with its source, the worker's mode, the
     # decision, and a hash (BE-0492), so "what did this run execute, and what did the policy refuse?"
     # stays answerable. Copied, since the gate keeps the list it may still append to.
-    if command_executions:
-        provenance[COMMAND_EXECUTIONS_KEY] = [dict(entry) for entry in command_executions]
+    if meta.command_executions:
+        provenance[COMMAND_EXECUTIONS_KEY] = [dict(entry) for entry in meta.command_executions]
     # The declared secret names the worker's policy left unbound, with the config source (names only,
     # never values), so a reader of the stored run can tell "refused" from "never declared".
-    if unbound_secrets:
-        provenance[UNBOUND_SECRETS_KEY] = [dict(entry) for entry in unbound_secrets]
+    if meta.unbound_secrets:
+        provenance[UNBOUND_SECRETS_KEY] = [dict(entry) for entry in meta.unbound_secrets]
     # What each hook phase did, with the run-dir-relative path of its masked log (BE-0491), so the
     # report renders the phases as their own blocks and an offline re-render can too.
     if hook_records:
@@ -3747,16 +3684,16 @@ def _assemble_report(
         results,
         definitions,
         sources,
-        source_name=source_name,
-        description=description,
+        source_name=meta.source_name,
+        description=meta.description,
         provenance=provenance,
         writer=writer,
         target=target,
-        label=label,
+        label=meta.label,
         source_files=source_files,
         step_lines=step_lines,
         not_applicable=not_applicable,
         request_headers=request_headers,
-        rerun=rerun,
+        rerun=meta.rerun,
         aborted=aborted,
     )

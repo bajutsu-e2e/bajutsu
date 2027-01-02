@@ -31,6 +31,7 @@ from bajutsu.common.orchestrator import (
 from bajutsu.common.orchestrator.types._functions import _MAX_SLUG_CHARS
 from bajutsu.common.report.format import video_seconds
 from bajutsu.common.runner import Lease, run_all, run_and_report, run_matrix_and_report
+from bajutsu.common.runner.options import ReportMeta
 from bajutsu.common.runner.pipeline import STALLED_VIDEO_NOTE
 from bajutsu.common.runner.types import TargetPool
 from bajutsu.common.scenario import Scenario
@@ -2372,7 +2373,14 @@ def test_run_and_report_records_git_config_source(tmp_path: Path) -> None:
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     src = {"host": "github.com", "owner": "acme", "repo": "tests", "ref": "main", "sha": "deadbeef"}
     _, manifest = run_and_report(
-        _eff(), scenarios, _lease, tmp_path / "runs", "run1", config_source=src
+        _eff(),
+        scenarios,
+        _lease,
+        tmp_path / "runs",
+        "run1",
+        meta=ReportMeta(
+            config_source=src,
+        ),
     )
     data = json.loads(manifest.read_text(encoding="utf-8"))
     assert data["provenance"]["configSource"] == src
@@ -2392,7 +2400,14 @@ def test_run_and_report_records_command_executions(tmp_path: Path) -> None:
         }
     ]
     _, manifest = run_and_report(
-        _eff(), scenarios, _lease, tmp_path / "runs", "run1", command_executions=records
+        _eff(),
+        scenarios,
+        _lease,
+        tmp_path / "runs",
+        "run1",
+        meta=ReportMeta(
+            command_executions=records,
+        ),
     )
     data = json.loads(manifest.read_text(encoding="utf-8"))
     assert data["provenance"]["commandExecutions"] == records
@@ -2401,7 +2416,14 @@ def test_run_and_report_records_command_executions(tmp_path: Path) -> None:
 def test_run_and_report_omits_command_executions_when_none_ran(tmp_path: Path) -> None:
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     _, manifest = run_and_report(
-        _eff(), scenarios, _lease, tmp_path / "runs", "run1", command_executions=[]
+        _eff(),
+        scenarios,
+        _lease,
+        tmp_path / "runs",
+        "run1",
+        meta=ReportMeta(
+            command_executions=[],
+        ),
     )
     data = json.loads(manifest.read_text(encoding="utf-8"))
     assert "commandExecutions" not in data["provenance"]
@@ -3374,7 +3396,14 @@ def test_run_and_report_records_unbound_secrets(tmp_path: Path) -> None:
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     records = [{"name": "WORKER_OWN", "source": "uploaded"}]
     _, manifest = run_and_report(
-        _eff(), scenarios, _lease, tmp_path / "runs", "run1", unbound_secrets=records
+        _eff(),
+        scenarios,
+        _lease,
+        tmp_path / "runs",
+        "run1",
+        meta=ReportMeta(
+            unbound_secrets=records,
+        ),
     )
     data = json.loads(manifest.read_text(encoding="utf-8"))
     assert data["provenance"]["unboundSecrets"] == records

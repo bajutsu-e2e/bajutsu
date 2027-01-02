@@ -41,6 +41,7 @@ from generate_from_nl import DEFAULT_GOAL, author, make_app  # noqa: E402
 from bajutsu.common.config import Effective, IosConfig  # noqa: E402
 from bajutsu.common.evidence import FileSink  # noqa: E402
 from bajutsu.common.runner import Lease, run_and_report  # noqa: E402
+from bajutsu.common.runner.options import ReportMeta  # noqa: E402
 from bajutsu.common.scenario import (  # noqa: E402
     Redact,
     Scenario,
@@ -93,7 +94,14 @@ def run_scenarios(run_id: str) -> tuple[bool, Path]:
 
     sf = load_scenario_file(SCENARIO.read_text(encoding="utf-8"))
     results, manifest = run_and_report(
-        _eff(), sf.scenarios, lease, RUNS, run_id, description=sf.description
+        _eff(),
+        sf.scenarios,
+        lease,
+        RUNS,
+        run_id,
+        meta=ReportMeta(
+            description=sf.description,
+        ),
     )
     ok = all(r.ok for r in results)
     print(f"  -> {'PASS' if ok else 'FAIL'}  ({manifest})")
