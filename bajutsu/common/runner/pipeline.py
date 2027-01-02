@@ -3130,14 +3130,20 @@ def run_and_report(
     Wraps `run_all` and persists the report: `manifest.json`, JUnit XML, and the executed
     `scenario.yaml` (so a run is re-runnable / reviewable).
 
-    `options` and `dirs` are `run_all`'s own; `dirs.run_dir` is replaced by `runs_dir/run_id`,
-    this run's artifact directory, and `options.secret_values` also masks the report. `meta` is
-    what the report records about the run's origin (`ReportMeta`).
+    `options` and `dirs` are `run_all`'s own, except that `dirs.run_dir` stays unset: this run's
+    artifact directory is `runs_dir/run_id`. `options.secret_values` also masks the report. `meta`
+    is what the report records about the run's origin (`ReportMeta`).
+
+    Raises:
+        ValueError: `dirs.run_dir` names a directory other than `runs_dir/run_id`.
 
     Returns:
         The per-scenario results and the path to the written `manifest.json`.
     """
     run_dir = runs_dir / run_id
+    if dirs.run_dir is not None and dirs.run_dir != run_dir:
+        # A second answer for this run's directory is a caller bug, not one to overrule quietly.
+        raise ValueError("run_and_report derives run_dir from runs_dir/run_id; leave it unset")
     counter = options.pattern_counter or PatternCounter()
     results = run_all(
         eff,

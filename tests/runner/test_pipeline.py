@@ -8,6 +8,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 from _runner import _eff, _el, _failing_lease, _fake_driver, _ios_eff, _lease, _web_eff
@@ -2668,6 +2669,21 @@ def test_run_and_report(tmp_path: Path) -> None:
     assert prov["scenarioHash"] == expected
     assert prov["toolVersion"] == __version__
     assert "configSource" not in prov  # a local config records no Git source
+
+
+def test_run_and_report_refuses_a_second_run_dir(tmp_path: Path) -> None:
+    def lease(*_args: object, **_kwargs: object) -> NoReturn:
+        raise AssertionError("refused before any device is leased")
+
+    with pytest.raises(ValueError, match="run_dir"):
+        run_and_report(
+            _eff(),
+            [],
+            lease,
+            tmp_path / "runs",
+            "r1",
+            dirs=EvidenceDirs(run_dir=tmp_path / "elsewhere"),
+        )
 
 
 def test_run_and_report_forwards_on_score(tmp_path: Path) -> None:

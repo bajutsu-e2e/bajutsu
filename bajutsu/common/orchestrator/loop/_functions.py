@@ -643,7 +643,10 @@ def _run_step_body(
 
     The caller is responsible for interpolation (``_interp_step``) before
     calling this function. ``cfg`` is the loop's run-invariant inputs and ``io`` this attempt's own
-    (`_StepIO`); the names below are fields of one or the other.
+    (`_StepIO`); the names below are fields of one or the other. `driver` stays its own parameter
+    because it is the step's *active* driver, not ``cfg.driver``: a step inside a ``web:`` block
+    runs against the block's `WebContextDriver` (see `_route`), and reading ``cfg.driver`` here
+    would run it against the app surface underneath the WebView instead.
 
     ``wait_trace``, when given for a wait step, records the poll timeline so a
     timeout is diagnosable from artifacts (BE-0231 Unit 1). ``alert_guard``/``alerts``, when given

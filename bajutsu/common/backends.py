@@ -758,7 +758,11 @@ class XcuitestDeps:
 
 @dataclass(frozen=True)
 class WebDeps:
-    """What `make_driver` wires into the web (Playwright) driver. `base_url` is required."""
+    """What `make_driver` wires into the web (Playwright) driver.
+
+    `base_url` has a `None` default only because `_deps_as` stands in an all-default value for a
+    caller that passes no deps; the `playwright` branch raises `ValueError` when it is still unset.
+    """
 
     base_url: str | None = None
     headless: bool = True
