@@ -712,8 +712,10 @@ def _stub_execution(
     monkeypatch.delenv(
         "GITHUB_ACTIONS", raising=False
     )  # keep github.emit a no-op (no summary write)
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", lambda *a, **k: (object(), lambda: None))
-    monkeypatch.setattr("bajutsu.run.cli.run_and_report", lambda *a, **k: (results, manifest))
+    monkeypatch.setattr(
+        "bajutsu.run.dispatch.device_pool", lambda *a, **k: (object(), lambda: None)
+    )
+    monkeypatch.setattr("bajutsu.run.dispatch.run_and_report", lambda *a, **k: (results, manifest))
 
 
 def _manifest_at(tmp_path: Path) -> Path:
@@ -805,8 +807,10 @@ def test_run_trace_driver_flag_reaches_run_and_report(
         "bajutsu.common.backend_cli.simctl.resolve_udid", lambda u, run=None: "FAKE-UDID"
     )
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", lambda *a, **k: (object(), lambda: None))
-    monkeypatch.setattr("bajutsu.run.cli.run_and_report", _fake_run_and_report)
+    monkeypatch.setattr(
+        "bajutsu.run.dispatch.device_pool", lambda *a, **k: (object(), lambda: None)
+    )
+    monkeypatch.setattr("bajutsu.run.dispatch.run_and_report", _fake_run_and_report)
 
     cfg, scn = _fake_run(tmp_path)
     r = invoke(
@@ -832,8 +836,10 @@ def test_run_without_trace_driver_flag_defaults_to_off(
         "bajutsu.common.backend_cli.simctl.resolve_udid", lambda u, run=None: "FAKE-UDID"
     )
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", lambda *a, **k: (object(), lambda: None))
-    monkeypatch.setattr("bajutsu.run.cli.run_and_report", _fake_run_and_report)
+    monkeypatch.setattr(
+        "bajutsu.run.dispatch.device_pool", lambda *a, **k: (object(), lambda: None)
+    )
+    monkeypatch.setattr("bajutsu.run.dispatch.run_and_report", _fake_run_and_report)
 
     cfg, scn = _fake_run(tmp_path)
     r = invoke(runner, app, _run_argv(cfg, scn, tmp_path, "--no-system-alert-handling"))
@@ -1005,7 +1011,7 @@ def test_reject_legacy_without_target_names_every_orphan(
     # would otherwise silently borrow the primary another file declared.
     import typer
 
-    from bajutsu.run.cli import _reject_legacy_without_target
+    from bajutsu.run.checks import _reject_legacy_without_target
 
     scenarios = [
         Scenario.model_validate(
@@ -1025,7 +1031,7 @@ def test_reject_legacy_without_target_names_every_orphan(
 
 def test_reject_legacy_without_target_is_inert_when_target_was_given() -> None:
     # With `--target`, a legacy scenario resolves from it exactly as it always has.
-    from bajutsu.run.cli import _reject_legacy_without_target
+    from bajutsu.run.checks import _reject_legacy_without_target
 
     scenarios = [Scenario.model_validate({"name": "b-legacy", "steps": [{"tap": {"id": "x"}}]})]
     _reject_legacy_without_target(scenarios, "demo", explicit=True)  # no exception
@@ -3410,8 +3416,10 @@ def test_run_hands_the_pipeline_a_live_cancellation_source(
         "bajutsu.common.backend_cli.simctl.resolve_udid", lambda u, run=None: "FAKE-UDID"
     )
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", lambda *a, **k: (object(), lambda: None))
-    monkeypatch.setattr("bajutsu.run.cli.run_and_report", _pipeline)
+    monkeypatch.setattr(
+        "bajutsu.run.dispatch.device_pool", lambda *a, **k: (object(), lambda: None)
+    )
+    monkeypatch.setattr("bajutsu.run.dispatch.run_and_report", _pipeline)
     cfg, scn = _fake_run(tmp_path)
 
     r = invoke(runner, app, _run_argv(cfg, scn, tmp_path, "--no-system-alert-handling"))

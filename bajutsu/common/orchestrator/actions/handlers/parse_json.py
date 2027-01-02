@@ -11,9 +11,9 @@ from collections.abc import Mapping
 
 from bajutsu.common.assertions.dict_match import json_text
 from bajutsu.common.drivers import base
-from bajutsu.common.orchestrator.actions._registry import _handler
+from bajutsu.common.orchestrator.actions._registry import ActionContext, _handler
 from bajutsu.common.orchestrator.types import DerivedSecrets
-from bajutsu.common.scenario import ParseJson, ParseJsonField, Step
+from bajutsu.common.scenario import ParseJson, ParseJsonField
 from bajutsu.common.scenario.interp import find_tokens, interpolate
 from bajutsu.common.scenario.json_path import (
     MAX_CHARS,
@@ -140,14 +140,12 @@ def record_parse_json(
 
 
 @_handler("parse_json")
-def _do_parse_json(
-    _d: object, step: Step, _r: object, _c: object, bindings: dict[str, str] | None
-) -> None:
-    assert step.parse_json is not None
-    if bindings is None:
+def _do_parse_json(ctx: ActionContext) -> None:
+    assert ctx.step.parse_json is not None
+    if ctx.bindings is None:
         return  # no var scope to write into (e.g. a bare condition eval) — nothing to do
     try:
-        produced = evaluate(step.parse_json, bindings)
+        produced = evaluate(ctx.step.parse_json, ctx.bindings)
     except ParseJsonError as e:
         raise base.SelectorError(f"parseJson: {e}") from None
-    bindings.update(produced)
+    ctx.bindings.update(produced)

@@ -96,7 +96,7 @@ combine form by form ([`_merge_interrupts`](../../../bajutsu/common/config/schem
   The value describes the app.
 - A scenario that declares system-alert entries still gets the target's answer for a prompt it omits. The run prints a notice for each such prompt. Write `choice: leave` to override it.
 - `pollInterval` resolves in this order: the scenario, then `--alert-poll-interval`, then the target.
-  Within one layer the smallest value wins. The default is 1 second ([`alert_guard_config.py`](../../../bajutsu/common/orchestrator/types/alert_guard_config.py), [`cli.py`](../../../bajutsu/run/cli.py)).
+  Within one layer the smallest value wins. The default is 1 second ([`alert_guard_config.py`](../../../bajutsu/common/orchestrator/types/alert_guard_config.py), [`alert_guard.py`](../../../bajutsu/run/alert_guard.py)).
 - `frozenScreenTimeout` is one value for the guard. The largest value among answering entries wins,
   and `0` wins over any value. The default is 10 seconds ([`alert_guard_config.py`](../../../bajutsu/common/orchestrator/types/alert_guard_config.py)).
 - Inside the config, a layer's `interrupts` replaces the layer below it by form. An empty list clears
@@ -142,3 +142,4 @@ the new primary ([`target_roster.py`](../../../bajutsu/common/orchestrator/loop/
 - [`bajutsu/common/config/schema/_merge.py`](../../../bajutsu/common/config/schema/_merge.py)
 - [`bajutsu/common/orchestrator/types/alert_guard_config.py`](../../../bajutsu/common/orchestrator/types/alert_guard_config.py)
 - [`bajutsu/run/cli.py`](../../../bajutsu/run/cli.py)
+- [`bajutsu/run/alert_guard.py`](../../../bajutsu/run/alert_guard.py)

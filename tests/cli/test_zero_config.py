@@ -126,12 +126,14 @@ def test_run_alert_guard_needs_no_credential_at_all(
     monkeypatch.setattr(
         "bajutsu.common.backend_cli.simctl.resolve_udid", lambda _udid, run=None: "FAKE-UDID"
     )
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", lambda *a, **k: (object(), lambda: None))
+    monkeypatch.setattr(
+        "bajutsu.run.dispatch.device_pool", lambda *a, **k: (object(), lambda: None)
+    )
 
     def _reached_execution(*_a: object, **_k: object) -> object:
         raise typer.Exit(7)
 
-    monkeypatch.setattr("bajutsu.run.cli.run_and_report", _reached_execution)
+    monkeypatch.setattr("bajutsu.run.dispatch.run_and_report", _reached_execution)
 
     cfg, scn = _fake_config(tmp_path)
     result = invoke(

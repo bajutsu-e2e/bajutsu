@@ -16,6 +16,7 @@ from bajutsu.common.cancellation import RunCancelled
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.orchestrator import run_scenario
+from bajutsu.common.orchestrator.actions._registry import ActionContext
 from bajutsu.common.orchestrator.actions.handlers import http as http_handler
 from bajutsu.common.scenario import HttpRequest, Scenario, Step
 from bajutsu.common.scenario.json_path import MAX_CHARS
@@ -513,7 +514,9 @@ def test_the_registered_handler_sends_one_request() -> None:
     bindings: dict[str, str] = {}
     with _serving(_bodies(["hello"], calls)) as port:
         step = Step.model_validate({"http": {"url": f"http://127.0.0.1:{port}/", "saveBody": "b"}})
-        http_handler._do_http_action(FakeDriver([]), step, None, None, bindings)
+        http_handler._do_http_action(
+            ActionContext(FakeDriver([]), step, bindings=bindings, relaunch=None, control=None)
+        )
     assert bindings == {"vars.b": "hello"}
 
 

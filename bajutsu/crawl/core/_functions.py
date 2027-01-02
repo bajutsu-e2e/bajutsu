@@ -15,6 +15,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.drivers.elements import shows_app_ui
 
 from ._coordinator import _Coordinator
+from ._work import _Work
 from .action import Action
 from .fingerprint_type import Fingerprint
 from .guide_context import GuideContext
@@ -393,10 +394,7 @@ def _action_targets(
     return tuple(out)
 
 
-# C901 and PLR0915 fold each nested function's count into the function enclosing it, so this score
-# measures the worker and bookkeeping closures defined below, not branching here. Ruff bounds each
-# of those on its own, so the exemption loses no signal (BE-0386).
-def crawl(  # noqa: C901, PLR0915
+def crawl(
     driver: base.Driver,
     reset: Reset,
     *,
@@ -463,32 +461,131 @@ def crawl(  # noqa: C901, PLR0915
     # thread (so a thread-affine driver is created on the thread that drives it). A resume is a
     # single branch walk, so the extras are dropped regardless of how many were offered.
     extra_factories = list(extra_workers or []) if seed_path is None else []
-    # One bad device must not be able to sink a multi-device crawl, so a worker isolates device
-    # errors only in a pool; a lone worker lets them propagate (the serial engine's behavior).
-    isolate = (1 + len(extra_factories)) > 1
-
-    # The shared map, frontier and budgets live behind one lock in the coordinator; the functions
-    # below are the off-lock device walk that calls into it for every shared-state transition.
-    coord = _Coordinator(
+    return _CrawlSession(
+        driver,
+        reset,
         screen_map,
         max_screens=max_screens,
         max_steps=max_steps,
         prune_global=prune_global,
         on_event=on_event,
-    )
+        settle=settle,
+        clear_blocking=clear_blocking,
+        alive=alive,
+        guide=guide,
+        continuing=continuing,
+        seed_path=seed_path,
+        seed_ops=seed_ops,
+        on_node=on_node,
+        recover=recover,
+        extra_factories=extra_factories,
+        app_crash_artifacts=app_crash_artifacts,
+    ).run()
 
-    def _observe(d: base.Driver) -> tuple[list[base.Element], list[str]]:
+
+class _CrawlSession:
+    """One `crawl` call: the shared frontier, and the device walks that fill it."""
+
+    def __init__(
+        self,
+        driver: base.Driver,
+        reset: Reset,
+        screen_map: ScreenMap,
+        *,
+        max_screens: int,
+        max_steps: int,
+        prune_global: bool,
+        on_event: OnEvent | None,
+        settle: Settle | None,
+        clear_blocking: ClearBlocking | None,
+        alive: AliveCheck,
+        guide: Guide,
+        continuing: bool,
+        seed_path: list[Action] | None,
+        seed_ops: list[Action] | None,
+        on_node: OnNode | None,
+        recover: Recover | None,
+        extra_factories: list[WorkerFactory],
+        app_crash_artifacts: AppCrashCapture | None,
+    ) -> None:
+        self.driver = driver
+        self.reset = reset
+        self.screen_map = screen_map
+        self.max_screens = max_screens
+        self.settle = settle
+        self.clear_blocking = clear_blocking
+        self.alive = alive
+        self.guide = guide
+        self.continuing = continuing
+        self.seed_path = seed_path
+        self.seed_ops = seed_ops
+        self.on_node = on_node
+        self.recover = recover
+        self.extra_factories = extra_factories
+        self.app_crash_artifacts = app_crash_artifacts
+        # One bad device must not be able to sink a multi-device crawl, so a worker isolates device
+        # errors only in a pool; a lone worker lets them propagate (the serial engine's behavior).
+        self.isolate = (1 + len(extra_factories)) > 1
+        # The shared map, frontier and budgets live behind one lock in the coordinator; the device
+        # walks run off-lock and call into it for every shared-state transition.
+        self.coord = _Coordinator(
+            screen_map,
+            max_screens=max_screens,
+            max_steps=max_steps,
+            prune_global=prune_global,
+            on_event=on_event,
+        )
+
+    def run(self) -> ScreenMap:
+        """Seed the frontier, walk it with every worker lane, and return the finished map."""
+        start_fp = self._bootstrap()
+        if start_fp is None and not any(self.coord.pending.values()):
+            # Nothing to explore: a single-branch resume whose replay no longer resolves, or a
+            # continuation whose frontier reconstructed empty (stop_reason set in bootstrap). A
+            # continuation with a live frontier keeps going with the primary starting cold (start_fp None).
+            return self.screen_map
+        # The primary worker is left on the entry screen; extras start cold and reset to a frontier.
+        threads = [
+            threading.Thread(target=self._run_extra, args=(f, lane), daemon=True)
+            for lane, f in enumerate(self.extra_factories, start=2)  # lane 1 is the primary, below
+        ]
+        for t in threads:
+            t.start()
+        self._run(
+            self.driver, self.reset, start_fp, 1, self.app_crash_artifacts or _no_app_crash_capture
+        )
+        for t in threads:
+            t.join()
+        if self.coord.failure:
+            raise self.coord.failure[0]
+
+        # Safety net for the stop reason (a normal finish already set it under the lock), plus a final
+        # event so the returned map and the last streamed snapshot match — including any late records a
+        # worker added after the stop was signalled.
+        if not self.screen_map.stop_reason:
+            self.screen_map.stop_reason = (
+                "completed"
+                if not any(self.coord.pending.values())
+                else "max_screens"
+                if len(self.screen_map.nodes) >= self.max_screens
+                else "max_steps"
+            )
+        self.coord.emit()
+        return self.screen_map
+
+    def observe(self, d: base.Driver) -> tuple[list[base.Element], list[str]]:
         # Per-worker so concurrent observations don't clobber each other: settle, dismiss anything
         # covering the app (so an OS prompt isn't read as a crash), and return the tree + what was
         # tapped to clear it (recorded against the path and fed to the guide's next strategy).
-        if settle is not None:
-            settle(d)
-        dismissed = clear_blocking(d) if clear_blocking is not None else []
+        if self.settle is not None:
+            self.settle(d)
+        dismissed = self.clear_blocking(d) if self.clear_blocking is not None else []
         # The crawl maps the app: a cross-origin iframe's controls (an embedded player, an ad) would
         # be explored as if they were the app's own screens and churn the screen fingerprint.
         return base.without_cross_origin_frames(d.query()), dismissed
 
-    def _reconstruct_frontier(d: base.Driver, rst: Reset) -> None:
+    def _reconstruct_frontier(self, d: base.Driver, rst: Reset) -> None:
+        """Re-seed the frontier of a loaded map's screens (a full-frontier continuation)."""
         # Full-frontier continuation (BE-0181): the map's nodes are already known, so instead of
         # discovering the entry screen, re-seed the frontier for every screen that still has untried
         # operations. `paths[fp]` + `plan[fp]` hold everything needed with no new persisted state —
@@ -500,37 +597,17 @@ def crawl(  # noqa: C901, PLR0915
         # "Alternatives considered": no materialized-action schema, one re-derived query instead).
         # The primary worker starts cold afterward (backtracking like any worker), so the driver's
         # position at the end of this loop doesn't matter — it never assumes a warm screen.
-        prior_reason = screen_map.stop_reason
-        had_frontier = any(screen_map.plan.values())  # the loaded map recorded untried operations
-        for fp in sorted(screen_map.plan):
-            # `fp` is a key of `plan`; empty list → skipped below. `plan_key` normalizes the
-            # pre-BE-0331 `type <target>='<value>'` spelling so a legacy map's input branches match.
-            remaining = {plan_key(e) for e in screen_map.plan[fp]}
-            if not remaining:
-                continue
-            path = list(screen_map.paths.get(fp, ()))
-            rst(d)
-            _observe(d)
-            if not _replay(d, path, settle, clear_blocking):
-                continue  # the recorded path no longer resolves — skip this screen's frontier
-            landed, dismissed = _observe(d)
-            if fingerprint(landed).value != fp:
-                # The path still replays but no longer lands on `fp` (the app changed under us).
-                # Screen identity is a pure function of the element tree, so a different fingerprint
-                # means a different screen; seeding `pending[fp]`/`path_to[fp]` here would later
-                # misattribute this walk's edges to the wrong source screen — skip it.
-                continue
-            if dismissed:
-                coord.record_alert(path, dismissed)
-            ops = [a for a in candidate_actions(landed) if a.describe() in remaining]
-            if ops:
-                coord.path_to[fp] = path
-                coord.pending[fp] = ops
-        if any(coord.pending.values()):
+        prior_reason = self.screen_map.stop_reason
+        had_frontier = any(
+            self.screen_map.plan.values()
+        )  # the loaded map recorded untried operations
+        for fp in sorted(self.screen_map.plan):
+            self._reseed_screen(d, rst, fp)
+        if any(self.coord.pending.values()):
             # Something to explore: re-decide the stop reason from this continuation's run, and emit
             # so the live plan reflects the reconstructed frontier.
-            screen_map.stop_reason = ""
-            coord.emit()
+            self.screen_map.stop_reason = ""
+            self.coord.emit()
         elif had_frontier:
             # The map recorded untried operations but none could be re-seeded — every recorded path
             # is stale (no longer resolves, or lands on a different screen) or the remaining ops are
@@ -539,246 +616,277 @@ def crawl(  # noqa: C901, PLR0915
             # `plan` with the empty frontier and destroy the recorded work — and don't claim
             # "completed": keep the prior budget stop so the frontier survives for a retry. Fall back
             # to "max_steps" only if the loaded map somehow carried no reason.
-            screen_map.stop_reason = prior_reason or "max_steps"
+            self.screen_map.stop_reason = prior_reason or "max_steps"
         else:
             # The loaded map genuinely had no untried operations (every plan entry was empty): the
             # prior run was already complete. Record it and emit the (empty) frontier.
-            screen_map.stop_reason = "completed"
-            coord.emit()
+            self.screen_map.stop_reason = "completed"
+            self.coord.emit()
 
-    def _bootstrap() -> str | None:
+    def _reseed_screen(self, d: base.Driver, rst: Reset, fp: str) -> None:
+        """Replay to one recorded screen and queue the operations its plan still lists."""
+        # `fp` is a key of `plan`; empty list → skipped below. `plan_key` normalizes the
+        # pre-BE-0331 `type <target>='<value>'` spelling so a legacy map's input branches match.
+        remaining = {plan_key(e) for e in self.screen_map.plan[fp]}
+        if not remaining:
+            return
+        path = list(self.screen_map.paths.get(fp, ()))
+        rst(d)
+        self.observe(d)
+        if not _replay(d, path, self.settle, self.clear_blocking):
+            return  # the recorded path no longer resolves — skip this screen's frontier
+        landed, dismissed = self.observe(d)
+        if fingerprint(landed).value != fp:
+            # The path still replays but no longer lands on `fp` (the app changed under us).
+            # Screen identity is a pure function of the element tree, so a different fingerprint
+            # means a different screen; seeding `pending[fp]`/`path_to[fp]` here would later
+            # misattribute this walk's edges to the wrong source screen — skip it.
+            return
+        if dismissed:
+            self.coord.record_alert(path, dismissed)
+        ops = [a for a in candidate_actions(landed) if a.describe() in remaining]
+        if ops:
+            self.coord.path_to[fp] = path
+            self.coord.pending[fp] = ops
+
+    def _bootstrap(self) -> str | None:
         # Once, before workers start (so single-threaded): reach the entry screen on the primary
         # device and seed the frontier. Returns the fingerprint the primary worker is left on, or
         # None if a resume's replay no longer resolves (nothing to explore) — or, for a full-frontier
         # continuation, always None (the primary starts cold and backtracks to the reconstructed
         # frontier like any worker).
-        d, rst = driver, reset
-        if continuing:
-            _reconstruct_frontier(d, rst)
+        d, rst = self.driver, self.reset
+        if self.continuing:
+            self._reconstruct_frontier(d, rst)
             return None
         rst(d)
-        start, dismissed = _observe(d)
+        start, dismissed = self.observe(d)
         if dismissed:
-            coord.record_alert([], dismissed)
-        if seed_path is not None:
-            if not _replay(d, seed_path, settle, clear_blocking):
-                coord.screen_map.stop_reason = "completed"
-                coord.emit()
+            self.coord.record_alert([], dismissed)
+        if self.seed_path is not None:
+            if not _replay(d, self.seed_path, self.settle, self.clear_blocking):
+                self.coord.screen_map.stop_reason = "completed"
+                self.coord.emit()
                 return None
-            landed, dismissed = _observe(d)
+            landed, dismissed = self.observe(d)
             start_fp = fingerprint(landed)
-            coord.path_to[start_fp.value] = list(seed_path)
-            if start_fp.value not in coord.screen_map.nodes:
-                node, actions = _discover(d, start_fp, landed, GuideContext(tuple(dismissed)))
-                coord.publish(node, actions)  # claim ownership; the resume sets pending below
-            coord.pending[start_fp.value] = list(seed_ops or [])  # explore the resumed branch's op
+            self.coord.path_to[start_fp.value] = list(self.seed_path)
+            if start_fp.value not in self.coord.screen_map.nodes:
+                node, actions = self.discover(d, start_fp, landed, GuideContext(tuple(dismissed)))
+                self.coord.publish(node, actions)  # claim ownership; the resume sets pending below
+            self.coord.pending[start_fp.value] = list(
+                self.seed_ops or []
+            )  # explore the resumed branch's op
         else:
             start_fp = fingerprint(start)
-            coord.path_to[start_fp.value] = []
-            node, actions = _discover(d, start_fp, start, GuideContext(tuple(dismissed)))
-            coord.pending[start_fp.value] = coord.publish(node, actions)
-        coord.emit()
+            self.coord.path_to[start_fp.value] = []
+            node, actions = self.discover(d, start_fp, start, GuideContext(tuple(dismissed)))
+            self.coord.pending[start_fp.value] = self.coord.publish(node, actions)
+        self.coord.emit()
         return start_fp.value
 
-    def _discover(
-        d: base.Driver, fp: Fingerprint, elements: list[base.Element], context: GuideContext
+    def discover(
+        self, d: base.Driver, fp: Fingerprint, elements: list[base.Element], context: GuideContext
     ) -> tuple[Node, list[Action]]:
         # The driver is on this screen: ask the guide what to try (the slow AI step), build the
         # node, and screenshot it. None of this touches shared coordinator state, so a worker runs
         # it off-lock — that is what lets the guide's AI round-trips overlap across simulators. The
         # caller then publishes the result through the coordinator.
-        actions = guide(d, elements, context)
+        actions = self.guide(d, elements, context)
         node = _node_of(fp, elements, actions)
-        if on_node is not None:
-            on_node(d, node)
+        if self.on_node is not None:
+            self.on_node(d, node)
         return node, actions
 
-    # The count folds in the nested `_give_back`, and the loop has one arm per distinct outcome of
-    # performing an action (stale replay, lost selector, device fault, crash, new or known screen);
-    # a split would scatter the pool's fault-isolation state across helpers (BE-0386).
-    def _worker(  # noqa: C901
-        d: base.Driver, rst: Reset, current_fp: str | None, lane: str, capture: AppCrashCapture
-    ) -> None:
-        errors = 0  # consecutive device faults → retire so a wedged device can't busy-loop
-
-        def _give_back(src_fp: str, action: Action, cause: str) -> bool:
-            # Pool failure isolation: a device misbehaved (a broken replay or a device error), so
-            # hand the popped action back to the front of its frontier — a healthy worker retries
-            # it — and report whether this worker has faulted enough times in a row to retire.
-            nonlocal errors
-            coord.give_back(src_fp, action)
-            errors += 1
-            if errors < _MAX_WORKER_DEVICE_ERRORS:
-                return False
-            # Retiring shrinks the pool for the rest of the crawl, and a crawl that then drains its
-            # frontier still stops as "completed" — so say it here. Otherwise a map missing whatever
-            # this device would have reached is indistinguishable from a finished one.
-            _logger.warning(
-                "crawl %s: retiring this device after %d consecutive faults (last: %s); the crawl "
-                "continues on the remaining devices, so its map may be incomplete",
-                lane,
-                errors,
-                cause,
-            )
-            return True
-
-        while True:
-            work = coord.select_next_work(current_fp)
-            if work is None:
-                return
-            src_fp, action, src_path, replay_needed = (
-                work.src_fp,
-                work.action,
-                work.src_path,
-                work.replay_needed,
-            )
-
-            # --- device work, off-lock: this is what overlaps across simulators ---
-            path = [*src_path, action]
-            try:
-                if replay_needed:
-                    rst(d)
-                    _observe(d)
-                    if not _replay(d, src_path, settle, clear_blocking):
-                        if isolate:  # may be this device misbehaving — let a healthy worker retry
-                            current_fp = None
-                            # A stale path is an ordinary exploration outcome, so this stays at
-                            # debug — but in a pool it also counts against the lane's fault budget,
-                            # so the trail has to reach the retire warning above.
-                            _logger.debug(
-                                "crawl %s: replay to screen %s no longer resolves — handing %s back",
-                                lane,
-                                src_fp,
-                                action.describe(),
-                            )
-                            if _give_back(src_fp, action, f"broken replay to screen {src_fp}"):
-                                return
-                            continue
-                        coord.drop_screen(src_fp)  # the path no longer resolves — drop this screen
-                        current_fp = None
-                        continue
-                action.perform(d)
-                landed, dismissed = _observe(d)
-            except (
-                base.SelectorError,
-                base.ElementNotTappable,
-                base.NotificationBannerBlocking,
-                base.TouchNotDelivered,
-            ):
-                # the selector no longer resolves, or resolves but is covered — drop it, move on
-                coord.cancel_action()
-                current_fp = None
-                continue
-            except device_errors.DeviceError as exc:
-                if not isolate:
-                    raise  # a lone worker surfaces the device failure, as the serial engine did
-                # Isolation absorbs the fault so the action can be retried, which is right — but
-                # absorbing it silently is not: the crawl can finish "completed" having lost a
-                # device, and nothing in the output says a device faulted. Name it here (BE-0363
-                # routes a `simctl` call that exceeded its deadline into this same handler). All
-                # that is settled at this point is that the action returns to the frontier; whether
-                # a peer takes it, this lane is healed (`recover`) and retries it, or the lane
-                # retires is the neighbouring lines' story, so the wording claims none of them.
-                _logger.warning(
-                    "crawl %s: device fault performing %s from screen %s — handing the action back "
-                    "to the frontier for a retry: %s",
-                    lane,
-                    action.describe(),
-                    src_fp,
-                    exc,
-                )
-                current_fp = None
-                retire = _give_back(src_fp, action, str(exc))
-                if recover is not None and not retire:
-                    # The lane can be healed in place (web: relaunch its browser process), so do
-                    # that and keep crawling rather than abandoning the worker (BE-0077). A clean
-                    # step resets the fault counter, so only persistent wedging (MAX faults in a
-                    # row) still retires. `recover(d)` runs outside any inner try on purpose: if even
-                    # the relaunch fails, that real environment fault propagates (via `_run`, below)
-                    # rather than being swallowed — a browser that can't relaunch isn't a transient
-                    # wedge. Don't wrap this call in a try.
-                    recover(d)
-                elif retire:
-                    return  # retire the wedged device so it can't keep stealing the frontier
-                continue
-            errors = 0
-
-            # Pure deterministic reads, off-lock: the crash signal and the destination's identity.
-            reached = GuideContext(tuple(dismissed))
-            crashed = not alive(d, landed)
-            dst_fp = fingerprint(landed)
-            if dismissed:
-                coord.record_alert(path, dismissed)
-            if crashed:
-                coord.record_crash(path, _confirmed_app_crash_artifacts(d, capture))
-                current_fp = None  # the app collapsed — reset to keep going
-                continue
-            is_new = coord.record_edge(src_fp, action, dst_fp, dismissed, path)
-            current_fp = dst_fp.value  # the driver is on dst now — keep walking forward from here
-            if not is_new:
-                continue
-            # Discover the new screen: run the guide on THIS worker's driver, off-lock, so AI calls
-            # on different simulators overlap. Then publish the node + frontier through the
-            # coordinator, so every shared-state mutation stays serialized by its lock.
-            node, actions = _discover(d, dst_fp, landed, reached)
-            coord.finish_discovery(node, actions)
-
     def _run(
-        d: base.Driver, rst: Reset, current_fp: str | None, lane: int, capture: AppCrashCapture
+        self,
+        d: base.Driver,
+        rst: Reset,
+        current_fp: str | None,
+        lane: int,
+        capture: AppCrashCapture,
     ) -> None:
         # Surface an unexpected worker error after join (a bare thread would otherwise swallow it),
-        # while device-error isolation is handled inside `_worker`.
+        # while device-error isolation is handled inside `_CrawlLane`.
         # The engine never learns a lane's udid (the caller's factory holds it), so a log names a
         # device by its backend and lane number — enough to tell two lanes of a pool apart.
         try:
-            _worker(d, rst, current_fp, f"{d.name} lane {lane}/{1 + len(extra_factories)}", capture)
+            name = f"{d.name} lane {lane}/{1 + len(self.extra_factories)}"
+            _CrawlLane(self, d, rst, current_fp, name, capture).walk()
         except Exception as exc:  # noqa: BLE001  # re-raised on the main thread after join
-            coord.note_failure(exc)
+            self.coord.note_failure(exc)
 
-    start_fp = _bootstrap()
-    if start_fp is None and not any(coord.pending.values()):
-        # Nothing to explore: a single-branch resume whose replay no longer resolves, or a
-        # continuation whose frontier reconstructed empty (stop_reason set in bootstrap). A
-        # continuation with a live frontier keeps going with the primary starting cold (start_fp None).
-        return screen_map
-
-    def _run_extra(factory: WorkerFactory, lane: int) -> None:
+    def _run_extra(self, factory: WorkerFactory, lane: int) -> None:
         # Build this lane's driver on *this* thread (the Playwright sync API is bound to its creating
         # thread — BE-0077), then walk. A lane that can't even start is surfaced after join, like any
         # other worker fault, rather than silently dropping a worker.
         try:
             d, rst, capture = factory()
         except Exception as exc:  # noqa: BLE001  # a lane that cannot start is surfaced after join
-            coord.note_failure(exc)
+            self.coord.note_failure(exc)
             return
-        _run(d, rst, None, lane, capture)
+        self._run(d, rst, None, lane, capture)
 
-    # The primary worker is left on the entry screen; extras start cold and reset to a frontier.
-    threads = [
-        threading.Thread(target=_run_extra, args=(f, lane), daemon=True)
-        for lane, f in enumerate(extra_factories, start=2)  # lane 1 is the primary, below
-    ]
-    for t in threads:
-        t.start()
-    _run(driver, reset, start_fp, 1, app_crash_artifacts or _no_app_crash_capture)
-    for t in threads:
-        t.join()
-    if coord.failure:
-        raise coord.failure[0]
 
-    # Safety net for the stop reason (a normal finish already set it under the lock), plus a final
-    # event so the returned map and the last streamed snapshot match — including any late records a
-    # worker added after the stop was signalled.
-    if not screen_map.stop_reason:
-        screen_map.stop_reason = (
-            "completed"
-            if not any(coord.pending.values())
-            else "max_screens"
-            if len(screen_map.nodes) >= max_screens
-            else "max_steps"
+class _CrawlLane:
+    """One worker's walk over the shared frontier, on its own driver."""
+
+    def __init__(
+        self,
+        session: _CrawlSession,
+        driver: base.Driver,
+        reset: Reset,
+        current_fp: str | None,
+        name: str,
+        capture: AppCrashCapture,
+    ) -> None:
+        self.session = session
+        self.driver = driver
+        self.reset = reset
+        self.current_fp = current_fp
+        self.name = name
+        self.capture = capture
+        self.errors = 0  # consecutive device faults → retire so a wedged device can't busy-loop
+
+    def walk(self) -> None:
+        """Take work from the frontier until there is none, or until this device is retired."""
+        while True:
+            work = self.session.coord.select_next_work(self.current_fp)
+            if work is None:
+                return
+            # --- device work, off-lock: this is what overlaps across simulators ---
+            path = [*work.src_path, work.action]
+            observed, retire = self._attempt(work)
+            if retire:
+                return  # retire the wedged device so it can't keep stealing the frontier
+            if observed is None:
+                self.current_fp = None
+                continue
+            self.errors = 0
+            self._record(work, path, *observed)
+
+    def _give_back(self, src_fp: str, action: Action, cause: str) -> bool:
+        # Pool failure isolation: a device misbehaved (a broken replay or a device error), so
+        # hand the popped action back to the front of its frontier — a healthy worker retries
+        # it — and report whether this worker has faulted enough times in a row to retire.
+        self.session.coord.give_back(src_fp, action)
+        self.errors += 1
+        if self.errors < _MAX_WORKER_DEVICE_ERRORS:
+            return False
+        # Retiring shrinks the pool for the rest of the crawl, and a crawl that then drains its
+        # frontier still stops as "completed" — so say it here. Otherwise a map missing whatever
+        # this device would have reached is indistinguishable from a finished one.
+        _logger.warning(
+            "crawl %s: retiring this device after %d consecutive faults (last: %s); the crawl "
+            "continues on the remaining devices, so its map may be incomplete",
+            self.name,
+            self.errors,
+            cause,
         )
-    coord.emit()
-    return screen_map
+        return True
+
+    def _attempt(self, work: _Work) -> tuple[tuple[list[base.Element], list[str]] | None, bool]:
+        """Perform *work* and observe where it lands.
+
+        Returns what was observed (None when the attempt failed) and whether to retire this lane.
+        """
+        src_fp, action = work.src_fp, work.action
+        try:
+            if work.replay_needed:
+                self.reset(self.driver)
+                self.session.observe(self.driver)
+                if not _replay(
+                    self.driver, work.src_path, self.session.settle, self.session.clear_blocking
+                ):
+                    if (
+                        self.session.isolate
+                    ):  # may be this device misbehaving — let a healthy worker retry
+                        # A stale path is an ordinary exploration outcome, so this stays at
+                        # debug — but in a pool it also counts against the lane's fault budget,
+                        # so the trail has to reach the retire warning above.
+                        _logger.debug(
+                            "crawl %s: replay to screen %s no longer resolves — handing %s back",
+                            self.name,
+                            src_fp,
+                            action.describe(),
+                        )
+                        return None, self._give_back(
+                            src_fp, action, f"broken replay to screen {src_fp}"
+                        )
+                    self.session.coord.drop_screen(
+                        src_fp
+                    )  # the path no longer resolves — drop this screen
+                    return None, False
+            action.perform(self.driver)
+            return self.session.observe(self.driver), False
+        except (
+            base.SelectorError,
+            base.ElementNotTappable,
+            base.NotificationBannerBlocking,
+            base.TouchNotDelivered,
+        ):
+            # the selector no longer resolves, or resolves but is covered — drop it, move on
+            self.session.coord.cancel_action()
+            return None, False
+        except device_errors.DeviceError as exc:
+            if not self.session.isolate:
+                raise  # a lone worker surfaces the device failure, as the serial engine did
+            # Isolation absorbs the fault so the action can be retried, which is right — but
+            # absorbing it silently is not: the crawl can finish "completed" having lost a
+            # device, and nothing in the output says a device faulted. Name it here (BE-0363
+            # routes a `simctl` call that exceeded its deadline into this same handler). All
+            # that is settled at this point is that the action returns to the frontier; whether
+            # a peer takes it, this lane is healed (`recover`) and retries it, or the lane
+            # retires is the neighbouring lines' story, so the wording claims none of them.
+            _logger.warning(
+                "crawl %s: device fault performing %s from screen %s — handing the action back "
+                "to the frontier for a retry: %s",
+                self.name,
+                action.describe(),
+                src_fp,
+                exc,
+            )
+            retire = self._give_back(src_fp, action, str(exc))
+            if self.session.recover is not None and not retire:
+                # The lane can be healed in place (web: relaunch its browser process), so do
+                # that and keep crawling rather than abandoning the worker (BE-0077). A clean
+                # step resets the fault counter, so only persistent wedging (MAX faults in a
+                # row) still retires. `recover(d)` runs outside any inner try on purpose: if even
+                # the relaunch fails, that real environment fault propagates (via `_run`, below)
+                # rather than being swallowed — a browser that can't relaunch isn't a transient
+                # wedge. Don't wrap this call in a try.
+                self.session.recover(self.driver)
+            return None, retire
+
+    def _record(
+        self,
+        work: _Work,
+        path: list[Action],
+        landed: list[base.Element],
+        dismissed: list[str],
+    ) -> None:
+        """Write where an action landed onto the map, and discover the screen if it is new."""
+        # Pure deterministic reads, off-lock: the crash signal and the destination's identity.
+        reached = GuideContext(tuple(dismissed))
+        crashed = not self.session.alive(self.driver, landed)
+        dst_fp = fingerprint(landed)
+        if dismissed:
+            self.session.coord.record_alert(path, dismissed)
+        if crashed:
+            self.session.coord.record_crash(
+                path, _confirmed_app_crash_artifacts(self.driver, self.capture)
+            )
+            self.current_fp = None  # the app collapsed — reset to keep going
+            return
+        is_new = self.session.coord.record_edge(work.src_fp, work.action, dst_fp, dismissed, path)
+        self.current_fp = dst_fp.value  # the driver is on dst now — keep walking forward from here
+        if not is_new:
+            return
+        # Discover the new screen: run the guide on THIS worker's driver, off-lock, so AI calls
+        # on different simulators overlap. Then publish the node + frontier through the
+        # coordinator, so every shared-state mutation stays serialized by its lock.
+        node, actions = self.session.discover(self.driver, dst_fp, landed, reached)
+        self.session.coord.finish_discovery(node, actions)
 
 
 def _replay(

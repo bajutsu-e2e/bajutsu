@@ -495,7 +495,7 @@ def test_a_condition_read_through_a_targets_scoped_setup_is_still_checked() -> N
 
 
 def test_the_run_load_scopes_a_scenarios_tokens() -> None:
-    from bajutsu.run.cli import _reject_unknown_hook_tokens
+    from bajutsu.run.checks import _reject_unknown_hook_tokens
 
     effs = _effs(web=HookPhases(before_scenario=[_from("user")]))
     s = _typing("${hooks.user.id}")

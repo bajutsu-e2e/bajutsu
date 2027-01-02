@@ -27,10 +27,10 @@ flowchart TD
 | 2 | Shared setup (`.env`, logging), then the body | [`bajutsu/run/internal.py`](../../bajutsu/run/internal.py) (`main`), [`bajutsu/cli/__init__.py`](../../bajutsu/cli/__init__.py) (`bootstrap`) |
 | 3 | Config resolution and engine list | [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py) (`_resolve_config_and_engines`), [`bajutsu/common/config/resolve.py`](../../bajutsu/common/config/resolve.py) |
 | 4 | Scenario load and expansion | [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py) (`_load_scenarios`), [`bajutsu/common/scenario/expand.py`](../../bajutsu/common/scenario/expand.py) |
-| 5 | Selection and refusals (tags, worker capability, device groups) | [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py) (`_filter_scenarios`, `_reject_*`) |
+| 5 | Selection and refusals (tags, worker capability, device groups) | [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py) (`_filter_scenarios`), [`bajutsu/run/checks.py`](../../bajutsu/run/checks.py) (`_reject_*`) |
 | 6 | App build when the binary is missing | [`bajutsu/common/runner/build.py`](../../bajutsu/common/runner/build.py) |
 | 7 | Device provider, device acquisition, pool, lease | [`bajutsu/common/runner/device_provider/`](../../bajutsu/common/runner/device_provider/), [`bajutsu/common/runner/pool.py`](../../bajutsu/common/runner/pool.py) |
-| 8 | `beforeRun` commands, then the per-scenario pipeline | [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py) (`_dispatch`), [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py) (`run_all`, `_ScenarioRunner`) |
+| 8 | `beforeRun` commands, then the per-scenario pipeline | [`bajutsu/run/dispatch.py`](../../bajutsu/run/dispatch.py) (`_dispatch`), [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py) (`run_all`, `_ScenarioRunner`) |
 | 9 | Capability preflight | [`bajutsu/common/capability/capability_preflight.py`](../../bajutsu/common/capability/capability_preflight.py) |
 | 10 | Driver launch and readiness | [`bajutsu/common/runner/launch.py`](../../bajutsu/common/runner/launch.py), [`bajutsu/common/platform_lifecycle/`](../../bajutsu/common/platform_lifecycle/) |
 | 11 | Step loop | [`bajutsu/common/orchestrator/loop/`](../../bajutsu/common/orchestrator/loop/) |
@@ -222,6 +222,9 @@ These fields alone decide a verdict. They are `ok`, `reason`, `assertion_results
 ## References
 
 - [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
+- [`bajutsu/run/checks.py`](../../bajutsu/run/checks.py)
+- [`bajutsu/run/build.py`](../../bajutsu/run/build.py)
+- [`bajutsu/run/dispatch.py`](../../bajutsu/run/dispatch.py)
 - [`bajutsu/run/internal.py`](../../bajutsu/run/internal.py)
 - [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py)
 - [`bajutsu/common/runner/pool.py`](../../bajutsu/common/runner/pool.py)

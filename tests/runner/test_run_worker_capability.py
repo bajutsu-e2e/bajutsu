@@ -241,8 +241,10 @@ def test_run_hands_the_failed_scenario_to_the_report_and_acquires_only_its_peers
         raise typer.Exit(7)
 
     monkeypatch.setattr("bajutsu.run.cli.acquire_device", fake_acquire)
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", lambda *a, **k: (object(), lambda: None))
-    monkeypatch.setattr("bajutsu.run.cli.run_and_report", reached_execution)
+    monkeypatch.setattr(
+        "bajutsu.run.dispatch.device_pool", lambda *a, **k: (object(), lambda: None)
+    )
+    monkeypatch.setattr("bajutsu.run.dispatch.run_and_report", reached_execution)
     result = invoke(
         runner,
         app,
@@ -287,8 +289,10 @@ def test_a_primary_only_failed_scenarios_use_is_not_acquired(
         raise typer.Exit(7)
 
     monkeypatch.setattr("bajutsu.run.cli.acquire_device", fake_acquire)
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", lambda *a, **k: (object(), lambda: None))
-    monkeypatch.setattr("bajutsu.run.cli.run_and_report", reached_execution)
+    monkeypatch.setattr(
+        "bajutsu.run.dispatch.device_pool", lambda *a, **k: (object(), lambda: None)
+    )
+    monkeypatch.setattr("bajutsu.run.dispatch.run_and_report", reached_execution)
     args = _write(tmp_path, "version: 1\nmaxTargetsPerJob: 1\ndrivers: [fake, playwright]\n")
     # Only the new primary erases by default, so a run still resolving against the failed primary
     # would reach execution with erase off.

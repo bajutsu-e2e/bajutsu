@@ -2404,7 +2404,7 @@ class _ScenarioRunner:
                     name: TargetDeviceInfo(
                         backend=self.targets[name].actuator,
                         # A web target's own fixed rendering engine — never a matrix axis, which
-                        # `_reject_cross_browser_matrix_with_targets` (run/cli.py) already refuses
+                        # `_reject_cross_browser_matrix_with_targets` (run/checks.py) already refuses
                         # to combine with a declared `targets:` — so this is always exactly one
                         # engine per target, unlike `RunResult.engine`'s single-target matrix tag.
                         # Empty for a non-web target, the same "not applicable" convention as
