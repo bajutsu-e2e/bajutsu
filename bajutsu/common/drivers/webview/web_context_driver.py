@@ -100,7 +100,7 @@ class WebContextDriver(UnsupportedOperations):
         x, y, w, h = el["frame"]
         return (x + w / 2, y + h / 2)
 
-    def _log_point(self, gesture: str, point: Point, el: Element) -> None:
+    def _log_coordinate(self, gesture: str, point: Point, el: Element) -> None:
         """Record a gesture at a point this driver computed and handed the bridge."""
         self._actuations.record(
             Actuation(
@@ -153,7 +153,7 @@ class WebContextDriver(UnsupportedOperations):
                 )
         x, y, w, h = el["frame"]
         point = (x + w / 2, y + h / 2)
-        self._log_point("tap", point, el)
+        self._log_coordinate("tap", point, el)
         self._bridge.tap_element(self._webview_id, point)
 
     def tap_point(self, p: Point) -> None:

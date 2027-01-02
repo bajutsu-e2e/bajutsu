@@ -1311,7 +1311,7 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
     def settled_query(self) -> list[base.Element]:
         """A tree fit to resolve an actuation target from (`base.SettledReadProvider`).
 
-        The driver's own actuators reach `_settle` through `_center`; a directional `swipe` and a
+        The driver's own actuators reach `_settle` through `_center_with_element`; a directional `swipe` and a
         `drag` resolve their anchor above the driver, so without this seam they would anchor on a
         bare `query()` — the one selector-addressed actuation the catch-up barrier never covered.
         """
@@ -1466,7 +1466,7 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
             )
         )
 
-    def _center(self, sel: base.Selector) -> tuple[base.Point, base.Element]:
+    def _center_with_element(self, sel: base.Selector) -> tuple[base.Point, base.Element]:
         """The target's frame center, plus the element it came from (for the actuation record)."""
         frame, el = self._resolve_frame_and_screen(sel)
         return base.frame_center(frame), el
@@ -1886,7 +1886,7 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
     ) -> None:
         if self._device_act(sel, "tap"):
             return
-        (x, y), el = self._center(sel)
+        (x, y), el = self._center_with_element(sel)
         self._log_coordinate("tap", (x, y), el)
         self._actuate_centered(adb.tap_cmd(self.serial, x, y))
 
@@ -1915,7 +1915,7 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
         # narrows that gap to five process spawns (BE-0208), though a loaded host can still miss the
         # window and land the touches as two single taps. Both stay as the degraded path for a device
         # with no resident channel.
-        point, el = self._center(sel)
+        point, el = self._center_with_element(sel)
         # The tree-space point, not the raw touch-device range `scale_to_touch` maps it into below: the
         # raw range is an artifact of the injection method, and recording it would make two double-taps
         # on the same element look like different coordinates.
@@ -2034,7 +2034,7 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
         if self._device_act(sel, "longPress", duration_ms=ms):
             return
         # `input` has no press-and-hold, so a zero-length swipe with a duration acts as a long press.
-        (x, y), el = self._center(sel)
+        (x, y), el = self._center_with_element(sel)
         self._log_coordinate("longPress", (x, y), el, duration_s=duration)
         self._actuate_centered(adb.swipe_cmd(self.serial, x, y, x, y, ms))
 

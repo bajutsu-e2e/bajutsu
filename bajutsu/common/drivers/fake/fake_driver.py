@@ -178,7 +178,7 @@ class FakeDriver:
         timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
     ) -> None:
         # Like a real semantic tap, require a unique match (ambiguous/not-found -> SelectorError).
-        self._log_target("tap", self._check_tappable(sel))
+        self._log_coordinate("tap", self._check_tappable(sel))
         self._record("tap", sel)
 
     def is_tappable(self, sel: base.Selector) -> bool:
@@ -203,7 +203,7 @@ class FakeDriver:
         *,
         timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
     ) -> None:
-        self._log_target("doubleTap", self._check_tappable(sel))
+        self._log_coordinate("doubleTap", self._check_tappable(sel))
         self._record("double_tap", sel)
 
     def long_press(
@@ -213,7 +213,7 @@ class FakeDriver:
         *,
         timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
     ) -> None:
-        self._log_target("longPress", self._check_tappable(sel), duration_s=duration)
+        self._log_coordinate("longPress", self._check_tappable(sel), duration_s=duration)
         self._record("long_press", (sel, duration))
 
     def swipe(self, frm: base.Point, to: base.Point) -> None:
@@ -280,11 +280,11 @@ class FakeDriver:
         self._record("open_url", url)
 
     def pinch(self, sel: base.Selector, scale: float) -> None:
-        self._log_target("pinch", self._resolve(sel), scale=scale)
+        self._log_coordinate("pinch", self._resolve(sel), scale=scale)
         self._record("pinch", (sel, scale))
 
     def rotate(self, sel: base.Selector, radians: float) -> None:
-        self._log_target("rotate", self._resolve(sel), radians=radians)
+        self._log_coordinate("rotate", self._resolve(sel), radians=radians)
         self._record("rotate", (sel, radians))
 
     def type_text(self, text: str) -> None:
@@ -320,7 +320,7 @@ class FakeDriver:
     def select_option(self, sel: base.Selector, option: str) -> None:
         # Like a real driver, require a unique match; state changes are scripted via `react`.
         # `option` never reaches the record (it can hold a resolved secret).
-        self._log_target("selectOption", self._resolve(sel))
+        self._log_coordinate("selectOption", self._resolve(sel))
         self._record("select_option", (sel, option))
 
     def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:
@@ -380,7 +380,7 @@ class FakeDriver:
         if value not in options:
             raise base.ElementNotFound(f"picker wheel has no value {value!r}: {sel!r}")
         # `value` never reaches the record (it can hold a resolved secret), as with `select_option`.
-        self._log_target("setPickerValue", wheel)
+        self._log_coordinate("setPickerValue", wheel)
         self._record("set_picker_value", (sel, value))
 
     def select_photos(self, indices: list[int], *, timeout: float) -> None:  # noqa: ARG002  # fake has no wait
@@ -390,7 +390,7 @@ class FakeDriver:
         # way a real PHPickerViewController grid would.
         for i in indices:
             target = self._resolve({"id": "PXGGridLayout-Info", "index": i})
-            self._log_target("selectPhotos", target)
+            self._log_coordinate("selectPhotos", target)
         self._record("select_photos", tuple(indices))
 
     def handle_system_alert(self, sel: base.Selector, timeout: float) -> None:
@@ -559,7 +559,7 @@ class FakeDriver:
 
     # --- internals ---
 
-    def _log_target(
+    def _log_coordinate(
         self,
         gesture: str,
         el: base.Element,

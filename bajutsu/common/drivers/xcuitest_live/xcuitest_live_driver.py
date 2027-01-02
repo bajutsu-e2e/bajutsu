@@ -196,7 +196,7 @@ class XcuitestLiveDriver(base.UnsupportedOperations):
         el = base.resolve_unique(elements, sel)
         return handles[id(el)], el
 
-    def _log_element(
+    def _log_handle(
         self,
         gesture: str,
         el: base.Element,
@@ -237,7 +237,7 @@ class XcuitestLiveDriver(base.UnsupportedOperations):
         timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
     ) -> None:
         handle, el = self._resolve_handle_checked(sel)
-        self._log_element("tap", el)
+        self._log_handle("tap", el)
         self._client.click(handle)
 
     def is_tappable(self, sel: base.Selector) -> bool:
@@ -262,7 +262,7 @@ class XcuitestLiveDriver(base.UnsupportedOperations):
         # wrapper here (unlike an author's `tap` step, `_do_back` calls `driver.back()` directly), a
         # false positive would fail the step outright rather than costing a few scroll steps.
         handle, el = self._resolve_handle({"id": base.OS_BACK_BUTTON})
-        self._log_element("tap", el)
+        self._log_handle("tap", el)
         self._client.click(handle)
 
     def wait_for(self, sel: base.Selector) -> bool:
@@ -307,7 +307,7 @@ class XcuitestLiveDriver(base.UnsupportedOperations):
         timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
     ) -> None:
         handle, el = self._resolve_handle_checked(sel)
-        self._log_element("doubleTap", el)
+        self._log_handle("doubleTap", el)
         self._client.execute("mobile: doubleTap", [{"elementId": handle}])
 
     def long_press(
@@ -318,7 +318,7 @@ class XcuitestLiveDriver(base.UnsupportedOperations):
         timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
     ) -> None:
         handle, el = self._resolve_handle_checked(sel)
-        self._log_element("longPress", el, duration_s=duration)
+        self._log_handle("longPress", el, duration_s=duration)
         self._client.execute("mobile: touchAndHold", [{"elementId": handle, "duration": duration}])
 
     def swipe(self, frm: base.Point, to: base.Point) -> None:
@@ -374,7 +374,7 @@ class XcuitestLiveDriver(base.UnsupportedOperations):
         # (scale > 1), negative to zoom out (scale < 1).
         velocity = _PINCH_VELOCITY if scale >= 1 else -_PINCH_VELOCITY
         handle, el = self._resolve_handle(sel)
-        self._log_element("pinch", el, scale=scale)
+        self._log_handle("pinch", el, scale=scale)
         self._client.execute(
             "mobile: pinch",
             [{"elementId": handle, "scale": scale, "velocity": velocity}],
@@ -385,7 +385,7 @@ class XcuitestLiveDriver(base.UnsupportedOperations):
         # the same convention `XCUIElement.rotate(_:withVelocity:)` uses and codegen/xcuitest.py
         # emits with a fixed `withVelocity: 1.0`.
         handle, el = self._resolve_handle(sel)
-        self._log_element("rotate", el, radians=radians)
+        self._log_handle("rotate", el, radians=radians)
         self._client.execute(
             "mobile: rotateElement",
             [
