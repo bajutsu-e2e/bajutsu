@@ -31,6 +31,22 @@ class UnsupportedOperations:
         fallback = f"{method} is not supported by {type(self).__name__}"
         return UnsupportedAction(self.UNSUPPORTED.get(method, fallback))
 
+    def __init_subclass__(cls) -> None:
+        """Refuse a driver whose `UNSUPPORTED` is stale, or silent about a default it inherits."""
+        super().__init_subclass__()
+        # The opportunistic reads answer empty on every backend, so they word no refusal.
+        empty = {"system_alert_labels", "notification_banner_frame", "dismiss_blocking_tip"}
+        defaults = {
+            name
+            for name, value in vars(UnsupportedOperations).items()
+            if callable(value) and not name.startswith("_")
+        }
+        if stray := set(cls.UNSUPPORTED) - defaults:
+            raise TypeError(f"{cls.__name__}.UNSUPPORTED words no default: {sorted(stray)}")
+        kept = {n for n in defaults if getattr(cls, n) is getattr(UnsupportedOperations, n)}
+        if silent := kept - set(cls.UNSUPPORTED) - empty:
+            raise TypeError(f"{cls.__name__} neither implements nor refuses: {sorted(silent)}")
+
     def double_tap(self, sel: Selector, *, timeout: float | None = None) -> None:
         raise self._unsupported("double_tap")
 

@@ -5,8 +5,8 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import TYPE_CHECKING
 
 from bajutsu.common.config import Effective
 from bajutsu.common.crawl_seams import AliveCheck, ClearBlocking, Recover
@@ -17,7 +17,7 @@ from bajutsu.common.platform_lifecycle.prestart import Prestart
 from bajutsu.common.platform_lifecycle.protocols import CollectorHost
 
 
-class _BaseEnvironment:
+class _BaseEnvironment(ABC):
     """No-op defaults for the `RunEnvironment` / `CrawlEnvironment` methods a platform may decline.
 
     Each answer reads as "no such thing here": no device, nothing to bridge, no warm resident, no
@@ -25,9 +25,9 @@ class _BaseEnvironment:
     contract of each method is documented on the protocol.
     """
 
-    if TYPE_CHECKING:
-
-        def teardown(self, driver: base.Driver, eff: Effective) -> None: ...
+    @abstractmethod
+    def teardown(self, driver: base.Driver, eff: Effective) -> None:
+        """Release what the lease holds; every platform has its own answer, so there is no default."""
 
     def resolve_device(self, udid: str) -> str:
         return udid
@@ -46,6 +46,7 @@ class _BaseEnvironment:
 
     def request_prestart(self, request: Prestart) -> None:
         """Ignored: only the XCUITest Simulator's warm path prestarts on request (BE-0586)."""
+        del request  # no other platform has a warm path to start early
 
     def prestarted_intervals(self) -> list[intervals.Interval]:
         return []
