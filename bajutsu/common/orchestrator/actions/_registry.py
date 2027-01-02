@@ -8,6 +8,7 @@ and `assert` are conditions handled by the run loop, not here.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator.types import DeviceControl, RelaunchFn, SelectionState
@@ -70,11 +71,19 @@ def _step_label(step: Step, kind: str) -> str:
     return f"{pretty} {hint}".strip()
 
 
+@dataclass(frozen=True)
+class ActionContext:
+    """What a one-shot action handler may act on; each handler reads only what it needs."""
+
+    driver: base.Driver
+    step: Step
+    relaunch: RelaunchFn | None
+    control: DeviceControl | None
+    bindings: dict[str, str] | None
+
+
 # One-shot action handlers, keyed by action kind, filled by the `@_handler(kind)` decorator.
-ActionHandler = Callable[
-    [base.Driver, Step, "RelaunchFn | None", "DeviceControl | None", "dict[str, str] | None"],
-    None,
-]
+ActionHandler = Callable[[ActionContext], None]
 _HANDLERS: dict[str, ActionHandler] = {}
 
 
@@ -127,7 +136,7 @@ def _do_action(
     handler = _HANDLERS.get(kind)
     if handler is None:
         raise AssertionError("unhandled action")
-    handler(driver, step, relaunch, control, bindings)
+    handler(ActionContext(driver, step, relaunch, control, bindings))
     if kind == _SELECT:
         assert step.select is not None
         selection.establish(step.select.into.as_selector())

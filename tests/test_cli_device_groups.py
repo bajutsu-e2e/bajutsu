@@ -17,7 +17,7 @@ import typer
 
 from bajutsu.common.config import Effective, load_config, resolve
 from bajutsu.common.scenario import Scenario
-from bajutsu.run.cli import _reject_bad_device_groups
+from bajutsu.run.checks import _reject_bad_device_groups
 
 
 def _effs(tmp_path: Path, extra: str = "") -> dict[str, Effective]:

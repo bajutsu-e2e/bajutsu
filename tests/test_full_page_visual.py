@@ -22,7 +22,7 @@ from bajutsu.common.drivers.playwright import PlaywrightDriver
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.scenario import Assertion, Scenario
-from bajutsu.run import cli as run_cli
+from bajutsu.run import checks as run_checks
 from bajutsu.run.device_matrix import apply_engine
 
 _TOKEN = base.Capability.FULL_PAGE_SCREENSHOT
@@ -187,7 +187,7 @@ def test_capabilities_for_run_narrows_the_token_per_kind(
 def test_full_page_is_refused_across_browsers_flag_kinds() -> None:
     eff = _web_eff("{kind: chromium}")
     with pytest.raises(typer.Exit) as exc:
-        run_cli._reject_full_page_across_kinds(
+        run_checks._reject_full_page_across_kinds(
             [_sc(expect=[_FULL])], {"web": eff}, ["chromium", "chrome"]
         )
     assert exc.value.exit_code == 2
@@ -196,22 +196,24 @@ def test_full_page_is_refused_across_browsers_flag_kinds() -> None:
 def test_full_page_is_refused_across_a_listed_kind() -> None:
     eff = _web_eff("{kind: [chromium, webkit]}")
     with pytest.raises(typer.Exit):
-        run_cli._reject_full_page_across_kinds([_sc(steps=[{"assert": [_FULL]}])], {"web": eff}, [])
+        run_checks._reject_full_page_across_kinds(
+            [_sc(steps=[{"assert": [_FULL]}])], {"web": eff}, []
+        )
 
 
 def test_one_kind_proceeds() -> None:
     listed = _web_eff("{kind: [chromium, webkit]}")
     # `--browser chromium` replaces the list with one kind.
     narrowed = apply_engine(listed, "chromium")
-    run_cli._reject_full_page_across_kinds([_sc(expect=[_FULL])], {"web": narrowed}, [])
-    run_cli._reject_full_page_across_kinds(
+    run_checks._reject_full_page_across_kinds([_sc(expect=[_FULL])], {"web": narrowed}, [])
+    run_checks._reject_full_page_across_kinds(
         [_sc(expect=[_FULL])], {"web": _web_eff("{kind: chrome}")}, ["chrome"]
     )
 
 
 def test_many_kinds_without_full_page_proceed() -> None:
     eff = _web_eff("{kind: [chromium, webkit]}")
-    run_cli._reject_full_page_across_kinds(
+    run_checks._reject_full_page_across_kinds(
         [_sc(expect=[_VIEWPORT])], {"web": eff}, ["chromium", "chrome"]
     )
 

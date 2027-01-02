@@ -10,6 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from bajutsu.common.drivers.fake import FakeDriver
+from bajutsu.common.orchestrator.actions._registry import ActionContext
 from bajutsu.common.orchestrator.actions.handlers.generate import (
     _datetime_value,
     _do_generate,
@@ -28,7 +29,11 @@ def _step(payload: dict[str, object], var: str = "v") -> Step:
 
 def _produce(payload: dict[str, object]) -> str:
     bindings: dict[str, str] = {}
-    _do_generate(FakeDriver([]), _step(payload), None, None, bindings)
+    _do_generate(
+        ActionContext(
+            FakeDriver([]), _step(payload), bindings=bindings, relaunch=None, control=None
+        )
+    )
     return bindings["vars.v"]
 
 
@@ -172,14 +177,28 @@ def test_datetime_offset_is_applied_after_the_zone_conversion() -> None:
 def test_the_value_lands_in_the_named_var() -> None:
     bindings: dict[str, str] = {}
     _do_generate(
-        FakeDriver([]), _step({"random": {"uuid": {}}}, var="orderRef"), None, None, bindings
+        ActionContext(
+            FakeDriver([]),
+            _step({"random": {"uuid": {}}}, var="orderRef"),
+            bindings=bindings,
+            relaunch=None,
+            control=None,
+        )
     )
     assert list(bindings) == ["vars.orderRef"]
 
 
 def test_generate_without_bindings_is_a_noop() -> None:
     # No var scope (e.g. a bare condition eval): nothing to write, and it must not crash.
-    _do_generate(FakeDriver([]), _step({"random": {"uuid": {}}}), None, None, None)
+    _do_generate(
+        ActionContext(
+            FakeDriver([]),
+            _step({"random": {"uuid": {}}}),
+            relaunch=None,
+            control=None,
+            bindings=None,
+        )
+    )
 
 
 def test_every_accepted_step_produces_a_value() -> None:

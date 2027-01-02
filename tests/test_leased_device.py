@@ -428,6 +428,7 @@ def test_a_run_refuses_an_untagged_platform_and_a_declined_borrow(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from bajutsu.common.scenario import Scenario
+    from bajutsu.run import checks
     from bajutsu.run import cli as run_cli
 
     command, _ = lease_command(tmp_path, "decline")
@@ -439,7 +440,7 @@ def test_a_run_refuses_an_untagged_platform_and_a_declined_borrow(
     grouped = Scenario.model_validate({"name": "g", "targets": [["ios", "droid"]], "steps": []})
     effs["droid"] = _eff("droid", worker)
     with pytest.raises(typer.Exit):
-        run_cli._reject_unshareable_groups([grouped], effs, "", [], "tv=1", worker)
+        checks._reject_unshareable_groups([grouped], effs, "", [], "tv=1", worker)
 
 
 def test_the_demand_re_infers_the_primary_a_filter_or_the_worker_removed(

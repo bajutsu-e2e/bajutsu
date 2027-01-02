@@ -193,7 +193,7 @@ def test_an_appium_grid_lifts_the_host_rule_for_its_platforms_driver_alone() -> 
 
 
 def test_two_grid_targets_in_one_scenario_are_refused(capsys: pytest.CaptureFixture[str]) -> None:
-    from bajutsu.run.cli import _reject_two_grid_targets
+    from bajutsu.run.checks import _reject_two_grid_targets
 
     grid = _grid()
     cfg = load_config(

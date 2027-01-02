@@ -9,9 +9,9 @@ from decimal import Decimal
 
 from bajutsu.common.assertions.dict_match import json_text
 from bajutsu.common.drivers import base
-from bajutsu.common.orchestrator.actions._registry import _handler
+from bajutsu.common.orchestrator.actions._registry import ActionContext, _handler
 from bajutsu.common.orchestrator.types import DerivedSecrets
-from bajutsu.common.scenario import Eval, Step
+from bajutsu.common.scenario import Eval
 from bajutsu.common.scenario.interp import find_tokens, interpolate
 from bajutsu.common.scenario.json_path import MAX_CHARS as MAX_CHARS
 from bajutsu.common.scenario.models.actions.eval_ops import (
@@ -301,16 +301,14 @@ def record_eval(
 
 
 @_handler("eval_")
-def _do_eval(
-    _d: object, step: Step, _r: object, _c: object, bindings: dict[str, str] | None
-) -> None:
-    assert step.eval_ is not None
-    if bindings is None:
+def _do_eval(ctx: ActionContext) -> None:
+    assert ctx.step.eval_ is not None
+    if ctx.bindings is None:
         return  # no var scope to write into (e.g. a bare condition eval) — nothing to do
     try:
-        produced = evaluate(step.eval_, bindings)
+        produced = evaluate(ctx.step.eval_, ctx.bindings)
     except EvalOpError as e:
         # A SelectorError is the step failure the run loop reports; nothing is written, so a failed
         # pipeline leaves every target variable as it was.
         raise base.SelectorError(f"eval: {e}") from None
-    bindings.update(produced)
+    ctx.bindings.update(produced)

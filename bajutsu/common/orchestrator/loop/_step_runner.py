@@ -6,9 +6,9 @@ import logging
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from functools import partial
-from typing import Any, Literal
+from typing import Literal
 
-from bajutsu.common.assertions import AssertionResult, EvalContext, VarScope
+from bajutsu.common.assertions import EvalContext, VarScope
 from bajutsu.common.cancellation import RunCancelled
 from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base, tracing
@@ -69,7 +69,6 @@ from bajutsu.common.orchestrator.types import (
 from bajutsu.common.orchestrator.waits import (
     ActuationMark,
     ResolvingReads,
-    WaitTick,
     WaitTrace,
     describe_wait,
     settle_after_alert_dismiss,
@@ -87,6 +86,7 @@ from bajutsu.common.scenario import (
 )
 
 from . import app_crash_latches, before_capture
+from ._action_attempt import _ActionAttempt, _BodyResult
 from ._functions import (
     _config_for,
     _dismiss_blocking_tip,
@@ -1189,10 +1189,7 @@ class _StepRunner:
         # action than the post-step capture could manage.
         return [t for t in instant if t != "screenshot.after"]
 
-    # Genuinely long: the per-action dispatch on the deterministic run path. Splitting it carries
-    # real behavioral risk, so it waits for a refactor of its own rather than riding a lint ceiling
-    # (BE-0386).
-    def _handle_action(  # noqa: C901, PLR0912, PLR0915
+    def _handle_action(
         self,
         step: Step,
         active_driver: base.Driver,
@@ -1201,49 +1198,89 @@ class _StepRunner:
         outcome: StepOutcome,
         start: float,
     ) -> str | None:
+        """Run a leaf step: prepare it, execute its body, then record what it left behind."""
+        a = self._begin_action(step, active_driver, idx, kind, outcome, start)
+        self._prepare_before_capture(a)
+        try:
+            self._resolve_action(a)
+        except (UncoveredSystemAlertLocale, UnresolvedToken, SubstitutedValueError) as exc:
+            return self._fail_unresolved(a, str(exc))
+        self._read_before(a)
+        self._clear_interstitials(a)
+        self._prepare_execution(a)
+        result = self._execute_action(a)
+        self._record_result(a, result)
+        self._drain_after_action(a)
+        self._capture_after_action(a, result)
+        self._finish_outcome(a.step, a.driver, a.outcome)
+        return None if a.outcome.ok else f"step {a.idx} ({a.kind}): {a.outcome.reason}"
+
+    def _begin_action(
+        self,
+        step: Step,
+        active_driver: base.Driver,
+        idx: int,
+        kind: str,
+        outcome: StepOutcome,
+        start: float,
+    ) -> _ActionAttempt:
         # The handler signature carries neither, so the recorder learns which step its next
         # exchange belongs to before the `http` handler runs (BE-0524).
         exchanges = current_recorder() if step.http is not None else None
         if exchanges is not None:
             exchanges.at(self.cfg.phase, idx)
-        step_id = self._step_id(step, idx, self.target)
+        return _ActionAttempt(
+            step=step,
+            driver=active_driver,
+            idx=idx,
+            kind=kind,
+            outcome=outcome,
+            start=start,
+            step_id=self._step_id(step, idx, self.target),
+            exchanges=exchanges,
+            resolving=self._resolving_reads(active_driver),
+            interrupts=self._interrupts(),
+            interp_step=step,
+        )
+
+    def _prepare_before_capture(self, a: _ActionAttempt) -> None:
+        """Seed the `screenChanged` tree and take (or defer) this step's `before.png`."""
         # The report's baseline: the screen this step is about to act on, captured before it acts
         # (BE-0341). It requests only the screenshot, never a tree (BE-0407 Units 3-4): the
-        # post-step call below always re-reads and rewrites `elements.json` unconditionally
+        # post-step call always re-reads and rewrites `elements.json` unconditionally
         # (`_collect_captures` leads with `elements` on every step, success or failure, to the one
         # fixed filename), so a tree written here would be serialized, redacted, and scrubbed only
         # to be clobbered a moment later. The one path that never reaches that post-step call — a
-        # step that fails resolving `handleSystemAlert`'s locale, below — writes its own tree
+        # step that fails resolving `handleSystemAlert`'s locale — writes its own tree
         # explicitly instead, since the baseline is the only capture that path gets.
-        # Deliberately ahead of locale resolution below: this baseline depends only on the screen,
+        # Deliberately ahead of locale resolution: this baseline depends only on the screen,
         # never on the step's own resolved fields, so a step that fails resolving them still gets it
         # — the run loop's report contract guarantees a pre-step baseline for every leaf step, a
         # failure at this point notwithstanding.
-        pre_query_was_fresh = False
         # A `web` block's first nested step resets `prev_after` to `None` around the whole block
-        # (BE-0234 Unit 2), so there is nothing to reuse for the `screenChanged` `before` below. A
+        # (BE-0234 Unit 2), so there is nothing to reuse for the `screenChanged` `before`. A
         # fresh, correctly-targeted `active_driver.query()` here is worth its cost only when
         # `wants_screen_changed` will actually consume it — every later nested step, and every
         # native step, reuses `prev_after` from the previous step's post-step write for free, and
         # neither the interrupt guard nor anything else downstream reads this seed on its own (both
         # only look at `before`, which stays `None` without a screenChanged policy). Not gated on
-        # `NullSink`: unlike the elements write BE-0407 dropped, the `before` fallback just below
+        # `NullSink`: unlike the elements write BE-0407 dropped, the fallback in `_read_before`
         # queries regardless of what the sink captures, so skipping this seed under `NullSink` would
         # not save a read — it would only move it to that fallback and lose this one's retry.
         if (
             self.cfg.wants_screen_changed
             and self.state.prev_after is None
-            and active_driver is not self.cfg.driver
+            and a.driver is not self.cfg.driver
         ):
-            # On success this overlaps with the `before` fallback below, which reads the identical
+            # On success this overlaps with the fallback in `_read_before`, which reads the identical
             # unacted-on screen when `prev_after` is still unset — but on a *transient* web-bridge
             # failure it is what turns that into one retry instead of the fallback's query being the
-            # only attempt: this failure is swallowed and logged, and the fallback below tries the
+            # only attempt: this failure is swallowed and logged, and the fallback tries the
             # same read again. A persistently broken bridge still raises there, uncaught, exactly as
             # it would with no seed at all — this only ever buys one extra try.
-            pre_query_was_fresh = self._seed_prev_after(
-                active_driver,
-                step_id,
+            a.pre_query_was_fresh = self._seed_prev_after(
+                a.driver,
+                a.step_id,
                 why="pre-step screenChanged seed skipped, web driver query failed",
                 level=logging.DEBUG,
             )
@@ -1255,23 +1292,28 @@ class _StepRunner:
         # A copy of the previous step's `after.png` stands in for a fresh shot only where it is
         # sound (BE-0407 Unit 1, BE-0588). Where the proof needs this step's own first read, the
         # shot is deferred until that read, still ahead of any actuation.
-        resolving = self._resolving_reads(active_driver)
-        interrupts = self._interrupts()
         # Decided ahead of the baseline: a refused step reads its tree now, so it shoots now too.
-        unrunnable: UnresolvedToken | SubstitutedValueError | None = None
-        substituted = step
         try:
-            _require_bound_step(step, self.state.bindings)
-            substituted = _interp_step(step, self.state.bindings)
+            _require_bound_step(a.step, self.state.bindings)
+            a.interp_step = _interp_step(a.step, self.state.bindings)
         except (UnresolvedToken, SubstitutedValueError) as exc:
-            unrunnable = exc
-        before_shot = self._before_capture(
-            step_id, kind, resolving, outcome, unrunnable=unrunnable is not None
+            a.unrunnable = exc
+        a.before_shot = self._before_capture(
+            a.step_id, a.kind, a.resolving, a.outcome, unrunnable=a.unrunnable is not None
         )
-        proof = self._proof_read(step, kind, before_shot, resolving, interrupts)
+        a.proof = self._proof_read(a.step, a.kind, a.before_shot, a.resolving, a.interrupts)
         # Before anything else can act, such as an interrupt's recovery.
-        if proof is None:
-            before_shot.ensure()
+        if a.proof is None:
+            a.before_shot.ensure()
+
+    def _resolve_action(self, a: _ActionAttempt) -> None:
+        """Turn the substituted step into the one that runs.
+
+        Raises:
+            UncoveredSystemAlertLocale: A prompt has no label or position rule for this locale.
+            UnresolvedToken: A runtime token has no value.
+            SubstitutedValueError: A substituted value is invalid.
+        """
         # With ${...} tokens interpolated above, turn a `handleSystemAlert` naming a prompt and a
         # choice into the concrete button label this run's locale renders (BE-0320). Resolving
         # here rather than per action kind means nested steps — `if` / `forEach` branches and an
@@ -1279,70 +1321,74 @@ class _StepRunner:
         # A locale the lookup does not cover leaves the step for its prompt's position rule
         # (BE-0445); for a prompt with none it fails this step loudly, like the blocks above,
         # rather than falling back to a guessed label.
-        try:
-            if unrunnable is not None:
-                raise unrunnable
-            interp_step = _resolve_system_alert(substituted, self.cfg.locale)
-        except (UncoveredSystemAlertLocale, UnresolvedToken, SubstitutedValueError) as exc:
-            before_shot.ensure()
-            outcome.ok, outcome.reason = False, str(exc)
-            outcome.duration_s = self.cfg.clock.now() - start
-            # Drained here too: nothing can have actuated this early today (only the pre-step
-            # baseline capture has run), but leaving the one early return as the single path that
-            # skips the drain is how a record would later be stranded into the *next* step's
-            # outcome, silently and only for this failure.
-            drained = drain_actuations(active_driver, self.cfg.wall_offset_s)
-            outcome.actuations, outcome.dropped_actuations = drained.records, drained.dropped
-            # Drained for the same reason, one step further: the pre-step baseline capture just
-            # above is itself an XCUITest query that can be interrupted, and this early return is
-            # the only path out of the step that would otherwise leave the decline unread until
-            # the next scenario's `setPolicy` wipes it (BE-0406 Unit 2b).
-            self._drain_step_interruptions(active_driver, outcome)
-            # This return skips the post-step capture entirely, so it is the one path that must
-            # still write a tree itself (BE-0407 Unit 3 dropped it from the baseline above, on the
-            # assumption that the post-step call always overwrites it). `elements.before`, matching
-            # the baseline's own `screenshot.before`, so a viewer pairs the two rather than treating
-            # this as a mismatched `web`-block pair. The tree is queried fresh, never a carried-over
-            # `prev_after`, and `_before_capture` shoots fresh for every failure that lands here: a
-            # locale one (only a `handleSystemAlert` step resolves a label), an unbound token, and
-            # an invalid substituted value.
-            # Either way a viewer pairs a screenshot and a tree of the same screen. A sink that reads
-            # nothing must still pay nothing, so this whole write is skipped under a `NullSink`.
-            # Unlike the pre-step seed above, nothing downstream re-reads for this path — the
-            # post-step capture never runs — so a failed query here is the step's tree, lost for
-            # good rather than merely deferred. Warn, matching the wait-timeout diagnostic's own
-            # "disclose the lost evidence loudly" a few hundred lines down. `not isinstance(...,
-            # NullSink)` short-circuits `_seed_prev_after` itself, so a sink that reads nothing
-            # still pays nothing; gating on the call's own success, not just on `prev_after` being
-            # set, matters because `_seed_prev_after` leaves a stale value in place when the query
-            # fails, and writing that stale tree next to this step's fresh screenshot is the exact
-            # mismatch this whole block exists to avoid.
-            if not isinstance(self.cfg.sink, NullSink) and self._seed_prev_after(
-                active_driver,
-                step_id,
-                why="step failed before acting and its element tree could not be captured",
-                level=logging.WARNING,
-            ):
-                outcome.artifacts.extend(
-                    self.cfg.sink.capture(
-                        self.cfg.driver,
-                        step_id,
-                        ["elements.before"],
-                        elements=self.state.prev_after,
-                        elements_source=active_driver.name,
-                    )
+        if a.unrunnable is not None:
+            raise a.unrunnable
+        a.interp_step = _resolve_system_alert(a.interp_step, self.cfg.locale)
+
+    def _fail_unresolved(self, a: _ActionAttempt, reason: str) -> str:
+        """Fail a step that stops before acting, keeping a pre-action screenshot and tree."""
+        a.before_shot.ensure()
+        a.outcome.ok, a.outcome.reason = False, reason
+        a.outcome.duration_s = self.cfg.clock.now() - a.start
+        # Drained here too: nothing can have actuated this early today (only the pre-step
+        # baseline capture has run), but leaving the one early return as the single path that
+        # skips the drain is how a record would later be stranded into the *next* step's
+        # outcome, silently and only for this failure.
+        drained = drain_actuations(a.driver, self.cfg.wall_offset_s)
+        a.outcome.actuations, a.outcome.dropped_actuations = drained.records, drained.dropped
+        # Drained for the same reason, one step further: the pre-step baseline capture just
+        # above is itself an XCUITest query that can be interrupted, and this early return is
+        # the only path out of the step that would otherwise leave the decline unread until
+        # the next scenario's `setPolicy` wipes it (BE-0406 Unit 2b).
+        self._drain_step_interruptions(a.driver, a.outcome)
+        # This return skips the post-step capture entirely, so it is the one path that must
+        # still write a tree itself (BE-0407 Unit 3 dropped it from the baseline above, on the
+        # assumption that the post-step call always overwrites it). `elements.before`, matching
+        # the baseline's own `screenshot.before`, so a viewer pairs the two rather than treating
+        # this as a mismatched `web`-block pair. The tree is queried fresh, never a carried-over
+        # `prev_after`, and `_before_capture` shoots fresh for every failure that lands here: a
+        # locale one (only a `handleSystemAlert` step resolves a label), an unbound token, and
+        # an invalid substituted value.
+        # Either way a viewer pairs a screenshot and a tree of the same screen. A sink that reads
+        # nothing must still pay nothing, so this whole write is skipped under a `NullSink`.
+        # Unlike the pre-step seed above, nothing downstream re-reads for this path — the
+        # post-step capture never runs — so a failed query here is the step's tree, lost for
+        # good rather than merely deferred. Warn, matching the wait-timeout diagnostic's own
+        # "disclose the lost evidence loudly" in `_record_wait_diagnostic`. `not isinstance(...,
+        # NullSink)` short-circuits `_seed_prev_after` itself, so a sink that reads nothing
+        # still pays nothing; gating on the call's own success, not just on `prev_after` being
+        # set, matters because `_seed_prev_after` leaves a stale value in place when the query
+        # fails, and writing that stale tree next to this step's fresh screenshot is the exact
+        # mismatch this whole block exists to avoid.
+        if not isinstance(self.cfg.sink, NullSink) and self._seed_prev_after(
+            a.driver,
+            a.step_id,
+            why="step failed before acting and its element tree could not be captured",
+            level=logging.WARNING,
+        ):
+            a.outcome.artifacts.extend(
+                self.cfg.sink.capture(
+                    self.cfg.driver,
+                    a.step_id,
+                    ["elements.before"],
+                    elements=self.state.prev_after,
+                    elements_source=a.driver.name,
                 )
-            self._finish_outcome(step, active_driver, outcome)
-            # The step keeps `before.png` (the pre-step baseline) and the tree just written above,
-            # both describing the same pre-action screen. Nothing acted, so there is no post-action
-            # state to record — adding an `after.png` later would pair pixels from then with a tree
-            # from now.
-            return f"step {idx} ({kind}): {outcome.reason}"
+            )
+        self._finish_outcome(a.step, a.driver, a.outcome)
+        # The step keeps `before.png` (the pre-step baseline) and the tree just written above,
+        # both describing the same pre-action screen. Nothing acted, so there is no post-action
+        # state to record — adding an `after.png` later would pair pixels from then with a tree
+        # from now.
+        return f"step {a.idx} ({a.kind}): {a.outcome.reason}"
+
+    def _read_before(self, a: _ActionAttempt) -> None:
+        """Find the tree the step is about to act on, and whether another app holds the screen."""
         # Read before the action: a `parseJson` may overwrite a variable one of its own `var`
         # tokens names, and the secret marking below needs the names it actually wrote (BE-0516).
-        parse_json_names = (
-            target_names(step.parse_json, self.state.bindings)
-            if step.parse_json is not None
+        a.parse_json_names = (
+            target_names(a.step.parse_json, self.state.bindings)
+            if a.step.parse_json is not None
             else []
         )
         # `before` is needed only for a `screenChanged` policy. Reuse the previous step's
@@ -1356,103 +1402,103 @@ class _StepRunner:
         # `interrupts` exists to catch.
         # Set when the step's own app is not in front before it acts (BE-0447): the step fails
         # without acting, the way a failed pre-act recovery short-circuits it below.
-        front_failure: str | None = None
-        before_is_fresh = False
         if not self.cfg.wants_screen_changed:
-            before = None
+            a.before = None
         elif self.state.prev_after is not None:
-            before = self.state.prev_after
+            a.before = self.state.prev_after
             # A snapshot seeded by *this* step's own pre-step query above is current, not a
             # carried-over one from the previous step's boundary — recognized as fresh here too,
             # so the interrupt guard below skips its own redundant re-query of the same tree.
-            before_is_fresh = pre_query_was_fresh
+            a.before_is_fresh = a.pre_query_was_fresh
         else:
             try:
-                before = active_driver.query()
+                a.before = a.driver.query()
             except base.AppNotInFront as exc:
                 # Another member holds the screen (BE-0447). A screen action fails by name without
                 # acting, as at the guard's read below; a step that reads fails on its own read, and
                 # one that drives no screen (`foreground`, `background`, `http`) has nothing to aim.
-                if kind in _SCREEN_ACTIONS:
-                    front_failure = str(exc)
-                before = None
+                if a.kind in _SCREEN_ACTIONS:
+                    a.front_failure = str(exc)
+                a.before = None
             else:
                 self.state.total_reads += 1
-                before_is_fresh = True
+                a.before_is_fresh = True
         # A device-group member checks its app is in front before an action that resolves nothing,
         # whatever the capture and `interrupts` settings: otherwise a `tapPoint` lands on another
         # member's screen and, under a `NullSink` that never reads afterwards, passes. The read
         # doubles as `before` and the guard's tree when a `screenChanged` policy or `interrupts`
         # wants one; a target alone on its device never pays it.
-        front_tree: list[base.Element] | None = None
         if (
-            front_failure is None
-            and not before_is_fresh
-            and kind in _UNRESOLVED_ACTIONS
-            and active_driver is self.cfg.driver
+            a.front_failure is None
+            and not a.before_is_fresh
+            and a.kind in _UNRESOLVED_ACTIONS
+            and a.driver is self.cfg.driver
             and self._shares_device()
         ):
             try:
-                front_tree = active_driver.query()
+                a.front_tree = a.driver.query()
             except base.AppNotInFront as exc:
-                front_failure = str(exc)
-                before = None
+                a.front_failure = str(exc)
+                a.before = None
             else:
                 self.state.total_reads += 1
-                if before is not None:
-                    before, before_is_fresh = front_tree, True
+                if a.before is not None:
+                    a.before, a.before_is_fresh = a.front_tree, True
+
+    def _clear_interstitials(self, a: _ActionAttempt) -> None:
+        """Arm this step's interrupt guard and let it clear an interstitial ahead of the action."""
         # A fresh interrupt guard per step (BE-0314), so its re-entrancy cap resets each step. A
         # bare act clears any interstitial up front — reusing `before` only when it is a tree just
         # read this iteration (zero extra cost); a carried-over `prev_after` snapshot, or no tree
         # at all, costs one extra query (paid only by interrupt-declaring scenarios) so the guard
         # checks the live screen rather than a possibly-stale one. A `wait` instead hooks the guard
-        # into its own polling (`on_interrupt_poll` below), riding the poll tree at zero extra cost.
+        # into its own polling (`tip_poll` below), riding the poll tree at zero extra cost.
         # Only the step guard queries here; the recovery `steps` it runs go through `exec_steps`,
         # sharing the counter/outcomes/bindings like `if`'s branches.
-        guard = (
+        a.guard = (
             _InterruptGuard(
-                interrupts,
-                active_driver,
+                a.interrupts,
+                a.driver,
                 self.cfg.network,
                 self.state.bindings,
                 self._run_recovery,
                 scope=self._var_scope(),
             )
-            if interrupts and not self.state.running_recovery
+            if a.interrupts and not self.state.running_recovery
             else None
         )
         # The mid-wait TipKit dismiss rides the same poll hook, so a wait blocked behind a tip clears
         # it without a query of its own — and a step with no `interrupts` still gets the gate.
-        tip_poll = _tip_poll_hook(
-            active_driver,
+        a.tip_poll = _tip_poll_hook(
+            a.driver,
             self.cfg.scenario,
-            guard.observe if guard is not None else None,
+            a.guard.observe if a.guard is not None else None,
         )
         # A `sleep` acts on nothing, so it has no screen to clear an interstitial from first.
         # A step already failed on its own app not being in front has nothing for the guard to clear.
-        if guard is not None and kind not in ("wait", "sleep") and front_failure is None:
+        if a.guard is not None and a.kind not in ("wait", "sleep") and a.front_failure is None:
             # A tree already read for another reason is a plain read: it reports no alert.
-            if (before is not None and before_is_fresh) or front_tree is not None:
-                before_shot.ensure()
+            if (a.before is not None and a.before_is_fresh) or a.front_tree is not None:
+                a.before_shot.ensure()
             # Re-baseline `before` from the settled post-recovery tree either way, so a cleared
             # interstitial's own screen change is not later misattributed to this step's action by
             # the `screenChanged` capture decision.
-            if before is not None and before_is_fresh:
-                before = guard.clear_before_act(before)
-            elif front_tree is not None:
-                guard.clear_before_act(front_tree)
+            if a.before is not None and a.before_is_fresh:
+                a.before = a.guard.clear_before_act(a.before)
+            elif a.front_tree is not None:
+                a.guard.clear_before_act(a.front_tree)
             else:
                 try:
                     # Resolving for every action, never only when `before.png` needs proving:
                     # whether an alert is answered before the action must not follow an evidence
                     # setting. An `assert` keeps the plain read, so a check changes nothing.
-                    acts = kind in _ACTUATING and kind != "handle_system_alert"
-                    before_read = guard.clear_before_act(
+                    acts = a.kind in _ACTUATING and a.kind != "handle_system_alert"
+                    before_read = a.guard.clear_before_act(
                         self._pre_act_read(
-                            active_driver,
-                            before_shot,
-                            resolving if acts else None,
-                            prove=proof == "guard",
+                            a.driver,
+                            a.before_shot,
+                            a.resolving if acts else None,
+                            prove=a.proof == "guard",
                         )
                     )
                 except base.AppNotInFront:
@@ -1464,251 +1510,266 @@ class _StepRunner:
                     # proceeds, so the verdict never hangs on whether a target declares `interrupts`.
                     # A carried-over `prev_after` is another moment's tree: compared against the
                     # post-step read below, that read would raise again, outside any step.
-                    before = None
+                    a.before = None
                 else:
                     self.state.total_reads += 1
-                    if before is not None:
-                        before = before_read
+                    if a.before is not None:
+                        a.before = before_read
+
+    def _prepare_execution(self, a: _ActionAttempt) -> None:
+        """Set up what the step's body reads while it runs."""
         # A `for` wait records its poll timeline so a timeout is diagnosable from artifacts
         # (BE-0231 Unit 1); the alert_guard retry gets a fresh trace so the diagnostic reflects the
         # attempt that actually failed.
-        wait_trace = WaitTrace() if kind == "wait" and interp_step.wait is not None else None
+        a.wait_trace = WaitTrace() if a.kind == "wait" and a.interp_step.wait is not None else None
         # A wait blocks silently for its whole timeout; stream a "still waiting <condition>" line
         # so the run log shows what it is blocked on, live. Only when progress is wired.
-        wait_tick: WaitTick | None = None
-        if self.cfg.progress is not None and kind == "wait" and interp_step.wait is not None:
-            desc = app_text(self.cfg.progress, describe_wait(interp_step.wait))
+        if self.cfg.progress is not None and a.kind == "wait" and a.interp_step.wait is not None:
+            desc = app_text(self.cfg.progress, describe_wait(a.interp_step.wait))
             phase_label = f"{self.cfg.phase} step" if self.cfg.phase else "step"
-            prefix = f"{self.cfg.sid} · {phase_label} {idx + 1}"
+            prefix = f"{self.cfg.sid} · {phase_label} {a.idx + 1}"
 
-            def wait_tick(remaining: float, _desc: str = desc, _prefix: str = prefix) -> None:
+            def tick(remaining: float, _desc: str = desc, _prefix: str = prefix) -> None:
                 assert self.cfg.progress is not None
                 self.cfg.progress(f"{_prefix}: waiting {_desc} ({remaining:.0f}s left)")
 
-        # Populated only when the reservation below actually pushes (a `prompt`/`choice`
-        # `handleSystemAlert` step, guard on) — stays empty for the pre-act short-circuit branch,
-        # so the merge below is a no-op there.
-        reserved_alerts: list[AlertEvent] = []
-        reserved_undeclared: list[UndeclaredInterruption] = []
+            a.wait_tick = tick
         if not self.state.entry_alert_checked:
             self.state.entry_alert_checked = True
-            if front_failure is None:
-                self._clear_entry_alert(active_driver, step)
-        # The label a `handleSystemAlert` step tapped, for `outcome.system_alert` (BE-0445).
-        system_alert_taps: list[str] = []
-        # Non-fatal notes the step's body left for the report, e.g. a `totp` wall-clock jump (BE-0474).
-        step_warnings: list[str] = []
-        # Evidence writes the step body queued until its secrets are registered (BE-0524).
-        deferred_writes: list[Callable[[], None]] = []
-        # Every frame a `websocket` step sent or received, for the secret registration below.
-        websocket_log: list[dict[str, Any]] = []
+            if a.front_failure is None:
+                self._clear_entry_alert(a.driver, a.step)
         # Decided before the body runs: a secret-bearing step bounds what it saves (BE-0524).
-        secret_bearing = step.websocket is not None and is_secret_bearing(
-            step.websocket, self.state.derived
+        a.secret_bearing = a.step.websocket is not None and is_secret_bearing(
+            a.step.websocket, self.state.derived
         )
         # The title its prompt must show, so the step never taps a look-alike prompt (Local Network
         # shares notifications' buttons) and the guard stays free to answer that one.
-        system_alert_title = self._system_alert_title(step)
-        if proof == "body" and resolving is not None:
-            resolving.on_next_read = before_shot.prove
+        a.system_alert_title = self._system_alert_title(a.step)
+        if a.proof == "body" and a.resolving is not None:
+            a.resolving.on_next_read = a.before_shot.prove
         else:
-            before_shot.ensure()
-        if front_failure is not None or (guard is not None and guard.failure is not None):
-            before_shot.ensure()
+            a.before_shot.ensure()
+
+    def _execute_action(self, a: _ActionAttempt) -> _BodyResult:
+        """Run the step's body, or skip it when the pre-act checks already decided the outcome."""
+        if a.front_failure is not None or (a.guard is not None and a.guard.failure is not None):
+            a.before_shot.ensure()
             # The pre-act clear already decided the outcome (a recovery step failed, or the app is
             # behind another member's): skip the step's own action rather than poke a screen that
             # is broken or not this app's — symmetric with how a wait's `on_interrupt_poll` aborts
             # the poll instead of running on. The rest of the pipeline below (evidence capture,
             # outcome bookkeeping) still runs unchanged, exactly as it does for any other failed
             # step.
-            ok, snapshot = False, None
-            reason = front_failure or (guard.failure if guard is not None else None) or ""
-            results: list[AssertionResult] = []
-        else:
+            reason = a.front_failure or (a.guard.failure if a.guard is not None else None) or ""
+            return _BodyResult(False, reason, [], None)
+        return self._run_reserved_body(a)
 
-            def step_io(
-                trace: WaitTrace | None,
-                *,
-                alert_guard: AlertGuardConfig | None = None,
-                exchanges: list[ParallelExchange] | None = None,
-            ) -> _StepIO:
-                # Built per attempt, so each one reads the bindings and actuation mark current then.
-                return _StepIO(
-                    bindings=self.state.bindings,
-                    ctx=self._eval_ctx(),
-                    selection=self.state.selection,
-                    alert_guard=alert_guard,
-                    system_alert_title=system_alert_title,
-                    wait_trace=trace,
-                    on_wait_tick=wait_tick,
-                    on_interrupt_poll=tip_poll,
-                    resolving=resolving,
-                    actuation_mark=self._actuation_mark(),
-                    step_id=step_id,
-                    step_index=idx,
-                    secret_bearing=secret_bearing,
-                    # A rerun arms no guard, so this list then receives only a step-level `visual`
-                    # capture's own banner dismissal (BE-0496), which belongs to this step too.
-                    alerts=outcome.alerts,
-                    system_alert_taps=system_alert_taps,
-                    warnings=step_warnings,
-                    exchanges=exchanges,
-                    artifacts=outcome.artifacts,
-                    deferred_writes=deferred_writes,
-                    websocket_log=websocket_log,
-                )
+    def _step_io(
+        self,
+        a: _ActionAttempt,
+        trace: WaitTrace | None,
+        *,
+        alert_guard: AlertGuardConfig | None = None,
+        exchanges: list[ParallelExchange] | None = None,
+    ) -> _StepIO:
+        # Built per attempt, so each one reads the bindings and actuation mark current then.
+        return _StepIO(
+            bindings=self.state.bindings,
+            ctx=self._eval_ctx(),
+            selection=self.state.selection,
+            alert_guard=alert_guard,
+            system_alert_title=a.system_alert_title,
+            wait_trace=trace,
+            on_wait_tick=a.wait_tick,
+            on_interrupt_poll=a.tip_poll,
+            resolving=a.resolving,
+            actuation_mark=self._actuation_mark(),
+            step_id=a.step_id,
+            step_index=a.idx,
+            secret_bearing=a.secret_bearing,
+            # A rerun arms no guard, so this list then receives only a step-level `visual`
+            # capture's own banner dismissal (BE-0496), which belongs to this step too.
+            alerts=a.outcome.alerts,
+            system_alert_taps=a.system_alert_taps,
+            warnings=a.step_warnings,
+            exchanges=exchanges,
+            artifacts=a.outcome.artifacts,
+            deferred_writes=a.deferred_writes,
+            websocket_log=a.websocket_log,
+        )
 
-            def rerun_body(
-                trace: WaitTrace | None,
-            ) -> tuple[bool, str, list[AssertionResult], list[base.Element] | None]:
-                # One more run of the body, for the TipKit retry and the alert retry. Neither re-arms
-                # the mid-wait guard (no `alert_guard`), so one cleared blocker buys one more attempt;
-                # resolving reads still carry it, since they keep no state a re-run could re-arm.
-                if resolving is not None:
-                    resolving.start_body()
-                return _run_step_body(active_driver, interp_step, kind, self.cfg, step_io(trace))
-
-            # Push the interruption monitor this step's own declared alert for the
-            # duration of its own wait, restored below whether it passes, fails, or
-            # raises — see `_reserve_declared_alert` for why (BE-0406 Unit 2b).
-            reservation_pushed, pushed_alerts, pushed_undeclared = self._reserve_declared_alert(
-                active_driver, step
+    def _rerun_body(self, a: _ActionAttempt) -> _BodyResult:
+        """One more run of the body, under a fresh wait trace."""
+        # One more run of the body, for the TipKit retry and the alert retry. Neither re-arms
+        # the mid-wait guard (no `alert_guard`), so one cleared blocker buys one more attempt;
+        # resolving reads still carry it, since they keep no state a re-run could re-arm.
+        a.wait_trace = WaitTrace() if a.wait_trace is not None else None
+        if a.resolving is not None:
+            a.resolving.start_body()
+        return _BodyResult(
+            *_run_step_body(
+                a.driver, a.interp_step, a.kind, self.cfg, self._step_io(a, a.wait_trace)
             )
-            reserved_alerts.extend(pushed_alerts)
-            reserved_undeclared.extend(pushed_undeclared)
-            # `setPolicy` clears the monitor's pending drain along with the policy it installs
-            # (`InterruptionPolicyStore.setPolicy`) — harmless once per scenario, but the
-            # reservation makes the restore below a *second* push inside this one step, which
-            # would otherwise wipe whatever the reservation's own window recorded before the
-            # step-end drain a few lines down ever reads it (BE-0406 Unit 2b review finding).
-            # Captured here in the `finally`, before that restore, and merged into `outcome` after
-            # `outcome.ok`/`outcome.reason` are (re)assigned below — merging any earlier would be
-            # silently discarded by that assignment.
-            if resolving is not None:
-                resolving.start_body()
-            try:
-                ok, reason, results, snapshot = _run_step_body(
-                    active_driver,
-                    interp_step,
-                    kind,
+        )
+
+    def _run_reserved_body(self, a: _ActionAttempt) -> _BodyResult:
+        """Run the body and its bounded retries under this step's alert reservation."""
+        # Push the interruption monitor this step's own declared alert for the
+        # duration of its own wait, restored below whether it passes, fails, or
+        # raises — see `_reserve_declared_alert` for why (BE-0406 Unit 2b).
+        reservation_pushed, pushed_alerts, pushed_undeclared = self._reserve_declared_alert(
+            a.driver, a.step
+        )
+        a.reserved_alerts.extend(pushed_alerts)
+        a.reserved_undeclared.extend(pushed_undeclared)
+        # `setPolicy` clears the monitor's pending drain along with the policy it installs
+        # (`InterruptionPolicyStore.setPolicy`) — harmless once per scenario, but the
+        # reservation makes the restore below a *second* push inside this one step, which
+        # would otherwise wipe whatever the reservation's own window recorded before the
+        # step-end drain in `_drain_after_action` ever reads it (BE-0406 Unit 2b review finding).
+        # Captured here in the `finally`, before that restore, and merged into `outcome` after
+        # `_record_result` (re)assigns `outcome.ok`/`outcome.reason` — merging any earlier would be
+        # silently discarded by that assignment.
+        if a.resolving is not None:
+            a.resolving.start_body()
+        try:
+            result = _BodyResult(
+                *_run_step_body(
+                    a.driver,
+                    a.interp_step,
+                    a.kind,
                     self.cfg,
-                    step_io(
-                        wait_trace,
+                    self._step_io(
+                        a,
+                        a.wait_trace,
                         alert_guard=self.cfg.alert_guard,
-                        exchanges=outcome.parallel_exchanges,
+                        exchanges=a.outcome.parallel_exchanges,
                     ),
                 )
-                # Ahead of any retry below, which may act again.
-                before_shot.ensure()
-                if guard is not None and guard.failure is not None:
-                    # A mid-wait recovery failure is a decided outcome — fail on it now rather than
-                    # firing the end-of-step alert-guard dismiss/retry against the screen the failed
-                    # recovery left, symmetric with the pre-act short-circuit above.
-                    ok, reason = False, guard.failure
-                else:
-                    # The two end-of-step guards are checked in sequence, not as one `elif` ladder: a
-                    # tip and a system alert can both be up, so a tip dismissed by the first must not
-                    # consume the failure and leave the alert — the case the alert guard exists for —
-                    # unhandled. Each still fires at most once per step, so a step's retries stay bounded
-                    # at one per guard, and each is skipped once the step passes.
-                    #
-                    # A failed `handleSystemAlert` step is the one case the alert guard skips outright
-                    # (BE-0406): `wait_for_system_alert` already drove this exact guard, reserved against
-                    # this step's own selector, for the step's whole timeout — a second, unreserved probe
-                    # here adds no coverage the mid-wait one lacked, and could tap the step's own alert
-                    # through the guard's looser fallback policy. That would both decide, on the step's
-                    # behalf, the very prompt it was placed to answer, and discard the specific reason
-                    # (no alert / an unmatched alert / an ambiguous one) for the generic timeout a doomed
-                    # retry against an now-cleared screen produces instead.
-                    #
-                    # A step answering by position (BE-0445) did not drive that guard: it waits without
-                    # the gate, so here is the only place a failed one can learn what blocked the
-                    # screen. Nothing it could tap is lost — the rule runs only under a language no
-                    # guard rule can cover.
-                    hsa = interp_step.handle_system_alert
-                    guard_done = hsa is not None and hsa.role() is None
-                    # The dismiss can refuse loudly: `AmbiguousSelector` on two dismiss regions, or
-                    # `ElementNotTappable` when something covers the scrim itself — which is exactly the
-                    # tip-plus-system-alert case below. `ElementNotTappable` is not a `SelectorError`
-                    # (`_run_step_body`'s own net lists it separately), so both must be named here.
-                    # Unlike the mid-wait call, which raises inside that net, this one sits outside every
-                    # `try`: an escape would unwind past `run_scenario` and abort the *whole run*,
-                    # discarding the verdicts of every scenario that already passed. Convert it to this
-                    # step's failure, which is what a refused actuation means everywhere else.
-                    tip_cleared = False
-                    # Only a step that drives or reads the screen can have been blocked by a tip, so
-                    # the retry is limited to those kinds. Every other kind either repeats a side
-                    # effect that has to happen exactly once — an `http` request, a `parallel` batch,
-                    # a `websocket` frame, a `push`, an app restart (BE-0522, BE-0533) — or never
-                    # read the screen it would be retried against.
-                    resendable = kind in _SCREEN_ACTIONS or kind in (
-                        "wait",
-                        "assert_",
-                        "handle_system_alert",
-                    )
-                    if not ok and resendable:
-                        try:
-                            tip_cleared = _dismiss_blocking_tip(active_driver, self.cfg.scenario)
-                        except (base.SelectorError, base.ElementNotTappable) as exc:
-                            ok, reason = False, str(exc)
-                            # Skip the alert guard too: the driver refused to act on this screen, so
-                            # poking it again would be reacting to a state nothing has resolved.
-                            guard_done = True
-                    if tip_cleared:
-                        # A TipKit tip hides what it covers from the tree, so the step it blocked failed
-                        # as `ElementNotFound` as readily as `ElementNotTappable` — either way the target
-                        # was unreachable for a reason this one dismiss just cleared, so it gets one more
-                        # shot. Reached only when a tip was actually dismissed, so a step that failed for
-                        # any other reason still fails on its first attempt, with no retry to mask it.
-                        wait_trace = WaitTrace() if wait_trace is not None else None
-                        ok, reason, results, snapshot = rerun_body(wait_trace)
-                    # Re-read `guard.failure`: the tip retry above runs a whole step body, whose own
-                    # mid-wait interrupt recovery can newly fail — and that is a decided outcome, so it
-                    # must not be followed by an alert dismiss against the screen it left.
-                    if guard is not None and guard.failure is not None:
-                        ok, reason = False, guard.failure
-                    elif not ok and resendable and not guard_done and resolving is not None:
-                        # The narrowed retry (BE-0461 Unit 5): at most one per step, here and never
-                        # inside the body, so the TipKit retry's second run cannot spend another.
-                        hsa_by_position = hsa is not None and hsa.role() is not None
-                        if kind == "assert_" or hsa_by_position or resolving.refused:
-                            answered_before = resolving.answered
-                            recovery = resolving.read("true", force_check=True, keep=False)
-                            note = resolving.note(recovery)
-                            # The body's own read answering an alert that is gone by now licenses the
-                            # retry as much as this read's own answer does.
-                            if recovery.drained.tapped or recovery.withheld or answered_before:
-                                self._settle(active_driver)
-                                wait_trace = WaitTrace() if wait_trace is not None else None
-                                ok, reason, results, snapshot = rerun_body(wait_trace)
-                            if not ok and note and note not in reason:
-                                reason = f"{reason} \u2014 {note}"
-                # A failure inside an interrupt's own recovery `steps` fails the step loudly, rather
-                # than being swallowed while the run continues against a screen the recovery left
-                # broken (determinism first). It overrides a step that otherwise passed — this is the
-                # wait path's version of the pre-act short-circuit above (guard.failure can newly
-                # become True during `_run_step_body`'s `on_interrupt_poll` calls).
-                if guard is not None and guard.failure is not None:
-                    ok, reason = False, guard.failure
-            finally:
-                if reservation_pushed:
-                    # Extends rather than replaces: `pushed_alerts`/`pushed_undeclared` above are
-                    # whatever the reservation's own push-time drain already caught, and this drain
-                    # covers everything since — both windows belong to this one step.
-                    drained_reservation = drain_interruptions(active_driver)
-                    reserved_alerts.extend(drained_reservation.alerts)
-                    reserved_undeclared.extend(drained_reservation.undeclared)
-                    push_interruption_policy(active_driver, self.cfg.alert_guard)
-        outcome.ok, outcome.reason, outcome.assertion_results = ok, reason, results
-        outcome.duration_s = self.cfg.clock.now() - start
-        if kind in _ACTUATING:
-            self._mark_actuation(start)
-        if reserved_alerts or reserved_undeclared:
-            outcome.alerts.extend(reserved_alerts)
-            if reserved_undeclared:
-                outcome.ok = False
-                note = undeclared_interruption_note(reserved_undeclared)
-                outcome.reason = f"{outcome.reason} \u2014 {note}" if outcome.reason else note
+            )
+            # Ahead of any retry below, which may act again.
+            a.before_shot.ensure()
+            if a.guard is not None and a.guard.failure is not None:
+                # A mid-wait recovery failure is a decided outcome — fail on it now rather than
+                # firing the end-of-step alert-guard dismiss/retry against the screen the failed
+                # recovery left, symmetric with the pre-act short-circuit above.
+                result = replace(result, ok=False, reason=a.guard.failure)
+            else:
+                result = self._retry_past_blockers(a, result)
+            # A failure inside an interrupt's own recovery `steps` fails the step loudly, rather
+            # than being swallowed while the run continues against a screen the recovery left
+            # broken (determinism first). It overrides a step that otherwise passed — this is the
+            # wait path's version of the pre-act short-circuit above (guard.failure can newly
+            # become True during `_run_step_body`'s `on_interrupt_poll` calls).
+            if a.guard is not None and a.guard.failure is not None:
+                result = replace(result, ok=False, reason=a.guard.failure)
+        finally:
+            if reservation_pushed:
+                # Extends rather than replaces: `pushed_alerts`/`pushed_undeclared` above are
+                # whatever the reservation's own push-time drain already caught, and this drain
+                # covers everything since — both windows belong to this one step.
+                drained_reservation = drain_interruptions(a.driver)
+                a.reserved_alerts.extend(drained_reservation.alerts)
+                a.reserved_undeclared.extend(drained_reservation.undeclared)
+                push_interruption_policy(a.driver, self.cfg.alert_guard)
+        return result
+
+    def _retry_past_blockers(self, a: _ActionAttempt, result: _BodyResult) -> _BodyResult:
+        """Give a failed step one retry past a TipKit tip, then one past a system alert."""
+        # The two end-of-step guards are checked in sequence, not as one `elif` ladder: a
+        # tip and a system alert can both be up, so a tip dismissed by the first must not
+        # consume the failure and leave the alert — the case the alert guard exists for —
+        # unhandled. Each still fires at most once per step, so a step's retries stay bounded
+        # at one per guard, and each is skipped once the step passes.
+        #
+        # A failed `handleSystemAlert` step is the one case the alert guard skips outright
+        # (BE-0406): `wait_for_system_alert` already drove this exact guard, reserved against
+        # this step's own selector, for the step's whole timeout — a second, unreserved probe
+        # here adds no coverage the mid-wait one lacked, and could tap the step's own alert
+        # through the guard's looser fallback policy. That would both decide, on the step's
+        # behalf, the very prompt it was placed to answer, and discard the specific reason
+        # (no alert / an unmatched alert / an ambiguous one) for the generic timeout a doomed
+        # retry against an now-cleared screen produces instead.
+        #
+        # A step answering by position (BE-0445) did not drive that guard: it waits without
+        # the gate, so here is the only place a failed one can learn what blocked the
+        # screen. Nothing it could tap is lost — the rule runs only under a language no
+        # guard rule can cover.
+        hsa = a.interp_step.handle_system_alert
+        guard_done = hsa is not None and hsa.role() is None
+        # The dismiss can refuse loudly: `AmbiguousSelector` on two dismiss regions, or
+        # `ElementNotTappable` when something covers the scrim itself — which is exactly the
+        # tip-plus-system-alert case below. `ElementNotTappable` is not a `SelectorError`
+        # (`_run_step_body`'s own net lists it separately), so both must be named here.
+        # Unlike the mid-wait call, which raises inside that net, this one sits outside every
+        # `try`: an escape would unwind past `run_scenario` and abort the *whole run*,
+        # discarding the verdicts of every scenario that already passed. Convert it to this
+        # step's failure, which is what a refused actuation means everywhere else.
+        tip_cleared = False
+        # Only a step that drives or reads the screen can have been blocked by a tip, so
+        # the retry is limited to those kinds. Every other kind either repeats a side
+        # effect that has to happen exactly once — an `http` request, a `parallel` batch,
+        # a `websocket` frame, a `push`, an app restart (BE-0522, BE-0533) — or never
+        # read the screen it would be retried against.
+        resendable = a.kind in _SCREEN_ACTIONS or a.kind in (
+            "wait",
+            "assert_",
+            "handle_system_alert",
+        )
+        if not result.ok and resendable:
+            try:
+                tip_cleared = _dismiss_blocking_tip(a.driver, self.cfg.scenario)
+            except (base.SelectorError, base.ElementNotTappable) as exc:
+                result = replace(result, ok=False, reason=str(exc))
+                # Skip the alert guard too: the driver refused to act on this screen, so
+                # poking it again would be reacting to a state nothing has resolved.
+                guard_done = True
+        if tip_cleared:
+            # A TipKit tip hides what it covers from the tree, so the step it blocked failed
+            # as `ElementNotFound` as readily as `ElementNotTappable` — either way the target
+            # was unreachable for a reason this one dismiss just cleared, so it gets one more
+            # shot. Reached only when a tip was actually dismissed, so a step that failed for
+            # any other reason still fails on its first attempt, with no retry to mask it.
+            result = self._rerun_body(a)
+        # Re-read `guard.failure`: the tip retry above runs a whole step body, whose own
+        # mid-wait interrupt recovery can newly fail — and that is a decided outcome, so it
+        # must not be followed by an alert dismiss against the screen it left.
+        if a.guard is not None and a.guard.failure is not None:
+            return replace(result, ok=False, reason=a.guard.failure)
+        if result.ok or not resendable or guard_done or a.resolving is None:
+            return result
+        # The narrowed retry (BE-0461 Unit 5): at most one per step, here and never
+        # inside the body, so the TipKit retry's second run cannot spend another.
+        hsa_by_position = hsa is not None and hsa.role() is not None
+        if a.kind == "assert_" or hsa_by_position or a.resolving.refused:
+            answered_before = a.resolving.answered
+            recovery = a.resolving.read("true", force_check=True, keep=False)
+            note = a.resolving.note(recovery)
+            # The body's own read answering an alert that is gone by now licenses the
+            # retry as much as this read's own answer does.
+            if recovery.drained.tapped or recovery.withheld or answered_before:
+                self._settle(a.driver)
+                result = self._rerun_body(a)
+            if not result.ok and note and note not in result.reason:
+                result = replace(result, reason=f"{result.reason} \u2014 {note}")
+        return result
+
+    def _record_result(self, a: _ActionAttempt, result: _BodyResult) -> None:
+        """Write the body's verdict onto the outcome, with what its alert reservation caught."""
+        a.outcome.ok, a.outcome.reason = result.ok, result.reason
+        a.outcome.assertion_results = result.results
+        a.outcome.duration_s = self.cfg.clock.now() - a.start
+        if a.kind in _ACTUATING:
+            self._mark_actuation(a.start)
+        if a.reserved_alerts or a.reserved_undeclared:
+            a.outcome.alerts.extend(a.reserved_alerts)
+            if a.reserved_undeclared:
+                a.outcome.ok = False
+                note = undeclared_interruption_note(a.reserved_undeclared)
+                a.outcome.reason = f"{a.outcome.reason} \u2014 {note}" if a.outcome.reason else note
+
+    def _drain_after_action(self, a: _ActionAttempt) -> None:
+        """Move what the driver did and met during the step onto its outcome."""
         # A banner sitting on screen with nothing interacting with it never reaches the
         # interruption monitor drained below (BE-0416 Unit 8) — cleared here, against the native
         # driver the shutter below actually captures, so it never reaches `after.png` or a
@@ -1720,44 +1781,46 @@ class _StepRunner:
             self.cfg.driver, self.cfg.clock, self.cfg.alert_guard, self.state
         )
         if banner_swept is not None:
-            outcome.alerts.append(banner_swept)
+            a.outcome.alerts.append(banner_swept)
 
         # What the driver actually did to the screen during this step. Drained once, after the body has
         # finished, rather than per attempt: when the alert guard dismissed a prompt and retried, both
         # attempts really happened to the device and belong on this step in the order they occurred —
-        # as does the guard's own dismissing tap, on the step it interrupted. `active_driver`, not
+        # as does the guard's own dismissing tap, on the step it interrupted. The active driver, not
         # `cfg.driver`, because a step inside a `web` block actuates the WebView driver — but the
         # banner sweep just above always acts on `cfg.driver` regardless, so a `web`-block step also
         # drains that native log, or the sweep's own swipe would be stranded there until a later
         # native step drains it as a phantom actuation of its own (BE-0416 Unit 8). The sweep's own
         # record is appended last, not prepended: it is the one thing in this step that actuates
-        # after the body itself, so it belongs after everything `active_driver` just recorded.
-        drained = drain_actuations(active_driver, self.cfg.wall_offset_s)
-        if active_driver is not self.cfg.driver:
+        # after the body itself, so it belongs after everything the active driver just recorded.
+        drained = drain_actuations(a.driver, self.cfg.wall_offset_s)
+        if a.driver is not self.cfg.driver:
             swept = drain_actuations(self.cfg.driver, self.cfg.wall_offset_s)
             drained = replace(
                 drained,
                 records=drained.records + swept.records,
                 dropped=drained.dropped + swept.dropped,
             )
-        outcome.actuations, outcome.dropped_actuations = drained.records, drained.dropped
+        a.outcome.actuations, a.outcome.dropped_actuations = drained.records, drained.dropped
         # A prompt the backend answered or declined while it was interrupting one of this step's own
         # interactions. Drained beside the actuations, and for the same reason: it really happened to
         # the device during this step, so it belongs on this step's outcome rather than nowhere.
-        self._drain_step_interruptions(active_driver, outcome)
-        if active_driver is not self.cfg.driver:
+        self._drain_step_interruptions(a.driver, a.outcome)
+        if a.driver is not self.cfg.driver:
             # The sweep's own swipe can itself be interrupted (Unit 4's banner branch fires on any
-            # native interaction, the sweep's included) — draining only `active_driver` would miss
+            # native interaction, the sweep's included) — draining only the active driver would miss
             # that `AlertEvent` here, the same way it would have missed the actuation above.
             # `_drain_step_interruptions` extends `outcome` rather than replacing it, so calling it
-            # again for the native driver composes with what `active_driver` already contributed.
-            self._drain_step_interruptions(self.cfg.driver, outcome)
+            # again for the native driver composes with what the active driver already contributed.
+            self._drain_step_interruptions(self.cfg.driver, a.outcome)
         # A banner the native driver swiped away before one of this step's gestures (BE-0496). From
-        # `cfg.driver`, never `active_driver`: a `web`-block step's WebView driver clears no banner,
+        # `cfg.driver`, never the active driver: a `web`-block step's WebView driver clears no banner,
         # and the native store it would otherwise skip outlives the step, so the record would surface
         # on whichever native step drained next.
-        outcome.alerts.extend(drain_banner_dismissals(self.cfg.driver))
+        a.outcome.alerts.extend(drain_banner_dismissals(self.cfg.driver))
 
+    def _capture_after_action(self, a: _ActionAttempt, result: _BodyResult) -> None:
+        """Take the post-step evidence, and hand the next step what it can reuse."""
         # The post-action shutter, taken here rather than down with the rest of the post-step
         # capture. Every step records `after.png` (the capture call below drops `screenshot.after`
         # from its own list, so no token list is needed yet; any other screenshot modifier a rule
@@ -1770,7 +1833,7 @@ class _StepRunner:
         # It is not the first read on a *non-mutating* step, and cannot be: `assert` and `wait`
         # already queried a tree to evaluate themselves, and the runner reuses it rather than paying
         # a second identical query (BE-0259, `_run_step_body`'s `snapshot` seeding `_ScreenRead`
-        # below). Such a step's `elements.json` therefore predates its `after.png` by this shutter's
+        # in `_read_after_action`). Such a step's `elements.json` therefore predates its `after.png` by this shutter's
         # own latency — a `wait for` that returns the instant its target appears can pair a tree read
         # mid-transition with pixels a moment later. Dropping the seed here would swap that for the
         # opposite skew and a full tree read per `assert`/`wait` step, so the reuse stays and the
@@ -1791,232 +1854,13 @@ class _StepRunner:
         # backend the shot both starts and completes right here, order intact.
         after_shot: list[Artifact] = []
         body_completed = False
-        finish_after_shot = start_after_screenshot(self.cfg.sink, self.cfg.driver, step_id)
+        finish_after_shot = start_after_screenshot(self.cfg.sink, self.cfg.driver, a.step_id)
         try:
-            # The post-step read is lazy (BE-0234 Unit 2): `.get()` reads (once) only where a
-            # consumer needs the tree, so a step with no consumer under a NullSink never reads. A
-            # non-mutating step (`assert`/`wait`) hands back the tree it already settled on, so the
-            # read reuses that snapshot rather than issuing a second identical query (BE-0259);
-            # `snapshot` is None for mutating/tree-less steps, restoring the fresh post-step read.
-            #
-            # An `extract` on this step consumes the read, so it must observe a value that has stopped
-            # propagating, not whichever one the single read caught (BE-0299 Unit 3). Gated on
-            # `outcome.ok`, matching where the extract actually runs (below), so a failed step never
-            # pays the poll for a value it will not read. A mutating step (or `wait until: request`,
-            # which hands back no tree) has no seed, so the property-aware read is deferred into
-            # `_ScreenRead` and fires only when a consumer needs the tree; `partial` binds this step's
-            # driver/extracts now, not a later iteration's. A seeded non-mutating step cannot poll
-            # there — the seed short-circuits `.get()` — so it is refined here, at that earlier read
-            # site, before `_ScreenRead` reuses it (keeping `queried` False for it).
-            read: Callable[[], list[base.Element]] | None = None
-            # The page reads the extract settle agreed on, so a `css` extract binds the settled value.
-            ext_css: CssReads = {}
-            if outcome.ok and interp_step.extract:
-                if snapshot is None:
-                    # A mutating step: the extract read must postdate this step's actuation by the
-                    # backend's read lag (BE-0332 Unit 1). The one thing that can still actuate
-                    # between the step body returning and here is the banner sweep (BE-0416 Unit 8),
-                    # which also spends up to its own clearance timeout confirming the banner gone —
-                    # so `now` postdates the later of the two, whichever one actually ran, and the
-                    # barrier this bounds only ever moves later, never earlier. Bound into the
-                    # deferred read so it is measured from that point, not from whenever
-                    # `_ScreenRead` later fires.
-                    actuated_at = self.cfg.clock.now()
-                    read = partial(
-                        _settle_extract_read,
-                        active_driver,
-                        interp_step.extract,
-                        self.cfg.clock,
-                        actuated_at=actuated_at,
-                        css_into=ext_css,
-                    )
-                else:
-                    # A seeded (non-mutating) step did not actuate, so it has no actuation to postdate.
-                    snapshot = _settle_extract_read(
-                        active_driver,
-                        interp_step.extract,
-                        self.cfg.clock,
-                        initial=snapshot,
-                        css_into=ext_css,
-                    )
-            screen = _ScreenRead(active_driver, seed=snapshot, read=read)
-            try:
-                screen_changed = before is not None and base.page_layer(
-                    screen.get()
-                ) != base.page_layer(before)
-            except base.AppNotInFront as exc:
-                # Another member holds the screen now, so it did change. As at the evidence read
-                # below, a step that acted on the screen fails here; so does one with an `extract`,
-                # which would otherwise re-read this same screen outside any step. A step that
-                # drives no screen (`http`, `background`) only lost a tree it never needed.
-                screen_changed = True
-                if outcome.ok and (kind in _SCREEN_ACTIONS or interp_step.extract):
-                    outcome.ok, outcome.reason = False, str(exc)
-
-            # An unconditional first-wait diagnostic on a `for`-wait timeout: capturePolicy may not
-            # request an element dump on failure, so without this the timeout leaves no evidence to
-            # decide which cause fired (BE-0231 Unit 1). Deterministic, no LLM (prime directive 1).
-            # `polls > 0` fires only after a `for`-wait ran (only that branch records the trace), so
-            # the trigger is a structural fact, not the wording of the timeout message.
-            # A `renderSettled` wait is recorded whatever its outcome, so a pass that spent the onset
-            # cap shows too (BE-0547). It reads no tree, so none is read for the record. A `settled`
-            # wait never fails, so what marks it as worth recording is that holding still did not end
-            # it (BE-0562).
-            render_wait = wait_trace is not None and wait_trace.render
-            settle_wait = wait_trace is not None and wait_trace.settle
-            if (
-                wait_trace is not None
-                and wait_trace.polls > 0
-                and (render_wait or (wait_trace.closed_by != "quiet" if settle_wait else not ok))
-            ):
-                try:
-                    art = self.cfg.sink.wait_diagnostic(
-                        step_id,
-                        trace=wait_trace,
-                        elements=[] if render_wait or settle_wait else screen.get(),
-                    )
-                except (OSError, base.AppNotInFront) as exc:
-                    # Best-effort evidence (another device-group member in front leaves no tree of
-                    # this app's to show): a disk/permission failure writing the diagnostic must not
-                    # mask the real timeout with an I/O traceback — keep the timeout as the failure and
-                    # disclose the lost evidence loudly. A genuine bug (e.g. a redaction error) still
-                    # surfaces rather than being swallowed here.
-                    _logger.warning("dropping wait-timeout diagnostic: %s", exc)
-                else:
-                    if art is not None:
-                        outcome.artifacts.append(art)
-
-            if outcome.ok and interp_step.extract:
-                ext_ok, ext_reason = _run_extract(
-                    screen.get(), interp_step.extract, self.state.bindings, ext_css
-                )
-                if not ext_ok:
-                    outcome.ok, outcome.reason = False, ext_reason
-
-            # Read the produced value back out of the bindings the handler just wrote, so the run's
-            # record shows which value this step actually used (BE-0377). Evidence only — the verdict is
-            # unchanged either way.
-            if outcome.ok and interp_step.generate is not None:
-                outcome.generated = self.state.bindings.get(f"vars.{interp_step.generate.into.var}")
-            # Registered here, before the post-step capture below writes this step's own evidence,
-            # so that capture — and the report row built from `generated` — already masks a value
-            # derived from a secret (BE-0472). `step`, not `interp_step`, is read for the tokens:
-            # the written form is what says whether an input was a secret. Not gated on
-            # `outcome.ok`: a check that fails the step after the handler wrote leaves the value in
-            # `bindings` all the same, so a security control cannot skip it.
-            if step.eval_ is not None:
-                produced = record_eval(
-                    step.eval_, self.state.bindings, self.state.derived, completed=outcome.ok
-                )
-                if outcome.ok:
-                    outcome.generated = produced
-            # A value that can grant access is flagged unquotable whatever its inputs were (BE-0541):
-            # a message's code, or a generated one-time password. No secret input is needed here.
-            self._flag_access_values(step, completed=outcome.ok)
-            # Marked before the capture for the same reason. Unlike `eval`, the values are not
-            # recorded on the outcome: they are often read out of a response no mask knows, such as
-            # a login token.
-            if step.parse_json is not None:
-                record_parse_json(
-                    step.parse_json,
-                    parse_json_names,
-                    self.state.bindings,
-                    self.state.derived,
-                    completed=outcome.ok,
-                )
-            # Marked before the capture too: a token a secret-bearing request received must be
-            # masked in this step's own evidence and the exchange the pipeline writes (BE-0524).
-            if step.websocket is not None:
-                record_websocket_secret(
-                    step.websocket,
-                    websocket_log,
-                    self.state.bindings,
-                    self.state.derived,
-                    completed=outcome.ok,
-                )
-            # The evidence file is written only now, so it is masked with the token just registered.
-            # A cancelled run unwinds past this and writes none, which fails closed.
-            for write in deferred_writes:
-                write()
-            deferred_writes.clear()
-            if step.http is not None:
-                record_http_secret(
-                    step.http,
-                    exchanges.latest(self.cfg.phase, idx) if exchanges is not None else None,
-                    self.state.bindings,
-                    self.state.derived,
-                    completed=outcome.ok,
-                    events=(
-                        exchanges.latest_stream(self.cfg.phase, idx)
-                        if exchanges is not None
-                        else None
-                    ),
-                )
-
-            # Evidence only, recorded whatever the verdict: `ok` and `reason` never see it, so a
-            # passing step carries no failure text (BE-0474).
-            outcome.warnings = (*step_warnings, *drain_channel_notes(active_driver))
-
-            # Which button a `handleSystemAlert` step tapped and why (BE-0445), so a run under a
-            # language the label table does not cover still shows what its position rule landed on.
-            # Recorded on a failed step too: a step that tapped and then failed on a later check is
-            # exactly where a reader needs to know what was pressed.
-            if system_alert_taps and step.handle_system_alert is not None:
-                outcome.system_alert = SystemAlertTap(
-                    label=system_alert_taps[-1],
-                    rule=_system_alert_rule(step.handle_system_alert, interp_step, self.cfg.locale),
-                )
-
-            # This call records the post-action *tree*: `_collect_captures` always leads with
-            # `elements`, so every step keeps one whatever the scenario asked for. The screenshot
-            # half is not on that list — `_handle_action` started `screenshot.after` right after
-            # the action, and the `instant` filter below drops the token. `elements.json` has one fixed
-            # name, so this write replaces the pre-step baseline's pre-action tree.
-            # `screenshot.before` is excluded for the mirror-image reason (BE-0341): the baseline
-            # above wrote that file from the true pre-action state, so re-taking it here would
-            # silently mislabel a post-action pixel as `before.png`.
-            instant = self._instant_captures(step, kind, outcome.ok, screen_changed, active_driver)
-            # The tree read goes through `screen.get()` rather than being left to the sink's own writer
-            # (`write_elements`, when `elements=None`): a read issued inside the sink is invisible to
-            # `_ScreenRead`, so it is neither counted in `total_reads` nor carried into `prev_after` —
-            # and the next step's pre-step baseline, finding `prev_after` unset, pays a second read for
-            # the same screen. Routing it here costs one read per step instead of two, the reuse
-            # BE-0234 Unit 2 is built on (~2.4s per read on adb). A sink that writes nothing must still
-            # pay nothing, hence the `NullSink` guard the pre-step baseline uses too.
-            writes_elements = any(_kind_of(t) == "elements" for t in instant) and not isinstance(
-                self.cfg.sink, NullSink
-            )
-            try:
-                els = (
-                    screen.get()
-                    if active_driver is not self.cfg.driver or writes_elements
-                    else screen.cached
-                )
-            except base.AppNotInFront as exc:
-                # This app is no longer in front: another device-group member holds the screen
-                # (BE-0447), so its tree is not this step's and the screenshot stands alone. A
-                # screen action that passed fails here: it handed the screen to another app, and a
-                # device group switches apps only through an explicit `foreground`. A step that
-                # drives no screen (`http`, `setClipboard`, `background`) keeps its verdict.
-                els = None
-                if outcome.ok and kind in _SCREEN_ACTIONS:
-                    outcome.ok, outcome.reason = False, str(exc)
-                    # The captures were chosen for a passing step; choose again so an
-                    # `on: { result: failure }` rule fires on the failure this read just found.
-                    instant = self._instant_captures(
-                        step, kind, False, screen_changed, active_driver
-                    )
-                # `rawTree` would persist that same other app's read, so it goes with `elements`.
-                instant = [t for t in instant if _kind_of(t) not in ("elements", "rawTree")]
-            outcome.artifacts.extend(
-                self.cfg.sink.capture(
-                    self.cfg.driver,
-                    step_id,
-                    instant,
-                    elements=els,
-                    elements_source=active_driver.name,
-                )
-            )
+            screen, screen_changed, ext_css = self._read_after_action(a, result.snapshot)
+            self._record_wait_diagnostic(a, screen, result.ok)
+            self._record_values(a, screen, ext_css)
+            self._record_step_notes(a)
+            self._capture_step_evidence(a, screen, screen_changed)
             body_completed = True
         finally:
             # In a `finally` so a pending shot can never outlive the step that took it and land while
@@ -2031,7 +1875,7 @@ class _StepRunner:
                 # A device that vanished mid-step fails the read and then fails the shot against the
                 # same device. Raising here would report the shot's symptom in place of the read's
                 # cause, so on a step already failing the lost evidence is disclosed loudly instead —
-                # the same trade the wait-timeout diagnostic makes a few lines up. With the body
+                # the same trade `_record_wait_diagnostic` makes. With the body
                 # through, the shot's own failure is the step's, exactly as the synchronous one was.
                 # A local flag, not `sys.exception()`: that reports whatever exception the *thread*
                 # is handling, which would also answer "something failed" for a caller that ran this
@@ -2039,14 +1883,14 @@ class _StepRunner:
                 if body_completed:
                     raise
                 _logger.warning("dropping this step's after.png: capture failed: %s", exc)
-        outcome.artifacts.extend(after_shot)
+        a.outcome.artifacts.extend(after_shot)
         # Remembered for the *next* step's pre-step baseline to reuse as its `before.png` (BE-0407
         # Unit 1) instead of a fresh screenshot — `None` when nothing was actually written (a
         # `NullSink`), so a step with no evidence never looks like it has a file to reuse. Selected
         # by `kind`, not position, so a sink returning something other than one screenshot for this
         # request could never feed the wrong artifact into the next step's reuse.
         self.state.prev_after_screenshot = next(
-            (a for a in after_shot if a.kind == "screenshot"), None
+            (art for art in after_shot if art.kind == "screenshot"), None
         )
         if screen.queried:
             self.state.total_reads += 1
@@ -2054,5 +1898,240 @@ class _StepRunner:
         # read, the next `before` reads fresh (BE-0234 Unit 2).
         self.state.prev_after = screen.cached
 
-        self._finish_outcome(step, active_driver, outcome)
-        return None if outcome.ok else f"step {idx} ({kind}): {outcome.reason}"
+    def _read_after_action(
+        self, a: _ActionAttempt, snapshot: list[base.Element] | None
+    ) -> tuple[_ScreenRead, bool, CssReads]:
+        """The lazy post-step read, whether the screen changed, and the `css` values it agreed on."""
+        # The post-step read is lazy (BE-0234 Unit 2): `.get()` reads (once) only where a
+        # consumer needs the tree, so a step with no consumer under a NullSink never reads. A
+        # non-mutating step (`assert`/`wait`) hands back the tree it already settled on, so the
+        # read reuses that snapshot rather than issuing a second identical query (BE-0259);
+        # `snapshot` is None for mutating/tree-less steps, restoring the fresh post-step read.
+        #
+        # An `extract` on this step consumes the read, so it must observe a value that has stopped
+        # propagating, not whichever one the single read caught (BE-0299 Unit 3). Gated on
+        # `outcome.ok`, matching where the extract actually runs (`_record_values`), so a failed step never
+        # pays the poll for a value it will not read. A mutating step (or `wait until: request`,
+        # which hands back no tree) has no seed, so the property-aware read is deferred into
+        # `_ScreenRead` and fires only when a consumer needs the tree; `partial` binds this step's
+        # driver/extracts now, not a later iteration's. A seeded non-mutating step cannot poll
+        # there — the seed short-circuits `.get()` — so it is refined here, at that earlier read
+        # site, before `_ScreenRead` reuses it (keeping `queried` False for it).
+        read: Callable[[], list[base.Element]] | None = None
+        # The page reads the extract settle agreed on, so a `css` extract binds the settled value.
+        ext_css: CssReads = {}
+        if a.outcome.ok and a.interp_step.extract:
+            if snapshot is None:
+                # A mutating step: the extract read must postdate this step's actuation by the
+                # backend's read lag (BE-0332 Unit 1). The one thing that can still actuate
+                # between the step body returning and here is the banner sweep (BE-0416 Unit 8),
+                # which also spends up to its own clearance timeout confirming the banner gone —
+                # so `now` postdates the later of the two, whichever one actually ran, and the
+                # barrier this bounds only ever moves later, never earlier. Bound into the
+                # deferred read so it is measured from that point, not from whenever
+                # `_ScreenRead` later fires.
+                actuated_at = self.cfg.clock.now()
+                read = partial(
+                    _settle_extract_read,
+                    a.driver,
+                    a.interp_step.extract,
+                    self.cfg.clock,
+                    actuated_at=actuated_at,
+                    css_into=ext_css,
+                )
+            else:
+                # A seeded (non-mutating) step did not actuate, so it has no actuation to postdate.
+                snapshot = _settle_extract_read(
+                    a.driver,
+                    a.interp_step.extract,
+                    self.cfg.clock,
+                    initial=snapshot,
+                    css_into=ext_css,
+                )
+        screen = _ScreenRead(a.driver, seed=snapshot, read=read)
+        try:
+            screen_changed = a.before is not None and base.page_layer(
+                screen.get()
+            ) != base.page_layer(a.before)
+        except base.AppNotInFront as exc:
+            # Another member holds the screen now, so it did change. As at the evidence read
+            # in `_capture_step_evidence`, a step that acted on the screen fails here; so does an `extract`,
+            # which would otherwise re-read this same screen outside any step. A step that
+            # drives no screen (`http`, `background`) only lost a tree it never needed.
+            screen_changed = True
+            if a.outcome.ok and (a.kind in _SCREEN_ACTIONS or a.interp_step.extract):
+                a.outcome.ok, a.outcome.reason = False, str(exc)
+        return screen, screen_changed, ext_css
+
+    def _record_wait_diagnostic(self, a: _ActionAttempt, screen: _ScreenRead, ok: bool) -> None:
+        """Keep a wait's poll timeline when its outcome needs explaining."""
+        # An unconditional first-wait diagnostic on a `for`-wait timeout: capturePolicy may not
+        # request an element dump on failure, so without this the timeout leaves no evidence to
+        # decide which cause fired (BE-0231 Unit 1). Deterministic, no LLM (prime directive 1).
+        # `polls > 0` fires only after a `for`-wait ran (only that branch records the trace), so
+        # the trigger is a structural fact, not the wording of the timeout message.
+        # A `renderSettled` wait is recorded whatever its outcome, so a pass that spent the onset
+        # cap shows too (BE-0547). It reads no tree, so none is read for the record. A `settled`
+        # wait never fails, so what marks it as worth recording is that holding still did not end
+        # it (BE-0562).
+        render_wait = a.wait_trace is not None and a.wait_trace.render
+        settle_wait = a.wait_trace is not None and a.wait_trace.settle
+        if (
+            a.wait_trace is not None
+            and a.wait_trace.polls > 0
+            and (render_wait or (a.wait_trace.closed_by != "quiet" if settle_wait else not ok))
+        ):
+            try:
+                art = self.cfg.sink.wait_diagnostic(
+                    a.step_id,
+                    trace=a.wait_trace,
+                    elements=[] if render_wait or settle_wait else screen.get(),
+                )
+            except (OSError, base.AppNotInFront) as exc:
+                # Best-effort evidence (another device-group member in front leaves no tree of
+                # this app's to show): a disk/permission failure writing the diagnostic must not
+                # mask the real timeout with an I/O traceback — keep the timeout as the failure and
+                # disclose the lost evidence loudly. A genuine bug (e.g. a redaction error) still
+                # surfaces rather than being swallowed here.
+                _logger.warning("dropping wait-timeout diagnostic: %s", exc)
+            else:
+                if art is not None:
+                    a.outcome.artifacts.append(art)
+
+    def _record_values(self, a: _ActionAttempt, screen: _ScreenRead, ext_css: CssReads) -> None:
+        """Bind what the step read or produced, and mark the secret values before any capture."""
+        if a.outcome.ok and a.interp_step.extract:
+            ext_ok, ext_reason = _run_extract(
+                screen.get(), a.interp_step.extract, self.state.bindings, ext_css
+            )
+            if not ext_ok:
+                a.outcome.ok, a.outcome.reason = False, ext_reason
+
+        # Read the produced value back out of the bindings the handler just wrote, so the run's
+        # record shows which value this step actually used (BE-0377). Evidence only — the verdict is
+        # unchanged either way.
+        if a.outcome.ok and a.interp_step.generate is not None:
+            a.outcome.generated = self.state.bindings.get(f"vars.{a.interp_step.generate.into.var}")
+        # Registered here, before the post-step capture below writes this step's own evidence,
+        # so that capture — and the report row built from `generated` — already masks a value
+        # derived from a secret (BE-0472). `step`, not `interp_step`, is read for the tokens:
+        # the written form is what says whether an input was a secret. Not gated on
+        # `outcome.ok`: a check that fails the step after the handler wrote leaves the value in
+        # `bindings` all the same, so a security control cannot skip it.
+        if a.step.eval_ is not None:
+            produced = record_eval(
+                a.step.eval_, self.state.bindings, self.state.derived, completed=a.outcome.ok
+            )
+            if a.outcome.ok:
+                a.outcome.generated = produced
+        # A value that can grant access is flagged unquotable whatever its inputs were (BE-0541):
+        # a message's code, or a generated one-time password. No secret input is needed here.
+        self._flag_access_values(a.step, completed=a.outcome.ok)
+        # Marked before the capture for the same reason. Unlike `eval`, the values are not
+        # recorded on the outcome: they are often read out of a response no mask knows, such as
+        # a login token.
+        if a.step.parse_json is not None:
+            record_parse_json(
+                a.step.parse_json,
+                a.parse_json_names,
+                self.state.bindings,
+                self.state.derived,
+                completed=a.outcome.ok,
+            )
+        # Marked before the capture too: a token a secret-bearing request received must be
+        # masked in this step's own evidence and the exchange the pipeline writes (BE-0524).
+        if a.step.websocket is not None:
+            record_websocket_secret(
+                a.step.websocket,
+                a.websocket_log,
+                self.state.bindings,
+                self.state.derived,
+                completed=a.outcome.ok,
+            )
+        # The evidence file is written only now, so it is masked with the token just registered.
+        # A cancelled run unwinds past this and writes none, which fails closed.
+        for write in a.deferred_writes:
+            write()
+        a.deferred_writes.clear()
+        if a.step.http is not None:
+            record_http_secret(
+                a.step.http,
+                a.exchanges.latest(self.cfg.phase, a.idx) if a.exchanges is not None else None,
+                self.state.bindings,
+                self.state.derived,
+                completed=a.outcome.ok,
+                events=(
+                    a.exchanges.latest_stream(self.cfg.phase, a.idx)
+                    if a.exchanges is not None
+                    else None
+                ),
+            )
+
+    def _record_step_notes(self, a: _ActionAttempt) -> None:
+        """Record the step's non-fatal notes and which system-alert button it tapped."""
+        # Evidence only, recorded whatever the verdict: `ok` and `reason` never see it, so a
+        # passing step carries no failure text (BE-0474).
+        a.outcome.warnings = (*a.step_warnings, *drain_channel_notes(a.driver))
+
+        # Which button a `handleSystemAlert` step tapped and why (BE-0445), so a run under a
+        # language the label table does not cover still shows what its position rule landed on.
+        # Recorded on a failed step too: a step that tapped and then failed on a later check is
+        # exactly where a reader needs to know what was pressed.
+        if a.system_alert_taps and a.step.handle_system_alert is not None:
+            a.outcome.system_alert = SystemAlertTap(
+                label=a.system_alert_taps[-1],
+                rule=_system_alert_rule(a.step.handle_system_alert, a.interp_step, self.cfg.locale),
+            )
+
+    def _capture_step_evidence(
+        self, a: _ActionAttempt, screen: _ScreenRead, screen_changed: bool
+    ) -> None:
+        """Write the post-action tree and the captures the scenario's rules fire."""
+        # This call records the post-action *tree*: `_collect_captures` always leads with
+        # `elements`, so every step keeps one whatever the scenario asked for. The screenshot
+        # half is not on that list — `_handle_action` started `screenshot.after` right after
+        # the action, and the `instant` filter below drops the token. `elements.json` has one fixed
+        # name, so this write replaces the pre-step baseline's pre-action tree.
+        # `screenshot.before` is excluded for the mirror-image reason (BE-0341): the baseline
+        # already wrote that file from the true pre-action state, so re-taking it here would
+        # silently mislabel a post-action pixel as `before.png`.
+        instant = self._instant_captures(a.step, a.kind, a.outcome.ok, screen_changed, a.driver)
+        # The tree read goes through `screen.get()` rather than being left to the sink's own writer
+        # (`write_elements`, when `elements=None`): a read issued inside the sink is invisible to
+        # `_ScreenRead`, so it is neither counted in `total_reads` nor carried into `prev_after` —
+        # and the next step's pre-step baseline, finding `prev_after` unset, pays a second read for
+        # the same screen. Routing it here costs one read per step instead of two, the reuse
+        # BE-0234 Unit 2 is built on (~2.4s per read on adb). A sink that writes nothing must still
+        # pay nothing, hence the `NullSink` guard the pre-step baseline uses too.
+        writes_elements = any(_kind_of(t) == "elements" for t in instant) and not isinstance(
+            self.cfg.sink, NullSink
+        )
+        try:
+            els = (
+                screen.get()
+                if a.driver is not self.cfg.driver or writes_elements
+                else screen.cached
+            )
+        except base.AppNotInFront as exc:
+            # This app is no longer in front: another device-group member holds the screen
+            # (BE-0447), so its tree is not this step's and the screenshot stands alone. A
+            # screen action that passed fails here: it handed the screen to another app, and a
+            # device group switches apps only through an explicit `foreground`. A step that
+            # drives no screen (`http`, `setClipboard`, `background`) keeps its verdict.
+            els = None
+            if a.outcome.ok and a.kind in _SCREEN_ACTIONS:
+                a.outcome.ok, a.outcome.reason = False, str(exc)
+                # The captures were chosen for a passing step; choose again so an
+                # `on: { result: failure }` rule fires on the failure this read just found.
+                instant = self._instant_captures(a.step, a.kind, False, screen_changed, a.driver)
+            # `rawTree` would persist that same other app's read, so it goes with `elements`.
+            instant = [t for t in instant if _kind_of(t) not in ("elements", "rawTree")]
+        a.outcome.artifacts.extend(
+            self.cfg.sink.capture(
+                self.cfg.driver,
+                a.step_id,
+                instant,
+                elements=els,
+                elements_source=a.driver.name,
+            )
+        )

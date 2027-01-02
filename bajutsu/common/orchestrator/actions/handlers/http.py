@@ -25,7 +25,7 @@ from bajutsu.common.cancellation import CancelSource, RunCancelled, not_cancelle
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import NetworkExchange, RequestFile
 from bajutsu.common.evidence.stream_events import DuplicateStreamName, SavedStream, StreamStore
-from bajutsu.common.orchestrator.actions._registry import _handler
+from bajutsu.common.orchestrator.actions._registry import ActionContext, _handler
 from bajutsu.common.orchestrator.actions.handlers import http_open
 from bajutsu.common.orchestrator.actions.handlers.http_sse import (
     StreamFailed,
@@ -34,7 +34,7 @@ from bajutsu.common.orchestrator.actions.handlers.http_sse import (
 )
 from bajutsu.common.orchestrator.step_exchanges import current_recorder
 from bajutsu.common.orchestrator.types import Clock, DerivedSecrets, RealClock
-from bajutsu.common.scenario import HttpCondition, HttpRequest, MultipartPart, Step
+from bajutsu.common.scenario import HttpCondition, HttpRequest, MultipartPart
 from bajutsu.common.scenario.interp import _TOKEN, find_tokens, interpolate
 from bajutsu.common.scenario.json_path import (
     MAX_CHARS,
@@ -950,8 +950,6 @@ def record_http_secret(
 
 
 @_handler("http")
-def _do_http_action(
-    _d: object, step: Step, _r: object, _c: object, bindings: dict[str, str] | None
-) -> None:
-    assert step.http is not None
-    _do_http(step.http, bindings)
+def _do_http_action(ctx: ActionContext) -> None:
+    assert ctx.step.http is not None
+    _do_http(ctx.step.http, ctx.bindings)

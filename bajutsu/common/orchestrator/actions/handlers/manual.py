@@ -10,13 +10,12 @@ flag, a device-control / device-state primitive), which replaces this marker wit
 from __future__ import annotations
 
 from bajutsu.common.drivers import base
-from bajutsu.common.orchestrator.actions._registry import _handler
-from bajutsu.common.scenario import Step
+from bajutsu.common.orchestrator.actions._registry import ActionContext, _handler
 from bajutsu.common.scenario.models.actions import bypass_hint
 
 
 @_handler("manual")
-def _do_manual(_d: object, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.manual is not None
-    m = step.manual
+def _do_manual(ctx: ActionContext) -> None:
+    assert ctx.step.manual is not None
+    m = ctx.step.manual
     raise base.ManualStepRequired(f"manual takeover step: {m.label} — {bypass_hint(m.bypass)}")

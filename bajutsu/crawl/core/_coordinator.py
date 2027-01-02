@@ -25,7 +25,7 @@ class _Coordinator:
     Owns the screen map, the frontier (`path_to` shortest known paths + `pending` untried actions),
     the global-control `claimed` table, the in-flight `discovering` set, and the step/active/stopped
     budgets. Every mutation of that state goes through a method here, so the whole lock discipline
-    lives in one reviewable place and the device-walk (`crawl`'s `_worker`) reads top to bottom with
+    lives in one reviewable place and the device-walk (`_CrawlLane.walk`) reads top to bottom with
     no `with cond:` blocks interleaved through it. Workers call these methods off their own driver
     threads; `path_to` / `pending` / `failure` / `screen_map` are read single-threaded by bootstrap
     and after join (BE-0092).

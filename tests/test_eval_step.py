@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
+from bajutsu.common.orchestrator.actions._registry import ActionContext
 from bajutsu.common.orchestrator.actions.handlers.eval_ import (
     MAX_CHARS,
     MAX_ITEMS,
@@ -299,12 +300,30 @@ def test_an_unbound_token_fails_rather_than_running_on_its_literal_text() -> Non
 
 def test_the_handler_writes_vars_and_a_failure_writes_nothing() -> None:
     bindings = {"vars.v": "before"}
-    _do_eval(FakeDriver([]), _step(["trim"], src=" a "), None, None, bindings)
+    _do_eval(
+        ActionContext(
+            FakeDriver([]),
+            _step(["trim"], src=" a "),
+            bindings=bindings,
+            relaunch=None,
+            control=None,
+        )
+    )
     assert bindings["vars.v"] == "a"
     with pytest.raises(base.SelectorError, match=r"^eval: op 1 \(regex\)"):
-        _do_eval(FakeDriver([]), _step([{"regex": {"pattern": "z"}}]), None, None, bindings)
+        _do_eval(
+            ActionContext(
+                FakeDriver([]),
+                _step([{"regex": {"pattern": "z"}}]),
+                bindings=bindings,
+                relaunch=None,
+                control=None,
+            )
+        )
     assert bindings["vars.v"] == "a"
-    _do_eval(FakeDriver([]), _step(["trim"]), None, None, None)  # no scope: a no-op
+    _do_eval(
+        ActionContext(FakeDriver([]), _step(["trim"]), relaunch=None, control=None, bindings=None)
+    )  # no scope: a no-op
 
 
 # --- secret status ---

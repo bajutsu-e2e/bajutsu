@@ -603,9 +603,7 @@ def _plan_goal(agent: Agent, goal: str, say: Reporter) -> list[str]:
     return plan
 
 
-# Genuinely long: the interactive record loop. Splitting it carries real behavioral risk, so it
-# waits for a refactor of its own rather than riding a lint ceiling (BE-0386).
-def record(  # noqa: C901, PLR0912, PLR0915
+def record(
     driver: base.Driver,
     goal: str,
     agent: Agent,
@@ -647,95 +645,224 @@ def record(  # noqa: C901, PLR0912, PLR0915
     failure (`HumanHandoffUnavailable`), never a hang or an AI guess — so `record` stays
     deterministic under CI. The human is only ever in the authoring loop, never on the `run` path.
     """
-    clock = clock or RealClock()
-    say: Reporter = lambda _msg: None  # noqa: E731
-    if report is not None:
-        # Every narrated line passes one mask, so a line that quotes the goal or the plan carries
-        # no secret literal either (BE-0120).
-        stream = report
-        say = lambda msg: stream(mask_outside_tokens(msg, secret_tokens or []))  # noqa: E731
-    started = time.monotonic()  # wall-clock: how long the author actually waited (model + device)
-    steps: list[Step] = []
-    expect: list[Assertion] = []
-    # Why the recording has no verified end yet; cleared only by a `finish` that carries an
-    # assertion. Running out of turns leaves this first value in place.
-    unfinished: str | None = f"the agent did not finish within {max_steps} turns"
-    # The screen each recorded step ran against, by step index, for the loop guard. A step the
-    # human supplied has no entry and so never matches another.
-    ran_against: dict[int, _Screen] = {}
-    # One selection carried across the whole recording, the same contract the run loop threads
-    # (BE-0265): a `select` step the agent proposes establishes the selection a later `copy` copies.
-    selection = SelectionState()
-    # Placeholder names already emitted for human values this recording (BE-0182), so a second
-    # idless/unnamed handoff doesn't alias onto the first's `${vars.*}` token.
-    used_value_names: set[str] = set()
-    plan = _plan_goal(agent, goal, say)
-    plan_cursor = 0  # plan steps reached so far — drives the pre-observe "next" hint below
-    prev_screen: str | None = (
-        None  # previous turn's screen_identity signature (BE-0192 attach trigger)
-    )
+    return _RecordSession(
+        driver,
+        goal,
+        agent,
+        name=name,
+        max_steps=max_steps,
+        clock=clock or RealClock(),
+        with_screenshot=with_screenshot,
+        alert_guard=alert_guard,
+        secret_tokens=secret_tokens,
+        capture_video=capture_video,
+        report=report,
+        handoff=handoff,
+    ).run()
 
-    for _ in range(max_steps):
-        n = len(steps) + 1
-        if plan:
+
+class _RecordSession:
+    """One `record` call: the scenario being authored, and the turn loop that grows it."""
+
+    def __init__(
+        self,
+        driver: base.Driver,
+        goal: str,
+        agent: Agent,
+        *,
+        name: str,
+        max_steps: int,
+        clock: Clock,
+        with_screenshot: bool,
+        alert_guard: BlockedHandler | None,
+        secret_tokens: list[tuple[str, str]] | None,
+        capture_video: bool,
+        report: Reporter | None,
+        handoff: Handoff | None,
+    ) -> None:
+        self.driver = driver
+        self.goal = goal
+        self.agent = agent
+        self.name = name
+        self.max_steps = max_steps
+        self.clock = clock
+        self.with_screenshot = with_screenshot
+        self.alert_guard = alert_guard
+        self.secret_tokens = secret_tokens
+        self.capture_video = capture_video
+        self.handoff = handoff
+        self.say: Reporter = lambda _msg: None
+        if report is not None:
+            # Every narrated line passes one mask, so a line that quotes the goal or the plan carries
+            # no secret literal either (BE-0120).
+            stream = report
+            self.say = lambda msg: stream(mask_outside_tokens(msg, secret_tokens or []))
+        # Wall-clock: how long the author actually waited (model + device), planning included.
+        self.started = time.monotonic()
+        self.steps: list[Step] = []
+        self.expect: list[Assertion] = []
+        # Why the recording has no verified end yet; cleared only by a `finish` that carries an
+        # assertion. Running out of turns leaves this first value in place.
+        self.unfinished: str | None = f"the agent did not finish within {max_steps} turns"
+        # The screen each recorded step ran against, by step index, for the loop guard. A step the
+        # human supplied has no entry and so never matches another.
+        self.ran_against: dict[int, _Screen] = {}
+        # One selection carried across the whole recording, the same contract the run loop threads
+        # (BE-0265): a `select` step the agent proposes establishes the selection a later `copy` copies.
+        self.selection = SelectionState()
+        # Placeholder names already emitted for human values this recording (BE-0182), so a second
+        # idless/unnamed handoff doesn't alias onto the first's `${vars.*}` token.
+        self.used_value_names: set[str] = set()
+        self.plan = _plan_goal(agent, goal, self.say)
+        self.plan_cursor = 0  # plan steps reached so far — drives the pre-observe "next" hint below
+        # The previous turn's `screen_identity` signature (BE-0192 attach trigger).
+        self.prev_screen: str | None = None
+
+    def run(self) -> Scenario:
+        """Take turns until the agent finishes or a guard stops them, then assemble the scenario."""
+        for _ in range(self.max_steps):
+            if self._turn():
+                break
+        return self._scenario()
+
+    def _turn(self) -> bool:
+        """Observe the screen, act on the agent's proposal, and return whether to stop."""
+        n = len(self.steps) + 1
+        if self.plan:
             # Before observing, name the step the loop is about to work toward. The concrete action
             # is decided from the live screen (so it can't be printed yet), but the plan says where
             # the run is headed — otherwise the watcher stares at a silent model round-trip with no
             # idea what it is doing. `plan_cursor` advances as the agent attributes actions to steps.
-            upcoming = min(plan_cursor, len(plan) - 1)
-            say(f"[{n}] ⏭️  next — plan {upcoming + 1}/{len(plan)}: {plan[upcoming]}")
-        if alert_guard is not None:
-            clear_blocking(driver, alert_guard, clock, report=say)
-        elements = driver.query()
-        if alert_guard is not None and not shows_app_ui(elements):
+            upcoming = min(self.plan_cursor, len(self.plan) - 1)
+            self.say(f"[{n}] ⏭️  next — plan {upcoming + 1}/{len(self.plan)}: {self.plan[upcoming]}")
+        if self.alert_guard is not None:
+            clear_blocking(self.driver, self.alert_guard, self.clock, report=self.say)
+        elements = self.driver.query()
+        if self.alert_guard is not None and not shows_app_ui(elements):
             # A prompt slipped in after the last clear: don't ask the agent to act on a
             # dead screen (it would hallucinate ids); re-clear on the next iteration.
-            clock.sleep(0.3)
-            continue
-        say(f"[{n}] observing {len(elements)} elements; asking the agent (waits on the model) …")
+            self.clock.sleep(0.3)
+            return False
+        self.say(
+            f"[{n}] observing {len(elements)} elements; asking the agent (waits on the model) …"
+        )
+        current_screen, screenshot, proposal = self._consult_agent(elements, n)
+        if proposal is None:
+            return True
+        if proposal.needs_human:
+            return self._hand_off(proposal, elements, screenshot, n)
+        return self._act_on(proposal, elements, screenshot, current_screen, n)
+
+    def _act_on(
+        self,
+        proposal: Proposal,
+        elements: list[base.Element],
+        screenshot: bytes | None,
+        current_screen: str,
+        n: int,
+    ) -> bool:
+        """Run the proposed batch, conclude the goal if it says so, and return whether to stop."""
+        plan_tag = (
+            f"(plan {proposal.plan_step}/{len(self.plan)}) "
+            if proposal.plan_step and self.plan
+            else ""
+        )
+        if len(proposal.steps) > 1:
+            # Make the batch visible: one observation yielded several actions (BE-0178), so say so
+            # rather than letting the steps appear one-by-one as if from separate model turns.
+            self.say(
+                f"[{n}] \U0001f4e6 batch — {len(proposal.steps)} actions from one observation; "
+                "executing in order (aborts if the screen changes)"
+            )
+        steps_before = len(self.steps)
+        # `current_screen` is the same `screen_identity(elements)` computed for the attach gate.
+        stop, rebatch = self._run_batch(proposal, elements, screenshot, current_screen, plan_tag)
+        if self.plan and proposal.plan_step:
+            # Advance the "next" cursor past every step this turn actually executed. The model shares
+            # one plan_step across a whole batch, so a batch of K actions plausibly covered K
+            # consecutive plan steps from the labelled one — pointing the next hint only past the
+            # single labelled step would leave it naming work the batch already did.
+            executed = len(self.steps) - steps_before
+            self.plan_cursor = max(self.plan_cursor, proposal.plan_step + max(0, executed - 1))
+        if stop:
+            return True
+        if rebatch:
+            return False  # the batch was cut short; re-observe and re-plan from the new screen
+        if proposal.done:
+            # `finish` after the batch: the actions have run, now conclude with the goal's checks
+            # (Decision 3). Its assertions verify the settled final screen exactly as before.
+            note = (
+                _mask_secrets(proposal.note, self.secret_tokens or [])[0] if proposal.note else ""
+            )
+            fin = (
+                f"[{len(self.steps) + 1}] {plan_tag}\U0001f4ad {note}  →  "
+                if note
+                else f"[{len(self.steps) + 1}] {plan_tag}→ "
+            )
+            self.say(f"{fin}✓ finish · {len(proposal.expect)} assertion(s)")
+            self.expect = proposal.expect
+            # A `finish` with no assertion verifies nothing, so it does not end the recording as a
+            # success: the scenario it would produce passes whatever the app does.
+            self.unfinished = None if self.expect else "the agent finished without an assertion"
+            settle = settle_step(self.expect)
+            if settle is not None:
+                self.steps.append(settle)  # let an async screen render before replay verifies
+            return True
+        if not proposal.steps:
+            self.unfinished = "the agent proposed no action"
+            if proposal.note:
+                self.unfinished += f" ({_mask_secrets(proposal.note, self.secret_tokens or [])[0]})"
+            self.say(f"[{n}] {self.unfinished}; stopping")
+            return True
+        return False
+
+    def _consult_agent(
+        self, elements: list[base.Element], n: int
+    ) -> tuple[str, bytes | None, Proposal | None]:
+        """Ask for this turn's proposal, returning it as None when the reply could not be used."""
         # Vision-on-demand (BE-0192): decide per turn whether to attach a screenshot, then capture
         # it LAZILY — only when a trigger (or the escalation below) actually needs it, so a text-only
         # turn skips the `screenshot` subprocess too. `with_screenshot=False` (a driver with no
         # screenshot capability) keeps every turn text-only, exactly as before.
         current_screen = screen_identity(elements)
-        attach = with_screenshot and _should_attach(current_screen, prev_screen)
-        prev_screen = current_screen
-        screenshot = screenshot_bytes(driver) if attach else None
+        attach = self.with_screenshot and _should_attach(current_screen, self.prev_screen)
+        self.prev_screen = current_screen
+        screenshot = screenshot_bytes(self.driver) if attach else None
         try:
             proposal = _ask_agent(
-                agent,
+                self.agent,
                 Observation(
-                    goal=goal,
+                    goal=self.goal,
                     screen=elements,
-                    history=list(steps),
+                    history=list(self.steps),
                     screenshot=screenshot,
-                    plan=plan,
-                    vision_available=with_screenshot,
+                    plan=self.plan,
+                    vision_available=self.with_screenshot,
                 ),
-                say,
+                self.say,
                 n,
             )
-            if proposal.need_screenshot and with_screenshot and screenshot is None:
+            if proposal.need_screenshot and self.with_screenshot and screenshot is None:
                 # Escalation (BE-0192): the agent could not proceed from the elements alone on a
                 # text-only turn. Capture the screen now and re-issue the SAME, unchanged observation
                 # once with the image attached — the loop (not an LLM) re-issues, so this stays Tier 1.
                 # At most one extra round-trip per turn; a second need_screenshot is ignored (the image
                 # is now present) and falls through to the no-action stop below.
-                say(
+                self.say(
                     f"[{n}] \U0001f441️  the agent asked to see the screen; re-observing with a screenshot"
                 )
-                screenshot = screenshot_bytes(driver)
+                screenshot = screenshot_bytes(self.driver)
                 proposal = _ask_agent(
-                    agent,
+                    self.agent,
                     Observation(
-                        goal=goal,
+                        goal=self.goal,
                         screen=elements,
-                        history=list(steps),
+                        history=list(self.steps),
                         screenshot=screenshot,
-                        plan=plan,
-                        vision_available=with_screenshot,
+                        plan=self.plan,
+                        vision_available=self.with_screenshot,
                     ),
-                    say,
+                    self.say,
                     n,
                 )
         except _AgentTurnFailed as failed:
@@ -743,128 +870,143 @@ def record(  # noqa: C901, PLR0912, PLR0915
             # assertion. The detail is masked like every other streamed line (BE-0120), since a
             # validation error quotes the arguments it rejected.
             # Cut after masking: a cut through a secret leaves a fragment no mask recognizes.
-            detail = _mask_secrets(str(failed), secret_tokens or [])[0][:_AGENT_ERROR_CHARS]
-            unfinished = f"the agent's reply could not be used ({detail})"
-            say(f"[{n}] ! {unfinished}; stopping")
-            break
-        if proposal.needs_human:
-            # A third outcome (BE-0179): the agent cannot proceed and needs a human. Hand off if a
-            # responder is present, then resume by re-observing; otherwise fail cleanly and labeled
-            # so CI never hangs and the AI never guesses. `continue` re-observes without consuming a
-            # step number, and is bounded by the enclosing `max_steps` loop.
-            # Mask any declared secret literal before the reason is streamed / logged / raised, the
-            # same way the normal step's intent is masked (BE-0120) — a handoff prompt must not leak
-            # a secret into the terminal, the serve stream, or CI output.
-            reason = _mask_secrets(
-                proposal.human_prompt or proposal.note or "the agent cannot proceed without help",
-                secret_tokens or [],
-            )[0]
-            if handoff is None:
-                say(
-                    f"[{n}] ✋ needs human handoff: {reason} — no responder; re-record interactively"
-                )
-                raise HumanHandoffUnavailable(reason)
-            say(f"[{n}] ✋ pausing for a human — {reason}")
-            # Name the field the value goes into when the agent flagged one (BE-0182), so the human
-            # knows where the value lands.
-            target = (
-                f"the {describe_selector(proposal.human_field)} field"
-                if proposal.human_field is not None
-                else ""
+            detail = _mask_secrets(str(failed), self.secret_tokens or [])[0][:_AGENT_ERROR_CHARS]
+            self.unfinished = f"the agent's reply could not be used ({detail})"
+            self.say(f"[{n}] ! {self.unfinished}; stopping")
+            return current_screen, screenshot, None
+        return current_screen, screenshot, proposal
+
+    def _hand_off(
+        self, proposal: Proposal, elements: list[base.Element], screenshot: bytes | None, n: int
+    ) -> bool:
+        """Hand a turn the agent cannot take to a human, and return whether to stop."""
+        # A third outcome (BE-0179): the agent cannot proceed and needs a human. Hand off if a
+        # responder is present, then resume by re-observing; otherwise fail cleanly and labeled
+        # so CI never hangs and the AI never guesses. Returning False re-observes without consuming
+        # a step number, bounded by `run`'s `max_steps` loop.
+        # Mask any declared secret literal before the reason is streamed / logged / raised, the
+        # same way the normal step's intent is masked (BE-0120) — a handoff prompt must not leak
+        # a secret into the terminal, the serve stream, or CI output.
+        reason = _mask_secrets(
+            proposal.human_prompt or proposal.note or "the agent cannot proceed without help",
+            self.secret_tokens or [],
+        )[0]
+        if self.handoff is None:
+            self.say(
+                f"[{n}] ✋ needs human handoff: {reason} — no responder; re-record interactively"
             )
-            response = handoff.request(
-                HandoffRequest(
-                    reason=reason,
-                    screen=_summarize_screen(elements),
-                    target=target,
-                    screenshot=screenshot,
-                )
-            )
-            if response.kind == "cancel":
-                unfinished = "handoff cancelled"
-                say(f"[{n}] ✋ {unfinished}; stopping")
-                break
-            if response.kind == "value" and proposal.human_field is not None:
-                # The value pattern (BE-0182): type the human's value into the live field so the
-                # recording proceeds, but record a deterministic placeholder step — never the literal
-                # (random/secret). Execute the real value against the app, then append the tokenized
-                # placeholder step with its classified TODO. If the field no longer resolves, fall
-                # through to re-observe rather than record a step that never ran.
-                value = response.values[0]
-                real_step = Step.model_validate(
-                    {
-                        "type": {
-                            "into": proposal.human_field.model_dump(
-                                exclude_none=True, by_alias=True
-                            ),
-                            "text": value,
-                        }
-                    }
-                )
-                if _execute_with_recovery(
-                    driver, real_step, clock, alert_guard, report=say, selection=selection
-                ):
-                    # Reserve the placeholder name only now the type succeeded — a failed resolve
-                    # above records no step, so it must not consume a name (BE-0182). This is a
-                    # local; NOT the outer `name` (the scenario name), which the loop must preserve.
-                    placeholder_name = _unique_name(
-                        _placeholder_name(proposal.human_var, proposal.human_field),
-                        used_value_names,
-                    )
-                    placeholder_step, todo = _human_value_step(
-                        proposal.human_field, proposal.human_classify, placeholder_name
-                    )
-                    steps.append(placeholder_step)
-                    # Narrate the placeholder and the TODO, never the value — the same no-leak
-                    # guarantee the normal typed-secret path keeps (BE-0120).
-                    say(
-                        f"[{len(steps)}] ✋ recorded human value as {describe_step(placeholder_step)}"
-                    )
-                    say(f"[{len(steps)}] 📝 {todo}")
-                    continue
-                # The field did not resolve to a unique element — it vanished, or the agent's
-                # selector is ambiguous (prime directive 2). Either way nothing was typed and no
-                # step is recorded; re-observe rather than record an action that never ran.
-                say(f"[{n}] ✋ could not resolve that field on the live screen; re-observing")
-                continue
-            if response.acted and not response.values:
-                # The takeover pattern (BE-0185): the human operated the device for an operation the
-                # AI cannot perform (a CAPTCHA, a biometric prompt). Record a `manual` marker of the
-                # transition — not the opaque gesture — classified by whether the agent proposed a
-                # deterministic bypass. It fails loudly at run time rather than faking a pass; the
-                # author wires the bypass (BE-0035 / BE-0052) or handles it out of band.
-                # Gate on the explicit `acted` flag, not `kind == "acted"` — `kind` returns "acted"
-                # as its no-cancel/no-value default, so a bare resume (an empty response) must stay a
-                # plain re-observe and never fabricate a run-failing marker for a human who did nothing.
-                # Also require an empty `values`: a response can carry both a value and `acted` (the
-                # two are independent POST-body fields, mutually exclusive only by UI convention), so
-                # when the `kind == "value"` branch above did not fire (no `human_field`) this guard
-                # keeps a supplied value from being silently dropped in favor of a manual marker.
-                # Mask the bypass text the same way `reason` is masked (BE-0120): it is free-form
-                # agent-authored prose, so it could echo a declared secret literal into the recorded
-                # `manual.bypass` value and the narration below.
-                bypass = (
-                    _mask_secrets(proposal.human_bypass, secret_tokens or [])[0]
-                    if proposal.human_bypass
-                    else None
-                )
-                manual_step, todo = _manual_takeover_step(reason, bypass)
-                steps.append(manual_step)
-                say(f"[{len(steps)}] ✋ recorded human takeover as {describe_step(manual_step)}")
-                say(f"[{len(steps)}] 📝 {todo}")
-                continue
-            say(f"[{n}] ✋ handoff resolved; re-observing the live screen")
-            continue
-        plan_tag = (
-            f"(plan {proposal.plan_step}/{len(plan)}) " if proposal.plan_step and plan else ""
+            raise HumanHandoffUnavailable(reason)
+        self.say(f"[{n}] ✋ pausing for a human — {reason}")
+        # Name the field the value goes into when the agent flagged one (BE-0182), so the human
+        # knows where the value lands.
+        target = (
+            f"the {describe_selector(proposal.human_field)} field"
+            if proposal.human_field is not None
+            else ""
         )
-        if len(proposal.steps) > 1:
-            # Make the batch visible: one observation yielded several actions (BE-0178), so say so
-            # rather than letting the steps appear one-by-one as if from separate model turns.
-            say(
-                f"[{n}] \U0001f4e6 batch — {len(proposal.steps)} actions from one observation; "
-                "executing in order (aborts if the screen changes)"
+        response = self.handoff.request(
+            HandoffRequest(
+                reason=reason,
+                screen=_summarize_screen(elements),
+                target=target,
+                screenshot=screenshot,
             )
+        )
+        if response.kind == "cancel":
+            self.unfinished = "handoff cancelled"
+            self.say(f"[{n}] ✋ {self.unfinished}; stopping")
+            return True
+        if response.kind == "value" and proposal.human_field is not None:
+            self._record_human_value(proposal, response.values[0], n)
+        elif response.acted and not response.values:
+            # The takeover pattern (BE-0185): the human operated the device for an operation the
+            # AI cannot perform (a CAPTCHA, a biometric prompt). Record a `manual` marker of the
+            # transition — not the opaque gesture — classified by whether the agent proposed a
+            # deterministic bypass. It fails loudly at run time rather than faking a pass; the
+            # author wires the bypass (BE-0035 / BE-0052) or handles it out of band.
+            # Gate on the explicit `acted` flag, not `kind == "acted"` — `kind` returns "acted"
+            # as its no-cancel/no-value default, so a bare resume (an empty response) must stay a
+            # plain re-observe and never fabricate a run-failing marker for a human who did nothing.
+            # Also require an empty `values`: a response can carry both a value and `acted` (the
+            # two are independent POST-body fields, mutually exclusive only by UI convention), so
+            # when the `kind == "value"` branch above did not fire (no `human_field`) this guard
+            # keeps a supplied value from being silently dropped in favor of a manual marker.
+            # Mask the bypass text the same way `reason` is masked (BE-0120): it is free-form
+            # agent-authored prose, so it could echo a declared secret literal into the recorded
+            # `manual.bypass` value and the narration below.
+            bypass = (
+                _mask_secrets(proposal.human_bypass, self.secret_tokens or [])[0]
+                if proposal.human_bypass
+                else None
+            )
+            self._record_takeover(reason, bypass)
+        else:
+            self.say(f"[{n}] ✋ handoff resolved; re-observing the live screen")
+        return False
+
+    def _record_human_value(self, proposal: Proposal, value: str, n: int) -> None:
+        """Type a human's value into the live field, but record a placeholder for it."""
+        assert proposal.human_field is not None
+        # The value pattern (BE-0182): type the human's value into the live field so the
+        # recording proceeds, but record a deterministic placeholder step — never the literal
+        # (random/secret). Execute the real value against the app, then append the tokenized
+        # placeholder step with its classified TODO. If the field no longer resolves, fall
+        # through to re-observe rather than record a step that never ran.
+        real_step = Step.model_validate(
+            {
+                "type": {
+                    "into": proposal.human_field.model_dump(exclude_none=True, by_alias=True),
+                    "text": value,
+                }
+            }
+        )
+        if _execute_with_recovery(
+            self.driver,
+            real_step,
+            self.clock,
+            self.alert_guard,
+            report=self.say,
+            selection=self.selection,
+        ):
+            # Reserve the placeholder name only now the type succeeded — a failed resolve
+            # above records no step, so it must not consume a name (BE-0182). This is a
+            # local, never `self.name` (the scenario name).
+            placeholder_name = _unique_name(
+                _placeholder_name(proposal.human_var, proposal.human_field),
+                self.used_value_names,
+            )
+            placeholder_step, todo = _human_value_step(
+                proposal.human_field, proposal.human_classify, placeholder_name
+            )
+            self.steps.append(placeholder_step)
+            # Narrate the placeholder and the TODO, never the value — the same no-leak
+            # guarantee the normal typed-secret path keeps (BE-0120).
+            self.say(
+                f"[{len(self.steps)}] ✋ recorded human value as {describe_step(placeholder_step)}"
+            )
+            self.say(f"[{len(self.steps)}] 📝 {todo}")
+            return
+        # The field did not resolve to a unique element — it vanished, or the agent's
+        # selector is ambiguous (prime directive 2). Either way nothing was typed and no
+        # step is recorded; re-observe rather than record an action that never ran.
+        self.say(f"[{n}] ✋ could not resolve that field on the live screen; re-observing")
+
+    def _record_takeover(self, reason: str, bypass: str | None) -> None:
+        """Append the `manual` marker for an operation the human performed."""
+        manual_step, todo = _manual_takeover_step(reason, bypass)
+        self.steps.append(manual_step)
+        self.say(f"[{len(self.steps)}] ✋ recorded human takeover as {describe_step(manual_step)}")
+        self.say(f"[{len(self.steps)}] 📝 {todo}")
+
+    def _run_batch(
+        self,
+        proposal: Proposal,
+        elements: list[base.Element],
+        screenshot: bytes | None,
+        before_id: str,
+        plan_tag: str,
+    ) -> tuple[bool, bool]:
+        """Execute the proposed steps in order, returning (stop recording, re-observe)."""
         # Execute the proposed steps as a batch (BE-0178). It is intra-screen by construction: after
         # each executed step the screen's identity is compared against the one the batch was planned
         # against, and the moment it changes with steps still pending, the rest is abandoned and the
@@ -872,88 +1014,54 @@ def record(  # noqa: C901, PLR0912, PLR0915
         # steps that actually executed are recorded; the aborted tail is never written. The signature
         # ignores per-field state (fill/enabled/selected) so filling a form's fields — the batch's own
         # intended work — is not mistaken for a transition; only elements appearing/disappearing is.
-        before_id = current_screen  # same `screen_identity(elements)` computed for the attach gate
-        steps_before = len(steps)
         live = elements  # the screen the next batched step runs against
         stop = rebatch = False
         for i, proposed in enumerate(proposal.steps):
-            m = len(steps) + 1
+            m = len(self.steps) + 1
             # One line per step: plan tag, the step's own intent (its `from_` reason; the turn-level
             # note is the fallback for the first action), and the concrete action. The reasoning is
             # masked first so the live stream never carries a secret literal (BE-0120).
             reason = proposed.from_ or (proposal.note if i == 0 else "")
-            intent = _mask_secrets(reason, secret_tokens or [])[0] if reason else ""
+            intent = _mask_secrets(reason, self.secret_tokens or [])[0] if reason else ""
             lead = f"[{m}] {plan_tag}\U0001f4ad {intent}  →  " if intent else f"[{m}] {plan_tag}→ "
             # Tokenize a matched secret before narrating or recording — so neither the written
             # scenario nor the live stream ever carries the literal (BE-0120) — but execute the
             # agent's unmodified step, since the app needs the real value to reach its screen.
-            recorded_step, tokenized = _tokenize_secrets(proposed, secret_tokens or [])
-            say(f"{lead}{describe_step(recorded_step)}")
+            recorded_step, tokenized = _tokenize_secrets(proposed, self.secret_tokens or [])
+            self.say(f"{lead}{describe_step(recorded_step)}")
             if tokenized:
-                say(f"[{m}] \U0001f512 tokenized secret in typed text → {', '.join(tokenized)}")
+                self.say(
+                    f"[{m}] \U0001f512 tokenized secret in typed text → {', '.join(tokenized)}"
+                )
             if not _execute_with_recovery(
-                driver, proposed, clock, alert_guard, report=say, selection=selection
+                self.driver,
+                proposed,
+                self.clock,
+                self.alert_guard,
+                report=self.say,
+                selection=self.selection,
             ):
                 # The step did not resolve, even after clearing prompts. If nothing in this turn
                 # executed (the first proposed step did not resolve), offer a takeover; otherwise the
                 # plan went stale mid-batch — abort the rest and re-observe next turn.
                 if i == 0:
-                    # The takeover trigger (BE-0185 box 1): the agent's target will not resolve to a
-                    # unique element — the motivating case ("could not resolve that target"). Rather
-                    # than abandon the recording, offer a takeover when a responder is present. The
-                    # loop (not an LLM) raises this and never guesses which element to act on; the
-                    # human operates the device and resumes, and a `manual` marker of the transition
-                    # is recorded (no proposed bypass → unreproducible, so it fails loudly at run time
-                    # until a bypass is wired, BE-0035 / BE-0052). Mask the reason (BE-0120) before it
-                    # travels to the responder, the stream, or the recorded label. Without a responder,
-                    # keep the clean, labeled stop the non-interactive / CI path relies on.
-                    takeover_reason = _mask_secrets(
-                        f"the agent could not resolve the target for: {describe_step(recorded_step)}",
-                        secret_tokens or [],
-                    )[0]
-                    takeover = (
-                        _offer_takeover(
-                            handoff,
-                            reason=takeover_reason,
-                            elements=elements,
-                            screenshot=screenshot,
-                            bypass=None,
-                        )
-                        if handoff is not None
-                        else None
+                    stop, rebatch = self._offer_unresolved_takeover(
+                        recorded_step, elements, screenshot, m
                     )
-                    if isinstance(takeover, tuple):
-                        manual_step, todo = takeover
-                        steps.append(manual_step)
-                        say(
-                            f"[{len(steps)}] ✋ recorded human takeover as "
-                            f"{describe_step(manual_step)}"
-                        )
-                        say(f"[{len(steps)}] 📝 {todo}")
-                        rebatch = True  # re-observe from the screen the human left
-                        break
-                    if takeover == "value_dropped":
-                        unfinished = (
-                            "a value was supplied but this takeover has no field to record it into"
-                        )
-                    elif handoff is not None:
-                        # a responder was present, so a takeover was offered but not completed (a
-                        # cancel, a bare dismiss, or a timeout) — distinct from having no responder
-                        unfinished = "takeover not completed (declined or timed out)"
-                    else:
-                        unfinished = "could not resolve that target on the live screen"
-                    say(f"[{m}] ! {unfinished}; stopping")
-                    stop = True
                 else:
-                    say(f"[{m}] ! a batched step no longer resolves; re-observing the new screen")
+                    self.say(
+                        f"[{m}] ! a batched step no longer resolves; re-observing the new screen"
+                    )
                     rebatch = True
                 break
-            ran_against[len(steps)] = _screen_state(live)
-            steps.append(recorded_step)
-            if _is_looping([(describe_step(s), ran_against.get(k)) for k, s in enumerate(steps)]):
-                unfinished = "the agent is repeating actions without progress"
-                say(
-                    f"[{m}] ⟳ {unfinished}; stopping "
+            self.ran_against[len(self.steps)] = _screen_state(live)
+            self.steps.append(recorded_step)
+            if _is_looping(
+                [(describe_step(s), self.ran_against.get(k)) for k, s in enumerate(self.steps)]
+            ):
+                self.unfinished = "the agent is repeating actions without progress"
+                self.say(
+                    f"[{m}] ⟳ {self.unfinished}; stopping "
                     "(refine the goal, or the app may need accessibility ids for this control)"
                 )
                 stop = True
@@ -961,65 +1069,86 @@ def record(  # noqa: C901, PLR0912, PLR0915
             # A change on the last step (e.g. the submit tap) is legitimate — there is nothing left
             # to invalidate — so only abort when steps remain (Decision 2, "仕切り直し").
             if i < len(proposal.steps) - 1:
-                live = driver.query()
+                live = self.driver.query()
                 if screen_identity(live) != before_id:
-                    say(
+                    self.say(
                         f"[{m}] ↻ the screen changed mid-batch; re-observing before the next action"
                     )
                     rebatch = True
                     break
-        if plan and proposal.plan_step:
-            # Advance the "next" cursor past every step this turn actually executed. The model shares
-            # one plan_step across a whole batch, so a batch of K actions plausibly covered K
-            # consecutive plan steps from the labelled one — pointing the next hint only past the
-            # single labelled step would leave it naming work the batch already did.
-            executed = len(steps) - steps_before
-            plan_cursor = max(plan_cursor, proposal.plan_step + max(0, executed - 1))
-        if stop:
-            break
-        if rebatch:
-            continue  # the batch was cut short; re-observe and re-plan from the new screen
-        if proposal.done:
-            # `finish` after the batch: the actions have run, now conclude with the goal's checks
-            # (Decision 3). Its assertions verify the settled final screen exactly as before.
-            note = _mask_secrets(proposal.note, secret_tokens or [])[0] if proposal.note else ""
-            fin = (
-                f"[{len(steps) + 1}] {plan_tag}\U0001f4ad {note}  →  "
-                if note
-                else f"[{len(steps) + 1}] {plan_tag}→ "
-            )
-            say(f"{fin}✓ finish · {len(proposal.expect)} assertion(s)")
-            expect = proposal.expect
-            # A `finish` with no assertion verifies nothing, so it does not end the recording as a
-            # success: the scenario it would produce passes whatever the app does.
-            unfinished = None if expect else "the agent finished without an assertion"
-            settle = settle_step(expect)
-            if settle is not None:
-                steps.append(settle)  # let an async screen render before replay verifies
-            break
-        if not proposal.steps:
-            unfinished = "the agent proposed no action"
-            if proposal.note:
-                unfinished += f" ({_mask_secrets(proposal.note, secret_tokens or [])[0]})"
-            say(f"[{n}] {unfinished}; stopping")
-            break
+        return stop, rebatch
 
-    # Report wall-clock duration on every exit path (finish, stop, max_steps) so the console — and
-    # the serve progress pane, which both stream `say` — always show how long authoring took.
-    say(
-        f"⏱  record finished in {_format_elapsed(time.monotonic() - started)} · {len(steps)} step(s)"
-    )
-    if unfinished is not None:
-        raise RecordingIncomplete(unfinished, steps)
-    if capture_video and steps:
-        # A single step's inline `capture` starts the scenario-wide interval (requested_intervals),
-        # so tag the first step — the whole replay is then recorded, not just one action's window.
-        first = steps[0]
-        kinds = list(first.capture or [])
-        if "video" not in kinds:
-            steps[0] = first.model_copy(update={"capture": [*kinds, "video"]})
-    scenario = Scenario(name=name, steps=steps, expect=expect)
-    # The goal is the scenario-level provenance (BE-0044): the natural language this whole scenario
-    # was authored from. Set by attribute since the field's `from` alias is a Python keyword.
-    scenario.from_ = goal
-    return _mask_scenario(scenario, secret_tokens or [])
+    def _offer_unresolved_takeover(
+        self,
+        recorded_step: Step,
+        elements: list[base.Element],
+        screenshot: bytes | None,
+        m: int,
+    ) -> tuple[bool, bool]:
+        """Offer a takeover for a target that will not resolve; return (stop, re-observe)."""
+        # The takeover trigger (BE-0185 box 1): the agent's target will not resolve to a
+        # unique element — the motivating case ("could not resolve that target"). Rather
+        # than abandon the recording, offer a takeover when a responder is present. The
+        # loop (not an LLM) raises this and never guesses which element to act on; the
+        # human operates the device and resumes, and a `manual` marker of the transition
+        # is recorded (no proposed bypass → unreproducible, so it fails loudly at run time
+        # until a bypass is wired, BE-0035 / BE-0052). Mask the reason (BE-0120) before it
+        # travels to the responder, the stream, or the recorded label. Without a responder,
+        # keep the clean, labeled stop the non-interactive / CI path relies on.
+        takeover_reason = _mask_secrets(
+            f"the agent could not resolve the target for: {describe_step(recorded_step)}",
+            self.secret_tokens or [],
+        )[0]
+        takeover = (
+            _offer_takeover(
+                self.handoff,
+                reason=takeover_reason,
+                elements=elements,
+                screenshot=screenshot,
+                bypass=None,
+            )
+            if self.handoff is not None
+            else None
+        )
+        if isinstance(takeover, tuple):
+            manual_step, todo = takeover
+            self.steps.append(manual_step)
+            self.say(
+                f"[{len(self.steps)}] ✋ recorded human takeover as {describe_step(manual_step)}"
+            )
+            self.say(f"[{len(self.steps)}] 📝 {todo}")
+            return False, True  # re-observe from the screen the human left
+        if takeover == "value_dropped":
+            self.unfinished = (
+                "a value was supplied but this takeover has no field to record it into"
+            )
+        elif self.handoff is not None:
+            # a responder was present, so a takeover was offered but not completed (a
+            # cancel, a bare dismiss, or a timeout) — distinct from having no responder
+            self.unfinished = "takeover not completed (declined or timed out)"
+        else:
+            self.unfinished = "could not resolve that target on the live screen"
+        self.say(f"[{m}] ! {self.unfinished}; stopping")
+        return True, False
+
+    def _scenario(self) -> Scenario:
+        """Report the elapsed time, then return the scenario or raise for an unfinished recording."""
+        # Report wall-clock duration on every exit path (finish, stop, max_steps) so the console — and
+        # the serve progress pane, which both stream `say` — always show how long authoring took.
+        self.say(
+            f"⏱  record finished in {_format_elapsed(time.monotonic() - self.started)} · {len(self.steps)} step(s)"
+        )
+        if self.unfinished is not None:
+            raise RecordingIncomplete(self.unfinished, self.steps)
+        if self.capture_video and self.steps:
+            # A single step's inline `capture` starts the scenario-wide interval (requested_intervals),
+            # so tag the first step — the whole replay is then recorded, not just one action's window.
+            first = self.steps[0]
+            kinds = list(first.capture or [])
+            if "video" not in kinds:
+                self.steps[0] = first.model_copy(update={"capture": [*kinds, "video"]})
+        scenario = Scenario(name=self.name, steps=self.steps, expect=self.expect)
+        # The goal is the scenario-level provenance (BE-0044): the natural language this whole scenario
+        # was authored from. Set by attribute since the field's `from` alias is a Python keyword.
+        scenario.from_ = self.goal
+        return _mask_scenario(scenario, self.secret_tokens or [])

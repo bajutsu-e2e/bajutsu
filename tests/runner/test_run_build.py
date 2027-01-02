@@ -13,12 +13,9 @@ from bajutsu.cli._shared import _with_worker_device
 from bajutsu.common.capability.worker_capability import WorkerCapability, parse_worker_capability
 from bajutsu.common.config import Effective, load_config, resolve
 from bajutsu.common.scenario import Scenario
-from bajutsu.run.cli import (
-    _build_primary_or_exit,
-    _build_targets_or_exit,
-    _reject_bad_device_groups,
-    _resolve_config_and_engines,
-)
+from bajutsu.run.build import _build_primary_or_exit, _build_targets_or_exit
+from bajutsu.run.checks import _reject_bad_device_groups
+from bajutsu.run.cli import _resolve_config_and_engines
 
 
 def _config(tmp_path: Path, subject: str, platform: str = "android") -> Path:
