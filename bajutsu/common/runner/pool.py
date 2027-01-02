@@ -399,6 +399,16 @@ class _DeviceLease:
         self.eff = eff
         self.scenario = scenario
         self.udid = pool.free.get()
+        # `open`'s `try` is not yet in force, so a failure while preparing returns the device here;
+        # otherwise it stays out of `free` and a later lease blocks forever.
+        try:
+            self._prepare()
+        except BaseException:
+            pool.free.put(self.udid)
+            raise
+
+    def _prepare(self) -> None:
+        """Resolve what this lease will run on, and reset its per-lease resources."""
         # Resolve the actuator for *this* scenario — the cheapest one its own steps can run on
         # (BE-0240). The single-actuator-per-device rule is unchanged; its unit
         # narrows from "one CLI invocation" to "one scenario execution" — still exactly one actuator
@@ -412,14 +422,9 @@ class _DeviceLease:
         cached = self.pool.warm.get(self.udid)
         if cached is not None and cached[0] != self.actuator:
             _cached_actuator, cached_env, cached_driver = self.pool.warm.pop(self.udid)
-            # Guarded like every other teardown site this module shares through `guarded_teardown`
-            # (the failed-resume eviction in `_abort`, `_release`'s own sites, and `shutdown()`'s loops):
-            # if the cached runner already crashed between leases, `_discard_runner()`'s `terminate()`
-            # can raise `ProcessLookupError` (an `OSError`). This runs before `open`'s `try`, so
-            # anything `guarded_teardown` re-raises propagates out of `lease()` with `udid` never
-            # returned to `free`, leaking the device for the rest of the run — a wiring defect must
-            # not escape here either (`mid_run=True`), the same reasoning as the failed-resume
-            # eviction there (BE-0342).
+            # `mid_run=True`, like every other mid-run teardown here: a wiring defect raised out of
+            # `lease()` ends the whole run with no manifest, losing the verdicts of scenarios that
+            # already passed. An expected process failure is warned away either way (BE-0342).
             guarded_teardown(
                 lambda: cached_env.teardown(cached_driver, self.eff),
                 mid_run=True,
