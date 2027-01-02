@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from bajutsu.common.backend_cli import adb, simctl
@@ -20,10 +22,16 @@ def test_backend_errors_are_siblings_not_a_chain() -> None:
     assert not issubclass(simctl.DeviceError, adb.DeviceError)
 
 
-def test_generic_handler_catches_either_backend() -> None:
-    for err in (simctl.DeviceError("ios fault"), adb.DeviceError("android fault")):
-        with pytest.raises(device_errors.DeviceError):
-            raise err
+@pytest.mark.parametrize(
+    "err",
+    [
+        pytest.param(simctl.DeviceError("ios fault"), id="ios"),
+        pytest.param(adb.DeviceError("android fault"), id="android"),
+    ],
+)
+def test_generic_handler_catches_either_backend(err: Any) -> None:
+    with pytest.raises(device_errors.DeviceError):
+        raise err
 
 
 def test_the_ios_timeout_keeps_every_type_it_had_and_gains_the_neutral_one() -> None:

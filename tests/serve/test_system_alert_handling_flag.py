@@ -12,6 +12,7 @@ BE-0406 retired its own.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 from _shared import project
@@ -32,11 +33,17 @@ def test_system_alert_handling_canonical_key() -> None:
 
 
 @pytest.mark.parametrize("removed", ["alertHandling", "dismissAlerts"])
-def test_removed_keys_are_rejected(removed: str) -> None:
-    for value in (False, True):
-        result, err = _system_alert_handling_flag({removed: value})
-        assert result is None
-        assert err == ({"error": f"'{removed}' was removed; use 'systemAlertHandling'"}, 400)
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(False, id="False"),
+        pytest.param(True, id="True"),
+    ],
+)
+def test_removed_keys_are_rejected(value: Any, removed: str) -> None:
+    result, err = _system_alert_handling_flag({removed: value})
+    assert result is None
+    assert err == ({"error": f"'{removed}' was removed; use 'systemAlertHandling'"}, 400)
 
 
 @pytest.mark.parametrize("removed", ["alertHandling", "dismissAlerts"])

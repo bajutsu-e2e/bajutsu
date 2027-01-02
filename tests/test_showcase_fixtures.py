@@ -10,6 +10,7 @@ import re
 import textwrap
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 from conftest import json_list
@@ -45,36 +46,59 @@ def test_showcase_scenarios_parse() -> None:
         assert scenarios, f"{f.name} has no scenarios"
 
 
-def test_dedicated_lane_scenarios_carry_their_exclusion_tag() -> None:
+@pytest.mark.parametrize(
+    ("name", "tag"),
+    [
+        pytest.param("visual.yaml", "visual", id="visual-visual"),
+        pytest.param("network_android.yaml", "android", id="network_android-android"),
+        pytest.param("picker_wheel.yaml", "swiftui", id="picker_wheel-swiftui"),
+        pytest.param("webview.yaml", "swiftui", id="webview-swiftui"),
+        pytest.param(
+            "permission_system_alert.yaml", "systemalert", id="permission_system_alert-systemalert"
+        ),
+        pytest.param("paste_system_alert.yaml", "systemalert", id="paste_system_alert-systemalert"),
+        pytest.param("paste.yaml", "textselection", id="paste-textselection"),
+        pytest.param("text_editing.yaml", "textselection", id="text_editing-textselection"),
+        pytest.param(
+            "system_alert_handling.yaml", "systemalert", id="system_alert_handling-systemalert"
+        ),
+        pytest.param("push_banner.yaml", "systemalert", id="push_banner-systemalert"),
+        pytest.param("push_android.yaml", "android", id="push_android-android"),
+        pytest.param("browser.yaml", "browser", id="browser-browser"),
+        pytest.param(
+            "save_password_browser.yaml", "systemalert", id="save_password_browser-systemalert"
+        ),
+        pytest.param("save_password_browser.yaml", "browser", id="save_password_browser-browser"),
+        pytest.param(
+            "save_password_interrupts_step.yaml",
+            "systemalert",
+            id="save_password_interrupts_step-systemalert",
+        ),
+        pytest.param(
+            "save_password_interrupts_step.yaml",
+            "browser",
+            id="save_password_interrupts_step-browser",
+        ),
+        pytest.param(
+            "save_password_native.yaml", "systemalert", id="save_password_native-systemalert"
+        ),
+        pytest.param("tabs.yaml", "xcuitest", id="tabs-xcuitest"),
+        pytest.param("select_photos.yaml", "swiftui", id="select_photos-swiftui"),
+        pytest.param(
+            "device_group_update.yaml", "multi-target", id="device_group_update-multi-target"
+        ),
+        pytest.param(
+            "device_group_companion.yaml", "multi-target", id="device_group_companion-multi-target"
+        ),
+    ],
+)
+def test_dedicated_lane_scenarios_carry_their_exclusion_tag(name: Any, tag: Any) -> None:
     # The bulk iOS lanes (demos/showcase/Makefile run-swiftui / run-uikit / run-flutter) skip these
     # files by tag alone; an untagged scenario silently rejoins a lane that can only fail it. The
     # scenario schema has no file-level `tags`, so the tag is repeated per scenario and nothing but
     # this assertion notices an omission — no CI lane runs those bulk targets.
-    for name, tag in (
-        ("visual.yaml", "visual"),
-        ("network_android.yaml", "android"),
-        ("picker_wheel.yaml", "swiftui"),
-        ("webview.yaml", "swiftui"),
-        ("permission_system_alert.yaml", "systemalert"),
-        ("paste_system_alert.yaml", "systemalert"),
-        ("paste.yaml", "textselection"),
-        ("text_editing.yaml", "textselection"),
-        ("system_alert_handling.yaml", "systemalert"),
-        ("push_banner.yaml", "systemalert"),
-        ("push_android.yaml", "android"),
-        ("browser.yaml", "browser"),
-        ("save_password_browser.yaml", "systemalert"),
-        ("save_password_browser.yaml", "browser"),
-        ("save_password_interrupts_step.yaml", "systemalert"),
-        ("save_password_interrupts_step.yaml", "browser"),
-        ("save_password_native.yaml", "systemalert"),
-        ("tabs.yaml", "xcuitest"),
-        ("select_photos.yaml", "swiftui"),
-        ("device_group_update.yaml", "multi-target"),
-        ("device_group_companion.yaml", "multi-target"),
-    ):
-        for s in load_scenarios((SCENARIO_DIR / name).read_text(encoding="utf-8")):
-            assert tag in s.tags, f"{name}: {s.name!r} is missing the `{tag}` tag"
+    for s in load_scenarios((SCENARIO_DIR / name).read_text(encoding="utf-8")):
+        assert tag in s.tags, f"{name}: {s.name!r} is missing the `{tag}` tag"
 
 
 def test_showcase_config_resolves() -> None:

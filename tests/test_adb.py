@@ -709,21 +709,26 @@ def test_resident_read_fallback_captures_stall_diagnostics(monkeypatch: pytest.M
     assert captured == [("U", "resident-read")]
 
 
-def test_the_act_path_never_captures_stall_diagnostics(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "reply",
+    [
+        pytest.param(AdbActUnsupported("no /act endpoint"), id="act-unsupported"),
+        pytest.param(adb_driver_mod.AdbActUncertain("reply lost"), id="act-uncertain"),
+        pytest.param(AdbResidentError("connection reset"), id="connection-reset"),
+    ],
+)
+def test_the_act_path_never_captures_stall_diagnostics(
+    reply: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # `AdbActUnsupported` (an older server with no /act endpoint) and `AdbActUncertain` (a lost
     # response the driver deliberately treats as landed) both fire during perfectly healthy runs and
     # mean the opposite of a stall. Capturing there would spend the per-run cap before a genuine
     # stall could use it — the one case the probe exists for — so the act path is excluded outright.
-    for reply in (
-        AdbActUnsupported("no /act endpoint"),
-        adb_driver_mod.AdbActUncertain("reply lost"),
-        AdbResidentError("connection reset"),
-    ):
-        captured = _recording_stall_capture(monkeypatch)
-        act, _seen = _recording_act([reply, True])
-        run, _calls = _capturing_run([FIXTURE])
-        AdbDriver("U", run=run, act=act).tap({"id": "stable.submit"})
-        assert captured == [], reply
+    captured = _recording_stall_capture(monkeypatch)
+    act, _seen = _recording_act([reply, True])
+    run, _calls = _capturing_run([FIXTURE])
+    AdbDriver("U", run=run, act=act).tap({"id": "stable.submit"})
+    assert captured == [], reply
 
 
 def test_resident_failure_latches_to_dump_for_the_rest_of_the_lease() -> None:
@@ -2761,20 +2766,39 @@ def test_read_lag_default_spans_the_measured_ci_lag() -> None:
     assert AdbDriver._READ_LAG_S >= 2.0
 
 
-def test_checked_serial_accepts_real_serials() -> None:
+@pytest.mark.parametrize(
+    "good",
+    [
+        pytest.param("emulator-5554", id="emulator-5554"),
+        pytest.param("booted", id="booted"),
+        pytest.param("192.168.1.5:5555", id="192.168.1.5-5555"),
+        pytest.param("[::1]:5555", id="ipv6-port"),
+        pytest.param("usb_serial.01", id="usb_serial.01"),
+    ],
+)
+def test_checked_serial_accepts_real_serials(good: Any) -> None:
     # Concrete serials, the `booted` alias, and IP:port `adb connect` targets pass unchanged —
     # every command builder embeds the serial via `_adb`.
-    for good in ["emulator-5554", "booted", "192.168.1.5:5555", "[::1]:5555", "usb_serial.01"]:
-        assert adb._adb(good, "devices") == ["adb", "-s", good, "devices"]
+    assert adb._adb(good, "devices") == ["adb", "-s", good, "devices"]
 
 
-def test_checked_serial_rejects_injection() -> None:
+@pytest.mark.parametrize(
+    "bad",
+    [
+        pytest.param("-s", id="short-option"),
+        pytest.param("--help", id="long-option"),
+        pytest.param("a b", id="space"),
+        pytest.param("a;b", id="semicolon"),
+        pytest.param("", id="empty"),
+        pytest.param("x" * 129, id="too-long"),
+    ],
+)
+def test_checked_serial_rejects_injection(bad: Any) -> None:
     # A serial that could inject an adb option (leading `-`) or reach argv with a shell
     # metacharacter / space is rejected. adb keeps its own error type (`adb.DeviceError`, an
     # exit-2 device fault) even though the underlying policy is shared with serve.
-    for bad in ["-s", "--help", "a b", "a;b", "", "x" * 129]:
-        with pytest.raises(adb.DeviceError, match="invalid device serial"):
-            adb._adb(bad, "devices")
+    with pytest.raises(adb.DeviceError, match="invalid device serial"):
+        adb._adb(bad, "devices")
 
 
 # --- resident UI Automator server command builders (BE-0245) ---

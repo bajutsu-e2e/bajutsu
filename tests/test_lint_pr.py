@@ -9,6 +9,9 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 # Load the script as a module (matching tests/test_lint_roadmap.py) rather than tweaking sys.path,
 # so there's no module-level import-after-statement to suppress.
@@ -183,9 +186,17 @@ def test_commit_msg_problem_skips_the_comment_lines_git_appends() -> None:
     assert lp.commit_msg_problem("docs: update\n# Please enter the commit message ...") is None
 
 
-def test_commit_msg_problem_does_not_gate_merge_revert_fixup_squash() -> None:
-    for subject in ("Merge branch 'main'", 'Revert "feat(x): y"', "fixup! feat(x): y", "squash! x"):
-        assert lp.commit_msg_problem(subject) is None
+@pytest.mark.parametrize(
+    "subject",
+    [
+        pytest.param("Merge branch 'main'", id="Merge-branch-main"),
+        pytest.param('Revert "feat(x): y"', id="Revert-feat-x-y"),
+        pytest.param("fixup! feat(x): y", id="fixup-feat-x-y"),
+        pytest.param("squash! x", id="squash-x"),
+    ],
+)
+def test_commit_msg_problem_does_not_gate_merge_revert_fixup_squash(subject: Any) -> None:
+    assert lp.commit_msg_problem(subject) is None
 
 
 def test_commit_msg_problem_none_for_an_empty_message() -> None:

@@ -6,7 +6,9 @@ import json
 import re
 import urllib.error
 from pathlib import Path
+from typing import Any
 
+import pytest
 from _shared import (
     _get,
     _get_json,
@@ -237,19 +239,25 @@ def test_hosted_backend_serves_frontend_modules(tmp_path: Path) -> None:
     assert '<script type="module" src="/serve.author.mjs">' in client.get("/").text
 
 
-def test_serve_assets_present() -> None:
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param(name, id=str(name))
+        for name in (
+            "serve.html.j2",
+            "serve.base.css",
+            "serve.components.css",
+            "serve.views.css",
+            "serve.tokens.css",
+            *srv.handler._JS_MODULES,
+        )
+    ],
+)
+def test_serve_assets_present(name: Any) -> None:
     """Guard against a template file going missing from the package — including every serve.*.mjs
     ES module (BE-0247), which handler.py serves at its own route."""
     # BE-0560 unit 5: serve.css is now the three layers the handler concatenates.
-    for name in (
-        "serve.html.j2",
-        "serve.base.css",
-        "serve.components.css",
-        "serve.views.css",
-        "serve.tokens.css",
-        *srv.handler._JS_MODULES,
-    ):
-        assert srv.handler._asset(name).strip()  # non-empty
+    assert srv.handler._asset(name).strip()  # non-empty
 
 
 def test_http_runs_history(tmp_path: Path) -> None:

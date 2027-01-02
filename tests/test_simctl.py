@@ -674,20 +674,37 @@ def test_system_locale_command_builders() -> None:
     ]
 
 
-def test_system_locale_builders_reject_an_option_injecting_locale() -> None:
+@pytest.mark.parametrize(
+    "bad",
+    [
+        pytest.param("-array", id="array"),
+        pytest.param("--globalDomain", id="globalDomain"),
+        pytest.param("ja JP", id="ja-JP"),
+        pytest.param("ja;rm", id="ja-rm"),
+        pytest.param("", id="empty"),
+    ],
+)
+def test_system_locale_builders_reject_an_option_injecting_locale(bad: Any) -> None:
     # A locale is config-supplied, so it reaches an argv the same way a --udid does: a leading `-`
     # would be read by `defaults` as an option. Rejected before any subprocess sees it.
-    for bad in ["-array", "--globalDomain", "ja JP", "ja;rm", ""]:
-        with pytest.raises(simctl.DeviceError, match="invalid locale"):
-            simctl.system_locale_cmds("U", bad)
+    with pytest.raises(simctl.DeviceError, match="invalid locale"):
+        simctl.system_locale_cmds("U", bad)
 
 
-def test_language_of_matches_the_app_launch_argument() -> None:
+@pytest.mark.parametrize(
+    "locale",
+    [
+        pytest.param("en_US", id="en_US"),
+        pytest.param("ja_JP", id="ja_JP"),
+        pytest.param("fr", id="fr"),
+        pytest.param("zh_Hans_CN", id="zh_Hans_CN"),
+    ],
+)
+def test_language_of_matches_the_app_launch_argument(locale: Any) -> None:
     # The Simulator's system language and the app's own `-AppleLanguages` must never name different
     # languages — that disagreement is exactly what BE-0320 removes.
-    for locale in ("en_US", "ja_JP", "fr", "zh_Hans_CN"):
-        language = simctl.language_of(locale)
-        assert simctl.locale_args(locale)[3] == f"({language})"
+    language = simctl.language_of(locale)
+    assert simctl.locale_args(locale)[3] == f"({language})"
 
 
 def test_pin_system_locale_skips_the_write_when_the_device_already_matches() -> None:
@@ -998,11 +1015,18 @@ def test_an_unset_or_blank_bajutsu_simctl_keeps_xcrun_simctl(
     assert simctl.simctl_command() == ["xcrun", "simctl"]
 
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("xcrun devicectl", id="xcrun-devicectl"),
+        pytest.param("/opt/tools/bin/simctl", id="opt-tools-bin-simctl"),
+    ],
+)
 def test_a_bajutsu_simctl_that_is_not_a_simctl_command_is_refused(
+    value: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # A path ending in simctl is refused too: the per-subcommand deadline finds the literal word.
-    for value in ("xcrun devicectl", "/opt/tools/bin/simctl"):
-        monkeypatch.setenv(simctl.SIMCTL_COMMAND_ENV, value)
-        with pytest.raises(simctl.DeviceError, match="must end in a simctl command"):
-            simctl.boot_cmd("U")
+    monkeypatch.setenv(simctl.SIMCTL_COMMAND_ENV, value)
+    with pytest.raises(simctl.DeviceError, match="must end in a simctl command"):
+        simctl.boot_cmd("U")

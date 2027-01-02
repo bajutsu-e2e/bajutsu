@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from _orch import FakeClock, _scenario
@@ -343,10 +343,16 @@ def test_the_primary_cannot_move_to_a_retired_member() -> None:
     assert roster.primary == "other"
 
 
-def test_lifecycle_steps_fail_outside_a_multi_target_run() -> None:
-    for data in ({"installApp": {"from": "new"}}, {"setPrimaryTarget": {"target": "new"}}):
-        with pytest.raises(base.UnsupportedAction, match="runs only in `bajutsu run`"):
-            _do_action(FakeDriver(screen=[]), Step.model_validate(data))
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param({"installApp": {"from": "new"}}, id="installApp"),
+        pytest.param({"setPrimaryTarget": {"target": "new"}}, id="setPrimaryTarget"),
+    ],
+)
+def test_lifecycle_steps_fail_outside_a_multi_target_run(data: Any) -> None:
+    with pytest.raises(base.UnsupportedAction, match="runs only in `bajutsu run`"):
+        _do_action(FakeDriver(screen=[]), Step.model_validate(data))
 
 
 def test_a_lifecycle_step_without_a_roster_fails_its_step() -> None:

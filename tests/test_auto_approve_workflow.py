@@ -759,11 +759,17 @@ def test_the_token_reads_both_credentials_from_the_environment() -> None:
     }
 
 
-def test_no_script_interpolates_an_expression() -> None:
+@pytest.mark.parametrize(
+    "job",
+    [
+        pytest.param("decide", id="decide"),
+        pytest.param("act", id="act"),
+    ],
+)
+def test_no_script_interpolates_an_expression(job: Any) -> None:
     """A title or a branch name spliced into a script would run as shell."""
-    for job in ("decide", "act"):
-        for script in _run_scripts(job):
-            assert "${{" not in script
+    for script in _run_scripts(job):
+        assert "${{" not in script
 
 
 def _owned() -> dict[str, str]:

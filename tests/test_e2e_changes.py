@@ -19,6 +19,7 @@ import sys
 import threading
 from pathlib import Path
 from types import FrameType
+from typing import Any
 
 import pytest
 import yaml
@@ -107,80 +108,120 @@ def test_run_path_subpackage_is_relevant() -> None:
     assert is_relevant(["bajutsu/common/runner/pipeline.py"]) is True
 
 
-def test_run_path_top_level_modules_are_relevant() -> None:
+@pytest.mark.parametrize(
+    "module",
+    [
+        pytest.param("bajutsu/common/scenario/interp.py", id="bajutsu-common-scenario-interp.py"),
+        # assertions is a package (BE-0250); the whole package is on the run path, so every
+        # module under it triggers — not just a single-file `assertions.py`.
+        pytest.param(
+            "bajutsu/common/assertions/__init__.py", id="bajutsu-common-assertions-__init__.py"
+        ),
+        pytest.param(
+            "bajutsu/common/assertions/evaluate.py", id="bajutsu-common-assertions-evaluate.py"
+        ),
+        pytest.param(
+            "bajutsu/common/assertions/visual.py", id="bajutsu-common-assertions-visual.py"
+        ),
+        pytest.param(
+            "bajutsu/common/assertions/network.py", id="bajutsu-common-assertions-network.py"
+        ),
+        pytest.param(
+            "bajutsu/common/assertions/schema.py", id="bajutsu-common-assertions-schema.py"
+        ),
+        pytest.param(
+            "bajutsu/common/assertions/_common.py", id="bajutsu-common-assertions-_common.py"
+        ),
+        pytest.param("bajutsu/common/evidence/visual.py", id="bajutsu-common-evidence-visual.py"),
+        pytest.param("bajutsu/common/evidence/golden.py", id="bajutsu-common-evidence-golden.py"),
+        pytest.param("bajutsu/common/drivers/elements.py", id="bajutsu-common-drivers-elements.py"),
+        pytest.param("bajutsu/codegen/emit.py", id="bajutsu-codegen-emit.py"),
+        pytest.param("bajutsu/common/backend_cli/adb.py", id="bajutsu-common-backend_cli-adb.py"),
+        pytest.param(
+            "bajutsu/common/backend_cli/simctl.py", id="bajutsu-common-backend_cli-simctl.py"
+        ),
+        # runner/pipeline.py and orchestrator/loop.py unconditional imports
+        pytest.param(
+            "bajutsu/common/evidence/core/file_sink.py",
+            id="bajutsu-common-evidence-core-file_sink.py",
+        ),
+        # `bajutsu.common.evidence.core` executes `evidence/__init__.py` on import, same as
+        # `crawl/__init__.py` / `common/agents/__init__.py` below.
+        pytest.param(
+            "bajutsu/common/evidence/__init__.py", id="bajutsu-common-evidence-__init__.py"
+        ),
+        pytest.param(
+            "bajutsu/common/evidence/redaction.py", id="bajutsu-common-evidence-redaction.py"
+        ),
+        pytest.param("bajutsu/common/evidence/network.py", id="bajutsu-common-evidence-network.py"),
+        pytest.param(
+            "bajutsu/common/run_meta/artifact_perms.py",
+            id="bajutsu-common-run_meta-artifact_perms.py",
+        ),
+        pytest.param(
+            "bajutsu/common/evidence/intervals.py", id="bajutsu-common-evidence-intervals.py"
+        ),
+        pytest.param("bajutsu/common/mailbox.py", id="bajutsu-common-mailbox.py"),
+        # record/loop.py unconditionally imports the Agent/EnrichmentAgent protocols from
+        # common.agents.protocols (record is an E2E verb), mirroring the old agent.py entry (now
+        # agent_protocols.py, packaged by BE-0257). Its sibling common.agents.factory (the old
+        # agents.py / agent_factory.py) is deliberately excluded — see the parity test below.
+        pytest.param("bajutsu/common/agents/protocols.py", id="bajutsu-common-agents-protocols.py"),
+        # `bajutsu.common.agents.protocols` executes `common/agents/__init__.py` on import, same as
+        # `crawl/__init__.py` below.
+        pytest.param("bajutsu/common/agents/__init__.py", id="bajutsu-common-agents-__init__.py"),
+        pytest.param("bajutsu/crawl/core/_functions.py", id="bajutsu-crawl-core-_functions.py"),
+        # record imports `screen_identity` through the package re-export, so `__init__` is on the
+        # on-device import path — and `__init__` unconditionally imports `serialize` too, putting it
+        # on that path as well (the periphery siblings are not — see the parity test below).
+        pytest.param("bajutsu/crawl/__init__.py", id="bajutsu-crawl-__init__.py"),
+        pytest.param("bajutsu/crawl/serialize.py", id="bajutsu-crawl-serialize.py"),
+        pytest.param("bajutsu/common/handoff.py", id="bajutsu-common-handoff.py"),
+    ],
+)
+def test_run_path_top_level_modules_are_relevant(module: Any) -> None:
     # The run / codegen / record surface: the run loop, assertions, the element model, the driver
     # helpers, the visual/golden dimensions, codegen, the run-pipeline's direct dependencies
     # (evidence, redaction, artifact_perms, mailbox), and record/loop.py's direct imports (the agent
     # protocols, crawl core, handoff). Under the BE-0333 inverted default these fire because the
     # shared core sweeps `bajutsu/` and none of them is a classified periphery exclusion.
-    for module in (
-        "bajutsu/common/scenario/interp.py",
-        # assertions is a package (BE-0250); the whole package is on the run path, so every
-        # module under it triggers — not just a single-file `assertions.py`.
-        "bajutsu/common/assertions/__init__.py",
-        "bajutsu/common/assertions/evaluate.py",
-        "bajutsu/common/assertions/visual.py",
-        "bajutsu/common/assertions/network.py",
-        "bajutsu/common/assertions/schema.py",
-        "bajutsu/common/assertions/_common.py",
-        "bajutsu/common/evidence/visual.py",
-        "bajutsu/common/evidence/golden.py",
-        "bajutsu/common/drivers/elements.py",
-        "bajutsu/codegen/emit.py",
-        "bajutsu/common/backend_cli/adb.py",
-        "bajutsu/common/backend_cli/simctl.py",
-        # runner/pipeline.py and orchestrator/loop.py unconditional imports
-        "bajutsu/common/evidence/core/file_sink.py",
-        # `bajutsu.common.evidence.core` executes `evidence/__init__.py` on import, same as
-        # `crawl/__init__.py` / `common/agents/__init__.py` below.
-        "bajutsu/common/evidence/__init__.py",
-        "bajutsu/common/evidence/redaction.py",
-        "bajutsu/common/evidence/network.py",
-        "bajutsu/common/run_meta/artifact_perms.py",
-        "bajutsu/common/evidence/intervals.py",
-        "bajutsu/common/mailbox.py",
-        # record/loop.py unconditionally imports the Agent/EnrichmentAgent protocols from
-        # common.agents.protocols (record is an E2E verb), mirroring the old agent.py entry (now
-        # agent_protocols.py, packaged by BE-0257). Its sibling common.agents.factory (the old
-        # agents.py / agent_factory.py) is deliberately excluded — see the parity test below.
-        "bajutsu/common/agents/protocols.py",
-        # `bajutsu.common.agents.protocols` executes `common/agents/__init__.py` on import, same as
-        # `crawl/__init__.py` below.
-        "bajutsu/common/agents/__init__.py",
-        "bajutsu/crawl/core/_functions.py",
-        # record imports `screen_identity` through the package re-export, so `__init__` is on the
-        # on-device import path — and `__init__` unconditionally imports `serialize` too, putting it
-        # on that path as well (the periphery siblings are not — see the parity test below).
-        "bajutsu/crawl/__init__.py",
-        "bajutsu/crawl/serialize.py",
-        "bajutsu/common/handoff.py",
-    ):
-        assert is_relevant([module]) is True, module
+    assert is_relevant([module]) is True, module
 
 
-def test_non_run_path_top_level_modules_are_not_relevant() -> None:
+@pytest.mark.parametrize(
+    "module",
+    [
+        pytest.param("bajutsu/analysis/stats/stats.py", id="bajutsu-analysis-stats-stats.py"),
+        pytest.param(
+            "bajutsu/analysis/audit/audit_report.py", id="bajutsu-analysis-audit-audit_report.py"
+        ),
+        pytest.param(
+            "bajutsu/analysis/coverage/coverage_type.py",
+            id="bajutsu-analysis-coverage-coverage_type.py",
+        ),
+        pytest.param("bajutsu/common/analytics/stats.py", id="bajutsu-common-analytics-stats.py"),
+        pytest.param(
+            "bajutsu/common/agents/alerts/alert_locator.py",
+            id="bajutsu-common-agents-alerts-alert_locator.py",
+        ),
+        pytest.param("bajutsu/common/github/actions.py", id="bajutsu-common-github-actions.py"),
+        # The crawl engine core/serialize/__init__ trigger (above), but the periphery siblings in the
+        # same package do not — the on-device run never imports them, so `crawl/**` must not be swept
+        # wholesale. All five are pinned so the boundary is fully covered, not just sampled.
+        pytest.param("bajutsu/crawl/guide/proposal.py", id="bajutsu-crawl-guide-proposal.py"),
+        pytest.param("bajutsu/crawl/report/layout.py", id="bajutsu-crawl-report-layout.py"),
+        pytest.param("bajutsu/crawl/repro.py", id="bajutsu-crawl-repro.py"),
+        pytest.param("bajutsu/crawl/flows.py", id="bajutsu-crawl-flows.py"),
+        pytest.param("bajutsu/crawl/tabs/tab_target.py", id="bajutsu-crawl-tabs-tab_target.py"),
+    ],
+)
+def test_non_run_path_top_level_modules_are_not_relevant(module: Any) -> None:
     # A serve/analytics/crawl module lives at the top level too, and the on-device jobs never import
     # it, so touching it must not burn the metered macOS jobs. Under the BE-0333 inverted default each
     # of these fires nothing only because it is a classified `_PERIPHERY_EXCLUSIONS` entry — a new,
     # unclassified module would fire (that is the point). (PR #936, a serve-only change, wrongly fired
     # all four before the periphery was carved out.)
-    for module in (
-        "bajutsu/analysis/stats/stats.py",
-        "bajutsu/analysis/audit/audit_report.py",
-        "bajutsu/analysis/coverage/coverage_type.py",
-        "bajutsu/common/analytics/stats.py",
-        "bajutsu/common/agents/alerts/alert_locator.py",
-        "bajutsu/common/github/actions.py",
-        # The crawl engine core/serialize/__init__ trigger (above), but the periphery siblings in the
-        # same package do not — the on-device run never imports them, so `crawl/**` must not be swept
-        # wholesale. All five are pinned so the boundary is fully covered, not just sampled.
-        "bajutsu/crawl/guide/proposal.py",
-        "bajutsu/crawl/report/layout.py",
-        "bajutsu/crawl/repro.py",
-        "bajutsu/crawl/flows.py",
-        "bajutsu/crawl/tabs/tab_target.py",
-    ):
-        assert is_relevant([module]) is False, module
+    assert is_relevant([module]) is False, module
 
 
 def test_report_package_is_relevant_on_every_lane() -> None:
@@ -200,31 +241,48 @@ def test_report_package_is_relevant_on_every_lane() -> None:
     assert is_relevant(["bajutsu/mcp/server.py"]) is False
 
 
-def test_previously_missed_run_path_modules_now_fire() -> None:
+@pytest.mark.parametrize(
+    "module",
+    [
+        pytest.param(
+            "bajutsu/common/report/from_grouping.py", id="bajutsu-common-report-from_grouping.py"
+        ),
+        pytest.param("bajutsu/common/deprecations.py", id="bajutsu-common-deprecations.py"),
+        pytest.param(
+            "bajutsu/common/run_meta/object_store.py", id="bajutsu-common-run_meta-object_store.py"
+        ),
+    ],
+)
+def test_previously_missed_run_path_modules_now_fire(module: Any) -> None:
     # The BE-0333 motivation cites these among the run-path-closure files that fired no lane under the
     # old positive list. Each is a top-level module the run imports (through the report writer, the
     # deprecation shims, the object store, record capture, or the grouping helper), so a change to it
     # must re-run the lanes; the inverted default sweeps each in.
-    for module in (
-        "bajutsu/common/report/from_grouping.py",
-        "bajutsu/common/deprecations.py",
-        "bajutsu/common/run_meta/object_store.py",
-    ):
-        assert is_relevant([module]) is True, module
+    assert is_relevant([module]) is True, module
 
 
-def test_new_unclassified_module_fires_every_lane() -> None:
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param("bajutsu/brand_new_module.py", id="bajutsu-brand_new_module.py"),
+        pytest.param("bajutsu/common/runner/brand_new.py", id="bajutsu-common-runner-brand_new.py"),
+        pytest.param("bajutsu/cli/commands/brand_new.py", id="bajutsu-cli-commands-brand_new.py"),
+    ],
+)
+@pytest.mark.parametrize(
+    "lane",
+    [
+        pytest.param("ios", id="ios"),
+        pytest.param("android", id="android"),
+        pytest.param("web", id="web"),
+    ],
+)
+def test_new_unclassified_module_fires_every_lane(path: Any, lane: Any) -> None:
     # The property BE-0333 buys: a module added anywhere under `bajutsu/` that nobody has classified
     # fires all three lanes (a wasted job, the safe direction) rather than defaulting to firing
     # nothing and surfacing later as a mysteriously green required check. A top-level module, a file
     # in a swept subpackage, and a brand-new CLI command all over-fire until classified.
-    for path in (
-        "bajutsu/brand_new_module.py",
-        "bajutsu/common/runner/brand_new.py",
-        "bajutsu/cli/commands/brand_new.py",
-    ):
-        for lane in ("ios", "android", "web"):
-            assert is_relevant([path], lane) is True, (lane, path)
+    assert is_relevant([path], lane) is True, (lane, path)
 
 
 def test_only_listed_cli_commands_are_relevant() -> None:
@@ -298,65 +356,103 @@ def test_any_relevant_path_amid_irrelevant_ones_triggers() -> None:
 # exclusions that keep a required check from firing on an unrelated change.
 
 
-def test_shared_run_path_is_relevant_on_every_lane() -> None:
+@pytest.mark.parametrize(
+    "lane",
+    [
+        pytest.param("ios", id="ios"),
+        pytest.param("android", id="android"),
+        pytest.param("web", id="web"),
+    ],
+)
+def test_shared_run_path_is_relevant_on_every_lane(lane: Any) -> None:
     # The run / codegen / record importable surface (`_RUN_PATH`) is identical across lanes, so a
     # change to it re-runs all three. Sample the subpackage sweep, a top-level allow-listed module,
     # the assertions package, and the shared deps.
-    for lane in ("ios", "android", "web"):
-        assert is_relevant(["bajutsu/common/runner/pipeline.py"], lane) is True, lane
-        assert is_relevant(["bajutsu/common/scenario/interp.py"], lane) is True, lane
-        assert is_relevant(["bajutsu/common/assertions/evaluate.py"], lane) is True, lane
-        assert is_relevant(["tests/driver_conformance.py"], lane) is True, lane
-        # The onboarding-gate assertion every lane's `doctor` step runs (BE-0304).
-        assert is_relevant(["scripts/assert_doctor_env.py"], lane) is True, lane
-        # This filter itself: a change to the gate deciding which lanes run must run every lane,
-        # or the new decision ships without a lane ever exercising it. Its own test file must not —
-        # a unit test the lanes never execute is the `test_e2e_changes.py` exclusion pinned below.
-        assert is_relevant(["scripts/e2e_changes.py"], lane) is True, lane
-        assert is_relevant(["tests/test_e2e_changes.py"], lane) is False, lane
-        assert is_relevant(["uv.lock"], lane) is True, lane
+    assert is_relevant(["bajutsu/common/runner/pipeline.py"], lane) is True, lane
+    assert is_relevant(["bajutsu/common/scenario/interp.py"], lane) is True, lane
+    assert is_relevant(["bajutsu/common/assertions/evaluate.py"], lane) is True, lane
+    assert is_relevant(["tests/driver_conformance.py"], lane) is True, lane
+    # The onboarding-gate assertion every lane's `doctor` step runs (BE-0304).
+    assert is_relevant(["scripts/assert_doctor_env.py"], lane) is True, lane
+    # This filter itself: a change to the gate deciding which lanes run must run every lane,
+    # or the new decision ships without a lane ever exercising it. Its own test file must not —
+    # a unit test the lanes never execute is the `test_e2e_changes.py` exclusion pinned below.
+    assert is_relevant(["scripts/e2e_changes.py"], lane) is True, lane
+    assert is_relevant(["tests/test_e2e_changes.py"], lane) is False, lane
+    assert is_relevant(["uv.lock"], lane) is True, lane
 
 
-def test_doctor_onboarding_gate_code_is_relevant_on_every_lane() -> None:
+@pytest.mark.parametrize(
+    "lane",
+    [
+        pytest.param("ios", id="ios"),
+        pytest.param("android", id="android"),
+        pytest.param("web", id="web"),
+    ],
+)
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param("bajutsu/common/doctor.py", id="bajutsu-common-doctor.py"),
+        pytest.param("bajutsu/cli/commands/doctor.py", id="bajutsu-cli-commands-doctor.py"),
+        pytest.param(
+            "bajutsu/common/capability/preflight.py", id="bajutsu-common-capability-preflight.py"
+        ),
+        # `preflight.py` builds every `environment:` check's tool list and remedy strings from
+        # this, so a change here moves the section the gate asserts on too.
+        pytest.param(
+            "bajutsu/common/provisioning/requirements.py",
+            id="bajutsu-common-provisioning-requirements.py",
+        ),
+        # The platform-neutral DeviceError base (BE-0260) that both `run` and doctor catch.
+        pytest.param("bajutsu/common/devices/errors.py", id="bajutsu-common-devices-errors.py"),
+    ],
+)
+def test_doctor_onboarding_gate_code_is_relevant_on_every_lane(lane: Any, path: Any) -> None:
     # All three lanes run `bajutsu doctor --environment-only` as the BE-0304 onboarding gate and
     # assert its output with `scripts/assert_doctor_env.py`. The assertion script was allow-listed
     # from the start; the code it asserts against was not, so a change to the doctor gate itself
     # skipped every lane that exercises it — the gate could regress with all three lanes green.
-    for lane in ("ios", "android", "web"):
-        for path in (
-            "bajutsu/common/doctor.py",
-            "bajutsu/cli/commands/doctor.py",
-            "bajutsu/common/capability/preflight.py",
-            # `preflight.py` builds every `environment:` check's tool list and remedy strings from
-            # this, so a change here moves the section the gate asserts on too.
-            "bajutsu/common/provisioning/requirements.py",
-            # The platform-neutral DeviceError base (BE-0260) that both `run` and doctor catch.
-            "bajutsu/common/devices/errors.py",
-        ):
-            assert is_relevant([path], lane) is True, (lane, path)
+    assert is_relevant([path], lane) is True, (lane, path)
 
 
-def test_doctors_ai_availability_half_stays_excluded() -> None:
+@pytest.mark.parametrize(
+    "lane",
+    [
+        pytest.param("ios", id="ios"),
+        pytest.param("android", id="android"),
+        pytest.param("web", id="web"),
+    ],
+)
+def test_doctors_ai_availability_half_stays_excluded(lane: Any) -> None:
     # `cli/commands/doctor.py` also reports whether AI credentials are present, via
     # `common/agents/availability` and the `credential_gap` lookup `bajutsu/common/ai/registry.py`
     # backs. Those
     # stay excluded on purpose: `assert_doctor_env.py` reads only the `environment:` section, which no
     # AI credential can move, and sweeping them in would drag the whole AI periphery onto the metered
     # lanes.
-    for lane in ("ios", "android", "web"):
-        assert is_relevant(["bajutsu/common/agents/availability.py"], lane) is False, lane
-        assert is_relevant(["bajutsu/common/ai/registry.py"], lane) is False, lane
-        assert is_relevant(["bajutsu/common/ai/__init__.py"], lane) is False, lane
+    assert is_relevant(["bajutsu/common/agents/availability.py"], lane) is False, lane
+    assert is_relevant(["bajutsu/common/ai/registry.py"], lane) is False, lane
+    assert is_relevant(["bajutsu/common/ai/__init__.py"], lane) is False, lane
 
 
-def test_evidence_actions_are_web_only() -> None:
-    for path in (
-        ".github/actions/post-evidence/pr_artifact.py",
-        ".github/actions/post-pr-artifact/action.yml",
-    ):
-        assert is_relevant([path], "web") is True
-        assert is_relevant([path], "ios") is False
-        assert is_relevant([path], "android") is False
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(
+            ".github/actions/post-evidence/pr_artifact.py",
+            id="github-actions-post-evidence-pr_artifact.py",
+        ),
+        pytest.param(
+            ".github/actions/post-pr-artifact/action.yml",
+            id="github-actions-post-pr-artifact-action.yml",
+        ),
+    ],
+)
+def test_evidence_actions_are_web_only(path: Any) -> None:
+    assert is_relevant([path], "web") is True
+    assert is_relevant([path], "ios") is False
+    assert is_relevant([path], "android") is False
 
 
 def test_provision_is_web_only() -> None:
@@ -628,41 +724,111 @@ def test_harness_helpers_shared_with_android_fire_both_device_lanes(path: str) -
 # the once-bitten packages fire.
 
 
-def test_lifecycle_package_files_are_relevant() -> None:
+@pytest.mark.parametrize(
+    "lane",
+    [
+        pytest.param("ios", id="ios"),
+        pytest.param("android", id="android"),
+        pytest.param("web", id="web"),
+    ],
+)
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/__init__.py",
+            id="bajutsu-common-platform_lifecycle-__init__.py",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/factories.py",
+            id="bajutsu-common-platform_lifecycle-factories.py",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/protocols.py",
+            id="bajutsu-common-platform_lifecycle-protocols.py",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/readiness.py",
+            id="bajutsu-common-platform_lifecycle-readiness.py",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/device_control.py",
+            id="bajutsu-common-platform_lifecycle-device_control.py",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/read_session.py",
+            id="bajutsu-common-platform_lifecycle-read_session.py",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/relaunchers.py",
+            id="bajutsu-common-platform_lifecycle-relaunchers.py",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/environments/__init__.py",
+            id="bajutsu-common-platform_lifecycle-environments-__init__.py",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/environments/ios.py",
+            id="bajutsu-common-platform_lifecycle-environments-ios.py",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/environments/_bundled_runner.py",
+            id="bajutsu-common-platform_lifecycle-environments-_bundled_runn",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/environments/fake.py",
+            id="bajutsu-common-platform_lifecycle-environments-fake.py",
+        ),
+    ],
+)
+def test_lifecycle_package_files_are_relevant(lane: Any, path: Any) -> None:
     # The regression: `platform_lifecycle` became a package, so every one of these matched nothing.
     # The package root, the shared plumbing, and the environments the whole family shares fire every
     # lane; the per-backend leaves are pinned to their own lane below.
-    for lane in ("ios", "android", "web"):
-        for path in (
-            "bajutsu/common/platform_lifecycle/__init__.py",
-            "bajutsu/common/platform_lifecycle/factories.py",
-            "bajutsu/common/platform_lifecycle/protocols.py",
-            "bajutsu/common/platform_lifecycle/readiness.py",
-            "bajutsu/common/platform_lifecycle/device_control.py",
-            "bajutsu/common/platform_lifecycle/read_session.py",
-            "bajutsu/common/platform_lifecycle/relaunchers.py",
-            "bajutsu/common/platform_lifecycle/environments/__init__.py",
-            "bajutsu/common/platform_lifecycle/environments/ios.py",
-            "bajutsu/common/platform_lifecycle/environments/_bundled_runner.py",
-            "bajutsu/common/platform_lifecycle/environments/fake.py",
-        ):
-            assert is_relevant([path], lane) is True, (lane, path)
+    assert is_relevant([path], lane) is True, (lane, path)
 
 
-def test_lifecycle_environment_leaves_fire_only_their_own_lane() -> None:
+@pytest.mark.parametrize(
+    ("path", "own_lane"),
+    [
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py",
+            "ios",
+            id="bajutsu-common-platform_lifecycle-environments-xcuitest-xcui",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/environments/xcuitest_live.py",
+            "ios",
+            id="bajutsu-common-platform_lifecycle-environments-xcuitest_live",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/environments/android/android_environment.py",
+            "android",
+            id="bajutsu-common-platform_lifecycle-environments-android-andro",
+        ),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/environments/web.py",
+            "web",
+            id="bajutsu-common-platform_lifecycle-environments-web.py",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "lane",
+    [
+        pytest.param("ios", id="ios"),
+        pytest.param("android", id="android"),
+        pytest.param("web", id="web"),
+    ],
+)
+def test_lifecycle_environment_leaves_fire_only_their_own_lane(
+    path: Any, own_lane: Any, lane: Any
+) -> None:
     # The four per-backend `Environment` leaves follow the `bajutsu/common/drivers/` contract one layer up:
     # an XCUITest-only lifecycle change must not burn the Android KVM or web Playwright jobs, which
     # never import it. Sweeping the package without this carve-out would trade the under-trigger for
     # an over-trigger on `environments/xcuitest.py`, the most-churned file in the package.
-    owner = {
-        "bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py": "ios",
-        "bajutsu/common/platform_lifecycle/environments/xcuitest_live.py": "ios",
-        "bajutsu/common/platform_lifecycle/environments/android/android_environment.py": "android",
-        "bajutsu/common/platform_lifecycle/environments/web.py": "web",
-    }
-    for path, own_lane in owner.items():
-        for lane in ("ios", "android", "web"):
-            assert is_relevant([path], lane) is (lane == own_lane), (lane, path)
+    assert is_relevant([path], lane) is (lane == own_lane), (lane, path)
 
 
 def test_config_package_files_are_relevant() -> None:
@@ -696,18 +862,18 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 _PER_BACKEND_DIRS = ("bajutsu/common/drivers", "bajutsu/common/platform_lifecycle/environments")
 
 
-def test_no_per_backend_file_is_orphaned() -> None:
+@pytest.mark.parametrize("rel", [pytest.param(rel, id=str(rel)) for rel in _PER_BACKEND_DIRS])
+def test_no_per_backend_file_is_orphaned(rel: Any) -> None:
     # Every file under a per-backend directory must fire at least one lane. A file that fires none is
     # invisible to CI: it can break any lane that imports it while all three required checks stay
     # green. Both directories sweep by default and exclude only the leaves a lane claims, so a newly
     # added module fires all three until a lane narrows it — the safe direction.
-    for rel in _PER_BACKEND_DIRS:
-        directory = _REPO_ROOT / rel
-        assert directory.is_dir(), f"{rel} moved; update _PER_BACKEND_DIRS"
-        for path in sorted(directory.glob("*.py")):
-            target = f"{rel}/{path.name}"
-            lanes = [lane for lane in ("ios", "android", "web") if is_relevant([target], lane)]
-            assert lanes, f"{target} fires no lane — it would break CI silently"
+    directory = _REPO_ROOT / rel
+    assert directory.is_dir(), f"{rel} moved; update _PER_BACKEND_DIRS"
+    for path in sorted(directory.glob("*.py")):
+        target = f"{rel}/{path.name}"
+        lanes = [lane for lane in ("ios", "android", "web") if is_relevant([target], lane)]
+        assert lanes, f"{target} fires no lane — it would break CI silently"
 
 
 # Every leaf `_LANE_CLAIMED` carves out of the shared sweep must be re-claimed by at least one lane
@@ -1131,34 +1297,57 @@ def test_main_emits_false_for_a_roadmap_only_pr(
 # the iOS and web lanes emit the output and leave it unread.
 
 
-def test_pool_fires_on_the_parallel_run_surface() -> None:
-    for path in (
-        "bajutsu/common/runner/pool.py",
-        "bajutsu/common/runner/pipeline.py",
-        "bajutsu/common/platform_lifecycle/environments/android/android_environment.py",
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param("bajutsu/common/runner/pool.py", id="bajutsu-common-runner-pool.py"),
+        pytest.param("bajutsu/common/runner/pipeline.py", id="bajutsu-common-runner-pipeline.py"),
+        pytest.param(
+            "bajutsu/common/platform_lifecycle/environments/android/android_environment.py",
+            id="bajutsu-common-platform_lifecycle-environments-android-andro",
+        ),
         # `_resolve_lanes` — the comma `--udid` list turned into the pool, and the `--workers` cap.
-        "bajutsu/run/cli.py",
-        "bajutsu/common/evidence/core/file_sink.py",
-        "bajutsu/common/evidence/sink.py",
-        "scripts/assert_pool_isolation.py",
-        "scripts/android_pool_e2e.sh",
+        pytest.param("bajutsu/run/cli.py", id="bajutsu-run-cli.py"),
+        pytest.param(
+            "bajutsu/common/evidence/core/file_sink.py",
+            id="bajutsu-common-evidence-core-file_sink.py",
+        ),
+        pytest.param("bajutsu/common/evidence/sink.py", id="bajutsu-common-evidence-sink.py"),
+        pytest.param("scripts/assert_pool_isolation.py", id="scripts-assert_pool_isolation.py"),
+        pytest.param("scripts/android_pool_e2e.sh", id="scripts-android_pool_e2e.sh"),
         # Mints the first emulator; the script boots the second beside it.
-        ".github/actions/setup-android-toolchain/action.yml",
-        "demos/showcase/android/Makefile",
-    ):
-        assert touches_pool([path], "android") is True, path
+        pytest.param(
+            ".github/actions/setup-android-toolchain/action.yml",
+            id="github-actions-setup-android-toolchain-action.yml",
+        ),
+        pytest.param("demos/showcase/android/Makefile", id="demos-showcase-android-Makefile"),
+    ],
+)
+def test_pool_fires_on_the_parallel_run_surface(path: Any) -> None:
+    assert touches_pool([path], "android") is True, path
 
 
-def test_pool_does_not_fire_on_a_relevant_change_off_that_surface() -> None:
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(
+            "bajutsu/common/drivers/adb/adb_driver.py",
+            id="bajutsu-common-drivers-adb-adb_driver.py",
+        ),
+        pytest.param(
+            "demos/showcase/scenarios/smoke.yaml", id="demos-showcase-scenarios-smoke.yaml"
+        ),
+        pytest.param(
+            "demos/showcase/android/compose/build.gradle.kts",
+            id="demos-showcase-android-compose-build.gradle.kts",
+        ),
+    ],
+)
+def test_pool_does_not_fire_on_a_relevant_change_off_that_surface(path: Any) -> None:
     # The whole point of the narrower key: an ordinary driver or scenario change fires the lane's
     # single-device jobs (`is_relevant` stays true) without paying for two booted emulators.
-    for path in (
-        "bajutsu/common/drivers/adb/adb_driver.py",
-        "demos/showcase/scenarios/smoke.yaml",
-        "demos/showcase/android/compose/build.gradle.kts",
-    ):
-        assert is_relevant([path], "android") is True, path
-        assert touches_pool([path], "android") is False, path
+    assert is_relevant([path], "android") is True, path
+    assert touches_pool([path], "android") is False, path
 
 
 def test_pool_is_conjoined_with_the_lanes_own_relevance() -> None:
@@ -1379,20 +1568,26 @@ def test_job_scenario_map_raises_on_a_malformed_workflow() -> None:
         job_scenario_map("- just\n- a\n- list\n")
 
 
-def test_job_scenario_map_rejects_a_non_plain_scenario_value() -> None:
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param('"demos/showcase/scenarios/smoke.yaml"', id="quoted"),
+        pytest.param("|", id="block-scalar"),
+    ],
+)
+def test_job_scenario_map_rejects_a_non_plain_scenario_value(value: Any) -> None:
     # A quoted value or an unsupported block scalar (`|` literal) raises rather than mis-parsing —
     # the caller falls back to the whole fleet rather than silently under-firing a job.
-    for value in ('"demos/showcase/scenarios/smoke.yaml"', "|"):
-        workflow = (
-            "jobs:\n"
-            "  run:\n"
-            "    steps:\n"
-            "      - uses: ./.github/actions/bajutsu-e2e\n"
-            "        with:\n"
-            f"          scenarios: {value}\n"
-        )
-        with pytest.raises(ValueError, match="scenarios"):
-            job_scenario_map(workflow)
+    workflow = (
+        "jobs:\n"
+        "  run:\n"
+        "    steps:\n"
+        "      - uses: ./.github/actions/bajutsu-e2e\n"
+        "        with:\n"
+        f"          scenarios: {value}\n"
+    )
+    with pytest.raises(ValueError, match="scenarios"):
+        job_scenario_map(workflow)
 
 
 def test_job_scenario_map_handles_folded_block_scalar() -> None:
@@ -1587,13 +1782,20 @@ def test_ios_actuation_job_still_declares_the_authoring_scenarios() -> None:
     )
 
 
-def test_android_and_web_workflows_have_no_scenario_keyed_jobs() -> None:
+@pytest.mark.parametrize(
+    ("lane", "tier"),
+    [
+        pytest.param("android", "gate", id="android-gate"),
+        pytest.param("android", "signals", id="android-signals"),
+        pytest.param("web", "gate", id="web-gate"),
+    ],
+)
+def test_android_and_web_workflows_have_no_scenario_keyed_jobs(lane: Any, tier: Any) -> None:
     # Neither lane drives the bajutsu-e2e action, so both maps are empty — every scenario-only change
     # on them is unattributable and falls back to the whole fleet (they keep today's behavior).
-    for lane, tier in (("android", "gate"), ("android", "signals"), ("web", "gate")):
-        text = lane_workflow_text(lane, tier)
-        assert text is not None
-        assert job_scenario_map(text) == {}, (lane, tier)
+    text = lane_workflow_text(lane, tier)
+    assert text is not None
+    assert job_scenario_map(text) == {}, (lane, tier)
 
 
 def test_no_ios_declared_scenario_includes_another_declared_scenario() -> None:

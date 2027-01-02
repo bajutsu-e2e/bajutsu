@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -49,22 +50,31 @@ def test_exactly_one_generator_kind_is_required() -> None:
             _step(payload)
 
 
-def test_exactly_one_random_kind_is_required() -> None:
-    for random in ({}, {"uuid": {}, "int": {"min": 1, "max": 2}}):
-        with pytest.raises(ValidationError):
-            _step({"random": random})
+@pytest.mark.parametrize(
+    "random",
+    [
+        pytest.param({}, id="none"),
+        pytest.param({"uuid": {}, "int": {"min": 1, "max": 2}}, id="two"),
+    ],
+)
+def test_exactly_one_random_kind_is_required(random: Any) -> None:
+    with pytest.raises(ValidationError):
+        _step({"random": random})
 
 
-def test_random_ranges_and_length_are_validated_at_load_time() -> None:
-    for random in (
-        {"string": {"length": 0}},
-        {"string": {"length": 4, "charset": "base64"}},
-        {"int": {"min": 5, "max": 1}},
-        {"float": {"min": 2.0, "max": 1.0}},
-        {"float": {"min": 0.0, "max": 1.0, "precision": -1}},
-    ):
-        with pytest.raises(ValidationError):
-            _step({"random": random})
+@pytest.mark.parametrize(
+    "random",
+    [
+        pytest.param({"string": {"length": 0}}, id="zero-length"),
+        pytest.param({"string": {"length": 4, "charset": "base64"}}, id="unknown-charset"),
+        pytest.param({"int": {"min": 5, "max": 1}}, id="int-min-above-max"),
+        pytest.param({"float": {"min": 2.0, "max": 1.0}}, id="float-min-above-max"),
+        pytest.param({"float": {"min": 0.0, "max": 1.0, "precision": -1}}, id="negative-precision"),
+    ],
+)
+def test_random_ranges_and_length_are_validated_at_load_time(random: Any) -> None:
+    with pytest.raises(ValidationError):
+        _step({"random": random})
 
 
 def test_an_unknown_timezone_is_rejected_when_the_scenario_loads() -> None:

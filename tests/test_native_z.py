@@ -397,12 +397,20 @@ def test_zorder_responder_latches_on_a_permanent_http_error() -> None:
     assert calls[0] == 1
 
 
-def test_zorder_responder_reports_nothing_for_a_non_object_reply() -> None:
+@pytest.mark.parametrize(
+    "payload",
+    [
+        pytest.param([1, 2, 3], id="array"),
+        pytest.param("not an object", id="string"),
+        pytest.param(None, id="null"),
+        pytest.param({"elements": "not a list"}, id="elements-not-a-list"),
+    ],
+)
+def test_zorder_responder_reports_nothing_for_a_non_object_reply(payload: Any) -> None:
     # Loopback is not isolated between apps, so the reply need not be bajutsu's own responder —
     # a malformed top-level shape must degrade to the same absence, not raise into the caller's
     # own element query.
-    for payload in ([1, 2, 3], "not an object", None, {"elements": "not a list"}):
-        assert _responder_reading(payload) == {}
+    assert _responder_reading(payload) == {}
 
 
 def test_zorder_responder_keeps_asking_after_a_truncated_reply() -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from conftest import FakeBackend, FakeBlock
 
 from bajutsu.common.ai.base import AnyTool, ImagePart, TextPart
@@ -231,21 +232,43 @@ def test_no_fix_when_omitted() -> None:
     assert ClaudeTriageAgent(backend=FakeBackend(_diagnose())).triage(_ctx()).fix is None
 
 
-def test_invalid_fix_is_rejected() -> None:
-    bad_fixes = [
-        {"kind": "renameId", "find": "a", "replace": "a"},  # a no-op
-        {"kind": "moveStep", "find": "a", "replace": "b"},  # unsupported kind
-        {"kind": "renameId", "find": "", "replace": "b"},  # empty find
-        {"kind": "addIndex", "replace": "b"},  # missing find
+@pytest.mark.parametrize(
+    "bad",
+    [
+        pytest.param({"kind": "renameId", "find": "a", "replace": "a"}, id="no-op"),  # a no-op
+        pytest.param(
+            {"kind": "moveStep", "find": "a", "replace": "b"}, id="unsupported-kind"
+        ),  # unsupported kind
+        pytest.param(
+            {"kind": "renameId", "find": "", "replace": "b"}, id="empty-find"
+        ),  # empty find
+        pytest.param({"kind": "addIndex", "replace": "b"}, id="missing-find"),  # missing find
         # a fragment kind whose text is not that kind's edit (BE-0023)
-        {"kind": "raiseTimeout", "find": "expect:\n  - exists: {id: ok}", "replace": "expect: []"},
-        {"kind": "raiseTimeout", "find": "timeout: 5", "replace": "timeout: 1"},
-        {"kind": "addIndex", "find": "{ id: row.cell }", "replace": "{ label: Row }"},
-        {"kind": "renameId", "find": "a", "replace": "b }\n    - tap: { id: x"},
-    ]
-    for bad in bad_fixes:
-        result = ClaudeTriageAgent(backend=FakeBackend(_diagnose_with_fix(bad))).triage(_ctx())
-        assert result.fix is None, bad
+        pytest.param(
+            {
+                "kind": "raiseTimeout",
+                "find": "expect:\n  - exists: {id: ok}",
+                "replace": "expect: []",
+            },
+            id="raiseTimeout-not-a-timeout-edit",
+        ),
+        pytest.param(
+            {"kind": "raiseTimeout", "find": "timeout: 5", "replace": "timeout: 1"},
+            id="raiseTimeout-lowers",
+        ),
+        pytest.param(
+            {"kind": "addIndex", "find": "{ id: row.cell }", "replace": "{ label: Row }"},
+            id="addIndex-not-an-index-edit",
+        ),
+        pytest.param(
+            {"kind": "renameId", "find": "a", "replace": "b }\n    - tap: { id: x"},
+            id="renameId-injects-a-step",
+        ),
+    ],
+)
+def test_invalid_fix_is_rejected(bad: Any) -> None:
+    result = ClaudeTriageAgent(backend=FakeBackend(_diagnose_with_fix(bad))).triage(_ctx())
+    assert result.fix is None, bad
 
 
 def test_tool_schema_exposes_optional_fix() -> None:

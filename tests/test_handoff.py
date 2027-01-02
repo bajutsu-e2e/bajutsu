@@ -7,6 +7,7 @@ import os
 import sys
 import types
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -35,11 +36,19 @@ def test_request_round_trips_without_a_screenshot() -> None:
     assert back.reason == "help" and back.screenshot is None
 
 
-def test_request_from_json_rejects_non_object_json() -> None:
+@pytest.mark.parametrize(
+    "payload",
+    [
+        pytest.param("[]", id="array"),
+        pytest.param("null", id="null"),
+        pytest.param('"x"', id="string"),
+        pytest.param("42", id="number"),
+    ],
+)
+def test_request_from_json_rejects_non_object_json(payload: Any) -> None:
     # Symmetric with response_from_json: a non-object payload is a ValueError, not an AttributeError.
-    for payload in ("[]", "null", '"x"', "42"):
-        with pytest.raises(ValueError, match="JSON object"):
-            request_from_json(payload)
+    with pytest.raises(ValueError, match="JSON object"):
+        request_from_json(payload)
 
 
 @pytest.mark.parametrize(
@@ -144,12 +153,20 @@ def test_stream_handoff_times_out_to_a_cancel(monkeypatch: pytest.MonkeyPatch) -
         os.close(write_fd)  # type: ignore[arg-type]
 
 
-def test_response_from_json_rejects_non_object_json() -> None:
+@pytest.mark.parametrize(
+    "payload",
+    [
+        pytest.param("[]", id="array"),
+        pytest.param("null", id="null"),
+        pytest.param('"x"', id="string"),
+        pytest.param("42", id="number"),
+    ],
+)
+def test_response_from_json_rejects_non_object_json(payload: Any) -> None:
     # Valid JSON that isn't an object must be a ValueError (not an AttributeError from `.get`), so
     # the StreamHandoff responder can map it to a cancel rather than crashing `record`.
-    for payload in ("[]", "null", '"x"', "42"):
-        with pytest.raises(ValueError, match="JSON object"):
-            response_from_json(payload)
+    with pytest.raises(ValueError, match="JSON object"):
+        response_from_json(payload)
 
 
 @pytest.mark.parametrize("payload", [b"not json at all\n", b"[]\n", b"null\n"])

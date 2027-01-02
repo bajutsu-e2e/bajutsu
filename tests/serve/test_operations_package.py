@@ -8,6 +8,10 @@ each function actually lives in its resource submodule (so the split is real, no
 
 from __future__ import annotations
 
+from typing import Any
+
+import pytest
+
 import bajutsu.serve.operations as ops
 
 
@@ -17,24 +21,32 @@ def test_every_facade_export_is_a_real_attribute() -> None:
         assert hasattr(ops, name), name
 
 
-def test_public_functions_live_in_their_resource_submodule() -> None:
+@pytest.mark.parametrize(
+    ("name", "module"),
+    [
+        pytest.param("config_info", "bajutsu.serve.operations.config", id="config_info"),
+        pytest.param("bind_git_config", "bajutsu.serve.operations.config", id="bind_git_config"),
+        pytest.param("doctor_check", "bajutsu.serve.operations.doctor", id="doctor_check"),
+        pytest.param("start_run", "bajutsu.serve.operations.dispatch", id="start_run"),
+        pytest.param("format_sse", "bajutsu.serve.operations.sse", id="format_sse"),
+        pytest.param(
+            "bind_upload_config", "bajutsu.serve.operations.upload", id="bind_upload_config"
+        ),
+        pytest.param("start_capture", "bajutsu.serve.operations.capture", id="start_capture"),
+        pytest.param("read_scenario", "bajutsu.serve.operations.reads", id="read_scenario"),
+        pytest.param("start_enrich", "bajutsu.serve.operations.enrich", id="start_enrich"),
+        pytest.param("worker_lease", "bajutsu.serve.operations.worker", id="worker_lease"),
+        pytest.param(
+            "target_metrics_view",
+            "bajutsu.serve.operations.target_comparison",
+            id="target_metrics_view",
+        ),
+    ],
+)
+def test_public_functions_live_in_their_resource_submodule(name: Any, module: Any) -> None:
     # A representative function per submodule — their `__module__` proves the body was relocated,
     # not left behind and merely re-exported from a still-monolithic module.
-    expected = {
-        "config_info": "bajutsu.serve.operations.config",
-        "bind_git_config": "bajutsu.serve.operations.config",
-        "doctor_check": "bajutsu.serve.operations.doctor",
-        "start_run": "bajutsu.serve.operations.dispatch",
-        "format_sse": "bajutsu.serve.operations.sse",
-        "bind_upload_config": "bajutsu.serve.operations.upload",
-        "start_capture": "bajutsu.serve.operations.capture",
-        "read_scenario": "bajutsu.serve.operations.reads",
-        "start_enrich": "bajutsu.serve.operations.enrich",
-        "worker_lease": "bajutsu.serve.operations.worker",
-        "target_metrics_view": "bajutsu.serve.operations.target_comparison",
-    }
-    for name, module in expected.items():
-        assert getattr(ops, name).__module__ == module, name
+    assert getattr(ops, name).__module__ == module, name
 
 
 def test_shared_helpers_live_in_common() -> None:

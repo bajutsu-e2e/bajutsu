@@ -7,7 +7,7 @@ the exact string Apple ships, and that an uncovered one fails loudly rather than
 
 from __future__ import annotations
 
-from typing import get_args
+from typing import Any, get_args
 
 import pytest
 
@@ -78,21 +78,37 @@ def test_no_label_carries_the_ascii_apostrophe() -> None:
                     assert not any("'" in label for label in shape.excluded_labels)
 
 
-def test_the_region_does_not_change_the_labels() -> None:
+@pytest.mark.parametrize(
+    "locale",
+    [
+        pytest.param("en", id="en"),
+        pytest.param("en_US", id="en_US"),
+        pytest.param("en_GB", id="en_GB"),
+        pytest.param("en_AU", id="en_AU"),
+    ],
+)
+def test_the_region_does_not_change_the_labels(locale: Any) -> None:
     # SpringBoard localizes by language, not by region, so every `en_*` resolves alike — which is
     # what lets one table cover a locale the run was configured with, whatever its region.
-    for locale in ("en", "en_US", "en_GB", "en_AU"):
-        assert system_alert_label("notifications", "deny", locale) == system_alert_label(
-            "notifications", "deny", "en"
-        )
+    assert system_alert_label("notifications", "deny", locale) == system_alert_label(
+        "notifications", "deny", "en"
+    )
 
 
-def test_the_language_split_matches_the_app_launch_argument() -> None:
+@pytest.mark.parametrize(
+    "locale",
+    [
+        pytest.param("en_US", id="en_US"),
+        pytest.param("ja_JP", id="ja_JP"),
+        pytest.param("zh_Hans_CN", id="zh_Hans_CN"),
+        pytest.param("fr", id="fr"),
+    ],
+)
+def test_the_language_split_matches_the_app_launch_argument(locale: Any) -> None:
     # The lookup keys on the same subtag `simctl.language_of` derives for the app's own
     # `-AppleLanguages` and for the Simulator's pinned system language; the split is duplicated to
     # keep the scenario schema free of the device layer, so pin the two together here.
-    for locale in ("en_US", "ja_JP", "zh_Hans_CN", "fr"):
-        assert locale.split("_", 1)[0] == simctl.language_of(locale)
+    assert locale.split("_", 1)[0] == simctl.language_of(locale)
 
 
 def test_an_uncovered_language_fails_loudly_and_names_what_is_covered() -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 import typer
@@ -88,18 +89,24 @@ def test_a_spec_supplied_flag_cannot_override_the_workers_file(tmp_path: Path) -
         assert out[6:] == ["--target", "demo"]
 
 
-def test_a_default_worker_strips_a_spec_supplied_flag() -> None:
+@pytest.mark.parametrize(
+    "injected",
+    [
+        pytest.param(["--worker-config", "/elsewhere.yaml"], id="separate-value"),
+        pytest.param(["--worker-config=/elsewhere.yaml"], id="equals-form"),
+    ],
+)
+def test_a_default_worker_strips_a_spec_supplied_flag(injected: Any) -> None:
     # A worker with no file runs under the shipped default; the spec must not swap in its own.
-    for injected in (["--worker-config", "/elsewhere.yaml"], ["--worker-config=/elsewhere.yaml"]):
-        cmd = [sys.executable, "-m", "bajutsu", "run", *injected, "--target", "demo"]
-        assert _with_worker_config(cmd, None) == [
-            sys.executable,
-            "-m",
-            "bajutsu",
-            "run",
-            "--target",
-            "demo",
-        ]
+    cmd = [sys.executable, "-m", "bajutsu", "run", *injected, "--target", "demo"]
+    assert _with_worker_config(cmd, None) == [
+        sys.executable,
+        "-m",
+        "bajutsu",
+        "run",
+        "--target",
+        "demo",
+    ]
 
 
 def test_an_unrecognised_run_argv_fails_instead_of_running_on_the_default(tmp_path: Path) -> None:
@@ -184,12 +191,18 @@ def test_the_flag_is_inserted_into_the_internal_run_module(tmp_path: Path) -> No
     ]
 
 
-def test_the_internal_run_module_strips_a_spec_supplied_flag(tmp_path: Path) -> None:
-    for injected in (["--worker-config", "/elsewhere.yaml"], ["--worker-config=/elsewhere.yaml"]):
-        cmd = [*_INTERNAL, *injected, "--target", "demo"]
-        assert _with_worker_config(cmd, None) == [*_INTERNAL, "--target", "demo"]
-        out = _with_worker_config(cmd, tmp_path / "w.yaml")
-        assert "/elsewhere.yaml" not in " ".join(out)
+@pytest.mark.parametrize(
+    "injected",
+    [
+        pytest.param(["--worker-config", "/elsewhere.yaml"], id="separate-value"),
+        pytest.param(["--worker-config=/elsewhere.yaml"], id="equals-form"),
+    ],
+)
+def test_the_internal_run_module_strips_a_spec_supplied_flag(injected: Any, tmp_path: Path) -> None:
+    cmd = [*_INTERNAL, *injected, "--target", "demo"]
+    assert _with_worker_config(cmd, None) == [*_INTERNAL, "--target", "demo"]
+    out = _with_worker_config(cmd, tmp_path / "w.yaml")
+    assert "/elsewhere.yaml" not in " ".join(out)
 
 
 def test_an_unrecognised_internal_run_argv_fails(tmp_path: Path) -> None:

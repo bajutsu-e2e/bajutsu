@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 from bajutsu.common.backend_cli.adb_resident import budgets
 from bajutsu.common.backend_cli.adb_resident._functions import (
@@ -175,12 +178,18 @@ def test_the_tree_traverse_check_waits_out_the_server_s_idle_connection() -> Non
     )
 
 
-def test_the_cache_drop_check_reads_the_headers_the_server_stamps() -> None:
+@pytest.mark.parametrize(
+    "header",
+    [
+        pytest.param("EVICT_MARK_HEADER", id="EVICT_MARK_HEADER"),
+        pytest.param("EVENT_LOG_HEADER", id="EVENT_LOG_HEADER"),
+    ],
+)
+def test_the_cache_drop_check_reads_the_headers_the_server_stamps(header: Any) -> None:
     # A renamed header would leave every precondition reading nothing.
-    for header in ("EVICT_MARK_HEADER", "EVENT_LOG_HEADER"):
-        assert _constant(_CODE, f"const val {header}", r'"([^"]+)"') == _constant(
-            _CACHE_DROP_CHECK, f"_{header}", r'"([^"]+)"'
-        )
+    assert _constant(_CODE, f"const val {header}", r'"([^"]+)"') == _constant(
+        _CACHE_DROP_CHECK, f"_{header}", r'"([^"]+)"'
+    )
 
 
 def test_the_host_reads_the_settle_header_the_server_stamps() -> None:

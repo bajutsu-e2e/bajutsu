@@ -108,12 +108,18 @@ def test_norm_role_and_str_or_none() -> None:
 # --- expanded role mapping (BE-0024): interactive HTML elements → ACTIONABLE_TRAITS ---
 
 
-def test_input_and_textbox_map_to_textfield() -> None:
+@pytest.mark.parametrize(
+    "role",
+    [
+        pytest.param("input", id="input"),
+        pytest.param("textbox", id="textbox"),
+    ],
+)
+def test_input_and_textbox_map_to_textfield(role: Any) -> None:
     """input / textbox (ARIA) should become textField — the iOS-aligned trait that
     ACTIONABLE_TRAITS already includes, so doctor counts text inputs as actionable."""
-    for role in ("input", "textbox"):
-        [el] = parse_dom([element_record(role=role)])
-        assert "textField" in el["traits"], f"role={role!r} should map to textField"
+    [el] = parse_dom([element_record(role=role)])
+    assert "textField" in el["traits"], f"role={role!r} should map to textField"
 
 
 def test_textarea_maps_to_textview() -> None:
@@ -122,11 +128,17 @@ def test_textarea_maps_to_textview() -> None:
     assert "textView" in el["traits"]
 
 
-def test_checkbox_and_radio_map_to_switch() -> None:
+@pytest.mark.parametrize(
+    "role",
+    [
+        pytest.param("checkbox", id="checkbox"),
+        pytest.param("radio", id="radio"),
+    ],
+)
+def test_checkbox_and_radio_map_to_switch(role: Any) -> None:
     """checkbox / radio ARIA roles should become switch so doctor scores them."""
-    for role in ("checkbox", "radio"):
-        [el] = parse_dom([element_record(role=role)])
-        assert "switch" in el["traits"], f"role={role!r} should map to switch"
+    [el] = parse_dom([element_record(role=role)])
+    assert "switch" in el["traits"], f"role={role!r} should map to switch"
 
 
 def test_switch_role_maps_to_switch() -> None:
@@ -135,11 +147,18 @@ def test_switch_role_maps_to_switch() -> None:
     assert "switch" in el["traits"]
 
 
-def test_select_and_combobox_and_listbox_map_to_button() -> None:
+@pytest.mark.parametrize(
+    "role",
+    [
+        pytest.param("select", id="select"),
+        pytest.param("combobox", id="combobox"),
+        pytest.param("listbox", id="listbox"),
+    ],
+)
+def test_select_and_combobox_and_listbox_map_to_button(role: Any) -> None:
     """select / combobox / listbox are tappable controls — map to button."""
-    for role in ("select", "combobox", "listbox"):
-        [el] = parse_dom([element_record(role=role)])
-        assert "button" in el["traits"], f"role={role!r} should map to button"
+    [el] = parse_dom([element_record(role=role)])
+    assert "button" in el["traits"], f"role={role!r} should map to button"
 
 
 def test_slider_role_maps_to_slider() -> None:
@@ -154,11 +173,19 @@ def test_tab_role_maps_to_tab() -> None:
     assert "tab" in el["traits"]
 
 
-def test_option_and_menuitem_map_to_cell() -> None:
+@pytest.mark.parametrize(
+    "role",
+    [
+        pytest.param("option", id="option"),
+        pytest.param("menuitem", id="menuitem"),
+        pytest.param("menuitemcheckbox", id="menuitemcheckbox"),
+        pytest.param("menuitemradio", id="menuitemradio"),
+    ],
+)
+def test_option_and_menuitem_map_to_cell(role: Any) -> None:
     """option / menuitem are selectable items — map to cell."""
-    for role in ("option", "menuitem", "menuitemcheckbox", "menuitemradio"):
-        [el] = parse_dom([element_record(role=role)])
-        assert "cell" in el["traits"], f"role={role!r} should map to cell"
+    [el] = parse_dom([element_record(role=role)])
+    assert "cell" in el["traits"], f"role={role!r} should map to cell"
 
 
 def test_spinbutton_maps_to_textfield() -> None:

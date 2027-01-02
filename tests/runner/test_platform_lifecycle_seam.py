@@ -64,24 +64,40 @@ def test_every_environment_satisfies_both_lease_surfaces() -> None:
         assert isinstance(env, Environment)
 
 
-def test_only_the_xcuitest_simulator_backend_captures_anything_for_a_crash() -> None:
+@pytest.mark.parametrize(
+    "actuator",
+    [
+        pytest.param("xcuitest", id="xcuitest"),
+        pytest.param("playwright", id="playwright"),
+        pytest.param("fake", id="fake"),
+        pytest.param("adb", id="adb"),
+    ],
+)
+def test_only_the_xcuitest_simulator_backend_captures_anything_for_a_crash(actuator: Any) -> None:
     # BE-0421: the pipeline copies a crashed backend's own evidence into the failed scenario's
     # directory without branching on the platform, which holds only because every environment answers.
     # A fresh environment has nothing to hand over — the capture happens where a crash is observed —
     # and on every platform but the Simulator XCUITest backend that stays true for the whole run.
-    for actuator in ("xcuitest", "playwright", "fake", "adb"):
-        assert environment_for(actuator, "UDID").take_crash_snapshot()() == []
+    assert environment_for(actuator, "UDID").take_crash_snapshot()() == []
 
 
-def test_a_fresh_environment_captures_nothing_for_an_app_crash() -> None:
+@pytest.mark.parametrize(
+    "actuator",
+    [
+        pytest.param("xcuitest", id="xcuitest"),
+        pytest.param("playwright", id="playwright"),
+        pytest.param("fake", id="fake"),
+        pytest.param("adb", id="adb"),
+    ],
+)
+def test_a_fresh_environment_captures_nothing_for_an_app_crash(actuator: Any) -> None:
     # BE-0424's app-side sibling to the check above: every environment answers both methods, so
     # `pool.py`'s lease closure can read them off unconditionally with no per-backend branch. A fresh
     # environment (no package, no `appPath`, no launch marker) has nothing to sweep for either way —
     # `app_crash_tombstone` is a no-op on every platform but adb.
-    for actuator in ("xcuitest", "playwright", "fake", "adb"):
-        env = environment_for(actuator, "UDID")
-        assert env.app_crash_artifacts() == []
-        assert env.app_crash_tombstone() == []
+    env = environment_for(actuator, "UDID")
+    assert env.app_crash_artifacts() == []
+    assert env.app_crash_tombstone() == []
 
 
 def test_captures_video_is_true_for_the_simctl_backed_devices() -> None:
@@ -965,15 +981,20 @@ def test_xcuitest_environment_forwards_preconditions_to_runner_env(
     assert target_env["BAJUTSU_BUNDLE_ID"] == "com.example.demo"
 
 
-def test_every_platform_that_shares_a_loopback_declines_the_real_device_hooks() -> None:
+@pytest.mark.parametrize(
+    ("env", "eff"),
+    [
+        pytest.param(FakeEnvironment("fake", "UDID"), _eff(), id="fake"),
+        pytest.param(WebEnvironment("playwright"), _web_eff(base_url="http://x/"), id="web"),
+        pytest.param(AndroidEnvironment("adb", "SER"), _eff(), id="android"),
+    ],
+)
+def test_every_platform_that_shares_a_loopback_declines_the_real_device_hooks(
+    env: Any, eff: Any
+) -> None:
     # The two hooks a real iOS device answers differently (BE: real-device host channels) decline
     # with the loopback and the port itself everywhere else — a no-op, never a raise.
-    for env, eff in (
-        (FakeEnvironment("fake", "UDID"), _eff()),
-        (WebEnvironment("playwright"), _web_eff(base_url="http://x/")),
-        (AndroidEnvironment("adb", "SER"), _eff()),
-    ):
-        assert env.collector_host(eff) == CollectorHost()
-        port, close = env.reach_device_port(eff, 4100)
-        assert port == 4100
-        close()  # a callable no-op
+    assert env.collector_host(eff) == CollectorHost()
+    port, close = env.reach_device_port(eff, 4100)
+    assert port == 4100
+    close()  # a callable no-op

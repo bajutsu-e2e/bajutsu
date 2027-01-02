@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 from bajutsu.common.drivers import base
 from bajutsu.common.runner.recovery import is_host_fault, is_host_fault_on_wedged_render
@@ -69,12 +72,15 @@ def test_a_probe_left_by_an_earlier_run_is_no_evidence(tmp_path: Path) -> None:
     assert not is_host_fault_on_wedged_render(_FOREGROUND, probe, _NOW + timedelta(days=3))
 
 
-def test_a_probe_without_a_readable_stamp_is_no_evidence(tmp_path: Path) -> None:
-    for text in (
-        "screenshot: STILL RUNNING after 23s\n",
-        "probed at not-a-time against X\n" + _WEDGED,
-    ):
-        assert not is_host_fault_on_wedged_render(_FOREGROUND, _probe(tmp_path, text), _NOW)
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("screenshot: STILL RUNNING after 23s\n", id="still-running"),
+        pytest.param("probed at not-a-time against X\n" + _WEDGED, id="unreadable-time"),
+    ],
+)
+def test_a_probe_without_a_readable_stamp_is_no_evidence(text: Any, tmp_path: Path) -> None:
+    assert not is_host_fault_on_wedged_render(_FOREGROUND, _probe(tmp_path, text), _NOW)
 
 
 def test_a_padded_byte_count_still_reads_as_empty() -> None:

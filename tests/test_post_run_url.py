@@ -382,11 +382,18 @@ def test_multiline_text_goes_in_a_longer_fence() -> None:
     assert out == "\n`````\nline1\n````\nline3\n`````\n"
 
 
-def test_comment_delimiters_are_stripped_until_none_remain() -> None:
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("<!<!---- bajutsu-run:x -->->", id="nested-open"),
+        pytest.param("<<!--!-- x --->>", id="interleaved"),
+        pytest.param("--<!---->>", id="empty-comment-rejoined"),
+    ],
+)
+def test_comment_delimiters_are_stripped_until_none_remain(text: Any) -> None:
     # Removing one delimiter joins its neighbours into another; a single pass would leave it.
-    for text in ("<!<!---- bajutsu-run:x -->->", "<<!--!-- x --->>", "--<!---->>"):
-        out = pru.code(text)
-        assert "<!--" not in out and "-->" not in out
+    out = pru.code(text)
+    assert "<!--" not in out and "-->" not in out
 
 
 def test_app_text_cannot_mention_or_forge_a_marker(tmp_path: Path) -> None:

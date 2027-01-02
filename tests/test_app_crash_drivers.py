@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import subprocess
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -54,12 +55,19 @@ def test_ios_confirms_a_crash_only_on_not_running() -> None:
     assert driver.app_crash_signal() is not None
 
 
-def test_ios_does_not_confirm_a_backgrounded_app() -> None:
+@pytest.mark.parametrize(
+    "state",
+    [
+        pytest.param("runningForeground", id="runningForeground"),
+        pytest.param("runningBackground", id="runningBackground"),
+        pytest.param("runningBackgroundSuspended", id="runningBackgroundSuspended"),
+    ],
+)
+def test_ios_does_not_confirm_a_backgrounded_app(state: Any) -> None:
     # The reason `app.state` is used instead of the element tree: a deliberate `background` step, or
     # a system alert covering the app, leaves an empty or unexpected tree but never `notRunning`.
-    for state in ("runningForeground", "runningBackground", "runningBackgroundSuspended"):
-        driver, _ = _ios(state)
-        assert driver.app_crash_signal() is None, state
+    driver, _ = _ios(state)
+    assert driver.app_crash_signal() is None, state
 
 
 def test_ios_does_not_confirm_on_an_unknown_state() -> None:
@@ -167,12 +175,19 @@ def test_android_confirms_a_native_crash_too() -> None:
     assert driver.app_crash_signal() is not None
 
 
-def test_android_does_not_confirm_an_ordinary_exit() -> None:
+@pytest.mark.parametrize(
+    "reason",
+    [
+        pytest.param("USER_REQUESTED", id="USER_REQUESTED"),
+        pytest.param("ANR", id="ANR"),
+        pytest.param("LOW_MEMORY", id="LOW_MEMORY"),
+    ],
+)
+def test_android_does_not_confirm_an_ordinary_exit(reason: Any) -> None:
     # An empty `pidof` is necessary but not sufficient: it matches an ordinary process exit just as
     # well as a crash, which is exactly what the exit-info corroboration is for.
-    for reason in ("USER_REQUESTED", "ANR", "LOW_MEMORY"):
-        driver = _adb(_no_process(_exit_info_entry(reason, "2026-09-16 10:00:05")))
-        assert driver.app_crash_signal() is None, reason
+    driver = _adb(_no_process(_exit_info_entry(reason, "2026-09-16 10:00:05")))
+    assert driver.app_crash_signal() is None, reason
 
 
 def test_android_does_not_confirm_a_crash_from_before_this_launch() -> None:
@@ -376,13 +391,23 @@ def test_newest_exit_info_answers_none_on_an_empty_history() -> None:
     assert adb.newest_exit_info("no exit info recorded\n") is None
 
 
-def test_newest_exit_info_tolerates_a_numeric_code_around_the_reason_token() -> None:
+@pytest.mark.parametrize(
+    "punctuation",
+    [
+        pytest.param("", id="bare"),
+        pytest.param("4 ", id="number"),
+        pytest.param("4: ", id="number-colon"),
+        pytest.param("(4) ", id="number-parens"),
+    ],
+)
+def test_newest_exit_info_tolerates_a_numeric_code_around_the_reason_token(
+    punctuation: Any,
+) -> None:
     # The exact punctuation `reasonCodeToString`'s numeric constant is decorated with varies across
     # AOSP revisions and could not be pinned against a live device, so the parser matches the reason
     # as a substring rather than a fixed shape. Each variant below must still classify as `CRASH`.
-    for punctuation in ("", "4 ", "4: ", "(4) "):
-        text = _exit_info_entry("CRASH", "2026-09-16 10:00:05", reason_punctuation=punctuation)
-        assert adb.newest_exit_info(text) == ("CRASH", "2026-09-16 10:00:05"), punctuation
+    text = _exit_info_entry("CRASH", "2026-09-16 10:00:05", reason_punctuation=punctuation)
+    assert adb.newest_exit_info(text) == ("CRASH", "2026-09-16 10:00:05"), punctuation
 
 
 def test_newest_exit_info_skips_a_block_whose_reason_names_no_known_token() -> None:

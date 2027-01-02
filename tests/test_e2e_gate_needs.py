@@ -48,6 +48,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
@@ -173,7 +174,8 @@ def _disarms_its_own_failure(node: dict[str, Any]) -> bool:
     return str(node.get("continue-on-error", False)).lower() != "false"
 
 
-def test_every_needed_job_reaches_the_verdict() -> None:
+@pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in LANES])
+def test_every_needed_job_reaches_the_verdict(lane: Any) -> None:
     """A job in `needs:` whose result is never read makes the gate pass on its failure.
 
     A failed dependency skips the jobs downstream of it, and a skip is the aggregator's *pass* — that
@@ -181,49 +183,57 @@ def test_every_needed_job_reaches_the_verdict() -> None:
     ran because this PR can't affect the lane" from "nothing ran because a dependency broke" is that
     every job in `needs:` has its own result inspected.
     """
-    for lane in LANES:
-        step = _check_step(_aggregator(lane))
-        read = _read_jobs(step)
-        needed = set(_aggregator(lane)["needs"])
-        assert set(read.values()) == needed, (
-            f"{lane}: jobs in `needs:` but never read: {sorted(needed - set(read.values()))}; "
-            f"read but not needed: {sorted(set(read.values()) - needed)}"
-        )
-        assert set(read) == _looped_vars(step), (
-            f"{lane}: env vars never checked by the verdict loop: "
-            f"{sorted(set(read) - _looped_vars(step))}"
-        )
+    step = _check_step(_aggregator(lane))
+    read = _read_jobs(step)
+    needed = set(_aggregator(lane)["needs"])
+    assert set(read.values()) == needed, (
+        f"{lane}: jobs in `needs:` but never read: {sorted(needed - set(read.values()))}; "
+        f"read but not needed: {sorted(set(read.values()) - needed)}"
+    )
+    assert set(read) == _looped_vars(step), (
+        f"{lane}: env vars never checked by the verdict loop: "
+        f"{sorted(set(read) - _looped_vars(step))}"
+    )
 
 
-def test_every_aggregator_always_reports() -> None:
+@pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in LANES])
+def test_every_aggregator_always_reports(lane: Any) -> None:
     """A required check that can be skipped stays pending forever and blocks the merge instead."""
-    for lane in LANES:
-        assert _aggregator(lane)["if"] == "always()", lane
+    assert _aggregator(lane)["if"] == "always()", lane
 
 
-def test_the_fault_injection_lanes_are_on_the_gate() -> None:
+@pytest.mark.parametrize(
+    "lane",
+    [
+        pytest.param("ios", id="ios"),
+        pytest.param("android", id="android"),
+    ],
+)
+def test_the_fault_injection_lanes_are_on_the_gate(lane: Any) -> None:
     """BE-0305's promotion: a real-fault regression must block a merge, not surface as a signal.
 
     Both lanes landed as per-PR signals — they break the device on purpose — and were promoted once
     measured stable. Dropping either back out would leave the retry and crash-recovery mechanisms
     with no CI consequence for failing the real condition they exist to survive.
     """
-    for lane in ("ios", "android"):
-        assert "fault-injection" in _aggregator(lane)["needs"], lane
+    assert "fault-injection" in _aggregator(lane)["needs"], lane
 
 
-def test_each_gate_depends_on_the_jobs_it_is_supposed_to() -> None:
+@pytest.mark.parametrize(
+    ("lane", "expected"),
+    [pytest.param(lane, expected, id=str(lane)) for lane, expected in GATED.items()],
+)
+def test_each_gate_depends_on_the_jobs_it_is_supposed_to(lane: Any, expected: Any) -> None:
     """Dropping a job from `needs:` and from the step reads consistently, and gates nothing.
 
     `test_every_needed_job_reaches_the_verdict` only holds the two halves in agreement, so an edit
     that removes a job from both stays green there while quietly narrowing what the required check
     covers — including a removal of `changes`, which reinstates the original defect exactly.
     """
-    for lane, expected in GATED.items():
-        assert set(_aggregator(lane)["needs"]) == expected, (
-            f"{lane}: no longer gates {sorted(expected - set(_aggregator(lane)['needs']))}; "
-            f"newly gates {sorted(set(_aggregator(lane)['needs']) - expected)}"
-        )
+    assert set(_aggregator(lane)["needs"]) == expected, (
+        f"{lane}: no longer gates {sorted(expected - set(_aggregator(lane)['needs']))}; "
+        f"newly gates {sorted(set(_aggregator(lane)['needs']) - expected)}"
+    )
 
 
 def test_every_e2e_lane_is_pinned_here() -> None:
@@ -239,7 +249,8 @@ def test_every_e2e_lane_is_pinned_here() -> None:
     assert set(GATED) == set(LANES), f"no gate pinned for: {sorted(set(LANES) - set(GATED))}"
 
 
-def test_nothing_on_the_verdict_path_disarms_itself_with_continue_on_error() -> None:
+@pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in LANES])
+def test_nothing_on_the_verdict_path_disarms_itself_with_continue_on_error(lane: Any) -> None:
     """`continue-on-error` reports success for a failure, and no assertion above would notice.
 
     On a gated job it hands `needs:` a `success` the job never earned; on the aggregator, or on the
@@ -250,16 +261,16 @@ def test_nothing_on_the_verdict_path_disarms_itself_with_continue_on_error() -> 
     verdict path sets the key today; the step-level ones that exist sit on diagnostics steps, whose
     failure is beside the point of the job they run in.
     """
-    for lane in LANES:
-        jobs = _jobs(lane)
-        aggregator = _aggregator(lane)
-        for job_id in aggregator["needs"]:
-            assert not _disarms_its_own_failure(jobs[job_id]), (lane, job_id)
-        assert not _disarms_its_own_failure(aggregator), lane
-        assert not _disarms_its_own_failure(_check_step(aggregator)), lane
+    jobs = _jobs(lane)
+    aggregator = _aggregator(lane)
+    for job_id in aggregator["needs"]:
+        assert not _disarms_its_own_failure(jobs[job_id]), (lane, job_id)
+    assert not _disarms_its_own_failure(aggregator), lane
+    assert not _disarms_its_own_failure(_check_step(aggregator)), lane
 
 
-def test_the_verdict_script_reddens_the_gate_for_every_dependency() -> None:
+@pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in LANES])
+def test_the_verdict_script_reddens_the_gate_for_every_dependency(lane: Any) -> None:
     """Run the real script: each dependency's failure must exit non-zero, and a skip must not.
 
     The structural tests above are satisfied by a loop comparing against a value no job ever reports
@@ -278,22 +289,21 @@ def test_the_verdict_script_reddens_the_gate_for_every_dependency() -> None:
     compiled-in default that happens to resolve `grep` and `jq`, but not a tool installed anywhere
     else, and that carries `.` on the search path where the runner's does not.
     """
-    for lane in LANES:
-        step = _check_step(_aggregator(lane))
-        for var in _read_jobs(step):
-            for result, must_redden in RESULTS.items():
-                env = dict.fromkeys(_read_jobs(step), "success") | {var: result}
-                completed = subprocess.run(
-                    ["bash", "-e", "-c", step["run"]],
-                    env=os.environ | _NO_API | env,
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                assert (completed.returncode != 0) is must_redden, (
-                    f"{lane}: with {var}={result} the gate exited {completed.returncode}, "
-                    f"expected {'non-zero' if must_redden else 'zero'}\n{completed.stdout}"
-                )
+    step = _check_step(_aggregator(lane))
+    for var in _read_jobs(step):
+        for result, must_redden in RESULTS.items():
+            env = dict.fromkeys(_read_jobs(step), "success") | {var: result}
+            completed = subprocess.run(
+                ["bash", "-e", "-c", step["run"]],
+                env=os.environ | _NO_API | env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            assert (completed.returncode != 0) is must_redden, (
+                f"{lane}: with {var}={result} the gate exited {completed.returncode}, "
+                f"expected {'non-zero' if must_redden else 'zero'}\n{completed.stdout}"
+            )
 
 
 # --- The signal tier and the context-aware verdict (BE-0561) -------------------------------------
@@ -352,73 +362,69 @@ def _contexts() -> list[dict[str, str]]:
     return contexts
 
 
-def test_the_verdict_reddens_a_gate_job_skipped_while_its_own_if_was_true() -> None:
+@pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in SIGNAL_LANES])
+def test_the_verdict_reddens_a_gate_job_skipped_while_its_own_if_was_true(lane: Any) -> None:
     """Run the real script with one gate job skipped, under each context its `if:` can see.
 
     The gate must go red exactly when that job's guard was true — the job should have run — and stay
     green when the guard was false, which is the only legitimate skip. The guard is read from the job
     itself, so a change to an `if:` that the verdict's table does not follow fails here.
     """
-    for lane in SIGNAL_LANES:
-        jobs = _jobs(lane)
-        step = _check_step(_aggregator(lane))
-        read = _read_jobs(step)
-        for var, job_id in read.items():
-            if job_id == "changes":
-                continue
-            keyed, excluded, tiers = _parse_guard(job_id, str(jobs[job_id].get("if", "")))
-            for context in _contexts():
-                should_run = (
-                    context["RELEVANT"] == "true"
-                    and (context["LANES"] or "all") not in excluded
-                    and context.get("TIER") not in tiers
-                    and (
-                        not keyed
-                        or context["SHARED"] == "true"
-                        or f'"{job_id}"' in context["AFFECTED"]
-                    )
+    jobs = _jobs(lane)
+    step = _check_step(_aggregator(lane))
+    read = _read_jobs(step)
+    for var, job_id in read.items():
+        if job_id == "changes":
+            continue
+        keyed, excluded, tiers = _parse_guard(job_id, str(jobs[job_id].get("if", "")))
+        for context in _contexts():
+            should_run = (
+                context["RELEVANT"] == "true"
+                and (context["LANES"] or "all") not in excluded
+                and context.get("TIER") not in tiers
+                and (
+                    not keyed or context["SHARED"] == "true" or f'"{job_id}"' in context["AFFECTED"]
                 )
-                env = dict.fromkeys(read, "success") | {var: "skipped"} | context
-                completed = subprocess.run(
-                    ["bash", "-e", "-c", step["run"]],
-                    env=os.environ | _NO_API | env,
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                assert (completed.returncode != 0) is should_run, (
-                    f"{lane}: {job_id} skipped under {context} exited {completed.returncode}, "
-                    f"expected {'non-zero' if should_run else 'zero'}\n{completed.stdout}"
-                )
+            )
+            env = dict.fromkeys(read, "success") | {var: "skipped"} | context
+            completed = subprocess.run(
+                ["bash", "-e", "-c", step["run"]],
+                env=os.environ | _NO_API | env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            assert (completed.returncode != 0) is should_run, (
+                f"{lane}: {job_id} skipped under {context} exited {completed.returncode}, "
+                f"expected {'non-zero' if should_run else 'zero'}\n{completed.stdout}"
+            )
 
 
-def test_no_signal_job_takes_a_required_check_name() -> None:
+@pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in SIGNAL_LANES])
+def test_no_signal_job_takes_a_required_check_name(lane: Any) -> None:
     """A ruleset pins `E2E (...)` by name; a signal job carrying one would gate as a twin."""
-    for lane in SIGNAL_LANES:
-        for job_id, job in _signal_jobs(lane).items():
-            assert not str(job.get("name", "")).startswith("E2E"), (lane, job_id)
+    for job_id, job in _signal_jobs(lane).items():
+        assert not str(job.get("name", "")).startswith("E2E"), (lane, job_id)
 
 
-def test_the_signal_workflows_never_share_the_gates_concurrency_group() -> None:
+@pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in SIGNAL_LANES])
+def test_the_signal_workflows_never_share_the_gates_concurrency_group(lane: Any) -> None:
     """A shared group would let a label or a dispatch cancel the gate run on the same ref."""
-    for lane in SIGNAL_LANES:
-        gate = yaml.safe_load((WORKFLOWS / f"{lane}-e2e.yml").read_text(encoding="utf-8"))
-        signals = yaml.safe_load(
-            (WORKFLOWS / f"{lane}-e2e-signals.yml").read_text(encoding="utf-8")
-        )
-        assert signals["concurrency"]["group"].startswith(f"{lane}-e2e-signals-"), lane
-        assert gate["concurrency"]["group"].startswith(f"{lane}-e2e-$"), lane
-        # An unrelated `labeled` event must not cancel the signal run already in flight.
-        assert "-noop-" in signals["concurrency"]["group"], lane
+    gate = yaml.safe_load((WORKFLOWS / f"{lane}-e2e.yml").read_text(encoding="utf-8"))
+    signals = yaml.safe_load((WORKFLOWS / f"{lane}-e2e-signals.yml").read_text(encoding="utf-8"))
+    assert signals["concurrency"]["group"].startswith(f"{lane}-e2e-signals-"), lane
+    assert gate["concurrency"]["group"].startswith(f"{lane}-e2e-$"), lane
+    # An unrelated `labeled` event must not cancel the signal run already in flight.
+    assert "-noop-" in signals["concurrency"]["group"], lane
 
 
-def test_report_failures_needs_every_other_signal_job() -> None:
+@pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in SIGNAL_LANES])
+def test_report_failures_needs_every_other_signal_job(lane: Any) -> None:
     """A job left out of `needs:` would never appear in the failure report it feeds."""
-    for lane in SIGNAL_LANES:
-        jobs = _signal_jobs(lane)
-        report = jobs["report-failures"]
-        assert set(report["needs"]) == set(jobs) - {"report-failures"}, lane
-        assert report["steps"][-1]["env"]["LANE"] == lane
+    jobs = _signal_jobs(lane)
+    report = jobs["report-failures"]
+    assert set(report["needs"]) == set(jobs) - {"report-failures"}, lane
+    assert report["steps"][-1]["env"]["LANE"] == lane
 
 
 def test_the_ios_signal_workflow_mirrors_the_gates_env() -> None:

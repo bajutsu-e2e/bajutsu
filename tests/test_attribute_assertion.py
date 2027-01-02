@@ -274,11 +274,18 @@ def test_present_but_empty_differs_from_absent() -> None:
     assert not _eval(_attr(name="hidden", absent=True), empty).ok
 
 
-def test_a_missing_attribute_fails_value_operators_naming_its_absence() -> None:
-    for op in ({"equals": ""}, {"contains": "x"}, {"matches": ".*"}):
-        r = _eval(_attr(name="href", **op), AttributeRead(value=None))
-        assert not r.ok
-        assert "attribute 'href' is absent" in r.reason
+@pytest.mark.parametrize(
+    "op",
+    [
+        pytest.param({"equals": ""}, id="equals"),
+        pytest.param({"contains": "x"}, id="contains"),
+        pytest.param({"matches": ".*"}, id="matches"),
+    ],
+)
+def test_a_missing_attribute_fails_value_operators_naming_its_absence(op: Any) -> None:
+    r = _eval(_attr(name="href", **op), AttributeRead(value=None))
+    assert not r.ok
+    assert "attribute 'href' is absent" in r.reason
 
 
 def test_a_failed_read_becomes_the_reason() -> None:

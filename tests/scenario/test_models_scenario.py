@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 
@@ -126,15 +128,20 @@ def test_interrupts_rejects_two_tip_kit_entries() -> None:
         _scenario([{"tipKit": "dismiss"}, {"tipKit": "leave"}])
 
 
-def test_interrupts_rejects_unknown_prompt_choice_or_tip_kit_value() -> None:
-    for entry in (
-        {"systemAlert": "bogus", "choice": "grant"},
-        {"systemAlert": "notifications", "choice": "maybe"},
-        {"tipKit": "hide"},
-        {"systemAlert": "notifications", "choice": "grant", "bogus": 1},
-    ):
-        with pytest.raises(ValidationError):
-            _scenario([entry])
+@pytest.mark.parametrize(
+    "entry",
+    [
+        pytest.param({"systemAlert": "bogus", "choice": "grant"}, id="unknown-prompt"),
+        pytest.param({"systemAlert": "notifications", "choice": "maybe"}, id="unknown-choice"),
+        pytest.param({"tipKit": "hide"}, id="unknown-tip-kit-value"),
+        pytest.param(
+            {"systemAlert": "notifications", "choice": "grant", "bogus": 1}, id="extra-key"
+        ),
+    ],
+)
+def test_interrupts_rejects_unknown_prompt_choice_or_tip_kit_value(entry: Any) -> None:
+    with pytest.raises(ValidationError):
+        _scenario([entry])
 
 
 def test_frozen_screen_timeout_only_on_an_in_tree_prompt() -> None:
