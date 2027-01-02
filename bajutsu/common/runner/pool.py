@@ -422,15 +422,13 @@ class _DeviceLease:
         cached = self.pool.warm.get(self.udid)
         if cached is not None and cached[0] != self.actuator:
             _cached_actuator, cached_env, cached_driver = self.pool.warm.pop(self.udid)
-            # Guarded like every other teardown site this module shares through `guarded_teardown`
-            # (the failed-resume eviction in `_abort`, `_release`'s own sites, and `shutdown()`'s loops):
-            # if the cached runner already crashed between leases, `_discard_runner()`'s `terminate()`
-            # can raise `ProcessLookupError` (an `OSError`). A runner that happened to be gone must
-            # not fail the lease (`mid_run=True`), the same reasoning as the failed-resume eviction
-            # there (BE-0342).
+            # Guarded like every other teardown site in this module: a cached runner that crashed
+            # between leases is warned away. `mid_run=False` because no earlier fault exists here to
+            # mask, and the device goes back to `free` on a raise. A wiring defect therefore fails the
+            # lease instead of starting the new actuator beside a runner `shutdown` no longer sees.
             guarded_teardown(
                 lambda: cached_env.teardown(cached_driver, self.eff),
-                mid_run=True,
+                mid_run=False,
                 what=f"tearing down the warm runner on {self.udid} for an actuator switch",
             )
             cached = None
@@ -790,8 +788,8 @@ class _DeviceLease:
     def _release(self) -> None:
         # Runs from `run_one`'s `finally`, so a teardown hiccup anywhere below (an
         # already-gone tunnel, socket, app, or device) must not replace the scenario's own
-        # result or skip `free.put(udid)` — the same reasoning as the actuator switch in `__init__`
-        # and the failed-lease site in `_abort` (`shutdown()`'s two loops take `mid_run=False`
+        # result or skip `free.put(udid)` — the same reasoning as the failed-lease site in
+        # `_abort` (`shutdown()`'s two loops take `mid_run=False`
         # instead — they own the deferred `raise defect` that finishes the cleanup first).
         guarded_teardown(
             self.release_bridge,  # tear the device-side collector tunnel down first (BE-0283)
@@ -994,7 +992,7 @@ class _DeviceLease:
         if doomed is not None:
             dead_env, dead_driver = doomed
             # A leaked runner is the same risk here as at this module's other teardown sites
-            # (the actuator switch in `__init__`, `_release`'s own sites, and `shutdown()`'s loops); the
+            # (`_release`'s own sites, and `shutdown()`'s loops); the
             # original launch error still propagates via `open`'s `raise`, so a teardown hiccup
             # (mid_run=True) must not mask it (BE-0342).
             guarded_teardown(

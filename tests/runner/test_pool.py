@@ -1132,15 +1132,13 @@ def test_device_pool_evicts_a_warm_resident_whose_end_lease_did_not_finish(
 )
 def test_device_pool_actuator_switch_tears_down_the_warm_resident(
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
     teardown_error: BaseException | None,
 ) -> None:
     """BE-0291 Unit 3: when the next scenario on a device resolves to a different actuator, the warm
     resident is torn down before the new actuator's environment starts — the one-actuator-per-device
     rule (BE-0240) still holds, so a warm runner is never inherited across an actuator switch. A
-    wiring defect on that teardown (BE-0342) must not escape either: this site runs before `lease()`'s
-    own `try`, so anything it re-raises would leak `udid` out of `free` and hang every later lease on
-    this device instead of just warning and proceeding with the switch."""
+    wiring defect on that teardown (BE-0342) fails the lease rather than starting the new actuator
+    beside that runner, and the device still returns to `free`."""
     created: list[_RecordingEnv] = []
 
     def fake_env_for(
@@ -1177,11 +1175,11 @@ def test_device_pool_actuator_switch_tears_down_the_warm_resident(
         ]  # created[0] is the pool's representative env; [1] is the tap lease env
         assert adb_env.actuator == "adb" and not adb_env.torn  # kept warm after release
         adb_env.teardown_error = teardown_error
-        with caplog.at_level(logging.WARNING, logger="bajutsu.common.runner.recovery"):
-            pinch_lease = lease(_eff(), pinch)  # resolves to the other actuator
-        assert adb_env.torn  # the warm resident was torn down on the actuator switch
         if teardown_error is not None:
-            assert "for an actuator switch" in caplog.text  # swallowed into a warning, not silent
+            with pytest.raises(AttributeError, match="no close on this driver"):
+                lease(_eff(), pinch)  # resolves to the other actuator
+        pinch_lease = lease(_eff(), pinch)  # a leaked `udid` would hang this on `free.get()`
+        assert adb_env.torn  # the warm resident was torn down on the actuator switch
         xc_env = created[-1]
         assert (
             xc_env.actuator == "xcuitest" and len(created) == 3
