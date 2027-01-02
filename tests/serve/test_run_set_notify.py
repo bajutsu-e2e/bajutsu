@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _fakes.stores import FakeObjectStore
 from _shared import queue_repository
-from conftest import FakeObjectStore
 
 from bajutsu.serve.group_notify import GroupSink
 from bajutsu.serve.operations.dispatch import start_run_set

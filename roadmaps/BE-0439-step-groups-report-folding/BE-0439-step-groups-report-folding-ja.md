@@ -365,7 +365,7 @@ JavaScriptは `bajutsu/templates/report.js` に足します。`toggleAll` の定
   バリデータはそのダンプも拒否していました。その結果、`group:` を含むシナリオの `run` が、
   自分自身のエビデンスのスナップショット書き出し中に失敗していました。この項目では、そのバリ
   データを削除しました。`SkipJsonSchema` だけで、両方のフィールドを著者向けの項目から隠します。
-  `tests/test_group_steps.py` と `tests/scenario/test_models_steps.py` が、この往復をカバー
+  `tests/orchestrator/test_group_steps.py` と `tests/scenario/test_models_steps.py` が、この往復をカバー
   します。
 - `_fold_groups` は、foldの `data-group-id` 属性を、共有された `group_id` そのものにして
   いました。1回の `group:` 呼び出しから分かれた2つのfoldが、同じキーで描画されていました。

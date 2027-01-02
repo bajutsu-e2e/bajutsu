@@ -99,4 +99,4 @@ fake の transport が証明するのは、`materialize()` が transport から�
 - [BE-0063 — Git リポジトリ + ref から config（とシナリオ一式）を読み込む](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)
 - [BE-0224 — GitHub を取得元とする config での private リポジトリへのアクセス権限の付与](../BE-0224-github-private-repo-config-auth/BE-0224-github-private-repo-config-auth-ja.md)
 - [BE-0282 — ネットワークのキャプチャ・モック・アサーションを CI で実バックエンド検証する](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)
-- `bajutsu/config_source.py`、`tests/test_config_source.py`、`.github/workflows/roadmap-id.yml`
+- `bajutsu/config_source.py`、`tests/config/test_config_source.py`、`.github/workflows/roadmap-id.yml`

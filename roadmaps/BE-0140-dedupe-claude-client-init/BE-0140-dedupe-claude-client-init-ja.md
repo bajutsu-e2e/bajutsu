@@ -90,8 +90,8 @@ not None: return client`）。したがって、`_ensure_client` が `make_clien
 - **共有実装自体にユニットテストを追加する。** テストでは、クライアント注入によるショート
   サーキットと、一度生成したら再利用するキャッシュの挙動を確かめます。そのうえで、各クラスの
   既存テストが、どの呼び出し元の挙動も変わっていないことを確認します。対象は
-  `tests/test_claude_agent.py`、`tests/test_claude_triage.py`、`tests/test_alerts.py`、
-  `tests/test_crawl_tabs.py`、および `claude_enrich_agent.py` と `crawl_guide.py` のカバレッジです。
+  `tests/agents/test_claude_agent.py`、`tests/agents/test_claude_triage.py`、`tests/orchestrator/test_alerts.py`、
+  `tests/crawl/test_crawl_tabs.py`、および `claude_enrich_agent.py` と `crawl_guide.py` のカバレッジです。
 
 ## 検討した代替案
 

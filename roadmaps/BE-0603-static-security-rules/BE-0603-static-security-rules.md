@@ -35,7 +35,7 @@ The prime directives hold: the check is a static analysis of source with no mode
 
 ### 1. The checker: a stdlib AST script, not Semgrep
 
-`scripts/lint_security.py` parses every `.py` file under `bajutsu/` with `ast` and reports findings as `path:line: SECnnn message`. It follows the pattern of `scripts/lint_be_refs.py` and the other `scripts/lint_*.py` gates: pure, offline, run by a `make lint-security` target that joins the `check:` list. `ci.yml` lists each gate step by hand, so it gains a `make lint-security` step, which `tests/test_ci_mirrors_gate.py` requires.
+`scripts/lint_security.py` parses every `.py` file under `bajutsu/` with `ast` and reports findings as `path:line: SECnnn message`. It follows the pattern of `scripts/lint_be_refs.py` and the other `scripts/lint_*.py` gates: pure, offline, run by a `make lint-security` target that joins the `check:` list. `ci.yml` lists each gate step by hand, so it gains a `make lint-security` step, which `tests/ci/test_ci_mirrors_gate.py` requires.
 
 We choose this over Semgrep for four reasons.
 

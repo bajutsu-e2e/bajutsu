@@ -149,7 +149,7 @@ Mutually exclusive, collectively exhaustive (`MECE`) units of work follow.
 
    That gap shipped a defect. The action's watchdog SIGKILLed a hung `simctl` screenshot. Then `wait` returned the child's 137. Actions itself puts an errexit on the shell line: `bash --noprofile --norc -e -o pipefail`. A script's own `set -uo pipefail` does not clear it. The errexit failed the step, skipped the real test step, and reddened five iOS jobs.
 
-   The tests run the action's own `run:` blocks under that interpreter and those flags. They stub `xcrun` to hang (`tests/test_collect_ios_diagnostics_action.py`). They pin the one property that matters: a diagnostics step cannot fail a job. Writing them found a second unbounded call (`simctl list` on the *always* tier). On a wedged CoreSimulator, it would have hung every job. Closing the static-lint gap for every composite action is still its own follow-up.
+   The tests run the action's own `run:` blocks under that interpreter and those flags. They stub `xcrun` to hang (`tests/ci/test_collect_ios_diagnostics_action.py`). They pin the one property that matters: a diagnostics step cannot fail a job. Writing them found a second unbounded call (`simctl list` on the *always* tier). On a wedged CoreSimulator, it would have hung every job. Closing the static-lint gap for every composite action is still its own follow-up.
 
 ### Prime directives preserved
 

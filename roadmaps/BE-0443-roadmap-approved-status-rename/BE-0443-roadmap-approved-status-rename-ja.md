@@ -249,10 +249,10 @@ mermaid 図のノードの3箇所。このうちノードの書き換えだけ�
 ### テストコード
 
 リテラルの `"Proposal"` をアサーションで使うテストファイルは、次の10件です。
-`tests/conftest.py`、`tests/test_check_roadmap_format.py`、
-`tests/test_fix_roadmap_drift.py`、`tests/test_lint_roadmap.py`、`tests/test_new_roadmap_item.py`、
-`tests/test_roadmap_dashboard.py`、`tests/test_roadmap_index.py`、`tests/test_roadmap_query.py`、
-`tests/test_sync_roadmap_topic_labels.py`、`tests/test_sync_roadmap_tracking_issues.py` です。
+`tests/conftest.py`、`tests/roadmap/test_check_roadmap_format.py`、
+`tests/roadmap/test_fix_roadmap_drift.py`、`tests/test_lint_roadmap.py`、`tests/test_new_roadmap_item.py`、
+`tests/roadmap/test_roadmap_dashboard.py`、`tests/test_roadmap_index.py`、`tests/test_roadmap_query.py`、
+`tests/roadmap/test_sync_roadmap_topic_labels.py`、`tests/test_sync_roadmap_tracking_issues.py` です。
 これらのフィクスチャ、パラメータ化、アサーションを `"Approved"` に更新します（日本語版の
 フィクスチャも組み立てる3件、`test_lint_roadmap.py`、`test_fix_roadmap_drift.py`、
 `test_new_roadmap_item.py` では、日本語の値 `提案` も `承認済み` に更新します）。旧値を関数名に

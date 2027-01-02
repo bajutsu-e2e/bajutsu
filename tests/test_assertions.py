@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from conftest import el
+from _fakes.elements import el
 from PIL import Image
 
 from bajutsu.common.assertions import EvalContext, VisualContext, evaluate, evaluate_one, passed

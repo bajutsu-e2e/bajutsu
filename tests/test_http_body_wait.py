@@ -9,8 +9,8 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+from _fakes.elements import el
 from _http_step_fakes import fake_http_send
-from conftest import el
 
 from bajutsu.common.cancellation import RunCancelled
 from bajutsu.common.drivers import base

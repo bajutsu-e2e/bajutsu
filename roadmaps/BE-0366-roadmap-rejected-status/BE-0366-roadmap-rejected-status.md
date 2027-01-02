@@ -203,7 +203,7 @@ Rejecting it after the fact would misstate what happened.
     and `tests/test_sync_roadmap_tracking_issues.py` fix the status fixtures and assertions that pin
     the literal.
   - `tests/test_roadmap_format.py` (a wrapper over the committed tree) and
-    `tests/test_roadmap_dashboard.py` (which iterates `BUCKETS`) need no literal fix. They need only
+    `tests/roadmap/test_roadmap_dashboard.py` (which iterates `BUCKETS`) need no literal fix. They need only
     optional coverage for the new value.
 
 ### Migrating today's roadmap

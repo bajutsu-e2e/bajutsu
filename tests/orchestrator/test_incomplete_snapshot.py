@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from _fakes.elements import el
 from _orch import FakeClock
-from conftest import el
 
 from bajutsu.common import assertions
 from bajutsu.common.drivers import base

@@ -9,7 +9,7 @@ after it has already spent its timeout. Exercised against `FakeDriver`, which ad
 from __future__ import annotations
 
 import pytest
-from conftest import guard_rule
+from _fakes.guard import guard_rule
 
 from bajutsu.common.cancellation import RunCancelled
 from bajutsu.common.drivers import base

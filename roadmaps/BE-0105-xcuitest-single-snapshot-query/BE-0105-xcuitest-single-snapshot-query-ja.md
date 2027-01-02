@@ -129,7 +129,7 @@ readiness、条件待ちのポーリング、各ステップの要素解決の�
   `XcuitestElementProvider` は `app.snapshot()` を 1 回取り、`tap` / `gesture` の時点で記録した
   インデックス位置パスから実要素を再導出し、属性が食い違えば `.stale` を返します。Python ドライバの
   暫定 60 秒ソケットタイムアウトは、有界な `_SOCKET_TIMEOUT_SECONDS` へ差し戻しました
-  （`tests/test_xcuitest.py`）。`/elements` のベースラインと実機での受け入れ数値（目標 1〜2 秒）は、
+  （`tests/drivers/test_xcuitest.py`）。`/elements` のベースラインと実機での受け入れ数値（目標 1〜2 秒）は、
   提案の検証の切り分けに従い残します。
 - 2026-07-05: 実機での計測と検証。iPhone 17 Pro Max、iOS 26.5、Xcode 26.6（17F113）で、showcase
   SwiftUI 画面（約 112〜114 要素）に対して計測しました。`GET /elements` の中央値は、旧来の属性

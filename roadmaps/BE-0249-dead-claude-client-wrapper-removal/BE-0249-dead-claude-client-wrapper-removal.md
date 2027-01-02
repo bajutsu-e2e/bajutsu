@@ -56,7 +56,7 @@ all share `create_backend` instead.
 A stale abstraction whose docstring names a mechanism the codebase no longer uses is actively
 misleading. A reader who greps for how the `Claude*` classes reach a model finds this function,
 believes it, and starts from the wrong seam. The function survives for one reason:
-`tests/test_anthropic_client.py` (around lines 289–313) still exercises it. The test outlived the
+`tests/agents/test_anthropic_client.py` (around lines 289–313) still exercises it. The test outlived the
 code it was written to protect.
 
 The cleanup preserves behavior and stays within the AI authoring and investigation paths
@@ -72,7 +72,7 @@ still depends on the wrapper.
 1. **Delete `ensure_client`** from `bajutsu/anthropic_client.py` (around lines 223–233).
 2. **Delete the `CachesClient` protocol** from `bajutsu/anthropic_client.py` (around lines
    216–220). It exists solely to type the `agent` parameter of `ensure_client`.
-3. **Delete the covering test** in `tests/test_anthropic_client.py` (around lines 289–313). The
+3. **Delete the covering test** in `tests/agents/test_anthropic_client.py` (around lines 289–313). The
    deleted items are:
    - the `_CacheHolder` stand-in class
    - the "ensure_client is the lazy-build-then-cache wrapper…" comment
@@ -113,7 +113,7 @@ The first six already reach a model exclusively through `create_backend` and the
 
 - [x] Delete `ensure_client` from `bajutsu/anthropic_client.py`
 - [x] Delete the `CachesClient` protocol from `bajutsu/anthropic_client.py`
-- [x] Delete the covering test in `tests/test_anthropic_client.py`
+- [x] Delete the covering test in `tests/agents/test_anthropic_client.py`
 - [x] Grep the repo to confirm no remaining caller before merging
 
 _Log:_
@@ -126,7 +126,7 @@ _Log:_
 
 - `bajutsu/anthropic_client.py:216` (`CachesClient`) and `bajutsu/anthropic_client.py:223`
   (`ensure_client`) — the dead code this item removes
-- `tests/test_anthropic_client.py:289` — the covering test to remove alongside it
+- `tests/agents/test_anthropic_client.py:289` — the covering test to remove alongside it
 - [BE-0140](../BE-0140-dedupe-claude-client-init/BE-0140-dedupe-claude-client-init.md)
   (Deduplicate Claude client initialization) — introduced `ensure_client` /
   `CachesClient` as the shared wrapper this item now removes

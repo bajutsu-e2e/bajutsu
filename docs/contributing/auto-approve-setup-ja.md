@@ -203,7 +203,7 @@ gh api -X POST "repos/$R/labels" -f name=no-automerge -f color=B60205 \
 | `no-automerge` | 手順9で別の名前を選んだ場合は、そのラベル |
 | Bajutsu のプロポーザルを引くコメント | 削除する |
 
-このファイルに、チェックアウトのステップを加えてはいけません。ファイルは鍵に触れる権限で動きます。規則をテストする [`test_auto_approve_workflow.py`](../../tests/test_auto_approve_workflow.py) も、あわせて自分用に直す価値があります。
+このファイルに、チェックアウトのステップを加えてはいけません。ファイルは鍵に触れる権限で動きます。規則をテストする [`test_auto_approve_workflow.py`](../../tests/ci/test_auto_approve_workflow.py) も、あわせて自分用に直す価値があります。
 
 このワークフローは、チームの承認を得て `main` にマージしてください。ほかのブランチに置いたコピーは効きません。マージ後、ワークフローは各プルリクエストで動きますが、スイッチが切れているので何も承認しません。
 

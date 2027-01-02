@@ -133,7 +133,7 @@ PRを出す運用にとどめます。
 
 この不在は、テストの形にも影響します。開発環境に`sudachipy`は入らないため、解析器は遅延
 インポートの層の奥に置き、文末の形態素を遡る1つの関数からだけ呼び出します。
-`tests/test_ja_register_check.py`は、事前の除外、文の分割、候補判定のロジックを、偽の
+`tests/tooling/test_ja_register_check.py`は、事前の除外、文の分割、候補判定のロジックを、偽の
 トークナイザーに対して検証します。[`pyproject.toml`](../../pyproject.toml)が`boto3`や
 `google-cloud-storage`まわりの層についてすでに述べている「その周りのアダプタは型付けし、
 テストする」という扱いと同じです。

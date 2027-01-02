@@ -13,8 +13,8 @@ from dataclasses import replace
 
 import pytest
 import typer
+from _fakes.elements import el
 from _orch import FakeClock, _scenario
-from conftest import el
 
 from bajutsu.common.cancellation import CANCELLED_FAILURE, RunCancelled
 from bajutsu.common.drivers.fake import FakeDriver

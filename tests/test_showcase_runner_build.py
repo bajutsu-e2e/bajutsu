@@ -44,7 +44,7 @@ def _stub_bin(tmp_path: Path) -> Path:
 
 
 # The device runner is built by `bajutsu runner build --device` since BE-0456, whose build checks
-# for exactly one `.xctestrun` in a fresh derived-data directory (tests/test_device_runner_build.py),
+# for exactly one `.xctestrun` in a fresh derived-data directory (tests/platform_lifecycle/test_device_runner_build.py),
 # so only the Simulator recipe still stages its own products here.
 @pytest.mark.parametrize(("target", "dd", "extra"), [("runner-build", "dd", [])])
 def test_runner_build_ignores_a_previous_sdks_xctestrun(

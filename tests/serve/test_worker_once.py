@@ -1,6 +1,6 @@
 """`bajutsu worker --once` and the public `bajutsu run` wrapper on the one-shot path (BE-0449).
 
-These run in process with injected processes; `tests/test_run_wrapper.py` runs the real commands.
+These run in process with injected processes; `tests/serve/test_run_wrapper.py` runs the real commands.
 """
 
 from __future__ import annotations

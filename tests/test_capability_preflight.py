@@ -346,7 +346,7 @@ def test_subset_backend_admits_supported_and_names_only_unsupported() -> None:
 
 def test_permissions_are_not_gated_by_the_step_check() -> None:
     # A permission is applied before the steps, so `settings_support.check_settings` judges it per
-    # service (tests/test_settings_support.py); the step check leaves it alone on every backend.
+    # service (tests/config/test_settings_support.py); the step check leaves it alone on every backend.
     sc = _sc(permissions={"camera": "grant", "notifications": "grant"}, steps=[])
     assert capability_preflight.unsupported(sc, _LEAN_IOS) == []
     assert capability_preflight.unsupported(sc, _NO_CONTROL) == []

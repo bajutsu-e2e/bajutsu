@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import itertools
 from pathlib import Path
 
+import pytest
 from _report import _el, _failing, _passing
 
 from bajutsu.common.drivers.fake import FakeDriver
@@ -13,6 +15,12 @@ from bajutsu.common.orchestrator import RunResult, run_scenario
 from bajutsu.common.report import ScenarioPlanSource, html_report
 from bajutsu.common.report.html import scenario_render_inputs, scenario_source_meta
 from bajutsu.common.scenario import Scenario, expand_components
+
+
+@pytest.fixture(autouse=True)
+def _fresh_group_ids(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Group ids come from a process-global counter, and the assertions here name the first one.
+    monkeypatch.setattr("bajutsu.common.scenario.expand._group_id_counter", itertools.count())
 
 
 def test_html_report_shows_why_a_substituted_element_was_actuated() -> None:

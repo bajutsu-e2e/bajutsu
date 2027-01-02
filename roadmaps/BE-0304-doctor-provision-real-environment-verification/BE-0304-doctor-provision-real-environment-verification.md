@@ -79,7 +79,7 @@ Proposal altitude. The work is MECE along the units below.
   setup. It asserts that the tool the installer targets becomes available. This closes the gap between
   "the command string was right" and "the real package manager accepted it".
 - **Capture a real `simctl list devices -j` payload as a fixture.** Replace (or supplement) the
-  hand-typed JSON literals in `tests/test_simctl.py` with one captured from a real invocation. A
+  hand-typed JSON literals in `tests/devices/test_simctl.py` with one captured from a real invocation. A
   future Xcode schema drift then has a chance of being caught before it reaches `doctor` or the pool.
 
 ## Alternatives considered
@@ -116,7 +116,7 @@ Proposal altitude. The work is MECE along the units below.
   - `python -m bajutsu.provision --backend web` installs Chromium for real.
   - `doctor`'s environment gate then passes.
 
-  Separately, `tests/test_simctl.py` gains a real captured `simctl list devices available -j` payload
+  Separately, `tests/devices/test_simctl.py` gains a real captured `simctl list devices available -j` payload
   (`tests/data/simctl_list_devices_available.json`). The `device_catalog` / `booted_udids` parsers are
   checked against it, so an Xcode schema drift has a chance of being caught. The iOS and Android
   `doctor` steps (the first checklist item's remaining two lanes) are a later slice, which is why the
@@ -146,6 +146,6 @@ Proposal altitude. The work is MECE along the units below.
 - [BE-0282 — Real-backend network capture, mock, and assertion coverage in CI](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)
 - `bajutsu/provision.py`, `bajutsu/preflight.py`, `bajutsu/requirements.py`, `bajutsu/simctl.py`,
   `tests/test_provision.py`, `tests/test_preflight.py`, `tests/test_requirements.py`,
-  `tests/test_simctl.py`, `.github/actions/bajutsu-e2e/action.yml`,
+  `tests/devices/test_simctl.py`, `.github/actions/bajutsu-e2e/action.yml`,
   `.github/actions/boot-simulator/action.yml`, `.github/workflows/ios-e2e.yml`,
   `.github/workflows/web-e2e.yml`, `.github/workflows/android-e2e.yml`

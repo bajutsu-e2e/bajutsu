@@ -119,7 +119,7 @@ TipKit だけのものかどうかを確かめきれませんでした。そし�
 
 3. **組み合わせの両側を押さえるユニットテスト。** TipKit 内部の識別子は XCUITest ドライバの中にしか
    置かないので、組み合わせを固定する場所は
-   [`tests/test_xcuitest.py`](../../tests/test_xcuitest.py) です。両方のノードを含むツリーでは
+   [`tests/drivers/test_xcuitest.py`](../../tests/drivers/test_xcuitest.py) です。両方のノードを含むツリーでは
    これまでどおり閉じること、領域しかないツリーでは閉じずタップも発行しないこと、呼び出し元の
    ツリーによる早期判定が領域だけのツリーを問い合わせなしで除外することを確かめます。
    [`bajutsu/drivers/fake.py`](../../bajutsu/common/drivers/fake) の fake ドライバは、iOS の識別子を

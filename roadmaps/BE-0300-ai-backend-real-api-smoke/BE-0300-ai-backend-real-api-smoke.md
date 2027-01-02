@@ -135,5 +135,5 @@ Proposal altitude. The work is MECE along the units below.
 - [BE-0163 — Replace the Claude Code CLI authoring backend with an `ant`-CLI OAuth AI provider](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider.md)
 - [BE-0282 — Real-backend network capture, mock, and assertion coverage in CI](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)
 - `bajutsu/ai/anthropic.py`, `bajutsu/agents/anthropic_client.py`, `bajutsu/ai/registry.py`,
-  `tests/conftest.py` (`FakeAnthropic` / `FakeBlock`), `tests/test_ai_anthropic_adapter.py`,
-  `tests/test_anthropic_client.py`, `tests/test_ai_backend.py`
+  `tests/conftest.py` (`FakeAnthropic` / `FakeBlock`), `tests/agents/test_ai_anthropic_adapter.py`,
+  `tests/agents/test_anthropic_client.py`, `tests/agents/test_ai_backend.py`

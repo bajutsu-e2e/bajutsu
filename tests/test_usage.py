@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from conftest import FAKE_USAGE_PER_CALL, FakeBackend, FakeBlock, FakeUsage
+from _fakes.ai import FAKE_USAGE_PER_CALL, FakeBackend, FakeBlock, FakeUsage
 
 from bajutsu.common.agents.claude import ClaudeAgent
 from bajutsu.common.agents.protocols import Observation

@@ -54,10 +54,11 @@ Steps outside `make check`:
 
 ## The two `mypy` runs
 
-`typecheck` runs `mypy` twice. The second run covers `tests/` with `--allow-untyped-defs`. The reason: pytest never reads a test's return annotation.
+`typecheck` runs `mypy` over the code and again over `tests/`. The second run covers `tests/` with `--allow-untyped-defs`. The reason: pytest never reads a test's return annotation.
 
 - A `[[tool.mypy.overrides]]` block cannot select the tests. `tests/` has no `__init__.py`, so `mypy` names each module by its basename. A module pattern takes `*` as a whole component and nothing smaller.
 - For the same reason, two files under `tests/` must not share a name. A collision aborts the run with `Duplicate module named`.
+- `tests/serve/conftest.py` is the one exception. `pyproject.toml` excludes it from the run over `tests/`. `typecheck` checks it in a short run of its own.
 - The second run keeps its own cache in `.mypy_cache/tests`. `mypy` stores the options in each module's cache metadata. A shared cache makes each run re-analyze `bajutsu/`.
 
 ## Marker-gated tests need a lane
@@ -151,7 +152,7 @@ blocking.
 
 [`ci.yml`](../../.github/workflows/ci.yml) uses `concurrency` with `cancel-in-progress`, grouped per ref and, on `main`, per commit.
 A newer push to a PR cancels the stale run. Each merge to `main` keeps its own result.
-[`tests/test_ci_mirrors_gate.py`](../../tests/test_ci_mirrors_gate.py) fails when the `check` job misses a step of `make check`.
+[`tests/ci/test_ci_mirrors_gate.py`](../../tests/ci/test_ci_mirrors_gate.py) fails when the `check` job misses a step of `make check`.
 
 `CodeQL` analyzes the product code and skips `tests/`, which
 [`codeql-config.yml`](../../.github/codeql/codeql-config.yml) excludes. The tests pass made-up

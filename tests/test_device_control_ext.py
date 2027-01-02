@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from conftest import el
+from _fakes.elements import el
 
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.orchestrator import run_scenario

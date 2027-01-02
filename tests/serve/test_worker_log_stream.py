@@ -16,8 +16,8 @@ from typing import Any
 from urllib.error import URLError
 
 import pytest
+from _fakes.stores import StubArtifactStore
 from _worker_fakes import answer_posts
-from conftest import StubArtifactStore
 from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv

@@ -963,8 +963,8 @@ directly. Unit 4 updates them.
     lists the fields the block accepts, for a nested block too. The loader does not call it yet;
     unit 4 wires it into `TargetConfig`. A test pins the registry's keys to `backends.PLATFORMS`.
   - Unit 2 found no prelude in the tree outside the tests. No config or scenario sets one.
-    Test fixtures in eight files use one: `tests/test_config.py`, `tests/test_run_lanes.py`,
-    `tests/test_inline_components.py`, `tests/test_components.py`, and `tests/test_impact.py`,
+    Test fixtures in eight files use one: `tests/config/test_config.py`, `tests/test_run_lanes.py`,
+    `tests/scenario/test_inline_components.py`, `tests/scenario/test_components.py`, and `tests/analysis/test_impact.py`,
     plus `test_loading.py`, `test_primary_target.py`, and `test_target_groups.py` under
     `tests/scenario/`. `DESIGN.md`, `docs/configuration.md`, and `docs/dsl-grammar.md` describe the
     prelude. Since no tracked config sets a target's `setup:`, no reference resolves to different

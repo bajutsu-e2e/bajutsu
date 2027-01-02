@@ -192,13 +192,13 @@ import しています。
 コードの置き場と名前だけです。そのため、対象となる各クラスの既存テストが、リネームや引き上げが挙動を
 変えていないことを確かめる回帰ネットになります。
 
-- `tests/test_claude_agent.py`
-- `tests/test_claude_triage.py`
-- `tests/test_claude_enrich_agent.py`
-- `tests/test_crawl_guide.py`
-- `tests/test_crawl_tabs.py`
-- `tests/test_alerts.py`
-- `tests/test_record.py`
+- `tests/agents/test_claude_agent.py`
+- `tests/agents/test_claude_triage.py`
+- `tests/agents/test_claude_enrich_agent.py`
+- `tests/crawl/test_crawl_guide.py`
+- `tests/crawl/test_crawl_tabs.py`
+- `tests/orchestrator/test_alerts.py`
+- `tests/record/test_record.py`
 
 ## 検討した代替案
 
@@ -295,7 +295,7 @@ import しています。
   など）は private のまま残しました。あわせて docstring lint のパス一覧、E2E 関連度の許可リスト、
   周辺層の独立性を守る import-linter 契約、そして recording ドキュメントの両言語版を更新しています。
   振る舞いは AI 経路の中だけで完結し、`run` / CI の判定には一切届きません。既存のモジュール別
-  スイートに加え、新設の `tests/test_screenshots.py` が回帰の網です。
+  スイートに加え、新設の `tests/evidence/test_screenshots.py` が回帰の網です。
 
 ## 参考
 

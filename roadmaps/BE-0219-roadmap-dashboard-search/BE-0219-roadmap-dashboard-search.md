@@ -77,7 +77,7 @@ The work is MECE across these units:
 5. **Styling.** Add the input's CSS to `_STYLE`. It stays consistent with the chip styling, takes one
    line, and adds no new assets. Make sure it reads well in both the light and dark MkDocs themes.
 
-6. **Tests.** Extend [`tests/test_roadmap_dashboard.py`](../../tests/test_roadmap_dashboard.py) to
+6. **Tests.** Extend [`tests/roadmap/test_roadmap_dashboard.py`](../../tests/roadmap/test_roadmap_dashboard.py) to
    assert three things: the rendered page contains the search input, every card carries `data-topic`,
    and the filter script wires the input's `input` event. These assertions are the machine-checkable
    outcome. They need no browser and keep the gate fast and LLM-free.
@@ -115,7 +115,7 @@ not its filter affordances. If a sentence there enumerates the filters, update i
 - [x] Filter logic composing search with the status chips (AND); matching categories expand.
 - [x] Empty-state ("no items match") message.
 - [x] Styling for both light and dark themes.
-- [x] Tests in `tests/test_roadmap_dashboard.py`.
+- [x] Tests in `tests/roadmap/test_roadmap_dashboard.py`.
 
 Log:
 

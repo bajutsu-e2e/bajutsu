@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from _fakes.elements import el
 from _orch import FakeClock, _scenario
-from conftest import el
 
 from bajutsu.common.cancellation import CANCELLED_FAILURE
 from bajutsu.common.drivers import base

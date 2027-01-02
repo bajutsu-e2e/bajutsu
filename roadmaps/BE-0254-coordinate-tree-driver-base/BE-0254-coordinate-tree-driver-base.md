@@ -132,7 +132,7 @@ evidence that the hoist preserves behavior.
 - [x] Reparent `IdbDriver` and `AdbDriver` onto the base class, deleting the now-shared members.
 - [x] Confirm `XcuitestDriver` and `PlaywrightDriver` stay untouched (out of scope).
 - [x] Add tests asserting the shared transient-empty/settle behavior is identical on both backends
-      (`tests/test_coordinate_tree.py`, parametrized across both real subclasses).
+      (`tests/drivers/test_coordinate_tree.py`, parametrized across both real subclasses).
 
 ### Detailed design divergence (found during implementation)
 

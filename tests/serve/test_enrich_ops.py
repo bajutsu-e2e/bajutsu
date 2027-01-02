@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _fakes.ai import FakeBackend, FakeBlock
 from _shared import project
-from conftest import FakeBackend, FakeBlock
 
 from bajutsu.common.agents.protocols import EnrichmentProposal, StepContext
 from bajutsu.common.ai.base import TextPart

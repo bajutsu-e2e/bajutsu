@@ -139,7 +139,7 @@ created by any host or by hand.
 > (oldest first), linking the PRs.
 
 - [x] Guard script `scripts/worktree_cleanup.sh`, registered in the `lint-sh` target.
-- [x] Regression tests in `tests/test_worktree_cleanup.py`, covering the incident's exact shape.
+- [x] Regression tests in `tests/tooling/test_worktree_cleanup.py`, covering the incident's exact shape.
 - [x] Rewritten `cleanup` workflow and its Claude and Codex adapters.
 
 Log:

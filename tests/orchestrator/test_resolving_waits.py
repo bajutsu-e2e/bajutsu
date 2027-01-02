@@ -8,8 +8,8 @@ and the `handleSystemAlert` step's own edge cases.
 from __future__ import annotations
 
 import pytest
+from _fakes.elements import el
 from _orch import FakeClock
-from conftest import el
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver, ResolvingFakeDriver

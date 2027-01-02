@@ -175,6 +175,6 @@ Log:
 - [BE-0289 — Make the XCUITest channel re-resolve a stale actuation handle before failing](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md)
 - [BE-0282 — Real-backend network capture, mock, and assertion coverage in CI](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)
 - `bajutsu/drivers/coordinate_tree.py` (`_read_settled_tree`, `_is_transient_empty`,
-  `_empty_backoff`), `tests/test_coordinate_tree.py`, `bajutsu/drivers/xcuitest.py`
-  (`_with_retry`, `_with_crash_recovery`, `XcuitestRunnerCrashError`), `tests/test_xcuitest.py`,
+  `_empty_backoff`), `tests/drivers/test_coordinate_tree.py`, `bajutsu/drivers/xcuitest.py`
+  (`_with_retry`, `_with_crash_recovery`, `XcuitestRunnerCrashError`), `tests/drivers/test_xcuitest.py`,
   `tests/driver_conformance.py`

@@ -12,9 +12,9 @@ from threading import Thread
 from typing import Any
 
 import pytest
+from _fakes.elements import el
 from _http_step_fakes import fake_http_send
 from _runner import _eff, _lease
-from conftest import el
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver

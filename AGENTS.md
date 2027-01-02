@@ -123,6 +123,8 @@ are listed in the `check:` target of the [`Makefile`](Makefile), and each runs a
 
 ## Code conventions
 
+- New tests go in `tests/<area>/`, mirroring `bajutsu/`'s packages, not at the `tests/` root. Shared
+  fakes go in `tests/_fakes/`.
 - `mypy` is strict and `ruff` is configured in [`pyproject.toml`](pyproject.toml). Fullwidth and
   Japanese characters in strings are intentional.
 - Comments explain why, never what, and never the change that produced the code. When the

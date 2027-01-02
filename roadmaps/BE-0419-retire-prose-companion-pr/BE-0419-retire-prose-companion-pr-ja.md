@@ -82,7 +82,7 @@ push として、修正が届きます。
   [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md) が導入し、[BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle-ja.md)
   が open、reopen、`@claude review` に絞りました。
 - `scripts/prose_companion_pr.py` と `tests/test_prose_companion_pr.py` を削除します。
-- `tests/test_claude_review_workflow.py` から、`prose-companion` ジョブに関するアサーションと、
+- `tests/ci/test_claude_review_workflow.py` から、`prose-companion` ジョブに関するアサーションと、
   モジュールの docstring にあるその言及を削除します。残すのは、`review` ジョブ自身のトリガー配線を
   説明する部分です。
 - [`.apm/skills/claude-review/SKILL.md`](../../.apm/skills/claude-review/SKILL.md) から、印を付けて
@@ -139,7 +139,7 @@ push として、修正が届きます。
   にまつわる規範」の根拠を書き直す
 - [x] `.github/workflows/claude-review.yml`から`prose-companion`ジョブを削除する
 - [x] `scripts/prose_companion_pr.py`と`tests/test_prose_companion_pr.py`を削除し、
-  `tests/test_claude_review_workflow.py`を整理する
+  `tests/ci/test_claude_review_workflow.py`を整理する
 - [x] `.apm/skills/claude-review/SKILL.md`から印を付けて投稿する手順を削除し、`make skills`で
   `.claude/skills/claude-review/SKILL.md`を同期する
 - [x] `CLAUDE.md`の箇条書きと、`docs/ai-development.md` / `docs/ja/ai-development.md`の該当節を

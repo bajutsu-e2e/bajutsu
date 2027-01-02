@@ -131,7 +131,7 @@ The work breaks down MECE into the units below.
 - [BE-0265 — Text-editing steps: select, clear, delete, copy](../BE-0265-text-editing-steps/BE-0265-text-editing-steps.md)
 - [BE-0083 — Unify the codegen emitters behind a shared scenario walk](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification.md)
 - [BE-0282 — Real-backend network capture, mock, and assertion coverage in CI](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)
-- `bajutsu/codegen/xcuitest.py`, `tests/test_codegen.py`, `tests/test_gestures.py`,
+- `bajutsu/codegen/xcuitest.py`, `tests/test_codegen.py`, `tests/orchestrator/test_gestures.py`,
   `demos/showcase/scenarios/components.yaml`, `demos/showcase/scenarios/codegen_extra.yaml`,
   `demos/showcase/Makefile` (`ui-test-coverage`), `.github/workflows/ios-e2e.yml`
   (`xcuitest (codegen)` and `xcuitest (multi-touch)` jobs)

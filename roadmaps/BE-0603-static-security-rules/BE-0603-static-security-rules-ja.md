@@ -35,7 +35,7 @@
 
 ### 1. チェッカー：Semgrep ではなく標準ライブラリの AST スクリプト
 
-`scripts/lint_security.py` は、`bajutsu/` 配下の全 `.py` を `ast` で解析し、`path:line: SECnnn message` の形で報告します。`scripts/lint_be_refs.py` などの `scripts/lint_*.py` ゲートと同じ型で、純粋かつオフラインです。`make lint-security` ターゲットから実行し、`check:` の一覧に加えます。`ci.yml` はゲートの各ステップを手で列挙しているため、`make lint-security` のステップを加えます。`tests/test_ci_mirrors_gate.py` がそれを要求します。
+`scripts/lint_security.py` は、`bajutsu/` 配下の全 `.py` を `ast` で解析し、`path:line: SECnnn message` の形で報告します。`scripts/lint_be_refs.py` などの `scripts/lint_*.py` ゲートと同じ型で、純粋かつオフラインです。`make lint-security` ターゲットから実行し、`check:` の一覧に加えます。`ci.yml` はゲートの各ステップを手で列挙しているため、`make lint-security` のステップを加えます。`tests/ci/test_ci_mirrors_gate.py` がそれを要求します。
 
 Semgrep を選ばない理由は4つあります。
 

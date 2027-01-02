@@ -46,7 +46,7 @@
 
 使われていない仕組みの名前を、現在の実装が採用していない docstring とともに残すのは、単なる無害な放置ではありません。
 `Claude*` の各クラスがどうやってモデルにたどり着くのかを grep で調べた読み手は、この関数を見つけて信じ込みます。そして、間違った seam を出発点にしてしまいます。
-この関数が生き残っている理由は 1 つだけです。`tests/test_anthropic_client.py`（289〜313 行目付近）が、いまもこの関数を実行しています。守るべきコードが先になくなったのに、テストだけが残りました。
+この関数が生き残っている理由は 1 つだけです。`tests/agents/test_anthropic_client.py`（289〜313 行目付近）が、いまもこの関数を実行しています。守るべきコードが先になくなったのに、テストだけが残りました。
 
 この修正は挙動を変えません。範囲も、AI による作成・調査のパス（`record`、`enrich`、`triage`、アラート閉じ、crawl）の内側に閉じています。
 決定的な `run` / CI のジャッジ経路には触れません。したがって、prime directive 1（AI は作成者であり失敗調査者であって、決してジャッジ役にはならない）は、どちらの意味でも影響を受けません。
@@ -58,7 +58,7 @@
 1. **`ensure_client` を `bajutsu/anthropic_client.py` から削除する**（223〜233 行目付近）。
 2. **`CachesClient` プロトコルを `bajutsu/anthropic_client.py` から削除する**（216〜220 行目
    付近）。このプロトコルは、`ensure_client` の `agent` 引数の型付けのためだけに存在しています。
-3. **`tests/test_anthropic_client.py` の該当テストを削除する**（289〜313 行目付近）。
+3. **`tests/agents/test_anthropic_client.py` の該当テストを削除する**（289〜313 行目付近）。
    削除の対象は次のとおりです。
    - スタンドインクラス `_CacheHolder`
    - 「ensure_client is the lazy-build-then-cache wrapper…」というコメント
@@ -90,7 +90,7 @@
 
 - [x] `bajutsu/anthropic_client.py` から `ensure_client` を削除する
 - [x] `bajutsu/anthropic_client.py` から `CachesClient` プロトコルを削除する
-- [x] `tests/test_anthropic_client.py` の該当テストを削除する
+- [x] `tests/agents/test_anthropic_client.py` の該当テストを削除する
 - [x] マージ前にリポジトリ全体を grep して、呼び出し元が残っていないことを確認する
 
 _ログ:_
@@ -104,7 +104,7 @@ _ログ:_
 
 - `bajutsu/anthropic_client.py:216`（`CachesClient`）および
   `bajutsu/anthropic_client.py:223`（`ensure_client`）：本項目が削除する使われていないコード
-- `tests/test_anthropic_client.py:289`：あわせて削除する対象のテスト
+- `tests/agents/test_anthropic_client.py:289`：あわせて削除する対象のテスト
 - [BE-0140](../BE-0140-dedupe-claude-client-init/BE-0140-dedupe-claude-client-init-ja.md)
   （Claude クライアント初期化の重複をなくす）：`ensure_client` / `CachesClient` を共有
   ラッパーとして導入した項目。本項目はそれを削除します

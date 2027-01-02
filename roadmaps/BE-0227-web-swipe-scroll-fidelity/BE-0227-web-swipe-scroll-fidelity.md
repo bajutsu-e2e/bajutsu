@@ -131,7 +131,7 @@ Work breakdown (MECE):
    distance.
 3. **codegen parity.** Update `_emit_swipe_direction` in `bajutsu/codegen_playwright.py` to emit the
    wheel scroll for the directional form. The coordinate form keeps its drag.
-4. **Tests.** Replace the mouse-call-sequence assertion in `tests/test_playwright.py::test_swipe` with
+4. **Tests.** Replace the mouse-call-sequence assertion in `tests/drivers/test_playwright.py::test_swipe` with
    one that asserts a real scroll effect (a change in `window.scrollY` or the target's
    `scrollTop`). Cover the direction → delta sign mapping. Add or adjust the codegen test in
    `tests/test_codegen_playwright.py`.

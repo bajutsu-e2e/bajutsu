@@ -167,7 +167,7 @@ iOS and web authoring capture paths; keeping the format PNG.
   both backends, so iOS and web are covered in one place above the vendor-neutral adapter ([BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)) rather
   than by a per-backend branch. `MAX_IMAGE_LONG_EDGE = 1568` is a module constant. Pillow (the `visual`
   extra) is imported lazily and, when absent, the full-resolution bytes pass through unchanged. Tests in
-  `tests/test_downscale.py`.
+  `tests/evidence/test_downscale.py`.
 
 ## References
 

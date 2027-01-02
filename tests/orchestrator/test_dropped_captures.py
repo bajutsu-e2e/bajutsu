@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from _fakes.elements import el
 from _orch import FakeClock
-from conftest import el
 
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence import NullSink, intervals

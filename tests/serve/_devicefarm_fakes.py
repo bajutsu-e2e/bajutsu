@@ -21,8 +21,8 @@ def storage_state(
     """
     from unittest import mock
 
+    from _fakes.stores import FakeObjectStore
     from _shared import queue_repository
-    from conftest import FakeObjectStore
 
     from bajutsu.serve.scenarios import Runnable
 

@@ -12,8 +12,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from _fakes.elements import el
 from _orch import FakeClock, _scenario
-from conftest import el
 from pydantic import ValidationError
 
 from bajutsu.common.cancellation import RunCancelled, cancelled_teardown_seconds, grace_seconds

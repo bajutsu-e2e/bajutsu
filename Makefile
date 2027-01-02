@@ -186,11 +186,13 @@ lint-android-sdk:
 typecheck:
 	uv run mypy bajutsu demos scripts .github/actions/post-evidence/post_evidence.py .github/actions/post-evidence/pr_artifact.py
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs tests
+	MYPYPATH=tests uv run mypy --cache-dir=.mypy_cache/serve-conftest tests/serve/conftest.py
 	$(MAKE) typecheck-ty
 
 # The `tests/` half of `typecheck`, tolerating unused `# type: ignore` comments. Not part of `check`.
 typecheck-tests:
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs --no-warn-unused-ignores tests
+	MYPYPATH=tests uv run mypy --cache-dir=.mypy_cache/serve-conftest tests/serve/conftest.py
 
 # ty (Astral) over `bajutsu`, `demos`, and `scripts`; `tests/` and the post-evidence action stay
 # mypy-only. It runs inside `typecheck`, so `check` and CI gate on it; the standalone target is for

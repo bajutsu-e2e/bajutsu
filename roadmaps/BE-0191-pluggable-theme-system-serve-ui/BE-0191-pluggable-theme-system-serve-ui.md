@@ -274,8 +274,8 @@ be created and shared without touching the filesystem.
   `demos/serve-ui/scenarios/theme.yaml` dogfood now drives the picker in both directions and asserts
   the switch, closing the gap unit 3 deferred. The reduced-motion condition-wait guarantee is
   trivially held today (no transitions exist yet) and the `prefers-reduced-motion` collapse lands
-  with unit 4's motion. Tests: `tests/test_select_option.py`, plus `select_option` cases in
-  `tests/test_playwright.py` / `test_idb.py` / `test_adb.py` / `test_xcuitest.py`; docs updated in
+  with unit 4's motion. Tests: `tests/orchestrator/test_select_option.py`, plus `select_option` cases in
+  `tests/drivers/test_playwright.py` / `test_idb.py` / `test_adb.py` / `test_xcuitest.py`; docs updated in
   `docs/scenarios.md` and `docs/dsl-grammar.md` (+ ja mirrors). ([#859](https://github.com/bajutsu-e2e/bajutsu/pull/859))
 - Unit 4 — swappable, theme-defined transitions. Extended the token contract with a `--motion-*` set
   (view / modal / pane durations, a shared easing, and enter/leave animation-name tokens) defined in
@@ -291,7 +291,7 @@ be created and shared without touching the filesystem.
   determinism lever (unit 5): in the dogfood and CI every transition is instant, the ghost double-buffer
   reduces to the original instant `replaceChildren`, and no condition-wait races an animation. Tests:
   `--motion-*` contract + reduced-motion collapse in `tests/serve/test_theme_tokens.py`, the
-  `reduced_motion` context assertion in `tests/test_playwright.py`; docs updated in `docs/web-ui.md`
+  `reduced_motion` context assertion in `tests/drivers/test_playwright.py`; docs updated in `docs/web-ui.md`
   (+ ja mirror). ([#881](https://github.com/bajutsu-e2e/bajutsu/pull/881))
 - Unit 6 (part 1 of 2) — in-UI theme editor, live preview, client-side export/import. Exposed the
   design-token contract as JSON: `themes.parse_theme_tokens` extracts every `--*` declaration from

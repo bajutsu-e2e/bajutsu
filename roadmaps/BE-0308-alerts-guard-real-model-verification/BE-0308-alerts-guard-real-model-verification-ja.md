@@ -32,7 +32,7 @@
 
 ## 動機
 
-`tests/test_alerts.py` の `StubLocator` と `FakeBackend(FakeBlock("resolve_alert", ...))` が証明するのは、
+`tests/orchestrator/test_alerts.py` の `StubLocator` と `FakeBackend(FakeBlock("resolve_alert", ...))` が証明するのは、
 ガードのコードが受け取った `AlertDecision` を正しくアクションへ配線していることです。これは配線に対する、
 実質的で有用な検証です。
 
@@ -155,6 +155,6 @@
 - [BE-0295 — record と crawl の propose ループに対する実モデル検証](../BE-0295-record-crawl-real-model-verification/BE-0295-record-crawl-real-model-verification-ja.md)
 - [BE-0316 — iOS の権限プロンプトを明示的に操作する mid-flow ステップ](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md)。その SpringBoard アクセシビリティクエリが、捕捉したフィクスチャの正解 frame を供給します。
 - [BE-0326 — `scroll` アクション：要素が現れるまでスクロールする](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md)。スクロール可能な要素ツリーからは得られない実際の画面境界、`Driver.viewport()` を導入した項目です。
-- `bajutsu/agents/alerts.py`、`tests/test_alerts.py`（`StubLocator`、`FakeBackend`/`FakeBlock`）
+- `bajutsu/agents/alerts.py`、`tests/orchestrator/test_alerts.py`（`StubLocator`、`FakeBackend`/`FakeBlock`）
 - `tests/test_alert_fixtures_ondevice.py`、`tests/test_real_model_alerts.py`、
   `tests/alert_fixture_support.py`、`tests/fixtures/be0308/`

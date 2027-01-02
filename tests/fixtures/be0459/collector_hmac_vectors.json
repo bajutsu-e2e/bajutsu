@@ -1,5 +1,5 @@
 {
-  "_comment": "BE-0459: fixed vectors for the collector's signed scheme. Python (tests/test_collector_hmac.py) and BajutsuKit (CollectorSigningTests.swift) both check them byte for byte; regenerate only with a deliberate scheme change.",
+  "_comment": "BE-0459: fixed vectors for the collector's signed scheme. Python (tests/evidence/test_collector_hmac.py) and BajutsuKit (CollectorSigningTests.swift) both check them byte for byte; regenerate only with a deliberate scheme change.",
   "requests": [
     {
       "token": "fixture",

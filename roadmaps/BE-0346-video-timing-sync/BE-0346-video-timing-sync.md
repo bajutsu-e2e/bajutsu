@@ -98,8 +98,8 @@ behavior. The device pool never reaches it today, because `AndroidEnvironment` a
 Every other *caller* keeps the default `confirm_started=False`, so the opt-in stays per call site,
 not per scenario.
 
-Not every existing test is unaffected. `tests/test_adb.py`, `tests/test_evidence.py`, and
-`tests/test_adb_lifecycle.py` each had to script the new `pgrep` probe for a changed call site,
+Not every existing test is unaffected. `tests/drivers/test_adb.py`, `tests/evidence/test_evidence.py`, and
+`tests/drivers/test_adb_lifecycle.py` each had to script the new `pgrep` probe for a changed call site,
 because a test that leaves the probe unanswered stalls for the full `_VIDEO_START_TIMEOUT`.
 
 **3. Apply the correction without reassigning `scenario_start`.** Android's video is a

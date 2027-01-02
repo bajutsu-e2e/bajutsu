@@ -63,7 +63,7 @@ A new `make lint-secrets` target re-scans every tracked file with `gitleaks dir 
 - [`tests/test_github_app.py`](../../tests/test_github_app.py) holds a deliberately malformed PEM fixture (the literal string `nope` as the key body). The fixture matches the default `private-key` rule of gitleaks without being a private key.
 - `deploy/self-host/.env.example` holds a self-documenting `change-me` placeholder. `deploy/self-host/docker-compose.yml` holds `${VAR:?…}` / `${VAR:-…}` shell interpolation. Both reference `BAJUTSU_SERVE_TOKEN` / `GRAFANA_ADMIN_PASSWORD` without a literal value.
 - [`bajutsu/serve/launchagent.py`](../../bajutsu/serve/launchagent.py) assigns from an already-validated `token` variable, not a literal.
-- The `generic-api-key` default rule of gitleaks uses an entropy heuristic. The rule flags an Android AVD device name (`.github/workflows/android-e2e.yml`), a JS metrics key literal (`bajutsu/templates/serve.metrics.mjs`), and a TOTP test fixture secret (`tests/test_totp.py`, `tests/test_totp_step.py`). None of these is an API key.
+- The `generic-api-key` default rule of gitleaks uses an entropy heuristic. The rule flags an Android AVD device name (`.github/workflows/android-e2e.yml`), a JS metrics key literal (`bajutsu/templates/serve.metrics.mjs`), and a TOTP test fixture secret (`tests/test_totp.py`, `tests/orchestrator/test_totp_step.py`). None of these is an API key.
 
 **E. Documentation.** [`docs/ai-development.md`](../../docs/contributing/README.md) (and its `docs/ja/` mirror) gains a section that describes the two-layer guard. [`SECURITY.md`](../../SECURITY.md) (and its Japanese mirror) notes the guard alongside the existing API-key guidance that the guard backs up.
 

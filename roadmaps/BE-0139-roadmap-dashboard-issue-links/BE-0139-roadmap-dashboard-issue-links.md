@@ -157,7 +157,7 @@ the card already shows.
 > (oldest first), linking the PRs.
 
 - [x] 1. Add the deterministic tracking-issue search-URL helper and the card's secondary link in
-  `scripts/build_roadmap_dashboard.py`; update `tests/test_roadmap_dashboard.py` to cover it.
+  `scripts/build_roadmap_dashboard.py`; update `tests/roadmap/test_roadmap_dashboard.py` to cover it.
 - [x] 2. Add the `Tracking issue` field to the canonical schema (`tests/test_roadmap_format.py`'s
   `ORDER_EN` / `ORDER_JA` and required-field sets, plus the value-matches-its-own-id check) and to
   `scripts/new_roadmap_item.py`'s scaffold; update CLAUDE.md's field-order sentence.

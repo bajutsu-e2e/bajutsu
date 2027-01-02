@@ -26,7 +26,7 @@ from urllib.error import URLError
 
 import pytest
 from _devicefarm_fakes import SCENARIO
-from conftest import FakeObjectStore
+from _fakes.stores import FakeObjectStore
 from sqlalchemy import create_engine
 from typer.testing import CliRunner
 

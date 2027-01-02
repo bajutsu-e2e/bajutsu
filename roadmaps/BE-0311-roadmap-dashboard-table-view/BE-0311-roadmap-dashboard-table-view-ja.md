@@ -73,7 +73,7 @@
 
    ダッシュボードの他のインタラクティブな要素と同様に、この永続化はプログレッシブエンハンスメントとして働きます。JavaScript が無効な環境では、現状と変わらず常に Cards 表示になります。
 6. **スタイリング。** テーブル、切り替えコントロール、進捗帯の CSS を `_STYLE` に追加します。CSS は、既存のチップやカードのスタイルに合わせ、MkDocs のライトテーマとダークテーマの両方で読みやすくします。
-7. **テスト。** [`tests/test_roadmap_dashboard.py`](../../tests/test_roadmap_dashboard.py) を拡張し、4つの結果を検証します。
+7. **テスト。** [`tests/roadmap/test_roadmap_dashboard.py`](../../tests/roadmap/test_roadmap_dashboard.py) を拡張し、4つの結果を検証します。
    - 各項目が、6カラムを持つ行を1つ描画すること。
    - 各日付カラムの値が、ISO 8601 形式であること。
    - 表示モードの切り替えコントロールと2つのコンテナが、存在すること。
@@ -104,7 +104,7 @@
 - [x] 各カラム見出しへのクライアントサイドソートの配線。既存の検索・ステータスフィルタと組み合わせる。
 - [x] `localStorage` による表示モードの永続化（デフォルトは Cards）。
 - [x] ライトテーマ・ダークテーマ両方のスタイリング。
-- [x] `tests/test_roadmap_dashboard.py` へのテスト追加。
+- [x] `tests/roadmap/test_roadmap_dashboard.py` へのテスト追加。
 
 ## 参考
 

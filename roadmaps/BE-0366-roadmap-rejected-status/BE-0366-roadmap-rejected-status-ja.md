@@ -131,7 +131,7 @@
   ページ冒頭の導入部の注記にある1行の状態一覧に、`Rejected` を加えます。
 - ゲートテスト：
   - `tests/test_roadmap_index.py`、`tests/test_roadmap_query.py`、`tests/test_new_roadmap_item.py`、`tests/test_sync_roadmap_tracking_issues.py` は、状態の文字列を直接埋め込んだフィクスチャとアサーションを、改称後の `Deferred` と新設の `Rejected` に合わせます。
-  - `tests/test_roadmap_format.py`（コミット済みのツリーに対するラッパー）と `tests/test_roadmap_dashboard.py`（`BUCKETS` を汎用的に走査するテスト）は、状態の文字列を直接埋め込んでいないため、修正の必要はありません。新しい値へのカバレッジを任意で追加できるのみです。
+  - `tests/test_roadmap_format.py`（コミット済みのツリーに対するラッパー）と `tests/roadmap/test_roadmap_dashboard.py`（`BUCKETS` を汎用的に走査するテスト）は、状態の文字列を直接埋め込んでいないため、修正の必要はありません。新しい値へのカバレッジを任意で追加できるのみです。
 
 ### 今日のロードマップの移行
 

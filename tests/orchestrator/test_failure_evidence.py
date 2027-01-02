@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _fakes.elements import el
 from _orch import FakeClock, _scenario
-from conftest import el
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.drivers import base

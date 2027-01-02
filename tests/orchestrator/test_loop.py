@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from _fakes.elements import el
+from _fakes.guard import guard_rule
 from _orch import FakeClock, _scenario
-from conftest import el, guard_rule
 
 from bajutsu.common.assertions import EvalContext
 from bajutsu.common.drivers import base
@@ -623,7 +624,7 @@ def test_a_visual_capture_hides_the_markers_on_the_post_alert_dismiss_retry_too(
     capture must hide the markers exactly as the first one does, or a scenario that recovers from
     a prompt would compare an image the first capture's suspension never touched.
     """
-    from conftest import AlertingDriver
+    from _fakes.guard import AlertingDriver
 
     driver = AlertingDriver(on_dismiss=lambda d: setattr(d, "screen", [el("home.title", "ホーム")]))
     (tmp_path / "00-s").mkdir(parents=True)

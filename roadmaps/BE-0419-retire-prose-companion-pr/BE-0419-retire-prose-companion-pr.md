@@ -82,7 +82,7 @@ request.
   [BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md) narrowed it to
   open, reopen, and `@claude review`.
 - This item deletes `scripts/prose_companion_pr.py` and `tests/test_prose_companion_pr.py`.
-- `tests/test_claude_review_workflow.py` drops its `prose-companion`-job assertions and the mention
+- `tests/ci/test_claude_review_workflow.py` drops its `prose-companion`-job assertions and the mention
   of them in its module docstring. It keeps what still describes the trigger wiring of the `review`
   job.
 - [`.apm/skills/claude-review/SKILL.md`](../../.apm/skills/claude-review/SKILL.md) drops the
@@ -139,7 +139,7 @@ No new companion pull request opens once this item merges.
   rationale in `.github/claude-review-prompt.md`
 - [x] Remove the `prose-companion` job from `.github/workflows/claude-review.yml`
 - [x] Delete `scripts/prose_companion_pr.py` and `tests/test_prose_companion_pr.py`; trim
-  `tests/test_claude_review_workflow.py`
+  `tests/ci/test_claude_review_workflow.py`
 - [x] Drop the marker-posting instructions from `.apm/skills/claude-review/SKILL.md` and sync
   `.claude/skills/claude-review/SKILL.md` with `make skills`
 - [x] Update the `CLAUDE.md` bullet and the `docs/ai-development.md` / `docs/ja/ai-development.md`

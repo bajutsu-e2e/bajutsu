@@ -113,8 +113,8 @@ subscription/SSO-billing goal, in place of a bespoke `record`-only agent.
 6. **Docs & tests.** `docs/configuration.md` (+ `docs/ja/`) documents the new provider alongside
    Bedrock. `docs/recording.md` (+ `docs/ja/`) drops the Claude Code CLI section. New tests for
    the provider branch replace the existing tests for `claude_code_agent.py`, `agents.py`, and
-   `ai_availability.py`. `tests/test_anthropic_client.py`, `tests/test_ai_availability.py`, and
-   `tests/test_ai_backend.py` already carry Bedrock-shaped precedent to extend.
+   `ai_availability.py`. `tests/agents/test_anthropic_client.py`, `tests/agents/test_ai_availability.py`, and
+   `tests/agents/test_ai_backend.py` already carry Bedrock-shaped precedent to extend.
 7. **No new dependency.** `ant` is an external binary that the user installs (Homebrew, a release
    binary, or `go install`). Bajutsu invokes it via `subprocess`, exactly like the existing
    `claude` CLI probe in `ai_availability.py` (`shutil.which`). Bajutsu does not vendor or install

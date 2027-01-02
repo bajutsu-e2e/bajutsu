@@ -27,7 +27,7 @@
 
 ## 動機
 
-`tests/test_claude_triage.py` の fake は、診断レスポンスはこう見えるはずだと作者が想定した形に、
+`tests/agents/test_claude_triage.py` の fake は、診断レスポンスはこう見えるはずだと作者が想定した形に、
 きっちり整形されています。`tests/test_triage.py` の `_stub_ai_cli` は、CLI の `--ai` テストを支えます。
 さらに踏み込み、`ClaudeCrossRunTriageAgent` を `_FakeAgent` に差し替えます。
 認証情報が欠けたときの経路（`_require_ai_credential`）も、実行されずにスタブへ置き換わっています。
@@ -90,5 +90,5 @@ prime directive 1 により、triage は `run` ゲートから完全に切り離
 - [BE-0104 — ベンダー中立な AI バックエンドインターフェース](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md)
 - [BE-0282 — ネットワークのキャプチャ・モック・アサーションを CI で実バックエンド検証する](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)
 - `bajutsu/agents/claude_triage.py`、`bajutsu/triage.py`、`tests/conftest.py`
-  （`FakeBackend` / `FakeBlock`）、`tests/test_claude_triage.py`、`tests/test_triage.py`
+  （`FakeBackend` / `FakeBlock`）、`tests/agents/test_claude_triage.py`、`tests/test_triage.py`
   （`_stub_ai_cli`、`_FakeAgent`）

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import el
+from _fakes.elements import el
 from typer.testing import CliRunner
 
 from bajutsu.cli import app

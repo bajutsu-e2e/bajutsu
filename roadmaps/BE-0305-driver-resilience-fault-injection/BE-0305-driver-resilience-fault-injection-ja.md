@@ -173,6 +173,6 @@ CI のどこにも、耐障害機構が生き延びるために存在する条�
 - [BE-0289 — XCUITest チャネルが失敗する前に古い操作ハンドルを再解決する](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve-ja.md)
 - [BE-0282 — ネットワークのキャプチャ・モック・アサーションを CI で実バックエンド検証する](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)
 - `bajutsu/drivers/coordinate_tree.py`（`_read_settled_tree`、`_is_transient_empty`、`_empty_backoff`）、
-  `tests/test_coordinate_tree.py`、
+  `tests/drivers/test_coordinate_tree.py`、
   `bajutsu/drivers/xcuitest.py`（`_with_retry`、`_with_crash_recovery`、`XcuitestRunnerCrashError`）、
-  `tests/test_xcuitest.py`、`tests/driver_conformance.py`
+  `tests/drivers/test_xcuitest.py`、`tests/driver_conformance.py`

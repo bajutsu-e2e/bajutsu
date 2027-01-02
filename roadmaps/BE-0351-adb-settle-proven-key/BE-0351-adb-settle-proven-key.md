@@ -196,7 +196,7 @@ closing in the same pass:
 
 ### Machine-checkable outcome
 
-`tests/test_adb.py` carries the state machine's tests:
+`tests/drivers/test_adb.py` carries the state machine's tests:
 
 - `test_settle_does_not_trust_a_coincidental_match_with_no_catchup_pending` reproduces the
   cache-coincidence bug directly against a fake `run` sequence. It fails against the pre-fix code.
@@ -211,14 +211,14 @@ closing in the same pass:
 
 The other test files pin the surrounding behavior:
 
-- `tests/test_adb_lifecycle.py`'s `test_relauncher_invalidates_the_driver_settled_cache` and
+- `tests/drivers/test_adb_lifecycle.py`'s `test_relauncher_invalidates_the_driver_settled_cache` and
   `test_crawl_reset_invalidates_the_driver_settled_cache` pin the two lifecycle call sites that reach
   `invalidate_settled_cache()` from outside the driver's own actuators.
-- `tests/test_evidence.py` and `tests/test_adb_resident.py` cover these behaviors of
+- `tests/evidence/test_evidence.py` and `tests/drivers/test_adb_resident.py` cover these behaviors of
   `write_raw_tree`: redaction and no-op behavior, the presence or absence of the parsed-input body,
   the multi-window characterization, and the label-rule refusal. They also cover the same-read
   pairing that `capture()`'s stable sort guarantees regardless of token order.
-- `tests/test_capture_firing.py`'s `test_inline_raw_tree_joins_the_pre_step_baseline` and
+- `tests/orchestrator/test_capture_firing.py`'s `test_inline_raw_tree_joins_the_pre_step_baseline` and
   `test_inline_raw_tree_is_dropped_inside_a_web_block` pin the run loop's two remaining pairing
   properties. An inline `rawTree` request is serviced pre-action, next to the same read `elements`
   took, not after the action with a mismatched read. It is dropped, not mismatched, when

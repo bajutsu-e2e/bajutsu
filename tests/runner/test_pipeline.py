@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import NoReturn
 
 import pytest
+from _fakes.guard import AlertingDriver, guard_rule
 from _runner import _eff, _el, _failing_lease, _fake_driver, _ios_eff, _lease, _web_eff
-from conftest import AlertingDriver, guard_rule
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import Effective, XcuitestConfig

@@ -117,7 +117,7 @@ send screenshots (`record` and `triage --ai`); `enrich` is intentionally out of 
   disclosure to stderr when `Effective.secrets` is non-empty; wired into `record` (before the
   authoring loop) and `triage --ai` (after resolving the AI target). Docs updated in
   `docs/configuration.md` + `docs/ja/configuration.md`. Tests in
-  `tests/test_secret_capture_warning.py`.
+  `tests/scenario/test_secret_capture_warning.py`.
 
 ## References
 

@@ -108,7 +108,7 @@ redact 済みのテキスト形式の要素ツリーと並びます。要素ツ�
 
 スコープに関する注記：`enrich` には CLI コマンドがなく、serve の Web UI 経由（`bajutsu/serve/operations/enrich.py`）でのみ到達できます。そこでは `with_screenshot=False` で呼ばれるため、enrich の経路はスクリーンショットを AI プロバイダへ送らず、本項目が警告する「画面上の秘密が AI へ露出する」問題は当てはまりません。したがって警告は、実際にスクリーンショットを送る 2 つの AI CLI 経路（`record` と `triage --ai`）に置き、`enrich` は意図的にスコープ外としました。
 
-- [#664](https://github.com/bajutsu-e2e/bajutsu/pull/664)：[`_warn_onscreen_secrets`](../../bajutsu/cli/_shared.py)。`Effective.secrets` が非空のとき、一度だけの告知を stderr へ出力する共有ヘルパー。`record`（作成ループの前）と `triage --ai`（AI 対象の解決後）に組み込みました。ドキュメントは `docs/configuration.md` と `docs/ja/configuration.md` を更新。テストは `tests/test_secret_capture_warning.py`。
+- [#664](https://github.com/bajutsu-e2e/bajutsu/pull/664)：[`_warn_onscreen_secrets`](../../bajutsu/cli/_shared.py)。`Effective.secrets` が非空のとき、一度だけの告知を stderr へ出力する共有ヘルパー。`record`（作成ループの前）と `triage --ai`（AI 対象の解決後）に組み込みました。ドキュメントは `docs/configuration.md` と `docs/ja/configuration.md` を更新。テストは `tests/scenario/test_secret_capture_warning.py`。
 
 ## 参考
 

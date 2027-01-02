@@ -78,7 +78,7 @@ JSON リテラルです。これらが CI で実際に動かされることは�
   ステップとして動かします。
   インストーラが対象とするツールが利用可能になることを検証します。「コマンド文字列が正しかった」ことと「実際
   のパッケージマネージャがそれを受け付けた」ことの間のギャップを埋めます。
-- **実際の `simctl list devices -j` の出力をフィクスチャとして捕捉する**：`tests/test_simctl.py` の手書き
+- **実際の `simctl list devices -j` の出力をフィクスチャとして捕捉する**：`tests/devices/test_simctl.py` の手書き
   JSON リテラルを、実際の呼び出しから捕捉した1件に置き換えます（または補います）。将来 Xcode のスキーマが
   ドリフトしても、`doctor` やプールに影響が及ぶ前に捉えられる可能性が生まれます。
 
@@ -114,7 +114,7 @@ JSON リテラルです。これらが CI で実際に動かされることは�
   - `python -m bajutsu.provision --backend web` が、実際に Chromium をインストールすること。
   - 続いて `doctor` の環境ゲートが通過すること。
 
-  あわせて `tests/test_simctl.py` に、実際に捕捉した `simctl list devices available -j` の出力
+  あわせて `tests/devices/test_simctl.py` に、実際に捕捉した `simctl list devices available -j` の出力
   （`tests/data/simctl_list_devices_available.json`）を追加します。`device_catalog` / `booted_udids` パーサを
   その出力に対して検証することで、Xcode のスキーマドリフトを捉えられるようにします。iOS と Android の
   `doctor` ステップ（最初のチェック項目の残る 2 レーン）は後続スライスとするため、本項目は*実装中*のままと
@@ -144,6 +144,6 @@ JSON リテラルです。これらが CI で実際に動かされることは�
 - [BE-0282 — ネットワークのキャプチャ・モック・アサーションを CI で実バックエンド検証する](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)
 - `bajutsu/provision.py`、`bajutsu/preflight.py`、`bajutsu/requirements.py`、`bajutsu/simctl.py`、
   `tests/test_provision.py`、`tests/test_preflight.py`、`tests/test_requirements.py`、
-  `tests/test_simctl.py`、`.github/actions/bajutsu-e2e/action.yml`、
+  `tests/devices/test_simctl.py`、`.github/actions/bajutsu-e2e/action.yml`、
   `.github/actions/boot-simulator/action.yml`、`.github/workflows/ios-e2e.yml`、
   `.github/workflows/web-e2e.yml`、`.github/workflows/android-e2e.yml`

@@ -131,7 +131,7 @@ override, a fallback to the compiled default when the variable is unset or non-n
 
 The two production call sites (`start_video`, `start_screenrecord`) pass the resolved value
 explicitly. A function default binds at import time and cannot pick up an env var per call. That is
-already why `tests/test_intervals.py` drives deadlines through explicit arguments rather than by
+already why `tests/evidence/test_intervals.py` drives deadlines through explicit arguments rather than by
 patching the module constant.
 
 `.github/workflows/ios-e2e.yml`'s workflow-level `env:` block raises the timeout, the same treatment

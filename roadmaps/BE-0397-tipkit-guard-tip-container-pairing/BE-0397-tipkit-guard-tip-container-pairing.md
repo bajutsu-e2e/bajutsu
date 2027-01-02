@@ -81,7 +81,7 @@ The work divides into four parts: the driver-side narrowing, an on-device fixtur
 
    The existing tipkit scenarios already cover the other direction: a tip that must be dismissed, and a tip that must be left alone when the scenario does not opt in. The third of them already waits on `TipView` by name. That wait is the on-device evidence that the container this design keys on is reliably in the tree.
 
-3. **Unit tests for both halves of the pair.** The TipKit-internal identifiers live in the XCUITest driver alone, so [`tests/test_xcuitest.py`](../../tests/test_xcuitest.py) is where the pair is pinned:
+3. **Unit tests for both halves of the pair.** The TipKit-internal identifiers live in the XCUITest driver alone, so [`tests/drivers/test_xcuitest.py`](../../tests/drivers/test_xcuitest.py) is where the pair is pinned:
 
    - A tree holding both nodes still dismisses.
    - A tree holding only the scrim does not dismiss and taps nothing.

@@ -331,7 +331,7 @@
    - 内容レベルのケースでは、最後のステップの `elements.json` が、動作前のツリーのままであることを検
      証します。`before.png` と一致し、`screenshot.after` だけが示す事後の状態にはなりません。Unit 2
      の設計が前提とする対応関係です。
-   - `tests/test_alerts.py` と `tests/orchestrator/test_waits.py` に、`alert_guard`（反応的なシステ
+   - `tests/orchestrator/test_alerts.py` と `tests/orchestrator/test_waits.py` に、`alert_guard`（反応的なシステ
      ムアラートガード）の 2 つの再試行経路が、この項目の証跡を壊さないことを検証するケースを追加しま
      す。2 つの経路は、`_handle_action` の事後 1 回だけの再試行と、`waits.py` の `_AlertGuardGate`
      によるステップ実行中の再試行です。再試行、または解消されたステップのステップ前ベースラインは、

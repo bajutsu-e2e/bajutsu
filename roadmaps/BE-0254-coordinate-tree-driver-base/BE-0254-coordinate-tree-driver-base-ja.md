@@ -131,7 +131,7 @@
 - [x] `IdbDriver` と `AdbDriver` を基底クラスへ付け替え、共有部分を削除する。
 - [x] `XcuitestDriver` と `PlaywrightDriver` には手を入れないことを確認する（対象外）。
 - [x] 両方のバックエンドで共有の一時的空ツリー・安定待ちの挙動が同一であることを確認するテストを
-      追加する（`tests/test_coordinate_tree.py`。両方の実サブクラスをまたいでパラメータ化して
+      追加する（`tests/drivers/test_coordinate_tree.py`。両方の実サブクラスをまたいでパラメータ化して
       います）。
 
 ### 詳細設計からの乖離（実装時に判明）

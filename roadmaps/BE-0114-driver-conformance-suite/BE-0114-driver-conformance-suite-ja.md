@@ -122,7 +122,7 @@ backend をまたいで一様に、実行できる形にしたものです。
 ログ:
 
 - 2026-07-04: 第 1 スライス。実行可能な契約（`tests/driver_conformance.py`）と FakeDriver の
-  conformance suite（`tests/test_driver_conformance.py`）を高速な Linux ゲートに載せ、契約を
+  conformance suite（`tests/drivers/test_driver_conformance.py`）を高速な Linux ゲートに載せ、契約を
   `docs/architecture.md` に文書化しました。Playwright（web CI）と idb / XCUITest（オンデバイス
   E2E）はこの項目で追跡します。
 - 2026-07-04: Playwright スライス。同じ契約を実際の headless Chromium に対しても走らせるように

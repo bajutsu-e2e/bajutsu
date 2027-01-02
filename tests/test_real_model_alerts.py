@@ -1,6 +1,6 @@
 """Real-model verification of the system-alert guard's accuracy (BE-0308).
 
-`tests/test_alerts.py` proves the guard plumbs whatever `AlertDecision` it receives through to a
+`tests/orchestrator/test_alerts.py` proves the guard plumbs whatever `AlertDecision` it receives through to a
 tap — a real check of the wiring, and no check at all of the guard's safety claim: that a real
 vision call, looking at a real alert on a real screen, lands on the correct dismiss control rather
 than on a destructive button beside it. Nothing in the suite ever asked a real model to look at a

@@ -194,7 +194,7 @@ stays labeled, even when another item is reclassified away from it.
 Log:
 
 - Implemented both units in one change: the reconciling classifier
-  (`scripts/sync_roadmap_topic_labels.py`, unit-tested in `tests/test_sync_roadmap_topic_labels.py`)
+  (`scripts/sync_roadmap_topic_labels.py`, unit-tested in `tests/roadmap/test_sync_roadmap_topic_labels.py`)
   and the `roadmap-topic-labels.yml` workflow that applies its actions to the PR. Pre-merge review
   found the originally-specified base→head delta was not convergent across pushes (it accumulated
   both labels when a new item was reclassified mid-review); reshaped piece 2 to reconcile a desired

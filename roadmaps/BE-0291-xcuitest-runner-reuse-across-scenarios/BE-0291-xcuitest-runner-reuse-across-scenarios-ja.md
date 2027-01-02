@@ -116,7 +116,7 @@ run の途中でクラッシュしたり、ウェッジしたりしたランナ�
 - [x] Unit 3 — ランナーの所有権をプールへ移し、run set の終了、 actuator の切り替え、障害でティアダウンする。
 - [x] Unit 4 — 死んだウォームランナーをキャッシュミスとして扱うクラッシュ回復。
 - [x] Unit 5 — 償却を決定論的に証明しました（複数シナリオのスイートでランナーの spawn がデバイスごと
-  1 回になることを `tests/runner/test_pool.py` / `tests/test_xcuitest_environment.py` で検証）。名前を
+  1 回になることを `tests/runner/test_pool.py` / `tests/platform_lifecycle/test_xcuitest_environment.py` で検証）。名前を
   付けた Simulator + Xcode 環境でのスイート単位の起動時間のウォールクロック計測は、fast gate が持たない
   実機での確認事項として残します。
 

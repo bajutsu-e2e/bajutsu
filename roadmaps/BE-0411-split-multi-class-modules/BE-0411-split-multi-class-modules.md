@@ -213,7 +213,7 @@ Batch 7's commit also updates the `ignore_imports` entry in `pyproject.toml`. `m
     entry point. Splitting per class would re-partition the suite along a boundary its cases do
     not follow. It would not mirror the source, which is what this unit asked for.
   - The navigability cost this item exists to remove is real on the test side too.
-    `tests/test_adb.py` runs to 2,730 lines and `tests/test_xcuitest.py` to 2,395. The boundary
+    `tests/drivers/test_adb.py` runs to 2,730 lines and `tests/drivers/test_xcuitest.py` to 2,395. The boundary
     that would divide them is subject matter, not class. Drawing it needs a design of its own.
     That design must settle where each subject ends and whether a size ceiling enforces the
     result. It must also keep the unique filenames pytest's `prepend` import mode requires.

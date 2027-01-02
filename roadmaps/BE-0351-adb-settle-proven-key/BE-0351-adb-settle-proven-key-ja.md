@@ -202,7 +202,7 @@ resident channel 上の隙間です。今回診断したフレークが走って
 
 ### 機械的に検証可能な成果
 
-`tests/test_adb.py`が、状態遷移のテストを持ちます。
+`tests/drivers/test_adb.py`が、状態遷移のテストを持ちます。
 
 - `test_settle_does_not_trust_a_coincidental_match_with_no_catchup_pending`は、フェイクの`run`
   シーケンスに対して、キャッシュの偶然一致バグを直接再現します。修正前のコードに対しては失敗します。
@@ -215,14 +215,14 @@ resident channel 上の隙間です。今回診断したフレークが走って
 
 ほかのテストファイルは、周辺の挙動を固定します。
 
-- `tests/test_adb_lifecycle.py`の`test_relauncher_invalidates_the_driver_settled_cache`と
+- `tests/drivers/test_adb_lifecycle.py`の`test_relauncher_invalidates_the_driver_settled_cache`と
   `test_crawl_reset_invalidates_the_driver_settled_cache`は、ドライバ自身のアクチュエータの外から
   `invalidate_settled_cache()`に到達する、2 つの lifecycle 呼び出し箇所を固定します。
-- `tests/test_evidence.py`と`tests/test_adb_resident.py`は、`write_raw_tree`の次の挙動をカバーします。
+- `tests/evidence/test_evidence.py`と`tests/drivers/test_adb_resident.py`は、`write_raw_tree`の次の挙動をカバーします。
   redaction と no-op 挙動、narrow 前ボディの有無、複数ウィンドウの特性化、ラベル規則による拒否です。
   `capture()`の安定ソートが保証する同一読み取りの対応づけも、あわせてカバーします。この対応づけは、
   トークンの順序を問いません。
-- `tests/test_capture_firing.py`の`test_inline_raw_tree_joins_the_pre_step_baseline`と
+- `tests/orchestrator/test_capture_firing.py`の`test_inline_raw_tree_joins_the_pre_step_baseline`と
   `test_inline_raw_tree_is_dropped_inside_a_web_block`は、run loop に残る 2 つの対応づけの性質を固定
   します。1 つ目は、インラインの`rawTree`要求が、pre-action の読み取りに対して取得されることです。この
   読み取りは、`elements`が読み取ったのと同じものです。post-action の食い違った読み取りに対しては、

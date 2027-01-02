@@ -89,8 +89,8 @@ call one shared implementation instead of six private copies:
   whichever reads better at each site.
 - **Cover the shared implementation with its own unit test.** The test checks the client-injection
   short-circuit and the build-once-then-reuse caching. Each class's existing tests then confirm that
-  no call site's behavior changed: `tests/test_claude_agent.py`, `tests/test_claude_triage.py`,
-  `tests/test_alerts.py`, `tests/test_crawl_tabs.py`, and the `claude_enrich_agent.py` and
+  no call site's behavior changed: `tests/agents/test_claude_agent.py`, `tests/agents/test_claude_triage.py`,
+  `tests/orchestrator/test_alerts.py`, `tests/crawl/test_crawl_tabs.py`, and the `claude_enrich_agent.py` and
   `crawl_guide.py` coverage.
 
 ## Alternatives considered

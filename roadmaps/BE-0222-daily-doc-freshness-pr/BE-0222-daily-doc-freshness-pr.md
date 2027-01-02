@@ -238,7 +238,7 @@ drivers, the runner, and tests, so it cannot affect determinism or the app-agnos
   callers `roadmap-refresh.yml` / `docs-refresh.yml`, their contracts
   (`.github/{roadmap,docs}-refresh-prompt.md`), and the deterministic `scripts/refresh_pr.py`
   (path-allowlist enforcement, idempotent no-diff exit, rolling-branch clobber guard, always-Draft
-  human-merged PR) with `tests/test_refresh_pr.py`.
+  human-merged PR) with `tests/tooling/test_refresh_pr.py`.
 
 ## References
 

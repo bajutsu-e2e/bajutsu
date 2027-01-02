@@ -15,8 +15,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from _fakes.stores import FakeObjectStore
 from _shared import _get_json, _post, _serve, queue_repository
-from conftest import FakeObjectStore
 
 from bajutsu import serve as srv
 from bajutsu.common.capability.route_tokens import is_route_token

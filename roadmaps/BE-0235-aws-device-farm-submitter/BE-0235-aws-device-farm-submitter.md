@@ -133,7 +133,7 @@ Device Farm change does not silently break the path.
 - `scripts/devicefarm_submit.py` — the CI-side submitter: `render_test_spec`, `build_package`,
   `verdict_from_manifest` (from Bajutsu's own `manifest.json`, never Device Farm's classification),
   and `submit_and_collect` behind the `DeviceFarmClient` / `Transfer` seams (boto3 lazy-imported).
-  Unit-tested against in-memory fakes (`tests/test_devicefarm_submit.py`).
+  Unit-tested against in-memory fakes (`tests/tooling/test_devicefarm_submit.py`).
 - `demos/showcase/devicefarm/testspec.yml` — a checked-in reference spec.
 - `.github/workflows/devicefarm.yml` — manual, opt-in (`workflow_dispatch`), OIDC-gated, dormant
   until an operator wires up an account.

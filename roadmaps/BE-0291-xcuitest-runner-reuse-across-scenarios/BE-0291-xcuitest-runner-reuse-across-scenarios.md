@@ -116,7 +116,7 @@ The acceptance number is the startup time per suite, not the startup time of a s
 - [x] Unit 3 — Runner ownership moved to the pool; teardown on run-set end, actuator switch, and fault.
 - [x] Unit 4 — Crash recovery treats an unresponsive warm runner as a cache miss.
 - [x] Unit 5 — Amortization proven deterministically (the runner spawns once per device across a
-  multi-scenario suite, `tests/runner/test_pool.py` / `tests/test_xcuitest_environment.py`); the
+  multi-scenario suite, `tests/runner/test_pool.py` / `tests/platform_lifecycle/test_xcuitest_environment.py`); the
   wall-clock per-suite startup saving on a named Simulator + Xcode environment is the on-device
   confirmation, which needs hardware the fast gate lacks.
 

@@ -7,8 +7,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from _fakes.elements import el
 from _orch import FakeClock, _scenario
-from conftest import el
 
 from bajutsu.common.assertions import EvalContext, evaluate_one
 from bajutsu.common.drivers.fake import FakeDriver

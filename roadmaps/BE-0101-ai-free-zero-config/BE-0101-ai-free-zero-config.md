@@ -195,7 +195,7 @@ stays app-agnostic.
 
 - Shipped all four pieces in one change: `bajutsu/capabilities.py` (the single classification,
   consumed by `--help`, the docs page, `doctor`, and the zero-config test), `bajutsu/ai_availability.py`
-  (unified reachability across the SDK and Claude Code CLI backends), `tests/test_zero_config.py`
+  (unified reachability across the SDK and Claude Code CLI backends), `tests/cli/test_zero_config.py`
   (import-time guard + no-AI-setup regression over the Claude-free set), and the surfacing — grouped
   `bajutsu --help`, the optional `doctor` "Claude (optional)" section, and `serve`'s disabled
   record / crawl tabs with an inline explanation. Docs: `docs/ai-boundary.md` (+ ja mirror).

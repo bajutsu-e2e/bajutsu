@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
+from _fakes.stores import FakeObjectStore
 from _shared import FakeProc, project
-from conftest import FakeObjectStore
 
 from bajutsu import serve as srv
 from bajutsu.serve import operations as ops

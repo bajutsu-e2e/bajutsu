@@ -20,9 +20,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _fakes.stores import FakeObjectStore
 from _waits import wait_until
 from _worker_fakes import answer_posts
-from conftest import FakeObjectStore
 from sqlalchemy import create_engine
 from typer.testing import CliRunner
 
