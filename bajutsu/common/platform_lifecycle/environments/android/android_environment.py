@@ -15,7 +15,7 @@ from bajutsu.common.backend_cli import adb
 from bajutsu.common.capability.settings_support import enforce_settings, route_for
 from bajutsu.common.config import Effective, require_android, resolve_preconditions
 from bajutsu.common.config.preconditions import ResolvedPreconditions
-from bajutsu.common.crawl_seams import AliveCheck, ClearBlocking, Recover, Reset
+from bajutsu.common.crawl_seams import Reset
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.webview import CdpDomSource
 from bajutsu.common.evidence import intervals
@@ -23,8 +23,8 @@ from bajutsu.common.evidence.network import Collector
 from bajutsu.common.orchestrator import DeviceControl, RelaunchFn
 from bajutsu.common.platform_lifecycle import readiness
 from bajutsu.common.platform_lifecycle.device_control import android_device_control
-from bajutsu.common.platform_lifecycle.prestart import Prestart
-from bajutsu.common.platform_lifecycle.protocols import CollectorHost, ProvisionProfile
+from bajutsu.common.platform_lifecycle.environments._base import _BaseEnvironment
+from bajutsu.common.platform_lifecycle.protocols import ProvisionProfile
 from bajutsu.common.platform_lifecycle.webview_source import NO_WEBVIEW_SOURCE, WebViewSource
 from bajutsu.common.scenario import Relaunch, Scenario
 
@@ -103,7 +103,7 @@ def _newest_tombstone(listing: str, launched_at: float) -> str | None:
     return newest[1] if newest is not None else None
 
 
-class AndroidEnvironment:
+class AndroidEnvironment(_BaseEnvironment):
     """The Android emulator lifecycle via `adb` (the adb backend's environment).
 
     `start` runs the adb sequence — boot-readiness wait → optional APK (re)install → `pm clear` for a
@@ -199,9 +199,6 @@ class AndroidEnvironment:
 
     def resolve_device(self, udid: str) -> str:
         return adb.resolve_serial(udid, self._run)
-
-    def captures_video(self) -> bool:
-        return False  # screenrecord is a driver-interval capture, not the record command's video
 
     def start(
         self,
@@ -524,20 +521,6 @@ class AndroidEnvironment:
     def device_catalog(self) -> dict[str, dict[str, str]]:
         return adb.device_catalog(self._run)
 
-    def observes_network_via_driver(self) -> bool:
-        # No native network monitor to actuate, so the app reports each exchange to the host
-        # collector over `bridge_collector`'s `adb reverse` tunnel instead (BE-0283) — the same
-        # external-receiver shape as iOS, and a real capture rather than a mocked one.
-        return False
-
-    def collector_host(self, eff: Effective) -> CollectorHost:  # noqa: ARG002  # Environment shape
-        return (
-            CollectorHost()
-        )  # `adb reverse` makes the host's loopback the emulator's (`bridge_collector`)
-
-    def reach_device_port(self, eff: Effective, port: int) -> tuple[int, Callable[[], None]]:  # noqa: ARG002  # Environment shape
-        return port, lambda: None  # nothing between the host and the port to bridge
-
     def webview_source(self, eff: Effective) -> WebViewSource:
         # The WebView already serves CDP on its own DevTools socket, so the app binds no port and
         # learns none: `CdpDomSource` forwards the socket per `web:` block instead (BE-0482).
@@ -554,9 +537,6 @@ class AndroidEnvironment:
         # the running interval (`_prestart_video` / `prestarted_intervals`) instead of the driver's
         # on-demand `driver_interval("video")`. The pool reads this to wire `record_video_dir` in.
         return True
-
-    def request_prestart(self, request: Prestart) -> None:
-        """Ignored: only the XCUITest Simulator's warm path prestarts on request (BE-0586)."""
 
     def prestarted_intervals(self) -> list[intervals.Interval]:
         """Interval captures begun during `start()`, before the app launched, for the sink to adopt.
@@ -1016,29 +996,6 @@ class AndroidEnvironment:
         finally:
             e.force_stop(package)
 
-    def has_reusable_resident(self) -> bool:
-        # The UI Automator read channel (BE-0245) is torn down per lease; amortizing it across leases
-        # is out of scope for BE-0291 (which targets the XCUITest runner's cold startup).
-        return False
-
-    def request_device_replacement(self) -> None:
-        # Nothing to serve the request with: an emulator or handset is brought up out of band, and
-        # the wedge shape BE-0354 escalates for is the XCUITest runner channel's, which this backend
-        # has no counterpart to. Restarting the emulator process stays the separate follow-up BE-0353
-        # named. The crash retry keeps its forced-erase rung here, unchanged.
-        return None
-
-    def replaced_device(self) -> str | None:
-        # An adb device (emulator or handset) is brought up out of band, so this lifecycle never
-        # creates one to replace it.
-        return None
-
-    def take_crash_snapshot(self) -> Callable[[], list[tuple[str, bytes]]]:
-        # This backend spawns no host-side resident whose output it captures: the UI Automator server
-        # runs on the device and its failures reach the driver directly, so there is no host log or
-        # crash report of its own to copy into the scenario's directory (BE-0421).
-        return list
-
     def app_crash_artifacts(self) -> list[tuple[str, bytes]]:
         """The `logcat` crash block for the app under test's own crash (BE-0424).
 
@@ -1161,9 +1118,6 @@ class AndroidEnvironment:
                 self._serial,
             )
 
-    def end_lease(self, driver: base.Driver, eff: Effective) -> None:
-        self.teardown(driver, eff)  # no warm resident kept: a lease's end is its full teardown
-
     def has_devices(self) -> bool:
         return True
 
@@ -1189,15 +1143,6 @@ class AndroidEnvironment:
             readiness.await_ready(driver, ready_sel=eff.start_when, id_namespaces=eff.id_namespaces)
 
         return reset
-
-    def crawl_aliveness(self) -> AliveCheck | None:
-        return None  # the engine reads the accessibility tree for device crash detection
-
-    def crawl_recover(self) -> Recover | None:
-        return None  # no in-lane recovery: a wedged device surfaces as a DeviceError
-
-    def crawl_dialog_clearer(self) -> ClearBlocking | None:
-        return None  # OS prompts are handled by the optional alert guard, wired by the CLI
 
 
 def _require_front_app(driver: base.Driver) -> None:

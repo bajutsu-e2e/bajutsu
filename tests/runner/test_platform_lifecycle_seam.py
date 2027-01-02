@@ -10,7 +10,7 @@ from __future__ import annotations
 import base64
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from _runner import _eff, _ios_eff, _web_eff
@@ -243,6 +243,12 @@ def test_network_observation_strategy_is_per_platform() -> None:
     assert WebEnvironment("playwright").observes_network_via_driver() is True
     assert XcuitestEnvironment("xcuitest", "UDID").observes_network_via_driver() is False
     assert FakeEnvironment("fake", "UDID").observes_network_via_driver() is False
+
+
+def test_a_device_backend_hooks_no_collector() -> None:
+    # Only a driver-observed platform hooks one; the pool asks `observes_network_via_driver` first.
+    with pytest.raises(NotImplementedError):
+        XcuitestEnvironment("xcuitest", "UDID").hook_collector(FakeDriver([]), cast(Any, None))
 
 
 def test_only_android_mirrors_the_collector_port_onto_the_device() -> None:

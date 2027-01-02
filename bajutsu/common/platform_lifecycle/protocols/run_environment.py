@@ -315,8 +315,7 @@ class RunEnvironment(Protocol):
         already-decided failure into a different one.
 
         Default: `[]`. Only XCUITest (the `.ips` report) and adb (`logcat`'s crash buffer) capture
-        anything; `RunEnvironment` is a structural protocol no concrete class subclasses, so each of
-        the others declares its own one-line no-op rather than inheriting one.
+        anything; the others inherit the no-op from `environments._base._BaseEnvironment`.
         """
 
     def app_crash_tombstone(self) -> list[tuple[str, bytes]]:
@@ -332,7 +331,7 @@ class RunEnvironment(Protocol):
         moves the marker *forward*, so the worst this bound can do is miss a tombstone, never attach
         an older one under the wrong name.
 
-        Default: `[]` — every backend but adb, for the same structural-protocol reason as above.
+        Default: `[]` — every backend but adb, inherited the same way as above.
         """
 
     def replaced_device(self) -> str | None:
