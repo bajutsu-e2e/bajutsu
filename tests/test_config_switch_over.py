@@ -596,9 +596,9 @@ def test_the_mcp_run_tool_passes_its_worker_config_on(
 
 def test_an_appium_worker_advertises_its_environment_and_the_run_intent_alone() -> None:
     from bajutsu.common.capability.route_tokens import ROUTE_AWARE_TOKEN, is_route_token
-    from bajutsu.serve.cli import worker as worker_mod
+    from bajutsu.serve.cli import worker_capabilities
 
-    caps = worker_mod._advertised_capabilities("", "", _grid(), "linux")
+    caps = worker_capabilities._advertised_capabilities("", "", _grid(), "linux")
     # The live route's tokens ride along (BE-0467), and the run-intent token (BE-0484), which no
     # plain job requires; nothing else a local job could match.
     assert [c for c in caps if not is_route_token(c) and not c.startswith("route:")] == [
@@ -611,17 +611,17 @@ def test_an_appium_worker_advertises_its_environment_and_the_run_intent_alone() 
         if c not in (ROUTE_AWARE_TOKEN, "job:run-intent")
     )
     with pytest.raises(typer.BadParameter, match="takes no --platform"):
-        worker_mod._advertised_capabilities("ios", "", _grid(), "linux")
-    worker_mod._register_environment_or_exit("appium")  # no batch provider to register
+        worker_capabilities._advertised_capabilities("ios", "", _grid(), "linux")
+    worker_capabilities._register_environment_or_exit("appium")  # no batch provider to register
 
 
 def test_a_devicefarm_host_file_starts_no_worker() -> None:
     # `devicefarm-host` is the run a Device Farm package carries (BE-0465), never a worker of its own:
     # it would lease jobs it has no device for, so the worker stops at startup and says why.
-    from bajutsu.serve.cli import worker as worker_mod
+    from bajutsu.serve.cli import worker_capabilities
 
     with pytest.raises(typer.BadParameter, match="Device Farm package"):
-        worker_mod._register_environment_or_exit("devicefarm-host")
+        worker_capabilities._register_environment_or_exit("devicefarm-host")
 
 
 def test_an_appium_worker_runs_run_specs_and_refuses_a_batch() -> None:

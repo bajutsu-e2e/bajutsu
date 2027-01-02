@@ -25,6 +25,7 @@ from bajutsu import serve as srv
 from bajutsu.serve import jobs
 from bajutsu.serve.capabilities import machine_capability
 from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import worker_execution, worker_http
 from bajutsu.serve.operations._common import NO_WORKER_NOTICE
 from bajutsu.serve.operations.dispatch import _register_and_dispatch
 from bajutsu.serve.server.app import make_app
@@ -174,7 +175,7 @@ def _worker_through(client: TestClient, monkeypatch: pytest.MonkeyPatch, project
             raise _StopLoop
         return resp.status_code, (resp.json() if resp.content else {})
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
+    monkeypatch.setattr(worker_http, "post_json", post)
     monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *_a: ["platform:ios"])
     with pytest.raises(_StopLoop):
         worker_mod.worker(
@@ -278,7 +279,7 @@ def test_ai_triage_gets_the_stored_key_through_the_lease_alone(
         seen["secret_env"] = kwargs.get("secret_env")
         return real_execute(spec, **kwargs)
 
-    monkeypatch.setattr(worker_mod, "execute_job_spec", execute)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", execute)
     state = _local_start(tmp_path, _project(tmp_path))
     state.popen = _no_spawn_here
     client = TestClient(make_app(state))

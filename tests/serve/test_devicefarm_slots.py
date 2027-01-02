@@ -9,7 +9,9 @@ The server-side budget settings that capped the fan-out for one release are gone
 
 from __future__ import annotations
 
+import contextlib
 import itertools
+import signal
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -27,6 +29,15 @@ from bajutsu.common import deprecations
 from bajutsu.serve import batch_provider as bp
 from bajutsu.serve import operations as ops
 from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import (
+    worker_execution,
+    worker_heartbeat,
+    worker_http,
+    worker_lease,
+    worker_slots,
+    worker_upload,
+    worker_workspace,
+)
 from bajutsu.serve.logbus import InMemoryLogBus
 from bajutsu.serve.operations.dispatch import start_run_set
 from bajutsu.serve.server.db import SqlRepository
@@ -156,8 +167,8 @@ def _fan_out_state(
     store = FakeObjectStore()
     signed = "https://signed.example/"
     monkeypatch.setattr(
-        worker_mod,
-        "_get_file",
+        worker_http,
+        "get_file",
         lambda url, dest, **_k: dest.write_bytes(store.objects[url.removeprefix(signed)]),
     )
     project = tmp_path / "project"
@@ -244,20 +255,20 @@ def _start_worker(
     server: _Server,
     tmp_path: Path,
     *,
-    wid: str,
+    worker_id: str,
     slots: int,
     stopped: Callable[[], bool],
     worker_file: Path,
-) -> tuple[threading.Thread, worker_mod._SlotShutdown]:
-    shutdown = worker_mod._SlotShutdown()
+) -> tuple[threading.Thread, worker_slots._SlotShutdown]:
+    shutdown = worker_slots._SlotShutdown()
     thread = threading.Thread(
-        target=worker_mod._serve_slots,
+        target=worker_slots._serve_slots,
         kwargs={
             "url": "http://server",
             "auth_token": None,
-            "wid": wid,
+            "worker_id": worker_id,
             "caps": _DF_CAPS,
-            "work": tmp_path / wid,
+            "work": tmp_path / worker_id,
             "poll_interval": 0.01,
             "heartbeat_interval": 0.05,
             "worker_file": worker_file,
@@ -300,17 +311,17 @@ def test_a_full_worker_sends_no_lease_request_until_a_result_is_posted(
     cloud = _Cloud()
     _register(cloud)
     server = _Server(state)
-    monkeypatch.setattr(worker_mod, "_post_json", server)
+    monkeypatch.setattr(worker_http, "post_json", server)
     # Hold the first job's evidence upload until the third job is scheduled: the first job has then
     # freed its place but not its workspace, so the third must get a workspace of its own.
-    upload = worker_mod._upload_evidence
+    upload = worker_upload._upload_evidence
 
     def held_upload(job_work: Path, run_id: str, **kwargs: Any) -> None:
         if run_id == f"20260101-{first}":
             _until(lambda: len(cloud.scheduled) == 3)
         upload(job_work, run_id, **kwargs)
 
-    monkeypatch.setattr(worker_mod, "_upload_evidence", held_upload)
+    monkeypatch.setattr(worker_lease, "_upload_evidence", held_upload)
 
     # The loop asks `stopped` once per iteration, so its calls count the polls that really ran.
     polls = itertools.count(1)
@@ -323,7 +334,7 @@ def test_a_full_worker_sends_no_lease_request_until_a_result_is_posted(
     thread, _shutdown = _start_worker(
         server,
         tmp_path,
-        wid="w1",
+        worker_id="w1",
         slots=2,
         stopped=stopped,
         worker_file=_worker_file(tmp_path, slots=2),
@@ -371,11 +382,11 @@ def test_the_slots_of_one_group_share_the_app_and_the_package_upload(
     cloud = _Counting()
     _register(cloud)
     server = _Server(state)
-    monkeypatch.setattr(worker_mod, "_post_json", server)
+    monkeypatch.setattr(worker_http, "post_json", server)
     thread, _shutdown = _start_worker(
         server,
         tmp_path,
-        wid="w1",
+        worker_id="w1",
         slots=2,
         stopped=lambda: server.count("/api/worker/result") >= 2,
         worker_file=_worker_file(tmp_path, slots=2),
@@ -410,11 +421,11 @@ def test_a_shutdown_lets_leases_lapse_and_a_restarted_worker_resumes_every_run(
     cloud = _Cloud()
     _register(cloud)
     server = _Server(state)
-    monkeypatch.setattr(worker_mod, "_post_json", server)
+    monkeypatch.setattr(worker_http, "post_json", server)
     worker_file = _worker_file(tmp_path, slots=2)
 
     first, shutdown = _start_worker(
-        server, tmp_path, wid="w1", slots=2, stopped=lambda: False, worker_file=worker_file
+        server, tmp_path, worker_id="w1", slots=2, stopped=lambda: False, worker_file=worker_file
     )
     _until(lambda: server.count("/api/worker/batch-run") == 2)
     shutdown.request()  # what a SIGTERM to the worker does
@@ -430,7 +441,7 @@ def test_a_shutdown_lets_leases_lapse_and_a_restarted_worker_resumes_every_run(
     second, _ = _start_worker(
         server,
         tmp_path,
-        wid="w2",
+        worker_id="w2",
         slots=2,
         stopped=lambda: server.count("/api/worker/result") >= 2,
         worker_file=worker_file,
@@ -446,7 +457,7 @@ def test_a_shutdown_lets_leases_lapse_and_a_restarted_worker_resumes_every_run(
 def test_a_shutdown_stops_a_run_whose_arn_the_server_does_not_hold(tmp_path: Path) -> None:
     # The stop lands between scheduling the run and storing its ARN. Nobody could resume such a run,
     # so leaving it would only hold a device until Device Farm ends it: the slot stops it instead.
-    shutdown = worker_mod._SlotShutdown()
+    shutdown = worker_slots._SlotShutdown()
 
     class _StopAtSchedule(_Cloud):
         def schedule_run(self, **kwargs: Any) -> dict[str, Any]:
@@ -476,8 +487,8 @@ def test_a_shutdown_stops_a_run_whose_arn_the_server_does_not_hold(tmp_path: Pat
     }
     lost = threading.Event()
     shutdown.attach(lost)
-    checkpoint = worker_mod._LeaseCheckpoint(
-        url="http://server", auth_token=None, wid="w1", job_id="j1", stored=None, lost=lost
+    checkpoint = worker_execution._LeaseCheckpoint(
+        url="http://server", auth_token=None, worker_id="w1", job_id="j1", stored=None, lost=lost
     )
 
     job = execute_job_spec(
@@ -489,7 +500,7 @@ def test_a_shutdown_stops_a_run_whose_arn_the_server_does_not_hold(tmp_path: Pat
 
 
 def test_slot_workspaces_are_never_shared_while_a_job_holds_one(tmp_path: Path) -> None:
-    dirs = worker_mod._SlotDirs(tmp_path)
+    dirs = worker_workspace._SlotDirs(tmp_path)
     first, second = dirs.acquire(), dirs.acquire()
     assert first != second and first.is_dir() and second.is_dir()
     dirs.release(first)
@@ -498,7 +509,7 @@ def test_slot_workspaces_are_never_shared_while_a_job_holds_one(tmp_path: Path) 
 
 
 def test_a_second_stop_ends_the_wait_for_the_slots() -> None:
-    shutdown = worker_mod._SlotShutdown()
+    shutdown = worker_slots._SlotShutdown()
     lost = threading.Event()
     shutdown.attach(lost)
     assert shutdown.pgid() is None and not shutdown.stopping
@@ -517,18 +528,18 @@ def test_a_slot_that_fails_frees_its_place(monkeypatch: pytest.MonkeyPatch, tmp_
     def boom(*_a: Any, **_k: Any) -> Any:
         raise RuntimeError("unexpected")
 
-    monkeypatch.setattr(worker_mod, "_run_with_heartbeat", boom)
+    monkeypatch.setattr(worker_slots, "_run_with_heartbeat", boom)
     freed: list[bool] = []
-    dirs = worker_mod._SlotDirs(tmp_path)
-    worker_mod._run_slot(
+    dirs = worker_workspace._SlotDirs(tmp_path)
+    worker_slots._run_slot(
         body={"job_id": "j1", "spec": {}},
         dirs=dirs,
-        groups=worker_mod._GroupDirs(tmp_path),
+        groups=worker_workspace._GroupDirs(tmp_path),
         free=lambda: freed.append(True),
-        shutdown=worker_mod._SlotShutdown(),
+        shutdown=worker_slots._SlotShutdown(),
         url="http://server",
         auth_token=None,
-        wid="w1",
+        worker_id="w1",
         heartbeat_interval=0.05,
         worker_file=None,
         environment="devicefarm",
@@ -550,17 +561,17 @@ def test_a_slot_whose_run_raises_leaves_no_batch_tree_behind(
         (tree / "app.apk").write_bytes(b"APK")
         raise RuntimeError("unexpected")
 
-    monkeypatch.setattr(worker_mod, "_run_with_heartbeat", boom)
-    dirs = worker_mod._SlotDirs(tmp_path)
-    worker_mod._run_slot(
+    monkeypatch.setattr(worker_slots, "_run_with_heartbeat", boom)
+    dirs = worker_workspace._SlotDirs(tmp_path)
+    worker_slots._run_slot(
         body={"job_id": "j1", "group_id": "g1", "spec": {"materials": {"a.yaml": ""}}},
         dirs=dirs,
-        groups=worker_mod._GroupDirs(tmp_path),
+        groups=worker_workspace._GroupDirs(tmp_path),
         free=lambda: None,
-        shutdown=worker_mod._SlotShutdown(),
+        shutdown=worker_slots._SlotShutdown(),
         url="http://server",
         auth_token=None,
-        wid="w1",
+        worker_id="w1",
         heartbeat_interval=0.05,
         worker_file=None,
         environment="devicefarm",
@@ -593,21 +604,21 @@ def test_a_grouped_job_that_cannot_use_its_group_s_directory_still_runs(
         runs.append((spec, group))
         raise RuntimeError("stop")
 
-    monkeypatch.setattr(worker_mod, "_run_with_heartbeat", run)
-    worker_mod._run_slot(
+    monkeypatch.setattr(worker_slots, "_run_with_heartbeat", run)
+    worker_slots._run_slot(
         body={
             "job_id": "j1",
             "group_id": group_id,
             "compat_key": "k1",
             "spec": {"materials": {"a.yaml": ""}, **spec},
         },
-        dirs=worker_mod._SlotDirs(tmp_path),
-        groups=worker_mod._GroupDirs(tmp_path),
+        dirs=worker_workspace._SlotDirs(tmp_path),
+        groups=worker_workspace._GroupDirs(tmp_path),
         free=lambda: None,
-        shutdown=worker_mod._SlotShutdown(),
+        shutdown=worker_slots._SlotShutdown(),
         url="http://server",
         auth_token=None,
-        wid="w1",
+        worker_id="w1",
         heartbeat_interval=0.05,
         worker_file=None,
         environment=environment,
@@ -623,23 +634,23 @@ def test_a_runner_already_done_under_a_shutdown_leaves_the_lease_to_lapse() -> N
     runner.join()
     lost = threading.Event()
     lost.set()
-    assert worker_mod._beat_until_done(
+    assert worker_heartbeat._beat_until_done(
         runner, beat=lambda: 200, interval=0.01, lost=lost, streamer=None
     )
 
 
 def test_a_malformed_lease_frees_its_place_and_takes_no_workspace(tmp_path: Path) -> None:
     freed: list[bool] = []
-    dirs = worker_mod._SlotDirs(tmp_path)
-    worker_mod._run_slot(
+    dirs = worker_workspace._SlotDirs(tmp_path)
+    worker_slots._run_slot(
         body={"job_id": "j1"},  # no spec
         dirs=dirs,
-        groups=worker_mod._GroupDirs(tmp_path),
+        groups=worker_workspace._GroupDirs(tmp_path),
         free=lambda: freed.append(True),
-        shutdown=worker_mod._SlotShutdown(),
+        shutdown=worker_slots._SlotShutdown(),
         url="http://server",
         auth_token=None,
-        wid="w1",
+        worker_id="w1",
         heartbeat_interval=0.05,
         worker_file=None,
         environment="devicefarm",
@@ -651,19 +662,19 @@ def test_a_malformed_lease_frees_its_place_and_takes_no_workspace(tmp_path: Path
 def test_a_failing_lease_loop_still_lets_in_flight_leases_lapse(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    shutdown = worker_mod._SlotShutdown()
+    shutdown = worker_slots._SlotShutdown()
     lost = threading.Event()
     shutdown.attach(lost)  # a slot already in flight
 
     def boom(*_a: Any) -> Any:
         raise RuntimeError("lease exploded")
 
-    monkeypatch.setattr(worker_mod, "_lease_bundle", boom)
+    monkeypatch.setattr(worker_slots, "_lease_bundle", boom)
     with pytest.raises(RuntimeError, match="lease exploded"):
-        worker_mod._serve_slots(
+        worker_slots._serve_slots(
             url="http://server",
             auth_token=None,
-            wid="w1",
+            worker_id="w1",
             caps=_DF_CAPS,
             work=tmp_path,
             poll_interval=0.01,
@@ -681,19 +692,19 @@ def test_a_slot_whose_thread_cannot_start_gives_its_place_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     leases = iter([[{"job_id": "j1", "spec": {}}], []])
-    monkeypatch.setattr(worker_mod, "_lease_bundle", lambda *_a: next(leases))
+    monkeypatch.setattr(worker_slots, "_lease_bundle", lambda *_a: next(leases))
 
     class _NoStart(threading.Thread):
         def start(self) -> None:
             raise RuntimeError("cannot start a thread")
 
     monkeypatch.setattr(threading, "Thread", _NoStart)
-    shutdown = worker_mod._SlotShutdown()
+    shutdown = worker_slots._SlotShutdown()
     with pytest.raises(RuntimeError, match="cannot start"):
-        worker_mod._serve_slots(
+        worker_slots._serve_slots(
             url="http://server",
             auth_token=None,
-            wid="w1",
+            worker_id="w1",
             caps=_DF_CAPS,
             work=tmp_path,
             poll_interval=0.01,
@@ -739,8 +750,13 @@ def test_a_resumed_run_skips_the_check_so_its_device_is_not_orphaned(tmp_path: P
 
     def run(stored: str | None) -> Job:
         lost = threading.Event()
-        checkpoint = worker_mod._LeaseCheckpoint(
-            url="http://server", auth_token=None, wid="w1", job_id="j1", stored=stored, lost=lost
+        checkpoint = worker_execution._LeaseCheckpoint(
+            url="http://server",
+            auth_token=None,
+            worker_id="w1",
+            job_id="j1",
+            stored=stored,
+            lost=lost,
         )
         return execute_job_spec(
             spec,
@@ -780,6 +796,28 @@ def test_the_worker_picks_its_loop_from_max_job_concurrency(
         assert seen["slots"] == 2
 
 
+def test_a_slot_worker_stopped_by_a_signal_exits_with_the_signal_status(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bajutsu.serve.server import one_shot
+
+    @contextlib.contextmanager
+    def signalled(_child: object) -> Iterator[Callable[[], int]]:
+        yield lambda: signal.SIGTERM
+
+    monkeypatch.setattr(one_shot, "cancel_on_signals", signalled)
+    monkeypatch.setattr(worker_mod, "_register_environment_or_exit", lambda _e: None)
+    monkeypatch.setattr(worker_mod, "_serve_slots", lambda **_kw: None)
+    worker_file = _worker_file(tmp_path, slots=2)
+
+    result = runner.invoke(
+        app, ["worker", "--worker-config", str(worker_file), "--workdir", str(tmp_path / "w")]
+    )
+
+    assert result.exit_code == 128 + signal.SIGTERM, result.output
+    assert "in-flight leases left to lapse" in result.output
+
+
 # --- unit 5: the worker capability check -----------------------------------------------------------
 
 
@@ -804,7 +842,7 @@ def test_a_scenario_the_worker_cannot_run_fails_before_anything_is_submitted(
     cloud = _Cloud()
     _register(cloud)
     server = _Server(state)
-    monkeypatch.setattr(worker_mod, "_post_json", server)
+    monkeypatch.setattr(worker_http, "post_json", server)
     worker_file = _worker_file(tmp_path, slots=2, extra=extra)
     if drivers is not None:
         text = worker_file.read_text(encoding="utf-8")
@@ -813,7 +851,7 @@ def test_a_scenario_the_worker_cannot_run_fails_before_anything_is_submitted(
     thread, _ = _start_worker(
         server,
         tmp_path,
-        wid="w1",
+        worker_id="w1",
         slots=2,
         stopped=lambda: server.count("/api/worker/result") >= 1,
         worker_file=worker_file,
@@ -874,9 +912,9 @@ def test_a_bundle_lease_keeps_every_runnable_body_and_warns_on_the_rest(
     answer: Any,
     jobs: list[str],
 ) -> None:
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *_a, **_k: (200, answer))
+    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (200, answer))
 
-    bodies = worker_mod._lease_bundle("http://server", None, "w1", [], 3, "devicefarm")
+    bodies = worker_lease._lease_bundle("http://server", None, "w1", [], 3, "devicefarm")
 
     assert [b["job_id"] for b in bodies] == jobs
     assert ("unexpected lease body" in caplog.text) is (
@@ -897,19 +935,19 @@ def test_a_worker_with_more_slots_than_a_lease_may_take_asks_for_the_ceiling(
         asked.append(free)
         raise RuntimeError("stop after one request")
 
-    monkeypatch.setattr(worker_mod, "_lease_bundle", lease)
+    monkeypatch.setattr(worker_slots, "_lease_bundle", lease)
     with pytest.raises(RuntimeError, match="stop after one request"):
-        worker_mod._serve_slots(
+        worker_slots._serve_slots(
             url="http://server",
             auth_token=None,
-            wid="w1",
+            worker_id="w1",
             caps=_DF_CAPS,
             work=tmp_path,
             poll_interval=0.01,
             heartbeat_interval=0.05,
             worker_file=None,
             slots=MAX_LEASE_JOBS + 5,
-            shutdown=worker_mod._SlotShutdown(),
+            shutdown=worker_slots._SlotShutdown(),
             stopped=lambda: False,
             environment="devicefarm",
         )

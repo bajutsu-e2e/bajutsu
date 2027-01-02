@@ -128,7 +128,7 @@ A worker can submit to Device Farm for a run-set instead of running scenarios it
 
 The server registers the provider ([`batch_bootstrap.py`](../../bajutsu/serve/batch_bootstrap.py)) when `DEVICEFARM_PROJECT_ARN` has a value. When that variable is missing, the worker stops at startup with that reason. Bajutsu must run from a source checkout. Each job's package comes from `pyproject.toml`, `tests/`, and `bajutsu/` ([`_package_layout.py`](../../bajutsu/serve/batch_provider/_package_layout.py)). A worker with `environment: devicefarm` advertises `environment:devicefarm`. Jobs route to it by that token. See [how jobs are routed](self-hosting/workers.md#how-jobs-are-routed).
 
-The worker reserves a Device Farm device and does not read it from a pool. So a target that declares a `runsOn` condition stops the job with an error. `environment: devicefarm-host` names the run inside a package. `bajutsu worker` refuses it ([`worker.py`](../../bajutsu/serve/cli/worker.py)).
+The worker reserves a Device Farm device and does not read it from a pool. So a target that declares a `runsOn` condition stops the job with an error. `environment: devicefarm-host` names the run inside a package. `bajutsu worker` refuses it ([`worker_capabilities.py`](../../bajutsu/serve/cli/worker_capabilities.py)).
 
 ## Troubleshooting
 

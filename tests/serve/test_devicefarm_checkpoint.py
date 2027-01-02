@@ -36,6 +36,7 @@ from bajutsu.serve import batch_bootstrap
 from bajutsu.serve import batch_provider as bp
 from bajutsu.serve import operations as ops
 from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import worker_execution, worker_http, worker_workspace
 from bajutsu.serve.logbus import InMemoryLogBus
 from bajutsu.serve.server import one_shot
 from bajutsu.serve.server.db import SqlRepository
@@ -190,9 +191,14 @@ def _route(state: ServeState, calls: list[tuple[str, dict[str, Any]]]) -> Any:
     return post
 
 
-def _checkpoint(job_id: str, wid: str, stored: str | None, lost: threading.Event) -> Any:
-    return worker_mod._LeaseCheckpoint(
-        url="http://server", auth_token=None, wid=wid, job_id=job_id, stored=stored, lost=lost
+def _checkpoint(job_id: str, worker_id: str, stored: str | None, lost: threading.Event) -> Any:
+    return worker_execution._LeaseCheckpoint(
+        url="http://server",
+        auth_token=None,
+        worker_id=worker_id,
+        job_id=job_id,
+        stored=stored,
+        lost=lost,
     )
 
 
@@ -266,7 +272,7 @@ def test_the_worker_places_a_verified_application_inside_the_workspace(
 ) -> None:
     import hashlib
 
-    monkeypatch.setattr(worker_mod, "_get_file", lambda _url, dest, **_k: dest.write_bytes(b"APK"))
+    monkeypatch.setattr(worker_http, "get_file", lambda _url, dest, **_k: dest.write_bytes(b"APK"))
     tree = tmp_path / "tree"
     tree.mkdir()
     spec: dict[str, Any] = {
@@ -274,7 +280,7 @@ def test_the_worker_places_a_verified_application_inside_the_workspace(
         "batch_app": hashlib.sha256(b"APK").hexdigest(),
     }
 
-    worker_mod._place_batch_app(tree, spec, "https://signed/app")
+    worker_workspace._place_batch_app(tree, spec, "https://signed/app")
 
     assert (tree / "build" / "app.apk").read_bytes() == b"APK"
 
@@ -293,7 +299,7 @@ def test_the_worker_refuses_an_application_it_cannot_place(
 ) -> None:
     spec = {"batch": {**_batch(), "app_path": app_path}, "batch_app": sha}
     with pytest.raises(RuntimeError, match=words):
-        worker_mod._place_batch_app(tmp_path, spec, url)
+        worker_workspace._place_batch_app(tmp_path, spec, url)
     assert not (tmp_path.parent / "app.apk").exists()
 
 
@@ -301,11 +307,11 @@ def test_a_corrupted_application_is_left_for_another_attempt(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        worker_mod, "_get_file", lambda _url, dest, **_k: dest.write_bytes(b"TRUNC")
+        worker_http, "get_file", lambda _url, dest, **_k: dest.write_bytes(b"TRUNC")
     )
     spec = {"batch": _batch(), "batch_app": _SHA}
-    with pytest.raises(worker_mod._TransientFetch, match="did not match its digest"):
-        worker_mod._place_batch_app(tmp_path, spec, "https://signed/app")
+    with pytest.raises(worker_workspace._TransientFetch, match="did not match its digest"):
+        worker_workspace._place_batch_app(tmp_path, spec, "https://signed/app")
 
 
 def test_a_one_shot_spec_naming_a_stored_application_is_refused() -> None:
@@ -355,7 +361,7 @@ def test_a_re_leased_job_resumes_the_stored_run_and_never_submits_again(
     # run alone. The job is reclaimed, and the worker that leases it next resumes the same run.
     state, repo = _db_state(tmp_path)
     calls: list[tuple[str, dict[str, Any]]] = []
-    monkeypatch.setattr(worker_mod, "_post_json", _route(state, calls))
+    monkeypatch.setattr(worker_http, "post_json", _route(state, calls))
     project = _project(tmp_path / "project")
     repo.enqueue_job("j1", "o", _host_spec("j1", project))
     first_lost = threading.Event()
@@ -400,7 +406,7 @@ def test_a_stale_holder_stops_the_run_it_could_not_store(
     # The lease moved to another worker before this one stored its ARN: nobody could resume the run,
     # so it is stopped, and the ARN the job's holder may store is left untouched.
     state, repo = _db_state(tmp_path)
-    monkeypatch.setattr(worker_mod, "_post_json", _route(state, []))
+    monkeypatch.setattr(worker_http, "post_json", _route(state, []))
     project = _project(tmp_path / "project")
     repo.enqueue_job("j1", "o", _host_spec("j1", project))
     lease, _code = ops.worker_lease(state, "w1")
@@ -433,12 +439,12 @@ def test_the_save_retries_a_transient_failure(monkeypatch: pytest.MonkeyPatch) -
         code, body = answer
         return code, body
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
+    monkeypatch.setattr(worker_http, "post_json", post)
     slept: list[float] = []
-    checkpoint = worker_mod._LeaseCheckpoint(
+    checkpoint = worker_execution._LeaseCheckpoint(
         url="http://server",
         auth_token=None,
-        wid="w1",
+        worker_id="w1",
         job_id="j1",
         stored=None,
         lost=threading.Event(),
@@ -458,12 +464,12 @@ def test_the_save_gives_up_once_the_lease_is_lost(monkeypatch: pytest.MonkeyPatc
         lost.set()  # the heartbeat saw the 409 while this save was failing
         return 503, {}
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
+    monkeypatch.setattr(worker_http, "post_json", post)
     checkpoint = _checkpoint("j1", "w1", None, lost)
     checkpoint._sleep = lambda _s: None
 
     with pytest.raises(
-        worker_mod._CheckpointLostError, match="lost before run arn:run/1 was stored"
+        worker_execution._CheckpointLostError, match="lost before run arn:run/1 was stored"
     ):
         checkpoint.save("arn:run/1")
 
@@ -482,7 +488,7 @@ def test_a_lost_lease_still_asks_whether_the_run_was_already_stored(
     def sleep(_s: float) -> None:
         lost.set()
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
+    monkeypatch.setattr(worker_http, "post_json", post)
     checkpoint = _checkpoint("j1", "w1", None, lost)
     checkpoint._sleep = sleep
 
@@ -499,17 +505,17 @@ def _answering(monkeypatch: pytest.MonkeyPatch, *answers: tuple[int, Any]) -> li
         code, body = answers[min(len(attempts), len(answers)) - 1]
         return code, body
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
+    monkeypatch.setattr(worker_http, "post_json", post)
     return attempts
 
 
 def test_the_save_gives_up_at_its_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     attempts = _answering(monkeypatch, (503, {}))
     now = [0.0]
-    checkpoint = worker_mod._LeaseCheckpoint(
+    checkpoint = worker_execution._LeaseCheckpoint(
         url="http://server",
         auth_token=None,
-        wid="w1",
+        worker_id="w1",
         job_id="j1",
         stored=None,
         lost=threading.Event(),
@@ -518,7 +524,7 @@ def test_the_save_gives_up_at_its_deadline(monkeypatch: pytest.MonkeyPatch) -> N
         deadline=60.0,
     )
 
-    with pytest.raises(worker_mod._CheckpointTimeoutError, match="within 60s"):
+    with pytest.raises(worker_execution._CheckpointTimeoutError, match="within 60s"):
         checkpoint.save("arn:run/1")
     assert now[0] <= 60.0 and len(attempts) > 1
     assert checkpoint.load() is None
@@ -529,10 +535,10 @@ def test_a_cancel_during_the_retries_stops_the_run(
 ) -> None:
     attempts = _answering(monkeypatch, (503, {}))
     cancelled = threading.Event()
-    checkpoint = worker_mod._LeaseCheckpoint(
+    checkpoint = worker_execution._LeaseCheckpoint(
         url="http://server",
         auth_token=None,
-        wid="w1",
+        worker_id="w1",
         job_id="j1",
         stored=None,
         lost=threading.Event(),
@@ -585,7 +591,7 @@ def test_another_refusal_is_a_server_or_config_error(
 
 def test_a_409_alone_means_a_lost_lease(monkeypatch: pytest.MonkeyPatch) -> None:
     _answering(monkeypatch, (409, {}))
-    with pytest.raises(worker_mod._CheckpointLostError):
+    with pytest.raises(worker_execution._CheckpointLostError):
         _checkpoint("j1", "w1", None, threading.Event()).save("arn:run/1")
 
 
@@ -691,21 +697,21 @@ def test_a_heartbeat_cancel_stops_the_run_and_posts_it_cancelled(
 ) -> None:
     state, repo = _db_state(tmp_path)
     calls: list[tuple[str, dict[str, Any]]] = []
-    monkeypatch.setattr(worker_mod, "_post_json", _route(state, calls))
+    monkeypatch.setattr(worker_http, "post_json", _route(state, calls))
     project = _project(tmp_path / "project")
     repo.enqueue_job("j1", "o", _host_spec("j1", project))
     client = _Client(on_poll=lambda _n: repo.cancel_job("j1"))
     _register(client, sleep=lambda _s: time.sleep(0.02))
     lease, _code = ops.worker_lease(state, "w1")
 
-    result, abandoned, _work = worker_mod._run_with_heartbeat(
+    result, abandoned, _work = worker_execution._run_with_heartbeat(
         lease["spec"],
         job_id="j1",
         work=tmp_path / "worker",
         bundle_urls=None,
         bus=InMemoryLogBus(),
         url="http://server",
-        wid="w1",
+        worker_id="w1",
         auth_token=None,
         heartbeat_interval=0.01,
         environment="devicefarm",
@@ -775,13 +781,13 @@ def test_a_cancel_reaches_a_job_resumed_from_its_stored_arn(tmp_path: Path) -> N
 def _serve_one(state: ServeState, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Run `_serve_leases` until one result is posted; the keys the run's files were put under."""
     calls: list[tuple[str, dict[str, Any]]] = []
-    monkeypatch.setattr(worker_mod, "_post_json", _route(state, calls))
+    monkeypatch.setattr(worker_http, "post_json", _route(state, calls))
     put: list[str] = []
-    monkeypatch.setattr(worker_mod, "_put_file", lambda url, _path, *_a, **_k: put.append(url))
+    monkeypatch.setattr(worker_http, "put_file", lambda url, _path, *_a, **_k: put.append(url))
     worker_mod._serve_leases(
         url="http://server",
         auth_token=None,
-        wid="w1",
+        worker_id="w1",
         caps=["environment:devicefarm"],
         work=tmp_path / "worker",
         poll_interval=0.01,

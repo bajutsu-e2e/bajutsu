@@ -11,15 +11,23 @@ import pytest
 
 from bajutsu.serve import jobs
 from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import (
+    worker_execution,
+    worker_heartbeat,
+    worker_http,
+    worker_log,
+    worker_slots,
+    worker_workspace,
+)
 from bajutsu.serve.server.worker_job import CancelRelay
 from bajutsu.serve.state import Job
 
 
 def _relayed(monkeypatch: pytest.MonkeyPatch, code: int, body: Any) -> tuple[bool, bool]:
     """Whether one log post answered *code* and *body* cancelled the run, and marked it lost."""
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *_a, **_k: (code, body))
+    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (code, body))
     relay, lost = CancelRelay(), threading.Event()
-    worker_mod._post_log("http://cp", "w1", "j1", None, [], relay=relay, lost=lost)
+    worker_log._post_log("http://cp", "w1", "j1", None, [], relay=relay, lost=lost)
     return relay.requested, lost.is_set()
 
 
@@ -40,14 +48,14 @@ def test_a_409_on_the_log_route_stops_the_run_and_drops_it(
 def test_a_409_on_the_heartbeat_stops_the_run_and_drops_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *_a, **_k: (409, {}))
+    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (409, {}))
     relay, lost = CancelRelay(), threading.Event()
-    assert worker_mod._heartbeat("http://cp", "w1", "j1", None, 30.0, relay, lost) == 409
+    assert worker_heartbeat._heartbeat("http://cp", "w1", "j1", None, 30.0, relay, lost) == 409
     assert (relay.requested, lost.is_set()) == (True, True)
 
 
 def test_a_quiet_run_still_asks_about_cancel(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(worker_mod, "_LOG_IDLE_POLL", 0.02)
+    monkeypatch.setattr(worker_log, "_LOG_IDLE_POLL", 0.02)
     asked = threading.Event()
 
     def post(lines: list[str], **_kwargs: object) -> int:
@@ -55,7 +63,7 @@ def test_a_quiet_run_still_asks_about_cancel(monkeypatch: pytest.MonkeyPatch) ->
             asked.set()
         return 200
 
-    streamer = worker_mod._LogStreamer(post)
+    streamer = worker_log._LogStreamer(post)
     streamer.start(0.01)
     try:
         assert asked.wait(5.0)
@@ -64,14 +72,14 @@ def test_a_quiet_run_still_asks_about_cancel(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_a_409_on_the_idle_poll_marks_the_lease_lost(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(worker_mod, "_LOG_IDLE_POLL", 0.02)
+    monkeypatch.setattr(worker_log, "_LOG_IDLE_POLL", 0.02)
     asked = threading.Event()
 
     def post(lines: list[str], **_kwargs: object) -> int:
         asked.set()
         return 409
 
-    streamer = worker_mod._LogStreamer(post)
+    streamer = worker_log._LogStreamer(post)
     streamer.start(0.01)
     try:
         assert asked.wait(5.0)
@@ -84,7 +92,7 @@ def test_a_409_on_the_idle_poll_marks_the_lease_lost(monkeypatch: pytest.MonkeyP
 def test_the_idle_poll_turns_the_streamer_off_without_a_log_route(
     monkeypatch: pytest.MonkeyPatch, code: int
 ) -> None:
-    monkeypatch.setattr(worker_mod, "_LOG_IDLE_POLL", 0.02)
+    monkeypatch.setattr(worker_log, "_LOG_IDLE_POLL", 0.02)
     asked = threading.Event()
     posts: list[list[str]] = []
 
@@ -93,7 +101,7 @@ def test_the_idle_poll_turns_the_streamer_off_without_a_log_route(
         asked.set()
         return code
 
-    streamer = worker_mod._LogStreamer(post)
+    streamer = worker_log._LogStreamer(post)
     streamer.start(0.01)
     try:
         assert asked.wait(5.0)
@@ -126,9 +134,9 @@ def _cancel_on_the_log_route(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, 
             time.sleep(0.01)
         return job
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
-    monkeypatch.setattr(worker_mod, "execute_job_spec", execute)
-    monkeypatch.setattr(worker_mod, "_LOG_IDLE_POLL", 0.02)
+    monkeypatch.setattr(worker_http, "post_json", post)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", execute)
+    monkeypatch.setattr(worker_log, "_LOG_IDLE_POLL", 0.02)
     return results
 
 
@@ -140,7 +148,7 @@ def test_the_lease_loop_cancels_a_run_from_the_log_route(
     worker_mod._serve_leases(
         url="http://server",
         auth_token=None,
-        wid="w1",
+        worker_id="w1",
         caps=[],
         work=tmp_path,
         poll_interval=0.01,
@@ -156,15 +164,15 @@ def test_a_slot_cancels_a_run_from_the_log_route(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     results = _cancel_on_the_log_route(monkeypatch)
-    worker_mod._run_slot(
+    worker_slots._run_slot(
         body={"job_id": "j1", "spec": {"platform": "web"}},
-        dirs=worker_mod._SlotDirs(tmp_path),
-        groups=worker_mod._GroupDirs(tmp_path),
+        dirs=worker_workspace._SlotDirs(tmp_path),
+        groups=worker_workspace._GroupDirs(tmp_path),
         free=lambda: None,
-        shutdown=worker_mod._SlotShutdown(),
+        shutdown=worker_slots._SlotShutdown(),
         url="http://server",
         auth_token=None,
-        wid="w1",
+        worker_id="w1",
         heartbeat_interval=0.05,
         worker_file=None,
         environment="local",
@@ -175,8 +183,8 @@ def test_a_slot_cancels_a_run_from_the_log_route(
 def test_a_409_on_a_log_post_with_no_run_to_stop_is_only_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *_a, **_k: (409, {}))
-    assert worker_mod._post_log("http://cp", "w1", "j1", None, []) == 409
+    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (409, {}))
+    assert worker_log._post_log("http://cp", "w1", "j1", None, []) == 409
 
 
 def test_a_relay_post_that_cannot_reach_the_control_plane_never_raises(
@@ -185,8 +193,8 @@ def test_a_relay_post_that_cannot_reach_the_control_plane_never_raises(
     def unreachable(*_a: Any, **_k: Any) -> tuple[int, Any]:
         raise OSError("connection refused")
 
-    monkeypatch.setattr(worker_mod, "_post_json", unreachable)
-    reply = worker_mod._post_relay("http://cp", "w1", "j1", None, "/api/worker/handoff", {})
+    monkeypatch.setattr(worker_http, "post_json", unreachable)
+    reply = worker_log._post_relay("http://cp", "w1", "j1", None, "/api/worker/handoff", {})
     assert reply == (None, None)
 
 

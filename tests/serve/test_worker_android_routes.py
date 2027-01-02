@@ -19,7 +19,7 @@ from bajutsu.common.capability.worker_capability import (
     reserved_routing_tokens,
 )
 from bajutsu.common.devices.facts import DeviceReadError, android_device_kinds
-from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import worker_capabilities
 
 EMULATOR = "route:android-emulator"
 DEVICE = "route:android-device"
@@ -73,9 +73,9 @@ def _cap(extra: str = "") -> WorkerCapability:
 def _reader(
     cap: WorkerCapability, monkeypatch: pytest.MonkeyPatch, kinds: set[str]
 ) -> Callable[[], set[str]]:
-    monkeypatch.setattr(worker_mod, "_drivable", lambda _c, _h: ["adb"])
+    monkeypatch.setattr(worker_capabilities, "_drivable", lambda _c, _h: ["adb"])
     monkeypatch.setattr("bajutsu.common.devices.facts.android_device_kinds", lambda: kinds)
-    reader = worker_mod._route_reader(None, cap, "linux")
+    reader = worker_capabilities._route_reader(None, cap, "linux")
     assert reader is not None
     return reader
 
@@ -105,12 +105,15 @@ def test_only_the_routes_a_reader_gates_leave_the_startup_set(
 ) -> None:
     # A Mac that offers both drivers but started for Android alone has no devicectl read, so its
     # `ios-device` route stays in the startup set while the Android routes move to the reader.
-    monkeypatch.setattr(worker_mod, "_drivable", lambda _c, _h: ["xcuitest", "adb"])
+    monkeypatch.setattr(worker_capabilities, "_drivable", lambda _c, _h: ["xcuitest", "adb"])
     cap = parse_worker_capability("version: 1\ndrivers: [xcuitest, adb]\n")
-    assert worker_mod._gated_routes(None, cap, "darwin") == ["android-emulator", "android-device"]
-    both = worker_mod._gated_routes(set, cap, "darwin")
+    assert worker_capabilities._gated_routes(None, cap, "darwin") == [
+        "android-emulator",
+        "android-device",
+    ]
+    both = worker_capabilities._gated_routes(set, cap, "darwin")
     assert both == ["ios-device", "android-emulator", "android-device"]
-    gated = worker_mod._device_gated_tokens(both)
+    gated = worker_capabilities._device_gated_tokens(both)
     assert {EMULATOR, DEVICE, IOS_DEVICE} <= gated
     assert "route:ios-simulator" not in gated and "route:web" not in gated
     assert not any(t.startswith("cap:ios-simulator:") for t in gated)
@@ -120,9 +123,9 @@ def test_the_real_device_route_follows_what_devicectl_finds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     cap = parse_worker_capability("version: 1\ndrivers: [xcuitest]\n")
-    monkeypatch.setattr(worker_mod, "_drivable", lambda _c, _h: ["xcuitest"])
+    monkeypatch.setattr(worker_capabilities, "_drivable", lambda _c, _h: ["xcuitest"])
     found: set[str] = set()
-    reader = worker_mod._route_reader(lambda: set(found), cap, "darwin")
+    reader = worker_capabilities._route_reader(lambda: set(found), cap, "darwin")
     assert reader is not None
     assert reader() == set()
     found |= {"device:iphone", "kind:device"}
@@ -140,8 +143,8 @@ def test_a_simulator_only_mac_never_advertises_the_real_device_route(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     cap = parse_worker_capability("version: 1\ndrivers: [xcuitest]\nrealDevices: false\n")
-    monkeypatch.setattr(worker_mod, "_drivable", lambda _c, _h: ["xcuitest"])
-    reader = worker_mod._route_reader(lambda: {"device:iphone"}, cap, "darwin")
+    monkeypatch.setattr(worker_capabilities, "_drivable", lambda _c, _h: ["xcuitest"])
+    reader = worker_capabilities._route_reader(lambda: {"device:iphone"}, cap, "darwin")
     assert reader is not None and IOS_DEVICE not in reader()
 
 
@@ -151,7 +154,7 @@ def test_a_device_cloud_keeps_its_file_stated_routes() -> None:
     def devices() -> set[str]:
         return {"x"}
 
-    assert worker_mod._route_reader(devices, cloud, "linux") is devices
+    assert worker_capabilities._route_reader(devices, cloud, "linux") is devices
 
 
 def test_the_route_prefix_is_reserved() -> None:
@@ -173,24 +176,27 @@ def test_a_lease_names_the_android_route_only_while_the_device_is_attached(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # The startup set keeps no Android route; each lease's set adds it back from the adb read.
-    monkeypatch.setattr(worker_mod, "_drivable", lambda _c, _h: ["adb"])
+    monkeypatch.setattr(worker_capabilities, "_drivable", lambda _c, _h: ["adb"])
     cap = _cap()
-    startup = worker_mod._advertised_capabilities("android", "", cap, "linux")
+    startup = worker_capabilities._advertised_capabilities("android", "", cap, "linux")
     assert DEVICE in startup
     caps = sorted(
-        set(startup) - worker_mod._device_gated_tokens(worker_mod._gated_routes(None, cap, "linux"))
+        set(startup)
+        - worker_capabilities._device_gated_tokens(
+            worker_capabilities._gated_routes(None, cap, "linux")
+        )
     )
     assert not any(c.startswith(("route:android", "cap:android-")) for c in caps)
     attached: set[str] = set()
     monkeypatch.setattr("bajutsu.common.devices.facts.android_device_kinds", lambda: attached)
-    before = worker_mod._route_reader(None, cap, "linux")
+    before = worker_capabilities._route_reader(None, cap, "linux")
     assert before is not None
-    assert worker_mod._advertised(caps, before) == caps
+    assert worker_capabilities._advertised(caps, before) == caps
     # A fresh reader stands for the next re-read, past the cache interval.
     attached.add("device")
-    after = worker_mod._route_reader(None, cap, "linux")
+    after = worker_capabilities._route_reader(None, cap, "linux")
     assert after is not None
-    assert DEVICE in worker_mod._advertised(caps, after)
+    assert DEVICE in worker_capabilities._advertised(caps, after)
 
 
 def test_an_adb_that_times_out_or_is_missing_reads_as_a_device_error() -> None:
@@ -209,13 +215,13 @@ def test_an_adb_that_times_out_or_is_missing_reads_as_a_device_error() -> None:
 def test_a_failed_adb_read_advertises_no_android_route_and_says_why(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr(worker_mod, "_drivable", lambda _c, _h: ["adb"])
+    monkeypatch.setattr(worker_capabilities, "_drivable", lambda _c, _h: ["adb"])
 
     def broken() -> set[str]:
         raise DeviceReadError("adb devices could not be read: gone")
 
     monkeypatch.setattr("bajutsu.common.devices.facts.android_device_kinds", broken)
-    reader = worker_mod._route_reader(None, _cap(), "linux")
+    reader = worker_capabilities._route_reader(None, _cap(), "linux")
     assert reader is not None
     with caplog.at_level("WARNING", logger="bajutsu.worker"):
         assert reader() == set()

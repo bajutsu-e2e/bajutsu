@@ -88,10 +88,10 @@ sequenceDiagram
 
 1. **Submit.** A dispatch route builds the job. [`DbQueueExecutor`](../../bajutsu/serve/server/db_executor.py) inserts a `queued` row with the tokens the job requires.
 2. **Lease.** A worker polls `/api/worker/lease` with the tokens it advertises. The server registers it, then leases the oldest job it can serve ([`worker_lease`](../../bajutsu/serve/operations/worker.py)). That lease is where a run job's spec gets its [run id](../guides/self-hosting/workers.md#run-ids). The reply carries the spec, download URLs, and the org's stored secrets ([`_lease_body`](../../bajutsu/serve/operations/worker.py)).
-3. **Run.** The worker stages a workspace. [`execute_job_spec`](../../bajutsu/serve/server/worker_job.py) then runs the job in its own process group ([`_run_slot`](../../bajutsu/serve/cli/worker.py)).
+3. **Run.** The worker stages a workspace. [`execute_job_spec`](../../bajutsu/serve/server/worker_job.py) then runs the job in its own process group ([`_run_slot`](../../bajutsu/serve/cli/worker_slots.py)).
    The job ends when that process exits, even if a process it left holds the output open ([`jobs.py`](../../bajutsu/serve/jobs.py)).
 4. **Heartbeat and log.** The worker renews the lease and streams log lines. The server publishes them to the job's event stream ([`worker_heartbeat`](../../bajutsu/serve/operations/worker.py), [`worker_log`](../../bajutsu/serve/operations/worker.py)).
-   The worker retries a log post that gets a 5xx. It does not resend one with no answer or a gateway timeout. The server can have published it. The stream states the number of lines the worker gave up on ([`worker.py`](../../bajutsu/serve/cli/worker.py)).
+   The worker retries a log post that gets a 5xx. It does not resend one with no answer or a gateway timeout. The server can have published it. The stream states the number of lines the worker gave up on ([`worker_log.py`](../../bajutsu/serve/cli/worker_log.py)).
 5. **Artifact upload.** The worker uploads the run tree with presigned URLs while it holds the lease.
    See [`_upload_outputs`](../../bajutsu/serve/server/worker_job.py).
 6. **Result.** The worker posts the result with a 20-second timeout per try.
@@ -102,7 +102,7 @@ sequenceDiagram
    The server accepts the result from the lease holder.
    It sets the job `done`, `failed`, or `cancelled` ([`worker_result`](../../bajutsu/serve/operations/worker.py)).
    It also records the run in its history ([`_persist_worker_run`](../../bajutsu/serve/operations/worker.py)).
-7. **Evidence upload.** The worker asks for the evidence URLs before it posts the result ([`_finish_job`](../../bajutsu/serve/cli/worker.py)).
+7. **Evidence upload.** The worker asks for the evidence URLs before it posts the result ([`_finish_job`](../../bajutsu/serve/cli/worker_lease.py)).
    It uploads the copy after the post.
 8. **Report.** The client reads the job's events and the stored run through the server ([API](serve.md#http-api-by-area)).
 
@@ -116,13 +116,13 @@ A job that names files by path on the server machine also requires that machine'
 
 The families are in [serve](serve.md#capability-token-routing) and [workers](../guides/self-hosting/workers.md#how-jobs-are-routed).
 
-The worker checks the job's tokens against its own routes again at claim time. Its devices can change after it registers ([`_claim_refusal`](../../bajutsu/serve/cli/worker.py)).
+The worker checks the job's tokens against its own routes again at claim time. Its devices can change after it registers ([`_claim_refusal`](../../bajutsu/serve/cli/worker_capabilities.py)).
 
 ## Leases and Heartbeats
 
 - A lease binds a job to one worker. That worker alone may send a Heartbeat, a log, or a result for it ([`_lease_owner`](../../bajutsu/serve/operations/worker.py)).
-- Each Heartbeat renews the lease and the worker's liveness ([`worker_heartbeat`](../../bajutsu/serve/operations/worker.py)). The worker sends one per `--heartbeat-interval` ([`worker.py`](../../bajutsu/serve/cli/worker.py)).
-- On a 409 reply the server has reclaimed the lease. The worker cancels the run and posts nothing ([`_finish_job`](../../bajutsu/serve/cli/worker.py)).
+- Each Heartbeat renews the lease and the worker's liveness ([`worker_heartbeat`](../../bajutsu/serve/operations/worker.py)). The worker sends one per `--heartbeat-interval` ([`worker_heartbeat.py`](../../bajutsu/serve/cli/worker_heartbeat.py)).
+- On a 409 reply the server has reclaimed the lease. The worker cancels the run and posts nothing ([`_finish_job`](../../bajutsu/serve/cli/worker_lease.py)).
 - A Heartbeat or log reply can carry `cancel: true`. The worker then stops the run and posts a cancelled result ([cancel semantics](../guides/web-ui.md#cancel-semantics)).
 - The timeout, attempt cap, and decline window are in [leases](../guides/self-hosting/workers.md#leases).
 
@@ -136,12 +136,12 @@ A stopped worker sends no more Heartbeats. The server calls [`sweep_expired_leas
 4. The old worker's late result gets a 409 and cannot overwrite the new run ([`worker_result`](../../bajutsu/serve/operations/worker.py)).
 5. The server drops a silent worker from the routing pool. A queued job that no live worker can serve then shows the no-worker notice.
 
-A transient bundle fetch error leaves the lease to lapse, so the retry runs the job again. Worker-side flakiness never reaches the verdict ([`_finish_job`](../../bajutsu/serve/cli/worker.py)).
+A transient bundle fetch error leaves the lease to lapse, so the retry runs the job again. Worker-side flakiness never reaches the verdict ([`_finish_job`](../../bajutsu/serve/cli/worker_lease.py)).
 
 ## References
 
 - [`bajutsu/serve/cli/serve.py`](../../bajutsu/serve/cli/serve.py)
-- [`bajutsu/serve/cli/worker.py`](../../bajutsu/serve/cli/worker.py)
+- [`bajutsu/serve/cli/worker.py`](../../bajutsu/serve/cli/worker.py) and its `worker_*.py` siblings
 - [`bajutsu/serve/operations/worker.py`](../../bajutsu/serve/operations/worker.py)
 - [`bajutsu/serve/operations/worker_uploads.py`](../../bajutsu/serve/operations/worker_uploads.py)
 - [`bajutsu/serve/operations/_common.py`](../../bajutsu/serve/operations/_common.py)

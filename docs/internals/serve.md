@@ -168,6 +168,21 @@ The server never calls a driver. A worker runs the same code path as `bajutsu ru
    The run also prints the hash of each finished step. The worker lifts it out of the log and posts it to `/api/worker/chain`. Serve keeps the hashes to compare with the manifest ([`operations/run_chain.py`](../../bajutsu/serve/operations/run_chain.py)).
 6. The worker posts the result to `/api/worker/result`. A result that names another [run id](../guides/self-hosting/workers.md#run-ids) gets 409. A cancelled result ends `cancelled`. A result with `error`, or with `ok: false` and no nonzero integer exit code, ends `failed`. Any other result ends `done` and keeps its `runId` and `exitCode`, whatever the exit code. A 409 reply to `heartbeat_job` or to the log route stops the run ([`operations/worker.py`](../../bajutsu/serve/operations/worker.py)).
 
+The worker keeps one concern per module under [`bajutsu/serve/cli/`](../../bajutsu/serve/cli/):
+
+| Module | Concern |
+|---|---|
+| [`worker.py`](../../bajutsu/serve/cli/worker.py) | The command and its one-job-at-a-time poll loop. |
+| [`worker_slots.py`](../../bajutsu/serve/cli/worker_slots.py) | Several jobs at once on a device-cloud worker. |
+| [`worker_capabilities.py`](../../bajutsu/serve/cli/worker_capabilities.py) | Advertised tokens and startup checks. |
+| [`worker_lease.py`](../../bajutsu/serve/cli/worker_lease.py) | Lease, decline, and result posts. |
+| [`worker_heartbeat.py`](../../bajutsu/serve/cli/worker_heartbeat.py) | Lease renewal and abandoning a lost run. |
+| [`worker_log.py`](../../bajutsu/serve/cli/worker_log.py) | Live log, relay posts, and `console.log`. |
+| [`worker_execution.py`](../../bajutsu/serve/cli/worker_execution.py) | Running a job, leased or `--once`. |
+| [`worker_workspace.py`](../../bajutsu/serve/cli/worker_workspace.py) | Workspaces, bundles, overrides, and baselines. |
+| [`worker_upload.py`](../../bajutsu/serve/cli/worker_upload.py) | Presigned run-tree and evidence uploads. |
+| [`worker_http.py`](../../bajutsu/serve/cli/worker_http.py) | The HTTP transport the others share. |
+
 `record` and `crawl` jobs use [`worker_relay.py`](../../bajutsu/serve/cli/worker_relay.py). `ArtifactStreamer` streams artifacts while the job runs. `HandoffRelay` carries human prompts to the UI and back.
 
 ## References
