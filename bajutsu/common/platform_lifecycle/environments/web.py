@@ -8,11 +8,11 @@ from pathlib import Path
 from typing import Any, cast
 
 from bajutsu.common import backends
-from bajutsu.common.backend_cli import simctl
 from bajutsu.common.capability.settings_support import enforce_settings
 from bajutsu.common.config import Effective, require_web
 from bajutsu.common.config.preconditions import ResolvedPreconditions
 from bajutsu.common.crawl_seams import AliveCheck, ClearBlocking, Recover, Reset
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import Collector
 from bajutsu.common.orchestrator import RelaunchFn
@@ -52,7 +52,7 @@ class WebEnvironment(_BaseEnvironment):
         enforce_settings(self._actuator, eff, pre, permissions)
         web = require_web(eff)
         if not web.base_url:
-            raise simctl.DeviceError(
+            raise device_errors.DeviceError(
                 "web backend requires baseUrl (set targets.<name>.subject.url)"
             )
         context = _resolved_context(pre.web_context, eff.base_dir)
@@ -185,7 +185,7 @@ def _check_header_browser(context: WebContext | None, browser: str) -> None:
     """
     if context is None or not context.header_groups() or browser in HEADER_BROWSERS:
         return
-    raise simctl.DeviceError(
+    raise device_errors.DeviceError(
         f"subject.context.headers needs chromium, chrome, edge, or firefox: WebKit has no request "
         f"interception that keeps the scope (BE-0568), but this run uses {browser!r}"
     )
@@ -207,11 +207,11 @@ def _resolved_context(context: WebContext | None, base_dir: Path | None) -> WebC
     given = Path(context.storage_state)
     path = given if given.is_absolute() else (root / given).resolve()
     if not given.is_absolute() and not path.is_relative_to(root):
-        raise simctl.DeviceError(
+        raise device_errors.DeviceError(
             f"subject.context.storageState {context.storage_state!r} resolves outside the suite root"
         )
     if not path.is_file():
-        raise simctl.DeviceError(
+        raise device_errors.DeviceError(
             f"subject.context.storageState {context.storage_state!r} is not a file"
         )
     return context.model_copy(update={"storage_state": str(path)})

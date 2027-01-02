@@ -9,9 +9,9 @@ from typing import Any, cast
 import pytest
 from pydantic import ValidationError
 
-from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import Effective, load_config, resolve
 from bajutsu.common.config.preconditions import resolve_preconditions
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers.playwright import PlaywrightDriver, _Started
 from bajutsu.common.drivers.playwright._bidi_headers import BidiHeaderInjector
 from bajutsu.common.drivers.playwright._request_headers import RequestHeaderInjector, _patterns
@@ -210,7 +210,7 @@ def test_a_supported_engine_keeps_the_headers(browser: str) -> None:
 
 
 def test_webkit_fails_before_the_browser_starts() -> None:
-    with pytest.raises(simctl.DeviceError, match=r"subject\.context\.headers.*webkit"):
+    with pytest.raises(device_errors.DeviceError, match=r"subject\.context\.headers.*webkit"):
         _check_header_browser(_ctx({"X-A": "1"}), "webkit")
 
 
@@ -431,7 +431,7 @@ def test_an_idle_wait_on_a_dead_page_is_a_browser_fault(monkeypatch: pytest.Monk
         raise _PwError("Target page, context or browser has been closed")
 
     cast(Any, drv._page).wait_for_timeout = closed
-    with pytest.raises(simctl.DeviceError):
+    with pytest.raises(device_errors.DeviceError):
         drv.idle(0.05)
 
 

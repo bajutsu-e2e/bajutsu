@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 from urllib.parse import urljoin
 
-from bajutsu.common.backend_cli import simctl
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.actuation import Actuation, ActuationLog, Drained
 from bajutsu.common.drivers.base import _collapse_identical_duplicates
@@ -874,7 +874,7 @@ class PlaywrightDriver(base.UnsupportedOperations):
             got = self._evaluate_across_navigation(tagged_query_script(self._id_attributes))
             if not isinstance(got, dict):
                 # An empty read here would let a negated `exists` pass on a read that never happened.
-                raise simctl.DeviceError(
+                raise device_errors.DeviceError(
                     f"web browser fault: tagged read returned {type(got).__name__}"
                 )
             parts = [got.get("records"), got.get("tagged")]
@@ -935,7 +935,7 @@ class PlaywrightDriver(base.UnsupportedOperations):
                 # give the page one frame for a remount to land instead of retrying in the same tick.
                 with contextlib.suppress(*_playwright_error_types()):
                     self._page.evaluate(_SETTLE_JS)
-        raise simctl.DeviceError(
+        raise device_errors.DeviceError(
             "web browser fault: an iframe detached or navigated while the tree was read"
         )
 
@@ -950,7 +950,7 @@ class PlaywrightDriver(base.UnsupportedOperations):
         results = self._evaluate_across_navigation(css_query_script(strings, self._id_attributes))
         if not isinstance(results, list):
             # Counting zero here would let a negated `exists` pass on a read that never happened.
-            raise simctl.DeviceError(
+            raise device_errors.DeviceError(
                 f"web browser fault: css read returned {type(results).__name__}"
             )
         return parse_css_matches(results, strings)
@@ -978,7 +978,7 @@ class PlaywrightDriver(base.UnsupportedOperations):
             )
             if not isinstance(got, dict) or not isinstance(got.get("css"), list):
                 # Reading zero matches would let a missing attribute pass for a read that never ran.
-                raise simctl.DeviceError(
+                raise device_errors.DeviceError(
                     f"web browser fault: css attribute read returned {type(got).__name__}"
                 )
             records = got.get("rows")
@@ -990,7 +990,7 @@ class PlaywrightDriver(base.UnsupportedOperations):
                 tagged_attribute_script(names, self._id_attributes)
             )
             if not isinstance(got, dict):
-                raise simctl.DeviceError(
+                raise device_errors.DeviceError(
                     f"web browser fault: tagged attribute read returned {type(got).__name__}"
                 )
             records = got.get("records")
@@ -1545,7 +1545,9 @@ class PlaywrightDriver(base.UnsupportedOperations):
             if _is_browser_fault(exc, target):
                 # Raised here rather than left to `_wedge_guard`, which embeds `{exc}` whole: the
                 # wedge reason has to leave the URL out as the step failure below does.
-                raise simctl.DeviceError(f"web browser fault: {_nav_reason(exc, target)}") from exc
+                raise device_errors.DeviceError(
+                    f"web browser fault: {_nav_reason(exc, target)}"
+                ) from exc
             raise base.SelectorError(
                 f"navigate could not load the URL: {_nav_reason(exc, target)}"
             ) from exc
@@ -1675,7 +1677,7 @@ class PlaywrightDriver(base.UnsupportedOperations):
         # the page's listeners run exactly as for a user selection (BE-0191).
         #
         # JS returns a sentinel string instead of throwing: a JS Error from evaluate() passes
-        # through _wedge_guard as a generic simctl.DeviceError (indistinguishable from a browser
+        # through _wedge_guard as a generic device_errors.DeviceError (indistinguishable from a browser
         # crash), so the two failure modes — not a <select>, option value absent — are surfaced as
         # sentinel strings and re-raised here as ElementNotFound (a SelectorError) so the run loop
         # can catch them with the same handler as any other selector failure.
@@ -1740,7 +1742,7 @@ class PlaywrightDriver(base.UnsupportedOperations):
         query = css if css is not None else "input[type=file]"
         found = self._evaluate_across_navigation(file_input_script(query, self._id_attributes))
         if not isinstance(found, dict):
-            raise simctl.DeviceError(
+            raise device_errors.DeviceError(
                 f"web browser fault: file input read returned {type(found).__name__}"
             )
         if "error" in found:

@@ -17,10 +17,10 @@ from pydantic import ValidationError
 from bajutsu.codegen import playwright as pw_codegen
 from bajutsu.codegen import uiautomator as ua_codegen
 from bajutsu.codegen import xcuitest as xc_codegen
-from bajutsu.common.backend_cli import simctl
 from bajutsu.common.backends import capabilities_for, capabilities_for_route, capabilities_for_run
 from bajutsu.common.capability import capability_preflight
 from bajutsu.common.config import Effective, WebConfig, load_config, resolve
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.devices.runs import unpack_conditions
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.adb.adb_driver import AdbDriver
@@ -389,7 +389,7 @@ def test_a_size_the_page_never_reports_fails_the_step_with_both_sizes() -> None:
 def test_any_other_browser_error_stays_a_wedge() -> None:
     page = _Page(fail=_PwError("Target page, context or browser has been closed"))
     drv = PlaywrightDriver("http://app.test/", page=cast(Any, page))
-    with pytest.raises(simctl.DeviceError):
+    with pytest.raises(device_errors.DeviceError):
         drv.set_viewport(375, 812, 5)
 
 

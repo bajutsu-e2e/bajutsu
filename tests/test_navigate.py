@@ -13,8 +13,8 @@ from typing import Any, cast
 import pytest
 from pydantic import ValidationError
 
-from bajutsu.common.backend_cli import simctl
 from bajutsu.common.capability import capability_preflight
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.adb.adb_driver import AdbDriver
 from bajutsu.common.drivers.fake import FakeDriver
@@ -346,7 +346,7 @@ def test_the_failure_reason_leaves_the_url_out() -> None:
 @pytest.mark.usefixtures("_pw_errors")
 def test_a_crashed_page_stays_a_wedge_without_the_url() -> None:
     error = _PwError("Page.goto: Navigation failed because page crashed!\nnavigating to /x?t=s3cr")
-    with pytest.raises(simctl.DeviceError) as caught:
+    with pytest.raises(device_errors.DeviceError) as caught:
         _web(_Page(error)).goto("/x?t=s3cr")
     assert "s3cr" not in str(caught.value)
 
@@ -362,7 +362,7 @@ def test_a_closed_page_stays_a_wedge() -> None:
     drv = _web(
         _Page(TargetClosedError("Page.goto: Target page, context or browser has been closed"))
     )
-    with pytest.raises(simctl.DeviceError):
+    with pytest.raises(device_errors.DeviceError):
         drv.goto("/x")
 
 

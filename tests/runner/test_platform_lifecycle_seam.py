@@ -17,6 +17,7 @@ from _runner import _eff, _ios_eff, _web_eff
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import AndroidConfig, Effective, ResolvedPreconditions
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.platform_lifecycle import (
@@ -115,7 +116,7 @@ def test_resolve_device_routes_through_the_platform_resolver(
 
 def test_web_environment_requires_base_url() -> None:
     eff = _web_eff(base_url=None)
-    with pytest.raises(simctl.DeviceError, match="baseUrl"):
+    with pytest.raises(device_errors.DeviceError, match="baseUrl"):
         WebEnvironment("playwright").start(eff, ResolvedPreconditions())
 
 
