@@ -263,7 +263,7 @@ def test_org_weights_names_only_the_weighted_orgs() -> None:
 
 
 def test_the_launch_config_sets_the_weights(tmp_path: Path) -> None:
-    from bajutsu.serve import _launch_org_weights
+    from bajutsu.serve.bootstrap import _launch_org_weights
 
     cfg = tmp_path / "bajutsu.config.yaml"
     cfg.write_text("targets: {}\norgs:\n  acme:\n    weight: 2\n")
@@ -380,7 +380,7 @@ def test_the_bound_answers_429_and_logs_the_rejection() -> None:
 
 
 def test_the_bound_defaults_to_one_hundred_and_zero_lifts_it() -> None:
-    from bajutsu.serve import _max_pending_from_env
+    from bajutsu.serve.bootstrap import _max_pending_from_env
 
     assert _max_pending_from_env(None) == 100 and _max_pending_from_env("") == 100
     assert _max_pending_from_env("5") == 5

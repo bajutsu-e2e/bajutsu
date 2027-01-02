@@ -22,7 +22,7 @@ from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
-from bajutsu.serve import jobs
+from bajutsu.serve import bootstrap, jobs
 from bajutsu.serve import operations as ops
 from bajutsu.serve.helpers import ServeStartupError
 from bajutsu.serve.jobs import _spawn_env, job_secret_env
@@ -84,7 +84,7 @@ def _project(tmp_path: Path) -> Path:
 
 
 def _local(tmp_path: Path) -> srv.ServeState:
-    return srv._build_state(
+    return bootstrap._build_state(
         runs_dir=tmp_path / "runs",
         config=tmp_path / "bajutsu.config.yaml",
         scenarios_dir=None,
@@ -465,7 +465,7 @@ def test_a_local_start_refuses_baselines_that_overlap_the_runs_or_state_director
     # directory would hand out the signing key, the secrets key, and the queue database.
     _project(tmp_path)
     with pytest.raises(ValueError, match="--baselines"):
-        srv._build_state(
+        bootstrap._build_state(
             runs_dir=tmp_path / "runs",
             config=tmp_path / "bajutsu.config.yaml",
             scenarios_dir=None,

@@ -8,7 +8,7 @@ A worker is a process that leases queued jobs from the control plane. It runs th
 - A running server. See [the server deployment](server.md) or [single-machine hosting](single-machine.md).
 - The server's operator token (`BAJUTSU_SERVE_TOKEN`).
 - A worker reaches the server's URL alone. It needs no database or object-store credentials.
-  Uploads use presigned URLs the server signs ([`worker.py`](../../../bajutsu/serve/cli/worker.py)).
+  Uploads use presigned URLs the server signs ([`worker_upload.py`](../../../bajutsu/serve/cli/worker_upload.py)).
 
 ## Add a Mac worker
 
@@ -24,7 +24,7 @@ A worker is a process that leases queued jobs from the control plane. It runs th
 
 3. Read the startup output. The worker prints `advertising capabilities:` and its workspace. The control plane leases a job to a worker that advertises every token the job needs.
 
-`--platform` takes a comma list from `ios`, `android`, and `web`. It defaults to `ios` ([`worker.py`](../../../bajutsu/serve/cli/worker.py)). The worker stops at startup, with the reason, in two cases. Its driver cannot run on the machine. Or the `worker.yaml` omits the platform. The token travels in `BAJUTSU_TOKEN`, not in `argv`, so it stays out of the process list.
+`--platform` takes a comma list from `ios`, `android`, and `web`. It defaults to `ios` ([`worker_capabilities.py`](../../../bajutsu/serve/cli/worker_capabilities.py)). The worker stops at startup, with the reason, in two cases. Its driver cannot run on the machine. Or the `worker.yaml` omits the platform. The token travels in `BAJUTSU_TOKEN`, not in `argv`, so it stays out of the process list.
 
 ## Add a Linux web worker
 
@@ -105,7 +105,7 @@ See [`capabilities.py`](../../../bajutsu/serve/capabilities.py) and [`route_toke
 | `command-execution:<source>`, `named-execution:<source>`, `named-command:<name>` | What its command policy and installed scripts allow. |
 | `job:run-intent` | The worker resolves a fan-out job. |
 
-The worker refuses reserved prefixes in hand-written tokens. A forged token could pull a job onto a worker that cannot run it. A worker re-reads its connected real devices every 15 seconds. A plugged-in phone routes within that time ([`worker.py`](../../../bajutsu/serve/cli/worker.py)).
+The worker refuses reserved prefixes in hand-written tokens. A forged token could pull a job onto a worker that cannot run it. A worker re-reads its connected real devices every 15 seconds. A plugged-in phone routes within that time ([`worker_capabilities.py`](../../../bajutsu/serve/cli/worker_capabilities.py)).
 
 The `bajutsu_unroutable_jobs` metric counts a queued job that no live worker can serve. The fix is a worker with the missing token. Check the startup output of each worker for what it advertises.
 

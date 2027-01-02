@@ -17,7 +17,7 @@ from bajutsu.common.runner.device_provider.lease_command import LeaseDeclinedErr
 from bajutsu.run import INTERNAL_MODULE
 from bajutsu.run.demand import run_demand
 from bajutsu.serve import InMemoryLogBus
-from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import worker_execution, worker_http, worker_lease, worker_log
 from bajutsu.serve.cli.worker_devices import JobDevices
 from bajutsu.serve.server import worker_job
 from bajutsu.serve.state import Job
@@ -191,25 +191,25 @@ def test_a_declined_job_is_posted_back_to_the_queue(
         posts.append((url, body))
         return 200, {"status": "queued"}
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
-    outcome = worker_mod._run_with_heartbeat(
+    monkeypatch.setattr(worker_http, "post_json", post)
+    outcome = worker_execution._run_with_heartbeat(
         {"job_id": "j1", "cmd": list(_RUN)},
         job_id="j1",
         work=tmp_path,
         bundle_urls=None,
         bus=InMemoryLogBus(),
         url="http://cp",
-        wid="w1",
+        worker_id="w1",
         auth_token=None,
         heartbeat_interval=5,
         worker_config=worker_file,
         environment="leased",
         lost=threading.Event(),
     )
-    worker_mod._finish_job(
+    worker_lease._finish_job(
         url="http://cp",
         auth_token=None,
-        wid="w1",
+        worker_id="w1",
         job_id="j1",
         spec={},
         outcome=outcome,
@@ -420,10 +420,10 @@ def test_a_decline_that_does_not_land_is_retried(
             raise OSError("connection reset")
         return code, {}
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
-    monkeypatch.setattr(worker_mod, "_DECLINE_RETRY_SECONDS", 0)
+    monkeypatch.setattr(worker_http, "post_json", post)
+    monkeypatch.setattr(worker_lease, "_DECLINE_RETRY_SECONDS", 0)
     declined = {"declined": "busy", "environment": "leased"}
-    worker_mod._post_decline("http://cp", "j1", "w1", declined, None)
+    worker_lease._post_decline("http://cp", "j1", "w1", declined, None)
     assert len(posts) == tries
 
 
@@ -454,7 +454,7 @@ def test_a_cancel_during_the_borrow_records_the_job_cancelled(tmp_path: Path) ->
 
     cancel = worker_job.CancelRelay()
     cancel.request()
-    result = worker_mod._job_result(
+    result = worker_execution._job_result(
         lambda **_kwargs: Job(id="j1", cmd=list(_RUN)),
         _Devices(),  # type: ignore[arg-type]
         job_id="j1",
@@ -496,10 +496,10 @@ def test_a_409_after_an_unanswered_decline_is_not_a_refusal(
             raise answer
         return answer
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
-    monkeypatch.setattr(worker_mod, "_DECLINE_RETRY_SECONDS", 0)
+    monkeypatch.setattr(worker_http, "post_json", post)
+    monkeypatch.setattr(worker_lease, "_DECLINE_RETRY_SECONDS", 0)
     declined = {"declined": "busy", "environment": "leased"}
-    worker_mod._post_decline("http://cp", "j1", "w1", declined, None)
+    worker_lease._post_decline("http://cp", "j1", "w1", declined, None)
     assert answers == []
     assert "could not decline" not in caplog.text
 
@@ -512,7 +512,7 @@ def test_a_lost_lease_is_in_the_job_log_before_it_uploads(tmp_path: Path) -> Non
             reported.append(None)
 
     devices: Any = _Devices()
-    worker_mod._finish_job_log(tmp_path, InMemoryLogBus(), devices, Job(id="j1", cmd=list(_RUN)))
+    worker_log._finish_job_log(tmp_path, InMemoryLogBus(), devices, Job(id="j1", cmd=list(_RUN)))
     assert reported == [None]
 
 

@@ -28,7 +28,7 @@ from bajutsu.common.capability.worker_capability import (
     parse_worker_capability,
     reserved_routing_tokens,
 )
-from bajutsu.serve.cli.worker import _command_policy_tokens_or_exit
+from bajutsu.serve.cli.worker_capabilities import _command_policy_tokens_or_exit
 
 
 def _parse(body: str) -> object:

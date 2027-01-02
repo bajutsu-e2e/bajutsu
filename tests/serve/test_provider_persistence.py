@@ -21,6 +21,7 @@ from bajutsu import serve as srv
 from bajutsu.common.agents import ai_config as aic
 from bajutsu.common.agents import anthropic_client as ac
 from bajutsu.common.ai import resolved_provider
+from bajutsu.serve import bootstrap
 from bajutsu.serve.operations.config import (
     resolve_provider_env,
     restore_persisted_provider_settings,
@@ -556,7 +557,7 @@ def test_local_build_state_wires_the_store(tmp_path: Path) -> None:
             settings={"bedrock": ProviderSettings(model=_BEDROCK_MODEL, region="eu-west-1")},
         )
     )
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=scn_dir,

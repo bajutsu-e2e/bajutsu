@@ -119,7 +119,7 @@ def test_redis_issue_uses_the_default_ttl() -> None:
 
 
 def test_session_ttl_from_env_parses_and_validates() -> None:
-    from bajutsu.serve import _session_ttl_from_env
+    from bajutsu.serve.bootstrap import _session_ttl_from_env
 
     assert _session_ttl_from_env(None, 99) == 99  # unset -> default
     assert _session_ttl_from_env("", 99) == 99  # empty -> default

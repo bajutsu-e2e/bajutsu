@@ -18,6 +18,7 @@ from cryptography.fernet import Fernet
 from typer.testing import CliRunner
 
 from bajutsu import serve as srv
+from bajutsu.serve import bootstrap
 from bajutsu.serve.batch_provider import BatchRequest
 from bajutsu.serve.cli import serve as serve_cli
 from bajutsu.serve.server.db._functions import upgrade_to_head
@@ -40,7 +41,7 @@ def _no_ambient_server_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _build(tmp_path: Path) -> srv.ServeState:
     _scn, cfg, runs = project(tmp_path)
-    return srv._build_state(
+    return bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,

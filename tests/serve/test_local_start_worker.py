@@ -28,10 +28,11 @@ from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
 from bajutsu.common.config_source import GitConfigSpec, resolve_github_credential
-from bajutsu.serve import jobs
+from bajutsu.serve import bootstrap, jobs
 from bajutsu.serve import operations as ops
 from bajutsu.serve.capabilities import machine_capability
 from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import worker_execution, worker_http, worker_lease, worker_workspace
 from bajutsu.serve.operations._common import NO_WORKER_NOTICE, no_worker_notice
 from bajutsu.serve.server.app import make_app
 from bajutsu.serve.server.local_keys import read_machine_id
@@ -113,7 +114,7 @@ def _fake_project(tmp_path: Path, platform: str = "ios") -> Path:
 
 
 def _local_start(tmp_path: Path, cfg: Path, *, token: str | None = None) -> srv.ServeState:
-    return srv._build_state(
+    return bootstrap._build_state(
         runs_dir=tmp_path / "runs",
         config=cfg,
         scenarios_dir=None,
@@ -152,7 +153,7 @@ def _worker_through(
             raise _StopLoop
         return resp.status_code, (resp.json() if resp.content else {})
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
+    monkeypatch.setattr(worker_http, "post_json", post)
     with pytest.raises(_StopLoop):
         worker_mod.worker(
             server_url="http://cp",
@@ -191,7 +192,7 @@ def test_a_local_start_queues_a_run_and_a_worker_runs_it(
         seen["secret_env"] = kwargs.get("secret_env")
         return real_execute(spec, **kwargs)
 
-    monkeypatch.setattr(worker_mod, "execute_job_spec", execute)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", execute)
     work = tmp_path / "work"
     work.mkdir()
     monkeypatch.chdir(work)
@@ -336,9 +337,9 @@ def test_a_store_failure_at_lease_fails_the_job_instead_of_running_it_bare(
 
 def test_the_worker_keeps_only_string_secrets_from_a_lease() -> None:
     lease = {"secret_env": {"A": "1", "B": 2, "": "x", "C": None}}
-    assert worker_mod._lease_secret_env(lease) == {"A": "1"}
-    assert worker_mod._lease_secret_env({"secret_env": ["A"]}) == {}
-    assert worker_mod._lease_secret_env({}) == {}
+    assert worker_lease._lease_secret_env(lease) == {"A": "1"}
+    assert worker_lease._lease_secret_env({"secret_env": ["A"]}) == {}
+    assert worker_lease._lease_secret_env({}) == {}
 
 
 def test_the_worker_lays_the_relayed_secrets_over_its_childs_environment(tmp_path: Path) -> None:
@@ -603,7 +604,7 @@ def test_sigterm_to_a_worker_cancels_its_leased_run_and_ends_the_child(
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = int(sock.getsockname()[1])
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=tmp_path / "runs",
         config=cfg,
         scenarios_dir=None,
@@ -697,7 +698,7 @@ def test_a_secret_cannot_set_a_variable_that_changes_how_a_job_runs(name: str) -
 
     assert unsafe_env_name(name)
     assert not _valid_key_env_name(name)
-    assert worker_mod._lease_secret_env({"secret_env": {name: "x", "LOGIN_PASSWORD": "pw"}}) == {
+    assert worker_lease._lease_secret_env({"secret_env": {name: "x", "LOGIN_PASSWORD": "pw"}}) == {
         "LOGIN_PASSWORD": "pw"
     }
 
@@ -763,15 +764,15 @@ def test_a_platform_with_no_driver_yet_is_left_out_rather_than_raising(
 def test_a_worker_without_the_servers_files_fails_the_job_clearly(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *_a, **_k: (200, {}))
-    result, abandoned, _work = worker_mod._run_with_heartbeat(
+    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (200, {}))
+    result, abandoned, _work = worker_execution._run_with_heartbeat(
         {"job_id": "1", "cmd": ["bajutsu", "run"], "cwd": str(tmp_path / "not-on-this-machine")},
         job_id="1",
         work=tmp_path,
         bundle_urls=None,
         bus=srv.InMemoryLogBus(),
         url="http://cp",
-        wid="w1",
+        worker_id="w1",
         auth_token=None,
         heartbeat_interval=5.0,
     )
@@ -831,7 +832,7 @@ def test_an_uploaded_bundle_runs_on_a_same_machine_worker(
         assert resp.status_code == 200, resp.text
         dest.write_bytes(resp.content)
 
-    monkeypatch.setattr(worker_mod, "_get_file", get_file)
+    monkeypatch.setattr(worker_http, "get_file", get_file)
     _worker_through(client, monkeypatch, tmp_path)
 
     assert state.repository is not None
@@ -851,7 +852,7 @@ def test_a_signal_while_idle_ends_the_poll_loop_with_the_signals_code(
         os.kill(os.getpid(), signal.SIGTERM)  # what `serve.sh` sends when the server stops
         return 204, {}
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
+    monkeypatch.setattr(worker_http, "post_json", post)
     monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *_a: ["platform:ios"])
     workdir = tmp_path / "work"
     with pytest.raises(typer.Exit) as stopped:
@@ -872,12 +873,12 @@ def test_a_signal_while_idle_ends_the_poll_loop_with_the_signals_code(
 
 
 def test_the_default_workspace_is_temporary_and_a_named_one_is_kept(tmp_path: Path) -> None:
-    work, temporary = worker_mod._workspace(None)
+    work, temporary = worker_workspace._workspace(None)
     try:
         assert temporary and work.is_dir() and work != Path.cwd()
     finally:
         shutil.rmtree(work)
-    named, temporary = worker_mod._workspace(tmp_path / "w")
+    named, temporary = worker_workspace._workspace(tmp_path / "w")
     assert (named, temporary) == ((tmp_path / "w").resolve(), False)
 
 
@@ -931,7 +932,7 @@ def test_a_dropped_name_is_logged_by_name_alone(
     state.for_org("default").secrets.set("DYLD_INSERT_LIBRARIES", "/tmp/never-logged.dylib")
     with caplog.at_level("WARNING"):
         assert jobs.job_secret_env(state, "default") == {}
-        worker_mod._lease_secret_env({"secret_env": {"PYTHONSTARTUP": "never-logged-either"}})
+        worker_lease._lease_secret_env({"secret_env": {"PYTHONSTARTUP": "never-logged-either"}})
     assert "DYLD_INSERT_LIBRARIES" in caplog.text and "PYTHONSTARTUP" in caplog.text
     assert "never-logged" not in caplog.text
 
@@ -970,7 +971,7 @@ def test_only_a_startup_check_becomes_a_clean_exit(
 ) -> None:
     cfg = _fake_project(tmp_path)
     with pytest.raises(srv.ServeStartupError, match="fixed --port"):
-        srv._build_state(
+        bootstrap._build_state(
             runs_dir=tmp_path / "runs",
             config=cfg,
             scenarios_dir=None,
@@ -984,9 +985,9 @@ def test_only_a_startup_check_becomes_a_clean_exit(
     def broken(**_kw: Any) -> srv.ServeState:
         raise ValueError("a bug, not a setting")
 
-    monkeypatch.setattr(srv, "_build_server_state", broken)
+    monkeypatch.setattr(bootstrap, "_build_server_state", broken)
     with pytest.raises(ValueError, match="a bug") as raised:
-        srv._build_state(
+        bootstrap._build_state(
             runs_dir=tmp_path / "runs",
             config=cfg,
             scenarios_dir=None,
@@ -1006,24 +1007,24 @@ def test_a_worker_sweeps_workspaces_whose_owner_is_gone(tmp_path: Path) -> None:
         text=True,
     )
     dead_pid = int(done.stdout)
-    stale = tmp_path / f"{worker_mod.WORKSPACE_PREFIX}stale"
-    live = tmp_path / f"{worker_mod.WORKSPACE_PREFIX}live"
-    unowned = tmp_path / f"{worker_mod.WORKSPACE_PREFIX}unowned"
+    stale = tmp_path / f"{worker_workspace.WORKSPACE_PREFIX}stale"
+    live = tmp_path / f"{worker_workspace.WORKSPACE_PREFIX}live"
+    unowned = tmp_path / f"{worker_workspace.WORKSPACE_PREFIX}unowned"
     other = tmp_path / "something-else"
     for path, pid in ((stale, dead_pid), (live, os.getpid()), (unowned, None), (other, dead_pid)):
         path.mkdir()
         if pid is not None:
-            (path / worker_mod.OWNER_PID_FILE).write_text(f"{pid}\n", encoding="utf-8")
-    worker_mod._sweep_stale_workspaces(tmp_path)
+            (path / worker_workspace.OWNER_PID_FILE).write_text(f"{pid}\n", encoding="utf-8")
+    worker_workspace._sweep_stale_workspaces(tmp_path)
     assert not stale.exists()
     assert live.is_dir() and unowned.is_dir() and other.is_dir()
 
 
 def test_the_default_workspace_names_its_owner(tmp_path: Path) -> None:
-    work, temporary = worker_mod._workspace(None)
+    work, temporary = worker_workspace._workspace(None)
     try:
         assert temporary
-        assert (work / worker_mod.OWNER_PID_FILE).read_text(encoding="utf-8").strip() == str(
+        assert (work / worker_workspace.OWNER_PID_FILE).read_text(encoding="utf-8").strip() == str(
             os.getpid()
         )
     finally:
@@ -1033,7 +1034,7 @@ def test_the_default_workspace_names_its_owner(tmp_path: Path) -> None:
 def test_the_current_job_records_its_process_group_for_a_supervisor(tmp_path: Path) -> None:
     import time
 
-    pgid_file = tmp_path / worker_mod.JOB_PGID_FILE
+    pgid_file = tmp_path / worker_workspace.JOB_PGID_FILE
     current = worker_mod._CurrentJob(pgid_file=pgid_file)
     current.attach(_Relay())  # type: ignore[arg-type]
     deadline = time.time() + 5
@@ -1057,14 +1058,14 @@ def _dead_pid() -> int:
 def test_a_workspace_stays_while_any_recorded_owner_lives(tmp_path: Path) -> None:
     # `serve.sh` records itself and then its worker: a SIGKILLed script alone frees nothing.
     dead = _dead_pid()
-    shared = tmp_path / f"{worker_mod.WORKSPACE_PREFIX}shared"
-    gone = tmp_path / f"{worker_mod.WORKSPACE_PREFIX}gone"
+    shared = tmp_path / f"{worker_workspace.WORKSPACE_PREFIX}shared"
+    gone = tmp_path / f"{worker_workspace.WORKSPACE_PREFIX}gone"
     for path, pids in ((shared, [dead, os.getpid()]), (gone, [dead, dead])):
         path.mkdir()
-        (path / worker_mod.OWNER_PID_FILE).write_text(
+        (path / worker_workspace.OWNER_PID_FILE).write_text(
             "".join(f"{pid}\n" for pid in pids), encoding="utf-8"
         )
-    worker_mod._sweep_stale_workspaces(tmp_path)
+    worker_workspace._sweep_stale_workspaces(tmp_path)
     assert shared.is_dir()
     assert not gone.exists()
 
@@ -1072,16 +1073,16 @@ def test_a_workspace_stays_while_any_recorded_owner_lives(tmp_path: Path) -> Non
 def test_windows_skips_the_sweep_and_never_probes_a_pid(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    stale = tmp_path / f"{worker_mod.WORKSPACE_PREFIX}stale"
+    stale = tmp_path / f"{worker_workspace.WORKSPACE_PREFIX}stale"
     stale.mkdir()
-    (stale / worker_mod.OWNER_PID_FILE).write_text(f"{_dead_pid()}\n", encoding="utf-8")
+    (stale / worker_workspace.OWNER_PID_FILE).write_text(f"{_dead_pid()}\n", encoding="utf-8")
 
     def no_kill(*_a: Any) -> None:
         raise AssertionError("os.kill(pid, 0) sends a console event on Windows")
 
     monkeypatch.setattr(os, "name", "nt")
     monkeypatch.setattr(os, "kill", no_kill)
-    worker_mod._sweep_stale_workspaces(tmp_path)
+    worker_workspace._sweep_stale_workspaces(tmp_path)
     assert stale.is_dir()
 
 
@@ -1103,7 +1104,7 @@ def test_the_recorded_group_is_dropped_once_it_is_empty(tmp_path: Path) -> None:
     child = subprocess.Popen(
         [sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True
     )
-    pgid_file = tmp_path / worker_mod.JOB_PGID_FILE
+    pgid_file = tmp_path / worker_workspace.JOB_PGID_FILE
     current = worker_mod._CurrentJob(pgid_file=pgid_file)
     relay = _ExitedRelay(child.pid)
     try:
@@ -1131,21 +1132,21 @@ def test_the_liveness_probes_treat_an_unreadable_answer_as_alive(
     def denied(*_a: Any) -> None:
         raise PermissionError("another account's process")
 
-    assert worker_mod._process_alive(0)  # never a real owner: kept, not swept
+    assert worker_workspace._process_alive(0)  # never a real owner: kept, not swept
     monkeypatch.setattr(os, "kill", denied)
     monkeypatch.setattr(os, "killpg", denied)
-    assert worker_mod._process_alive(12345)
-    assert worker_mod._group_alive(12345)
+    assert worker_workspace._process_alive(12345)
+    assert worker_workspace._group_alive(12345)
     monkeypatch.setattr(os, "name", "nt")
-    assert worker_mod._group_alive(12345)  # no process groups to probe there
+    assert worker_workspace._group_alive(12345)  # no process groups to probe there
 
 
 def test_the_sweep_leaves_another_accounts_workspace(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    foreign = tmp_path / f"{worker_mod.WORKSPACE_PREFIX}foreign"
+    foreign = tmp_path / f"{worker_workspace.WORKSPACE_PREFIX}foreign"
     foreign.mkdir()
-    (foreign / worker_mod.OWNER_PID_FILE).write_text(f"{_dead_pid()}\n", encoding="utf-8")
+    (foreign / worker_workspace.OWNER_PID_FILE).write_text(f"{_dead_pid()}\n", encoding="utf-8")
     monkeypatch.setattr(os, "getuid", lambda: -1)
-    worker_mod._sweep_stale_workspaces(tmp_path)
+    worker_workspace._sweep_stale_workspaces(tmp_path)
     assert foreign.is_dir()

@@ -19,6 +19,7 @@ from _shared import project, write_run
 from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
+from bajutsu.serve import bootstrap
 from bajutsu.serve import operations as ops
 from bajutsu.serve.jobs import index_run_trees
 from bajutsu.serve.server.app import make_app
@@ -50,7 +51,7 @@ def _local(tmp_path: Path, **kwargs: Any) -> srv.ServeState:
     # A test that wrote run trees first has already laid the project out.
     if not (tmp_path / "runs").exists():
         project(tmp_path)
-    return srv._build_state(
+    return bootstrap._build_state(
         runs_dir=tmp_path / "runs",
         config=tmp_path / "bajutsu.config.yaml",
         scenarios_dir=None,
@@ -416,10 +417,10 @@ def test_serve_switches_a_local_start_to_the_fastapi_transport(
         def run(self) -> None:
             ran.append("asgi")
 
-    monkeypatch.setattr(srv, "make_asgi_server", lambda *_a, **_k: _Server())
-    monkeypatch.setattr(srv, "make_server", lambda *_a, **_k: pytest.fail("stdlib transport"))
+    monkeypatch.setattr(bootstrap, "make_asgi_server", lambda *_a, **_k: _Server())
+    monkeypatch.setattr(bootstrap, "make_server", lambda *_a, **_k: pytest.fail("stdlib transport"))
     # Leave the process-wide logging configuration to the tests that own it.
-    monkeypatch.setattr(srv, "_configure_oplog", lambda _state: None)
+    monkeypatch.setattr(bootstrap, "_configure_oplog", lambda _state: None)
     _scn, cfg, runs = project(tmp_path)
     srv.serve("127.0.0.1", 8799, None, cfg, runs, root=tmp_path)
     assert ran == ["asgi"]
@@ -438,8 +439,8 @@ def test_serve_starts_group_event_delivery_for_its_sinks(
         def run(self) -> None:
             pass
 
-    monkeypatch.setattr(srv, "make_asgi_server", lambda *_a, **_k: _Server())
-    monkeypatch.setattr(srv, "_configure_oplog", lambda _state: None)
+    monkeypatch.setattr(bootstrap, "make_asgi_server", lambda *_a, **_k: _Server())
+    monkeypatch.setattr(bootstrap, "_configure_oplog", lambda _state: None)
     monkeypatch.setattr(runtime, "start_group_notify", lambda state, env: started.append(state))
     _scn, cfg, runs = project(tmp_path)
 
@@ -459,9 +460,9 @@ def test_serve_sweeps_stale_run_imports_at_start(
         def run(self) -> None:
             assert len(swept) == 1
 
-    monkeypatch.setattr(srv, "sweep_stale_imports", swept.append)
-    monkeypatch.setattr(srv, "make_asgi_server", lambda *_a, **_k: _Server())
-    monkeypatch.setattr(srv, "_configure_oplog", lambda _state: None)
+    monkeypatch.setattr(bootstrap, "sweep_stale_imports", swept.append)
+    monkeypatch.setattr(bootstrap, "make_asgi_server", lambda *_a, **_k: _Server())
+    monkeypatch.setattr(bootstrap, "_configure_oplog", lambda _state: None)
     _scn, cfg, runs = project(tmp_path)
 
     srv.serve("127.0.0.1", 8799, None, cfg, runs, root=tmp_path)
@@ -676,8 +677,8 @@ def test_serve_registers_no_batch_provider_even_with_a_project_named(
             pass
 
     monkeypatch.setenv("DEVICEFARM_PROJECT_ARN", "arn:aws:devicefarm:us-west-2:1:project:p")
-    monkeypatch.setattr(srv, "make_asgi_server", lambda *_a, **_k: _Server())
-    monkeypatch.setattr(srv, "_configure_oplog", lambda _state: None)
+    monkeypatch.setattr(bootstrap, "make_asgi_server", lambda *_a, **_k: _Server())
+    monkeypatch.setattr(bootstrap, "_configure_oplog", lambda _state: None)
     saved = dict(bp._PROVIDERS)
     bp._PROVIDERS.clear()
     try:
@@ -710,8 +711,8 @@ def test_serve_shares_config_bindings_only_on_a_hosted_server(
         return _Server()
 
     monkeypatch.setenv("BAJUTSU_HOSTED", hosted)
-    monkeypatch.setattr(srv, "make_asgi_server", _capture)
-    monkeypatch.setattr(srv, "_configure_oplog", lambda _state: None)
+    monkeypatch.setattr(bootstrap, "make_asgi_server", _capture)
+    monkeypatch.setattr(bootstrap, "_configure_oplog", lambda _state: None)
     _scn, cfg, runs = project(tmp_path)
 
     srv.serve("127.0.0.1", 8799, None, cfg, runs, root=tmp_path)

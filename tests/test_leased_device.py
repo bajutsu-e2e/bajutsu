@@ -22,7 +22,7 @@ from bajutsu.common.config import Effective, load_config, resolve
 from bajutsu.common.runner import device_provider as dp
 from bajutsu.common.runner.device_provider import lease_command as broker
 from bajutsu.common.runner.device_provider.tagged_udid import entries_for_platform, tag_addresses
-from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import worker_capabilities
 from bajutsu.serve.server.one_shot import environment_refusal
 
 _CONFIG = """
@@ -99,19 +99,19 @@ def test_leased_environment_refuses_a_bad_file(text: str, reason: str) -> None:
 
 def test_leased_worker_advertises_the_platforms_of_its_file() -> None:
     cap = _worker(["b"], platforms="[android]")
-    caps = worker_mod._advertised_capabilities("", "", cap, "linux")
+    caps = worker_capabilities._advertised_capabilities("", "", cap, "linux")
     assert "platform:android" in caps
     assert "platform:ios" not in caps
     assert not [c for c in caps if c.startswith("environment:")]
     with pytest.raises(typer.BadParameter, match="takes no --platform"):
-        worker_mod._advertised_capabilities("ios", "", cap, "darwin")
+        worker_capabilities._advertised_capabilities("ios", "", cap, "darwin")
     # Its real devices belong to the broker, and it registers no batch provider.
-    assert worker_mod._device_reader(["platform:ios"], _worker(["b"])) is None
-    worker_mod._register_environment_or_exit("leased")
+    assert worker_capabilities._device_reader(["platform:ios"], _worker(["b"])) is None
+    worker_capabilities._register_environment_or_exit("leased")
 
 
 def test_leased_worker_routes_only_the_platforms_it_borrows_for() -> None:
-    drivable = worker_mod._drivable(_worker(["b"], platforms="[android]"), "darwin")
+    drivable = worker_capabilities._drivable(_worker(["b"], platforms="[android]"), "darwin")
     assert "xcuitest" not in drivable
     assert {"adb", "playwright"} <= set(drivable)
 

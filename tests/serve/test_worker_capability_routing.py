@@ -24,6 +24,7 @@ from bajutsu.common.capability.route_tokens import is_route_token
 from bajutsu.common.capability.worker_capability import WorkerCapability
 from bajutsu.serve import capabilities as cap
 from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import worker_capabilities
 from bajutsu.serve.helpers import target_capabilities
 from bajutsu.serve.server.db import SqlRepository
 from bajutsu.serve.server.models import Base
@@ -109,7 +110,7 @@ def test_a_target_requires_the_host_of_the_drivers_run_selects_from(tmp_path: Pa
 
 
 def test_a_local_worker_advertises_its_host() -> None:
-    caps = worker_mod._advertised_capabilities("web", "", _local(), "linux")
+    caps = worker_capabilities._advertised_capabilities("web", "", _local(), "linux")
     assert [c for c in caps if not is_route_token(c) and not c.startswith("route:")] == [
         "host:linux",
         "job:run-intent",
@@ -127,8 +128,11 @@ def test_an_xcuitest_job_routes_only_to_a_darwin_worker(
     )
     required = target_capabilities(cfg, "app")
     # A Linux worker that claims `platform:ios`, as the deprecated override could before BE-0484.
-    linux = [*worker_mod._advertised_capabilities("web", "", _local(), "linux"), "platform:ios"]
-    mac = worker_mod._advertised_capabilities("ios", "", _local(), "darwin")
+    linux = [
+        *worker_capabilities._advertised_capabilities("web", "", _local(), "linux"),
+        "platform:ios",
+    ]
+    mac = worker_capabilities._advertised_capabilities("ios", "", _local(), "darwin")
 
     repo = _repo(serve_engine)
     repo.enqueue_job("ios-job", "o", {}, capabilities=required)
@@ -150,16 +154,18 @@ def test_an_xcuitest_job_routes_only_to_a_darwin_worker(
 def test_a_linux_worker_refuses_the_ios_platform() -> None:
     # The default `--platform` is `ios`, so a Linux machine stops with the reason at startup.
     with pytest.raises(typer.BadParameter, match="xcuitest runs only on macOS; this worker runs"):
-        worker_mod._advertised_capabilities("", "", _local(), "linux")
+        worker_capabilities._advertised_capabilities("", "", _local(), "linux")
 
 
 def test_a_local_worker_refuses_a_platform_its_file_omits() -> None:
     with pytest.raises(typer.BadParameter, match="adb is not among this worker's drivers"):
-        worker_mod._advertised_capabilities("web,android", "", _local("playwright"), "linux")
+        worker_capabilities._advertised_capabilities(
+            "web,android", "", _local("playwright"), "linux"
+        )
 
 
 def test_a_local_worker_serves_the_platforms_its_file_and_host_allow() -> None:
-    caps = worker_mod._advertised_capabilities(
+    caps = worker_capabilities._advertised_capabilities(
         "ios,web", "", _local("xcuitest", "playwright"), "darwin"
     )
     assert [c for c in caps if not is_route_token(c) and not c.startswith("route:")] == [
@@ -178,7 +184,7 @@ def test_a_simulator_only_mac_declares_no_real_devices() -> None:
     from bajutsu.common.capability.worker_capability import parse_worker_capability
 
     cap = parse_worker_capability("version: 1\ndrivers: [xcuitest]\nrealDevices: false\n")
-    caps = worker_mod._advertised_capabilities("ios", "", cap, "darwin")
+    caps = worker_capabilities._advertised_capabilities("ios", "", cap, "darwin")
     assert "cap:ios-simulator:query" in caps
     assert not any(c.startswith("cap:ios-device:") for c in caps)
 
@@ -186,7 +192,7 @@ def test_a_simulator_only_mac_declares_no_real_devices() -> None:
 def test_an_ios_worker_advertises_the_routes_of_every_driver_its_host_runs() -> None:
     # A scenario's web target runs on the Mac beside its iOS one, so `--platform ios` still
     # advertises the web route; the job's `platform:web` requirement keeps web-only jobs away.
-    caps = worker_mod._advertised_capabilities(
+    caps = worker_capabilities._advertised_capabilities(
         "ios", "", _local("xcuitest", "playwright"), "darwin"
     )
     assert "cap:web:query" in caps
@@ -197,7 +203,7 @@ def test_a_worker_declaring_real_devices_advertises_that_route_too() -> None:
     from bajutsu.common.capability.worker_capability import parse_worker_capability
 
     cap = parse_worker_capability("version: 1\ndrivers: [xcuitest]\nrealDevices: true\n")
-    caps = worker_mod._advertised_capabilities("ios", "", cap, "darwin")
+    caps = worker_capabilities._advertised_capabilities("ios", "", cap, "darwin")
     assert {"cap:ios-simulator:query", "cap:ios-device:query"} <= set(caps)
 
 
@@ -206,7 +212,7 @@ def test_a_worker_declaring_real_devices_advertises_that_route_too() -> None:
 
 def test_the_capabilities_flag_warns_and_is_still_honored(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.WARNING, logger="bajutsu.common.deprecations"):
-        caps = worker_mod._advertised_capabilities("web", "ipad", _local(), "linux")
+        caps = worker_capabilities._advertised_capabilities("web", "ipad", _local(), "linux")
     assert "ipad" in caps
     assert "--capabilities is deprecated (BE-0450)" in caplog.text
     assert "worker.yaml" in caplog.text
@@ -217,14 +223,14 @@ def test_the_capabilities_variable_warns_and_is_still_honored(
 ) -> None:
     monkeypatch.setenv(cap.WORKER_CAPABILITIES_ENV, "ios18")
     with caplog.at_level(logging.WARNING, logger="bajutsu.common.deprecations"):
-        caps = worker_mod._advertised_capabilities("web", "", _local(), "linux")
+        caps = worker_capabilities._advertised_capabilities("web", "", _local(), "linux")
     assert "ios18" in caps
     assert "$BAJUTSU_WORKER_CAPABILITIES is deprecated (BE-0450)" in caplog.text
 
 
 def test_no_override_means_no_notice(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.WARNING, logger="bajutsu.common.deprecations"):
-        worker_mod._advertised_capabilities("web", "", _local(), "linux")
+        worker_capabilities._advertised_capabilities("web", "", _local(), "linux")
     assert caplog.text == ""
 
 
@@ -236,10 +242,10 @@ def test_the_override_refuses_the_reserved_prefixes(
 ) -> None:
     # The worker fills each itself, so neither the flag nor the variable may claim one.
     with pytest.raises(typer.BadParameter, match="reserved"):
-        worker_mod._advertised_capabilities("web", token, _local(), "linux")
+        worker_capabilities._advertised_capabilities("web", token, _local(), "linux")
     monkeypatch.setenv(cap.WORKER_CAPABILITIES_ENV, f"ios18,{token}")
     with pytest.raises(typer.BadParameter, match="reserved"):
-        worker_mod._advertised_capabilities("web", "", _local(), "linux")
+        worker_capabilities._advertised_capabilities("web", "", _local(), "linux")
 
 
 # --- the machine axis: a job naming the server's paths goes to a worker on that machine ----------
@@ -279,7 +285,7 @@ def _caps_for(
     server_state_dir: Path | None = None,
     capability: WorkerCapability | None = None,
 ) -> str | None:
-    return worker_mod._machine_token(machine_id, server_state_dir, capability or _local())
+    return worker_capabilities._machine_token(machine_id, server_state_dir, capability or _local())
 
 
 def test_the_worker_advertises_a_given_machine_id(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -392,13 +398,16 @@ def test_a_device_family_job_leases_only_to_a_worker_with_that_device(
 def test_only_a_local_ios_worker_reads_its_real_devices() -> None:
     # A device cloud's phones belong to its provider, and a web worker has no devicectl (BE-0468).
     ios, web = ["host:darwin", "platform:ios"], ["host:linux", "platform:web"]
-    assert isinstance(worker_mod._device_reader(ios, _local()), worker_mod._DeviceTokens)
     assert isinstance(
-        worker_mod._device_reader([*ios, "platform:web"], _local()), worker_mod._DeviceTokens
+        worker_capabilities._device_reader(ios, _local()), worker_capabilities._DeviceTokens
     )
-    assert worker_mod._device_reader(web, _local()) is None
+    assert isinstance(
+        worker_capabilities._device_reader([*ios, "platform:web"], _local()),
+        worker_capabilities._DeviceTokens,
+    )
+    assert worker_capabilities._device_reader(web, _local()) is None
     cloud = WorkerCapability(version=1, environment="devicefarm", drivers=("xcuitest", "adb"))
-    assert worker_mod._device_reader(ios, cloud) is None
+    assert worker_capabilities._device_reader(ios, cloud) is None
 
 
 def test_a_worker_that_drives_no_real_device_claims_no_device_kind(
@@ -406,13 +415,15 @@ def test_a_worker_that_drives_no_real_device_claims_no_device_kind(
 ) -> None:
     # `realDevices: false` keeps an iOS device run of a `run-set` off this Mac (BE-0484).
     monkeypatch.setattr(
-        worker_mod, "devicectl_capabilities", lambda **_k: {"device:ipad", "kind:device"}
+        worker_capabilities, "devicectl_capabilities", lambda **_k: {"device:ipad", "kind:device"}
     )
     ios = ["host:darwin", "platform:ios"]
     off = WorkerCapability(version=1, drivers=("xcuitest",), realDevices=False)
     on = WorkerCapability(version=1, drivers=("xcuitest",))
-    assert (read := worker_mod._device_reader(ios, off)) is not None and read() == {"device:ipad"}
-    assert (read := worker_mod._device_reader(ios, on)) is not None and read() == {
+    assert (read := worker_capabilities._device_reader(ios, off)) is not None and read() == {
+        "device:ipad"
+    }
+    assert (read := worker_capabilities._device_reader(ios, on)) is not None and read() == {
         "device:ipad",
         "kind:device",
     }
@@ -426,7 +437,9 @@ def test_the_worker_rereads_its_real_devices_before_each_lease(
     connected = iter([set(), {"device:ipad"}, set()])
     leased: list[list[str]] = []
 
-    def lease(url: str, token: str | None, wid: str, caps: list[str], environment: str) -> None:
+    def lease(
+        url: str, token: str | None, worker_id: str, caps: list[str], environment: str
+    ) -> None:
         leased.append(caps)
 
     monkeypatch.setattr(worker_mod, "_lease", lease)
@@ -434,7 +447,7 @@ def test_the_worker_rereads_its_real_devices_before_each_lease(
     worker_mod._serve_leases(
         url="http://cp",
         auth_token=None,
-        wid="w",
+        worker_id="w",
         caps=["host:darwin", "platform:ios"],
         work=tmp_path,
         poll_interval=1.0,
@@ -463,7 +476,7 @@ def test_the_worker_logs_each_change_in_its_real_devices(caplog: pytest.LogCaptu
             return set()
         return tokens
 
-    tokens = worker_mod._DeviceTokens(read, interval=0)
+    tokens = worker_capabilities._DeviceTokens(read, interval=0)
     with caplog.at_level(logging.INFO, logger="bajutsu.worker"):
         assert [tokens() for _ in range(5)] == [
             {"device:ipad"},
@@ -497,7 +510,7 @@ def test_the_worker_rereads_devicectl_at_most_once_per_interval() -> None:
         calls.append(now[0])
         return {"device:ipad"} if len(calls) > 1 else set()
 
-    tokens = worker_mod._DeviceTokens(read, interval=15, clock=lambda: now[0])
+    tokens = worker_capabilities._DeviceTokens(read, interval=15, clock=lambda: now[0])
     assert tokens() == set()
     now[0] = 14.0
     assert tokens() == set()  # within the interval: the last read stands
@@ -510,5 +523,5 @@ def test_a_worker_advertises_only_the_builds_it_declares() -> None:
     from bajutsu.common.capability.worker_capability import parse_worker_capability
 
     cap = parse_worker_capability("version: 1\ndrivers: [xcuitest, adb]\nbuild: [android]\n")
-    caps = worker_mod._advertised_capabilities("ios,android", "", cap, "darwin")
+    caps = worker_capabilities._advertised_capabilities("ios,android", "", cap, "darwin")
     assert "build:android" in caps and "build:ios" not in caps
