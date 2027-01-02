@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _evidence_uploads import FakeStore, leased_state, org_repo, upload_body, upload_target
 from sqlalchemy import Engine
-from test_evidence_upload_urls import _body, _FakeStore, _repo, _state, _target
 
 from bajutsu.common.run_meta import id as run_id_mod
 from bajutsu.serve import operations as ops
@@ -30,17 +30,17 @@ _INTENT = {
 
 
 def _with_past_run(tmp_path: Path) -> ServeState:
-    state = _state(tmp_path, evidence=_target())
-    state.object_store = _FakeStore()
+    state = leased_state(tmp_path, evidence=upload_target())
+    state.object_store = FakeStore()
     assert state.repository is not None
     state.repository.record_run(RunRecord(id=_PAST, org_id="acme", status="done", ok=False))
     return state
 
 
 def _serving(tmp_path: Path) -> ServeState:
-    state = ServeState(runs_dir=tmp_path / "runs", cwd=tmp_path, repository=_repo())
-    state.object_store = _FakeStore()
-    state.evidence = _target()
+    state = ServeState(runs_dir=tmp_path / "runs", cwd=tmp_path, repository=org_repo())
+    state.object_store = FakeStore()
+    state.evidence = upload_target()
     return state
 
 
@@ -76,13 +76,13 @@ def _sign(state: ServeState, job_id: str, run_id: str) -> tuple[int, int]:
 
 def test_artifact_urls_refuse_a_past_run(tmp_path: Path) -> None:
     state = _with_past_run(tmp_path)
-    _, status = ops.worker_artifact_urls(state, _body("manifest.json", run_id=_PAST))
+    _, status = ops.worker_artifact_urls(state, upload_body("manifest.json", run_id=_PAST))
     assert status == 409
 
 
 def test_evidence_urls_refuse_a_past_run(tmp_path: Path) -> None:
     state = _with_past_run(tmp_path)
-    _, status = ops.generate_upload_urls(state, _PAST, _body("manifest.json"))
+    _, status = ops.generate_upload_urls(state, _PAST, upload_body("manifest.json"))
     assert status == 409
 
 
