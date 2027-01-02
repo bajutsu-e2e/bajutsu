@@ -19,6 +19,7 @@ from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.runner import scenario_hooks as sh
 from bajutsu.common.runner.hook_commands import HookContext, HookRunner, run_phase
 from bajutsu.common.runner.hook_session import start_session
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.runner.pipeline import run_all
 from bajutsu.common.scenario import Scenario
 from bajutsu.common.scenario.models.hook_command import SCENARIO_LEVEL
@@ -211,7 +212,14 @@ def _run(
             fh.write("lease\n")
         return _lease(e, s)
 
-    [result] = run_all(eff, [scenario], lease, hooks=session)
+    [result] = run_all(
+        eff,
+        [scenario],
+        lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     return result, order.read_text().split() if order.exists() else []
 
 
@@ -377,7 +385,14 @@ def test_two_scenarios_may_share_a_name_without_sharing_values(tmp_path: Path) -
     def lease(e: Any, s: Any) -> Any:
         return replace(_lease(e, s), driver=driver)
 
-    first, second = run_all(eff, scenarios, lease, hooks=session)
+    first, second = run_all(
+        eff,
+        scenarios,
+        lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert first.ok, first.failure
     assert ("type", "c-1") in driver.actions  # type: ignore[attr-defined]
     assert not second.ok and "never wrote 'id'" in (second.failure or "")
@@ -423,7 +438,14 @@ def test_relative_run_and_scenario_paths_reach_the_command_usable(
         scenario_targets={eff.target},
     )
     assert session is not None and session.run_dir == tmp_path.resolve() / "runs" / "r1"
-    [result] = run_all(eff, [s], _lease, hooks=session)
+    [result] = run_all(
+        eff,
+        [s],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert result.ok, result.failure
 
 
@@ -464,7 +486,14 @@ def test_a_sandboxed_scenario_command_runs_in_its_first_targets_container(
     eff = replace(effs["demo"], target="demo")
     s = _scenario(**_OWN)
     s.set_source_path(tmp_path / "scenarios" / "a.yaml")
-    [result] = run_all(eff, [s], _lease, hooks=session)
+    [result] = run_all(
+        eff,
+        [s],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert result.ok, result.failure
     assert boxes["demo"].ran == [(["./seed.sh"], tmp_path / "scenarios")]
     assert boxes["other"].ran == []
@@ -482,7 +511,14 @@ def test_the_report_draws_each_level_as_its_own_labeled_block(tmp_path: Path) ->
         {eff.target: eff}, run_id="r1", runs_dir=tmp_path / "runs", base_dir=tmp_path
     )
     assert session is not None
-    run_all(eff, [_scenario(**_own(tmp_path, after_code=2))], _lease, hooks=session)
+    run_all(
+        eff,
+        [_scenario(**_own(tmp_path, after_code=2))],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     blocks: list[Any] = report_hook_phases(hook_record_dicts(session.records))
     assert [(b["list"], b["level"], b["ok"]) for b in blocks] == [
         ("beforeScenario", "target", True),

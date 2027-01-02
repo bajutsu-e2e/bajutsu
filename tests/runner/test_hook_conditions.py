@@ -24,6 +24,7 @@ from bajutsu.common.config.schema.hooks import Hooks
 from bajutsu.common.runner import hook_commands as hc
 from bajutsu.common.runner.conditions import ConditionContext, condition_context
 from bajutsu.common.runner.hook_session import HookSession
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.runner.pipeline import with_lifecycle_phases
 from bajutsu.common.scenario import Scenario, load_scenarios
 from bajutsu.common.scenario.models.hook_command import (
@@ -565,7 +566,14 @@ def test_the_report_lists_a_skipped_block(tmp_path: Any) -> None:
         }
     )
     _, manifest = run_and_report(
-        _eff(), [s], _lease, tmp_path, "r", conditions=ConditionContext({}, {})
+        _eff(),
+        [s],
+        _lease,
+        tmp_path,
+        "r",
+        options=RunOptions(
+            conditions=ConditionContext({}, {}),
+        ),
     )
     page = (manifest.parent / "report.html").read_text()
     assert "conditional blocks" in page

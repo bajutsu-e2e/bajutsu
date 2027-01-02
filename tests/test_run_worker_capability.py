@@ -252,8 +252,8 @@ def test_run_hands_the_failed_scenario_to_the_report_and_acquires_only_its_peers
     # `site` is declared only by the failed scenario, so no device is reserved for it.
     assert acquired == ["app"]
     assert [s.name for s in captured["scenarios"]] == ["one", "two"]
-    assert list(captured["worker_failures"]) == [1]
-    assert captured["worker_failures"][1].startswith("worker-capability-unsupported:")
+    assert list(captured["options"].worker_failures) == [1]
+    assert captured["options"].worker_failures[1].startswith("worker-capability-unsupported:")
 
 
 def test_run_exits_2_when_no_scenario_is_runnable(tmp_path: Path) -> None:

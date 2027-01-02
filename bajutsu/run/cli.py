@@ -107,7 +107,9 @@ from bajutsu.common.run_identity.stamp import RunIdentity, read_run_identity
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 from bajutsu.common.run_meta.id import claim_run_id, reserve_run_id, valid_run_id
 from bajutsu.common.runner import (
+    EvidenceDirs,
     ReportMeta,
+    RunOptions,
     device_pool,
     prepare_run_dir,
     report_run_matrix,
@@ -3326,11 +3328,13 @@ def _fail_before_scenarios(run: _UnstartedRun, message: str, *, exit_code: int =
         cast("LeaseFn", no_device),
         run.runs_dir,
         run.run_id,
-        secret_values=run.secret_values,
-        hooks=run.hooks,
-        worker_failures=dict.fromkeys(range(len(run.scenarios)), message),
-        pattern_counter=run.pattern_counter,
-        patterns=patterns,
+        options=RunOptions(
+            secret_values=run.secret_values,
+            hooks=run.hooks,
+            worker_failures=dict.fromkeys(range(len(run.scenarios)), message),
+            pattern_counter=run.pattern_counter,
+            patterns=patterns,
+        ),
         meta=ReportMeta(
             source_name=run.source_name,
             description=run.description,
@@ -3345,6 +3349,63 @@ def _fail_before_scenarios(run: _UnstartedRun, message: str, *, exit_code: int =
     typer.echo(PatternMasker(patterns).mask(message))
     typer.echo(f"FAIL  {manifest}")
     raise typer.Exit(exit_code)
+
+
+def _open_pool(
+    plan: _RunPlan,
+    eff: Effective,
+    udids: list[str],
+    backends: list[str],
+    run_dir: Path,
+    provision: ProvisionProfile,
+) -> tuple[LeaseFn, Callable[[], None]]:
+    """A device pool carrying *plan*'s capture settings, over *udids* driven as *eff* says."""
+    return device_pool(
+        udids,
+        backends,
+        eff,
+        run_dir,
+        network=plan.network,
+        log_predicate=plan.log_predicate or None,
+        log_subsystem=plan.log_subsystem or _log_subsystem_default(eff),
+        log_level=plan.log_level,
+        secret_values=plan.secret_values,
+        provision=provision,
+        identity=plan.identity,
+        pattern_counter=plan.pattern_counter,
+    )
+
+
+def _run_options(plan: _RunPlan, progress_fn: Callable[[str], None] | None) -> RunOptions:
+    """The options every dispatch path shares; each `replace`s in what its own shape adds."""
+    return RunOptions(
+        alert_guard_for=plan.alert_guard_for,
+        workers=plan.workers,
+        bindings=plan.secret_bindings,
+        secret_values=plan.secret_values,
+        pattern_counter=plan.pattern_counter,
+        progress=progress_fn,
+        worker_failures=plan.worker_failures,
+        # `--score`: fold doctor's entry-screen grade into this run's own first lease, so CI reads
+        # the Ready/Partial/Blocked tell without a separate `doctor` that cold-spawns a second
+        # XCUITest runner. Off by default, so an ordinary run is unchanged.
+        on_score=_print_score if plan.score else None,
+        trace_driver=plan.trace_driver,
+        force_erase_on_retry=plan.force_erase_on_retry,
+        cancelled=plan.cancelled,
+        hooks=plan.hooks,
+        conditions=plan.conditions,
+    )
+
+
+def _evidence_dirs(plan: _RunPlan, run_dir: Path | None = None) -> EvidenceDirs:
+    """*plan*'s reference directories, writing evidence under *run_dir*."""
+    return EvidenceDirs(
+        run_dir=run_dir,
+        baselines_dir=plan.baselines_dir,
+        schemas_dir=plan.schemas_dir,
+        golden_context=plan.golden_context,
+    )
 
 
 def _open_pools(plan: _RunPlan) -> dict[str, tuple[LeaseFn, Callable[[], None]]]:
@@ -3370,19 +3431,13 @@ def _open_pools(plan: _RunPlan) -> dict[str, tuple[LeaseFn, Callable[[], None]]]
         for setup in plan.targets.values():
             if setup.actuator in pools:
                 continue
-            pools[setup.actuator] = device_pool(
+            pools[setup.actuator] = _open_pool(
+                plan,
+                setup.eff,
                 setup.udids,
                 setup.backends,
-                setup.eff,
                 plan.runs_dir / plan.run_id,
-                network=plan.network,
-                log_predicate=plan.log_predicate or None,
-                log_subsystem=plan.log_subsystem or _log_subsystem_default(setup.eff),
-                log_level=plan.log_level,
-                secret_values=plan.secret_values,
-                provision=setup.device.provision,
-                identity=plan.identity,
-                pattern_counter=plan.pattern_counter,
+                setup.device.provision,
             )
     except BaseException:
         # `mid_run=True`: a pool that came up before a later one failed to must not have its own
@@ -3407,42 +3462,28 @@ def _dispatch_single(
             lease,
             plan.runs_dir,
             plan.run_id,
-            targets={
-                name: TargetPool(
-                    eff=setup.eff,
-                    lease=pools[setup.actuator][0],
-                    actuator=setup.actuator,
-                    udid_spec=setup.device.udid_spec,
-                )
-                for name, setup in plan.targets.items()
-            },
-            alert_guard_for=plan.alert_guard_for,
-            workers=plan.workers,
-            bindings=plan.secret_bindings,
-            secret_values=plan.secret_values,
-            pattern_counter=plan.pattern_counter,
+            options=replace(
+                _run_options(plan, progress_fn),
+                targets={
+                    name: TargetPool(
+                        eff=setup.eff,
+                        lease=pools[setup.actuator][0],
+                        actuator=setup.actuator,
+                        udid_spec=setup.device.udid_spec,
+                    )
+                    for name, setup in plan.targets.items()
+                },
+                # Per-scenario actuator selection (BE-0240): the pipeline preflights, and the pool
+                # leases, the cheapest actuator each scenario can run on — a single
+                # `[xcuitest]`/`[web]` pin still collapses to that one actuator; a multi-actuator
+                # platform escalates only the scenarios that need it (iOS is single-actuator since
+                # BE-0290, so `[ios]` collapses too).
+                resolve_actuator=lambda s: select_actuator_for_scenario(plan.backends, s),
+                lease_udid_spec=plan.udid_spec,
+                step_gate=plan.step_gate,
+            ),
+            dirs=_evidence_dirs(plan),
             meta=_report_meta(plan),
-            progress=progress_fn,
-            baselines_dir=plan.baselines_dir,
-            schemas_dir=plan.schemas_dir,
-            # Per-scenario actuator selection (BE-0240): the pipeline preflights, and the pool leases,
-            # the cheapest actuator each scenario can run on — a single `[xcuitest]`/`[web]` pin still
-            # collapses to that one actuator; a multi-actuator platform escalates only the scenarios
-            # that need it (iOS is single-actuator since BE-0290, so `[ios]` collapses too).
-            resolve_actuator=lambda s: select_actuator_for_scenario(plan.backends, s),
-            worker_failures=plan.worker_failures,
-            golden_context=plan.golden_context,
-            lease_udid_spec=plan.udid_spec,
-            # `--score`: fold doctor's entry-screen grade into this run's own first lease, so CI reads
-            # the Ready/Partial/Blocked tell without a separate `doctor` that cold-spawns a second
-            # XCUITest runner. Off by default, so an ordinary run is unchanged.
-            on_score=_print_score if plan.score else None,
-            trace_driver=plan.trace_driver,
-            force_erase_on_retry=plan.force_erase_on_retry,
-            cancelled=plan.cancelled,
-            step_gate=plan.step_gate,
-            hooks=plan.hooks,
-            conditions=plan.conditions,
         )
     finally:
         close_pools(pools)
@@ -3462,19 +3503,8 @@ def _dispatch_matrix(
         if progress_fn is not None:
             progress_fn(f"━ engine {engine}")
         eff_e = _resolve_browser(plan.eff, engine)
-        lease, shutdown = device_pool(
-            plan.udids,
-            plan.backends,
-            eff_e,
-            engine_run_dir,
-            network=plan.network,
-            log_predicate=plan.log_predicate or None,
-            log_subsystem=plan.log_subsystem or _log_subsystem_default(eff_e),
-            log_level=plan.log_level,
-            secret_values=plan.secret_values,
-            provision=plan.provision,
-            identity=plan.identity,
-            pattern_counter=plan.pattern_counter,
+        lease, shutdown = _open_pool(
+            plan, eff_e, plan.udids, plan.backends, engine_run_dir, plan.provision
         )
         scenarios, failures = _engine_slice(plan, engine)
         try:
@@ -3482,30 +3512,18 @@ def _dispatch_matrix(
                 eff_e,
                 scenarios,
                 lease,
-                alert_guard_for=plan.alert_guard_for,
-                workers=plan.workers,
-                run_dir=engine_run_dir,
-                bindings=plan.secret_bindings,
-                secret_values=plan.secret_values,
-                pattern_counter=plan.pattern_counter,
-                progress=progress_fn,
-                baselines_dir=plan.baselines_dir,
-                schemas_dir=plan.schemas_dir,
-                actuator=plan.actuator,
-                worker_failures=failures,
-                golden_context=plan.golden_context,
-                # Each engine pass scores its own entry screen once (`--score`); off by default.
-                on_score=_print_score if plan.score else None,
-                trace_driver=plan.trace_driver,
-                force_erase_on_retry=plan.force_erase_on_retry,
-                cancelled=plan.cancelled,
                 # Each engine pass runs the scenarios again, so each runs their own
                 # `beforeScenario` / `afterScenario`; the run-level pair wraps every pass once. The
                 # engine names the pass's own evidence subdirectory, so one pass's hook logs never
-                # overwrite another's — the same split its other evidence already gets.
-                hooks=plan.hooks,
-                conditions=plan.conditions,
-                evidence_prefix=engine,
+                # overwrite another's — the same split its other evidence already gets. Each pass
+                # also scores its own entry screen once (`--score`).
+                replace(
+                    _run_options(plan, progress_fn),
+                    actuator=plan.actuator,
+                    worker_failures=failures,
+                    evidence_prefix=engine,
+                ),
+                _evidence_dirs(plan, engine_run_dir),
             )
         finally:
             # Through `close_pools`, not a bare `shutdown()`: a stashed lease-teardown defect must
@@ -3675,19 +3693,13 @@ def _run_cell(
             if keys[name] in pools:
                 continue
             setup = plan.targets[name]
-            pools[keys[name]] = device_pool(
+            pools[keys[name]] = _open_pool(
+                plan,
+                effs[name],
                 list(keys[name][1]),
                 setup.backends,
-                effs[name],
                 run_dir,
-                network=plan.network,
-                log_predicate=plan.log_predicate or None,
-                log_subsystem=plan.log_subsystem or _log_subsystem_default(effs[name]),
-                log_level=plan.log_level,
-                secret_values=plan.secret_values,
-                provision=setup.device.provision,
-                identity=plan.identity,
-                pattern_counter=plan.pattern_counter,
+                setup.device.provision,
             )
         # Each worker holds one device per participant on a pool for the scenario's whole length.
         demand: dict[tuple[str, tuple[str, ...], str], int] = {}
@@ -3703,36 +3715,29 @@ def _run_cell(
             effs[lead],
             scenarios,
             pools[keys[lead]][0],
-            targets={
-                name: TargetPool(
-                    eff=effs[name],
-                    lease=pools[keys[name]][0],
-                    actuator=plan.targets[name].actuator,
-                    udid_spec=plan.targets[name].device.udid_spec,
-                )
-                for name in names
-            },
-            alert_guard_for=plan.alert_guard_for,
-            workers=workers,
-            run_dir=run_dir,
-            bindings=plan.secret_bindings,
-            secret_values=plan.secret_values,
-            pattern_counter=plan.pattern_counter,
-            progress=progress_fn,
-            baselines_dir=plan.baselines_dir,
-            schemas_dir=plan.schemas_dir,
-            resolve_actuator=lambda s: select_actuator_for_scenario(plan.backends, s),
-            golden_context=plan.golden_context,
-            lease_udid_spec=plan.udid_spec,
-            on_score=_print_score if plan.score and first else None,
-            trace_driver=plan.trace_driver,
-            force_erase_on_retry=plan.force_erase_on_retry,
-            cancelled=plan.cancelled,
-            step_gate=plan.step_gate,
-            hooks=plan.hooks,
-            # Keeps one cell's hook logs and attached files from overwriting another's (BE-0546).
-            evidence_prefix=prefix,
-            conditions=plan.conditions,
+            replace(
+                _run_options(plan, progress_fn),
+                targets={
+                    name: TargetPool(
+                        eff=effs[name],
+                        lease=pools[keys[name]][0],
+                        actuator=plan.targets[name].actuator,
+                        udid_spec=plan.targets[name].device.udid_spec,
+                    )
+                    for name in names
+                },
+                workers=workers,
+                # `_dispatch_runs` reports the worker-failed scenarios itself, and the run-wide
+                # indexes do not match a cell's own numbering.
+                worker_failures=None,
+                resolve_actuator=lambda s: select_actuator_for_scenario(plan.backends, s),
+                lease_udid_spec=plan.udid_spec,
+                on_score=_print_score if plan.score and first else None,
+                step_gate=plan.step_gate,
+                # Keeps one cell's hook logs and attached files from overwriting another's (BE-0546).
+                evidence_prefix=prefix,
+            ),
+            _evidence_dirs(plan, run_dir),
         )
     finally:
         # The engine stays in the label: two web pools can differ only by it, and a shared label

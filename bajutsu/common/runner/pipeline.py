@@ -136,7 +136,14 @@ from bajutsu.common.runner.hook_commands import (
 from bajutsu.common.runner.hook_scratch import ScratchView
 from bajutsu.common.runner.hook_session import HookSession
 from bajutsu.common.runner.mailbox import build_mailbox_reader
-from bajutsu.common.runner.options import NO_META, ReportMeta
+from bajutsu.common.runner.options import (
+    NO_DIRS,
+    NO_META,
+    NO_OPTIONS,
+    EvidenceDirs,
+    ReportMeta,
+    RunOptions,
+)
 from bajutsu.common.runner.recovery import (
     CrashRecoveryBudget,
     RunCrashRecoveryBudget,
@@ -2942,36 +2949,8 @@ def run_all(
     eff: Effective,
     scenarios: list[Scenario],
     lease: LeaseFn,
-    targets: Mapping[str, TargetPool] | None = None,
-    clock: Clock | None = None,
-    alert_guard: AlertGuardConfig | None = None,
-    alert_guard_for: AlertGuardFor | None = None,
-    run_dir: Path | None = None,
-    workers: int = 1,
-    bindings: Mapping[str, str] | None = None,
-    secret_values: list[str] | None = None,
-    progress: ProgressFn | None = None,
-    baselines_dir: Path | None = None,
-    schemas_dir: Path | None = None,
-    actuator: str | None = None,
-    resolve_actuator: Callable[[Scenario], str] | None = None,
-    worker_failures: Mapping[int, str] | None = None,
-    golden_context: GoldenContext | None = None,
-    lease_udid_spec: str = "booted",
-    on_score: Callable[[Score], None] | None = None,
-    crash_retries: int | None = None,
-    crash_recovery_budget: float | None = None,
-    run_crash_recovery_budget: float | None = None,
-    force_erase_on_retry: bool = True,
-    cancelled: CancelSource = not_cancelled,
-    trace_driver: bool = False,
-    step_gate: StepGate | None = None,
-    hooks: HookSession | None = None,
-    conditions: ConditionContext | None = None,
-    evidence_prefix: str = "",
-    pattern_counter: PatternCounter | None = None,
-    patterns: Sequence[RedactPattern] | None = None,
-    host_toolchain: Callable[[], ToolchainFacts | None] | None = None,
+    options: RunOptions = NO_OPTIONS,
+    dirs: EvidenceDirs = NO_DIRS,
 ) -> list[RunResult]:
     """Run every scenario, each on a freshly leased device, and return one result per scenario.
 
@@ -2986,122 +2965,28 @@ def run_all(
         scenarios: The scenarios to run; results come back in this declaration order.
         lease: Leases a device and launches the app for one scenario (a single-device run is a pool
             of one).
-        targets: Every target a scenario in this run declares, already resolved and pooled by the
-            caller, keyed by name (BE-0428) — the primary's own entry included. Empty keeps the
-            single-target path, where `eff` and `lease` alone are read, and refuses any scenario
-            declaring two or more targets, since nothing could launch the second one.
-        clock: Injectable time source for condition waits, so tests need no real sleeps. None uses
-            the real clock.
-        alert_guard: A single alert-guard handler, used by tests.
-        alert_guard_for: Picks each scenario's alert-guard handler (honoring its `systemAlert` interrupts entries);
-            takes precedence over `alert_guard`.
-        run_dir: Where per-scenario artifacts (network.json, visual diffs) are written. None skips
-            writing them.
-        workers: Concurrent scenarios; >1 hands each worker its own device + per-device resources,
-            so the loop keeps no shared mutable state.
-        bindings: `secrets.<name>` → value substitutions applied to step inputs.
-        secret_values: The raw secret values to redact from evidence.
-        progress: Receives one-line progress messages (the web UI streams these). None is silent.
-        baselines_dir: Baseline images for `visual` assertions. None disables visual comparison.
-        schemas_dir: Directory the `responseSchema` assertions' schema files resolve against. None
-            disables them.
-        actuator: The single selected actuator (e.g. `xcuitest` / `playwright`); when given, each scenario
-            is preflighted against its static capability set and failed up front if it needs a
-            capability the actuator lacks (BE-0082). None skips the fixed preflight (a lease driven
-            directly in tests, or when `resolve_actuator` chooses per scenario instead).
-        resolve_actuator: Per-scenario actuator resolver (BE-0240); when given, each scenario's
-            actuator — and thus the capability set it is preflighted against — is resolved from the
-            scenario's own steps (cheapest sufficient), instead of the one fixed `actuator`. Mutually
-            exclusive with `actuator` (passing both raises): the CLI's single-engine path and `audit`
-            pass this, the cross-browser matrix passes `actuator`.
-        worker_failures: Scenarios the worker capability check (BE-0450) already failed, keyed by
-            index into *scenarios*, each with its prefixed reason; they are reported, never leased.
-        hooks: The run's hook session (BE-0491). Each scenario then runs its target's
-            `beforeScenario` / `afterScenario` entries and reads `${hooks.<name>.<key>}`. None
-            leaves the run without hook phases.
-        conditions: The facts each conditional setup block and cleanup rule is decided from
-            (BE-0513), the ones the caller fixed before the first hook. None reads the hook
-            session's, else builds them from each pool's actuator and device spec.
-        evidence_prefix: The evidence subdirectory this pass writes under (`<engine>` in a
-            cross-browser matrix), so one pass's hook logs never overwrite another's.
-        golden_context: Goldens directory for `golden` assertions (BE-0006). None disables them.
-        lease_udid_spec: The run's resolved udid spec (the provider's `udid_spec`). A WebDriver URL
-            routes the run to the live XCUITest environment, so the preflight narrows to that
-            transport's set (BE-0238) — the same `is_webdriver_endpoint` signal `environment_for`
-            routes on. "booted" (the default) is never a URL, so the local path is unchanged.
-        on_score: Sink for the app's entry-screen convention score, emitted once from the first
-            scenario's freshly launched driver (the `run --score` inline of `doctor`'s grade). None
-            (the default) scores nothing; diagnostic only, never on the verdict path.
-        crash_retries: How many times to re-run a scenario whose backend crashed mid-run
-            (`base.BackendCrashError`) on a fresh device before failing it. A crash is backend
-            infrastructure, not a verdict; the default (None) reads `BAJUTSU_CRASH_RETRIES` — 1 when
-            unset — so a loaded CI lane can raise the budget without a code change, while a scenario
-            that crashes every attempt still fails loudly once it is spent (BE-0049). 0 disables the
-            recovery. The replay re-runs the whole scenario on a respawned (not erased) app, so it is
-            safe only for scenarios idempotent up to the crash point.
-        crash_recovery_budget: A wall-clock ceiling (seconds) on the total time one scenario may spend
-            respawning after a crash, on top of `crash_retries` (the count). None reads
-            `BAJUTSU_CRASH_RECOVERY_BUDGET` — unset is unbounded (count is the only cap, unchanged).
-            It stops recovery once spent so a never-recovering runner can't burn crash_retries x the
-            cold-startup ceiling and blow a job's timeout; the first respawn is never blocked, so a
-            genuine one-off is still ridden out.
-        run_crash_recovery_budget: A wall-clock ceiling (seconds) on the total time crash recovery may
-            spend across this one `run_all` call, not just one scenario. Note the scoping: the
-            cross-browser matrix (`run_matrix_and_report`) runs `run_all` once per engine, so each
-            engine pass gets its own full budget rather than sharing one. None reads
-            `BAJUTSU_RUN_CRASH_RECOVERY_BUDGET` — unset is unbounded, unchanged from before this
-            parameter existed. `crash_recovery_budget` resets for every new scenario, so a device that
-            keeps degrading pays it again and again; this bounds the cumulative spend instead, so the
-            run fails loudly once it is exhausted rather than each scenario silently re-spending its
-            own budget until an external timeout cancels the job. The first respawn anywhere in the
-            run is never blocked, the same never-block-the-first-respawn rule
-            `crash_recovery_budget` already follows per scenario.
-        force_erase_on_retry: Whether a crash-triggered retry (attempt > 1) may force
-            `preconditions.subject.reinstall: erase`, the same recovery a scenario already gets by
-            declaring it (see `_ScenarioRunner.run_one`). True (the default) preserves every
-            existing caller's behavior. `bajutsu run --no-erase` passes False here, carrying the
-            operator's explicit opt-out past `_filter_scenarios` — a scenario that never erased
-            reads the same with `--no-erase` or without it, so its `preconditions.subject.reinstall`
-            alone cannot distinguish "the operator asked to keep the device" from "nobody said
-            anything" by the time a retry decides whether to force it.
-        cancelled: Reports whether this run has been asked to stop (BE-0370). A scenario the request
-            reaches — at a step boundary, inside a condition wait's poll, or before it was leased at
-            all — comes back as `RunResult(ok=False, failure="cancelled")`, so the caller still
-            receives one result per scenario and writes an ordinary failed run's report. The default
-            never cancels, leaving every existing caller unchanged.
-        trace_driver: `bajutsu run --trace-driver` (BE-0415): write one `<sid>/driver_trace.json`
-            per scenario, recording every Python<->driver call — the driver method invoked, its
-            host-device round trips, and (on Android) which fell back to a subprocess — attributed
-            to the step it happened during. False (the default) writes nothing; diagnostic only,
-            never on the verdict path.
-        pattern_counter: The run's `redact.patterns` match counter (BE-0539).
-        host_toolchain: Reads the Mac's Xcode and Simulator SDK, for the preflight that refuses a
-            capability the Xcode is too old for (BE-0583). None reads the real tools, once per process;
-            a test that wants no narrowing passes `lambda: None`.
-        patterns: The `redact.patterns` rules to apply instead of the union of `targets`' own,
-            for a run that never started and so pooled no target.
-        step_gate: `bajutsu run --step`: the pause hook the step loop calls at each step boundary.
-            It may raise `RunCancelled` to end the run and never chooses a verdict. None (the
-            default) never pauses.
+        options: Everything else about how the run goes (`RunOptions`).
+        dirs: Where evidence is written and references are read from (`EvidenceDirs`).
 
     Returns:
         One result per scenario, in the same order as `scenarios`.
     """
-    if step_gate is not None and (len(scenarios) != 1 or workers > 1):
+    progress = options.progress
+    if options.step_gate is not None and (len(scenarios) != 1 or options.workers > 1):
         # The gate is one operator's prompt and carries per-run state (stepping, breakpoints hit, the
         # first manual action), so a second scenario would inherit it and a worker pool would race it.
         raise ValueError("step_gate needs exactly one scenario and one worker")
     # `actuator` (one fixed actuator) and `resolve_actuator` (per-scenario, BE-0240) are two ways to
     # answer the same question; passing both is a caller bug. Fail loudly rather than silently letting
     # the resolver win and discarding the fixed actuator/caps (prime directive 2).
-    if actuator is not None and resolve_actuator is not None:
+    if options.actuator is not None and options.resolve_actuator is not None:
         raise ValueError("pass either actuator or resolve_actuator to run_all, not both")
     # A scenario declaring two or more `targets` needs one launched driver per declared name to
     # route its steps (BE-0428), which only a caller that resolved and pooled them can supply. A
     # caller that passes no `targets` map — `audit`, or a test driving one
     # lease directly — is not one of those, so refuse rather than lease one device and run every step
     # against it regardless of which target each step names.
-    if not targets and (affected := _scenarios_declaring_targets(scenarios)):
+    if not options.targets and (affected := _scenarios_declaring_targets(scenarios)):
         raise ValueError(
             "multi-target scenario execution (targets:) needs a per-target lease from the caller; "
             f"affected scenario(s): {', '.join(affected)}"
@@ -3109,13 +2994,16 @@ def run_all(
     # The target config's own lifecycle phases, folded in once here (BE-0392). `run_and_report` and
     # `run_matrix_and_report` apply the same helper to what they hand the report, so the run and the
     # report read one effective scenario rather than two lists that could drift.
-    target_effs = _effs_of(targets)
+    target_effs = _effs_of(options.targets)
     scenarios = with_lifecycle_phases(
         eff,
         scenarios,
         target_effs,
-        skip=worker_failures or {},
-        conditions=conditions or run_conditions(eff, targets, actuator, lease_udid_spec, hooks),
+        skip=options.worker_failures or {},
+        conditions=options.conditions
+        or run_conditions(
+            eff, options.targets, options.actuator, options.lease_udid_spec, options.hooks
+        ),
     )
     # `redact` unions every declared target's own config (BE-0428): a value one target's config
     # marks secret is scrubbed everywhere, not only from that one target's own capture. Widening the
@@ -3123,7 +3011,7 @@ def run_all(
     # A `mask: true` hook's values are masked everywhere this run writes, not only in the hook's
     # own log: the run-level ones are known before the first scenario, so they join the run's
     # redaction set here (a scenario's own join its `DerivedSecrets`, per scenario).
-    masked_by_hooks = hooks.outputs.secret_values() if hooks is not None else []
+    masked_by_hooks = options.hooks.outputs.secret_values() if options.hooks is not None else []
     redact = _union_redact(target_effs.values() if target_effs else [eff])
     # A scenario's own `redact` joins the run-level set too: its values can surface in run-wide
     # artifacts (the report, the manifest), not only in that scenario's sink.
@@ -3135,26 +3023,28 @@ def run_all(
         redact = redact.model_copy(
             update={"headers": list(dict.fromkeys([*redact.headers, *injected]))}
         )
-    if patterns is not None:
-        redact = redact.model_copy(update={"patterns": list(patterns)})
+    if options.patterns is not None:
+        redact = redact.model_copy(update={"patterns": list(options.patterns)})
     redactor = Redactor(
-        redact, values=[*(secret_values or []), *masked_by_hooks], counter=pattern_counter
+        redact,
+        values=[*(options.secret_values or []), *masked_by_hooks],
+        counter=options.pattern_counter,
     )
     if progress is not None and redactor.has_patterns:
         progress = MaskingProgress(progress, redactor.mask_printed)
     # One mailbox reader for the whole run (it's per-target, not per-device): the `email` step polls
     # it, with ${secrets.*} in its settings resolved from the same secret bindings (BE-0046).
-    mailbox = build_mailbox_reader(eff.mailbox, bindings or {})
+    mailbox = build_mailbox_reader(eff.mailbox, options.bindings or {})
     # Preflight: a backend's capability set is (near-)static, so a scenario that needs a capability
     # the actuator lacks (e.g. simctl device control on a real iOS device — BE-0238) is failed
     # here — before any device is leased — instead of mid-run after partial device work
     # (BE-0082). `capabilities_for_run` applies the run's one config-driven narrowing (real-device
     # XCUITest). Skipped when no actuator is passed (tests that drive a lease directly), so the
     # gesture handler's own check still backstops it.
-    host = host_toolchain if host_toolchain is not None else current_toolchain_facts
+    host = options.host_toolchain if options.host_toolchain is not None else current_toolchain_facts
     report = (
-        capabilities_for_run_report(actuator, eff, lease_udid_spec, host=host)
-        if actuator is not None
+        capabilities_for_run_report(options.actuator, eff, options.lease_udid_spec, host=host)
+        if options.actuator is not None
         else None
     )
     caps = report.capabilities if report is not None else None
@@ -3163,8 +3053,8 @@ def run_all(
     # value (a test, or a caller that pins it) wins. Resolved once, ahead of the `_ScenarioRunner` that
     # shares one `RunCrashRecoveryBudget` built on it across every scenario in the run.
     resolved_run_crash_recovery_budget = (
-        run_crash_recovery_budget
-        if run_crash_recovery_budget is not None
+        options.run_crash_recovery_budget
+        if options.run_crash_recovery_budget is not None
         else _default_run_crash_recovery_budget()
     )
 
@@ -3177,49 +3067,51 @@ def run_all(
         dropped=report.dropped if report is not None else {},
         host_toolchain=host,
         total=len(scenarios),
-        targets=dict(targets or {}),
-        clock=clock,
-        alert_guard=alert_guard,
-        alert_guard_for=alert_guard_for,
-        run_dir=run_dir,
-        bindings=bindings,
+        targets=dict(options.targets or {}),
+        clock=options.clock,
+        alert_guard=options.alert_guard,
+        alert_guard_for=options.alert_guard_for,
+        run_dir=dirs.run_dir,
+        bindings=options.bindings,
         progress=progress,
-        baselines_dir=baselines_dir,
-        schemas_dir=schemas_dir,
-        actuator=actuator,
-        resolve_actuator=resolve_actuator,
-        worker_failures=dict(worker_failures or {}),
-        golden_context=golden_context,
-        udid_spec=lease_udid_spec,
-        on_score=on_score,
+        baselines_dir=dirs.baselines_dir,
+        schemas_dir=dirs.schemas_dir,
+        actuator=options.actuator,
+        resolve_actuator=options.resolve_actuator,
+        worker_failures=dict(options.worker_failures or {}),
+        golden_context=dirs.golden_context,
+        udid_spec=options.lease_udid_spec,
+        on_score=options.on_score,
         # None means "read the lane's `BAJUTSU_CRASH_RETRIES` (else the default)"; an explicit int
         # (a test, or a caller that pins it) still wins.
-        crash_retries=crash_retries if crash_retries is not None else _default_crash_retries(),
+        crash_retries=options.crash_retries
+        if options.crash_retries is not None
+        else _default_crash_retries(),
         # Same None-reads-the-env shape: unset falls to `BAJUTSU_CRASH_RECOVERY_BUDGET` (else None,
         # unbounded); an explicit value (a test, or a caller that pins it) wins.
         crash_recovery_budget=(
-            crash_recovery_budget
-            if crash_recovery_budget is not None
+            options.crash_recovery_budget
+            if options.crash_recovery_budget is not None
             else _default_crash_recovery_budget()
         ),
         run_crash_budget=RunCrashRecoveryBudget(resolved_run_crash_recovery_budget),
-        force_erase_on_retry=force_erase_on_retry,
-        cancelled=cancelled,
-        trace_driver=trace_driver,
-        step_gate=step_gate,
+        force_erase_on_retry=options.force_erase_on_retry,
+        cancelled=options.cancelled,
+        trace_driver=options.trace_driver,
+        step_gate=options.step_gate,
         result_redactor=Redactor(
             # The rules alone: the union's `fields` / `labels` would mask the entry's own keys.
             Redact(patterns=redact.patterns),
-            values=secret_values,
-            counter=pattern_counter,
+            values=options.secret_values,
+            counter=options.pattern_counter,
         ),
-        hooks=hooks,
-        evidence_prefix=evidence_prefix,
+        hooks=options.hooks,
+        evidence_prefix=options.evidence_prefix,
     )
-    if workers > 1:
+    if options.workers > 1:
         # >1 hands each worker its own device + per-device resources; the runner is frozen and
         # holds no per-scenario mutable state, so sharing it across workers adds none.
-        return _run_parallel(runner, scenarios, workers)
+        return _run_parallel(runner, scenarios, options.workers)
     return [runner.run_one(i, s) for i, s in enumerate(scenarios)]
 
 
@@ -3229,87 +3121,40 @@ def run_and_report(
     lease: LeaseFn,
     runs_dir: Path,
     run_id: str,
-    targets: Mapping[str, TargetPool] | None = None,
-    clock: Clock | None = None,
-    alert_guard: AlertGuardConfig | None = None,
-    alert_guard_for: AlertGuardFor | None = None,
-    workers: int = 1,
-    bindings: Mapping[str, str] | None = None,
-    secret_values: list[str] | None = None,
+    options: RunOptions = NO_OPTIONS,
+    dirs: EvidenceDirs = NO_DIRS,
     meta: ReportMeta = NO_META,
-    progress: ProgressFn | None = None,
-    baselines_dir: Path | None = None,
-    schemas_dir: Path | None = None,
-    actuator: str | None = None,
-    resolve_actuator: Callable[[Scenario], str] | None = None,
-    worker_failures: Mapping[int, str] | None = None,
-    golden_context: GoldenContext | None = None,
-    lease_udid_spec: str = "booted",
-    on_score: Callable[[Score], None] | None = None,
-    force_erase_on_retry: bool = True,
-    cancelled: CancelSource = not_cancelled,
-    trace_driver: bool = False,
-    step_gate: StepGate | None = None,
-    hooks: HookSession | None = None,
-    conditions: ConditionContext | None = None,
-    pattern_counter: PatternCounter | None = None,
-    patterns: Sequence[RedactPattern] | None = None,
 ) -> tuple[list[RunResult], Path]:
     """Run the scenarios, then write the run's artifacts under `runs_dir/run_id`.
 
     Wraps `run_all` and persists the report: `manifest.json`, JUnit XML, and the executed
     `scenario.yaml` (so a run is re-runnable / reviewable).
 
-    Beyond `run_all`'s arguments (`targets`, `force_erase_on_retry`,
-    `cancelled`, and `trace_driver` pass
-    straight through — see their docstrings there), `runs_dir` + `run_id` locate this run's artifact directory
-    (`runs_dir/run_id`),
-    and `meta` is what the report records about the run's origin (`ReportMeta`).
+    `options` and `dirs` are `run_all`'s own; `dirs.run_dir` is replaced by `runs_dir/run_id`,
+    this run's artifact directory, and `options.secret_values` also masks the report. `meta` is
+    what the report records about the run's origin (`ReportMeta`).
 
     Returns:
         The per-scenario results and the path to the written `manifest.json`.
     """
     run_dir = runs_dir / run_id
-    counter = pattern_counter or PatternCounter()
+    counter = options.pattern_counter or PatternCounter()
     results = run_all(
         eff,
         scenarios,
         lease,
-        targets=targets,
-        clock=clock,
-        alert_guard=alert_guard,
-        alert_guard_for=alert_guard_for,
-        run_dir=run_dir,
-        workers=workers,
-        bindings=bindings,
-        secret_values=secret_values,
-        progress=progress,
-        baselines_dir=baselines_dir,
-        schemas_dir=schemas_dir,
-        actuator=actuator,
-        resolve_actuator=resolve_actuator,
-        worker_failures=worker_failures,
-        golden_context=golden_context,
-        lease_udid_spec=lease_udid_spec,
-        on_score=on_score,
-        force_erase_on_retry=force_erase_on_retry,
-        cancelled=cancelled,
-        trace_driver=trace_driver,
-        step_gate=step_gate,
-        hooks=hooks,
-        conditions=conditions,
-        pattern_counter=counter,
-        patterns=patterns,
+        replace(options, pattern_counter=counter),
+        replace(dirs, run_dir=run_dir),
     )
     # The run's teardown, before the report is assembled, so the report shows the `afterRun` block
     # it recorded rather than a teardown that happened after it was written (BE-0491). The command's
     # own `finally` backstops the paths that never reach here, and the phase is idempotent.
-    if hooks is not None:
-        hooks.after_run(
+    if options.hooks is not None:
+        options.hooks.after_run(
             "success" if all(r.ok for r in results) else "failure",
             deadline=(
                 time.monotonic() + cancelled_teardown_seconds(grace_seconds())
-                if cancelled()
+                if options.cancelled()
                 else None
             ),
         )
@@ -3321,22 +3166,27 @@ def run_and_report(
         with_lifecycle_phases(
             eff,
             scenarios,
-            _effs_of(targets),
-            skip=worker_failures or {},
-            conditions=conditions or run_conditions(eff, targets, actuator, lease_udid_spec, hooks),
+            _effs_of(options.targets),
+            skip=options.worker_failures or {},
+            conditions=options.conditions
+            or run_conditions(
+                eff, options.targets, options.actuator, options.lease_udid_spec, options.hooks
+            ),
         ),
         results,
         run_dir,
         run_id,
         meta=meta,
-        secret_values=secret_values,
+        secret_values=options.secret_values,
         target=eff.target,
-        request_headers=request_header_records(_effs_of(targets).values() or [eff], scenarios),
-        hook_records=hooks.records if hooks is not None else (),
+        request_headers=request_header_records(
+            _effs_of(options.targets).values() or [eff], scenarios
+        ),
+        hook_records=options.hooks.records if options.hooks is not None else (),
         patterns=(
-            patterns
-            if patterns is not None
-            else union_redact_patterns(_effs_of(targets).values() or [eff])
+            options.patterns
+            if options.patterns is not None
+            else union_redact_patterns(_effs_of(options.targets).values() or [eff])
         ),
         pattern_counter=counter,
     )

@@ -15,6 +15,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.runner import Lease, run_all
 from bajutsu.common.runner.hook_commands import HookRunner, raw_root
 from bajutsu.common.runner.hook_session import HookSession, phases_of
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.runner.pipeline import _ScenarioRunner
 from bajutsu.common.scenario import Scenario
 
@@ -27,7 +28,15 @@ def test_a_secret_in_a_crash_message_is_masked(caplog: pytest.LogCaptureFixture)
 
     scenario = Scenario.model_validate({"name": "crash", "steps": [{"tap": {"id": "ok"}}]})
     with caplog.at_level(logging.WARNING):
-        (result,) = run_all(_eff(), [scenario], lease, secret_values=[_SECRET], crash_retries=1)
+        (result,) = run_all(
+            _eff(),
+            [scenario],
+            lease,
+            options=RunOptions(
+                secret_values=[_SECRET],
+                crash_retries=1,
+            ),
+        )
     assert result.failure is not None
     assert "runner rejected the request" in result.failure
     assert _SECRET not in result.failure
@@ -46,7 +55,15 @@ def test_a_forced_erase_timeout_masks_both_faults(caplog: pytest.LogCaptureFixtu
 
     scenario = Scenario.model_validate({"name": "crash", "steps": [{"tap": {"id": "ok"}}]})
     with caplog.at_level(logging.WARNING):
-        (result,) = run_all(_eff(), [scenario], lease, secret_values=[_SECRET], crash_retries=1)
+        (result,) = run_all(
+            _eff(),
+            [scenario],
+            lease,
+            options=RunOptions(
+                secret_values=[_SECRET],
+                crash_retries=1,
+            ),
+        )
     assert result.failure is not None
     assert "crashed with" in result.failure and "erase timed out" in result.failure
     assert _SECRET not in result.failure
@@ -72,7 +89,15 @@ def test_a_masked_hook_value_is_masked_in_the_crash_warning(
 
     scenario = Scenario.model_validate({"name": "demo", "steps": [{"tap": {"id": "ok"}}]})
     with caplog.at_level(logging.WARNING):
-        (result,) = run_all(eff, [scenario], lease, hooks=session, crash_retries=1)
+        (result,) = run_all(
+            eff,
+            [scenario],
+            lease,
+            options=RunOptions(
+                hooks=session,
+                crash_retries=1,
+            ),
+        )
     assert "rejected" in (result.failure or "")
     assert "sekret99" not in (result.failure or "") + caplog.text
 
@@ -102,7 +127,14 @@ def test_a_secret_in_a_teardown_fault_is_masked(
     scenario = Scenario.model_validate({"name": "demo", "steps": [{"tap": {"id": "ok"}}]})
     with caplog.at_level(logging.WARNING):
         (result,) = run_all(
-            eff, [scenario], lease, hooks=session, secret_values=[_SECRET], crash_retries=1
+            eff,
+            [scenario],
+            lease,
+            options=RunOptions(
+                hooks=session,
+                secret_values=[_SECRET],
+                crash_retries=1,
+            ),
         )
     assert "afterScenario raised: cannot write" in (result.failure or "")
     assert _SECRET not in (result.failure or "") + caplog.text
@@ -132,7 +164,15 @@ def test_a_secret_in_a_teardown_warning_is_masked(
 
     scenario = Scenario.model_validate({"name": "demo", "steps": [{"tap": {"id": "ok"}}]})
     with caplog.at_level(logging.WARNING), pytest.raises(DeviceError):
-        run_all(eff, [scenario], lease, hooks=session, secret_values=[_SECRET])
+        run_all(
+            eff,
+            [scenario],
+            lease,
+            options=RunOptions(
+                hooks=session,
+                secret_values=[_SECRET],
+            ),
+        )
     assert "afterScenario also raised: cannot write" in caplog.text
     assert _SECRET not in caplog.text
 
@@ -168,6 +208,13 @@ def test_a_masked_hook_value_is_masked_in_a_teardown_fault_before_any_step(
         raise AssertionError("a failed beforeScenario leases nothing")
 
     scenario = Scenario.model_validate({"name": "demo", "steps": [{"tap": {"id": "ok"}}]})
-    (result,) = run_all(eff, [scenario], lease, hooks=session)
+    (result,) = run_all(
+        eff,
+        [scenario],
+        lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert "cannot delete the user" in (result.failure or "")
     assert "sekret99" not in (result.failure or "")

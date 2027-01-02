@@ -26,6 +26,7 @@ from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence import NullSink
 from bajutsu.common.evidence.network import Collector, NetworkExchange, ScreenTransition
 from bajutsu.common.runner import Lease, run_all
+from bajutsu.common.runner.options import EvidenceDirs, RunOptions
 from bajutsu.common.runner.types import LeaseFn, TargetPool
 from bajutsu.common.scenario import Scenario
 
@@ -112,7 +113,14 @@ def test_every_declared_target_is_leased_before_the_first_step() -> None:
         app=TargetPool(_eff(), _recording_lease(order, "app"), "fake"),
         site=TargetPool(_web_eff(), _recording_lease(order, "site"), "playwright"),
     )
-    results = run_all(_eff(), [_cross()], _recording_lease(order, "primary"), targets=targets)
+    results = run_all(
+        _eff(),
+        [_cross()],
+        _recording_lease(order, "primary"),
+        options=RunOptions(
+            targets=targets,
+        ),
+    )
     assert results[0].ok, results[0].failure
     assert sorted(order) == ["app", "site"]  # the run's own `lease` is never used
     assert "primary" not in order
@@ -136,13 +144,17 @@ def test_pools_are_acquired_in_one_fixed_order_whatever_the_declaration_order() 
         _eff(),
         [_cross(targets=("app", "site"))],
         _recording_lease(first, "x"),
-        targets=targets_first,
+        options=RunOptions(
+            targets=targets_first,
+        ),
     )
     run_all(
         _eff(),
         [_cross(targets=("site", "app"))],
         _recording_lease(second, "x"),
-        targets=targets_second,
+        options=RunOptions(
+            targets=targets_second,
+        ),
     )
     # "fake" sorts before "playwright", so both scenarios lease `app` first however they declared
     # them — the property that rules out the circular wait two opposite orders would allow.
@@ -162,7 +174,14 @@ def test_a_launch_failure_tears_down_every_target_that_did_start() -> None:
         ),
     )
     with pytest.raises(RuntimeError, match="site failed to launch"):
-        run_all(_eff(), [_cross()], _recording_lease(order, "x"), targets=targets)
+        run_all(
+            _eff(),
+            [_cross()],
+            _recording_lease(order, "x"),
+            options=RunOptions(
+                targets=targets,
+            ),
+        )
     assert order == ["app", "site"]  # `app` was already up when `site` failed
     assert released == ["app"]  # and it was handed back
 
@@ -175,7 +194,14 @@ def test_every_targets_lease_is_released_when_the_scenario_ends() -> None:
         app=TargetPool(_eff(), _recording_lease([], "app", released=released), "fake"),
         site=TargetPool(_web_eff(), _recording_lease([], "site", released=released), "playwright"),
     )
-    run_all(_eff(), [_cross()], _recording_lease([], "x"), targets=targets)
+    run_all(
+        _eff(),
+        [_cross()],
+        _recording_lease([], "x"),
+        options=RunOptions(
+            targets=targets,
+        ),
+    )
     assert sorted(released) == ["app", "site"]
 
 
@@ -205,7 +231,14 @@ def test_each_targets_steps_are_preflighted_against_its_own_capabilities() -> No
             udid_spec="http://device-cloud.test:4723",
         ),
     )
-    result = run_all(_eff(), [scenario], _recording_lease(leased, "x"), targets=targets)[0]
+    result = run_all(
+        _eff(),
+        [scenario],
+        _recording_lease(leased, "x"),
+        options=RunOptions(
+            targets=targets,
+        ),
+    )[0]
     assert not result.ok
     assert result.failure is not None
     assert "remote" in result.failure
@@ -220,7 +253,14 @@ def test_a_multi_target_run_reports_one_device_row_per_target() -> None:
         app=TargetPool(_eff(), _recording_lease([], "app"), "fake"),
         site=TargetPool(_web_eff(), _recording_lease([], "site"), "playwright"),
     )
-    result = run_all(_eff(), [_cross()], _recording_lease([], "x"), targets=targets)[0]
+    result = run_all(
+        _eff(),
+        [_cross()],
+        _recording_lease([], "x"),
+        options=RunOptions(
+            targets=targets,
+        ),
+    )[0]
     assert result.device == ""
     assert result.device_name == ""
     assert result.backend == ""
@@ -318,8 +358,10 @@ def test_preflight_failure_reports_progress_naming_the_target() -> None:
         _eff(),
         [_device_control_scenario()],
         _recording_lease([], "x"),
-        targets=_device_control_targets(),
-        progress=progress.append,
+        options=RunOptions(
+            targets=_device_control_targets(),
+            progress=progress.append,
+        ),
     )[0]
     assert not result.ok
     assert any("remote" in line and "✘" in line for line in progress)
@@ -337,9 +379,13 @@ def test_trace_driver_wraps_every_declared_targets_own_driver(tmp_path: Path) ->
         _eff(),
         [_cross()],
         _recording_lease([], "x"),
-        run_dir=run_dir,
-        targets=targets,
-        trace_driver=True,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            targets=targets,
+            trace_driver=True,
+        ),
     )
     assert results[0].ok, results[0].failure
     trace_path = run_dir / results[0].sid / "driver_trace.json"
@@ -373,7 +419,15 @@ def test_the_primarys_own_network_json_nests_under_its_own_target_folder(
     )
     run_dir = tmp_path / "runs" / "run1"
     results = run_all(
-        _eff(), [_cross()], _recording_lease([], "x"), run_dir=run_dir, targets=targets
+        _eff(),
+        [_cross()],
+        _recording_lease([], "x"),
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            targets=targets,
+        ),
     )
     assert results[0].ok, results[0].failure
     sid = results[0].sid
@@ -408,9 +462,13 @@ def test_the_primarys_own_visual_actual_nests_under_its_own_target_folder(
         _eff(),
         [scenario],
         _recording_lease([], "x"),
-        run_dir=run_dir,
-        targets=targets,
-        baselines_dir=tmp_path / "baselines",
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+            baselines_dir=tmp_path / "baselines",
+        ),
+        options=RunOptions(
+            targets=targets,
+        ),
     )
     ev = results[0].expect_results[0]
     assert ev.kind == "visual"
@@ -432,7 +490,14 @@ def test_a_multi_target_scenario_clears_every_targets_own_collector(tmp_path: Pa
             _web_eff(), _recording_lease([], "site", collector=extra_collector), "playwright"
         ),
     )
-    result = run_all(_eff(), [_cross()], _recording_lease([], "x"), targets=targets)[0]
+    result = run_all(
+        _eff(),
+        [_cross()],
+        _recording_lease([], "x"),
+        options=RunOptions(
+            targets=targets,
+        ),
+    )[0]
     assert result.ok, result.failure
     assert extra_collector.cleared == 1
 
@@ -599,8 +664,10 @@ def test_a_web_target_context_token_is_substituted_on_the_multi_target_path() ->
         _eff(),
         [_cross()],
         _recording_lease(order, "primary"),
-        targets=targets,
-        bindings={"secrets.token": "TOKEN-VALUE"},
+        options=RunOptions(
+            targets=targets,
+            bindings={"secrets.token": "TOKEN-VALUE"},
+        ),
     )
     assert results[0].ok, results[0].failure
     assert seen == ["TOKEN-VALUE"]

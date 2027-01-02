@@ -15,6 +15,7 @@ from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence import FileSink, NullSink
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.runner import Lease, run_all, run_and_report
+from bajutsu.common.runner.options import EvidenceDirs, RunOptions
 from bajutsu.common.scenario import Scenario
 
 _SECRET = "abcdefgh-ijkl-mnop"
@@ -73,9 +74,11 @@ def test_a_derived_secret_is_masked_in_its_scenario_and_nowhere_else(tmp_path: P
         _lease(run_dir),
         runs,
         "run1",
-        workers=2,
-        bindings={"secrets.API_TOKEN": _SECRET},
-        secret_values=[_SECRET],
+        options=RunOptions(
+            workers=2,
+            bindings={"secrets.API_TOKEN": _SECRET},
+            secret_values=[_SECRET],
+        ),
     )
     a, b = results
     assert a.ok, a.failure
@@ -148,11 +151,15 @@ def test_a_value_derived_before_a_crash_is_masked_in_the_crash_evidence(tmp_path
         _eff(),
         [scenario],
         lease,
-        run_dir=run_dir,
-        bindings={"secrets.API_TOKEN": _SECRET},
-        secret_values=[_SECRET],
-        crash_retries=1,
-        trace_driver=True,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            bindings={"secrets.API_TOKEN": _SECRET},
+            secret_values=[_SECRET],
+            crash_retries=1,
+            trace_driver=True,
+        ),
     )
     assert not result.ok
     assert result.derived_secrets == [_PREFIX]
@@ -207,8 +214,10 @@ def test_a_one_character_derived_value_leaves_every_json_artifact_parseable(tmp_
         _lease(runs / "run1"),
         runs,
         "run1",
-        bindings={"secrets.API_TOKEN": _SECRET},
-        secret_values=[_SECRET],
+        options=RunOptions(
+            bindings={"secrets.API_TOKEN": _SECRET},
+            secret_values=[_SECRET],
+        ),
     )
     assert result.derived_secrets == ["a"]
     for path in (runs / "run1").rglob("*.json"):

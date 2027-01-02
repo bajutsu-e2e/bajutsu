@@ -23,6 +23,7 @@ from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.platform_lifecycle.protocols import ReadinessResult
 from bajutsu.common.report import manifest_dict, results_from_manifest
 from bajutsu.common.runner import Lease, LeaseFn, run_all
+from bajutsu.common.runner.options import EvidenceDirs, RunOptions
 from bajutsu.common.scenario import Scenario
 
 _REPORT = ("Showcase.ips", b"Thread 0 crashed: fatalError()\n")
@@ -92,7 +93,14 @@ def test_a_crashed_scenario_gets_its_report_written_and_named(tmp_path: Path) ->
     # other evidence, and the failure string names the directory so nobody has to already know it is
     # there — the same contract `crash-diagnostics/` holds for the backend's own crash.
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [_scenario()], _app_crash_lease(), run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [_scenario()],
+        _app_crash_lease(),
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     directory = run_dir / "00-a" / "app-crash"
     assert (directory / "Showcase.ips").read_text(encoding="utf-8") == _REPORT[1].decode()
@@ -103,7 +111,14 @@ def test_the_tombstone_layer_is_appended_to_the_captured_report(tmp_path: Path) 
     # Two layers, two call sites: the `logcat`/`.ips` layer was captured inside the step loop at
     # confirmation, the tombstone only here, once the scenario has genuinely ended. Both must land.
     run_dir = tmp_path / "runs" / "run1"
-    run_all(_eff(), [_scenario()], _app_crash_lease(tombstone=[_TOMBSTONE]), run_dir=run_dir)
+    run_all(
+        _eff(),
+        [_scenario()],
+        _app_crash_lease(tombstone=[_TOMBSTONE]),
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     directory = run_dir / "00-a" / "app-crash"
     assert (directory / "Showcase.ips").exists()
@@ -118,7 +133,9 @@ def test_the_tombstone_is_pulled_once_and_only_after_the_capture(tmp_path: Path)
         _eff(),
         [_scenario()],
         _app_crash_lease(tombstone=[_TOMBSTONE], calls=calls),
-        run_dir=tmp_path / "runs" / "run1",
+        dirs=EvidenceDirs(
+            run_dir=tmp_path / "runs" / "run1",
+        ),
     )
 
     assert calls == ["artifacts", "tombstone"]
@@ -144,7 +161,14 @@ def test_a_failing_tombstone_pull_never_costs_the_layer_already_captured(tmp_pat
         )
 
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [_scenario()], lease, run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [_scenario()],
+        lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     assert (run_dir / "00-a" / "app-crash" / "Showcase.ips").exists()
     assert not results[0].ok
@@ -169,7 +193,14 @@ def test_a_passing_scenario_writes_no_app_crash_directory(tmp_path: Path) -> Non
             app_crash_tombstone=_recording(calls, "tombstone", []),
         )
 
-    results = run_all(_eff(), [_scenario()], lease, run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [_scenario()],
+        lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     assert results[0].ok, results[0].failure
     assert calls == []
@@ -187,7 +218,14 @@ def test_the_scan_finds_a_crash_in_the_after_phase(tmp_path: Path) -> None:
         }
     )
     run_dir = tmp_path / "runs" / "run1"
-    run_all(_eff(), [scenario], _app_crash_lease(), run_dir=run_dir)
+    run_all(
+        _eff(),
+        [scenario],
+        _app_crash_lease(),
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     assert (run_dir / "00-a" / "app-crash" / "Showcase.ips").exists()
 
@@ -197,7 +235,14 @@ def test_the_scan_finds_a_crash_in_the_before_phase(tmp_path: Path) -> None:
         {"name": "a", "setup": [{"tap": {"id": "gone"}}], "steps": [{"tap": {"id": "other"}}]}
     )
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [scenario], _app_crash_lease(), run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [scenario],
+        _app_crash_lease(),
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     assert results[0].steps == []
     assert (run_dir / "00-a" / "app-crash" / "Showcase.ips").exists()
@@ -223,7 +268,15 @@ def test_an_app_crash_never_triggers_the_backend_crash_retry(tmp_path: Path) -> 
         )
 
     results = run_all(
-        _eff(), [_scenario()], lease, crash_retries=3, run_dir=tmp_path / "runs" / "run1"
+        _eff(),
+        [_scenario()],
+        lease,
+        dirs=EvidenceDirs(
+            run_dir=tmp_path / "runs" / "run1",
+        ),
+        options=RunOptions(
+            crash_retries=3,
+        ),
     )
 
     assert len(leased) == 1
@@ -249,7 +302,14 @@ def test_the_report_is_written_through_the_redacting_text_path(tmp_path: Path) -
         )
 
     run_dir = tmp_path / "runs" / "run1"
-    run_all(_eff(), [_scenario()], lease, run_dir=run_dir)
+    run_all(
+        _eff(),
+        [_scenario()],
+        lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     written = (run_dir / "00-a" / "app-crash" / "Showcase.ips").read_text(encoding="utf-8")
     assert "ghp_0123456789abcdefghijklmnopqrstuvwxyz" not in written
@@ -261,7 +321,14 @@ def test_the_raw_bytes_never_reach_the_manifest(tmp_path: Path) -> None:
     # scenario would raise `TypeError` writing `manifest.json` — taking the whole run's manifest and
     # HTML report down *after* the crash was correctly classified.
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [_scenario()], _app_crash_lease(), run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [_scenario()],
+        _app_crash_lease(),
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     manifest = manifest_dict("run1", results)
     json.dumps(manifest)  # no `default=`: the point of the assertion
@@ -282,7 +349,14 @@ def test_the_classification_round_trips_while_the_bytes_reconstruct_at_their_def
     # their `()` default, exactly like a normal step's already-empty one. The durable copy of the
     # evidence is the redacted file under `app-crash/`, not the in-memory field.
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [_scenario()], _app_crash_lease(), run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [_scenario()],
+        _app_crash_lease(),
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     # Through JSON the way the run dir does, then back.
     data = json.loads(json.dumps(manifest_dict("run1", results)))
@@ -312,7 +386,14 @@ def test_a_backend_that_captures_nothing_leaves_the_failure_untouched(tmp_path: 
         )
 
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [_scenario()], lease, run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [_scenario()],
+        lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     assert not (run_dir / "00-a" / "app-crash").exists()
     assert "app's own crash report" not in (results[0].failure or "")
@@ -345,7 +426,14 @@ def test_an_unwritable_report_leaves_the_failure_without_a_pointer(
         raise OSError("disk full")
 
     monkeypatch.setattr(RunArtifactWriter, "write_text", refuse)
-    results = run_all(_eff(), [_scenario()], _app_crash_lease(), run_dir=tmp_path / "runs" / "run1")
+    results = run_all(
+        _eff(),
+        [_scenario()],
+        _app_crash_lease(),
+        dirs=EvidenceDirs(
+            run_dir=tmp_path / "runs" / "run1",
+        ),
+    )
 
     assert not results[0].ok
     assert "crash report is in" not in (results[0].failure or "")

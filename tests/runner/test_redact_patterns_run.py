@@ -18,7 +18,7 @@ from bajutsu.common.evidence.network import NetworkCollector
 from bajutsu.common.evidence.patterns import PatternCounter
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.runner import Lease, run_and_report
-from bajutsu.common.runner.options import ReportMeta
+from bajutsu.common.runner.options import ReportMeta, RunOptions
 from bajutsu.common.runner.pipeline import report_run_matrix, run_matrix_and_report
 from bajutsu.common.scenario import Redact, RedactPattern, Scenario
 from bajutsu.serve.uploads.run_bundle import unpack_run
@@ -134,10 +134,12 @@ def _run(tmp_path: Path, patterns: list[RedactPattern], run_id: str = "run1") ->
         _lease(run_dir, counter),
         runs,
         run_id,
-        progress=printed.append,
-        pattern_counter=counter,
         meta=ReportMeta(
             description=f"signs in {_ADDRESS}",
+        ),
+        options=RunOptions(
+            progress=printed.append,
+            pattern_counter=counter,
         ),
     )
     # The verdict is the run's own: a rule changes the written evidence, never pass/fail.

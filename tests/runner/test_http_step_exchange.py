@@ -29,6 +29,7 @@ from bajutsu.common.orchestrator.step_exchanges import (
 )
 from bajutsu.common.orchestrator.types import DerivedSecrets
 from bajutsu.common.runner import run_and_report
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.scenario import HttpRequest, Scenario
 
 
@@ -343,8 +344,10 @@ def test_a_run_without_network_capture_writes_the_step_exchange(tmp_path: Path) 
             _lease,
             tmp_path / "runs",
             "run1",
-            bindings={"secrets.KEY": credential},
-            secret_values=[credential],
+            options=RunOptions(
+                bindings={"secrets.KEY": credential},
+                secret_values=[credential],
+            ),
         )
     run_dir = tmp_path / "runs" / "run1"
     [entry] = json.loads((run_dir / "00-net" / "network.json").read_text(encoding="utf-8"))

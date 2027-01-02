@@ -24,6 +24,7 @@ from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence import Artifact, FileSink, NullSink
 from bajutsu.common.orchestrator import DeviceControl
 from bajutsu.common.runner import Lease, run_all
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.runner.types import LeaseFn, TargetPool
 from bajutsu.common.scenario import Scenario
 
@@ -118,7 +119,16 @@ _SAME_APP = {"old": "com.example.showcase", "new": "com.example.showcase"}
 def _run(device: _Device, bundles: dict[str, str], data: dict[str, object]) -> list[object]:
     targets = {n: TargetPool(_app_eff(b), device.pool(n), "fake") for n, b in bundles.items()}
     scenario = Scenario.model_validate({"name": "update", **data})
-    return list(run_all(_eff(), [scenario], device.pool("unused"), targets=targets))
+    return list(
+        run_all(
+            _eff(),
+            [scenario],
+            device.pool("unused"),
+            options=RunOptions(
+                targets=targets,
+            ),
+        )
+    )
 
 
 def test_the_update_journey_runs_on_one_device() -> None:
@@ -257,7 +267,14 @@ def test_an_install_the_backend_refuses_fails_its_step() -> None:
             "steps": [{"installApp": {"from": "new"}}],
         }
     )
-    results = run_all(_eff(), [scenario], lease, targets=targets)
+    results = run_all(
+        _eff(),
+        [scenario],
+        lease,
+        options=RunOptions(
+            targets=targets,
+        ),
+    )
     assert not results[0].ok
     assert "installApp from 'new': the device refused the build" in (results[0].failure or "")
 

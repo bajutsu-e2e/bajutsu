@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from bajutsu.common.evidence.sink import prepare_run_dir
 from bajutsu.common.runner.launch import ReadinessResult, await_ready, launch_driver
-from bajutsu.common.runner.options import ReportMeta
+from bajutsu.common.runner.options import EvidenceDirs, ReportMeta, RunOptions
 from bajutsu.common.runner.pipeline import (
     evidence_sid,
     report_run_matrix,
@@ -25,11 +25,13 @@ from bajutsu.common.runner.types import AlertGuardFor, Lease, LeaseFn, RelaunchF
 
 __all__ = [
     "AlertGuardFor",
+    "EvidenceDirs",
     "Lease",
     "LeaseFn",
     "ReadinessResult",
     "RelaunchFactory",
     "ReportMeta",
+    "RunOptions",
     "await_ready",
     "device_control",
     "device_pool",

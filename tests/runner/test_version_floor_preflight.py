@@ -13,6 +13,7 @@ from bajutsu.common.devices.version import Version
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence import NullSink
 from bajutsu.common.runner import Lease, run_all
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.scenario import Scenario
 
 _LOCATION = Scenario.model_validate(
@@ -39,8 +40,10 @@ def test_an_old_xcode_fails_a_set_location_scenario_before_any_lease() -> None:
         _device_eff(),
         [_LOCATION],
         lease_must_not_run,
-        actuator="xcuitest",
-        host_toolchain=_host("16.2"),  # type: ignore[arg-type]
+        options=RunOptions(
+            actuator="xcuitest",
+            host_toolchain=_host("16.2"),  # type: ignore[arg-type]
+        ),
     )
     assert not results[0].ok
     failure = results[0].failure or ""
@@ -59,8 +62,10 @@ def test_a_new_enough_xcode_leases_the_device() -> None:
         _device_eff(),
         [_LOCATION],
         lease,
-        actuator="xcuitest",
-        host_toolchain=_host("16.3"),  # type: ignore[arg-type]
+        options=RunOptions(
+            actuator="xcuitest",
+            host_toolchain=_host("16.3"),  # type: ignore[arg-type]
+        ),
     )
     assert leased == ["loc"]
 
@@ -87,8 +92,10 @@ def test_a_declared_range_below_the_floor_fails_before_any_lease() -> None:
         _device_eff(os=">=15"),
         [_OPEN_URL],
         lease_must_not_run,
-        actuator="xcuitest",
-        host_toolchain=lambda: None,
+        options=RunOptions(
+            actuator="xcuitest",
+            host_toolchain=lambda: None,
+        ),
     )
     failure = results[0].failure or ""
     assert "openUrl" in failure
@@ -116,8 +123,10 @@ def test_the_acquired_device_is_checked_before_the_first_step() -> None:
         _device_eff(),
         [_OPEN_URL],
         _lease_on("iOS 15.4"),  # type: ignore[arg-type]
-        actuator="xcuitest",
-        host_toolchain=lambda: None,
+        options=RunOptions(
+            actuator="xcuitest",
+            host_toolchain=lambda: None,
+        ),
     )
     assert not results[0].ok
     assert results[0].steps == []
@@ -131,8 +140,10 @@ def test_a_device_at_the_floor_runs_the_scenario() -> None:
         _device_eff(),
         [_OPEN_URL],
         _lease_on("iOS 16.4"),  # type: ignore[arg-type]
-        actuator="xcuitest",
-        host_toolchain=lambda: None,
+        options=RunOptions(
+            actuator="xcuitest",
+            host_toolchain=lambda: None,
+        ),
     )
     assert "needs iOS" not in (results[0].failure or "")
 
@@ -142,14 +153,27 @@ def test_a_device_with_no_known_version_is_left_to_the_step() -> None:
         _device_eff(),
         [_OPEN_URL],
         _lease_on(""),  # type: ignore[arg-type]
-        actuator="xcuitest",
-        host_toolchain=lambda: None,
+        options=RunOptions(
+            actuator="xcuitest",
+            host_toolchain=lambda: None,
+        ),
     )
     assert "needs iOS" not in (results[0].failure or "")
 
 
 def test_an_unrelated_eff_is_untouched() -> None:
-    assert run_all(_eff(), [], _lease, actuator="fake", host_toolchain=lambda: None) == []
+    assert (
+        run_all(
+            _eff(),
+            [],
+            _lease,
+            options=RunOptions(
+                actuator="fake",
+                host_toolchain=lambda: None,
+            ),
+        )
+        == []
+    )
 
 
 def test_a_simulator_below_the_set_location_floors_still_runs_the_step() -> None:
@@ -158,8 +182,10 @@ def test_a_simulator_below_the_set_location_floors_still_runs_the_step() -> None
         sim,
         [_LOCATION],
         _lease_on("iOS 16.2"),  # type: ignore[arg-type]
-        actuator="xcuitest",
-        host_toolchain=_host("16.2"),  # type: ignore[arg-type]
+        options=RunOptions(
+            actuator="xcuitest",
+            host_toolchain=_host("16.2"),  # type: ignore[arg-type]
+        ),
     )
     assert "needs" not in (results[0].failure or "")
 
@@ -183,7 +209,15 @@ def test_an_android_device_below_the_photo_picker_floor_fails_before_its_first_s
         )
 
     eff = replace(_eff(), platform_config=AndroidConfig(package="com.x"), backend=["adb"])
-    results = run_all(eff, [scenario], lease, actuator="adb", host_toolchain=lambda: None)
+    results = run_all(
+        eff,
+        [scenario],
+        lease,
+        options=RunOptions(
+            actuator="adb",
+            host_toolchain=lambda: None,
+        ),
+    )
     assert results[0].steps == []
     assert "needs API level 33 or later; the device is API level 32" in (results[0].failure or "")
 
@@ -244,8 +278,10 @@ def test_a_second_targets_old_device_fails_the_scenario_naming_its_step() -> Non
         _ios_eff(),
         [scenario],
         _runtime_lease("iOS 17.0"),  # type: ignore[arg-type]
-        targets=targets,
-        host_toolchain=lambda: None,
+        options=RunOptions(
+            targets=targets,
+            host_toolchain=lambda: None,
+        ),
     )
     assert not results[0].ok
     failure = results[0].failure or ""
@@ -272,8 +308,10 @@ def test_a_step_on_another_target_is_not_charged_to_the_old_device() -> None:
         _ios_eff(),
         [scenario],
         _runtime_lease("iOS 17.0"),  # type: ignore[arg-type]
-        targets=targets,
-        host_toolchain=lambda: None,
+        options=RunOptions(
+            targets=targets,
+            host_toolchain=lambda: None,
+        ),
     )
     assert "needs iOS" not in (results[0].failure or "")
 

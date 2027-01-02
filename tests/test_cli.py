@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import re
 import sys
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +19,7 @@ from typer.testing import CliRunner
 from bajutsu.cli import app
 from bajutsu.cli._shared import _resolve_browser, _resolve_language
 from bajutsu.common.config import Effective, IosConfig, WebConfig, load_config, resolve
+from bajutsu.common.runner import RunOptions
 from bajutsu.common.scenario import Scenario
 from bajutsu.common.scenario.models.assertions import Assertion, VisualMatch
 from bajutsu.common.scenario.models.steps import Step
@@ -811,7 +811,7 @@ def test_run_trace_driver_flag_reaches_run_and_report(
         runner, app, _run_argv(cfg, scn, tmp_path, "--trace-driver", "--no-system-alert-handling")
     )
     assert r.exit_code == 0
-    assert calls[0]["trace_driver"] is True
+    assert calls[0]["options"].trace_driver is True
 
 
 def test_run_without_trace_driver_flag_defaults_to_off(
@@ -836,7 +836,7 @@ def test_run_without_trace_driver_flag_defaults_to_off(
     cfg, scn = _fake_run(tmp_path)
     r = invoke(runner, app, _run_argv(cfg, scn, tmp_path, "--no-system-alert-handling"))
     assert r.exit_code == 0
-    assert calls[0]["trace_driver"] is False
+    assert calls[0]["options"].trace_driver is False
 
 
 @pytest.mark.parametrize(
@@ -3397,7 +3397,8 @@ def test_run_hands_the_pipeline_a_live_cancellation_source(
     manifest = _manifest_at(tmp_path)
     seen: list[bool] = []
 
-    def _pipeline(*_a: object, cancelled: Callable[[], bool], **_k: object) -> object:
+    def _pipeline(*_a: object, options: RunOptions, **_k: object) -> object:
+        cancelled = options.cancelled
         seen.append(cancelled())
         signal.raise_signal(signal.SIGTERM)  # the operator clicks Cancel mid-run
         seen.append(cancelled())
