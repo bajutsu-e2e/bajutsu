@@ -2888,7 +2888,7 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
         if not can_type:
             self._type_through_server(text, since)
         elif not self._type_as_keys(text, since):
-            # Routed through a class-level attribute so tests can patch it.
+            # `run_text` stands in for `_run_text` when a caller injects one.
             run_text = self._run_text_override or self._run_text
             run_text(adb.shell_cmd(self.serial), adb.text_script(text))
 

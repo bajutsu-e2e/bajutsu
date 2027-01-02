@@ -316,8 +316,9 @@ class Env:
     def screenshot(self, path: str, display_id: str | None = None) -> None:
         """Write a PNG screenshot to `path` from `screencap`'s binary stdout.
 
-        Routed through a class-level attribute (like `simctl.Env._run_pbcopy`) so tests can patch
-        the binary capture without a device, and so the PNG bytes never pass through the text RunFn.
+        Routed through the injected `capture` callable (defaulting to `_run_capture`) so a caller can
+        stand in the binary capture without a device, and so the PNG bytes never pass through the
+        text RunFn.
         """
         (self._capture or self._run_capture)(screencap_cmd(self.serial, display_id), path)
 
