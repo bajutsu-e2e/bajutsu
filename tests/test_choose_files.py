@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _playwright_fakes import FakePage
 from pydantic import ValidationError
-from test_playwright import _FakePage
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.capability import capability_preflight
@@ -249,7 +249,7 @@ class _Handle:
         self.disposed = True
 
 
-class _UploadPage(_FakePage):
+class _UploadPage(FakePage):
     def __init__(self, inputs: list[dict[str, Any]]) -> None:
         super().__init__([])
         self.inputs = inputs

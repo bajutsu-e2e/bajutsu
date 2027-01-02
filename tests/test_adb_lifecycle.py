@@ -15,15 +15,15 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from _adb_lifecycle_fakes import android_eff, resolve_activity_run
 
 from bajutsu.common.backend_cli import adb
 from bajutsu.common.backend_cli.adb_resident import ResidentChannel
-from bajutsu.common.config import AndroidConfig, Effective, ResolvedPreconditions
+from bajutsu.common.config import ResolvedPreconditions
 from bajutsu.common.drivers.adb import ActOutcome, AdbDriver, HierarchyRead
 from bajutsu.common.evidence.intervals import _functions as intervals_functions
 from bajutsu.common.platform_lifecycle import AndroidEnvironment, ProvisionProfile, environment_for
 from bajutsu.common.platform_lifecycle.readiness import await_boot
-from bajutsu.common.scenario import Redact
 
 
 def _recorder(calls: list[list[str]]) -> adb.RunFn:
@@ -438,58 +438,11 @@ def test_env_resolve_activity_ignores_a_stray_path_line() -> None:
     assert adb.Env("S", run=lambda a: out).resolve_activity("com.x") == "com.x/.MainActivity"
 
 
-def _eff(
-    *,
-    package: str = "com.bajutsu.showcase.android.compose",
-    app_path: str | None = None,
-    grant_permissions: list[str] | None = None,
-    device_kind: str = "device",
-    resident_apk_dir: str | None = None,
-) -> Effective:
-    # The Android platform sub-config (BE-0126) carries package / app_path / grant_permissions.
-    return Effective(
-        target="showcase-compose",
-        platform_config=AndroidConfig(
-            package=package,
-            app_path=app_path,
-            grant_permissions=grant_permissions or [],
-            # Most tests drive a bare serial, which reads as a physical device (BE-0518).
-            device_kind=device_kind,
-            resident_apk_dir=resident_apk_dir,
-        ),
-        backend=["android"],
-        locale="en_US",
-        launch_env={"SHOWCASE_UITEST": "1"},
-        launch_args=[],
-        id_namespaces=[],
-        capture=[],
-        redact=Redact(),
-    )
-
-
-def _resolve_activity_run(calls: list[list[str]]) -> adb.RunFn:
-    """An adb `run` that records every argv and answers the two queries the launch makes."""
-
-    def run(args: list[str]) -> str:
-        calls.append(args)
-        if "sys.boot_completed" in args:
-            return "1\n"
-        if "resolve-activity" in args:
-            return "com.bajutsu.showcase.android.compose/.MainActivity\n"
-        if args == adb.devices_cmd():
-            return ""  # make_driver's AdbDriver only queries on demand; start does not query
-        if "android.intent.action.VIEW" in " ".join(args):
-            return "Status: ok\n"  # the deeplink is read for a positive verdict (BE-0487)
-        return ""
-
-    return run
-
-
 def test_android_environment_start_runs_the_adb_sequence() -> None:
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run(calls))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run(calls))
     pre = ResolvedPreconditions(deeplink="showcasecompose://permissions")
-    driver = env.start(_eff(device_kind="emulator"), pre)
+    driver = env.start(android_eff(device_kind="emulator"), pre)
 
     assert driver.name == "adb"
     joined = [" ".join(c) for c in calls]
@@ -551,7 +504,9 @@ def test_android_environment_starts_screenrecord_before_launching_the_app(
         return _Proc()
 
     env = AndroidEnvironment("adb", "emulator-5554", adb_run=run, spawn=spawn)
-    env.start(_eff(device_kind="emulator"), ResolvedPreconditions(), record_video_dir=tmp_path)
+    env.start(
+        android_eff(device_kind="emulator"), ResolvedPreconditions(), record_video_dir=tmp_path
+    )
 
     assert events == ["record", "launch"]  # recording began before the app launched
     started = env.prestarted_intervals()
@@ -606,7 +561,9 @@ def test_android_environment_stops_the_prestarted_video_when_launch_fails(
 
     env = AndroidEnvironment("adb", "emulator-5554", adb_run=run, spawn=spawn)
     with pytest.raises(adb.DeviceError):
-        env.start(_eff(device_kind="emulator"), ResolvedPreconditions(), record_video_dir=tmp_path)
+        env.start(
+            android_eff(device_kind="emulator"), ResolvedPreconditions(), record_video_dir=tmp_path
+        )
 
     assert stopped  # the screenrecord was stopped, not left running
     assert env.prestarted_intervals() == []
@@ -655,7 +612,7 @@ def test_android_environment_stops_the_prestarted_video_when_the_runner_is_refus
         return _Proc()
 
     env = AndroidEnvironment("adb", "emulator-5554", adb_run=run, spawn=spawn)
-    eff = _eff(device_kind="emulator", resident_apk_dir=str(tmp_path / "absent"))
+    eff = android_eff(device_kind="emulator", resident_apk_dir=str(tmp_path / "absent"))
     with pytest.raises(adb.DeviceError, match=r"server-debug\.apk not found"):
         env.start(eff, ResolvedPreconditions(), record_video_dir=tmp_path)
 
@@ -668,9 +625,9 @@ def test_android_environment_start_grants_configured_permissions_after_clear() -
     # blocks the run — deterministic, no timing on the run path. It must run AFTER `pm clear` (which
     # resets granted permissions) so the grants survive the clean-state reset.
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run(calls))
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run(calls))
     env.start(
-        _eff(grant_permissions=["android.permission.POST_NOTIFICATIONS"]),
+        android_eff(grant_permissions=["android.permission.POST_NOTIFICATIONS"]),
         ResolvedPreconditions(reinstall="erase"),
     )
     joined = [" ".join(c) for c in calls]
@@ -683,8 +640,8 @@ def test_android_environment_start_grants_configured_permissions_after_clear() -
 
 def test_android_environment_start_grants_nothing_when_unconfigured() -> None:
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run(calls))
-    env.start(_eff(), ResolvedPreconditions())
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run(calls))
+    env.start(android_eff(), ResolvedPreconditions())
     assert not any("pm grant" in " ".join(c) for c in calls)
 
 
@@ -692,9 +649,9 @@ def test_android_environment_start_applies_scenario_permissions_after_clear() ->
     # BE-0276: the per-scenario field layers on top of the config-level grant above, applied the
     # same way — after `pm clear` (which resets grants), before `am start`.
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run(calls))
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run(calls))
     env.start(
-        _eff(grant_permissions=["android.permission.POST_NOTIFICATIONS"]),
+        android_eff(grant_permissions=["android.permission.POST_NOTIFICATIONS"]),
         ResolvedPreconditions(reinstall="erase"),
         permissions={"camera": "grant", "location": "revoke"},
     )
@@ -710,8 +667,8 @@ def test_android_environment_start_applies_scenario_permissions_after_clear() ->
 
 def test_android_environment_start_applies_no_permissions_when_unset() -> None:
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run(calls))
-    env.start(_eff(), ResolvedPreconditions())
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run(calls))
+    env.start(android_eff(), ResolvedPreconditions())
     assert not any("pm revoke" in " ".join(c) for c in calls)
 
 
@@ -756,14 +713,14 @@ def test_android_environment_wires_the_resident_channel_when_enabled() -> None:
     env = AndroidEnvironment(
         "adb",
         "S",
-        adb_run=_resolve_activity_run([]),
+        adb_run=resolve_activity_run([]),
         resident_factory=lambda: resident,
     )
-    driver = env.start(_eff(), ResolvedPreconditions())
+    driver = env.start(android_eff(), ResolvedPreconditions())
     driver._run = run  # type: ignore[attr-defined]  # prove the read never reaches the dump subprocess
     assert len(driver.query()) == 1  # read came from the resident fetch
 
-    env.teardown(driver, _eff())
+    env.teardown(driver, android_eff())
     assert resident.stopped
 
 
@@ -778,20 +735,20 @@ def test_android_environment_falls_back_to_dump_when_resident_unavailable(
     env = AndroidEnvironment(
         "adb",
         "S",
-        adb_run=_resolve_activity_run([]),
+        adb_run=resolve_activity_run([]),
         resident_factory=lambda: resident,
     )
     import logging
 
     with caplog.at_level(logging.WARNING):
-        driver = env.start(_eff(), ResolvedPreconditions())
+        driver = env.start(android_eff(), ResolvedPreconditions())
     assert driver.name == "adb"
     assert any("resident" in r.message.lower() for r in caplog.records)
     # Not silent on the act consequence either (BE-0339 Unit 4): a lease that lost the channel at
     # startup still ends up on the coordinate path, and this is the one branch of the three that
     # used to say only "reading via dump," leaving act unmentioned.
     assert any("actuating via coordinates" in r.message for r in caplog.records)
-    env.teardown(driver, _eff())
+    env.teardown(driver, android_eff())
     assert not resident.stopped  # it never started, so nothing to stop
 
 
@@ -807,9 +764,9 @@ def test_android_environment_skips_resident_when_the_server_is_not_built(
 
     monkeypatch.delenv("BAJUTSU_ADB_RESIDENT", raising=False)
     monkeypatch.setattr(adb_resident, "server_apks_built", lambda *a: False)
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run([]))
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run([]))
     with caplog.at_level(logging.DEBUG):
-        env.start(_eff(), ResolvedPreconditions())
+        env.start(android_eff(), ResolvedPreconditions())
     assert env._resident is None  # nothing started
     # Not silent (BE-0339 Unit 4): a run states which actuation path it landed on even when the
     # channel was never attempted, not only when a live one later faults.
@@ -839,7 +796,7 @@ def test_make_resident_defaults_on_when_the_server_apks_are_built(
 
     monkeypatch.delenv("BAJUTSU_ADB_RESIDENT", raising=False)
     monkeypatch.setattr(adb_resident, "server_apks_built", lambda *a: True)
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run([]))
     server = env._make_resident()
     assert isinstance(server, adb_resident.ResidentServer)
 
@@ -854,7 +811,7 @@ def test_the_resident_server_is_wired_to_the_runs_own_install_record(
     monkeypatch.setattr(
         "bajutsu.common.backend_cli.adb_resident.server_apks_built", lambda *a: True
     )
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run([]))
     first = env._make_resident()
     second = env._make_resident()
     assert first._installed is env._installed_resident_apks  # type: ignore[union-attr]
@@ -871,7 +828,7 @@ def test_the_targets_native_z_choice_reaches_the_resident_server(
     monkeypatch.setattr(
         "bajutsu.common.backend_cli.adb_resident.server_apks_built", lambda *a: True
     )
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run([]))
     assert env._make_resident(native_z=True)._native_z is True  # type: ignore[union-attr]
     assert env._make_resident()._native_z is False  # type: ignore[union-attr]
 
@@ -887,7 +844,7 @@ def test_make_resident_env_off_opts_out_even_when_built(
 
     monkeypatch.setenv("BAJUTSU_ADB_RESIDENT", "0")
     monkeypatch.setattr(adb_resident, "server_apks_built", lambda *a: True)
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run([]))
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run([]))
     with caplog.at_level(logging.DEBUG):
         assert env._make_resident() is None
     # Not silent (BE-0339 Unit 4): an explicit opt-out states its actuation consequence too, not just
@@ -905,7 +862,7 @@ def test_make_resident_env_on_forces_a_server_even_when_not_built(
 
     monkeypatch.setenv("BAJUTSU_ADB_RESIDENT", "1")
     monkeypatch.setattr(adb_resident, "server_apks_built", lambda *a: False)
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run([]))
     assert isinstance(env._make_resident(), adb_resident.ResidentServer)
 
 
@@ -913,9 +870,9 @@ def test_android_environment_grants_permissions_even_on_overwrite() -> None:
     # An `overwrite` reinstall skips `pm clear` (keeps app data), but configured permissions must
     # still be granted — a kept-data app can still need a permission the run relies on.
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run(calls))
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run(calls))
     env.start(
-        _eff(grant_permissions=["android.permission.CAMERA"]),
+        android_eff(grant_permissions=["android.permission.CAMERA"]),
         ResolvedPreconditions(reinstall="overwrite"),
     )
     joined = [" ".join(c) for c in calls]
@@ -929,11 +886,11 @@ def test_android_environment_start_forwards_collector_env_for_network_mocks() ->
     # app-side collector URL/token in extra_env, and start forwards them as intent extras the app
     # reads — the same wiring as the device backend, no new code path.
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run(calls))
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run(calls))
     # The pool sets both BAJUTSU_COLLECTOR and BAJUTSU_COLLECTOR_TOKEN in extra_env; both ride the
     # same launch_env merge and must reach the app as intent extras.
     env.start(
-        _eff(),
+        android_eff(),
         ResolvedPreconditions(),
         extra_env={"BAJUTSU_COLLECTOR": "http://127.0.0.1:9/", "BAJUTSU_COLLECTOR_TOKEN": "tok"},
     )
@@ -946,7 +903,7 @@ def test_android_environment_bridge_collector_reverses_and_tears_down() -> None:
     # BE-0283: the emulator's 127.0.0.1 is its own loopback, so the host collector is reached via
     # `adb reverse tcp:<port> tcp:<port>`; the returned thunk removes the tunnel at lease end.
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run(calls))
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run(calls))
     remove = env.bridge_collector(41000)
     assert ["adb", "-s", "S", "reverse", "tcp:41000", "tcp:41000"] in calls
     calls.clear()
@@ -997,8 +954,8 @@ def test_android_environment_bridge_collector_raises_clean_device_error_when_adb
 
 def test_android_environment_start_skips_pm_clear_on_overwrite() -> None:
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run(calls))
-    env.start(_eff(), ResolvedPreconditions(reinstall="overwrite"))
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run(calls))
+    env.start(android_eff(), ResolvedPreconditions(reinstall="overwrite"))
     assert not any("pm clear" in " ".join(c) for c in calls)  # overwrite keeps app data
 
 
@@ -1010,10 +967,10 @@ def test_android_environment_start_skips_boot_wait_when_provisioned() -> None:
     env = AndroidEnvironment(
         "adb",
         "S",
-        adb_run=_resolve_activity_run(calls),
+        adb_run=resolve_activity_run(calls),
         provision=ProvisionProfile(boot_ready=True),
     )
-    env.start(_eff(), ResolvedPreconditions())
+    env.start(android_eff(), ResolvedPreconditions())
     assert not any("getprop sys.boot_completed" in " ".join(c) for c in calls)
 
 
@@ -1024,11 +981,11 @@ def test_android_environment_start_skips_install_when_preinstalled() -> None:
     env = AndroidEnvironment(
         "adb",
         "S",
-        adb_run=_resolve_activity_run(calls),
+        adb_run=resolve_activity_run(calls),
         provision=ProvisionProfile(app_preinstalled=True),
     )
     env.start(
-        _eff(app_path="/nonexistent/app.apk"), ResolvedPreconditions()
+        android_eff(app_path="/nonexistent/app.apk"), ResolvedPreconditions()
     )  # would raise if not skipped
     assert not any("install" in " ".join(c) for c in calls)
 
@@ -1039,7 +996,7 @@ def test_android_environment_preinstalled_skip_is_about_the_app_not_the_resident
     # told apart by path, not by the word "install", which is what the assertion above has to be read
     # against once a local tree has built the server (see the fresh-clone pin above).
     calls: list[list[str]] = []
-    run = _resolve_activity_run(calls)
+    run = resolve_activity_run(calls)
 
     class _InstallingResident(_FakeResident):
         """A resident server that installs its own APKs over the environment's adb, as the real
@@ -1061,7 +1018,7 @@ def test_android_environment_preinstalled_skip_is_about_the_app_not_the_resident
         resident_factory=_InstallingResident,
         provision=ProvisionProfile(app_preinstalled=True),
     )
-    env.start(_eff(app_path="/nonexistent/app.apk"), ResolvedPreconditions())
+    env.start(android_eff(app_path="/nonexistent/app.apk"), ResolvedPreconditions())
     joined = [" ".join(c) for c in calls]
     assert any("install" in j and "server-debug.apk" in j for j in joined)  # the channel's own
     assert not any("/nonexistent/app.apk" in j for j in joined)  # never the app's
@@ -1082,7 +1039,7 @@ def test_android_environment_preinstalled_skip_still_fails_loudly_on_a_missing_a
         "adb", "S", adb_run=run, provision=ProvisionProfile(app_preinstalled=True)
     )
     with pytest.raises(adb.DeviceError, match="no launcher activity"):
-        env.start(_eff(app_path="/nonexistent/app.apk"), ResolvedPreconditions())
+        env.start(android_eff(app_path="/nonexistent/app.apk"), ResolvedPreconditions())
 
 
 def test_android_environment_boot_ready_skip_still_fails_loudly_on_a_not_booted_device() -> None:
@@ -1103,15 +1060,15 @@ def test_android_environment_boot_ready_skip_still_fails_loudly_on_a_not_booted_
 
     env = AndroidEnvironment("adb", "S", adb_run=run, provision=ProvisionProfile(boot_ready=True))
     with pytest.raises(adb.DeviceError, match="device offline"):
-        env.start(_eff(), ResolvedPreconditions(reinstall="erase"))
+        env.start(android_eff(), ResolvedPreconditions(reinstall="erase"))
 
 
 def test_android_environment_default_profile_boots_and_polls() -> None:
     # The inert default profile (a locally-attached device) preserves today's sequence: the boot poll
     # runs. The skip is opt-in via the provider; nothing else about start() changes (BE-0236).
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run(calls))
-    env.start(_eff(), ResolvedPreconditions())
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run(calls))
+    env.start(android_eff(), ResolvedPreconditions())
     assert any("getprop sys.boot_completed" in " ".join(c) for c in calls)
 
 
@@ -1174,7 +1131,7 @@ def test_start_raises_clean_device_error_when_adb_is_missing() -> None:
 
     env = AndroidEnvironment("adb", "emulator-5554", adb_run=no_adb)
     with pytest.raises(adb.DeviceError, match="adb"):
-        env.start(_eff(device_kind="emulator"), ResolvedPreconditions())
+        env.start(android_eff(device_kind="emulator"), ResolvedPreconditions())
 
 
 @pytest.mark.parametrize(
@@ -1239,11 +1196,11 @@ def test_relauncher_invalidates_the_driver_settled_cache() -> None:
     # close on its own (base.SettledCacheInvalidator, BE-0351).
     from bajutsu.common.scenario import Relaunch, Scenario
 
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run([]))
-    driver = env.start(_eff(), ResolvedPreconditions())
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run([]))
+    driver = env.start(android_eff(), ResolvedPreconditions())
     assert isinstance(driver, AdbDriver)
     driver._settled_key = ()  # seed a stale "proven" key `_settle` must not trust after the relaunch
-    relaunch = env.relauncher(_eff(), Scenario(name="t", steps=[]), driver)
+    relaunch = env.relauncher(android_eff(), Scenario(name="t", steps=[]), driver)
     relaunch(Relaunch())
     assert driver._settled_key is None
 
@@ -1251,11 +1208,11 @@ def test_relauncher_invalidates_the_driver_settled_cache() -> None:
 @pytest.mark.usefixtures("virtual_deadlines")
 def test_crawl_reset_invalidates_the_driver_settled_cache() -> None:
     # Same gap as relauncher above, on the crawl entry point.
-    env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run([]))
-    driver = env.start(_eff(), ResolvedPreconditions())
+    env = AndroidEnvironment("adb", "S", adb_run=resolve_activity_run([]))
+    driver = env.start(android_eff(), ResolvedPreconditions())
     assert isinstance(driver, AdbDriver)
     driver._settled_key = ()
-    env.crawl_reset(_eff())(driver)
+    env.crawl_reset(android_eff())(driver)
     assert driver._settled_key is None
 
 
@@ -1263,8 +1220,8 @@ def test_webview_source_is_a_cdp_source_for_the_package_with_no_port() -> None:
     # The WebView serves CDP itself, so the app binds no bridge port (BE-0482).
     from bajutsu.common.drivers.webview import CdpDomSource
 
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
-    source, device_port, release = env.webview_source(_eff(package="com.example.app"))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run([]))
+    source, device_port, release = env.webview_source(android_eff(package="com.example.app"))
     assert isinstance(source, CdpDomSource)
     assert device_port is None
     release()  # nothing was opened, so nothing to close
@@ -1289,7 +1246,7 @@ def test_a_named_apk_dir_is_installed_even_with_nothing_built(
     monkeypatch.setattr(
         "bajutsu.common.backend_cli.adb_resident.server_apks_built", lambda *a: False
     )
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run([]))
     server = env._make_resident(apk_dir=_apk_dir(tmp_path, *_APK_PAIR))
     assert server._server_apk == tmp_path / "server-debug.apk"  # type: ignore[union-attr]
     assert server._test_apk == tmp_path / "server-debug-androidTest.apk"  # type: ignore[union-attr]
@@ -1301,7 +1258,7 @@ def test_a_named_apk_dir_missing_a_file_stops_the_run_naming_it(
 ) -> None:
     # No `uiautomator dump` fallback: the user asked for this runner by name.
     monkeypatch.delenv("BAJUTSU_ADB_RESIDENT", raising=False)
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run([]))
     with pytest.raises(adb.DeviceError, match=missing):
         env._begin_resident(apk_dir=_apk_dir(tmp_path, present))
 
@@ -1310,5 +1267,5 @@ def test_the_opt_out_wins_over_a_named_apk_dir(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv("BAJUTSU_ADB_RESIDENT", "0")
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run([]))
     assert env._make_resident(apk_dir=str(tmp_path / "absent")) is None

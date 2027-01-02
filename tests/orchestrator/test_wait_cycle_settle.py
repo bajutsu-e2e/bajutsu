@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from _orch import FakeClock, _scenario
-from test_wait_render_settled import IDLE, MOVED, GridDriver, _params
+from _render_grid import IDLE, MOVED, GridDriver, render_params
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
@@ -42,7 +42,7 @@ def _render(
     trace = WaitTrace()
     ok, reason = wait_render_settled(
         GridDriver(clock, screen),
-        _params(),
+        render_params(),
         timeout,
         clock,
         trace=trace,

@@ -2290,6 +2290,7 @@ def test_main_raises_on_a_misconfigured_e2e_tier(monkeypatch: pytest.MonkeyPatch
         "tests/ondevice_evidence.py",
         "tests/ondevice_spec_path.py",
         "tests/xcuitest_lease.py",
+        "tests/_xcuitest_harness.py",
         "scripts/e2e_changes.py",
     ],
 )

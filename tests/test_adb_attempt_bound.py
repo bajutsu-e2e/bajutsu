@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 
 import pytest
-from test_adb import FIXTURE, _by_id, _Clock, _moved
+from _adb_fakes import FIXTURE, SteppedClock, element_by_id, moved_fixture
 
 import bajutsu.common.drivers.adb.adb_driver as adb_driver_impl
 from bajutsu.common.backend_cli.adb_resident import narrowed_root
@@ -21,7 +21,7 @@ _SPEEDS = [1, 10]  # the second is the loaded host: every read and sleep takes t
 _Y = "stable_refresh"
 
 
-class _ScaledClock(_Clock):
+class _ScaledClock(SteppedClock):
     """A driver clock whose sleeps stretch by the host's speed factor, as its reads do."""
 
     speed = 1
@@ -60,14 +60,14 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> _ScaledClock:
 
 
 def _read(y: int = 100, mark: float = 1000.0, settled: bool | None = True) -> HierarchyRead:
-    return HierarchyRead(_moved(y), mark, settled=settled)
+    return HierarchyRead(moved_fixture(y), mark, settled=settled)
 
 
 def test_query_reads_again_while_the_device_could_not_settle(clock: _ScaledClock) -> None:
     channel = _Channel([_read(110, settled=False), _read(130, settled=False), _read(150)], clock)
     tree = _driver(channel).query()
     assert channel.count == 3
-    assert _by_id(tree, _Y)["frame"][1] == 150.0
+    assert element_by_id(tree, _Y)["frame"][1] == 150.0
 
 
 @pytest.mark.parametrize("settled", [True, None])
@@ -160,7 +160,7 @@ def test_a_screen_resting_by_the_fourth_poll_settles_at_any_speed(
     channel = _Channel(reads, clock, speed)
     driver = _driver(channel)
     tree = driver._settle()
-    assert _by_id(tree, _Y)["frame"][1] == 170.0
+    assert element_by_id(tree, _Y)["frame"][1] == 170.0
     assert driver._settled_key is not None
 
 
@@ -227,5 +227,5 @@ def test_a_quiet_host_keeps_polling_past_the_floor_until_the_ceiling(clock: _Sca
     channel = _Channel([*moving, _read(180)], clock)
     driver = _driver(channel)
     tree = driver._settle()
-    assert _by_id(tree, _Y)["frame"][1] == 180.0
+    assert element_by_id(tree, _Y)["frame"][1] == 180.0
     assert driver._settled_key is not None

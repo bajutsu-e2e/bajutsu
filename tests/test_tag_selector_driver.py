@@ -12,14 +12,14 @@ import types
 from typing import Any
 
 import pytest
-from test_playwright import (
-    _HIT,
-    _driver,
-    _FakeChildFrame,
-    _FakeIframeHost,
-    _FakePage,
-    _framed_driver,
-    _rec,
+from _playwright_fakes import (
+    HIT_OK,
+    FakeChildFrame,
+    FakeIframeHost,
+    FakePage,
+    element_record,
+    fake_page_driver,
+    framed_page_driver,
 )
 
 from bajutsu.common.backend_cli import simctl
@@ -45,10 +45,10 @@ _IDS = ("data-testid",)
 
 
 def _tagged(**kw: Any) -> dict[str, Any]:
-    return _rec(tag=kw.pop("tag"), tagOnly=True, **kw)
+    return element_record(tag=kw.pop("tag"), tagOnly=True, **kw)
 
 
-class _TagPage(_FakePage):
+class _TagPage(FakePage):
     """A page that answers the page, tagged, and attribute scripts with scripted results."""
 
     def __init__(self, records: list[dict[str, Any]], tagged: list[dict[str, Any]]) -> None:
@@ -66,7 +66,7 @@ class _TagPage(_FakePage):
 
 def _tag_driver() -> tuple[PlaywrightDriver, _TagPage]:
     page = _TagPage(
-        [_rec(identifier="save", role="button", label="Save", frame=[0, 0, 10, 10])],
+        [element_record(identifier="save", role="button", label="Save", frame=[0, 0, 10, 10])],
         [
             _tagged(tag="DIALOG", frame=[0, 0, 100, 100], attributes=[""]),
             _tagged(tag="h2", label="Confirm", frame=[5, 5, 50, 10]),
@@ -111,29 +111,29 @@ def test_a_tagged_read_that_returns_no_dict_is_a_browser_fault_not_an_empty_page
 
 def test_a_tag_selector_resolves_through_the_tagged_layer_whatever_the_mode() -> None:
     drv, page = _tag_driver()
-    page.evaluate_returns = [dict(_HIT), dict(_HIT)]
+    page.evaluate_returns = [dict(HIT_OK), dict(HIT_OK)]
     drv.tap({"tag": "h2"})
     assert tagged_query_script(_IDS) in page.evaluated
     assert QUERY_JS not in page.evaluated
     assert page.mouse.calls == [("click", 30.0, 10.0)]
     # A selector without `tag` keeps the plain read.
     page.evaluated.clear()
-    page.evaluate_returns = [dict(_HIT), dict(_HIT)]
+    page.evaluate_returns = [dict(HIT_OK), dict(HIT_OK)]
     drv.tap({"id": "save"})
     assert QUERY_JS in page.evaluated
     assert tagged_query_script(_IDS) not in page.evaluated
 
 
 def test_tagged_reads_reach_iframes_through_the_tagged_frame_script() -> None:
-    child = _FakeChildFrame([], _FakeIframeHost([100, 50, 200, 150]))
+    child = FakeChildFrame([], FakeIframeHost([100, 50, 200, 150]))
     child.evaluate_returns = [
         {
             "crossOrigin": False,
-            "records": [_rec(identifier="inner", frame=[0, 0, 10, 10])],
+            "records": [element_record(identifier="inner", frame=[0, 0, 10, 10])],
             "tagged": [_tagged(tag="H3", label="Inner", frame=[0, 20, 30, 10])],
         }
     ]
-    drv, page = _framed_driver([], [child])
+    drv, page = framed_page_driver([], [child])
     page.evaluate = lambda expression: {"records": [], "tagged": []}  # type: ignore[method-assign]
     drv.set_tagged_reads(True)
     snap = drv._scoped_query(tagged=True)
@@ -187,7 +187,9 @@ def test_read_attributes_reports_a_missing_tag_as_not_found_and_faults_loudly() 
 def test_read_attributes_mixes_a_tag_and_a_css_selector_in_one_call() -> None:
     drv, page = _tag_driver()
     mixed = css_attribute_script(["open"], [".x"], _IDS, tagged=True)
-    css_match = _rec(identifier="x", role="div", label="X", attributes=["yes"], frame=[0, 0, 5, 5])
+    css_match = element_record(
+        identifier="x", role="div", label="X", attributes=["yes"], frame=[0, 0, 5, 5]
+    )
     page.evaluate = lambda expression: (  # type: ignore[method-assign]
         {
             "rows": [],
@@ -206,18 +208,18 @@ def test_the_hit_check_pins_the_tag_only_for_a_tagged_record() -> None:
     drv.set_tagged_reads(True)
     tagged_el = next(e for e in drv.query() if e.get("tag") == "h2")
     page.evaluated.clear()
-    page.evaluate_returns = [dict(_HIT)]
+    page.evaluate_returns = [dict(HIT_OK)]
     drv._point_hits((10.0, 10.0), tagged_el)
     assert 'const tag = "h2";' in page.evaluated[-1]
     plain = next(e for e in drv.query() if "tag" not in e)
-    page.evaluate_returns = [dict(_HIT)]
+    page.evaluate_returns = [dict(HIT_OK)]
     drv._point_hits((5.0, 5.0), plain)
     assert "const tag = null;" in page.evaluated[-1]
     assert json.dumps(None) == "null"
 
 
 def test_the_driver_advertises_the_tag_selector_capability() -> None:
-    drv, _ = _driver([])
+    drv, _ = fake_page_driver([])
     assert base.Capability.TAG_SELECTOR in drv.capabilities()
     assert isinstance(drv, base.TaggedReadProvider)
 

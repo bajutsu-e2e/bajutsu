@@ -32,11 +32,11 @@ from pathlib import Path
 import ondevice_evidence
 import pytest
 from _pytest.nodes import Node
+from _xcuitest_harness import XcuitestConformanceHarness
 from backend_crash_recovery import LeaseHolder, LeaseTeardown, record_absorbed_stall
 from driver_conformance import (
     ConformanceHarness,
     DriverConformanceContract,
-    OnDeviceConformanceHarness,
     row_offsets,
 )
 from ondevice_spec_path import SpecPathMemo, read_data_container
@@ -78,45 +78,6 @@ UDID: str = _udid  # narrowed by the skip above; a plain str for the fixtures be
 
 _CONFIG_PATH = Path("demos/showcase/showcase.config.yaml")
 _TARGET = "showcase-swiftui"  # the a11y app: its identifiers surface for XCUITest
-
-
-class _OnDeviceHarness(OnDeviceConformanceHarness):
-    """Realizes each conformance screen by writing the spec file the app polls.
-
-    The shared `with_screen` / condition-backed `_await_screen` live in the base
-    (`OnDeviceConformanceHarness`); this backend supplies only `_realize` — an atomic write of the
-    identifier spec to the app's `conformance-spec.txt`. A file write rather than a relaunch, so the
-    resident XCUITest runner survives the whole suite.
-    """
-
-    def __init__(self, backend: str, driver: base.Driver, spec_path: Path) -> None:
-        super().__init__(backend, driver)
-        self._spec_path = spec_path
-
-    def _realize(self, ids: list[str]) -> None:
-        # Atomic write (temp + replace): the app polls this file, so a partial read would render a
-        # garbled screen. The Documents dir may not exist until first written, hence mkdir.
-        self._spec_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self._spec_path.with_suffix(".tmp")
-        tmp.write_text(",".join(ids))
-        tmp.replace(self._spec_path)
-
-    # The `app:` contract enters Settings, not the contract's default Safari. Both ship on every
-    # Simulator, but Safari's first launch brings up WebKit's process family, and on CI the runner
-    # dropped `POST /app/enter` mid-switch in 3 of 15 red conformance jobs. The tests after it ran up
-    # to minutes slower in those jobs. Settings is the same switch without that load, and Android's
-    # harness already enters its own Settings.
-    other_app = "com.apple.Preferences"
-
-    # `ScrollVelocity.longDragLength` in the runner, in points. `test_scroll_velocity_sync.py` holds
-    # the two equal.
-    scroll_band_edge = 150.0
-
-    def clipboard_text(self) -> str:
-        # The Simulator's pasteboard through `simctl pbpaste`, where XCUITest's copy lands (#2390).
-        # `get_clipboard` retries the host's transient pasteboard-sync stall, and the contract waits
-        # for the copied token, since the sync can also lag the copy.
-        return simctl.Env(UDID).get_clipboard()
 
 
 def _effective() -> Effective:
@@ -205,7 +166,9 @@ def harness(_backend_lease_holder: LeaseHolder, _spec_paths: SpecPathMemo) -> Co
     to change.
     """
     driver = _backend_lease_holder.driver
-    return _OnDeviceHarness("xcuitest", driver, _spec_paths.for_lease(_backend_lease_holder))
+    return XcuitestConformanceHarness(
+        "xcuitest", driver, _spec_paths.for_lease(_backend_lease_holder)
+    )
 
 
 class TestXcuitestDriverConformance(DriverConformanceContract):

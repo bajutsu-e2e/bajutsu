@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from test_intervals import FakeProc
+from _interval_fakes import FakeProc
 
 from bajutsu.common.config.schema import WebcamSettings
 from bajutsu.common.evidence import intervals

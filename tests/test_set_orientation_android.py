@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import pytest
-from test_adb import FIXTURE, GETEVENT_LP
+from _adb_fakes import FIXTURE, GETEVENT_LP
 
 from bajutsu.codegen.uiautomator import _emit_step
 from bajutsu.common import backends

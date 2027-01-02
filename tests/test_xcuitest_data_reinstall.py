@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
-from test_xcuitest_environment import _fake_toolchain, _write_runner
+from _xcuitest_env_fakes import fake_toolchain, write_runner
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import Effective, load_config, resolve
@@ -76,7 +76,7 @@ def _eff(tmp_path: Path, *, with_path: bool = True) -> Effective:
             else "    subject: {id: com.x}\n"
         )
         + "    driver:\n"
-        f"      runner: {{testRunner: {_write_runner(tmp_path)}}}\n"
+        f"      runner: {{testRunner: {write_runner(tmp_path)}}}\n"
     )
     return resolve(load_config(cfg), "s")
 
@@ -86,7 +86,7 @@ def started(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> tuple[XcuitestEnvironment, Device, Effective]:
     """A warm runner with the app installed by one `data` start, and the call log cleared."""
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     device = Device(tmp_path, run)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=device)
     eff = _eff(tmp_path)
@@ -173,7 +173,7 @@ def test_a_wipe_that_cannot_run_reinstalls_instead(
     breakage: object,
     why: str,
 ) -> None:
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     device = Device(tmp_path, run)
     breakage(device)  # type: ignore[operator]
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=device)
@@ -202,7 +202,7 @@ def test_an_app_that_always_falls_back_installs_once_per_start(
 def test_a_failed_wipe_with_nothing_to_reinstall_from_fails_the_start(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     device = Device(tmp_path, run)
     _extension(device)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=device)
@@ -215,7 +215,7 @@ def test_a_failed_wipe_with_nothing_to_reinstall_from_fails_the_start(
 def test_a_provisioned_app_is_reinstalled_only_when_the_wipe_fails(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, wipes: bool
 ) -> None:
-    _, _, run = _fake_toolchain(monkeypatch)
+    _, _, run = fake_toolchain(monkeypatch)
     device = Device(tmp_path, run)
     if not wipes:
         _extension(device)

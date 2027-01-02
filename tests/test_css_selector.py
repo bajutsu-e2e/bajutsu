@@ -10,8 +10,8 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from _playwright_fakes import fake_page_driver
 from pydantic import ValidationError
-from test_playwright import _driver
 
 from bajutsu.analysis import audit
 from bajutsu.codegen import playwright as pw_codegen
@@ -169,7 +169,7 @@ def test_a_covered_css_tap_skips_the_snapshot_scroll_recovery() -> None:
 
 
 def _scripted(results: list[dict[str, Any]]) -> tuple[Any, Any]:
-    drv, page = _driver([])
+    drv, page = fake_page_driver([])
     queue = list(results)
     scripted: Any = page  # the fake page's evaluate is replaced wholesale for these tests
     scripted.evaluate = lambda _expr: queue.pop(0) if len(queue) > 1 else queue[0]

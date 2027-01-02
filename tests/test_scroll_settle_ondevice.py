@@ -25,10 +25,10 @@ import time
 from pathlib import Path
 
 import pytest
+from _xcuitest_harness import XcuitestConformanceHarness
 from backend_crash_recovery import LeaseHolder, record_absorbed_stall
 from ondevice_spec_path import SpecPathMemo, read_data_container
 from PIL import Image, ImageChops
-from test_driver_conformance_ondevice import _OnDeviceHarness
 from xcuitest_lease import xcuitest_lease_launch
 
 from bajutsu.common.backend_cli import simctl
@@ -195,16 +195,18 @@ def _backend_launch(_eff: Effective) -> object:
 
 
 @pytest.fixture
-def harness(_backend_lease_holder: LeaseHolder, _spec_paths: SpecPathMemo) -> _OnDeviceHarness:
+def harness(
+    _backend_lease_holder: LeaseHolder, _spec_paths: SpecPathMemo
+) -> XcuitestConformanceHarness:
     # Read the driver off the holder rather than the launch thunk, as the conformance suite does, so
     # a lease replaced after a crash is the one this case drives.
-    return _OnDeviceHarness(
+    return XcuitestConformanceHarness(
         "xcuitest", _backend_lease_holder.driver, _spec_paths.for_lease(_backend_lease_holder)
     )
 
 
 def test_scroll_leaves_the_content_at_rest_by_the_time_it_returns(
-    harness: _OnDeviceHarness, tmp_path: Path
+    harness: XcuitestConformanceHarness, tmp_path: Path
 ) -> None:
     driver = harness.scrollable_screen()
 

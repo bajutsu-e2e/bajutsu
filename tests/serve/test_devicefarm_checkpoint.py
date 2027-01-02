@@ -25,6 +25,7 @@ from typing import Any
 from urllib.error import URLError
 
 import pytest
+from _devicefarm_fakes import SCENARIO
 from conftest import FakeObjectStore
 from sqlalchemy import create_engine
 from typer.testing import CliRunner
@@ -45,7 +46,6 @@ from bajutsu.serve.state import ServeState
 
 runner = CliRunner()
 
-_SCENARIO = "- name: a\n  steps:\n    - tap: { id: x }\n"
 _SHA = "b" * 64
 
 
@@ -131,7 +131,7 @@ def _register(client: _Client, *, sleep: Callable[[float], None] = lambda _: Non
 
 def _project(root: Path) -> Path:
     (root / "scenarios").mkdir(parents=True)
-    (root / "scenarios" / "one.yaml").write_text(_SCENARIO, encoding="utf-8")
+    (root / "scenarios" / "one.yaml").write_text(SCENARIO, encoding="utf-8")
     (root / "bajutsu.config.yaml").write_text("targets: {}\n", encoding="utf-8")
     (root / "app.apk").write_bytes(b"APK")
     return root
@@ -247,12 +247,12 @@ def test_a_lease_signs_no_application_for_a_malformed_sha(tmp_path: Path) -> Non
 def test_a_fan_out_that_cannot_deliver_its_application_is_refused(
     tmp_path: Path, app_path: str, store: bool, words: str
 ) -> None:
-    from test_devicefarm_worker import _Recording, _storage_state
+    from _devicefarm_fakes import RecordingExecutor, storage_state
 
     from bajutsu.serve.operations.dispatch import start_run_set
 
-    executor = _Recording()
-    state = _storage_state(tmp_path, executor, app_path=app_path, store=store)
+    executor = RecordingExecutor()
+    state = storage_state(tmp_path, executor, app_path=app_path, store=store)
     (tmp_path / "app.apk").write_bytes(b"outside the config's directory")
 
     payload, status = start_run_set(state, {"target": "demo"})
@@ -607,12 +607,12 @@ def test_a_repeated_save_of_the_stored_arn_succeeds_after_a_reclaim(tmp_path: Pa
 def test_the_stored_application_is_the_snapshot_that_was_hashed(tmp_path: Path) -> None:
     import hashlib
 
-    from test_devicefarm_worker import _Recording, _storage_state
+    from _devicefarm_fakes import RecordingExecutor, storage_state
 
     from bajutsu.serve.operations.dispatch import start_run_set
 
-    executor = _Recording()
-    state = _storage_state(tmp_path, executor)
+    executor = RecordingExecutor()
+    state = storage_state(tmp_path, executor)
     _payload, status = start_run_set(state, {"target": "demo"})
 
     assert status == 200
