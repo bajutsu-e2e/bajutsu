@@ -101,6 +101,8 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
+          # Keeps the test suite out of the analysis; the file says why.
+          config-file: ./.github/codeql/codeql-config.yml
           # The wider security suite: it adds the lower-precision injection, path, and
           # sanitisation queries the default suite leaves out.
           queries: security-extended

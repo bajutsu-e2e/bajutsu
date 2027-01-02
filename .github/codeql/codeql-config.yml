@@ -1,0 +1,7 @@
+# Read by the `Analyze` job of codeql.yml.
+#
+# The test suite feeds made-up keys and secrets into product functions. CodeQL follows those values
+# across the call and reports the product line as handling a real secret, so a pull request that only
+# moves or adds a test can fail the required `CodeQL` check. The tests never ship.
+paths-ignore:
+  - tests
