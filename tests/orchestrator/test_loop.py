@@ -15,7 +15,7 @@ from conftest import el, guard_rule
 from bajutsu.common.assertions import EvalContext
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
-from bajutsu.common.evidence import Artifact, FileSink, step_view
+from bajutsu.common.evidence import Artifact, FileSink, NullSink, step_view
 from bajutsu.common.evidence.intervals import Interval
 from bajutsu.common.evidence.network import (
     AppCommandReport,
@@ -278,7 +278,10 @@ def test_step_level_assert_visual_scopes_capture_by_execution_index(tmp_path: Pa
     executions, so the capture path scopes by `step_index` itself. Exercised by calling it directly
     with one fixed `step_id`, once per simulated execution.
     """
+    from bajutsu.common.evidence.network import _no_transitions
     from bajutsu.common.orchestrator.loop._functions import _run_step_body
+    from bajutsu.common.orchestrator.loop._loop_config import _LoopConfig
+    from bajutsu.common.orchestrator.loop._step_io import _StepIO
     from bajutsu.common.orchestrator.types import _no_network
     from bajutsu.common.scenario import Step
 
@@ -287,16 +290,34 @@ def test_step_level_assert_visual_scopes_capture_by_execution_index(tmp_path: Pa
         {"name": "check row", "assert": [{"visual": {"baseline": "row.png"}}]}
     )
     ctx = _visual_ctx(tmp_path)
+    cfg = _LoopConfig(
+        driver=driver,
+        scenario=Scenario.model_validate({"name": "s", "steps": []}),
+        clock=FakeClock(),
+        sink=NullSink(),
+        alert_guard=None,
+        wants_screen_changed=False,
+        wall_offset_s=0.0,
+        sid="sid",
+        network=_no_network,
+        relaunch=None,
+        control=None,
+        progress=None,
+        mailbox=None,
+        ctx=None,
+        webview_bridge=None,
+        transitions=_no_transitions,
+        interrupts=None,
+        locale=None,
+        capture=None,
+    )
     for index in (0, 1):
         _run_step_body(
             driver,
             step,
             "assert_",
-            FakeClock(),
-            _no_network,
-            ctx=ctx,
-            step_id="sid/check row",
-            step_index=index,
+            cfg,
+            _StepIO(ctx=ctx, step_id="sid/check row", step_index=index),
         )
     shots = [arg for k, arg in driver.actions if k == "screenshot"]
     assert len(shots) == 2
