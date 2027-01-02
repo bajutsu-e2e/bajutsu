@@ -142,7 +142,7 @@ def test_a_device_error_that_ends_the_run_is_printed_without_secret_values(
     def fail(*_args: object, **_kwargs: object) -> None:
         raise DeviceError("launch failed: --user open-sesame-value")
 
-    monkeypatch.setattr("bajutsu.run.cli._dispatch_single", fail)
+    monkeypatch.setattr("bajutsu.run.dispatch._dispatch_single", fail)
     monkeypatch.setenv("API_TOKEN", "open-sesame-value")
     config = (
         "targets:\n"

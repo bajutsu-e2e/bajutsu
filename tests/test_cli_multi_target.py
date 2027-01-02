@@ -23,20 +23,22 @@ from bajutsu.common.platform_lifecycle import ProvisionProfile
 from bajutsu.common.runner.device_provider import DeviceLease
 from bajutsu.common.runner.types import Lease
 from bajutsu.common.scenario import Scenario
-from bajutsu.run.cli import (
-    _acquire_targets,
-    _declared_targets_in,
+from bajutsu.run.checks import (
     _reject_incompatible_actuator_sharing,
     _reject_preinstalled_group_builds,
     _reject_self_declaring_in_dir,
     _reject_unshareable_groups,
     _reject_web_flags_across_targets,
+)
+from bajutsu.run.cli import (
+    _acquire_targets,
+    _declared_targets_in,
     _release_devices,
     _resolve_multi_target_workers,
     _resolve_primary_target,
     _resolve_target_effs,
-    _TargetSetup,
 )
+from bajutsu.run.plan import _TargetSetup
 from bajutsu.run.pool_demand import pool_demand
 
 _CONFIG = (
@@ -543,7 +545,7 @@ def test_a_device_group_on_a_backend_that_cannot_share_is_refused_before_acquisi
 ) -> None:
     # Refused from the resolved actuator alone, before any device is reserved (BE-0447).
     monkeypatch.setattr(
-        "bajutsu.run.cli._select_actuator",
+        "bajutsu.run.checks._select_actuator",
         lambda backend, eff, engines, worker=None: ("playwright", []),
     )
     grouped = Scenario.model_validate(
@@ -559,7 +561,8 @@ def test_a_device_group_on_a_backend_that_cannot_share_is_refused_before_acquisi
         _reject_unshareable_groups([grouped], _effs(), "", [], "booted")
     assert "backend 'playwright' cannot share a device" in capsys.readouterr().out
     monkeypatch.setattr(
-        "bajutsu.run.cli._select_actuator", lambda backend, eff, engines, worker=None: ("fake", [])
+        "bajutsu.run.checks._select_actuator",
+        lambda backend, eff, engines, worker=None: ("fake", []),
     )
     _reject_unshareable_groups([grouped], _effs(), "", [], "booted")
 
@@ -608,11 +611,11 @@ def test_a_real_iphone_group_is_refused_before_acquisition(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "bajutsu.run.cli._select_actuator",
+        "bajutsu.run.checks._select_actuator",
         lambda backend, eff, engines, worker=None: ("xcuitest", []),
     )
     monkeypatch.setattr(
-        "bajutsu.run.cli.capabilities_for_run",
+        "bajutsu.run.checks.capabilities_for_run",
         lambda actuator, eff, udid: frozenset(),  # what a real iPhone reports for deviceGroup
     )
     grouped = Scenario.model_validate(
@@ -814,10 +817,12 @@ def _stub_pool_with_a_teardown_defect(monkeypatch: pytest.MonkeyPatch) -> None:
     def lease_unused(eff: Effective, s: Scenario) -> Lease:
         raise AssertionError("the stubbed run_all never leases")
 
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", lambda *a, **kw: (lease_unused, shutdown))
+    monkeypatch.setattr(
+        "bajutsu.run.dispatch.device_pool", lambda *a, **kw: (lease_unused, shutdown)
+    )
     # No browser starts here, so the engines' on-demand install must not run either: where no
     # Playwright runtime exists it would fail before the pass this test is about.
-    for module in ("bajutsu.cli._shared", "bajutsu.run.cli", "bajutsu.run.device_matrix"):
+    for module in ("bajutsu.cli._shared", "bajutsu.run.dispatch", "bajutsu.run.device_matrix"):
         monkeypatch.setattr(f"{module}.ensure_web_runtime", lambda *a, **kw: None)
 
 
@@ -832,7 +837,7 @@ def test_a_matrix_pass_teardown_defect_never_masks_the_pass_device_error(
         raise device_errors.DeviceError("the browser never came up")
 
     _stub_pool_with_a_teardown_defect(monkeypatch)
-    monkeypatch.setattr("bajutsu.run.cli.run_all", run_all)
+    monkeypatch.setattr("bajutsu.run.dispatch.run_all", run_all)
     r = invoke(CliRunner(), app, _matrix_argv(tmp_path))
     assert r.exit_code == 2, r.output
     assert "the browser never came up" in r.output
@@ -845,7 +850,7 @@ def test_a_matrix_pass_teardown_defect_still_surfaces_when_the_pass_succeeds(
     # The warning downgrade is only for an exception already in flight: a clean pass still lets
     # the defect reach the operator (BE-0342).
     _stub_pool_with_a_teardown_defect(monkeypatch)
-    monkeypatch.setattr("bajutsu.run.cli.run_all", lambda *a, **kw: [])
+    monkeypatch.setattr("bajutsu.run.dispatch.run_all", lambda *a, **kw: [])
     r = invoke(CliRunner(), app, _matrix_argv(tmp_path))
     assert isinstance(r.exception, RuntimeError)
     assert "stashed teardown defect" in str(r.exception)

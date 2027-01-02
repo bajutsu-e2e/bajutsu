@@ -22,7 +22,7 @@ For one scenario in a run, the phases go in this order ([`pipeline.py`](../../..
 7. **`afterScenario` commands.** The scenario's own `hooks.afterScenario` runs first. Each target's
    list follows in reverse declared order. Every list runs even after an error.
 
-Run-wide `beforeRun` and `afterRun` commands wrap all scenarios ([`run/cli.py`](../../../bajutsu/run/cli.py)). The keys of a config's `hooks` are in
+Run-wide `beforeRun` and `afterRun` commands wrap all scenarios ([`run/dispatch.py`](../../../bajutsu/run/dispatch.py)). The keys of a config's `hooks` are in
 [config-hooks.md](../config-hooks.md).
 
 ✅ shares variables, ❌ does not.

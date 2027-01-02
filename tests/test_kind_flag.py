@@ -248,7 +248,7 @@ def test_commands_refuse_a_kind_the_target_does_not_declare(
 
 def test_run_refuses_kind_across_two_ios_targets(capsys: pytest.CaptureFixture[str]) -> None:
     # The flag narrows the command's own target, so a second iOS target would keep its kinds unsaid.
-    from bajutsu.run.cli import _reject_kind_across_targets
+    from bajutsu.run.checks import _reject_kind_across_targets
 
     effs = {"both": _ios(_BOTH), "other": _ios(), "site": _web("chromium")}
     _reject_kind_across_targets(effs, kind="")

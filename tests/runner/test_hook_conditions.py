@@ -521,7 +521,8 @@ def test_a_skipped_target_block_is_recorded_when_nothing_else_folds() -> None:
 
 
 def test_the_pre_run_walkers_look_inside_a_block() -> None:
-    from bajutsu.run.cli import _scenario_mock_swaps, _walk_visual_steps
+    from bajutsu.run.checks import _walk_visual_steps
+    from bajutsu.run.cli import _scenario_mock_swaps
 
     s = _scenario(
         {

@@ -3,19 +3,17 @@
 from __future__ import annotations
 
 import inspect
-import logging
 import os
 import select
 import sys
-import time
 import typing
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, NamedTuple, NoReturn, cast
+from typing import TYPE_CHECKING, Annotated, Any, NamedTuple
 
 if TYPE_CHECKING:
-    from bajutsu.common.doctor import Score
+    pass
 
 from enum import StrEnum
 
@@ -29,7 +27,6 @@ from bajutsu.cli._shared import (
     _install_command_gate_or_exit,
     _load_config_with_source,
     _load_device_worker_or_exit,
-    _log_subsystem_default,
     _precondition_checks,
     _refuse_bad_preconditions,
     _reject_unmet_hook_conditions,
@@ -37,59 +34,44 @@ from bajutsu.cli._shared import (
     _reject_url_udid,
     _resolve_browser,
     _resolve_kind,
-    _select_actuator_or_exit,
     _with_erase_flag,
     _with_headed,
     _with_worker_device,
     _without_engine_condition,
     _worker_backends,
     check_listed_browsers,
-    close_pools,
     parse_engine_flag,
     resolve_system_alert_handling_flag,
 )
 from bajutsu.cli.options import ConfigOption, ConfigSourceOption, UdidOption, WorkerConfigOption
 from bajutsu.common.assertions import GoldenContext
 from bajutsu.common.backends import (
-    capabilities_for_run,
     current_host_os,
     default_available,
-    ensure_web_runtime,
     platform_of,
     select_actuator,
     select_actuator_for_scenario,
 )
 from bajutsu.common.cancellation import (
-    CANCELLED_FAILURE,
     CancelSource,
-    cancelled_teardown_seconds,
-    grace_seconds,
     graceful_sigterm,
     not_cancelled,
 )
 from bajutsu.common.capability import capability_preflight, secret_scope, webcam_preflight
 from bajutsu.common.capability.command_gate import CommandGate
-from bajutsu.common.capability.command_policy import OPERATOR
 from bajutsu.common.capability.worker_capability import WorkerCapability
 from bajutsu.common.config import (
-    AndroidConfig,
     Effective,
-    IosConfig,
 )
-from bajutsu.common.deprecations import warn_once
 from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.devices import facts as device_facts
 from bajutsu.common.devices.browsers import BROWSER_KINDS
-from bajutsu.common.drivers import base
-from bajutsu.common.evidence.patterns import PatternCounter, PatternMasker
+from bajutsu.common.evidence.patterns import PatternCounter
 from bajutsu.common.github import actions as github_actions
 from bajutsu.common.orchestrator import (
-    DEFAULT_ALERT_POLL_INTERVAL,
-    DEFAULT_FROZEN_SCREEN_TIMEOUT,
-    AlertGuardConfig,
     RunResult,
 )
-from bajutsu.common.orchestrator.types import ResolvedAlertRule, StepGate
+from bajutsu.common.orchestrator.types import StepGate
 from bajutsu.common.platform_lifecycle import ProvisionProfile, environment_for
 from bajutsu.common.report import ScenarioPlanSource
 from bajutsu.common.report.archive import archive_run_dir
@@ -103,22 +85,8 @@ from bajutsu.common.report.manifest import (
     run_ok,
 )
 from bajutsu.common.run_identity.attestation import attest_in_place
-from bajutsu.common.run_identity.stamp import RunIdentity, read_run_identity
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 from bajutsu.common.run_meta.id import claim_run_id, reserve_run_id, valid_run_id
-from bajutsu.common.runner import (
-    EvidenceDirs,
-    ReportMeta,
-    RunOptions,
-    device_pool,
-    prepare_run_dir,
-    report_run_matrix,
-    reroot_evidence,
-    run_all,
-    run_and_report,
-    run_matrix_and_report,
-)
-from bajutsu.common.runner.build import BuildError, build_app
 from bajutsu.common.runner.conditions import ConditionContext, condition_context
 from bajutsu.common.runner.device_provider import (
     DeviceLease,
@@ -127,27 +95,20 @@ from bajutsu.common.runner.device_provider import (
     merge_lease_env,
 )
 from bajutsu.common.runner.device_provider.lease_command import declared_models
-from bajutsu.common.runner.device_provider.tagged_udid import entries_for_platform
 from bajutsu.common.runner.hook_session import HookSession, phases_of, run_tags, start_session
 from bajutsu.common.runner.pipeline import with_lifecycle_phases
 from bajutsu.common.runner.scenario_hooks import (
     component_targets,
-    driven_targets,
     run_hook_refusal,
     sandbox_targets,
 )
-from bajutsu.common.runner.types import AlertGuardFor, LeaseFn, TargetPool
 from bajutsu.common.runner.web_context_tokens import context_hook_names
 from bajutsu.common.scenario import (
     ComponentResolver,
     RawScenario,
-    RedactPattern,
     Scenario,
     Step,
-    SystemAlertInterrupt,
-    SystemAlertRule,
     TipKitInterrupt,
-    _scenarios_declaring_targets,
     contained_ref,
     declared_name,
     dump_mocks,
@@ -157,36 +118,43 @@ from bajutsu.common.scenario import (
     read_csv,
     scenario_sources,
     select_scenarios,
-    system_alert_entries,
     tip_kit_entry,
 )
 from bajutsu.common.scenario.component_file import NO_CONFIG, ConfigDir
 from bajutsu.common.scenario.fixture_refs import resolve_scenario_fixtures
 from bajutsu.common.scenario.hook_components import expand_scenario_hook_uses
-from bajutsu.common.scenario.step_walk import iter_steps, step_bodies
-from bajutsu.common.scenario.system_alerts import (
-    UncoveredSystemAlertLocale,
-    alert_surfaces,
-    covered_languages,
-    system_alert_shapes,
+from bajutsu.common.scenario.step_walk import step_bodies
+from bajutsu.run import ASSIGNED_RUN_ID_ENV
+from bajutsu.run.alert_guard import _alert_guard_factory
+from bajutsu.run.build import _build_targets_or_exit, _select_actuator
+from bajutsu.run.checks import (
+    _reject_bad_device_groups,
+    _reject_bad_run_setup,
+    _reject_incompatible_actuator_sharing,
+    _reject_legacy_without_target,
+    _reject_network_reads_without_collection,
+    _reject_preinstalled_group_builds,
+    _reject_redact_pattern_conflict,
+    _reject_self_declaring_in_dir,
+    _reject_two_grid_targets,
+    _reject_unmatchable_conditions,
+    _reject_unshareable_groups,
+    _uses_target,
+    _walk_visual_steps,
 )
-from bajutsu.run import ASSIGNED_RUN_ID_ENV, abort
 from bajutsu.run.device_matrix import (
-    Cell,
     DeviceMatrix,
     TargetLanes,
     any_conditions,
-    apply_kind,
-    condition_problems,
     installed_browser,
-    not_applicable_record,
-    participants_of,
     read_pool_facts,
     render_not_applicable,
 )
 from bajutsu.run.device_matrix import plan as plan_device_matrix
+from bajutsu.run.dispatch import _dispatch, _fail_before_scenarios, _outbound_text, _UnstartedRun
 from bajutsu.run.extras import websocket_problem
 from bajutsu.run.maestro_source import MaestroRun, maestro_run_or_exit
+from bajutsu.run.plan import _RunFlags, _RunPlan, _TargetSetup
 from bajutsu.run.pool_demand import pool_demand
 from bajutsu.run.rerun import (
     EarlierRun,
@@ -203,8 +171,6 @@ from bajutsu.run.rerun import (
     select as select_rerun,
 )
 from bajutsu.run.step_gate import PromptStepGate
-
-_logger = logging.getLogger(__name__)
 
 
 def _parse_browsers(browsers: str) -> list[str]:
@@ -543,61 +509,6 @@ def _prepare_rerun(
     return _RerunRun(earlier), target_name, browsers
 
 
-@dataclass(frozen=True)
-class _RunFlags:
-    """The web and kind flags `_reject_bad_run_setup` checks against every target."""
-
-    headed: bool | None
-    browser: str
-    browsers: str
-    kind: str
-
-
-def _reject_bad_run_setup(
-    target_effs: Mapping[str, Effective],
-    effs: Mapping[str, Effective],
-    scenarios: list[Scenario],
-    all_scenarios: list[Scenario],
-    engines: list[str],
-    target_name: str,
-    *,
-    flags: _RunFlags,
-) -> None:
-    """Exit 2 on a flag, a hook, or a matrix this run's targets cannot honor, before any build."""
-    _reject_web_flags_across_targets(
-        target_effs, headed=flags.headed, browser=flags.browser, browsers=flags.browsers
-    )
-    _reject_kind_across_targets(target_effs, kind=flags.kind)
-    # Every scenario, not only the runnable ones: the matrix still carries the failed ones to the
-    # pipeline, whose own guard would otherwise raise mid-run instead of this clean exit 2.
-    _reject_browser_matrix_conflicts(all_scenarios, effs, engines)
-    _reject_bad_target_config_hooks(target_effs, scenarios, target_name)
-    _reject_unknown_hook_tokens(effs, all_scenarios, target_name)
-
-
-def _reject_self_declaring_in_dir(scenarios: list[Scenario], target_name: str) -> None:
-    """Refuse a self-declaring scenario reached through the target's scenarios dir (BE-0428).
-
-    The directory glob is `run`'s only whole-suite shorthand and it belongs to one target, so a
-    file declaring its own `targets` can only ever run through an explicit `--scenario`. Rejecting
-    it keeps the two bad outcomes off the table regardless of where the file sits: a mismatching
-    name would fail every other scenario in the batch alongside it, and a matching one would
-    silently launch every other target that file declares. It runs over the scenarios left after
-    `--tag`/`--exclude`, so a suite that selects such a file away runs the rest unchanged — the
-    showcase's own `--exclude multi-target` lanes depend on that. The file is named from the
-    scenario's load-time source stem (BE-0417) rather than its name, which a data row renames and
-    two files can share; the directory glob reads only `*.yaml`, so the stem fixes the file.
-    """
-    for s in scenarios:
-        if s.target_names:
-            where = f"{s.source_stem}.yaml" if s.source_stem else s.name
-            typer.echo(
-                f"{where} declares its own targets, so it cannot run through target "
-                f"'{target_name}'s scenarios dir — name it with --scenario instead"
-            )
-            raise typer.Exit(2)
-
-
 def _scenario_files(
     eff: Effective, scenario: list[str], target_name: str
 ) -> tuple[list[Path], bool]:
@@ -911,33 +822,6 @@ def _check_target_membership(
             raise typer.Exit(2)
 
 
-def _reject_legacy_without_target(
-    scenarios: list[Scenario], target_name: str, *, explicit: bool
-) -> None:
-    """Refuse a legacy (targetless) scenario in a batch that supplied no `--target` (BE-0428).
-
-    A scenario with no `targets` of its own has nothing to resolve a target from but the
-    invocation's single `--target`, exactly as today. `_resolve_primary_target` already catches the
-    files named on the command line; this catches the ones a `setup`/`use` expansion or a data-row
-    fan-out produced after that pre-pass, so no scenario ever runs against a target it never named.
-    """
-    if explicit:
-        return
-    orphans = [s.name for s in scenarios if not s.targets]
-    if orphans:
-        typer.echo(
-            f"--target is required: scenario(s) {', '.join(orphans)} declare no targets of their "
-            f"own, so '{target_name}' would be resolved from another file — pass --target, or "
-            "give them a `targets:` field"
-        )
-        raise typer.Exit(2)
-
-
-def _uses_target(scenarios: list[Scenario], target: str) -> bool:
-    """Whether any scenario runs on *target*: it declares it, or declares none and so runs on it."""
-    return any(not s.target_names or target in s.target_names for s in scenarios)
-
-
 def _worker_capability_failures(
     loaded: LoadedConfig,
     scenarios: list[Scenario],
@@ -1001,103 +885,6 @@ def _resolve_target_effs(
                 )
     _reject_redact_pattern_conflict(effs)
     return effs
-
-
-def _printed_masker(effs: Mapping[str, Effective]) -> PatternMasker:
-    """The run's `redact.patterns` rules for app text leaving by a route other than a run artifact."""
-    from bajutsu.common.runner.pipeline import union_redact_patterns
-
-    return PatternMasker(union_redact_patterns(effs.values()))
-
-
-def _outbound_text(effs: Mapping[str, Effective], secret_values: list[str]) -> Callable[[str], str]:
-    """The masking for text that leaves the run: the secret values, then `redact.patterns`."""
-    from bajutsu.common.evidence.redaction import Redactor
-
-    values = Redactor(None, values=secret_values)
-    rules = _printed_masker(effs)
-
-    def mask(text: str) -> str:
-        text = values.redact_values(values.redact_quoted(text))
-        return rules.mask(text) if rules else text
-
-    return mask
-
-
-def _reject_redact_pattern_conflict(target_effs: Mapping[str, Effective]) -> None:
-    """Exit 2, before any device work, when two targets define one masking rule differently."""
-    from bajutsu.common.runner.pipeline import RedactPatternConflict, union_redact_patterns
-
-    try:
-        union_redact_patterns(target_effs.values())
-    except RedactPatternConflict as e:
-        typer.echo(str(e))
-        raise typer.Exit(2) from None
-
-
-def _reject_two_grid_targets(
-    scenarios: list[Scenario], target_effs: Mapping[str, Effective], primary: str
-) -> None:
-    """Refuse a scenario that sends two targets to one Appium grid, which counts as one device.
-
-    How many sessions one endpoint holds is left to a later item (BE-0452), so a second grid target
-    would share the first one's device without saying so.
-
-    Raises:
-        typer.Exit: A scenario declares more than one target the grid serves (exit code 2).
-    """
-    for s in scenarios:
-        names = s.target_names or [primary]
-        grid = [
-            n
-            for n in names
-            if (provider := target_effs[n].device_provider) is not None
-            and provider.kind == "appium"
-        ]
-        if len(grid) > 1:
-            typer.echo(
-                f"scenario '{s.name}' sends targets {', '.join(grid)} to one appium grid, whose "
-                "endpoint counts as one device; split the scenario"
-            )
-            raise typer.Exit(2)
-
-
-def _reject_kind_across_targets(target_effs: Mapping[str, Effective], *, kind: str) -> None:
-    """Refuse `--kind` when the run declares more than one iOS or Android target (BE-0468, BE-0518).
-
-    The flag narrows the command's own target, so with a second such target it would leave that
-    target's kinds as they are without a word; which target it means has no answer, as for the web
-    flags (`_reject_web_flags_across_targets`).
-    """
-    kinded = sorted(n for n, eff in target_effs.items() if eff.platform in ("ios", "android"))
-    if kind and len(kinded) > 1:
-        typer.echo(
-            f"--kind applies to a run's single iOS or Android target, but this run declares "
-            f"{len(kinded)}: {', '.join(kinded)} — set each target's own runsOn.<platform>.kind "
-            "instead"
-        )
-        raise typer.Exit(2)
-
-
-def _reject_web_flags_across_targets(
-    target_effs: Mapping[str, Effective], *, headed: bool | None, browser: str, browsers: str
-) -> None:
-    """Refuse the web engine flags when the run declares more than one web-platform target.
-
-    `--headed` / `--browser` / `--browsers` each apply to a run's single web target, and this item
-    leaves that axis untouched: which of two declared web targets they mean has no answer, so a
-    scenario naming both rejects them outright rather than having one silently picked (BE-0428).
-    """
-    web = sorted(name for name, eff in target_effs.items() if eff.platform == "web")
-    if len(web) < 2:
-        return
-    if headed is not None or browser or browsers:
-        typer.echo(
-            "--headed / --browser / --browsers apply to a run's single web target, but this run "
-            f"declares {len(web)}: {', '.join(web)} — set each target's own `headless` / `browser` "
-            "config instead"
-        )
-        raise typer.Exit(2)
 
 
 # How often a `--step` prompt waiting on the terminal checks whether the run was cancelled.
@@ -1191,494 +978,6 @@ def _build_step_gate(
         read_line=lambda prompt: _read_step_line(prompt, cancelled),
         say=lambda line: typer.echo(line, err=True),
     )
-
-
-def _reject_cross_browser_matrix_with_targets(
-    scenarios: list[Scenario], engines: list[str]
-) -> None:
-    """Refuse `--browsers <2 engines>` on a scenario declaring `targets` (BE-0428).
-
-    The matrix path (`run_matrix_and_report` / `_dispatch_matrix`) runs one full pass per engine
-    against one pool and carries no per-target map, so it cannot launch a scenario's other declared
-    targets at all. Without this check, `run_all` would raise a bare `ValueError` well after every
-    device was already leased, instead of the clean exit 2 every other multi-target refusal gives.
-    Extending the matrix axis to a multi-target run is separate work.
-    """
-    if len(engines) < 2:
-        return
-    affected = _scenarios_declaring_targets(scenarios)
-    if affected:
-        typer.echo(
-            "--browsers cannot fan out a scenario declaring targets: (BE-0428); "
-            f"affected scenario(s): {', '.join(affected)}"
-        )
-        raise typer.Exit(2)
-
-
-def _reject_browser_matrix_conflicts(
-    scenarios: list[Scenario], effs: Mapping[str, Effective], engines: list[str]
-) -> None:
-    """Refuse what a run across several browser kinds cannot carry, before any device is leased."""
-    _reject_cross_browser_matrix_with_targets(scenarios, engines)
-    _reject_full_page_across_kinds(scenarios, effs, engines)
-
-
-def _reject_full_page_across_kinds(
-    scenarios: list[Scenario], effs: Mapping[str, Effective], engines: list[str]
-) -> None:
-    """Refuse a `fullPage` visual assertion on a run that spans more than one browser kind (BE-0536).
-
-    Engines differ in whether a full-page capture widens past the viewport, so one baseline would
-    differ in size across them, and each approve would overwrite it with another engine's image. The
-    capability preflight cannot see this: it judges one resolved `runsOn.browser.kind`. So the check
-    sits here, where the kinds are still a list — `--browsers`, or a target's listed
-    `runsOn.browser.kind` that the device matrix (BE-0452) fans out. `chromium` and `chrome` count as
-    two, though they share an engine. The check is deliberately run-wide: kinds pool across every
-    target the run declares, as the matrix itself fans out per run, not per scenario.
-    """
-    kinds = list(engines) if len(engines) > 1 else []
-    for eff in effs.values():
-        listed = eff.conditions.get("browser.kind")
-        if isinstance(listed, list) and len(listed) > 1:
-            kinds.extend(k for k in listed if k not in kinds)
-    if len(kinds) < 2:
-        return
-    paths = [
-        f"{s.name}: {path}"
-        for s in scenarios
-        for path in capability_preflight.full_page_locations(s)
-    ]
-    if paths:
-        typer.echo(
-            f"a visual assertion with fullPage: true cannot run across browser kinds "
-            f"({', '.join(kinds)}): one baseline would differ in size per engine (BE-0536); "
-            f"pick one kind with --browser. Affected: {'; '.join(paths)}"
-        )
-        raise typer.Exit(2)
-
-
-def _reject_bad_device_groups(
-    scenarios: list[Scenario],
-    target_effs: Mapping[str, Effective],
-    *,
-    checkout_root: Path | None,
-    rebuild: bool = False,
-    built: set[str] | None = None,
-    worker: WorkerCapability | None = None,
-) -> None:
-    """Refuse, before any device work, a device group the config cannot honor (BE-0447).
-
-    The scenario model checks a group's shape; only the config can say whether its members can
-    actually share one device and whether the builds it installs exist. Each refusal names its
-    cause and exits 2, the way every other multi-target refusal here does.
-    """
-    problems = [
-        f"scenario '{s.name}': {problem}"
-        for s in scenarios
-        for problem in _device_group_problems(s, target_effs)
-    ]
-    # Each build once for the whole run, however many scenarios install it: a failing build would
-    # otherwise be retried once per scenario.
-    built = set() if built is None else built
-    members = sorted(
-        {
-            step.install_app.from_
-            for s in scenarios
-            for step in _install_steps(s)
-            if step.install_app and target_effs[step.install_app.from_].platform != "web"
-        }
-    )
-    for member in members:
-        problems += _build_problems(
-            target_effs[member],
-            member,
-            checkout_root=checkout_root,
-            label=f"installApp from {member!r}",
-            rebuild=rebuild,
-            built=built,
-            worker=worker,
-        )
-    # A group's other starting members install at lease time too, so their builds are made and
-    # checked here as well; the run's primary already was. One that names no `appPath` is expected
-    # on the device already, as for any target (BE-0447).
-    starting = sorted(
-        {
-            name
-            for s in scenarios
-            for g in s.device_groups
-            if len(g) >= 2
-            for name in g
-            if name != s.target_names[0] and name not in set(s.later_targets)
-        }
-        - set(members)
-    )
-    for member in starting:
-        if _app_path(target_effs[member]) is not None:
-            problems += _build_problems(
-                target_effs[member],
-                member,
-                checkout_root=checkout_root,
-                label=f"starting member {member!r}",
-                rebuild=rebuild,
-                built=built,
-                worker=worker,
-            )
-    if problems:
-        typer.echo("device group preflight failed (BE-0447):\n  " + "\n  ".join(problems))
-        raise typer.Exit(2)
-
-
-def _device_group_problems(s: Scenario, effs: Mapping[str, Effective]) -> Iterator[str]:
-    later = set(s.later_targets)
-    for group in s.device_groups:
-        if len(group) < 2:
-            continue
-        yield from _sharing_problems(s, group, effs)
-        starting = [m for m in group if m not in later]
-        seen: dict[str, str] = {}
-        for member in starting:
-            identifier = effs[member].app_identifier
-            if identifier is not None and identifier in seen:
-                yield (
-                    f"starting members {seen[identifier]!r} and {member!r} share the identifier "
-                    f"{identifier!r}, so installing both would leave one build on the device — "
-                    "start one and install the other with installApp"
-                )
-            elif identifier is not None:
-                seen[identifier] = member
-    yield from _retired_primary_problems(s, effs)
-
-
-def _sharing_problems(
-    s: Scenario, group: list[str], effs: Mapping[str, Effective]
-) -> Iterator[str]:
-    # Members share one device, so they need one platform, one route to the device, and one
-    # system locale, which iOS pins Simulator-wide.
-    for member in group:
-        if effs[member].platform == "web":
-            yield f"web target {member!r} has no device to share, so it cannot join a device group"
-            return
-    first, *rest = group
-
-    def route(eff: Effective) -> tuple[object, ...]:
-        config = eff.platform_config
-        xcuitest = config.xcuitest if isinstance(config, IosConfig) else None
-        return (
-            eff.platform,
-            # One device answers to one backend: `pool_demand` charges the group to its first
-            # member's pool, so a member resolving to another actuator would draw from a pool
-            # nothing counted.
-            tuple(eff.backend),
-            eff.device_provider,
-            xcuitest.device_type if xcuitest is not None else None,
-        )
-
-    def locale(eff: Effective) -> str:
-        return s.preconditions.resolved_locale(eff.locale, eff.platform)
-
-    for member in rest:
-        if route(effs[member]) != route(effs[first]):
-            yield (
-                f"device group [{', '.join(group)}]: {member!r} differs from {first!r} in platform, "
-                "backend, or device route (device provider, runsOn.ios.kind), so they "
-                "cannot share a device"
-            )
-        if locale(effs[member]) != locale(effs[first]):
-            yield (
-                f"device group [{', '.join(group)}]: {member!r} runs under locale {locale(effs[member])!r} but "
-                f"{first!r} under {locale(effs[first])!r}, and a shared device has one system locale"
-            )
-
-
-def _app_path(eff: Effective) -> str | None:
-    """*eff*'s `appPath`, or None for a target that names none (a web target included)."""
-    config = eff.platform_config
-    return config.app_path if isinstance(config, IosConfig | AndroidConfig) else None
-
-
-def _build_command(eff: Effective) -> str | None:
-    """The target's `subject.build` command, or None for a target that declares none (or a web one)."""
-    config = eff.platform_config
-    return config.build if isinstance(config, IosConfig | AndroidConfig) else None
-
-
-def _build_target(
-    eff: Effective,
-    name: str,
-    *,
-    checkout_root: Path | None,
-    rebuild: bool,
-    built: set[str],
-    worker: WorkerCapability | None = None,
-) -> None:
-    """Build *name*'s app when it is missing, or always under *rebuild* — once per run.
-
-    The command runs where its relative parts are rooted: a Git checkout's root (BE-0063), else the
-    local config file's own directory, the anchor `rebased` already resolved `subject.path` against.
-    A build the run needs must be one *worker* declares it can make (`worker.yaml` `build`), so a
-    machine without the platform's toolchain stops with the reason instead of a failing build.
-
-    Raises:
-        BuildError: The build was needed and failed, the worker cannot build the target's platform,
-            or the worker's command policy does not run it.
-    """
-    command = _build_command(eff)
-    if command is None:
-        return
-    if eff.device_provider is not None and eff.device_provider.kind != "local":
-        # Every provider a worker hands out — `devicefarm-host`, `appium` — gives the device over
-        # with the app already installed, so a local build would be installed nowhere; on a Device
-        # Farm host the package even leaves `subject.path` out on purpose (BE-0465).
-        if rebuild:
-            raise BuildError(
-                f"--rebuild: target '{name}' takes its device from the "
-                f"'{eff.device_provider.kind}' provider, which installs the app itself"
-            )
-        return
-    cwd = checkout_root or eff.base_dir or Path.cwd()
-    force = rebuild and name not in built
-    app_path = _app_path(eff)
-    needed = force or (app_path is not None and not Path(app_path).exists())
-    if needed and worker is not None and not worker.can_build(eff.platform):
-        raise BuildError(
-            f"its {eff.platform} app needs a build, but this worker cannot build {eff.platform} "
-            f"apps: its worker.yaml `build` lists {list(worker.buildable)}"
-        )
-    config = eff.platform_config
-    assert isinstance(config, IosConfig | AndroidConfig)  # `command` came from one
-    build_app(command, app_path, cwd=cwd, force=force, timeout=config.build_timeout)
-    if force:
-        built.add(name)
-
-
-def _build_primary_or_exit(
-    eff: Effective,
-    name: str,
-    *,
-    checkout_root: Path | None,
-    rebuild: bool,
-    built: set[str],
-    worker: WorkerCapability | None,
-) -> None:
-    """Build the run's primary target's app as `_build_target` does, or exit 2 with the reason.
-
-    *built* collects the targets a forced build covered, so a device-group member that is also the
-    primary is not built twice in one run.
-
-    Raises:
-        typer.Exit: `--rebuild` on a target with no `subject.build`, or a needed build that failed
-            or that this worker cannot make (exit code 2).
-    """
-    if rebuild and _build_command(eff) is None:
-        # A forced build of nothing would read as a rebuild the run never made.
-        typer.echo(f"--rebuild needs target '{name}' to declare subject.build")
-        raise typer.Exit(2)
-    try:
-        _build_target(
-            eff, name, checkout_root=checkout_root, rebuild=rebuild, built=built, worker=worker
-        )
-    except BuildError as e:
-        typer.echo(f"target '{name}': {e}")
-        raise typer.Exit(2) from None
-
-
-def _build_targets_or_exit(
-    target_effs: Mapping[str, Effective],
-    primary: str,
-    *,
-    checkout_root: Path | None,
-    rebuild: bool,
-    built: set[str],
-    worker: WorkerCapability | None,
-) -> None:
-    """Build the app of every target the run drives: the primary first, then the others by name.
-
-    Each declared target installs its own `subject.path` on its device, so a flat multi-target
-    scenario's second target needs its build as much as the primary does. `--rebuild` requires a
-    `subject.build` of the primary alone; another target without one keeps its existing app.
-
-    Raises:
-        typer.Exit: A build the run needs failed or cannot run here (exit code 2).
-    """
-    _build_primary_or_exit(
-        target_effs[primary],
-        primary,
-        checkout_root=checkout_root,
-        rebuild=rebuild,
-        built=built,
-        worker=worker,
-    )
-    for name in sorted(set(target_effs) - {primary}):
-        try:
-            _build_target(
-                target_effs[name],
-                name,
-                checkout_root=checkout_root,
-                rebuild=rebuild,
-                built=built,
-                worker=worker,
-            )
-        except BuildError as e:
-            typer.echo(f"target '{name}': {e}")
-            raise typer.Exit(2) from None
-
-
-def _build_problems(
-    eff: Effective,
-    name: str,
-    *,
-    checkout_root: Path | None,
-    label: str,
-    rebuild: bool,
-    built: set[str],
-    worker: WorkerCapability | None = None,
-) -> Iterator[str]:
-    # The scenario names a target, never a path, so the build a member puts on the device is that
-    # target's `appPath`, built where the run already builds the primary's.
-    app_path = _app_path(eff)
-    if app_path is None:
-        yield f"{label}: that target defines no appPath to install"
-        return
-    try:
-        _build_target(
-            eff, name, checkout_root=checkout_root, rebuild=rebuild, built=built, worker=worker
-        )
-    except BuildError as e:
-        yield f"{label}: {e}"
-        return
-    if not Path(app_path).exists():
-        yield f"{label}: its appPath {app_path!r} does not exist"
-
-
-def _retired_primary_problems(s: Scenario, effs: Mapping[str, Effective]) -> Iterator[str]:
-    # Retirement follows the identifier, which only the config holds, so the scenario model left
-    # this to run time; walked here in step order, it is refused before any device is leased.
-    installed = {m for m in s.target_names if m not in set(s.later_targets)}
-    retired: set[str] = set()
-    # `setup` runs ahead of `steps`, so an install there retires a member just the same. A
-    # conditional block is still undecided here (BE-0513), so its steps count as if it ran.
-    setup = [inner for step in s.setup for inner in (step.steps if step.when else [step]) or []]
-    for step in [*setup, *s.steps]:
-        if step.install_app is not None:
-            member = step.install_app.from_
-            identifier = effs[member].app_identifier
-            group = next(g for g in s.device_groups if member in g)
-            retired |= (
-                set()
-                if identifier is None
-                else {
-                    m
-                    for m in group
-                    if m != member and m in installed and effs[m].app_identifier == identifier
-                }
-            )
-            installed.add(member)
-        elif step.set_primary_target is not None and step.set_primary_target.target in retired:
-            yield (
-                f"setPrimaryTarget {step.set_primary_target.target!r}: an earlier installApp "
-                "retired that member, so name the member that installed its replacement"
-            )
-
-
-def _install_steps(s: Scenario) -> Iterator[Step]:
-    """Every `installApp` step *s* holds, nested ones included."""
-
-    def walk(steps: list[Step]) -> Iterator[Step]:
-        # A `web:` / `app:` block or a `parallel` step cannot hold one, and expansion has removed
-        # every `group`. A bare `steps` list is a conditional setup block, still undecided before
-        # the run (BE-0513), so this walk keeps it.
-        for _, step in iter_steps(steps, skip={"context", "parallel", "group"}):
-            if step.install_app is not None:
-                yield step
-
-    yield from walk(s.steps)
-    yield from walk(s.setup)
-    for rule in s.cleanup:
-        yield from walk(rule.steps)
-    for entry in s.screens:
-        yield from walk(entry.steps)
-
-
-def _reject_bad_target_config_hooks(
-    target_effs: Mapping[str, Effective], scenarios: list[Scenario], primary: str
-) -> None:
-    """Fail fast, with a clean CLI message, on a `target` mismatch folded in from config (BE-0428).
-
-    `with_lifecycle_phases` re-validates its own folded result already — but only `run_all` calls
-    it, deep inside a path this command's own `try` doesn't catch (its `finally` only releases the
-    device lease). A `targets.<name>.hooks.setup`/`cleanup` hook step carrying a `target` that disagrees
-    with the scenario it folds into would otherwise reach the operator as a raw traceback instead
-    of the clean exit 2 every other scenario-loading error gets. Calling it here again, and
-    discarding the result, is redundant with `run_all`'s own call on the same inputs — cheap, and
-    it means passing this check guarantees `run_all` will too.
-    """
-    try:
-        # Every conditional block counts as kept (BE-0513): the routes are not known yet, and a
-        # superset of the steps any run could fold in keeps the guarantee below.
-        with_lifecycle_phases(
-            target_effs[primary],
-            scenarios,
-            target_effs,
-            conditions=ConditionContext.every_block(),
-        )
-    except ValueError as e:
-        typer.echo(f"config-level before/after hook: {e}")
-        raise typer.Exit(2) from None
-
-
-def _reject_unknown_hook_tokens(
-    target_effs: Mapping[str, Effective], scenarios: list[Scenario], primary: str
-) -> None:
-    """Fail fast on a `${hooks.<name>.<key>}` token that can never resolve, then scope the rest.
-
-    Checked when the run loads, before any device work: a token naming no `beforeRun` or
-    `beforeScenario` entry of a target the scenario drives would otherwise fail halfway through the
-    suite, and so would one naming a `beforeScenario` entry the scenario skips through
-    `preconditions.inheritSetup: false`. Whether each *key* was written can only be known once the
-    command has run, which the run loop checks per scenario. A hook name two visible entries share
-    fails the same way (BE-0501).
-    """
-    from bajutsu.common.runner.scenario_hooks import scenario_hook_error, scope_hook_tokens
-
-    for s in scenarios:
-        if (why := scenario_hook_error(s, target_effs, primary)) is not None:
-            typer.echo(f"scenario {s.name!r}: {why}")
-            raise typer.Exit(2)
-        # Checked above on a copy, so this cannot fail: a token reading a target's hooks component
-        # now names that target's scope, under which the run stores its values (BE-0512).
-        scope_hook_tokens(s, target_effs, primary)
-
-
-def _reject_unmatchable_conditions(
-    scenarios: list[Scenario],
-    target_effs: Mapping[str, Effective],
-    primary: str,
-    engines: list[str],
-    *,
-    engine_flag: bool,
-) -> None:
-    """Refuse, before any device work, a condition no device of the run can be matched against.
-
-    A physical iPhone and a target an `appium` grid serves have no pool to read, and the members of
-    a device group must agree on their conditions (`condition_problems`). A `--browsers` engine list
-    beside any remaining condition is refused too: engines number their versions differently, so
-    the pair a target cannot write at load is not formed at run time either (BE-0452).
-
-    Raises:
-        typer.Exit: Any scenario has such a condition (exit code 2).
-    """
-    problems = condition_problems(scenarios, target_effs, primary, engine_flag=engine_flag)
-    if len(engines) > 1:
-        lanes = {n: TargetLanes(n, e, "", ()) for n, e in target_effs.items()}
-        if any_conditions(scenarios, lanes, primary, engine_flag=True):
-            problems.append(
-                "--browsers forms an engine list, which cannot be combined with a runsOn condition "
-                "such as browser.version: each engine numbers its versions differently"
-            )
-    if problems:
-        for problem in problems:
-            typer.echo(problem)
-        raise typer.Exit(2)
 
 
 def _web_backends(setups: Mapping[str, _TargetSetup]) -> list[str]:
@@ -1822,274 +1121,9 @@ def _check_preconditions_or_exit(
     )
 
 
-def _select_actuator(
-    backend: str, eff: Effective, engines: list[str], worker: WorkerCapability | None = None
-) -> tuple[str, list[str]]:
-    """Select the actuator for the requested backends, provisioning any web runtime, then validate.
-
-    Validates the backend before touching the Simulator CLIs, so an unknown/unavailable actuator
-    exits cleanly (2) rather than crashing on a missing `xcrun`/`simctl` — mirroring `doctor`.
-    Auto-installs Playwright and each requested engine for a web run (idempotent). A multi-engine
-    `--browsers` matrix on a non-web actuator is a user error caught up front. Returns the resolved
-    actuator and the ordered backend list.
-    """
-    actuator, backends = _select_actuator_or_exit(backend, eff, engines, worker)
-    # --browsers is a web-only axis: a multi-engine matrix on a non-web actuator is a user error,
-    # caught up front rather than after building an iOS pool that ignores the engine list.
-    if len(engines) > 1 and actuator != "playwright":
-        typer.echo(f"--browsers is web-only; backend '{actuator}' has a single engine")
-        raise typer.Exit(2)
-    return actuator, backends
-
-
-def _resolve_rules(rules: list[SystemAlertRule], locale: str) -> list[ResolvedAlertRule]:
-    """Each rule's prompt resolved to one entry per rendering it has under `locale`.
-
-    A prompt renders as more than one shape when the operating system varies its buttons by context
-    or by version, so one scenario rule can resolve to several matchable rules (BE-0406). Each
-    carries its prompt's `AlertSurfaces` record, which is what decides later whether the in-tree
-    paths may arm on it and whether it may be pushed to the interruption monitor.
-
-    Raises:
-        UncoveredSystemAlertLocale: a rule names a prompt the label table has no entry for under
-            `locale`'s language — the same fail-loudly choice `handleSystemAlert`'s own
-            `prompt`/`choice` resolution makes, rather than guessing at a label. Re-raised naming
-            *this* surface, since the lookup's own message is phrased for that step.
-    """
-    resolved: list[ResolvedAlertRule] = []
-    for rule in rules:
-        try:
-            shapes = system_alert_shapes(rule.prompt, rule.choice, locale)
-        except UncoveredSystemAlertLocale as exc:
-            # The lookup's message names `handleSystemAlert` and offers its `sel.label` remedy —
-            # neither of which a scenario reaching here need have written. Re-scope it to the guard
-            # and to the two remedies that remain for it, so a loud failure names the surface that
-            # actually failed.
-            covered = ", ".join(covered_languages(rule.prompt))
-            raise UncoveredSystemAlertLocale(
-                f"interrupts systemAlert: {rule.prompt} has no known button labels for "
-                f"locale {locale!r}; covered: {covered}. Answer that prompt with a "
-                "handleSystemAlert step instead, which falls back to the button's position "
-                "(BE-0445), add the language to bajutsu/common/scenario/system_alerts/_functions.py, or pin a "
-                "locale the table covers"
-            ) from exc
-        surfaces = alert_surfaces(rule.prompt)
-        resolved.extend(
-            ResolvedAlertRule(
-                identifying_labels=shape.identifying_labels,
-                tap_label=shape.tap_label,
-                excluded_labels=shape.excluded_labels,
-                native=surfaces["native"],
-                in_tree=surfaces["in_tree"],
-            )
-            for shape in shapes
-        )
-    return resolved
-
-
-def _check_flag_poll_interval(poll_interval: float | None) -> None:
-    """Refuse a non-positive `--alert-poll-interval`, as a CLI error rather than a traceback.
-
-    Raises:
-        typer.Exit: The value is zero or negative.
-    """
-    if poll_interval is not None and poll_interval <= 0:
-        typer.echo("invalid --alert-poll-interval: it must be positive")
-        raise typer.Exit(2)
-
-
-def _warn_target_rules_reach(
-    s: Scenario,
-    scenario_entries: list[SystemAlertInterrupt],
-    target_entries: list[SystemAlertInterrupt],
-) -> None:
-    """Notice each target entry that will answer a prompt inside a scenario answering for itself.
-
-    Composition restores a case BE-0382 removed on purpose. The behavior is correct under the
-    specificity ladder — a scenario's entry replaces the target's for its own prompt, and the
-    target's answer every other — but BE-0382's objection was that it is *silent*: a project-wide
-    edit changes a scenario that already declares for itself. The notice keeps the composition and
-    removes the silence. Only a prompt the scenario does not already name is reported, and a target
-    entry that leaves its prompt answers nothing, so it is not reported either.
-
-    Keyed on the scenario *and* the prompt, not the prompt alone: `warn_once` dedupes for the whole
-    process, so a prompt-only code would warn for the first affected scenario of a run and pass over
-    the rest in the very silence this removes.
-    """
-    if not target_entries or not scenario_entries:
-        return
-    named = {e.system_alert for e in scenario_entries}
-    for entry in target_entries:
-        if entry.system_alert in named or entry.choice == "leave":
-            continue
-        warn_once(
-            f"interrupts.targetSystemAlert.{s.name}.{entry.system_alert}",
-            f"scenario {s.name!r} declares its own systemAlert entries, and the target config's "
-            f"entry for the {entry.system_alert} prompt still answers it ({entry.choice}); "
-            "write the scenario's own entry for that prompt (`choice: leave` to answer nothing) "
-            "to override it.",
-        )
-
-
-def _merged_system_alerts(
-    scenario_entries: list[SystemAlertInterrupt], target_entries: list[SystemAlertInterrupt]
-) -> list[SystemAlertInterrupt]:
-    """The `systemAlert` entries in effect: the scenario's per prompt, then the target's (BE-0473).
-
-    A scenario entry replaces the target's `choice` for the same prompt and inherits an omitted
-    `frozenScreenTimeout` from it, since that value describes the app rather than the scenario. The
-    scenario's entries come first: matching returns on the first rule whose prompt it identifies, and
-    `_widest_first` keeps that order for two layers' copies of one shape.
-    """
-    by_prompt = {e.system_alert: e for e in target_entries}
-    merged: list[SystemAlertInterrupt] = []
-    for entry in scenario_entries:
-        target = by_prompt.pop(entry.system_alert, None)
-        inherit = entry.frozen_screen_timeout is None and target is not None
-        merged.append(
-            entry.model_copy(update={"frozen_screen_timeout": target.frozen_screen_timeout})
-            if inherit and target is not None
-            else entry
-        )
-    return [*merged, *by_prompt.values()]
-
-
-def _layer_poll_interval(entries: list[SystemAlertInterrupt]) -> float | None:
-    """One layer's `pollInterval`: the smallest its entries set, or None when none sets one.
-
-    A shorter interval satisfies every entry that asked for a longer one, so the smallest never
-    weakens another entry's request (BE-0473).
-    """
-    return min((e.poll_interval for e in entries if e.poll_interval is not None), default=None)
-
-
-def _frozen_screen_timeout(answered: list[SystemAlertInterrupt]) -> float:
-    """The guard-wide frozen-screen bound from the entries that answer a prompt.
-
-    The guard has one bound, so the most tolerant entry wins: the largest value, and 0 (the stop
-    turned off) over any value. A stricter bound would stop the wait on the screen another entry's
-    app was declared to hold that long.
-    """
-    values = [e.frozen_screen_timeout for e in answered if e.frozen_screen_timeout is not None]
-    if not values:
-        return DEFAULT_FROZEN_SCREEN_TIMEOUT
-    return 0.0 if 0 in values else max(values)
-
-
-def _alert_guard_factory(
-    eff: Effective, *, enabled: bool | None, flag_poll_interval: float | None
-) -> AlertGuardFor | None:
-    """Build a per-scenario alert-guard factory, or None when `--no-system-alert-handling` is passed.
-
-    Each scenario gets its own `AlertGuardConfig`, which since BE-0402 is deterministic throughout:
-    the native path (BE-0315, reusing BE-0316's `handle_system_alert`) and the in-tree dismiss, and
-    nothing else. `run` reaches no model here under any flag, so no AI credential is consulted and
-    none is needed.
-
-    The guard is on unless the flag turns it off. Its answers come from the `systemAlert` entries of
-    the scenario's `interrupts` layered over the target's `hooks.interrupts` (BE-0473,
-    `_merged_system_alerts`); an entry whose `choice` is `leave` answers nothing. `pollInterval`
-    resolves layer by layer, the scenario, then *flag_poll_interval*, then the target, and within a
-    layer takes the smallest value (`_layer_poll_interval`).
-
-    Raises:
-        typer.Exit: *flag_poll_interval* is not positive.
-    """
-    _check_flag_poll_interval(flag_poll_interval)
-    if enabled is False:
-        return None
-    target_entries = eff.run_defaults.system_alerts
-
-    def _guard_for(s: Scenario) -> AlertGuardConfig | None:
-        scenario_entries = system_alert_entries(s.interrupts)
-        poll_interval = next(
-            (
-                v
-                for v in (
-                    _layer_poll_interval(scenario_entries),
-                    flag_poll_interval,
-                    _layer_poll_interval(target_entries),
-                )
-                if v is not None
-            ),
-            DEFAULT_ALERT_POLL_INTERVAL,
-        )
-        # The notice reads the scenario's own entries, not the merge below: that carries the
-        # target's *own* entries, which would make a scenario that declares nothing look like one
-        # answering for itself.
-        _warn_target_rules_reach(s, scenario_entries, target_entries)
-        answered = [
-            e
-            for e in _merged_system_alerts(scenario_entries, target_entries)
-            if e.choice != "leave"
-        ]
-        # Resolved against this scenario's own locale — the same value the run pins the Simulator's
-        # system language to — so a rule's labels are the ones actually on screen; an uncovered
-        # language raises here, before this scenario's device work (caught by the runner as a
-        # scenario failure).
-        locale = s.preconditions.resolved_locale(eff.locale, eff.platform)
-        rules = _resolve_rules(
-            [
-                SystemAlertRule(prompt=e.system_alert, choice=e.choice)
-                for e in answered
-                if e.choice != "leave"
-            ],
-            locale,
-        )
-        return AlertGuardConfig(
-            rules=rules,
-            poll_interval=poll_interval,
-            frozen_screen_timeout=_frozen_screen_timeout(answered),
-        )
-
-    return _guard_for
-
-
 def _resolve_network(network: bool | None, target_network: bool) -> bool:
     """Resolve network collection: `--network/--no-network` > `evidence.collectNetwork` > on."""
     return network if network is not None else target_network
-
-
-def _reject_network_reads_without_collection(
-    scenarios: list[Scenario],
-    target_effs: Mapping[str, Effective],
-    primary: str,
-    *,
-    conditions: ConditionContext,
-    skip: Collection[int],
-) -> None:
-    """Exit 2 when a scenario reads the network on a run that collects none.
-
-    Judged on what will execute: each target's `hooks.setup` / `hooks.cleanup` folded in and its
-    `hooks.interrupts` added.
-
-    Raises:
-        typer.Exit: Any scenario that will run reads the network (exit code 2).
-    """
-    folded = with_lifecycle_phases(
-        target_effs[primary], scenarios, target_effs, skip=skip, conditions=conditions
-    )
-    problems: list[str] = []
-    for i, s in enumerate(folded):
-        if i in skip:
-            continue
-        app_wide = [
-            entry
-            for name in driven_targets(s, primary)
-            for entry in target_effs[name].run_defaults.interrupts
-        ]
-        one = s.model_copy(update={"interrupts": [*s.interrupts, *app_wide]})
-        if paths := capability_preflight.network_read_locations(one):
-            problems.append(f"  {s.name}: {', '.join(paths)}")
-    if not problems:
-        return
-    typer.echo(
-        "network collection is off, so these checks would read no traffic:\n"
-        + "\n".join(problems)
-        + "\nEnable it: drop --no-network (or pass --network), or remove "
-        f"`targets.{primary}.evidence.collectNetwork: false`."
-    )
-    raise typer.Exit(2)
 
 
 def _apply_mocks(scenarios: list[Scenario], network: bool) -> None:
@@ -2104,22 +1138,6 @@ def _apply_mocks(scenarios: list[Scenario], network: bool) -> None:
     for s in scenarios:
         if s.mocks:
             s.preconditions.subject.launch.env.setdefault("BAJUTSU_MOCKS", dump_mocks(s.mocks))
-
-
-def _walk_visual_steps(steps: list[Step]) -> Iterator[Step]:
-    """Every step reachable at runtime that a step-level `visual` assertion could sit in.
-
-    Recurses into `if` / `forEach` / `app` — `app:` blocks run inner steps on the native driver, the
-    same one a step-level `visual` capture reads. `web:` blocks are deliberately excluded: a `web:`
-    step's active driver is a `WebContextDriver`, whose `screenshot` always raises
-    `UnsupportedAction`, so a `visual` assertion nested there fails loudly rather than needing the
-    marker channel this function decides.
-    """
-    for step in steps:
-        yield step
-        for container, body in step_bodies(step, skip={"parallel", "group"}):
-            if not container.dom:
-                yield from _walk_visual_steps(body)
 
 
 def _visual_asserting_scenarios(scenarios: list[Scenario]) -> set[int]:
@@ -2558,82 +1576,6 @@ def _resolve_evidence_dirs(
     return baselines_dir, schemas_dir, gc
 
 
-@dataclass(frozen=True)
-class _TargetSetup:
-    """One declared target, brought up as far as `run` can before the pools exist (BE-0428).
-
-    Everything here is resolved per target because the underlying config is: which actuator runs
-    it, which device provider hands it a device, and how many lanes that device spec yields. A
-    single-target run holds exactly one of these — the primary — so the path through `_dispatch` is
-    the same either way.
-    """
-
-    name: str
-    eff: Effective
-    actuator: str
-    backends: list[str]
-    device: DeviceLease
-    udids: list[str]
-    workers: int
-
-
-def _reject_preinstalled_group_builds(
-    scenarios: list[Scenario], setups: Mapping[str, _TargetSetup]
-) -> None:
-    """Refuse a device group whose builds a device provider already holds (BE-0447, BE-0236).
-
-    A provider that hands its device over with the app already installed keeps the binary itself,
-    so the local `appPath` a later member's `installApp` or a joining member's install reads does
-    not exist there. Only known once the device is reserved, so this runs inside the region that
-    releases every reservation on exit.
-    """
-    for s in scenarios:
-        grouped = {name for g in s.device_groups if len(g) >= 2 for name in g}
-        for name in sorted(grouped):
-            if setups[name].device.provision.app_preinstalled:
-                typer.echo(
-                    f"scenario '{s.name}': target '{name}' is in a device group, but its device "
-                    "provider hands the device over with the app preinstalled, so there is no local "
-                    "build to install beside it (BE-0447)"
-                )
-                raise typer.Exit(2)
-
-
-def _reject_unshareable_groups(
-    scenarios: list[Scenario],
-    target_effs: Mapping[str, Effective],
-    backend: str,
-    engines: list[str],
-    udid: str,
-    worker: WorkerCapability | None = None,
-) -> None:
-    """Refuse a device group on a backend that cannot share a device, before any device work.
-
-    The pipeline refuses the same group in its own preflight (BE-0447), but only once the run has
-    reserved devices and opened pools; this answers from each member's resolved actuator alone, so
-    a cloud device is never reserved for a group that could not run on it.
-    """
-    grouped = {name for s in scenarios for g in s.device_groups if len(g) >= 2 for name in g}
-    for name in sorted(grouped):
-        eff = target_effs[name]
-        actuator, _ = _select_actuator(backend, eff, engines, worker)
-        # A worker's borrowed list is tagged by platform (BE-0511); judge this target on its own.
-        own = udid
-        if (provider := eff.device_provider) is not None and provider.kind == "leased":
-            try:
-                own = entries_for_platform(udid, eff.platform)
-            except ValueError as e:
-                typer.echo(str(e))
-                raise typer.Exit(2) from None
-        # The run-aware set: a real iPhone and a WebDriver endpoint drop `deviceGroup` there.
-        if base.Capability.DEVICE_GROUP not in capabilities_for_run(actuator, eff, own):
-            typer.echo(
-                f"target '{name}' is in a device group, but backend '{actuator}' cannot share a "
-                "device between two apps yet (BE-0447)"
-            )
-            raise typer.Exit(2)
-
-
 def _acquire_targets(
     target_effs: Mapping[str, Effective],
     backend: str,
@@ -2730,33 +1672,6 @@ def _resolve_multi_target_workers(
     return max(1, workers)
 
 
-def _reject_incompatible_actuator_sharing(setups: Mapping[str, _TargetSetup]) -> None:
-    """Refuse two same-actuator targets whose providers resolved different devices (BE-0428).
-
-    `_open_pools` builds one pool per actuator from whichever target it sees first, and every
-    later target sharing that actuator draws from that same pool — correct when they share one
-    `deviceProvider` (the common case: both `booted`, or both naming the same explicit `--udid`),
-    since they then resolve the same `udid_spec` and the pool is exactly the device catalog either
-    one would have built. It is wrong when a second target's own provider (BE-0236) reserved a
-    *different* device: that target would run on the first target's device instead of its own,
-    with its own reservation left sitting unused (and, for a device-cloud provider, billed) for the
-    whole run. Checked here, once every target's device is already resolved, rather than left to
-    surface as a silently wrong device — prime directive 2 rules out the substitution outright.
-    """
-    seen: dict[str, tuple[str, str]] = {}  # actuator -> (first target name, its udid_spec)
-    for name, setup in setups.items():
-        first_name, first_spec = seen.setdefault(setup.actuator, (name, setup.device.udid_spec))
-        if setup.device.udid_spec != first_spec:
-            typer.echo(
-                f"targets '{first_name}' and '{name}' both resolve the '{setup.actuator}' "
-                f"backend, but their device providers reserved different devices "
-                f"({first_spec!r} vs {setup.device.udid_spec!r}) — a run does not yet support two "
-                "device pools for one actuator, so give them the same deviceProvider/udid, or "
-                "put one on a different actuator"
-            )
-            raise typer.Exit(2)
-
-
 def _release_devices(setups: Mapping[str, _TargetSetup]) -> None:
     """Hand every target's device back to its provider (a no-op for the local one).
 
@@ -2773,144 +1688,6 @@ def _release_devices(setups: Mapping[str, _TargetSetup]) -> None:
                 "a reserved device may be leaked",
                 err=True,
             )
-
-
-@dataclass(frozen=True)
-class _RunPlan:
-    """Everything a resolved `run` needs to dispatch and report — plain data, no behavior.
-
-    `run` fills this from the option flags via the `_resolve_*`/`_load_*` helpers, then hands it to
-    `_dispatch` and `_finish`. It carries resolved inputs only (no methods, no `self`-mutation), so
-    each helper stays unit-testable without a Simulator (BE-0143).
-    """
-
-    eff: Effective
-    config_source: dict[str, str] | None
-    target_name: str
-    # Every target this run's scenarios declare, each already actuator-selected and device-leased
-    # (BE-0428), keyed by name and including the primary. A run whose scenarios declare none holds
-    # only the primary, and the singular fields below are its own — so the single-target path and
-    # the cross-browser matrix read exactly what they always have.
-    targets: dict[str, _TargetSetup]
-    scenarios: list[Scenario]
-    description: str | None
-    source_name: str
-    # Each scenario's report plan source: its own file name, verbatim YAML (comments
-    # intact), and steps' original line numbers, keyed by its declared name — see `_expand_file`.
-    plan_sources: dict[str, ScenarioPlanSource]
-    engines: list[str]
-    actuator: str
-    backends: list[str]
-    udids: list[str]
-    # The provider's raw udid spec for this run (`lease.udid_spec`): a WebDriver URL routes to the
-    # live XCUITest environment, so the pipeline's preflight narrows to that transport's set (BE-0238).
-    udid_spec: str
-    workers: int
-    # The device provider's readiness report for this run (BE-0236); the pool threads it to each
-    # environment so a cloud-provisioned device can skip its boot wait / install.
-    provision: ProvisionProfile
-    alert_guard_for: AlertGuardFor | None
-    baselines_dir: Path
-    schemas_dir: Path
-    golden_context: GoldenContext | None
-    secret_bindings: dict[str, str]
-    secret_values: list[str]
-    run_id: str
-    runs_dir: Path
-    network: bool
-    log_predicate: str
-    log_subsystem: str
-    log_level: str
-    progress: bool
-    zip_run: bool
-    evidence_store: str
-    # The worker's command policy for this run's config, and the record of every governed command
-    # it met (BE-0492); `manifest.json` carries the record as `commandExecutions`.
-    command_gate: CommandGate
-    # The declared secret names the worker's policy left unbound (`manifest.json` `unboundSecrets`).
-    unbound_secrets: list[dict[str, str]]
-    # The run's hook phases (BE-0491): `beforeRun` before the first scenario, `afterRun` after the
-    # last, and the outputs a scenario's `${hooks.<name>.<key>}` token reads. None when no target
-    # declares a hook command, so a run without them does no hook work at all.
-    hooks: HookSession | None
-    # The facts every `when` of this run reads (BE-0513), fixed before the first hook, so the run and
-    # its report fold each scenario's conditional setup blocks and cleanup rules alike.
-    conditions: ConditionContext
-    # `--score`: emit the app's entry-screen convention score once (doctor's grade, inline) so CI needs
-    # no separate `doctor` cold-spawn. Diagnostic only — never on the verdict path.
-    score: bool
-    # The run-history partition stamped into the manifest (BE-0404 unit 2). Empty = the config's own
-    # name, which `serve` derives; a bare CLI run keeps whatever the operator passed.
-    label: str
-    # Reports whether a `SIGTERM` has asked this run to stop (BE-0370). The pipeline reads it at
-    # each scenario, step, and condition-wait boundary and fails whatever it did not finish, so a
-    # cancelled run still writes its manifest and report instead of vanishing from the history.
-    cancelled: CancelSource
-    # Scenarios the worker capability check failed before any device work (BE-0450), keyed by their
-    # index in `scenarios`: reported with the prefixed reason and never leased.
-    worker_failures: Mapping[int, str]
-    # Whether a backend-crash-triggered retry may force `preconditions.subject.reinstall: erase`
-    # (`bajutsu/common/runner/pipeline.py`'s forced-erase retry). `erase is not False` — True for the default
-    # (unset) and explicit `--erase`, False only for an explicit `--no-erase` — captured here, since
-    # `_filter_scenarios` moves only a scenario that erases, so no scenario's value says whether the
-    # operator opted out.
-    force_erase_on_retry: bool
-    # `--trace-driver` (BE-0415): one `<sid>/driver_trace.json` per scenario, recording every
-    # Python<->driver call. Diagnostic only, off by default, never on the verdict path.
-    trace_driver: bool
-    # `--step` / `--break` / `--break-on-fail`: the prompt that holds the step loop at a boundary.
-    step_gate: StepGate | None = None
-    # The runs `runsOn` conditions formed (BE-0452), indexed into `scenarios`; None when no scenario
-    # runs any target under a condition, which keeps the single-engine and `--browsers` paths.
-    matrix: DeviceMatrix | None = None
-    # Which app builds and sources this run exercises (BE-0506), read once by `_dispatch`.
-    identity: RunIdentity = field(default_factory=RunIdentity)
-    # How often each `redact.patterns` rule matched in this run's artifacts (BE-0539).
-    pattern_counter: PatternCounter = field(default_factory=PatternCounter)
-    # The run this one reruns and the cells it could not find (BE-0531); None for an ordinary run.
-    rerun: RerunRecord | None = None
-    # For a rerun's `--browsers` pass, the indexes into `scenarios` each engine runs; None runs
-    # every scenario on every engine.
-    engine_scenarios: Mapping[str, Sequence[int]] | None = None
-
-
-def _report_meta(plan: _RunPlan) -> ReportMeta:
-    """What every report of *plan* records about the run's origin."""
-    return ReportMeta(
-        source_name=plan.source_name,
-        description=plan.description,
-        plan_sources=plan.plan_sources,
-        config_source=plan.config_source,
-        identity=plan.identity,
-        command_executions=plan.command_gate.records,
-        unbound_secrets=plan.unbound_secrets,
-        label=plan.label or None,
-        rerun=plan.rerun,
-    )
-
-
-def _finish_hooks(plan: _RunPlan) -> None:
-    """Run every target's `afterRun` entries after a run that did not finish (BE-0491).
-
-    A backstop, and a no-op once the phase has run: each report path runs `afterRun` before it
-    assembles the report, and a teardown run twice would undo more than its `before` entry created.
-    So the paths that reach here with the phase still pending are the ones where the run never
-    completed — a device failure, an exception, a cancellation — and the verdict handed to teardown
-    is `failure`. Reporting `success` there would skip the `on: failure` entries that exist for a
-    run that blew up, and run the `on: success` ones on a run that did not.
-    """
-    if plan.hooks is None or plan.hooks.finished is not None:
-        return
-    plan.hooks.after_run(
-        "failure",
-        # Bounded like the pipeline's own calls: a cancelled run that crashed before the pipeline
-        # ran the phase reaches only this path, and must not be held for one `timeout` per entry.
-        deadline=(
-            time.monotonic() + cancelled_teardown_seconds(grace_seconds())
-            if plan.cancelled()
-            else None
-        ),
-    )
 
 
 def _run_conditions_or_exit(
@@ -3052,697 +1829,6 @@ def _hook_session_or_exit(
         typer.echo(str(e))
         raise typer.Exit(2) from None
     return session, conditions
-
-
-def _print_score(score: Score) -> None:
-    """Render the app's entry-screen convention score to stderr (the `run --score` inline of `doctor`).
-
-    Written to stderr so stdout stays the machine-readable PASS/FAIL line — the same split progress and
-    the AI-usage summary follow. Diagnostic only (prime directive 1): the grade never touches the run's
-    exit code, which stays the assertions' machine-only verdict.
-    """
-    from bajutsu.common.doctor import render
-
-    typer.echo("doctor (convention score):", err=True)
-    typer.echo(render(score), err=True)
-
-
-def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str]]]:
-    """Run the `beforeRun` hooks and execute the run — single-engine, cross-browser, or device runs.
-
-    Every target's `beforeRun` entries run before the pool leases, and its `afterRun` entries in the
-    finally, so one bring-up serves every engine in a matrix run (BE-0491). Returns the per-scenario
-    results, the report manifest path, and the not-applicable records (BE-0452).
-    """
-    # --progress streams scenario/step lines to stderr (the web UI merges them into its run log);
-    # stdout stays the machine-readable final PASS/FAIL line.
-    progress_fn = (
-        (lambda msg: print(msg, file=sys.stderr, flush=True)) if plan.progress else None  # noqa: T201
-    )
-    # Webhook: 'start' notification for endpoints that subscribe to it (BE-0099).
-    if plan.eff.notify:
-        from bajutsu.run import notify
-
-        notify.emit_start(
-            run_id=plan.run_id,
-            source_name=plan.source_name,
-            target=plan.target_name,
-            scenario_count=len(plan.scenarios),
-            endpoints=plan.eff.notify,
-            bindings=plan.secret_bindings,
-        )
-    abort.write_run_start(
-        plan.runs_dir / plan.run_id,
-        run_id=plan.run_id,
-        scenarios=plan.scenarios,
-        target=plan.target_name,
-        source_name=plan.source_name,
-        label=plan.label,
-        config_source=plan.config_source,
-        secret_values=plan.secret_values,
-        patterns=_union_patterns(plan),
-    )
-    # Run every target's `beforeRun` entries, in declared order, before the pool leases: a script
-    # that brings a server up has to have exited before the web driver navigates to it, and the pool
-    # leases lazily, so the bring-up needs to precede the run rather than the pool (BE-0491).
-    if plan.hooks is not None and not (before := plan.hooks.before_run()).ok:
-        # No scenario runs. The `always` / `failure` teardown rules still do, so a script that got
-        # halfway through its preparation can undo it.
-        plan.hooks.after_run("failure")
-        _fail_before_scenarios(
-            _UnstartedRun(
-                eff=plan.eff,
-                scenarios=plan.scenarios,
-                runs_dir=plan.runs_dir,
-                run_id=plan.run_id,
-                secret_values=plan.secret_values,
-                source_name=plan.source_name,
-                description=plan.description,
-                plan_sources=plan.plan_sources,
-                config_source=plan.config_source,
-                label=plan.label,
-                gate=plan.command_gate,
-                unbound_secrets=plan.unbound_secrets,
-                hooks=plan.hooks,
-                pattern_counter=plan.pattern_counter,
-                target_effs={name: setup.eff for name, setup in plan.targets.items()},
-                rerun=plan.rerun,
-            ),
-            before.reason,
-        )
-    try:
-        # Read once, here: after every build and `beforeRun` entry, either of which may write an
-        # app, and before the first lease. Each binary hashes once, so a rebuild mid-run changes
-        # nothing. Inside the `try`, so the `afterRun` backstop covers it too.
-        plan = replace(
-            plan,
-            identity=read_run_identity(
-                {name: setup.eff for name, setup in plan.targets.items()},
-                trusted=plan.command_gate.policy.source == OPERATOR,
-                outputs=plan.hooks.outputs if plan.hooks is not None else None,
-            ),
-        )
-        if plan.matrix is not None:
-            return _dispatch_runs(plan, plan.matrix, progress_fn)
-        if len(plan.engines) > 1:
-            return (*_dispatch_matrix(plan, progress_fn), [])
-        return (*_dispatch_single(plan, progress_fn), [])
-    except BaseException as e:
-        # A `typer.Exit` raised below has already echoed what went wrong; an exit code alone would
-        # replace that reason with nothing, so it carries no abort report of its own.
-        if isinstance(e, typer.Exit):
-            raise
-        # A device error can quote the launch arguments or environment it was sent.
-        effs = {name: setup.eff for name, setup in plan.targets.items()}
-        mask = _outbound_text(effs, plan.secret_values)
-        device_fault = isinstance(e, device_errors.DeviceError)
-        if device_fault:
-            typer.echo(mask(str(e)))
-        manifest = _report_abort(plan, abort.abort_reason(e, mask))
-        if manifest is not None:
-            typer.echo(f"FAIL  {manifest}")
-        if device_fault:
-            raise typer.Exit(2) from None
-        raise
-    finally:
-        _finish_hooks(plan)
-
-
-def _union_patterns(plan: _RunPlan) -> list[RedactPattern]:
-    """Every declared target's `redact.patterns`, as the run's report applies them."""
-    from bajutsu.common.runner.pipeline import union_redact_patterns
-
-    effs = {plan.target_name: plan.eff, **{n: s.eff for n, s in plan.targets.items()}}
-    return union_redact_patterns(effs.values())
-
-
-def _report_abort(plan: _RunPlan, reason: str) -> Path | None:
-    """Make the report of an aborted run a failing one, writing it if the run had not.
-
-    Returns the `manifest.json` path, or None when it could not be written. Nothing raised here
-    replaces the abort itself.
-    """
-    manifest = plan.runs_dir / plan.run_id / "manifest.json"
-    if manifest.exists():
-        return manifest if abort.fail_written_report(manifest.parent, reason) else None
-    try:
-        # Before the report, so it shows the `afterRun` block, as a finished run's does (BE-0491).
-        _finish_hooks(plan)
-    except Exception as e:  # noqa: BLE001  # the report matters more than a second teardown fault
-        _logger.warning("afterRun raised while the run was aborting (%s)", type(e).__name__)
-    try:
-        slots, not_applicable = _abort_slots(plan)
-        results = abort.recover_results(manifest.parent, slots, reason)
-        report_run_matrix(
-            plan.eff,
-            plan.scenarios,
-            results,
-            [slot.index for slot in slots],
-            plan.runs_dir,
-            plan.run_id,
-            target_effs={name: setup.eff for name, setup in plan.targets.items()},
-            not_applicable=not_applicable,
-            secret_values=plan.secret_values,
-            pattern_counter=plan.pattern_counter,
-            meta=_report_meta(plan),
-            worker_failures=plan.worker_failures,
-            hooks=plan.hooks,
-            conditions=plan.conditions,
-            cancelled=plan.cancelled,
-            aborted=reason,
-        )
-    except Exception as e:  # noqa: BLE001  # the abort being reported must stay the error raised
-        _logger.warning("could not write the aborted run's report (%s)", type(e).__name__)
-    return manifest if manifest.exists() else None
-
-
-def _abort_slots(plan: _RunPlan) -> tuple[list[abort.Slot], list[dict[str, str]]]:
-    """Every result this run was to produce, in its report's order, and the not-applicable records.
-
-    Each slot names where its scenario's `result.json` lands: the same directory and position the
-    dispatch path for this plan's shape gives it.
-    """
-    failures = plan.worker_failures
-    if plan.matrix is None:
-        if len(plan.engines) <= 1:
-            return [
-                abort.Slot(i, s, position=i, failure=failures.get(i))
-                for i, s in enumerate(plan.scenarios)
-            ], []
-        slots: list[abort.Slot] = []
-        for engine in plan.engines:
-            chosen = (
-                range(len(plan.scenarios))
-                if plan.engine_scenarios is None
-                else plan.engine_scenarios[engine]
-            )
-            slots.extend(
-                abort.Slot(
-                    i,
-                    plan.scenarios[i],
-                    prefix=engine,
-                    position=n,
-                    engine=engine,
-                    failure=failures.get(i),
-                )
-                for n, i in enumerate(chosen)
-            )
-        return slots, []
-    ran: dict[int, tuple[str, int]] = {}  # keyed by id() of the record
-    for number, cell in enumerate(plan.matrix.cells, start=1):
-        for position, record in enumerate(cell.runs):
-            ran[id(record)] = (f"run-{number:02d}", position)
-    slots = [
-        abort.Slot(i, s, failure=failures[i]) for i, s in enumerate(plan.scenarios) if i in failures
-    ]
-    not_applicable: list[dict[str, str]] = []
-    for record in plan.matrix.records:
-        s, combo = plan.scenarios[record.scenario], record.combination
-        if combo.outcome == "not-applicable":
-            not_applicable.append(not_applicable_record(s, plan.target_name, combo))
-            continue
-        where = ran.get(id(record))
-        slots.append(
-            abort.Slot(
-                record.scenario,
-                s,
-                prefix=where[0] if where else "",
-                position=where[1] if where else None,
-                coordinates=combo.label,
-                run_coordinates=combo.coordinates,
-                failure=None if where else f"no device fits this run: {combo.reason}",
-            )
-        )
-    return slots, not_applicable
-
-
-@dataclass(frozen=True)
-class _UnstartedRun:
-    """What a run that fails before its first scenario needs to write its report (BE-0492)."""
-
-    eff: Effective
-    scenarios: list[Scenario]
-    runs_dir: Path
-    run_id: str
-    secret_values: list[str]
-    source_name: str | None
-    description: str | None
-    plan_sources: Mapping[str, ScenarioPlanSource]
-    config_source: dict[str, str] | None
-    label: str
-    # None for a run that stopped before the config's commands were governed (an empty rerun).
-    gate: CommandGate | None
-    # The declared secret names the secret scope left unbound, recorded even when the run fails early.
-    unbound_secrets: list[dict[str, str]] = field(default_factory=list)
-    # The run's hook session, so a run that failed in `beforeRun` still renders the hook block and
-    # the link to the log its command wrote (BE-0491).
-    hooks: HookSession | None = None
-    pattern_counter: PatternCounter = field(default_factory=PatternCounter)
-    # Every declared target's config, so the report applies each one's `redact.patterns` (BE-0539).
-    target_effs: Mapping[str, Effective] = field(default_factory=dict)
-    # A rerun records the run it reran even when it stopped here (BE-0531).
-    rerun: RerunRecord | None = None
-
-
-def _fail_before_scenarios(run: _UnstartedRun, message: str, *, exit_code: int = 2) -> NoReturn:
-    """Fail every scenario with *message*, write the run's report, and exit 2 (BE-0492).
-
-    A rerun that found nothing to run (BE-0531) has no scenario to fail and exits *exit_code* 1, the
-    code of a run whose verdict is a failure, since nothing went wrong with the environment.
-
-    For a server command the policy refused or that failed to come up: the command's record lands
-    in `manifest.json` like any run's, so an operator finds it in the history. No scenario takes a
-    device, since every one fails before its first step.
-    """
-
-    def no_device(*_args: object, **_kwargs: object) -> NoReturn:
-        raise AssertionError("a run whose beforeRun hooks never came up leases no device")
-
-    from bajutsu.common.runner.pipeline import union_redact_patterns
-
-    patterns = union_redact_patterns({run.eff.target: run.eff, **run.target_effs}.values())
-
-    _, manifest = run_and_report(
-        run.eff,
-        run.scenarios,
-        cast("LeaseFn", no_device),
-        run.runs_dir,
-        run.run_id,
-        options=RunOptions(
-            secret_values=run.secret_values,
-            hooks=run.hooks,
-            worker_failures=dict.fromkeys(range(len(run.scenarios)), message),
-            pattern_counter=run.pattern_counter,
-            patterns=patterns,
-        ),
-        meta=ReportMeta(
-            source_name=run.source_name,
-            description=run.description,
-            plan_sources=run.plan_sources,
-            config_source=run.config_source,
-            command_executions=run.gate.records if run.gate is not None else None,
-            unbound_secrets=run.unbound_secrets,
-            label=run.label or None,
-            rerun=run.rerun,
-        ),
-    )
-    typer.echo(PatternMasker(patterns).mask(message))
-    typer.echo(f"FAIL  {manifest}")
-    raise typer.Exit(exit_code)
-
-
-def _open_pool(
-    plan: _RunPlan,
-    eff: Effective,
-    udids: list[str],
-    backends: list[str],
-    run_dir: Path,
-    provision: ProvisionProfile,
-) -> tuple[LeaseFn, Callable[[], None]]:
-    """A device pool carrying *plan*'s capture settings, over *udids* driven as *eff* says."""
-    return device_pool(
-        udids,
-        backends,
-        eff,
-        run_dir,
-        network=plan.network,
-        log_predicate=plan.log_predicate or None,
-        log_subsystem=plan.log_subsystem or _log_subsystem_default(eff),
-        log_level=plan.log_level,
-        secret_values=plan.secret_values,
-        provision=provision,
-        identity=plan.identity,
-        pattern_counter=plan.pattern_counter,
-    )
-
-
-def _run_options(plan: _RunPlan, progress_fn: Callable[[str], None] | None) -> RunOptions:
-    """The options every dispatch path shares; each `replace`s in what its own shape adds."""
-    return RunOptions(
-        alert_guard_for=plan.alert_guard_for,
-        workers=plan.workers,
-        bindings=plan.secret_bindings,
-        secret_values=plan.secret_values,
-        pattern_counter=plan.pattern_counter,
-        progress=progress_fn,
-        worker_failures=plan.worker_failures,
-        # `--score`: fold doctor's entry-screen grade into this run's own first lease, so CI reads
-        # the Ready/Partial/Blocked tell without a separate `doctor` that cold-spawns a second
-        # XCUITest runner. Off by default, so an ordinary run is unchanged.
-        on_score=_print_score if plan.score else None,
-        trace_driver=plan.trace_driver,
-        force_erase_on_retry=plan.force_erase_on_retry,
-        cancelled=plan.cancelled,
-        hooks=plan.hooks,
-        conditions=plan.conditions,
-    )
-
-
-def _evidence_dirs(plan: _RunPlan, run_dir: Path | None = None) -> EvidenceDirs:
-    """*plan*'s reference directories, writing evidence under *run_dir*."""
-    return EvidenceDirs(
-        run_dir=run_dir,
-        baselines_dir=plan.baselines_dir,
-        schemas_dir=plan.schemas_dir,
-        golden_context=plan.golden_context,
-    )
-
-
-def _open_pools(plan: _RunPlan) -> dict[str, tuple[LeaseFn, Callable[[], None]]]:
-    """One device pool per distinct platform among this run's declared targets (BE-0428).
-
-    A pool is backend-specific, not target-specific: it resolves one `RunEnvironment`'s device
-    catalog and pre-starts that backend's own collectors, so an iOS target and a web target need two
-    differently-built pools. Targets that share a backend share one pool and are told apart by the
-    `Effective` each hands `lease()`, which is what decides the app that lease launches. A run whose
-    scenarios declare no targets opens exactly one pool, exactly as before.
-
-    Keyed by the resolved actuator rather than by the platform the proposal names: the actuator is
-    what `device_pool` builds its environment from, and it already implies the platform, so this
-    separates every pair of targets a platform key would and additionally separates two actuators
-    on one platform — which a shared pool would serve with the wrong environment.
-
-    `_reject_incompatible_actuator_sharing` has already refused a same-actuator pair whose
-    providers resolved different devices by the time this runs, so every target sharing a pool
-    here genuinely shares one provider's device(s).
-    """
-    pools: dict[str, tuple[LeaseFn, Callable[[], None]]] = {}
-    try:
-        for setup in plan.targets.values():
-            if setup.actuator in pools:
-                continue
-            pools[setup.actuator] = _open_pool(
-                plan,
-                setup.eff,
-                setup.udids,
-                setup.backends,
-                plan.runs_dir / plan.run_id,
-                setup.device.provision,
-            )
-    except BaseException:
-        # `mid_run=True`: a pool that came up before a later one failed to must not have its own
-        # teardown defect replace the bring-up error that's already propagating — the same
-        # mask-the-real-fault risk `guarded_teardown`'s own `mid_run` flag exists to rule out.
-        close_pools(pools, mid_run=True)
-        raise
-    return pools
-
-
-def _dispatch_single(
-    plan: _RunPlan,
-    progress_fn: Callable[[str], None] | None,
-) -> tuple[list[RunResult], Path]:
-    """The single-engine path — exactly today's flow: one pool per platform, one `run_and_report`."""
-    pools = _open_pools(plan)
-    lease = pools[plan.actuator][0]
-    try:
-        return run_and_report(
-            plan.eff,
-            plan.scenarios,
-            lease,
-            plan.runs_dir,
-            plan.run_id,
-            options=replace(
-                _run_options(plan, progress_fn),
-                targets={
-                    name: TargetPool(
-                        eff=setup.eff,
-                        lease=pools[setup.actuator][0],
-                        actuator=setup.actuator,
-                        udid_spec=setup.device.udid_spec,
-                    )
-                    for name, setup in plan.targets.items()
-                },
-                # Per-scenario actuator selection (BE-0240): the pipeline preflights, and the pool
-                # leases, the cheapest actuator each scenario can run on — a single
-                # `[xcuitest]`/`[web]` pin still collapses to that one actuator; a multi-actuator
-                # platform escalates only the scenarios that need it (iOS is single-actuator since
-                # BE-0290, so `[ios]` collapses too).
-                resolve_actuator=lambda s: select_actuator_for_scenario(plan.backends, s),
-                lease_udid_spec=plan.udid_spec,
-                step_gate=plan.step_gate,
-            ),
-            dirs=_evidence_dirs(plan),
-            meta=_report_meta(plan),
-        )
-    finally:
-        close_pools(pools)
-
-
-def _dispatch_matrix(
-    plan: _RunPlan,
-    progress_fn: Callable[[str], None] | None,
-) -> tuple[list[RunResult], Path]:
-    """The cross-browser matrix (BE-0076): one pass per engine against its own pool.
-
-    Evidence lands under run_dir/<engine>/<sid>; the pipeline assembles ONE report whose matrix
-    aggregates the per-engine verdicts (all-must-pass, machine-only).
-    """
-
-    def run_pass(engine: str, engine_run_dir: Path) -> list[RunResult]:
-        if progress_fn is not None:
-            progress_fn(f"━ engine {engine}")
-        eff_e = _resolve_browser(plan.eff, engine)
-        lease, shutdown = _open_pool(
-            plan, eff_e, plan.udids, plan.backends, engine_run_dir, plan.provision
-        )
-        scenarios, failures = _engine_slice(plan, engine)
-        try:
-            return run_all(
-                eff_e,
-                scenarios,
-                lease,
-                # Each engine pass runs the scenarios again, so each runs their own
-                # `beforeScenario` / `afterScenario`; the run-level pair wraps every pass once. The
-                # engine names the pass's own evidence subdirectory, so one pass's hook logs never
-                # overwrite another's — the same split its other evidence already gets. Each pass
-                # also scores its own entry screen once (`--score`).
-                replace(
-                    _run_options(plan, progress_fn),
-                    actuator=plan.actuator,
-                    worker_failures=failures,
-                    evidence_prefix=engine,
-                ),
-                _evidence_dirs(plan, engine_run_dir),
-            )
-        finally:
-            # Through `close_pools`, not a bare `shutdown()`: a stashed lease-teardown defect must
-            # not replace the pass's own exception (a `DeviceError` `_dispatch` reports as exit 2).
-            close_pools({engine: (lease, shutdown)})
-
-    return run_matrix_and_report(
-        plan.eff,
-        plan.scenarios,
-        plan.engines,
-        run_pass,
-        plan.runs_dir,
-        plan.run_id,
-        secret_values=plan.secret_values,
-        pattern_counter=plan.pattern_counter,
-        meta=_report_meta(plan),
-        cancelled=plan.cancelled,
-        worker_failures=plan.worker_failures,
-        hooks=plan.hooks,
-        conditions=plan.conditions,
-        engine_scenarios=plan.engine_scenarios,
-    )
-
-
-def _engine_slice(plan: _RunPlan, engine: str) -> tuple[list[Scenario], Mapping[int, str]]:
-    """The scenarios *engine*'s pass runs, and the worker failures renumbered to match them.
-
-    Every scenario for an ordinary run; a rerun's engine runs only those that did not pass on it
-    (BE-0531), so the failures, which index into the whole list, follow their scenarios.
-    """
-    if plan.engine_scenarios is None:
-        return plan.scenarios, plan.worker_failures
-    chosen = plan.engine_scenarios[engine]
-    return (
-        [plan.scenarios[i] for i in chosen],
-        {n: plan.worker_failures[i] for n, i in enumerate(chosen) if i in plan.worker_failures},
-    )
-
-
-def _dispatch_runs(
-    plan: _RunPlan,
-    matrix: DeviceMatrix,
-    progress_fn: Callable[[str], None] | None,
-) -> tuple[list[RunResult], Path, list[dict[str, str]]]:
-    """The runs `runsOn` conditions formed (BE-0452): one pass per cell, then ONE report.
-
-    Each cell runs against pools narrowed to its eligible sets, so a run never takes a device
-    outside its set; its evidence lands under `run_dir/run-NN/`, as an engine pass of `--browsers`
-    does under `run_dir/<engine>/`. A run no device fits fails without a lease, and a run an open
-    range left without a device is a not-applicable record, which the manifest lists apart.
-    """
-    # Owner-only up front (BE-0131): the sink creating run_dir/run-NN/ would otherwise materialize
-    # the run directory above it at the ambient umask for the whole run.
-    prepare_run_dir(plan.runs_dir, plan.run_id)
-    executed: dict[int, RunResult] = {}  # keyed by id() of the record that ran
-    for number, cell in enumerate(matrix.cells, start=1):
-        prefix = f"run-{number:02d}"
-        if plan.cancelled():
-            # Every run left is failed as cancelled, never dropped, as the `--browsers` matrix does.
-            for record in cell.runs:
-                executed[id(record)] = RunResult(
-                    scenario=plan.scenarios[record.scenario].name,
-                    ok=False,
-                    steps=[],
-                    failure=CANCELLED_FAILURE,
-                    coordinates=record.combination.label,
-                    run_coordinates=record.combination.coordinates,
-                )
-            continue
-        if progress_fn is not None:
-            labels = dict.fromkeys(r.combination.label for r in cell.runs if r.combination.label)
-            progress_fn(f"━ {prefix} {'; '.join(labels)}".rstrip())
-        passed = _run_cell(plan, cell, prefix, progress_fn, first=number == 1)
-        for record, result in zip(cell.runs, passed, strict=True):
-            result.coordinates = record.combination.label
-            result.run_coordinates = record.combination.coordinates
-            reroot_evidence(result, prefix)
-            executed[id(record)] = result
-    results: list[RunResult] = []
-    plan_order: list[int] = []
-    for index, s in enumerate(plan.scenarios):
-        if index in plan.worker_failures:
-            results.append(
-                RunResult(scenario=s.name, ok=False, steps=[], failure=plan.worker_failures[index])
-            )
-            plan_order.append(index)
-    not_applicable: list[dict[str, str]] = []
-    for record in matrix.records:
-        s = plan.scenarios[record.scenario]
-        combo = record.combination
-        if combo.outcome == "not-applicable":
-            not_applicable.append(not_applicable_record(s, plan.target_name, combo))
-            continue
-        result = executed.get(id(record)) or RunResult(
-            scenario=s.name,
-            ok=False,
-            steps=[],
-            failure=f"no device fits this run: {combo.reason}",
-            coordinates=combo.label,
-            run_coordinates=combo.coordinates,
-        )
-        results.append(result)
-        plan_order.append(record.scenario)
-    manifest = report_run_matrix(
-        plan.eff,
-        plan.scenarios,
-        results,
-        plan_order,
-        plan.runs_dir,
-        plan.run_id,
-        target_effs={name: setup.eff for name, setup in plan.targets.items()},
-        not_applicable=not_applicable,
-        secret_values=plan.secret_values,
-        pattern_counter=plan.pattern_counter,
-        meta=_report_meta(plan),
-        worker_failures=plan.worker_failures,
-        hooks=plan.hooks,
-        conditions=plan.conditions,
-        cancelled=plan.cancelled,
-    )
-    return results, manifest, not_applicable
-
-
-def _run_cell(
-    plan: _RunPlan,
-    cell: Cell,
-    prefix: str,
-    progress_fn: Callable[[str], None] | None,
-    *,
-    first: bool,
-) -> list[RunResult]:
-    """Run one cell's scenarios against pools narrowed to its devices, one result per run."""
-    scenarios = [plan.scenarios[record.scenario] for record in cell.runs]
-    names = list(
-        dict.fromkeys(
-            name
-            for s in scenarios
-            for group in participants_of(s, plan.target_name)
-            for name in group
-        )
-    )
-    effs: dict[str, Effective] = {}
-    keys: dict[str, tuple[str, tuple[str, ...], str]] = {}
-    for name in names:
-        setup = plan.targets[name]
-        eff = setup.eff
-        engine = cell.engines.get(name, "")
-        if engine:
-            try:
-                # A listed engine may not be installed yet; the web backend installs it on demand.
-                ensure_web_runtime(setup.backends, engine)
-            except RuntimeError as e:
-                # Raised rather than echoed and exited, so a cell that already ran still reaches
-                # history, and `_dispatch` records the fault's own text.
-                raise device_errors.DeviceError(str(e)) from None
-            eff = _resolve_browser(eff, engine)
-        kind = cell.kinds.get(name, "")
-        if kind:
-            eff = apply_kind(eff, kind)
-        effs[name] = eff
-        # A target carries a browser kind or an iOS kind, never both, so one slot tells pools apart.
-        keys[name] = (setup.actuator, cell.devices.get(name, tuple(setup.udids)), engine or kind)
-    run_dir = plan.runs_dir / plan.run_id / prefix
-    pools: dict[tuple[str, tuple[str, ...], str], tuple[LeaseFn, Callable[[], None]]] = {}
-    try:
-        for name in names:
-            if keys[name] in pools:
-                continue
-            setup = plan.targets[name]
-            pools[keys[name]] = _open_pool(
-                plan,
-                effs[name],
-                list(keys[name][1]),
-                setup.backends,
-                run_dir,
-                setup.device.provision,
-            )
-        # Each worker holds one device per participant on a pool for the scenario's whole length.
-        demand: dict[tuple[str, tuple[str, ...], str], int] = {}
-        for s in scenarios:
-            per_pool: dict[tuple[str, tuple[str, ...], str], int] = {}
-            for group in participants_of(s, plan.target_name):
-                per_pool[keys[group[0]]] = per_pool.get(keys[group[0]], 0) + 1
-            for key, n in per_pool.items():
-                demand[key] = max(demand.get(key, 0), n)
-        workers = max(1, min([plan.workers, *(len(k[1]) // n for k, n in demand.items())]))
-        lead = plan.target_name if plan.target_name in names else names[0]
-        return run_all(
-            effs[lead],
-            scenarios,
-            pools[keys[lead]][0],
-            replace(
-                _run_options(plan, progress_fn),
-                targets={
-                    name: TargetPool(
-                        eff=effs[name],
-                        lease=pools[keys[name]][0],
-                        actuator=plan.targets[name].actuator,
-                        udid_spec=plan.targets[name].device.udid_spec,
-                    )
-                    for name in names
-                },
-                workers=workers,
-                # `_dispatch_runs` reports the worker-failed scenarios itself, and the run-wide
-                # indexes do not match a cell's own numbering.
-                worker_failures=None,
-                resolve_actuator=lambda s: select_actuator_for_scenario(plan.backends, s),
-                lease_udid_spec=plan.udid_spec,
-                on_score=_print_score if plan.score and first else None,
-                step_gate=plan.step_gate,
-                # Keeps one cell's hook logs and attached files from overwriting another's (BE-0546).
-                evidence_prefix=prefix,
-            ),
-            _evidence_dirs(plan, run_dir),
-        )
-    finally:
-        # The engine stays in the label: two web pools can differ only by it, and a shared label
-        # would drop one pool's shutdown.
-        close_pools({f"{k[0]} {','.join(k[1])} {k[2]}".rstrip(): v for k, v in pools.items()})
 
 
 def _write_zip(manifest: Path) -> None:

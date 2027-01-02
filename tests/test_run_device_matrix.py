@@ -78,8 +78,8 @@ def harness(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             for i, s in enumerate(scenarios)
         ]
 
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", pool)
-    monkeypatch.setattr("bajutsu.run.cli.run_all", run_all)
+    monkeypatch.setattr("bajutsu.run.dispatch.device_pool", pool)
+    monkeypatch.setattr("bajutsu.run.dispatch.run_all", run_all)
     return seen
 
 
@@ -213,7 +213,7 @@ def test_fake_backend_evaluates_no_condition(
     def single_path(*_a: object, **_k: object) -> object:
         raise typer.Exit(7)
 
-    monkeypatch.setattr("bajutsu.run.cli.run_and_report", single_path)
+    monkeypatch.setattr("bajutsu.run.dispatch.run_and_report", single_path)
     result = invoke(
         runner,
         app,
@@ -380,14 +380,16 @@ def test_a_web_engine_list_runs_each_engine_as_its_own_cell(
     monkeypatch.setattr("bajutsu.cli._shared.select_actuator", lambda backends: "playwright")
     monkeypatch.setattr("bajutsu.cli._shared.ensure_web_runtime", lambda *a: None)
     installed: list[str] = []
-    monkeypatch.setattr("bajutsu.run.cli.ensure_web_runtime", lambda _b, e: installed.append(e))
+    monkeypatch.setattr(
+        "bajutsu.run.dispatch.ensure_web_runtime", lambda _b, e: installed.append(e)
+    )
     engines: list[str] = []
 
     def pool(udids: list[str], _backends: object, eff: Any, run_dir: Path, **_k: object):  # type: ignore[no-untyped-def]
         engines.append(web_engine(eff))
         return object(), lambda: None
 
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", pool)
+    monkeypatch.setattr("bajutsu.run.dispatch.device_pool", pool)
     cfg = tmp_path / "bajutsu.config.yaml"
     cfg.write_text(
         "targets:\n  site:\n    platform: web\n    subject: {url: 'http://localhost:1/'}\n"
@@ -498,7 +500,7 @@ def test_the_run_directory_is_owner_only_before_the_first_cell_writes(
         modes.append(parent.stat().st_mode & 0o777 if parent.exists() else None)
         return object(), lambda: None
 
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", pool)
+    monkeypatch.setattr("bajutsu.run.dispatch.device_pool", pool)
     args = _args(
         tmp_path,
         "{ios: {os: '>=17 <19'}}",
@@ -516,7 +518,7 @@ def test_two_web_pools_differing_only_by_engine_both_shut_down(
 
     monkeypatch.setattr("bajutsu.cli._shared.select_actuator", lambda backends: "playwright")
     monkeypatch.setattr("bajutsu.cli._shared.ensure_web_runtime", lambda *a: None)
-    monkeypatch.setattr("bajutsu.run.cli.ensure_web_runtime", lambda *a: None)
+    monkeypatch.setattr("bajutsu.run.dispatch.ensure_web_runtime", lambda *a: None)
     opened: list[str] = []
     closed: list[str] = []
 
@@ -525,7 +527,7 @@ def test_two_web_pools_differing_only_by_engine_both_shut_down(
         opened.append(engine)
         return object(), lambda: closed.append(engine)
 
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", pool)
+    monkeypatch.setattr("bajutsu.run.dispatch.device_pool", pool)
     cfg = tmp_path / "bajutsu.config.yaml"
     cfg.write_text(
         "targets:\n"
@@ -620,7 +622,7 @@ def test_each_kind_of_a_run_reaches_its_pool(
         kinds.append((list(udids), xcuitest_targets_real_device(eff)))
         return object(), lambda: None
 
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", pool)
+    monkeypatch.setattr("bajutsu.run.dispatch.device_pool", pool)
     args = _args(
         tmp_path,
         "{ios: {kind: [simulator, device]}}",
@@ -764,7 +766,7 @@ def test_a_browsers_rerun_runs_each_engine_only_its_own_failures(
 ) -> None:
     monkeypatch.setattr("bajutsu.cli._shared.select_actuator", lambda backends: "playwright")
     monkeypatch.setattr("bajutsu.cli._shared.ensure_web_runtime", lambda *a: None)
-    monkeypatch.setattr("bajutsu.run.cli.ensure_web_runtime", lambda _b, _e: None)
+    monkeypatch.setattr("bajutsu.run.dispatch.ensure_web_runtime", lambda _b, _e: None)
     cfg = tmp_path / "bajutsu.config.yaml"
     cfg.write_text(
         "targets:\n  site:\n    platform: web\n    subject: {url: 'http://localhost:1/'}\n"
@@ -911,7 +913,7 @@ def test_an_abort_between_cells_fails_the_cells_that_never_ran(
         entry.write_text(json.dumps(scenario_result_dict(done)), encoding="utf-8")
         return [done]
 
-    monkeypatch.setattr("bajutsu.run.cli.run_all", run_all)
+    monkeypatch.setattr("bajutsu.run.dispatch.run_all", run_all)
     result = invoke(
         runner,
         app,
@@ -942,8 +944,10 @@ def test_an_engine_that_cannot_be_installed_keeps_the_cells_that_ran(
 
     monkeypatch.setattr("bajutsu.cli._shared.select_actuator", lambda backends: "playwright")
     monkeypatch.setattr("bajutsu.cli._shared.ensure_web_runtime", lambda *a: None)
-    monkeypatch.setattr("bajutsu.run.cli.ensure_web_runtime", install)
-    monkeypatch.setattr("bajutsu.run.cli.device_pool", lambda *a, **k: (object(), lambda: None))
+    monkeypatch.setattr("bajutsu.run.dispatch.ensure_web_runtime", install)
+    monkeypatch.setattr(
+        "bajutsu.run.dispatch.device_pool", lambda *a, **k: (object(), lambda: None)
+    )
     cfg = tmp_path / "bajutsu.config.yaml"
     cfg.write_text(
         "targets:\n  site:\n    platform: web\n    subject: {url: 'http://localhost:1/'}\n"

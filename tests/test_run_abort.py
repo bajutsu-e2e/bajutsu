@@ -19,6 +19,8 @@ from typer.testing import CliRunner, Result
 from bajutsu.cli import app
 from bajutsu.cli._shared import close_pools
 from bajutsu.common.devices.errors import DeviceError
+from bajutsu.common.devices.runs import Combination
+from bajutsu.common.doctor import Score
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.platform_lifecycle import ReadinessResult
 from bajutsu.common.report.load import load_run, rebake
@@ -29,8 +31,9 @@ from bajutsu.common.report.manifest import (
 )
 from bajutsu.common.runner import pipeline
 from bajutsu.common.scenario import Scenario
-from bajutsu.run import abort, cli
-from bajutsu.run.cli import _abort_slots
+from bajutsu.run import abort, dispatch
+from bajutsu.run.device_matrix import DeviceMatrix, PlannedRun
+from bajutsu.run.dispatch import _abort_slots, _print_score
 
 PASSING = "  steps: []\n  expect:\n    - exists:\n        id: none\n        negate: true\n"
 SCENARIOS = f"- name: a\n{PASSING}- name: b\n{PASSING}"
@@ -156,7 +159,7 @@ def test_a_teardown_that_fails_after_the_report_turns_it_red(
         close_pools(*args, **kwargs)
         raise DeviceError("lease teardown failed")
 
-    monkeypatch.setattr("bajutsu.run.cli.close_pools", faulty)
+    monkeypatch.setattr("bajutsu.run.dispatch.close_pools", faulty)
 
     result = _run(tmp_path)
 
@@ -174,7 +177,7 @@ def test_a_usage_exit_writes_no_abort_report(
     def usage(*_a: object, **_k: object) -> None:
         raise typer.Exit(2)
 
-    monkeypatch.setattr(cli, "run_and_report", usage)
+    monkeypatch.setattr(dispatch, "run_and_report", usage)
 
     assert _run(tmp_path).exit_code == 2
     assert not (_run_dir(tmp_path) / "manifest.json").exists()
@@ -188,7 +191,7 @@ def test_a_report_that_cannot_be_written_leaves_the_abort_as_the_error(
     def full_disk(*_a: object, **_k: object) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr("bajutsu.run.cli.report_run_matrix", full_disk)
+    monkeypatch.setattr("bajutsu.run.dispatch.report_run_matrix", full_disk)
 
     result = _run(tmp_path)
 
@@ -242,6 +245,42 @@ def test_a_browsers_run_expects_one_slot_per_engine_and_scenario() -> None:
         ("webkit", 1, 1),
     ]
     assert not_applicable == []
+
+
+def test_a_matrix_run_expects_no_slot_for_a_not_applicable_record() -> None:
+    record = PlannedRun(0, Combination((), "not-applicable", reason="no such device"))
+    plan = SimpleNamespace(
+        matrix=DeviceMatrix(cells=[], records=[record]),
+        scenarios=[Scenario(name="a", steps=[])],
+        worker_failures={},
+        target_name="demo",
+    )
+
+    slots, not_applicable = _abort_slots(plan)  # type: ignore[arg-type]
+
+    assert slots == []
+    assert [(r["scenario"], r["reason"]) for r in not_applicable] == [("a", "no such device")]
+
+
+def test_the_score_goes_to_stderr_not_stdout(capsys: pytest.CaptureFixture[str]) -> None:
+    score = Score(
+        actionable=1,
+        with_id=1,
+        id_coverage=1.0,
+        namespace_conformance=1.0,
+        duplicate_ids=0,
+        grade="Ready",
+        no_actionable=False,
+        missing_id=[],
+        off_namespace=[],
+        duplicates=[],
+    )
+
+    _print_score(score)
+
+    out = capsys.readouterr()
+    assert out.out == ""
+    assert "grade: Ready" in out.err
 
 
 @pytest.mark.parametrize("content", ["{", "[]"])
