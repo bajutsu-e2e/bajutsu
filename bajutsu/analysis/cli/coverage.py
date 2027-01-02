@@ -22,6 +22,7 @@ from bajutsu.cli._shared import (
     _effective_for,
     _load_config_with_source,
 )
+from bajutsu.cli.options import ConfigOption, JsonReportFlag, TargetOption
 from bajutsu.common.scenario import load_scenarios_dir
 
 
@@ -135,8 +136,8 @@ def _emit_report(
 
 
 def coverage(
-    target_name: str = typer.Option(..., "--target"),
-    config: str = typer.Option(DEFAULT_CONFIG),
+    target_name: TargetOption,
+    config: ConfigOption = DEFAULT_CONFIG,
     runs: str = typer.Option(
         "",
         "--runs",
@@ -149,7 +150,7 @@ def coverage(
         help="a crawl's screenmap.json (or its run dir) — with --runs, adds screens-visited "
         "coverage (how many discovered screens the run set reached)",
     ),
-    as_json: bool = typer.Option(False, "--json", help="emit the report as JSON instead of text"),
+    as_json: JsonReportFlag = False,
     html: str = typer.Option(
         "", "--html", help="also write a self-contained HTML coverage report to this path"
     ),

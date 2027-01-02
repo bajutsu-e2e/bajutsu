@@ -250,6 +250,7 @@ _LANE_CLAIMED: tuple[str, ...] = (
     "bajutsu/codegen/playwright.py",
     "bajutsu/codegen/_playwright_dict_match.py",
     "bajutsu/codegen/uiautomator.py",
+    "bajutsu/codegen/templates/",
 )
 
 
@@ -384,6 +385,7 @@ _LANE_PATHS: dict[str, str] = {
         # Android half of the `platform_lifecycle/` carve-out.
         r"|bajutsu/common/platform_lifecycle/environments/android/"
         r"|bajutsu/codegen/uiautomator\.py$"
+        r"|bajutsu/codegen/templates/"
         r"|bajutsu/record/(?!cli\.py$)"
         r"|demos/showcase/android/"
         r"|demos/showcase/scenarios/"

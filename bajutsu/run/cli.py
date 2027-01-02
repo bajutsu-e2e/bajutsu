@@ -22,9 +22,7 @@ from enum import StrEnum
 import typer
 
 from bajutsu.cli._shared import (
-    CONFIG_SOURCE_HELP,
     DEFAULT_CONFIG,
-    WORKER_CONFIG_HELP,
     LoadedConfig,
     _backends,
     _effective_for,
@@ -50,6 +48,7 @@ from bajutsu.cli._shared import (
     parse_engine_flag,
     resolve_system_alert_handling_flag,
 )
+from bajutsu.cli.options import ConfigOption, ConfigSourceOption, UdidOption, WorkerConfigOption
 from bajutsu.common.assertions import GoldenContext
 from bajutsu.common.backends import (
     capabilities_for_run,
@@ -4075,13 +4074,7 @@ def run_body(  # noqa: PLR0915  # a flat sequence of setup steps, each already i
         help="a check against the target's platform: the platform, its actuator name, or fake; "
         "one value, not a list",
     ),
-    worker_config: Annotated[
-        Path | None,
-        typer.Option(
-            "--worker-config",
-            help=WORKER_CONFIG_HELP,
-        ),
-    ] = None,
+    worker_config: WorkerConfigOption = None,
     tag: str = typer.Option(
         "", "--tag", help="comma list; run only scenarios with any of these tags"
     ),
@@ -4089,7 +4082,7 @@ def run_body(  # noqa: PLR0915  # a flat sequence of setup steps, each already i
         "", "--exclude", help="comma list; skip scenarios with any of these tags"
     ),
     # --- Backend & device selection ---
-    udid: str = typer.Option("booted"),
+    udid: UdidOption = "booted",
     workers: int = typer.Option(1),
     erase: bool | None = typer.Option(
         None,
@@ -4271,9 +4264,7 @@ def run_body(  # noqa: PLR0915  # a flat sequence of setup steps, each already i
         "policy. Runs after the verdict, so an upload failure can't affect pass/fail (BE-0110). "
         "Needs the s3 or gcs extra",
     ),
-    config_origin: str = typer.Option(
-        "operator", "--config-source", hidden=True, help=CONFIG_SOURCE_HELP
-    ),
+    config_origin: ConfigSourceOption = "operator",
     scenario_source: str = typer.Option(
         "",
         "--scenario-source",
@@ -4282,7 +4273,7 @@ def run_body(  # noqa: PLR0915  # a flat sequence of setup steps, each already i
         "worker sets, which judges the scenario's own hook commands (BE-0501)",
     ),
     # --- Config sourcing ---
-    config: str = typer.Option(DEFAULT_CONFIG),
+    config: ConfigOption = DEFAULT_CONFIG,
     label: str = typer.Option(
         "",
         "--label",

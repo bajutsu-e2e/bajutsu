@@ -8,6 +8,7 @@ import typer
 
 from bajutsu.analysis import trace as _trace
 from bajutsu.cli._shared import DEFAULT_CONFIG, component_config_dir
+from bajutsu.cli.options import RunsRootOption
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 from bajutsu.common.scenario import load_expanded_scenarios
 
@@ -17,7 +18,7 @@ def trace(
         "", help="run directory (timeline); with --explain, a scenario file to preview"
     ),
     scenario: str = typer.Option("", "--scenario", help="only scenarios whose name contains this"),
-    runs: str = typer.Option(DEFAULT_RUNS_DIR, help="runs root (used when run_dir is omitted)"),
+    runs: RunsRootOption = DEFAULT_RUNS_DIR,
     explain: bool = typer.Option(
         False,
         "--explain",

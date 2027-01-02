@@ -27,27 +27,24 @@ import functools
 from collections.abc import Callable
 
 from bajutsu.codegen.common import (
+    RUNNER_ONLY_EMITTERS,
     CleanupEmission,
     IdentAllocator,
+    StepEmitters,
     class_name,
-    device_group_todo,
+    emit_by_kind,
     escape_literal,
-    eval_todo,
     indent_lines,
     interrupts_setup_lines,
     is_plain_substring,
-    manual_todo,
     network_unsupported,
-    parallel_todo,
-    parse_json_todo,
     permissions_setup_lines,
     placeholder_todo,
     render_test_file,
     sleep_comment,
     step_lines,
-    totp_todo,
+    unsupported_step,
     web_selector_todo,
-    websocket_todo,
 )
 from bajutsu.codegen.common.codegen_error import CodegenError
 from bajutsu.common.assertions import request_label
@@ -63,6 +60,36 @@ from bajutsu.common.scenario import (
     Step,
     WaitRequest,
 )
+from bajutsu.common.scenario.models.actions import (
+    Back,
+    Clear,
+    Copy,
+    Delete,
+    Drag,
+    Email,
+    Foreground,
+    HandleSystemAlert,
+    LongPress,
+    Navigate,
+    OpenUrl,
+    Orientation,
+    Paste,
+    Pinch,
+    Push,
+    Relaunch,
+    Rotate,
+    Scroll,
+    SelectText,
+    SetClipboard,
+    SetLocation,
+    SetPickerValue,
+    SetViewport,
+    Sleep,
+    Swipe,
+    TypeText,
+)
+from bajutsu.common.scenario.models.assertions import Wait
+from bajutsu.common.scenario.models.point_selector import PointSelector
 
 # XCUITest drives the UI on-device and has no network-interception surface, so a network `request`
 # assertion / `until: { request }` wait has no faithful translation — it stays a TODO, but a labeled
@@ -353,239 +380,307 @@ def _raise_edit_menu_item(target: str, label: str) -> list[str]:
     ]
 
 
-# One branch per scenario step kind: the count tracks the schema's size, not tangled logic, and a
-# split would leave no single place a new scenario step kind clearly belongs (BE-0386).
+def _tap_step(sel: PointSelector) -> list[str]:
+    return [f"{_element(sel.as_selector())}.tap()"]
+
+
+def _double_tap_step(sel: PointSelector) -> list[str]:
+    return [f"{_element(sel.as_selector())}.doubleTap()"]
+
+
+def _pinch_step(pinch: Pinch) -> list[str]:
+    # velocity sign must match the scale: positive zooms in, negative zooms out.
+    velocity = 1.0 if pinch.scale >= 1 else -1.0
+    return [
+        f"{_element(pinch.sel.as_selector())}.pinch(withScale: {pinch.scale}, velocity: {velocity})"
+    ]
+
+
+def _rotate_step(rotate: Rotate) -> list[str]:
+    return [f"{_element(rotate.sel.as_selector())}.rotate({rotate.radians}, withVelocity: 1.0)"]
+
+
+def _long_press_step(long_press: LongPress) -> list[str]:
+    return [f"{_element(long_press.sel.as_selector())}.press(forDuration: {long_press.duration})"]
+
+
+def _set_picker_value_step(spv: SetPickerValue) -> list[str]:
+    # The native idiom, one call on the resolved wheel (BE-0356) — a generated test lands on the
+    # row the same deterministic way `run` does, with no coordinate drag to reproduce.
+    return [f"{_element(spv.sel.as_selector())}.adjust(toPickerWheelValue: {_s(spv.value)})"]
+
+
+def _handle_system_alert_step(hsa: HandleSystemAlert) -> list[str]:
+    # Wait for the SpringBoard prompt's button (bounded by the step's own timeout), then tap it —
+    # exactly how a hand-written XCUITest clears a permission alert (BE-0316). Native idiom, no
+    # screenshot, no vision model; the required timeout carries into the generated wait.
+    if hsa.sel is None:
+        # The `prompt`/`choice` form's label is only deterministic because `bajutsu run` pins the
+        # Simulator's system language first (BE-0320). A generated test runs under bare
+        # `xcodebuild`, which pins nothing — so baking in the label for the target's configured
+        # locale would reintroduce exactly the machine-dependent match this form removes. A
+        # labeled TODO, like the labelMatches case below.
+        return [
+            f"// TODO: handleSystemAlert — prompt: {hsa.prompt} resolves its label from the "
+            "run's pinned locale, which a generated test does not pin; not generated"
+        ]
+    el = _system_alert_element(hsa.sel.as_selector())
+    if el is None:  # a real-regex labelMatches has no faithful NSPredicate form
+        return [
+            "// TODO: handleSystemAlert — labelMatches regex has no NSPredicate form; not generated"
+        ]
+    return [
+        f'XCTAssertTrue({el}.waitForExistence(timeout: {hsa.timeout}), "wait for system alert")',
+        f"{el}.tap()",
+    ]
+
+
+def _type_step(typed: TypeText) -> list[str]:
+    lines = []
+    if typed.into is not None:
+        target = _element(typed.into.as_selector())
+        lines.append(f"{target}.tap()")
+        lines.append(f"{target}.typeText({_s(typed.text)})")
+    else:
+        lines.append(f"app.typeText({_s(typed.text)})")
+    return lines
+
+
+def _clear_step(clear: Clear) -> list[str]:
+    # No XCUIElement "clear" primitive: select-all through the edit menu, then delete the whole
+    # selection — the same sequence the driver actuates on a TEXT_SELECTION backend (BE-0265).
+    # The delete goes to the app, not the element: typing into the element could tap it again,
+    # which ends the selection (BE-0493). An empty field offers no Select All, so the delete is
+    # guarded instead of asserted: the driver's clear does nothing there either.
+    target = _element(clear.into.as_selector())
+    item = 'app.staticTexts["Select All"]'
+    return [
+        f"{target}.tap()",
+        f"if !{item}.waitForExistence(timeout: 1.0) {{ {target}.press(forDuration: 0.6) }}",
+        f"if {item}.waitForExistence(timeout: 5.0) {{",
+        f"  {item}.tap()",
+        "  app.typeText(XCUIKeyboardKey.delete.rawValue)",
+        "}",
+    ]
+
+
+def _delete_step(delete: Delete) -> list[str]:
+    # Focus, then type the delete key `count` times — one native backspace per key (BE-0265).
+    target = _element(delete.into.as_selector())
+    return [
+        f"{target}.tap()",
+        f"{target}.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, "
+        f"count: {delete.count}))",
+    ]
+
+
+def _select_step(select: SelectText) -> list[str]:
+    # The edit menu's Select All, as the driver taps it: Cmd+A stops working once another process
+    # writes the pasteboard (BE-0493).
+    return _raise_edit_menu_item(_element(select.into.as_selector()), "Select All")
+
+
+def _copy_step(_action: Copy) -> list[str]:
+    # The Copy item the preceding `select` left on screen. Unlike the driver, the exported test
+    # does not select again, so a second `copy` in a row needs the `select` before it again.
+    return _await_and_tap_edit_menu_item("Copy")
+
+
+def _paste_step(paste: Paste) -> list[str]:
+    # The edit menu's Paste, as the driver taps it: Cmd+V pastes nothing from another process's
+    # clipboard (BE-0489).
+    return _raise_edit_menu_item(_element(paste.into.as_selector()), "Paste")
+
+
+def _sleep_step(sleep: Sleep) -> list[str]:
+    return [
+        sleep_comment(sleep.reason),
+        f"Thread.sleep(forTimeInterval: {sleep.seconds:g})",
+    ]
+
+
+def _back_step(_action: Back) -> list[str]:
+    # iOS has no hardware back; the generated XCUITest taps the OS navigation back button, the
+    # same element the XCUITest driver taps at runtime. Reuse the shared constant so codegen
+    # cannot drift from the driver if the id ever changes (BE-0210).
+    return [f"{_element({'id': base.OS_BACK_BUTTON})}.tap()"]
+
+
+def _swipe_step(sw: Swipe) -> list[str]:
+    if sw.on is not None and sw.direction is not None:
+        return [f"{_element(sw.on.as_selector())}.{_SWIFT_DIRECTION[sw.direction]}()"]
+    if sw.from_ is not None and sw.to is not None:
+        # A coordinate drag via XCUICoordinate (BE-0025), using a short press duration so
+        # SwiftUI reads it as a pan, not an instantaneous flick.
+        (fx, fy), (tx, ty) = sw.from_, sw.to
+        return [f"coord({fx}, {fy}).press(forDuration: 0.1, thenDragTo: coord({tx}, {ty}))"]
+    return ["// TODO: coordinate swipe (from/to) is not generated"]
+
+
+def _drag_step(drag: Drag) -> list[str]:
+    # XCUITest's `swipeX()` is a real drag, so an element-anchored `drag` (BE-0227) emits the
+    # same primitive a directional `swipe` does — on iOS a drag both scrolls and moves handles.
+    return [f"{_element(drag.on.as_selector())}.{_SWIFT_DIRECTION[drag.direction]}()"]
+
+
+def _scroll_step(_action: Scroll) -> list[str]:
+    # XCUITest has no single robust scroll-to-element primitive: `swipeUp()` scrolls a fixed
+    # amount without re-querying (so it can under- or over-shoot), and `firstMatch` waits do not
+    # scroll. Faithfully reproducing `scroll`'s bounded, re-querying loop is a hand-written helper,
+    # so emit a labeled TODO rather than an unchecked `swipeUp()` chain that fakes the action (BE-0326).
+    return [
+        "// TODO: scroll to reveal an element — XCUITest has no single robust scroll-to-element; not generated"
+    ]
+
+
+def _wait_step(w: Wait) -> list[str]:
+    if w.for_ is not None:
+        return [
+            f"XCTAssertTrue({_element(w.for_.as_selector())}"
+            f'.waitForExistence(timeout: {w.timeout}), "wait for element")'
+        ]
+    if isinstance(w.until, Gone):
+        return [
+            f"XCTAssertTrue({_element(w.until.gone.as_selector())}"
+            f'.waitForNonExistence(timeout: {w.timeout}), "wait until gone")'
+        ]
+    if isinstance(w.until, WaitRequest):
+        return [f"// TODO: wait until request ({request_label(w.until.request)}) — {_NO_NETWORK}"]
+    if w.until == "renderSettled":
+        # A strict condition with no equivalent here, so never passed off as an auto-wait (BE-0547).
+        return [
+            "// TODO: wait until renderSettled — the generated test cannot compare render grids"
+        ]
+    return [f"// settle wait ({w.until}) — XCUITest auto-waits for hittability"]
+
+
+def _assert_step(assertions: list[Assertion]) -> list[str]:
+    return [line for a in assertions for line in _emit_assertion(a)]
+
+
+def _relaunch_step(_action: Relaunch) -> list[str]:
+    return ["app.terminate()", "app.launch()"]
+
+
+def _navigate_step(navigate: Navigate) -> list[str]:
+    # Web-only (BE-0464); an iOS deep link is a separate item, so there is nothing to generate.
+    return [f"// TODO: navigate(url: {_s(navigate.url)}) — web-only; not generated"]
+
+
+def _set_viewport_step(v: SetViewport) -> list[str]:
+    # Web-only (BE-0528): a device's screen has no size a test can set.
+    return [f"// TODO: setViewport(width: {v.width}, height: {v.height}) — web-only; not generated"]
+
+
+def _open_url_step(open_url: OpenUrl) -> list[str]:
+    url = open_url.url
+    if "${" in url:
+        # Substituted by the runner at run time; the generated test has no binding to read it from.
+        return [f"// TODO: openUrl({_s(url)}) — runtime-substituted URL; not generated"]
+    # The call the runner's `/app/openUrl` route makes (BE-0487), guarded as the runner guards it:
+    # `open(_:)` exists from iOS 16.4, and a test target may deploy to an earlier system.
+    return [
+        "if #available(iOS 16.4, *) {",
+        f"    app.open(URL(string: {_s(url.strip())})!)",
+        "} else {",
+        '    XCTFail("openUrl needs iOS 16.4 or later")',
+        "}",
+    ]
+
+
+def _set_clipboard_step(set_clipboard: SetClipboard) -> list[str]:
+    # simctl-backed in bajutsu; not currently generated for XCUITest (BE-0052).
+    return [f"// TODO: setClipboard(text: {_s(set_clipboard.text)}) — simctl pbcopy; not generated"]
+
+
+def _foreground_step(_action: Foreground) -> list[str]:
+    return ["// TODO: foreground() — simctl launch (resume); not generated"]
+
+
+def _set_location_step(loc: SetLocation) -> list[str]:
+    # simctl-backed device control; no app-level XCUITest equivalent (BE-0026).
+    return [
+        f"// TODO: setLocation(lat: {loc.lat}, lon: {loc.lon}) — simctl location; not generated"
+    ]
+
+
+def _set_orientation_step(set_orientation: Orientation) -> list[str]:
+    # The four scenario names are `UIDeviceOrientation`'s own case names (BE-0585).
+    return [f"XCUIDevice.shared.orientation = .{set_orientation}"]
+
+
+def _push_step(_action: Push) -> list[str]:
+    return ["// TODO: push — simctl push (APNs payload); not generated"]
+
+
+def _email_step(email: Email) -> list[str]:
+    # Polls a mail server in the bajutsu runner; no XCUITest equivalent (BE-0046).
+    return [f"// TODO: email(into: {email.extract.var}) — poll mailbox + extract; not generated"]
+
+
+# One entry per scenario step kind, so a kind the schema gains has to be placed here (BE-0386).
+_STEP_EMITTERS: StepEmitters = {
+    **RUNNER_ONLY_EMITTERS,
+    "tap": _tap_step,
+    "tap_point": unsupported_step,
+    "double_tap": _double_tap_step,
+    "long_press": _long_press_step,
+    "type": _type_step,
+    "select": _select_step,
+    "clear": _clear_step,
+    "delete": _delete_step,
+    "copy_": _copy_step,
+    "paste": _paste_step,
+    "press": _press,
+    "select_option": unsupported_step,
+    "select_photos": unsupported_step,
+    "set_picker_value": _set_picker_value_step,
+    "choose_files": unsupported_step,
+    "swipe": _swipe_step,
+    "drag": _drag_step,
+    "scroll": _scroll_step,
+    "back": _back_step,
+    "navigate": _navigate_step,
+    "open_url": _open_url_step,
+    "set_viewport": _set_viewport_step,
+    "pinch": _pinch_step,
+    "rotate": _rotate_step,
+    "wait": _wait_step,
+    "sleep": _sleep_step,
+    "assert_": _assert_step,
+    "relaunch": _relaunch_step,
+    "set_location": _set_location_step,
+    "set_posture": unsupported_step,
+    "set_orientation": _set_orientation_step,
+    "push": _push_step,
+    "use": unsupported_step,
+    "http": unsupported_step,
+    "email": _email_step,
+    "clear_keychain": unsupported_step,
+    "clear_clipboard": unsupported_step,
+    "set_clipboard": _set_clipboard_step,
+    "set_mocks": unsupported_step,
+    "background": unsupported_step,
+    "foreground": _foreground_step,
+    "override_status_bar": unsupported_step,
+    "clear_status_bar": unsupported_step,
+    "handle_system_alert": _handle_system_alert_step,
+    "web": unsupported_step,
+    "app": unsupported_step,
+    "steps": unsupported_step,
+    "if_": unsupported_step,
+    "for_each": unsupported_step,
+    "while_": unsupported_step,
+    "group": unsupported_step,
+}
+
+
 @_todo_on_unsupported_selector
-def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
+def _emit_step(step: Step) -> list[str]:
     # An `assert` step keeps its checkable assertions: only the css ones become a TODO each.
     if step.assert_ is None and (todo := web_selector_todo(step, _s)) is not None:
         return [todo]
-    if step.tap is not None:
-        return [f"{_element(step.tap.as_selector())}.tap()"]
-    if step.double_tap is not None:
-        return [f"{_element(step.double_tap.as_selector())}.doubleTap()"]
-    if step.pinch is not None:
-        # velocity sign must match the scale: positive zooms in, negative zooms out.
-        velocity = 1.0 if step.pinch.scale >= 1 else -1.0
-        return [
-            f"{_element(step.pinch.sel.as_selector())}.pinch(withScale: {step.pinch.scale}, "
-            f"velocity: {velocity})"
-        ]
-    if step.rotate is not None:
-        return [
-            f"{_element(step.rotate.sel.as_selector())}.rotate({step.rotate.radians}, "
-            f"withVelocity: 1.0)"
-        ]
-    if step.long_press is not None:
-        return [
-            f"{_element(step.long_press.sel.as_selector())}.press(forDuration: {step.long_press.duration})"
-        ]
-    if step.set_picker_value is not None:
-        # The native idiom, one call on the resolved wheel (BE-0356) — a generated test lands on the
-        # row the same deterministic way `run` does, with no coordinate drag to reproduce.
-        spv = step.set_picker_value
-        return [f"{_element(spv.sel.as_selector())}.adjust(toPickerWheelValue: {_s(spv.value)})"]
-    if step.handle_system_alert is not None:
-        # Wait for the SpringBoard prompt's button (bounded by the step's own timeout), then tap it —
-        # exactly how a hand-written XCUITest clears a permission alert (BE-0316). Native idiom, no
-        # screenshot, no vision model; the required timeout carries into the generated wait.
-        hsa = step.handle_system_alert
-        if hsa.sel is None:
-            # The `prompt`/`choice` form's label is only deterministic because `bajutsu run` pins the
-            # Simulator's system language first (BE-0320). A generated test runs under bare
-            # `xcodebuild`, which pins nothing — so baking in the label for the target's configured
-            # locale would reintroduce exactly the machine-dependent match this form removes. A
-            # labeled TODO, like the labelMatches case below.
-            return [
-                f"// TODO: handleSystemAlert — prompt: {hsa.prompt} resolves its label from the "
-                "run's pinned locale, which a generated test does not pin; not generated"
-            ]
-        el = _system_alert_element(hsa.sel.as_selector())
-        if el is None:  # a real-regex labelMatches has no faithful NSPredicate form
-            return [
-                "// TODO: handleSystemAlert — labelMatches regex has no NSPredicate form; not generated"
-            ]
-        return [
-            f'XCTAssertTrue({el}.waitForExistence(timeout: {hsa.timeout}), "wait for system alert")',
-            f"{el}.tap()",
-        ]
-    if step.type is not None:
-        lines = []
-        if step.type.into is not None:
-            target = _element(step.type.into.as_selector())
-            lines.append(f"{target}.tap()")
-            lines.append(f"{target}.typeText({_s(step.type.text)})")
-        else:
-            lines.append(f"app.typeText({_s(step.type.text)})")
-        return lines
-    if step.clear is not None:
-        # No XCUIElement "clear" primitive: select-all through the edit menu, then delete the whole
-        # selection — the same sequence the driver actuates on a TEXT_SELECTION backend (BE-0265).
-        # The delete goes to the app, not the element: typing into the element could tap it again,
-        # which ends the selection (BE-0493). An empty field offers no Select All, so the delete is
-        # guarded instead of asserted: the driver's clear does nothing there either.
-        target = _element(step.clear.into.as_selector())
-        item = 'app.staticTexts["Select All"]'
-        return [
-            f"{target}.tap()",
-            f"if !{item}.waitForExistence(timeout: 1.0) {{ {target}.press(forDuration: 0.6) }}",
-            f"if {item}.waitForExistence(timeout: 5.0) {{",
-            f"  {item}.tap()",
-            "  app.typeText(XCUIKeyboardKey.delete.rawValue)",
-            "}",
-        ]
-    if step.delete is not None:
-        # Focus, then type the delete key `count` times — one native backspace per key (BE-0265).
-        target = _element(step.delete.into.as_selector())
-        return [
-            f"{target}.tap()",
-            f"{target}.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, "
-            f"count: {step.delete.count}))",
-        ]
-    if step.select is not None:
-        # The edit menu's Select All, as the driver taps it: Cmd+A stops working once another process
-        # writes the pasteboard (BE-0493).
-        return _raise_edit_menu_item(_element(step.select.into.as_selector()), "Select All")
-    if step.copy_ is not None:
-        # The Copy item the preceding `select` left on screen. Unlike the driver, the exported test
-        # does not select again, so a second `copy` in a row needs the `select` before it again.
-        return _await_and_tap_edit_menu_item("Copy")
-    if step.paste is not None:
-        # The edit menu's Paste, as the driver taps it: Cmd+V pastes nothing from another process's
-        # clipboard (BE-0489).
-        return _raise_edit_menu_item(_element(step.paste.into.as_selector()), "Paste")
-    if step.press is not None:
-        return _press(step.press)
-    if step.sleep is not None:
-        return [
-            sleep_comment(step.sleep.reason),
-            f"Thread.sleep(forTimeInterval: {step.sleep.seconds:g})",
-        ]
-    if step.back is not None:
-        # iOS has no hardware back; the generated XCUITest taps the OS navigation back button, the
-        # same element the XCUITest driver taps at runtime. Reuse the shared constant so codegen
-        # cannot drift from the driver if the id ever changes (BE-0210).
-        return [f"{_element({'id': base.OS_BACK_BUTTON})}.tap()"]
-    if step.swipe is not None:
-        sw = step.swipe
-        if sw.on is not None and sw.direction is not None:
-            return [f"{_element(sw.on.as_selector())}.{_SWIFT_DIRECTION[sw.direction]}()"]
-        if sw.from_ is not None and sw.to is not None:
-            # A coordinate drag via XCUICoordinate (BE-0025), using a short press duration so
-            # SwiftUI reads it as a pan, not an instantaneous flick.
-            (fx, fy), (tx, ty) = sw.from_, sw.to
-            return [f"coord({fx}, {fy}).press(forDuration: 0.1, thenDragTo: coord({tx}, {ty}))"]
-        return ["// TODO: coordinate swipe (from/to) is not generated"]
-    if step.drag is not None:
-        # XCUITest's `swipeX()` is a real drag, so an element-anchored `drag` (BE-0227) emits the
-        # same primitive a directional `swipe` does — on iOS a drag both scrolls and moves handles.
-        return [f"{_element(step.drag.on.as_selector())}.{_SWIFT_DIRECTION[step.drag.direction]}()"]
-    if step.scroll is not None:
-        # XCUITest has no single robust scroll-to-element primitive: `swipeUp()` scrolls a fixed
-        # amount without re-querying (so it can under- or over-shoot), and `firstMatch` waits do not
-        # scroll. Faithfully reproducing `scroll`'s bounded, re-querying loop is a hand-written helper,
-        # so emit a labeled TODO rather than an unchecked `swipeUp()` chain that fakes the action (BE-0326).
-        return [
-            "// TODO: scroll to reveal an element — XCUITest has no single robust scroll-to-element; not generated"
-        ]
-    if step.wait is not None:
-        w = step.wait
-        if w.for_ is not None:
-            return [
-                f"XCTAssertTrue({_element(w.for_.as_selector())}"
-                f'.waitForExistence(timeout: {w.timeout}), "wait for element")'
-            ]
-        if isinstance(w.until, Gone):
-            return [
-                f"XCTAssertTrue({_element(w.until.gone.as_selector())}"
-                f'.waitForNonExistence(timeout: {w.timeout}), "wait until gone")'
-            ]
-        if isinstance(w.until, WaitRequest):
-            return [
-                f"// TODO: wait until request ({request_label(w.until.request)}) — {_NO_NETWORK}"
-            ]
-        if w.until == "renderSettled":
-            # A strict condition with no equivalent here, so never passed off as an auto-wait (BE-0547).
-            return [
-                "// TODO: wait until renderSettled — the generated test cannot compare render grids"
-            ]
-        return [f"// settle wait ({w.until}) — XCUITest auto-waits for hittability"]
-    if step.assert_ is not None:
-        return [line for a in step.assert_ for line in _emit_assertion(a)]
-    if (todo := device_group_todo(step)) is not None:
-        return [todo]
-    if (todo := eval_todo(step)) is not None:
-        return [todo]
-    if (todo := parse_json_todo(step)) is not None:
-        return [todo]
-    if (todo := parallel_todo(step)) is not None:
-        return [todo]
-    if (todo := websocket_todo(step)) is not None:
-        return [todo]
-    if step.relaunch is not None:
-        return ["app.terminate()", "app.launch()"]
-    if step.navigate is not None:
-        # Web-only (BE-0464); an iOS deep link is a separate item, so there is nothing to generate.
-        return [f"// TODO: navigate(url: {_s(step.navigate.url)}) — web-only; not generated"]
-    if step.set_viewport is not None:
-        # Web-only (BE-0528): a device's screen has no size a test can set.
-        v = step.set_viewport
-        return [
-            f"// TODO: setViewport(width: {v.width}, height: {v.height}) — web-only; not generated"
-        ]
-    if step.open_url is not None:
-        url = step.open_url.url
-        if "${" in url:
-            # Substituted by the runner at run time; the generated test has no binding to read it from.
-            return [f"// TODO: openUrl({_s(url)}) — runtime-substituted URL; not generated"]
-        # The call the runner's `/app/openUrl` route makes (BE-0487), guarded as the runner guards it:
-        # `open(_:)` exists from iOS 16.4, and a test target may deploy to an earlier system.
-        return [
-            "if #available(iOS 16.4, *) {",
-            f"    app.open(URL(string: {_s(url.strip())})!)",
-            "} else {",
-            '    XCTFail("openUrl needs iOS 16.4 or later")',
-            "}",
-        ]
-    if step.set_clipboard is not None:
-        # simctl-backed in bajutsu; not currently generated for XCUITest (BE-0052).
-        return [
-            f"// TODO: setClipboard(text: {_s(step.set_clipboard.text)}) — simctl pbcopy; not generated"
-        ]
-    if step.foreground is not None:
-        return ["// TODO: foreground() — simctl launch (resume); not generated"]
-    if step.set_location is not None:
-        # simctl-backed device control; no app-level XCUITest equivalent (BE-0026).
-        loc = step.set_location
-        return [
-            f"// TODO: setLocation(lat: {loc.lat}, lon: {loc.lon}) — simctl location; not generated"
-        ]
-    if step.set_orientation is not None:
-        # The four scenario names are `UIDeviceOrientation`'s own case names (BE-0585).
-        return [f"XCUIDevice.shared.orientation = .{step.set_orientation}"]
-    if step.push is not None:
-        return ["// TODO: push — simctl push (APNs payload); not generated"]
-    if (todo := totp_todo(step)) is not None:
-        # A runner-side RFC 6238 OTP (`totp` / `otp`); no XCUITest equivalent (BE-0046).
-        return [todo]
-    if step.email is not None:
-        # Polls a mail server in the bajutsu runner; no XCUITest equivalent (BE-0046).
-        return [
-            f"// TODO: email(into: {step.email.extract.var}) — poll mailbox + extract; not generated"
-        ]
-    if step.generate is not None:
-        # A value computed in the bajutsu runner (a generator draw or a clock read), not on the
-        # device; no XCUITest equivalent (BE-0377).
-        kind = "random" if step.generate.random is not None else "datetime"
-        return [
-            f"// TODO: generate({kind}, into: {step.generate.into.var}) — runner-computed value; "
-            "not generated"
-        ]
-    if step.manual is not None:
-        # A human takeover (BE-0185): an operation only a human can perform. No generated-test
-        # equivalent — a labeled TODO the author wires (a bypass) or performs, never a silent skip.
-        return [f"// TODO: manual step — {manual_todo(step.manual.label, step.manual.bypass)}"]
-    return ["// TODO: unsupported step"]
+    return emit_by_kind(_STEP_EMITTERS, step)
 
 
 # One branch per assertion kind: the count tracks the schema's size, not tangled logic, and a split

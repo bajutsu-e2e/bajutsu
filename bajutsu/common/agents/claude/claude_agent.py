@@ -28,7 +28,7 @@ MODEL = "claude-opus-4-8"
 # short enough that an occasional CLI hang fails fast and the loop proceeds without a plan.
 PLAN_TIMEOUT_S = 60.0
 
-SYSTEM_PROMPT = """You are an iOS end-to-end test author. You drive an app on the \
+AUTHOR_SYSTEM_PROMPT = """You are an iOS end-to-end test author. You drive an app on the \
 iOS Simulator to accomplish a goal, then record the steps as a deterministic test.
 
 Each turn you receive the goal and the screen's accessibility elements. A screenshot \
@@ -117,7 +117,7 @@ shows it before finishing; if not, keep acting. Then provide assertions that \
 prove it — prefer `valueEquals` against an element's `value`, or `labelContains` \
 when the number is part of the label (e.g. a "Count: 2" text)."""
 
-PLAN_SYSTEM = """You are an iOS end-to-end test author. Before driving the app, break the \
+PLANNER_SYSTEM_PROMPT = """You are an iOS end-to-end test author. Before driving the app, break the \
 user's goal into a short, ordered list of concrete, human-readable steps — the procedure a \
 tester would follow on screen to accomplish it.
 
@@ -357,7 +357,7 @@ class ClaudeAgent(ClaudeBackedAgent):
         # Force one tool call; no thinking with forced choice.
         response = self._ensure_backend().create_message(
             MessageRequest(
-                system=SYSTEM_PROMPT + self._lang,
+                system=AUTHOR_SYSTEM_PROMPT + self._lang,
                 messages=[Message(role="user", content=_user_content(observation, self._redactor))],
                 tools=TOOLS,
                 tool_choice=AnyTool(),
@@ -372,7 +372,7 @@ class ClaudeAgent(ClaudeBackedAgent):
     def plan(self, goal: str) -> list[str]:
         response = self._ensure_backend().create_message(
             MessageRequest(
-                system=PLAN_SYSTEM + self._lang,
+                system=PLANNER_SYSTEM_PROMPT + self._lang,
                 messages=[Message(role="user", content=[TextPart(text=f"Goal: {goal}")])],
                 tools=[PLAN_TOOL],
                 tool_choice=NamedTool(name="plan"),  # force the plan call

@@ -9,6 +9,7 @@ import typer
 import yaml
 from typer.testing import CliRunner
 
+from bajutsu.cli import _shared as cli_shared
 from bajutsu.cli import app
 from bajutsu.cli._shared import _refuse_out_in_checkout
 from bajutsu.common.agents.protocols import Observation, Proposal
@@ -177,7 +178,7 @@ def test_record_masks_a_secret_in_the_auto_named_file_and_the_console(
             monkeypatch.setenv("PASSWORD", "hunter2")  # as `os.environ.update(lease.env)` does
             return udid
 
-        monkeypatch.setattr(record_cli, "_device_udid_or_exit", lease)
+        monkeypatch.setattr(cli_shared, "_device_udid_or_exit", lease)
     else:
         monkeypatch.setenv("PASSWORD", "hunter2")
     field: base.Element = {
