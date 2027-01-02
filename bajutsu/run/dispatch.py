@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import sys
 import time
 from collections.abc import Callable, Mapping
@@ -71,7 +72,10 @@ from bajutsu.run.device_matrix import (
     not_applicable_record,
     participants_of,
 )
-from bajutsu.run.plan import _logger, _RunPlan
+from bajutsu.run.plan import _RunPlan
+
+# The command's own logger name, so a filter on it still sees what moved out of `cli.py`.
+_logger = logging.getLogger("bajutsu.run.cli")
 
 
 def _printed_masker(effs: Mapping[str, Effective]) -> PatternMasker:

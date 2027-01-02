@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -35,8 +34,6 @@ from bajutsu.common.scenario import (
 from bajutsu.run.device_matrix import (
     DeviceMatrix,
 )
-
-_logger = logging.getLogger("bajutsu.run.cli")
 
 
 @dataclass(frozen=True)
