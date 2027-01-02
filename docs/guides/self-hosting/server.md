@@ -213,7 +213,7 @@ The same mode limits the environment variables a config names. See [`secret_scop
 
 A posture command runs under `allow` alone. A container has no Mac to pose a Simulator on. Under any other mode the `setPosture` step fails and names the source and the mode ([posture config](../../reference/config-posture.md#external-command)).
 
-A worker that sets `sandbox` itself exits at startup without `docker` ([`worker_capabilities.py`](../../../bajutsu/serve/cli/worker_capabilities.py)). A default `sandbox` without Docker leaves that source unadvertised. Such a job waits for a worker that can run it. A `hooks` component file from a stricter source applies the stricter mode. The run manifest records each decision, and the report prints it.
+A worker that sets `sandbox` itself needs `docker` on its path. It exits at startup without it ([`worker_capabilities.py`](../../../bajutsu/serve/cli/worker_capabilities.py)). A default `sandbox` without Docker leaves that source unadvertised. Such a job waits for a worker that can run it. A `hooks` component file from a stricter source applies the stricter mode. The run manifest records each decision, and the report prints it.
 
 ```yaml
 version: 1

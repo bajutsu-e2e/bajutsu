@@ -18,7 +18,7 @@ from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 from bajutsu.serve import InMemoryLogBus
 from bajutsu.serve.cli import worker_http
 from bajutsu.serve.cli.worker_devices import JobDevices
-from bajutsu.serve.cli.worker_heartbeat import _abandon_run
+from bajutsu.serve.cli.worker_lease import _abandon_run
 from bajutsu.serve.jobs import _runs_dir_of
 from bajutsu.serve.operations.worker import (
     WORKER_LOG_BATCH_BYTES,

@@ -175,13 +175,14 @@ The worker keeps one concern per module under [`bajutsu/serve/cli/`](../../bajut
 | [`worker.py`](../../bajutsu/serve/cli/worker.py) | The command and its one-job-at-a-time poll loop. |
 | [`worker_slots.py`](../../bajutsu/serve/cli/worker_slots.py) | Several jobs at once on a device-cloud worker. |
 | [`worker_capabilities.py`](../../bajutsu/serve/cli/worker_capabilities.py) | Advertised tokens and startup checks. |
-| [`worker_lease.py`](../../bajutsu/serve/cli/worker_lease.py) | Lease, decline, and result posts. |
-| [`worker_heartbeat.py`](../../bajutsu/serve/cli/worker_heartbeat.py) | Lease renewal and abandoning a lost run. |
+| [`worker_lease.py`](../../bajutsu/serve/cli/worker_lease.py) | Lease, decline, and result posts, and abandoning a lost run. |
+| [`worker_heartbeat.py`](../../bajutsu/serve/cli/worker_heartbeat.py) | Lease renewal and watching for a lost lease. |
 | [`worker_log.py`](../../bajutsu/serve/cli/worker_log.py) | Live log, relay posts, and `console.log`. |
 | [`worker_execution.py`](../../bajutsu/serve/cli/worker_execution.py) | Running a job, leased or `--once`. |
 | [`worker_workspace.py`](../../bajutsu/serve/cli/worker_workspace.py) | Workspaces, bundles, overrides, and baselines. |
 | [`worker_upload.py`](../../bajutsu/serve/cli/worker_upload.py) | Presigned run-tree and evidence uploads. |
 | [`worker_http.py`](../../bajutsu/serve/cli/worker_http.py) | The HTTP transport the others share. |
+| [`worker_devices.py`](../../bajutsu/serve/cli/worker_devices.py) | Borrowing a claimed job's devices from the lease broker. |
 
 `record` and `crawl` jobs use [`worker_relay.py`](../../bajutsu/serve/cli/worker_relay.py). `ArtifactStreamer` streams artifacts while the job runs. `HandoffRelay` carries human prompts to the UI and back.
 

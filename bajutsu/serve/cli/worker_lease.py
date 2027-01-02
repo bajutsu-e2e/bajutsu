@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -14,6 +15,7 @@ import typer
 from bajutsu.serve.cli import worker_http
 from bajutsu.serve.cli.worker_upload import _sign_evidence, _upload_evidence
 from bajutsu.serve.helpers import unsafe_env_name, warn_unsafe_env_name
+from bajutsu.serve.server.worker_job import CancelRelay as _CancelRelay
 from bajutsu.serve.upload_artifacts import OVERRIDE_KINDS
 
 _logger = logging.getLogger("bajutsu.worker")
@@ -32,6 +34,15 @@ _LEASE_TIMEOUT_SECONDS = 30.0
 # 2 s of backoff come to about 63 s, the same bound as the decline post. A later try would otherwise
 # reach a lease already reclaimed and re-run a finished job.
 _RESULT_ATTEMPTS, _RESULT_RETRY_SECONDS, _RESULT_TIMEOUT_SECONDS = 3, 1.0, 20.0
+
+
+def _abandon_run(relay: _CancelRelay | None, lost: threading.Event | None) -> None:
+    """Stop a run whose lease another worker may now hold; its result is dropped."""
+    # *lost* first: a cloud-batch poll seeing both leaves the remote run to the new holder.
+    if lost is not None:
+        lost.set()
+    if relay is not None:
+        relay.request()
 
 
 def _lease(

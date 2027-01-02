@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from urllib.error import URLError
 
 from bajutsu.serve.cli import worker_http
+from bajutsu.serve.cli.worker_lease import _abandon_run
 from bajutsu.serve.server.worker_job import CancelRelay as _CancelRelay
 
 if TYPE_CHECKING:
@@ -20,15 +21,6 @@ _logger = logging.getLogger("bajutsu.worker")
 # Heartbeat well under the control plane's default lease timeout (DEFAULT_LEASE_TIMEOUT_SECONDS) so
 # a legitimately long run is never mistaken for a dead worker and reclaimed (BE-0016).
 DEFAULT_HEARTBEAT_INTERVAL = 30.0
-
-
-def _abandon_run(relay: _CancelRelay | None, lost: threading.Event | None) -> None:
-    """Stop a run whose lease another worker may now hold; its result is dropped."""
-    # *lost* first: a cloud-batch poll seeing both leaves the remote run to the new holder.
-    if lost is not None:
-        lost.set()
-    if relay is not None:
-        relay.request()
 
 
 def _beat_and_stream(
