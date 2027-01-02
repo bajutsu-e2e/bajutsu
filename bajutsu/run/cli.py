@@ -9,13 +9,9 @@ import sys
 import typing
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, NamedTuple
-
-if TYPE_CHECKING:
-    pass
-
 from enum import StrEnum
+from pathlib import Path
+from typing import Annotated, Any, NamedTuple
 
 import typer
 

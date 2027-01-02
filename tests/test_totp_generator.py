@@ -94,7 +94,7 @@ def test_otp_requires_a_generator_name(otp: dict[str, object]) -> None:
 def test_totp_name_registers_the_secret_and_still_writes_into() -> None:
     step = Step.model_validate({"totp": {"secret": _SEED, "name": "main", "into": {"var": "c"}}})
     bindings: dict[str, str] = {}
-    _do_totp(ActionContext(FakeDriver([]), step, bindings=bindings))
+    _do_totp(ActionContext(FakeDriver([]), step, bindings=bindings, relaunch=None, control=None))
     assert bindings[generator_key("main")] == _SEED
     assert bindings["vars.c"].isdigit()
 
@@ -110,12 +110,14 @@ def test_otp_writes_the_current_code_of_the_named_generator(
             FakeDriver([]),
             Step.model_validate({"totp": {"secret": _SEED, "name": "main"}}),
             bindings=bindings,
+            relaunch=None,
+            control=None,
         )
     )
     # Later in the run, in a different window: the code follows the clock at the `otp` step.
     clock[0] += 120
     otp = Step.model_validate({"otp": {"from": "main", "into": {"var": "code"}}})
-    _do_otp(ActionContext(FakeDriver([]), otp, bindings=bindings))
+    _do_otp(ActionContext(FakeDriver([]), otp, bindings=bindings, relaunch=None, control=None))
     assert bindings["vars.code"] == totp(_SEED, now=clock[0])
     assert bindings["vars.code"] != totp(_SEED, now=clock[0] - 120)
 
@@ -123,12 +125,12 @@ def test_otp_writes_the_current_code_of_the_named_generator(
 def test_otp_without_a_registered_generator_fails_the_step() -> None:
     otp = Step.model_validate({"otp": {"from": "main", "into": {"var": "code"}}})
     with pytest.raises(base.SelectorError, match="no totp generator named 'main'"):
-        _do_otp(ActionContext(FakeDriver([]), otp, bindings={}))
+        _do_otp(ActionContext(FakeDriver([]), otp, bindings={}, relaunch=None, control=None))
 
 
 def test_otp_without_bindings_is_a_noop() -> None:
     otp = Step.model_validate({"otp": {"from": "main", "into": {"var": "code"}}})
-    _do_otp(ActionContext(FakeDriver([]), otp))
+    _do_otp(ActionContext(FakeDriver([]), otp, relaunch=None, control=None, bindings=None))
 
 
 def test_a_register_only_step_still_rejects_a_bad_secret() -> None:
@@ -137,7 +139,9 @@ def test_a_register_only_step_still_rejects_a_bad_secret() -> None:
     step = Step.model_validate({"totp": {"secret": secret, "name": "main"}})
     bindings: dict[str, str] = {}
     with pytest.raises(base.SelectorError) as exc:
-        _do_totp(ActionContext(FakeDriver([]), step, bindings=bindings))
+        _do_totp(
+            ActionContext(FakeDriver([]), step, bindings=bindings, relaunch=None, control=None)
+        )
     assert secret not in str(exc.value)
     assert generator_key("main") not in bindings
 
@@ -171,7 +175,9 @@ def test_a_name_reused_for_another_secret_fails_the_step() -> None:
     bindings = {generator_key("main"): _SEED}
     step = Step.model_validate({"totp": {"secret": other, "name": "main"}})
     with pytest.raises(base.SelectorError, match="already registered") as exc:
-        _do_totp(ActionContext(FakeDriver([]), step, bindings=bindings))
+        _do_totp(
+            ActionContext(FakeDriver([]), step, bindings=bindings, relaunch=None, control=None)
+        )
     assert other not in str(exc.value) and _SEED not in str(exc.value)
     assert bindings[generator_key("main")] == _SEED
 
@@ -183,6 +189,8 @@ def test_the_same_secret_registers_again() -> None:
             FakeDriver([]),
             Step.model_validate({"totp": {"secret": _SEED, "name": "main"}}),
             bindings=bindings,
+            relaunch=None,
+            control=None,
         )
     )
     assert bindings[generator_key("main")] == _SEED

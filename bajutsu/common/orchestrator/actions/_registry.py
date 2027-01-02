@@ -77,9 +77,9 @@ class ActionContext:
 
     driver: base.Driver
     step: Step
-    relaunch: RelaunchFn | None = None
-    control: DeviceControl | None = None
-    bindings: dict[str, str] | None = None
+    relaunch: RelaunchFn | None
+    control: DeviceControl | None
+    bindings: dict[str, str] | None
 
 
 # One-shot action handlers, keyed by action kind, filled by the `@_handler(kind)` decorator.

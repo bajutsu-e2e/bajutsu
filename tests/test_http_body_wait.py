@@ -513,7 +513,9 @@ def test_the_registered_handler_sends_one_request() -> None:
     bindings: dict[str, str] = {}
     with _serving(_bodies(["hello"], calls)) as port:
         step = Step.model_validate({"http": {"url": f"http://127.0.0.1:{port}/", "saveBody": "b"}})
-        http_handler._do_http_action(ActionContext(FakeDriver([]), step, bindings=bindings))
+        http_handler._do_http_action(
+            ActionContext(FakeDriver([]), step, bindings=bindings, relaunch=None, control=None)
+        )
     assert bindings == {"vars.b": "hello"}
 
 

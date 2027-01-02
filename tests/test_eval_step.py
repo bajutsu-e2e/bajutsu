@@ -300,14 +300,30 @@ def test_an_unbound_token_fails_rather_than_running_on_its_literal_text() -> Non
 
 def test_the_handler_writes_vars_and_a_failure_writes_nothing() -> None:
     bindings = {"vars.v": "before"}
-    _do_eval(ActionContext(FakeDriver([]), _step(["trim"], src=" a "), bindings=bindings))
+    _do_eval(
+        ActionContext(
+            FakeDriver([]),
+            _step(["trim"], src=" a "),
+            bindings=bindings,
+            relaunch=None,
+            control=None,
+        )
+    )
     assert bindings["vars.v"] == "a"
     with pytest.raises(base.SelectorError, match=r"^eval: op 1 \(regex\)"):
         _do_eval(
-            ActionContext(FakeDriver([]), _step([{"regex": {"pattern": "z"}}]), bindings=bindings)
+            ActionContext(
+                FakeDriver([]),
+                _step([{"regex": {"pattern": "z"}}]),
+                bindings=bindings,
+                relaunch=None,
+                control=None,
+            )
         )
     assert bindings["vars.v"] == "a"
-    _do_eval(ActionContext(FakeDriver([]), _step(["trim"])))  # no scope: a no-op
+    _do_eval(
+        ActionContext(FakeDriver([]), _step(["trim"]), relaunch=None, control=None, bindings=None)
+    )  # no scope: a no-op
 
 
 # --- secret status ---
