@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 from bajutsu.common import backends
 from bajutsu.common.backend_cli import simctl
@@ -65,20 +65,20 @@ class WebEnvironment:
             )
         context = _resolved_context(pre.web_context, eff.base_dir)
         _check_header_browser(context, web.browser)
-        context_kwargs: dict[str, Any] = {"web_context": context} if context is not None else {}
         driver = backends.make_driver(
             self._actuator,
             "",
-            base_url=web.base_url,
-            headless=web.headless,
-            browser=web.browser,
-            device_mode=web.device_mode,
-            viewport=web.viewport,
-            device_scale_factor=web.device_scale_factor,
-            id_attributes=web.id_attributes,
-            record_video_dir=record_video_dir,
-            # Passed only when set, so a driver built for a target with no block is built as before.
-            **context_kwargs,
+            backends.WebDeps(
+                base_url=web.base_url,
+                headless=web.headless,
+                browser=web.browser,
+                device_mode=web.device_mode,
+                viewport=web.viewport,
+                device_scale_factor=web.device_scale_factor,
+                id_attributes=web.id_attributes,
+                record_video_dir=record_video_dir,
+                web_context=context,
+            ),
         )
         lifecycle = cast(base.BackendLifecycle, driver)  # web-only lifecycle, confined to this env
         try:

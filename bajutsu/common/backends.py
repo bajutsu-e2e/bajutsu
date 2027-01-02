@@ -687,102 +687,140 @@ def select_actuator_for_scenario(
     return avail[-1]  # richest available (cost order, cheapest first); preflight names its gaps
 
 
-def make_driver(
-    actuator: str,
-    udid: str,
-    *,
-    base_url: str | None = None,
-    headless: bool = True,
-    browser: str = "chromium",
-    device_mode: str = "desktop",
-    viewport: tuple[int, int] | None = None,
-    device_scale_factor: float | None = None,
-    id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
-    record_video_dir: Path | None = None,
-    web_context: WebContext | None = None,
-    runner_port: int = 0,
-    runner_token: str | None = None,
-    runner_alive: Callable[[], bool] | None = None,
-    on_stall: Callable[[], None] | None = None,
-    fetch_hierarchy: HierarchyFetch | None = None,
-    fetch_clock: ClockFetch | None = None,
-    act: ActFn | None = None,
-    type_on_device: TypeFn | None = None,
-    keys_on_device: KeysFn | None = None,
-    set_picker_value: PickerFn | None = None,
-    gesture_on_device: GestureFn | None = None,
-    render_grid_on_device: RenderGridFn | None = None,
-    channel_recovery: ChannelRecovery | None = None,
-    channel_start_failure: str | None = None,
-    device_os: DeviceOS | None = None,
-    is_real_device: bool = False,
-    package: str | None = None,
-    api_level: int | None = None,
-    launched_at: Callable[[], tuple[float, str] | None] | None = None,
-    zorder: ZOrderSource | None = None,
-    url_schemes: UrlSchemeSource | None = None,
-    touch_monitor: TouchVerdictSource | None = None,
-    step_execution: StepExecution = DEFAULT_STEP_EXECUTION,
-) -> base.Driver:
-    """Construct the driver for an actuator, wiring up its backend-specific arguments.
+@dataclass(frozen=True)
+class AdbDeps:
+    """What `make_driver` wires into the adb driver.
 
-    The adb backend reads through `fetch_hierarchy` (the resident-server channel, BE-0245) when one is
-    supplied, else via `uiautomator dump`, and takes a `fetch_clock` device-clock probe to anchor its
-    read-lag barrier (BE-0332 Unit 3). `act` is that channel's actuation endpoint: with it a `tap`
-    resolves its target on the device, so no host-computed coordinate is injected; without it the
-    coordinate actuators stand in. `type_on_device` is its text endpoint, the route for text `input
-    text` cannot carry, `keys_on_device` its key-event endpoint for the text it can (BE-0548),
-    `gesture_on_device` its two-finger endpoint, the route for `pinch` /
-    `rotate` that needs no root, `set_picker_value` its wheel endpoint (BE-0480), and
-    `render_grid_on_device` its luminance-grid capture (BE-0547). Every other actuator ignores all
-    eight. The xcuitest backend reads
-    `runner_alive` — the environment's `xcodebuild`-process liveness check — so crash-recovery can fail
-    fast on a runner whose process has exited — and `runner_token`, the per-spawn secret that
-    runner requires on its channel. It also takes `on_stall`, the environment's bounded
-    diagnostics capture (BE-0361), called when that same layer declares a mid-run crash, and
-    `device_os`, the parsed OS version of the device it is driving (BE-0358), so a driver-level
-    failure can name the OS it happened on. `zorder` is the in-app responder that measures each
-    element's front-to-back position (BE-0355); without one, or with an app that never answers,
-    every element keeps the `nativeZ: None` a backend with no such hook owes its reader. `url_schemes`
-    names the URL schemes an app's build declares, for `openUrl` to check (BE-0487).
-    `step_execution` is where its taps resolve (BE-0409). Every other actuator ignores all six. `device_os`
-    travels as a keyword rather than as a `Driver` member because that Protocol is
+    It reads through `fetch_hierarchy` (the resident-server channel, BE-0245) when one is supplied,
+    else via `uiautomator dump`, and takes a `fetch_clock` device-clock probe to anchor its read-lag
+    barrier (BE-0332 Unit 3). `act` is that channel's actuation endpoint: with it a `tap` resolves its
+    target on the device, so no host-computed coordinate is injected; without it the coordinate
+    actuators stand in. `type_on_device` is its text endpoint, the route for text `input text` cannot
+    carry, `keys_on_device` its key-event endpoint for the text it can (BE-0548), `gesture_on_device`
+    its two-finger endpoint, the route for `pinch` / `rotate` that needs no root, `set_picker_value`
+    its wheel endpoint (BE-0480), and `render_grid_on_device` its luminance-grid capture (BE-0547).
+
+    `package`, `api_level` and `launched_at` are the inputs of BE-0424's app-crash signal, and all
+    three default to the value that makes it answer "cannot confirm" up front: `dumpsys activity
+    exit-info` with no package reports *every* package on the device, so a silently defaulted `None`
+    would let it confirm some other process's crash as this app's. Every scenario-run `AdbDriver` is
+    built where the package is in scope, but `make_driver` has callers that pass no deps
+    (`serve/operations/_common.py`, `common/doctor/_functions.py`), and failing closed is what keeps
+    one of those from inheriting the unsafe answer.
+    """
+
+    fetch_hierarchy: HierarchyFetch | None = None
+    fetch_clock: ClockFetch | None = None
+    act: ActFn | None = None
+    type_on_device: TypeFn | None = None
+    keys_on_device: KeysFn | None = None
+    set_picker_value: PickerFn | None = None
+    gesture_on_device: GestureFn | None = None
+    render_grid_on_device: RenderGridFn | None = None
+    channel_recovery: ChannelRecovery | None = None
+    channel_start_failure: str | None = None
+    package: str | None = None
+    api_level: int | None = None
+    launched_at: Callable[[], tuple[float, str] | None] | None = None
+
+
+@dataclass(frozen=True)
+class XcuitestDeps:
+    """What `make_driver` wires into the xcuitest driver.
+
+    `runner_alive` is the environment's `xcodebuild`-process liveness check, so crash recovery can
+    fail fast on a runner whose process has exited, and `runner_token` the per-spawn secret that
+    runner requires on its channel. `on_stall` is the environment's bounded diagnostics capture
+    (BE-0361), called when that same layer declares a mid-run crash, and `device_os` the parsed OS
+    version of the device it is driving (BE-0358), so a driver-level failure can name the OS it
+    happened on. `zorder` is the in-app responder that measures each element's front-to-back position
+    (BE-0355); without one, or with an app that never answers, every element keeps the `nativeZ: None`
+    a backend with no such hook owes its reader. `url_schemes` names the URL schemes an app's build
+    declares, for `openUrl` to check (BE-0487). `step_execution` is where its taps resolve (BE-0409).
+    `is_real_device` scopes the app-crash signal (BE-0424) out on a real iPhone.
+
+    `device_os` travels here rather than as a `Driver` member because that Protocol is
     `@runtime_checkable` with no shared base class: a data member there would be a declaration every
     backend and every inline test double has to repeat.
+    """
 
-    Four more keywords feed BE-0424's app-crash signal, all travelling for that same reason.
-    `is_real_device` scopes the xcuitest signal out on a real iPhone. `package`, `api_level` and
-    `launched_at` are the adb signal's own inputs, and all three default to the value that makes it
-    answer "cannot confirm" up front: `dumpsys activity exit-info` with no package reports *every*
-    package on the device, so a silently defaulted `None` would let it confirm some other process's
-    crash as this app's. Every scenario-run `AdbDriver` is built where the package is in scope, but
-    `make_driver` has callers that pass neither (`serve/operations/_common.py`,
-    `common/doctor/_functions.py`), and failing closed is what keeps one of those from inheriting the
-    unsafe answer.
+    runner_port: int = 0
+    runner_token: str | None = None
+    runner_alive: Callable[[], bool] | None = None
+    on_stall: Callable[[], None] | None = None
+    device_os: DeviceOS | None = None
+    is_real_device: bool = False
+    zorder: ZOrderSource | None = None
+    url_schemes: UrlSchemeSource | None = None
+    touch_monitor: TouchVerdictSource | None = None
+    step_execution: StepExecution = DEFAULT_STEP_EXECUTION
+
+
+@dataclass(frozen=True)
+class WebDeps:
+    """What `make_driver` wires into the web (Playwright) driver. `base_url` is required."""
+
+    base_url: str | None = None
+    headless: bool = True
+    browser: str = "chromium"
+    device_mode: str = "desktop"
+    viewport: tuple[int, int] | None = None
+    device_scale_factor: float | None = None
+    id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES
+    record_video_dir: Path | None = None
+    web_context: WebContext | None = None
+
+
+DriverDeps = AdbDeps | XcuitestDeps | WebDeps
+
+
+def _deps_as[D: (AdbDeps, XcuitestDeps, WebDeps)](
+    actuator: str, deps: DriverDeps | None, kind: type[D]
+) -> D:
+    """*deps* as the actuator's own kind, its all-default value when the caller passed none."""
+    if deps is None:
+        return kind()
+    if not isinstance(deps, kind):
+        raise TypeError(f"backend {actuator!r} takes {kind.__name__}, not {type(deps).__name__}")
+    return deps
+
+
+def make_driver(actuator: str, udid: str, deps: DriverDeps | None = None) -> base.Driver:
+    """Construct the driver for an actuator, wiring up its backend-specific dependencies.
+
+    `deps` is the actuator's own `AdbDeps`, `XcuitestDeps`, or `WebDeps`, and None stands for that
+    class's defaults. `fake` takes none and ignores whatever it is given.
+
+    Raises:
+        TypeError: `deps` belongs to another actuator.
+        ValueError: The actuator is unknown, or a required dependency is missing.
+        NotImplementedError: The actuator is planned but has no driver yet.
     """
     if actuator == "adb":
         from bajutsu.common.drivers.adb import AdbDriver
 
+        adb = _deps_as(actuator, deps, AdbDeps)
         return AdbDriver(
             udid,
-            fetch_hierarchy=fetch_hierarchy,
-            fetch_clock=fetch_clock,
-            act=act,
-            type_on_device=type_on_device,
-            keys_on_device=keys_on_device,
-            set_picker_value=set_picker_value,
-            gesture_on_device=gesture_on_device,
-            render_grid_on_device=render_grid_on_device,
-            channel_recovery=channel_recovery,
-            channel_start_failure=channel_start_failure,
-            package=package,
-            api_level=api_level,
-            launched_at=launched_at,
+            fetch_hierarchy=adb.fetch_hierarchy,
+            fetch_clock=adb.fetch_clock,
+            act=adb.act,
+            type_on_device=adb.type_on_device,
+            keys_on_device=adb.keys_on_device,
+            set_picker_value=adb.set_picker_value,
+            gesture_on_device=adb.gesture_on_device,
+            render_grid_on_device=adb.render_grid_on_device,
+            channel_recovery=adb.channel_recovery,
+            channel_start_failure=adb.channel_start_failure,
+            package=adb.package,
+            api_level=adb.api_level,
+            launched_at=adb.launched_at,
         )
     if actuator == "fake":
         return FakeDriver([])
     if actuator == "xcuitest":
-        if runner_port <= 0:
+        xcuitest = _deps_as(actuator, deps, XcuitestDeps)
+        if xcuitest.runner_port <= 0:
             raise ValueError(
                 "xcuitest backend requires a runner_port (the runner must be started first)"
             )
@@ -790,33 +828,34 @@ def make_driver(
 
         return XcuitestDriver(
             host="127.0.0.1",
-            port=runner_port,
-            token=runner_token,
-            runner_alive=runner_alive,
-            on_stall=on_stall,
-            device_os=device_os,
-            is_real_device=is_real_device,
-            zorder=zorder,
-            url_schemes=url_schemes,
-            touch_monitor=touch_monitor,
-            step_execution=step_execution,
+            port=xcuitest.runner_port,
+            token=xcuitest.runner_token,
+            runner_alive=xcuitest.runner_alive,
+            on_stall=xcuitest.on_stall,
+            device_os=xcuitest.device_os,
+            is_real_device=xcuitest.is_real_device,
+            zorder=xcuitest.zorder,
+            url_schemes=xcuitest.url_schemes,
+            touch_monitor=xcuitest.touch_monitor,
+            step_execution=xcuitest.step_execution,
         )
     if actuator == "playwright":
         # Lazy: keep Playwright (a heavy optional dep) off the default import path.
         from bajutsu.common.drivers.playwright import PlaywrightDriver
 
-        if not base_url:
+        web = _deps_as(actuator, deps, WebDeps)
+        if not web.base_url:
             raise ValueError("web backend requires base_url (set targets.<name>.subject.url)")
         return PlaywrightDriver(
-            base_url,
-            headless=headless,
-            browser=browser,
-            device_mode=device_mode,
-            viewport=viewport,
-            device_scale_factor=device_scale_factor,
-            id_attributes=id_attributes,
-            record_video_dir=record_video_dir,
-            web_context=web_context,
+            web.base_url,
+            headless=web.headless,
+            browser=web.browser,
+            device_mode=web.device_mode,
+            viewport=web.viewport,
+            device_scale_factor=web.device_scale_factor,
+            id_attributes=web.id_attributes,
+            record_video_dir=web.record_video_dir,
+            web_context=web.web_context,
         )
     if actuator in KNOWN_ACTUATORS:
         raise NotImplementedError(

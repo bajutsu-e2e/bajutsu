@@ -7,6 +7,9 @@ from typing import Any
 import pytest
 
 from bajutsu.common.backends import (
+    AdbDeps,
+    WebDeps,
+    XcuitestDeps,
     _cost_ordered,
     capabilities_for_run,
     default_available,
@@ -307,7 +310,7 @@ def test_make_driver_threads_fetch_hierarchy_to_the_adb_driver() -> None:
         '<node index="0" class="android.widget.Button" resource-id="stable.submit" '
         'text="送信" bounds="[0,0][10,10]" /></hierarchy>'
     )
-    driver = make_driver("adb", "U", fetch_hierarchy=lambda _since: HierarchyRead(xml))
+    driver = make_driver("adb", "U", AdbDeps(fetch_hierarchy=lambda _since: HierarchyRead(xml)))
     assert driver.name == "adb"
     assert len(driver.query()) == 1  # read came from the fetch, not a dump subprocess
 
@@ -332,7 +335,7 @@ def test_make_driver_forwards_browser_engine(monkeypatch: pytest.MonkeyPatch) ->
             captured.update(kwargs)
 
     monkeypatch.setattr(pw_mod, "PlaywrightDriver", _Recorder)
-    make_driver("playwright", "", base_url="http://app.test/", browser="webkit")
+    make_driver("playwright", "", WebDeps(base_url="http://app.test/", browser="webkit"))
     assert captured["browser"] == "webkit"
 
 
@@ -346,14 +349,14 @@ def test_make_driver_browser_defaults_to_chromium(monkeypatch: pytest.MonkeyPatc
             captured.update(kwargs)
 
     monkeypatch.setattr(pw_mod, "PlaywrightDriver", _Recorder)
-    make_driver("playwright", "", base_url="http://app.test/")
+    make_driver("playwright", "", WebDeps(base_url="http://app.test/"))
     assert captured["browser"] == "chromium"
 
 
 def test_make_driver_xcuitest() -> None:
     from bajutsu.common.drivers.xcuitest import XcuitestDriver
 
-    driver = make_driver("xcuitest", "UDID-1", runner_port=9999)
+    driver = make_driver("xcuitest", "UDID-1", XcuitestDeps(runner_port=9999))
     assert isinstance(driver, XcuitestDriver)
     assert base.Capability.SEMANTIC_TAP in driver.capabilities()
     assert base.Capability.MULTI_TOUCH in driver.capabilities()
@@ -379,10 +382,12 @@ def test_make_driver_forwards_the_xcuitest_diagnostics_hook(
     make_driver(
         "xcuitest",
         "UDID-1",
-        runner_port=9999,
-        runner_token="s3cret",
-        runner_alive=lambda: True,
-        on_stall=lambda: fired.append(True),
+        XcuitestDeps(
+            runner_port=9999,
+            runner_token="s3cret",
+            runner_alive=lambda: True,
+            on_stall=lambda: fired.append(True),
+        ),
     )
     # The per-spawn secret reaches the channel the same way: dropped here, every call would be
     # refused by a runner that requires it.

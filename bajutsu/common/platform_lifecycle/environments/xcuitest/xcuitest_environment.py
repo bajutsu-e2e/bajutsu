@@ -1151,16 +1151,18 @@ class XcuitestEnvironment(_DeviceEnvironment):
         driver = backends.make_driver(
             self._actuator,
             self._udid,
-            runner_port=self._runner_port,
-            runner_token=self._runner_token,
-            runner_alive=self._runner_alive,
-            on_stall=self._capture_stall,
-            device_os=self._device_os(),
-            is_real_device=self._is_real_device,
-            zorder=self._zorder,
-            url_schemes=self._url_schemes,
-            touch_monitor=self._touch_monitor,
-            step_execution=self._step_execution,
+            backends.XcuitestDeps(
+                runner_port=self._runner_port,
+                runner_token=self._runner_token,
+                runner_alive=self._runner_alive,
+                on_stall=self._capture_stall,
+                device_os=self._device_os(),
+                is_real_device=self._is_real_device,
+                zorder=self._zorder,
+                url_schemes=self._url_schemes,
+                touch_monitor=self._touch_monitor,
+                step_execution=self._step_execution,
+            ),
         )
         # `log_tail` / `discard` reach live environment state (`self._runner_log` / `self._runner_proc`);
         # they are valid only until the next `spawn()` overwrites it, which the strictly sequential
@@ -1642,16 +1644,18 @@ class XcuitestEnvironment(_DeviceEnvironment):
         driver = backends.make_driver(
             self._actuator,
             self._udid,
-            runner_port=self._runner_port,
-            runner_token=self._runner_token,
-            runner_alive=self._runner_alive,
-            on_stall=self._capture_stall,
-            device_os=self._device_os(),
-            is_real_device=self._is_real_device,
-            zorder=self._zorder,
-            url_schemes=self._url_schemes,
-            touch_monitor=self._touch_monitor,
-            step_execution=self._step_execution,
+            backends.XcuitestDeps(
+                runner_port=self._runner_port,
+                runner_token=self._runner_token,
+                runner_alive=self._runner_alive,
+                on_stall=self._capture_stall,
+                device_os=self._device_os(),
+                is_real_device=self._is_real_device,
+                zorder=self._zorder,
+                url_schemes=self._url_schemes,
+                touch_monitor=self._touch_monitor,
+                step_execution=self._step_execution,
+            ),
         )
         try:
             cast(base.BackendLifecycle, driver).await_ready(timeout=_WARM_HEALTH_TIMEOUT)
@@ -1888,16 +1892,18 @@ class XcuitestEnvironment(_DeviceEnvironment):
         driver = backends.make_driver(
             self._actuator,
             self._udid,
-            runner_port=self._runner_port,
-            runner_token=self._runner_token,
-            runner_alive=self._runner_alive,
-            on_stall=self._capture_stall,
-            device_os=self._device_os(),
-            # The `nativeZ` responder lives in the lease's own app, never in a member's.
-            zorder=None,
-            url_schemes=self._url_schemes,
-            touch_monitor=self._touch_monitor,
-            step_execution=self._step_execution,
+            backends.XcuitestDeps(
+                runner_port=self._runner_port,
+                runner_token=self._runner_token,
+                runner_alive=self._runner_alive,
+                on_stall=self._capture_stall,
+                device_os=self._device_os(),
+                # The `nativeZ` responder lives in the lease's own app, never in a member's.
+                zorder=None,
+                url_schemes=self._url_schemes,
+                touch_monitor=self._touch_monitor,
+                step_execution=self._step_execution,
+            ),
         )
         _bind_member(driver, ios.bundle_id, group)
         self._member_drivers[ios.bundle_id] = driver
