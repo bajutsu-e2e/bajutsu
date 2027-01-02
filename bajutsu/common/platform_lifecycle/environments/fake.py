@@ -8,11 +8,11 @@ from pathlib import Path
 from bajutsu.common import backends
 from bajutsu.common.config import Effective
 from bajutsu.common.config.preconditions import ResolvedPreconditions
+from bajutsu.common.crawl_seams import Reset
 from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator import DeviceControl, RelaunchFn
 from bajutsu.common.platform_lifecycle.environments.ios import _DeviceEnvironment
 from bajutsu.common.scenario import Relaunch, Scenario
-from bajutsu.crawl import Reset
 
 
 class FakeEnvironment(_DeviceEnvironment):

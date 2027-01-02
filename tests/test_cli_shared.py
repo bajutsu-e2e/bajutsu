@@ -10,6 +10,8 @@ import typer
 from bajutsu.cli._shared import (
     _build_alert_guard,
     _build_alert_locator,
+    _claim_device_or_exit,
+    _load_device_worker_or_exit,
     _select_actuator_or_exit,
     close_pools,
     resolve_system_alert_handling_flag,
@@ -36,6 +38,13 @@ def test_select_actuator_or_exit_exits_2_on_unknown_backend() -> None:
     with pytest.raises(typer.Exit) as excinfo:
         _select_actuator_or_exit("bogus", _eff(), [])
     assert excinfo.value.exit_code == 2
+
+
+def test_claim_device_or_exit_returns_config_actuator_and_device() -> None:
+    eff, actuator, udid = _claim_device_or_exit(
+        _eff(), _load_device_worker_or_exit(None), "fake", "booted"
+    )
+    assert (eff.target, actuator, udid) == ("x", "fake", "booted")
 
 
 def test_build_alert_guard_no_op_without_credential(monkeypatch: pytest.MonkeyPatch) -> None:

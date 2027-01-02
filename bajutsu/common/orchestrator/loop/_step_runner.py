@@ -810,6 +810,13 @@ class _StepRunner:
                 shot.take(declined=before_capture.DECLINED_UNGUARDED_INTERRUPTS)
             else:
                 shot.take(reuse=True)
+        elif (
+            base.Capability.HANDLE_SYSTEM_ALERT not in self.cfg.driver.capabilities()
+            and not self._interrupts()
+        ):
+            # The configured guard answers no native alert on this backend, so nothing it does can
+            # change the screen between two steps: the unguarded case above (BE-0407).
+            shot.take(reuse=True)
         elif resolving is None:
             shot.take(declined=before_capture.DECLINED_NO_REPORT)
         elif shot.previous_tree is None:
@@ -1560,6 +1567,7 @@ class _StepRunner:
                     deferred_writes=deferred_writes,
                     websocket_log=websocket_log,
                     secret_bearing=secret_bearing,
+                    mask_text=self.cfg.mask_text,
                 )
 
             # Push the interruption monitor this step's own declared alert for the
@@ -1617,6 +1625,7 @@ class _StepRunner:
                     deferred_writes=deferred_writes,
                     websocket_log=websocket_log,
                     secret_bearing=secret_bearing,
+                    mask_text=self.cfg.mask_text,
                 )
                 # Ahead of any retry below, which may act again.
                 before_shot.ensure()

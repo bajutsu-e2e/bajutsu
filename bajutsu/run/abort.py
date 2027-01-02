@@ -2,7 +2,8 @@
 
 `run.json` is written as the run starts, so a killed run still says what it was to run. A run that
 aborts where the process can still act rebuilds its results from the finished scenarios'
-`result.json` files and fails every other one, so the caller can write a failing `manifest.json`.
+`result.json` files (a scenario that raised before its verdict leaves one with the reason and no
+steps) and fails every scenario without one, so the caller can write a failing `manifest.json`.
 `manifest.json` keeps its meaning: it exists only once the run has ended.
 """
 
@@ -19,7 +20,7 @@ from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.report.load import rebake, result_from_entry
-from bajutsu.common.report.manifest import SCHEMA_VERSION, git_revision
+from bajutsu.common.report.manifest import SCHEMA_VERSION, UNFINISHED_FAILURE, git_revision
 from bajutsu.common.runner import evidence_sid, reroot_evidence
 from bajutsu.common.scenario import Redact, RedactPattern, Scenario
 
@@ -128,7 +129,7 @@ def recover_results(run_dir: Path, slots: Sequence[Slot], reason: str) -> list[R
                 scenario=slot.scenario.name,
                 ok=False,
                 steps=[],
-                failure=slot.failure or f"did not finish: the run aborted ({reason})",
+                failure=slot.failure or f"{UNFINISHED_FAILURE} ({reason})",
             )
         result.engine = slot.engine
         result.coordinates = slot.coordinates

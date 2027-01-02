@@ -67,6 +67,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_annotations
+import gh_cli
 
 SCHEMA_VERSION = 1
 RECORD_NAME = "ci-telemetry.json"
@@ -395,12 +396,6 @@ def write_summary(record: Mapping[str, Any], runs: Path, out: Path) -> Path:
 Gh = Callable[[Sequence[str]], str]
 
 
-def _gh(args: Sequence[str]) -> str:
-    return subprocess.run(
-        ["gh", *args], text=True, capture_output=True, check=True, errors="replace"
-    ).stdout
-
-
 def _seconds(start: str | None, end: str | None) -> float | None:
     if not start or not end:
         return None
@@ -525,7 +520,7 @@ def fetch(
     limit: int,
     out: Path,
     *,
-    gh: Gh = _gh,
+    gh: Gh = gh_cli.output,
     with_logs: bool = True,
     event: str = "",
 ) -> int:
@@ -1090,7 +1085,9 @@ def _summarize_main(args: argparse.Namespace) -> int:
 
 
 def _fetch_main(args: argparse.Namespace) -> int:
-    repo = args.repo or _gh(["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"])
+    repo = args.repo or gh_cli.output(
+        ["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]
+    )
     count = fetch(
         repo.strip(),
         args.workflow,

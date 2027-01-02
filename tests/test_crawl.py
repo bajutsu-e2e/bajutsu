@@ -1830,3 +1830,7 @@ def test_a_masked_value_replays_as_a_usable_dummy_not_the_placeholder() -> None:
     driver = FakeDriver(screen=screen)
     crawl.Action("type", target="login.email", value="a@b.com").perform(driver)
     assert [arg for kind, arg in driver.actions if kind == "type"] == ["a@b.com"]
+
+
+def test_action_rect_is_unknown_for_an_action_that_names_no_element() -> None:
+    assert crawl._action_rect([el(identifier="a")], crawl.Action(kind="tap")) is None

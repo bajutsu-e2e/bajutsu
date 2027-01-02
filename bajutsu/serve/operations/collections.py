@@ -2,7 +2,7 @@
 
 A collection is a named list of references to runs, scenarios, and steps. These operations edit the
 list and read it back resolved; none of them touches a run or computes a verdict. Reads are open to
-every role and writes are the editor's, by path in `authz.required_role`. Another org's collection
+every role and writes are the editor's, by their route declarations (`Route.role`). Another org's collection
 answers 404 like an absent one, because the store is per org.
 """
 

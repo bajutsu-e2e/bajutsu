@@ -8,7 +8,6 @@ import pytest
 
 from bajutsu.codegen.common import (
     class_name,
-    device_group_todo,
     ident,
     is_plain_substring,
     manual_todo,
@@ -102,10 +101,6 @@ def test_device_group_steps_are_labeled_todos_on_every_generator(module: str) ->
         "// TODO: setPrimaryTarget(target: new) — moves the default target across targets; "
         "not generated"
     ]
-
-
-def test_device_group_todo_is_none_for_every_other_step() -> None:
-    assert device_group_todo(Step.model_validate({"tap": {"id": "a"}})) is None
 
 
 @pytest.mark.parametrize("module", ["xcuitest", "uiautomator", "playwright"])

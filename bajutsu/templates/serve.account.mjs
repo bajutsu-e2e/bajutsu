@@ -4,7 +4,7 @@
 // the Sign out button, which ends the session server-side and then reloads so the sign-in screen
 // takes over. The body only defines; the entry module (serve.author.mjs) calls initAccountView()
 // once every section has evaluated.
-import {$, esc, getJSON, postJSON, registerHooks} from './serve.core.mjs';
+import {$, esc, getJSON, sendJSON, postJSON, registerHooks} from './serve.core.mjs';
 
 // Why a login name may be missing, said in the page rather than left as a blank row.
 const KIND_NOTE = {
@@ -67,7 +67,7 @@ async function issueKey() {
   const body = {name: $('#account-key-name').value.trim(), role: $('#account-key-role').value};
   const days = $('#account-key-days').value.trim();
   if (days) body.expiresInDays = /^\d+$/.test(days) ? Number(days) : days;
-  const d = await postJSON('/api/account/keys', body, {error: 'request failed'});
+  const d = await postJSON('/api/account/keys', body);
   if (d && d.error) { keyError(d.error); return; }
   $('#account-key-name').value = '';
   const reveal = $('#account-key-reveal');
@@ -93,13 +93,8 @@ async function copyKey(btn) {
 async function revokeKey(id) {
   if (!window.confirm(`Revoke the API key ${id}? Any script using it gets 401 from its next request.`)) return;
   keyError('');
-  let d;
-  try {
-    d = await (await fetch('/api/account/keys/' + encodeURIComponent(id), {method: 'DELETE'})).json();
-  } catch (e) {
-    d = {error: 'request failed'};
-  }
-  if (d && d.error) keyError(d.error);
+  const d = await sendJSON('/api/account/keys/' + encodeURIComponent(id), 'DELETE');
+  if (d.error) keyError(d.error);
   await loadKeys();
 }
 

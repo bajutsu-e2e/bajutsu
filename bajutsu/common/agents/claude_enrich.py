@@ -31,11 +31,11 @@ from bajutsu.common.ai.prompts import render_elements
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.redaction import PLACEHOLDER, Redactor
 from bajutsu.common.scenario import Scenario, Step
-from bajutsu.record.loop import describe_step, settle_step
+from bajutsu.common.scenario.authoring import describe_step, settle_step
 
 MODEL = "claude-opus-4-8"
 
-SYSTEM_PROMPT = """\
+ENRICHER_SYSTEM_PROMPT = """\
 You are an iOS end-to-end test enrichment agent. You receive a scenario whose \
 steps have already been replayed on a device, together with the accessibility \
 element tree (and optionally a screenshot) captured after each step.
@@ -209,7 +209,7 @@ class ClaudeEnrichmentAgent(ClaudeBackedAgent):
     ) -> EnrichmentProposal:
         response = self._ensure_backend().create_message(
             MessageRequest(
-                system=SYSTEM_PROMPT + self._lang,
+                system=ENRICHER_SYSTEM_PROMPT + self._lang,
                 messages=[
                     Message(
                         role="user",

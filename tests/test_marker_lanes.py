@@ -24,16 +24,28 @@ MANUAL_ONLY: dict[str, str] = {
     "test_real_model_fixtures.py": "billable live model call; opt in with `-m live`",
     "test_real_model_triage_smoke.py": "billable live model call; opt in with `-m live`",
     "test_real_model_triage_fixtures.py": "billable live model call; opt in with `-m live`",
+    "test_playwright_popup_web.py": (
+        "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
+    ),
     "test_playwright_popup_video_web.py": (
         "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
     ),
     "test_web_network_empty_body_web.py": (
         "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
     ),
+    "test_report_tree_viewer_web.py": (
+        "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
+    ),
     "test_report_layout_web.py": (
         "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
     ),
     "test_report_listeners_web.py": (
+        "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
+    ),
+    "test_keyboard_history_web.py": (
+        "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
+    ),
+    "test_signin_cancel_web.py": (
         "no CI lane yet (web-e2e.yml needs steering-committee approval); run with `-m web -n0`"
     ),
 }

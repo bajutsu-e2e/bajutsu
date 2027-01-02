@@ -318,6 +318,28 @@ def test_record_provenance_merges_not_clobbers(tmp_path: Path) -> None:
     assert prov["source"] == "upload" and prov["sha256"] == "z"  # serve's identity merged in
 
 
+@pytest.mark.parametrize(
+    ("manifest", "cancelled"),
+    [
+        ('{"ok": false, "scenarios": [{"ok": false, "failure": "cancelled"}]}', True),
+        ('{"ok": false, "scenarios": [{"ok": false, "failure": "boom"}]}', False),
+        ("not json", False),
+    ],
+)
+def test_a_run_cancelled_outside_serve_reads_cancelled(
+    tmp_path: Path, manifest: str, cancelled: bool
+) -> None:
+    from bajutsu.serve.jobs import _note_cancelled_run
+
+    run_dir = tmp_path / "runs" / "20260610-1"
+    run_dir.mkdir(parents=True)
+    (run_dir / "manifest.json").write_text(manifest, encoding="utf-8")
+    state = srv.ServeState(config=None, runs_dir=tmp_path / "runs", cwd=tmp_path)
+    job = srv.Job(cmd=["x"], run_id="20260610-1", exit_code=1, status="done")
+    _note_cancelled_run(state, job)
+    assert job.view()["cancelled"] is cancelled
+
+
 def test_run_job_marks_failure(tmp_path: Path) -> None:
     scn_dir, cfg, runs = project(tmp_path)
     state = srv.ServeState(

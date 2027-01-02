@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -1767,6 +1768,7 @@ class _FakeVideoPage(FakePage):
     def __init__(self, records: list[dict[str, Any]], video: _FakeVideo) -> None:
         super().__init__(records)
         self.video = video
+        self.url = "about:blank"  # a page the context reports as new is read for its address
 
 
 class _VideoContext:
@@ -1777,7 +1779,15 @@ class _VideoContext:
         self.handlers: dict[str, Any] = {}
 
     def on(self, event: str, handler: Any) -> None:
-        self.handlers[event] = handler
+        # Playwright keeps every listener, and the driver adds two for a new page.
+        earlier = self.handlers.get(event)
+
+        def both(arg: Any) -> None:
+            if earlier is not None:
+                earlier(arg)
+            handler(arg)
+
+        self.handlers[event] = both
 
     def new_page(self) -> Any:
         return self._page
@@ -2510,4 +2520,71 @@ def test_custom_id_attributes_reach_the_iframe_walk() -> None:
     assert child.evaluated == [
         _call_script(_FRAME_QUERY_JS, ids),
         _call_script(_FRAME_ATTRIBUTE_QUERY_JS, ["href"], ids),
+    ]
+
+
+# --- popups and new tabs ---
+
+
+class _FakeEventContext(_FakeContext):
+    def __init__(self, page: _FakePage) -> None:
+        super().__init__(page)
+        self.handlers: dict[str, list[Any]] = {}
+
+    def on(self, event: str, handler: Any) -> None:
+        self.handlers.setdefault(event, []).append(handler)
+
+
+class _FakePopup:
+    def __init__(self, url: str) -> None:
+        self.url = url
+        self.handlers: dict[str, Any] = {}
+
+    def on(self, event: str, handler: Any) -> None:
+        self.handlers[event] = handler
+
+
+@pytest.mark.parametrize(
+    ("url", "shown"),
+    [
+        ("https://user:pw@shop.test:8443/pay?token=abc#frag", "https://shop.test:8443/pay"),
+        ("data:text/html,<p>secret</p>", "data:"),
+        ("", "an unknown address"),
+    ],
+)
+def test_a_new_page_is_noted_without_the_parts_that_carry_secrets(url: str, shown: str) -> None:
+    drv, page = _driver([])
+    context = _FakeEventContext(page)
+    drv._context = context
+    drv._bind(page)
+    popup = _FakePopup(url)
+    context.handlers["page"][0](popup)
+    dialog = _FakeDialog("Pay?", type="confirm")
+    popup.handlers["dialog"](dialog)
+    popup.handlers["pageerror"]("boom")
+    assert drv.drain_page_events() == [
+        f"a new page (popup or tab) opened at {shown}; the run keeps driving the original page",
+        "JavaScript confirm dialog on a new page dismissed: Pay?",
+        "uncaught error on a new page: boom",
+    ]
+    assert dialog.dismissed is True
+    # The crawl's signals stay those of the page it drives.
+    assert drv.pop_dialogs() == []
+    assert drv.pop_page_errors() == []
+
+
+def test_a_popup_opened_blank_is_noted_again_once_it_has_an_address() -> None:
+    drv, page = _driver([])
+    context = _FakeEventContext(page)
+    drv._context = context
+    drv._bind(page)
+    context.handlers["page"][0](page)  # the driven page is never a popup
+    popup = _FakePopup("about:blank")
+    context.handlers["page"][0](popup)
+    navigated = popup.handlers["framenavigated"]
+    for url in ("about:blank", "https://shop.test/pay?token=abc", "https://shop.test/done"):
+        navigated(SimpleNamespace(url=url, parent_frame=None))
+    assert drv.drain_page_events() == [
+        "a new page (popup or tab) opened at about:; the run keeps driving the original page",
+        "the new page navigated to https://shop.test/pay",
     ]

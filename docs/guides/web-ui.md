@@ -88,6 +88,8 @@ After a config change, you can decline and keep the text to copy. The page does 
 
 Triage shows a proposed fix as a diff. **Apply fix** and **Apply & re-run** write it. A fix that would weaken or break the scenario shows its warnings and has no apply button. The panel decides this in [`serve.pure.mjs`](../../bajutsu/templates/serve.pure.mjs). [`triage --apply --write`](../reference/cli.md#triage) follows the same rule.
 
+Reloading the tab during a run, record, crawl, or run set brings back its log and Stop.
+
 A job whose result names an error ends its panel's log with an `error:` line.
 
 A log follows its newest line while you are at its bottom, and stays put once you scroll up.
@@ -141,7 +143,7 @@ A lock badge marks a held run in the run, crawl, Trash, and collection lists. Th
 
 ## Share by URL
 
-The address bar always holds a link that reopens the same view ([`serve.share.mjs`](../../bajutsu/templates/serve.share.mjs)).
+The address bar always holds a link that reopens the same view ([`serve.share.mjs`](../../bajutsu/templates/serve.share.mjs)). Choosing a tab or a run adds a history entry. The browser's Back button then returns to what was on view. Rows that open something are buttons, so Tab and Enter reach them. A dialog keeps focus until it closes.
 
 | Link | Opens |
 |---|---|
@@ -165,7 +167,7 @@ The Account tab reads `GET /api/account` ([`account.py`](../../bajutsu/serve/ope
 
 The server gates a GitHub login by role on a deployment with a database. Every other caller has no role limit. A deployment without a database still refuses the org and worker admin routes.
 
-Sign out ends your sign-in on the server and shows a signed-out screen with a Sign in button. The browser does not sign you back in on its own. The browser's old credential opens no route. A server with no authentication has nothing to end, so the button is absent.
+Sign out ends your sign-in on the server and shows a signed-out screen with a Sign in button. The browser does not sign you back in on its own. The browser's old credential opens no route. A server with no authentication has nothing to end, so the button is absent. Cancelling a token prompt shows the same screen. The page then stops calling the server until you choose Sign in.
 
 ## Settings
 

@@ -1,7 +1,7 @@
 """Register, list, and revoke an organization's execution environments (BE-0581).
 
-The `/api/orgs/{slug}/executors` trio, admin-only by their path (`authz.required_role`'s
-`/api/orgs/` branch) and audited. Serve stores only the public key the caller sends, so the seed stays on the machine
+The `/api/orgs/{slug}/executors` trio, admin-only by their route declarations
+(`Route.role`) and audited. Serve stores only the public key the caller sends, so the seed stays on the machine
 that runs scenarios.
 """
 

@@ -146,7 +146,7 @@ def test_a_404_poll_ends_the_row_unknown_and_keeps_it_cancellable(tmp_path: Path
     assert "if(!set.rows.some(r=>r.lost))" in js
     # Once every row has ended, the button leaves "Stopping…" even when a lost row keeps it enabled.
     assert (
-        "if(set.rows.every(r=>r.terminal)){const stop=$('#runset-stop');"
+        "if(set.rows.every(r=>r.terminal)){forgetJob('runset');const stop=$('#runset-stop');"
         "stop.textContent=stop.dataset.idle;" in js
     )
 
@@ -166,9 +166,11 @@ def test_a_second_fan_out_waits_for_the_first(tmp_path: Path) -> None:
 
 
 def test_a_reconnecting_row_stream_clears_its_log(tmp_path: Path) -> None:
-    # The stream replays the log from line 1 on every (re)connect, so lines must not double.
+    # The server resumes a reconnect where it left off, and says `reset` when it has to send the
+    # whole log again; clearing on `open` instead would lose the lines already shown.
     js = _fetch(tmp_path, "/serve.runset.mjs")[0]
-    assert "es.addEventListener('open',()=>{log.textContent='';});" in js
+    assert "es.addEventListener('reset',()=>{log.textContent='';});" in js
+    assert "addEventListener('open'" not in js
 
 
 def test_a_cancelled_row_reads_cancelling_until_it_finishes(tmp_path: Path) -> None:

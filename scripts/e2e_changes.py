@@ -200,11 +200,6 @@ _PERIPHERY_EXCLUSIONS: tuple[tuple[str, str], ...] = (
         "bajutsu/common/agents/claude_enrich.py",
         "Claude-backed evidence enrichment, a post-run authoring path",
     ),
-    (
-        "bajutsu/common/agents/claude_triage/",
-        "Claude-backed triage, a diagnosis path off the run",
-    ),
-    ("bajutsu/common/agents/enrich.py", "the enrichment-agent surface a run never invokes"),
     # crawl/: record imports the crawl engine core (`core` / `serialize` / `__init__`, swept in); the
     # guide / report / repro / flows / tabs siblings are periphery the run never imports.
     ("bajutsu/crawl/guide/", "crawl's human-facing guide output, an authoring path"),
@@ -255,6 +250,7 @@ _LANE_CLAIMED: tuple[str, ...] = (
     "bajutsu/codegen/playwright.py",
     "bajutsu/codegen/_playwright_dict_match.py",
     "bajutsu/codegen/uiautomator.py",
+    "bajutsu/codegen/templates/",
 )
 
 
@@ -390,6 +386,7 @@ _LANE_PATHS: dict[str, str] = {
         # Android half of the `platform_lifecycle/` carve-out.
         r"|bajutsu/common/platform_lifecycle/environments/android/"
         r"|bajutsu/codegen/uiautomator\.py$"
+        r"|bajutsu/codegen/templates/"
         r"|bajutsu/record/(?!cli\.py$)"
         r"|demos/showcase/android/"
         r"|demos/showcase/scenarios/"

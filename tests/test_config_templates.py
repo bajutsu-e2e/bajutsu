@@ -310,11 +310,12 @@ _NESTING = [
     ("web", "steps"),
     ("app", "steps"),
     ("parallel", "steps"),
+    ("group", "steps"),
 ]
 
 
 def test_the_nesting_cases_cover_every_step_container() -> None:
-    assert {keys for _, keys in STEP_CONTAINERS} == set(_NESTING)
+    assert {container.keys for container in STEP_CONTAINERS} == set(_NESTING)
 
 
 @pytest.mark.parametrize("keys", _NESTING, ids=".".join)

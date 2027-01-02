@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Protocol
 
+from .pause import Pause
+
 # Marks a live artifact snapshot on a job's channel (BE-0449 unit 8): the worker of a crawl posts its
 # growing screen map, and the server publishes it as one line under this prefix, which the event
 # stream turns into an `artifact` event rather than a `log` line. The control characters keep it
@@ -34,6 +36,10 @@ class LogBus(Protocol):
         *timeout*, yield ``None`` as a heartbeat when no new line arrives within that many seconds
         and the job isn't closed — so a caller can emit a keepalive and check for a disconnect;
         without it, block until the next line or close (never yielding ``None``)."""
+
+    def steps(self, job_id: str, *, timeout: float | None = None) -> Iterator[str | Pause | None]:
+        """`stream` without the waiting: a `Pause` wherever `stream` would block, which the caller
+        waits out before asking for the next item."""
 
     def final(self, job_id: str) -> str | None:
         """The terminal status payload recorded at `close`, or None if the job hasn't finished (or

@@ -3,7 +3,7 @@
 // chosen scenarios to /api/run-set, the server routes each job to any worker serving the target's
 // platform, and the panel tracks one row per dispatched job. Off leaves the single-run form untouched.
 import {
-  $, esc, postJSON, setStatus, setBusy, streamJob, appendLine, whenVisible, showJobError, scnFiles, hook, registerHooks,
+  $, esc, postJSON, setStatus, setBusy, streamJob, appendLine, whenVisible, showJobError, scnFiles, hook, registerHooks, saveJob, savedJob, forgetJob,
 } from './serve.core.mjs';
 import {component} from './serve.components.mjs';
 
@@ -40,14 +40,16 @@ async function dispatchRunSet(){
   // A new fan-out replaces the panel, which would orphan the running rows and their Stop all.
   if(runSetLive()){setStatus(status,'a run-set is still running — Stop all or wait','ng');return;}
   setBusy($('#go'),$('#stop'),true,'Dispatching…');setStatus(status,'','run');
-  const d=await postJSON('/api/run-set',{target:$('#target').value,scenarios},{error:'request failed'});
+  const d=await postJSON('/api/run-set',{target:$('#target').value,scenarios});
   setBusy($('#go'),$('#stop'),false);
   if(d.error){setStatus(status,d.error,'ng');return;}
   if(!Array.isArray(d.jobIds)){setStatus(status,'no jobs started','ng');return;}
   setStatus(status,`dispatched ${d.jobIds.length} of ${scenarios.length}`,'run');
   // The server queues every scenario, in request order, or none (BE-0484), so the ids pair with the
   // names by position.
-  openRunSet(d.jobIds.map((id,i)=>({id:String(id),name:scenarios[i]})));
+  const rows=d.jobIds.map((id,i)=>({id:String(id),name:scenarios[i]}));
+  saveJob('runset',{groupId:d.groupId,rows});
+  openRunSet(rows);
   hook('clearRunSetReport')();  // a run set opens its reports row by row
 }
 
@@ -124,7 +126,7 @@ async function tick(set){
   await Promise.all(set.rows.filter(r=>!r.terminal).map(r=>pollRow(set,r)));
   if(set!==runSet)return;
   // A lost row may still run somewhere, so Stop all stays clickable while one is listed.
-  if(set.rows.every(r=>r.terminal)){const stop=$('#runset-stop');stop.textContent=stop.dataset.idle;if(!set.rows.some(r=>r.lost))stop.disabled=true;return;}
+  if(set.rows.every(r=>r.terminal)){forgetJob('runset');const stop=$('#runset-stop');stop.textContent=stop.dataset.idle;if(!set.rows.some(r=>r.lost))stop.disabled=true;return;}
   set.timer=setTimeout(()=>whenVisible(()=>{if(set===runSet)tick(set)}),POLL_MS);
 }
 function closeStream(set){
@@ -142,8 +144,7 @@ function toggleRow(set,row){
   const log=row.el.querySelector('.rs-log');log.textContent='';log.hidden=false;
   row.el.querySelector('.rs-toggle').setAttribute('aria-expanded','true');
   const es=streamJob(row.id,line=>appendLine(log,line),v=>{showJobError(v,log);if(set===runSet)applyView(row,v);});
-  // Every (re)connect replays the log from its first line, so a reconnect starts the pane over.
-  es.addEventListener('open',()=>{log.textContent='';});
+  es.addEventListener('reset',()=>{log.textContent='';});
   set.open={row,es};
 }
 function onRowClick(e){
@@ -193,6 +194,9 @@ function initRunSet(){
     if(e.target.id==='fanout')syncFanOutForm();
     else if(e.target.id==='all-scns')$('#scns').disabled=$('#all-scns').checked;
   },true);
+  // Reattach to the run-set a reload left running in this tab.
+  const saved=savedJob('runset');
+  if(saved)openRunSet(saved.rows);
 }
 
 registerHooks({syncFanOutForm, fanOut, dispatchRunSet});

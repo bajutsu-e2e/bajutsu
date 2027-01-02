@@ -493,3 +493,23 @@ def test_an_api_key_is_refused_a_worker_route_even_if_listed(
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/api/config/content"),
+        ("POST", "/api/run"),
+        ("POST", "/api/config"),
+        ("POST", "/api/runs/x/upload-urls"),
+        ("DELETE", "/api/runs/x"),
+    ],
+)
+def test_app_refuses_a_path_ending_in_a_line_break(
+    oauth_app: tuple[TestClient, dict[str, str]], method: str, path: str
+) -> None:
+    # The router would match such a path to the route without the line break, which the gate's
+    # exact comparisons do not.
+    client, sessions = oauth_app
+    resp = client.request(method, f"{path}%0A", headers=_headers(sessions["viewer"]))
+    assert (resp.status_code, _payload(resp.content)) == (404, {"error": "not found"})

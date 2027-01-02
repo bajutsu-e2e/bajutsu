@@ -177,6 +177,7 @@ from bajutsu.common.scenario.fixture_refs import fixture_digests
 from bajutsu.common.scenario.interp import find_tokens
 from bajutsu.common.scenario.models.hook_command import SCENARIO_LEVEL
 from bajutsu.common.scenario.models.web_context import holds_hook_token
+from bajutsu.common.scenario.step_walk import step_bodies
 
 # Re-exported from `recovery` (BE-0334): the crash-retry count/budget bookkeeping now lives there so
 # the on-device conformance harness drives the same recovery and the two cannot drift. Kept importable
@@ -785,7 +786,7 @@ class _ScenarioRunner:
             return None
         return RunArtifactWriter(self.run_dir, self.redactor.with_values(derived))
 
-    def _masked_fault(self, fault: Exception | None, derived: DerivedSecrets) -> str:
+    def _masked_fault(self, fault: BaseException | None, derived: DerivedSecrets) -> str:
         """An infrastructure fault's text, masked: it can quote what the backend was sent."""
         # Result-bound, so no `redact.fields` rules: one would cut the message off at a key (BE-0331).
         redactor = self.result_redactor.with_values(derived.values)
@@ -1068,6 +1069,43 @@ class _ScenarioRunner:
             result.failure = f"{result.failure}; {reason}" if result.failure else reason
             result.ok = False
 
+    def _record_raised(
+        self,
+        s: Scenario,
+        sid: str,
+        exc: BaseException,
+        before: HookPhaseResult | None,
+        scratch_dir: Path | None,
+        derived: DerivedSecrets,
+    ) -> None:
+        """Keep why a scenario raised, and what its teardown then did, in its `result.json`.
+
+        The two scenario lists are a pair, so a `beforeScenario` that already seeded must be undone
+        even when the scenario never reached a verdict of its own (BE-0491). Writing the result is
+        what lets the aborted run's report name this reason. Nothing here may replace *exc*.
+        """
+        fault = f"{type(exc).__name__}: {self._masked_fault(exc, derived)}".removesuffix(": ")
+        result = RunResult(
+            scenario=s.name,
+            ok=False,
+            steps=[],
+            backend=self.actuator or "",
+            sid=sid,
+            failure=f"the scenario raised before it produced a verdict: {fault}",
+        )
+        try:
+            self._after_scenario(s, sid, result, before, scratch_dir)
+        except Exception as teardown:  # noqa: BLE001  # it joins the reason instead
+            why = self._masked_fault(teardown, derived)
+            result.failure = f"{result.failure}; afterScenario raised: {why}"
+            _logger.warning(
+                "scenario %s: afterScenario also raised: %s",
+                s.name,
+                self.redactor.mask_printed(why),
+            )
+        mask_derived_text(result, Redactor(None).with_values(derived.values))
+        self._write_result(s, sid, result)
+
     def _run_one_recorded(
         self, i: int, s: Scenario, sid: str, derived: DerivedSecrets
     ) -> RunResult:
@@ -1178,30 +1216,8 @@ class _ScenarioRunner:
         try:
             result = self._run_one_impl(i, s, sid, derived, outputs, scratch)
         except BaseException as exc:
-            # A `DeviceError` is re-raised on purpose deeper in, and a crash can escape too. The two
-            # scenario lists are a pair, so a `beforeScenario` that already seeded must be undone
-            # even when the scenario never reached a verdict of its own (BE-0491).
-            try:
-                self._after_scenario(
-                    s,
-                    sid,
-                    RunResult(
-                        scenario=s.name,
-                        ok=False,
-                        steps=[],
-                        backend=self.actuator or "",
-                        sid=sid,
-                        failure=f"the scenario raised before it produced a verdict: {exc}",
-                    ),
-                    before,
-                    scratch_dir,
-                )
-            except Exception as teardown:  # noqa: BLE001  # it must not replace `exc`
-                _logger.warning(
-                    "scenario %s: afterScenario also raised: %s",
-                    s.name,
-                    self.redactor.mask_printed(self._masked_fault(teardown, derived)),
-                )
+            # A `DeviceError` is re-raised on purpose deeper in, and a crash can escape too.
+            self._record_raised(s, sid, exc, before, scratch_dir, derived)
             raise
         self._finish_hooks(s, sid, result, before, scratch_dir, derived)
         # Every consumer from here on — result.json, the manifest and reports, CI annotations, a
@@ -2777,15 +2793,10 @@ def _fill_target(step: Step, target: str) -> None:
     # Mutates a private deep copy in place; `_Model` validates neither assignment nor freezes.
     if step.target is None:
         step.target = target
-    nested: list[Step] = []
-    if step.if_ is not None:
-        nested += step.if_.then + (step.if_.else_ or [])
-    if step.for_each is not None:
-        nested += step.for_each.steps
-    if step.while_ is not None:
-        nested += step.while_.steps
-    for child in nested:
-        _fill_target(child, target)
+    # Only the control-flow bodies inherit: a `web` / `app` step must omit `target`.
+    for _, body in step_bodies(step, skip={"context", "parallel", "group", "block"}):
+        for child in body:
+            _fill_target(child, target)
 
 
 def run_conditions(

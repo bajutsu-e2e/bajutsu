@@ -17,7 +17,8 @@ import pytest
 from _shared import _serve, project
 
 from bajutsu import serve as srv
-from bajutsu.common.orchestrator import RunResult
+from bajutsu.common.evidence import Artifact
+from bajutsu.common.orchestrator import RunResult, StepOutcome
 from bajutsu.common.report import html_report
 
 if importlib.util.find_spec("playwright") is None:
@@ -96,6 +97,44 @@ def test_reopening_a_report_keeps_the_global_listener_count(base_url: str) -> No
         browser.close()
 
 
+def test_the_embedded_report_opens_an_element_tree(base_url: str, tmp_path: Path) -> None:
+    # The embed rebuilds the report from its parsed body, so the compressed trees must survive that.
+    (tmp_path / "elements.json").write_text('[{"identifier": "home.title"}]', encoding="utf-8")
+    step = StepOutcome(
+        index=0,
+        action="tap",
+        ok=True,
+        started_at=0.0,
+        artifacts=[Artifact("elements.json", "elements", "driver")],
+    )
+    result = RunResult(scenario="s1", ok=False, steps=[step], expect_results=[])
+    report = html_report("r1", [result], tmp_path)
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.route(
+            "**/runs/r1/report.html",
+            lambda r: r.fulfill(content_type="text/html", body=report),
+        )
+        page.route(
+            "**/api/run",
+            lambda r: r.fulfill(content_type="application/json", body='{"jobId": "1"}'),
+        )
+        done = json.dumps({"ok": False, "runId": "r1"})
+        page.route(
+            "**/api/jobs/*/events",
+            lambda r: r.fulfill(
+                content_type="text/event-stream", body=f"event: done\ndata: {done}\n\n"
+            ),
+        )
+        page.goto(base_url + "/?tab=run&section=replay")
+        page.locator("#scn option").first.wait_for(state="attached")
+        _open_report(page, 1)
+        page.locator("#rephost-1 .treebtn").click()
+        page.locator("#rephost-1 td.tvid", has_text="home.title").wait_for()
+        browser.close()
+
+
 def test_a_standalone_report_still_handles_its_keys() -> None:
     report = html_report("r1", [RunResult(scenario="s1", ok=True, steps=[], expect_results=[])])
     with sync_playwright() as p:
@@ -109,4 +148,29 @@ def test_a_standalone_report_still_handles_its_keys() -> None:
         page.keyboard.press("Escape")
         assert "open" not in (overlay.get_attribute("class") or "")
         assert errors == []
+        browser.close()
+
+
+def test_the_report_css_styles_a_shadow_root_as_written(base_url: str) -> None:
+    report = html_report("r1", [RunResult(scenario="s1", ok=True, steps=[], expect_results=[])])
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.goto(base_url + "/")
+        # The app's own `--ok` differs, so each reading tells which rule supplied it.
+        got = page.evaluate(
+            """html => {
+              document.documentElement.style.setProperty('--ok', 'rgb(1, 2, 3)');
+              const css = new DOMParser().parseFromString(html, 'text/html').querySelector('style');
+              return [false, true].map(embed => {
+                const host = document.body.appendChild(document.createElement('div'));
+                host.toggleAttribute('data-embed', embed);
+                host.attachShadow({mode: 'open'}).innerHTML = `<style>${css.textContent}</style>`;
+                const style = getComputedStyle(host);
+                return [style.getPropertyValue('--ok').trim(), style.marginTop];
+              });
+            }""",
+            report,
+        )
+        assert got == [["#1a7f37", "0px"], ["rgb(1, 2, 3)", "0px"]]
         browser.close()

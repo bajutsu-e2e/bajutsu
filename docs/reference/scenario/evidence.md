@@ -51,6 +51,7 @@ The run deletes a recording that fails to stop or that it cannot mask. It still 
 - Write a token for what a step does not write by itself. The guide lists [what a run always captures](../../guides/evidence.md#what-a-run-always-captures).
 - `video`, `deviceLog`, and `appTrace` record the whole scenario. They start once per scenario. A step, a rule, the config baseline, or a `setup` or `cleanup` step requests them ([`evidence_rules.py`](../../../bajutsu/common/orchestrator/evidence_rules.py)).
 - On web, `video` keeps the recording of the scenario's main page. The run deletes every other recording, such as that of a popup or a new tab.
+- On web, no step can drive a popup or a new tab. The step's [`warnings`](../outputs.md) record each one's opening, dialogs, and uncaught errors. The `screenshot`, `elements`, and `deviceLog` captures cover the original page alone.
 
 ## Step `capture`
 

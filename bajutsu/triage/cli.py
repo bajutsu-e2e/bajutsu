@@ -20,6 +20,7 @@ from bajutsu.cli._shared import (
     _require_ai_credential,
     _warn_onscreen_secrets,
 )
+from bajutsu.cli.options import RunsRootOption
 from bajutsu.common.agents.ai_redaction import ai_redactor
 from bajutsu.common.analytics import usage as _usage
 from bajutsu.common.config import Effective, IosConfig
@@ -44,7 +45,7 @@ def triage(
         "--history",
         help="with --flaky, a dir of past runs (each with a manifest.json) to contrast",
     ),
-    runs: str = typer.Option(DEFAULT_RUNS_DIR, help="runs root (used when run_dir is omitted)"),
+    runs: RunsRootOption = DEFAULT_RUNS_DIR,
     ai: bool = typer.Option(
         False,
         "--ai",
@@ -104,7 +105,7 @@ def triage(
             context = replace(context, scenario_yaml=Path(apply).read_text(encoding="utf-8"))
     agent: _triage.TriageAgent
     if ai:
-        from bajutsu.common.agents.claude_triage import ClaudeTriageAgent
+        from bajutsu.triage.claude import ClaudeTriageAgent
 
         # Resolve the target's `ai` config + redactor when a target is named, so triage uses the
         # configured provider/endpoint and masks the element tree / failure text it sends (BE-0047).
@@ -244,7 +245,7 @@ def _flaky_triage(
         missing = "failing" if not fail_dirs else "passing"
         typer.echo(f"{name}: no {missing} run to contrast — nothing to diagnose as flaky")
         raise typer.Exit(0)
-    from bajutsu.common.agents.claude_triage import ClaudeCrossRunTriageAgent
+    from bajutsu.triage.claude import ClaudeCrossRunTriageAgent
 
     eff = _ai_effective(config, target_name)
     _require_ai_credential(eff)

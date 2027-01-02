@@ -1109,6 +1109,24 @@ def _first_run_or_exit(
         raise typer.Exit(2) from None
 
 
+def _claim_device_or_exit(
+    eff: Effective, worker: WorkerCapability, backend: str, udid: str
+) -> tuple[Effective, str, str]:
+    """Pick the actuator and the device an interactive command (repl, record, crawl) starts on.
+
+    Returns:
+        The config narrowed to the worker and the first run, the actuator, and the device's udid.
+    """
+    eff = _with_worker_device(eff, worker)
+    actuator, _ = _select_actuator_or_exit(backend, eff, [], worker)
+    # The device comes through the target's provider, as in `run`: the `--udid` pool, or the grid
+    # an `appium` environment names (BE-0452).
+    udid = _device_udid_or_exit(eff, udid)
+    # Under `runsOn` conditions the command takes the first run's device, never several (BE-0452).
+    eff, udid = _first_run_or_exit(eff, actuator, udid)
+    return eff, actuator, udid
+
+
 CONFIG_SOURCE_HELP = (
     "internal: where the config came from (uploaded | remote | operator), which the worker that "
     "spawns this command sets so the worker.yaml commandExecution policy applies to the config's "

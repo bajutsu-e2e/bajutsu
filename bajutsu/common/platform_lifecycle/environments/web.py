@@ -12,6 +12,7 @@ from bajutsu.common.backend_cli import simctl
 from bajutsu.common.capability.settings_support import enforce_settings
 from bajutsu.common.config import Effective, require_web
 from bajutsu.common.config.preconditions import ResolvedPreconditions
+from bajutsu.common.crawl_seams import AliveCheck, ClearBlocking, Recover, Reset
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence import intervals
 from bajutsu.common.evidence.network import Collector
@@ -23,7 +24,6 @@ from bajutsu.common.platform_lifecycle.relaunchers import _web_relauncher
 from bajutsu.common.platform_lifecycle.webview_source import NO_WEBVIEW_SOURCE, WebViewSource
 from bajutsu.common.scenario import Scenario
 from bajutsu.common.scenario.models.web_context import HEADER_BROWSERS, WebContext
-from bajutsu.crawl import AliveCheck, ClearBlocking, Recover, Reset
 
 _logger = logging.getLogger(__name__)
 

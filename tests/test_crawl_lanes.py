@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -18,6 +19,7 @@ from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.run_meta.files import RunArtifactReader
 from bajutsu.crawl.cli import (
+    _finish,
     _make_callbacks,
     _plan_lanes,
     _resolve_warm_start,
@@ -440,3 +442,16 @@ def test_build_lane_gives_the_launch_and_the_reset_one_environment(
     assert reset_from == [built[0]]
     # The reset is built only after the launch has run — and may have replaced the device.
     assert order == ["launch", "reset"]
+
+
+def test_finish_names_the_repro_and_flow_scenarios_it_wrote(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("bajutsu.crawl.report.write_html", lambda *a: "report.html")
+    monkeypatch.setattr("bajutsu.crawl.repro.write_repros", lambda *a: ["r.yaml"])
+    monkeypatch.setattr("bajutsu.crawl.flows.write_flows", lambda *a: ["f.yaml"])
+    plan = SimpleNamespace(out_dir=tmp_path, writer=None, reader=None, max_screens=1, max_steps=1)
+    _finish(plan, crawl_engine.ScreenMap())  # type: ignore[arg-type]  # the fields _finish reads
+    out = capsys.readouterr().out
+    assert f"crash repro scenarios -> 1 under {tmp_path / 'crashes'}" in out
+    assert f"candidate flow scenarios -> 1 under {tmp_path / 'flows'}" in out

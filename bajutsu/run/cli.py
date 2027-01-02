@@ -22,9 +22,7 @@ from enum import StrEnum
 import typer
 
 from bajutsu.cli._shared import (
-    CONFIG_SOURCE_HELP,
     DEFAULT_CONFIG,
-    WORKER_CONFIG_HELP,
     LoadedConfig,
     _backends,
     _effective_for,
@@ -50,6 +48,7 @@ from bajutsu.cli._shared import (
     parse_engine_flag,
     resolve_system_alert_handling_flag,
 )
+from bajutsu.cli.options import ConfigOption, ConfigSourceOption, UdidOption, WorkerConfigOption
 from bajutsu.common.assertions import GoldenContext
 from bajutsu.common.backends import (
     capabilities_for_run,
@@ -100,6 +99,7 @@ from bajutsu.common.report.manifest import (
     RerunRecord,
     _run_backend,
     not_found_name,
+    run_cancelled,
     run_ok,
 )
 from bajutsu.common.run_identity.attestation import attest_in_place
@@ -160,6 +160,7 @@ from bajutsu.common.scenario import (
 from bajutsu.common.scenario.component_file import NO_CONFIG, ConfigDir
 from bajutsu.common.scenario.fixture_refs import resolve_scenario_fixtures
 from bajutsu.common.scenario.hook_components import expand_scenario_hook_uses
+from bajutsu.common.scenario.step_walk import iter_steps, step_bodies
 from bajutsu.common.scenario.system_alerts import (
     UncoveredSystemAlertLocale,
     alert_surfaces,
@@ -1559,19 +1560,12 @@ def _install_steps(s: Scenario) -> Iterator[Step]:
     """Every `installApp` step *s* holds, nested ones included."""
 
     def walk(steps: list[Step]) -> Iterator[Step]:
-        for step in steps:
+        # A `web:` / `app:` block or a `parallel` step cannot hold one, and expansion has removed
+        # every `group`. A bare `steps` list is a conditional setup block, still undecided before
+        # the run (BE-0513), so this walk keeps it.
+        for _, step in iter_steps(steps, skip={"context", "parallel", "group"}):
             if step.install_app is not None:
                 yield step
-            if step.if_ is not None:
-                yield from walk(step.if_.then)
-                yield from walk(step.if_.else_ or [])
-            if step.for_each is not None:
-                yield from walk(step.for_each.steps)
-            if step.while_ is not None:
-                yield from walk(step.while_.steps)
-            # A conditional setup block, still undecided before the run (BE-0513).
-            if step.steps is not None:
-                yield from walk(step.steps)
 
     yield from walk(s.steps)
     yield from walk(s.setup)
@@ -2099,18 +2093,9 @@ def _walk_visual_steps(steps: list[Step]) -> Iterator[Step]:
     """
     for step in steps:
         yield step
-        if step.if_ is not None:
-            yield from _walk_visual_steps(step.if_.then)
-            yield from _walk_visual_steps(step.if_.else_ or [])
-        if step.for_each is not None:
-            yield from _walk_visual_steps(step.for_each.steps)
-        if step.while_ is not None:
-            yield from _walk_visual_steps(step.while_.steps)
-        if step.app is not None:
-            yield from _walk_visual_steps(step.app.steps)
-        # A conditional setup block, still undecided before the run (BE-0513).
-        if step.steps is not None:
-            yield from _walk_visual_steps(step.steps)
+        for container, body in step_bodies(step, skip={"parallel", "group"}):
+            if not container.dom:
+                yield from _walk_visual_steps(body)
 
 
 def _visual_asserting_scenarios(scenarios: list[Scenario]) -> set[int]:
@@ -2383,20 +2368,9 @@ def _mock_swaps(
         runs_on = step.target or target
         if step.set_mocks is not None:
             yield step, block, runs_on
-        if step.if_ is not None:
-            yield from _mock_swaps(step.if_.then, block, runs_on)
-            yield from _mock_swaps(step.if_.else_ or [], block, runs_on)
-        if step.for_each is not None:
-            yield from _mock_swaps(step.for_each.steps, block, runs_on)
-        if step.while_ is not None:
-            yield from _mock_swaps(step.while_.steps, block, runs_on)
-        if step.app is not None:
-            yield from _mock_swaps(step.app.steps, block or "app", runs_on)
-        if step.web is not None:
-            yield from _mock_swaps(step.web.steps, block or "web", runs_on)
-        # A conditional setup block, still undecided before the run (BE-0513).
-        if step.steps is not None:
-            yield from _mock_swaps(step.steps, block, runs_on)
+        for container, body in step_bodies(step, skip={"parallel", "group"}):
+            inner = (block or container.name) if container.kind == "context" else block
+            yield from _mock_swaps(body, inner, runs_on)
 
 
 def _scenario_mock_swaps(s: Scenario) -> list[_MockSwap]:
@@ -3844,6 +3818,7 @@ def _finish(
         reported,
         manifest.parent / "report.html",
         ok=ok,
+        cancelled=run_cancelled(results, not_applicable, plan.rerun),
         unconfirmed=[
             (not_found_name(m), NOT_FOUND_MESSAGE)
             for m in (plan.rerun.not_found if plan.rerun is not None else ())
@@ -4078,13 +4053,7 @@ def run_body(
         help="a check against the target's platform: the platform, its actuator name, or fake; "
         "one value, not a list",
     ),
-    worker_config: Annotated[
-        Path | None,
-        typer.Option(
-            "--worker-config",
-            help=WORKER_CONFIG_HELP,
-        ),
-    ] = None,
+    worker_config: WorkerConfigOption = None,
     tag: str = typer.Option(
         "", "--tag", help="comma list; run only scenarios with any of these tags"
     ),
@@ -4092,7 +4061,7 @@ def run_body(
         "", "--exclude", help="comma list; skip scenarios with any of these tags"
     ),
     # --- Backend & device selection ---
-    udid: str = typer.Option("booted"),
+    udid: UdidOption = "booted",
     workers: int = typer.Option(1),
     erase: bool | None = typer.Option(
         None,
@@ -4274,9 +4243,7 @@ def run_body(
         "policy. Runs after the verdict, so an upload failure can't affect pass/fail (BE-0110). "
         "Needs the s3 or gcs extra",
     ),
-    config_origin: str = typer.Option(
-        "operator", "--config-source", hidden=True, help=CONFIG_SOURCE_HELP
-    ),
+    config_origin: ConfigSourceOption = "operator",
     scenario_source: str = typer.Option(
         "",
         "--scenario-source",
@@ -4285,7 +4252,7 @@ def run_body(
         "worker sets, which judges the scenario's own hook commands (BE-0501)",
     ),
     # --- Config sourcing ---
-    config: str = typer.Option(DEFAULT_CONFIG),
+    config: ConfigOption = DEFAULT_CONFIG,
     label: str = typer.Option(
         "",
         "--label",

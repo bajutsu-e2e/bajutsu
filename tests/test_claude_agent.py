@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from bajutsu.common.agents.claude import TOOLS, ClaudeAgent, proposal_from_call
 from bajutsu.common.agents.claude._functions import MAX_WAIT_FOR_TIMEOUT_S
-from bajutsu.common.agents.claude.claude_agent import SYSTEM_PROMPT
+from bajutsu.common.agents.claude.claude_agent import AUTHOR_SYSTEM_PROMPT
 from bajutsu.common.agents.protocols import Observation
 from bajutsu.common.ai.base import (
     AnyTool,
@@ -134,13 +134,13 @@ def test_ask_human_top_level_description_teaches_the_bypass_field() -> None:
 
 
 def test_system_prompt_teaches_the_bypass_field() -> None:
-    # BE-0185: `SYSTEM_PROMPT` and `TOOLS` ride the same live request, and the model reads the prose
+    # BE-0185: `AUTHOR_SYSTEM_PROMPT` and `TOOLS` ride the same live request, and the model reads the prose
     # block first — so the paired-field nudge must live in both. The tool description names `bypass`
     # (above); the prose bullet must too, or the higher-level guidance the model reads first still
     # only teaches the value case and `bypass` stays unpopulated.
-    from bajutsu.common.agents.claude import SYSTEM_PROMPT
+    from bajutsu.common.agents.claude import AUTHOR_SYSTEM_PROMPT
 
-    assert "bypass" in SYSTEM_PROMPT
+    assert "bypass" in AUTHOR_SYSTEM_PROMPT
 
 
 def test_ask_human_falls_back_to_reason_when_no_prompt() -> None:
@@ -262,7 +262,7 @@ def test_wait_for_tool_states_the_timeout_bound() -> None:
         "minimum": 0,
         "maximum": MAX_WAIT_FOR_TIMEOUT_S,
     }
-    assert f"from 0 to {MAX_WAIT_FOR_TIMEOUT_S:g}" in SYSTEM_PROMPT
+    assert f"from 0 to {MAX_WAIT_FOR_TIMEOUT_S:g}" in AUTHOR_SYSTEM_PROMPT
 
 
 def test_finish_tool_requires_an_assertion() -> None:

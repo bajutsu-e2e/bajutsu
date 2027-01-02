@@ -16,6 +16,7 @@ from bajutsu.common.orchestrator.loop import _functions
 from bajutsu.common.orchestrator.loop._functions import _SLEEP_SLICE, _wait_for_totp_window
 from bajutsu.common.orchestrator.types import RunResult
 from bajutsu.common.report.rows import _step_run_row
+from bajutsu.common.report.tree_store import TreeStore
 from bajutsu.common.scenario import Scenario, Step
 from bajutsu.common.totp import totp
 
@@ -175,7 +176,7 @@ def test_a_jump_warning_rides_a_passing_step(monkeypatch: pytest.MonkeyPatch) ->
     # Evidence only: the verdict and its failure text never see the warning.
     assert step.ok and step.reason == ""
     assert step.warnings == ("totp: wall clock jumped +62s during window wait; 3s left",)
-    assert _step_run_row(0, None, step, None, 0.0)["warnings"] == list(step.warnings)
+    assert _step_run_row(0, None, step, None, TreeStore(), 0.0)["warnings"] == list(step.warnings)
 
 
 # --- the live label ---

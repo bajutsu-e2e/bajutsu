@@ -1,4 +1,4 @@
-// serve.author.mjs — cross-panel layout wiring (platform sync, codegen, tiling), the Author tab,
+// serve.author.mjs — cross-panel wiring (platform sync, codegen), the Author tab,
 // and the boot sequence. The ENTRY module (BE-0247): the page loads this one with
 // <script type="module">, and it imports the other serve.*.mjs sections, so the whole graph is
 // pulled in and every section body has evaluated before this module's body runs. That is why this
@@ -8,12 +8,12 @@
 // authorRefresh in core's sectionHooks, which serve.core.mjs (and panels) dispatch through at
 // runtime — the registry is what keeps the module graph acyclic (BE-0560 unit 4).
 import {
-  $, esc, getJSON, renderGradeBadge, wireDoctor,
-  showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
-  unavailableReason, openScreen, syncViewAddress, registerHooks,
+  $, esc, getJSON, postJSON, setStatus, renderGradeBadge, wireDoctor,
+  showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, loadLabels,
+  unavailableReason, openScreen, syncViewAddress, pushAddress, registerHooks,
 } from './serve.core.mjs';
 import {latest, runVerdict} from './serve.pure.mjs';
-import {NARROW_MQ, prefersReducedMotion, motionOff, initAppearance} from './serve.theme.mjs';
+import {initAppearance} from './serve.theme.mjs';
 import './serve.design.mjs';  // registers loadDesign in sectionHooks
 import './serve.settings.mjs';  // registers the Settings/Admin entry reads in sectionHooks
 import {initPanels} from './serve.panels.mjs';
@@ -23,8 +23,9 @@ import {initOrgsView} from './serve.orgs.mjs';
 import {initWorkersView} from './serve.workers.mjs';
 import {initAccountView} from './serve.account.mjs';
 import {initRunSet} from './serve.runset.mjs';
-import {initEvidence, holdShareAddress, followShareLink, setDrilldown, showKind} from './serve.evidence.mjs';
+import {initEvidence, holdShareAddress, followShareLink, setDrilldown, showKind, showList, isOpen} from './serve.evidence.mjs';
 import {initCollections, followCollectionLink} from './serve.collections.mjs';
+import {initLayout} from './serve.tiling.mjs';
 import {parseCollectionQuery, parseGroupQuery, parseScreenQuery, parseShareQuery, parseViewQuery, takeReturnQuery} from './serve.share.mjs';
 
 // authorInit / authorRefresh / applyCaptureCapability are assigned by the Author-tab IIFE below and
@@ -35,12 +36,12 @@ let authorInit=()=>{}, authorRefresh=()=>{}, applyCaptureCapability=()=>{}, auth
 let authorConfirmDiscard=()=>true, authorDiscard=()=>{};
 
 // Wire the section modules' listeners first — their bodies only define; this entry module owns the
-// explicit order. This must run before applyLayoutTier() below ever mounts the tiler: mount()
+// explicit order. This must run before initLayout() below mounts the tiler: mount()
 // rebuilds each view and detaches the Record view's optional Run-result pane (which holds
 // #rec-runclose etc.), so initPanels has to bind those controls while they are still in the DOM —
 // the order the old concatenated load had (panels loaded before author's tiling) and which BE-0247
-// must preserve. initTiling() itself only builds the SPECS array now and is harmless to precede;
-// the invariant binds on mount(), which a later NARROW_MQ change can trigger long after this runs.
+// must preserve. The invariant binds on the tiler's mount() (serve.tiling.mjs), which initLayout()
+// runs and a later NARROW_MQ change can trigger again long after this runs.
 initPanels();
 initCrawl();
 initMetrics();
@@ -103,7 +104,7 @@ wireDoctor({btn:'#recdr-check',status:'#recdr-status',badge:'#recdr-grade',check
 // dispatch reads the live `delegated` list, so a registration added later still fires, and
 // every registration whose selector matches runs — two overlapping selectors both fire, the
 // way two addEventListener calls would. What stays per-element, as rule-4 exceptions: the
-// splitter and tiling drag/resize handlers, listeners on window/document, and wirePlatform's
+// splitter and tiling drag/resize handlers (serve.tiling.mjs), listeners on window/document, and wirePlatform's
 // change listeners (cross-panel shell sync on the panels' static selects, not this module's
 // rendered markup).
 const delegated=[];
@@ -125,9 +126,12 @@ function initAuthorDelegation(){
   }
 }
 
+// The Author tab's one status line.
+function auStatus(text,cls){setStatus($('#au-status'),text,cls)}
+
 function makeCodegen(ids,targetSel,getScenario){
   let result=null;
-  const setStat=(msg,cls)=>{const s=$(ids.status);if(s){s.textContent=msg;s.className='status'+(cls?' '+cls:'');}};
+  const setStat=(msg,cls)=>{const s=$(ids.status);if(s)setStatus(s,msg,cls||'');};
   function reset(){$(ids.panel).hidden=true;result=null;}
   function sync(){const b=appBackend(targetSel);$(ids.emit).innerHTML=isIosBackend(b)
     ?'<option value="xcuitest">XCUITest</option>'
@@ -139,14 +143,11 @@ function makeCodegen(ids,targetSel,getScenario){
     const emit=$(ids.emit).value;
     $(ids.btn).disabled=true;setStat('Generating '+emit+' code…','run');
     try{
-      const r=await fetch('/api/codegen',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target:$(targetSel).value,scenario:scenario,emit:emit})});
-      const d=await r.json();
+      const d=await postJSON('/api/codegen',{target:$(targetSel).value,scenario:scenario,emit:emit});
       if(d.error){setStat(d.error,'ng');return;}
       result=d;$(ids.title).textContent=d.filename;$(ids.code).textContent=d.code;$(ids.panel).hidden=false;
       setStat('Generated '+d.filename,'ok');
-    }catch(e){setStat(String(e),'ng');}
-    finally{$(ids.btn).disabled=false;}
+    }finally{$(ids.btn).disabled=false;}
   });
   on(ids.copy,'click',async()=>{
     if(!result)return;
@@ -171,281 +172,9 @@ const CODEGEN_IDS=pfx=>({emit:'#'+pfx+'-emit',btn:'#'+pfx+'-codegen',panel:'#'+p
 // Replay view: generate from the selected scenario (#scn) + target (#target); status shares #status.
 const replayCodegen=makeCodegen({...CODEGEN_IDS('rp'),status:'#status'},'#target',()=>$('#scn').value);
 
-// Resizable panels: each view has gutter bars between its grid columns. Dragging one resizes the
-// column to its left via a CSS var on the <main>'s grid-template; widths persist in localStorage.
-const SPLIT_KEY='bajutsu-splits';
-function restoreSplits(){
-  let v={};try{v=JSON.parse(localStorage.getItem(SPLIT_KEY)||'{}')}catch{/* storage may be blocked or corrupt: keep the default */}
-  document.querySelectorAll('main .gutter').forEach(g=>{const w=v[g.dataset.var];if(w)g.closest('main').style.setProperty(g.dataset.var,w)});
-}
-let drag=null;
-function initSplitters(){
-  document.querySelectorAll('main .gutter').forEach(g=>g.addEventListener('mousedown',e=>{
-    e.preventDefault();
-    const row=g.classList.contains('row'),b=g.previousElementSibling.getBoundingClientRect();
-    drag={g,main:g.closest('main'),v:g.dataset.var,row,pos:row?e.clientY:e.clientX,size:row?b.height:b.width,min:+g.dataset.min||120,max:+g.dataset.max||900};
-    g.classList.add('dragging');document.body.style.userSelect='none';document.body.style.cursor=row?'row-resize':'col-resize';
-  }));
-  window.addEventListener('mousemove',e=>{
-    if(!drag)return;
-    drag.main.style.setProperty(drag.v,Math.max(drag.min,Math.min(drag.max,drag.size+(drag.row?e.clientY:e.clientX)-drag.pos))+'px');
-  });
-  window.addEventListener('mouseup',()=>{
-    if(!drag)return;
-    drag.g.classList.remove('dragging');document.body.style.userSelect='';document.body.style.cursor='';
-    let v={};try{v=JSON.parse(localStorage.getItem(SPLIT_KEY)||'{}')}catch{/* storage may be blocked or corrupt: keep the default */}
-    v[drag.v]=drag.main.style.getPropertyValue(drag.v);
-    try{localStorage.setItem(SPLIT_KEY,JSON.stringify(v))}catch{/* storage may be blocked or full: the choice just does not persist */}
-    drag=null;
-  });
-}
-function clearSplits(){
-  // Cancel an in-flight gutter drag first, as unmount() does for a panel drag / divider resize:
-  // otherwise its next mousemove re-applies the px width removed just below, and body keeps
-  // user-select:none and the resize cursor.
-  if(drag){drag.g.classList.remove('dragging');document.body.style.userSelect='';document.body.style.cursor='';drag=null;}
-  document.querySelectorAll('main .gutter').forEach(g=>g.closest('main').style.removeProperty(g.dataset.var));
-}
-
-// Tiling layout (Record/Replay): drag a panel's grip and drop on another panel's edge to split
-// that way (up/down/left/right), or on its center to swap the two. Dividers resize both axes and
-// the layout tree persists in localStorage. A node is either a leaf (panel key) or a split
-// {d:'row'|'col', k:[node…], s:[size…]}. The evidence library, Record, Replay, Crawl, and Author tile.
-function initTiling(){
-  // Bumped when the default layouts change, so a saved layout from before the left-list navigation
-  // does not pin the old arrangement.
-  const KEY='bajutsu-tiles-v2';
-  const SPECS=[
-    // The evidence library (BE-0554): the run list, the report it opens, and the action pane.
-    {id:'view-evidence',def:{d:'row',k:['list','report','actions'],s:[3,6,2]},sel:{list:'.left',report:'.evcenter',actions:'.evactions'}},
-    {id:'view-replay',def:{d:'row',k:['controls',{d:'col',k:['report','log'],s:[3,2]}],s:[2,3]},sel:{controls:'.left',log:'.logpanel',report:'.report'}},
-    {id:'view-record',def:{d:'row',k:['controls',{d:'col',k:['log','yaml'],s:[1,1]}],s:[1,2]},sel:{controls:'.left',log:'.rec-stack .logpanel',yaml:'.rec-stack .yamlpanel',report:'.rec-stack .rec-report-panel'},optional:['report']},
-    {id:'view-crawl',def:{d:'row',k:['controls',{d:'col',k:['graph',{d:'row',k:['plan','console'],s:[1,1]}],s:[3,2]}],s:[2,3]},sel:{controls:'.left',graph:'.crawl-graph-panel',plan:'.crawl-plan-panel',console:'.crawl-console-panel'}},
-    // Author (BE-0263): the editor gets its own dominant pane, controls + steps stack on the left, the
-    // screen sits on the right. All four panes are always present (nothing shows/hides like Record's
-    // Run-result), so none is optional. controls outweighs steps (3:2, not 1:1): unlike Record/Replay's
-    // '.left', Author's controls card is sized to its content (serve.views.css .au-controls-card{flex:0 0
-    // auto}, so Run/Load stay reachable without scrolling — see that rule's comment) rather than
-    // flexing to fill whatever the split leaves it. An even split clips the Load button below the
-    // divider on a typical viewport; 3:2 gives the card room for its own natural height.
-    {id:'view-authoring',def:{d:'row',k:[{d:'col',k:['controls','steps'],s:[3,2]},'yaml','screen'],s:[1,3,2]},sel:{controls:'.left',steps:'.rec-stack .au-steps-card',yaml:'.rec-stack .yamlpanel',screen:'.rec-stack .au-screen-card'}},
-  ];
-  const leaves=n=>typeof n==='string'?[n]:n.k.flatMap(leaves);
-  // A tree is valid when its leaves are unique, all known panels, and include every REQUIRED panel.
-  // Optional panels (e.g. Record's Run-result) may be absent — so hiding one keeps the tree valid.
-  const valid=(t,keys,optional=[])=>{try{const l=leaves(t);const req=keys.filter(k=>!optional.includes(k));return new Set(l).size===l.length&&l.every(k=>keys.includes(k))&&req.every(k=>l.includes(k));}catch(e){return false;}};
-  let saved={};
-  try{saved=JSON.parse(localStorage.getItem(KEY)||'{}');}catch{/* storage may be blocked or corrupt: keep the default */}
-  const views=[];
-  let pdrag=null,ind=null,rsz=null;
-  const save=()=>{const s={};views.forEach(V=>s[V.spec.id]=V.tree);try{localStorage.setItem(KEY,JSON.stringify(s));}catch{/* storage may be blocked or full: the choice just does not persist */}};
-  const keyOf=(V,el)=>Object.keys(V.panel).find(k=>V.panel[k]===el);
-  function render(V,node){
-    if(typeof node==='string'){const el=V.panel[node];el.classList.add('tile-leaf');el.style.height='auto';el.style.minWidth='0';el.style.minHeight='0';return el;}
-    const sp=document.createElement('div');sp.className='tile-split tile-'+node.d;
-    node.k.forEach((kid,i)=>{
-      if(i>0){
-        const dv=document.createElement('div');dv.className='tile-divider';
-        // A stable data-testid so a scenario can grab one specific divider (dogfood drag-resize):
-        // name it by the two leaves it separates when both are panels, else a per-view running index.
-        const a=node.k[i-1],b=node.k[i];
-        dv.dataset.testid=V.id+'.divider.'+((typeof a==='string'&&typeof b==='string')?a+'-'+b:'n'+(V.dvc++));
-        dv.addEventListener('mousedown',e=>startResize(V,e,dv,node,i));sp.appendChild(dv);
-      }
-      const el=render(V,kid);el.style.flex=(node.s[i]??1)+' 1 0';sp.appendChild(el);
-    });
-    return sp;
-  }
-  // Each leaf's weight share (integer %) within its parent split, mirrored into a visually-hidden
-  // readout on the panel so a scenario can assert the layout numerically (the web backend reads no
-  // geometry, only the accessibility tree). It reflects node.s — the very weights a resize mutates —
-  // so a divider drag that wrongly disturbs a non-adjacent panel shows up as a changed readout.
-  function shareInto(node,out){
-    if(typeof node==='string')return;
-    const sum=node.s.reduce((a,b)=>a+(+b||0),0)||1;
-    node.k.forEach((kid,i)=>{if(typeof kid==='string')out[kid]=Math.round(100*(+node.s[i]||0)/sum);else shareInto(kid,out);});
-  }
-  function reflectSizes(V){
-    const out={};shareInto(V.tree,out);
-    for(const k in V.panel){
-      let r=V.panel[k].querySelector(':scope>.tile-size');
-      if(!r){r=document.createElement('span');r.className='tile-size sr-only';r.dataset.testid=V.id+'.size.'+k;V.panel[k].appendChild(r);}
-      r.textContent=k in out?String(out[k]):'';
-    }
-  }
-  const rebuild=V=>{
-    V.dvc=0;
-    // Double-buffered pane reconstruction (BE-0191 unit 4): render() *moves* the live panel nodes into
-    // the new root, so to animate the old layout out we keep a deep clone of it — a visual ghost held
-    // absolute over the view — while the rebuilt root animates in, then drop the ghost. The ghost's
-    // data-testid attributes are stripped so the primary selector ladder can't match it. What actually
-    // keeps a run deterministic, though, is the reduced-motion guard: with reduced_motion=reduce forced
-    // by the Playwright backend the ghost is never created and this collapses to a plain replaceChildren
-    // with no duplicate DOM at all. It is also skipped when the token opts out (--motion-view-leave:none).
-    const old=V.view.querySelector(':scope>.tile-root');
-    const leave=getComputedStyle(document.documentElement).getPropertyValue('--motion-view-leave').trim();
-    const ghost=(old&&!prefersReducedMotion()&&leave&&leave!=='none')?old.cloneNode(true):null;
-    const r=render(V,V.tree);r.classList.add('tile-root');
-    V.view.replaceChildren(r);
-    if(ghost){
-      // Strip stale state classes first: if rebuild() fires again before a prior transition's
-      // animationend (two rapid drag-drop reorders, or recReportShow/recReportHide toggled fast),
-      // the cloned root still carries .is-entering. Adding .is-leaving on top would leave both classes
-      // coexisting; CSS source order then resolves the conflicting animation shorthand, not intent.
-      // Strip data-testid AND id so the ghost can't be reached by the selector ladder, by
-      // document.getElementById, or by aria-* idrefs / <label for> while the leave animation plays.
-      // aria-hidden so assistive tech ignores the stale ghost content during the ~150ms it's in the DOM.
-      ghost.classList.remove('is-entering');ghost.classList.add('is-leaving');ghost.removeAttribute('data-testid');ghost.removeAttribute('id');ghost.setAttribute('aria-hidden','true');
-      ghost.querySelectorAll('[data-testid],[id]').forEach(n=>{n.removeAttribute('data-testid');n.removeAttribute('id');});
-      // Match on e.target so a descendant's animationend (e.g. a .running spinner bubbling up) doesn't
-      // tear the listener down early — the root's own leave/enter animation is the one that ends it.
-      const drop=e=>{if(e.target!==ghost)return;ghost.removeEventListener('animationend',drop);ghost.remove();};
-      ghost.addEventListener('animationend',drop);
-      V.view.appendChild(ghost);
-      // Guard the enter with the same motionOff check closeModal uses for the leave side: if a token
-      // sets --motion-view-enter:none (an asymmetric per-token override the contract explicitly allows),
-      // animation-name:none means no animationend fires and the class + listener would leak without it.
-      if(!motionOff('--motion-view-enter')){
-        r.classList.add('is-entering');
-        const done=e=>{if(e.target!==r)return;r.removeEventListener('animationend',done);r.classList.remove('is-entering');};
-        r.addEventListener('animationend',done);
-      }
-    }
-    reflectSizes(V);
-  };
-  function startResize(V,e,dv,node,i){
-    e.preventDefault();const row=node.d==='row',a=dv.previousElementSibling,b=dv.nextElementSibling;
-    const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect(),tot=row?ra.width+rb.width:ra.height+rb.height,start=row?e.clientX:e.clientY,s0=row?ra.width:ra.height;
-    // s holds flex weights, not pixels: redistribute only this pair's combined weight so the other
-    // siblings keep their proportions. Mapping pixels→weight by the pair's px↔weight ratio keeps the
-    // pair's total weight invariant across moves.
-    const w=(node.s[i-1]??1)+(node.s[i]??1);
-    dv.classList.add('dragging');document.body.style.userSelect='none';document.body.style.cursor=row?'col-resize':'row-resize';
-    const mv=ev=>{const n0=Math.max(80,Math.min(tot-80,s0+(row?ev.clientX:ev.clientY)-start)),wa=w*n0/tot,wb=w-wa;node.s[i-1]=wa;node.s[i]=wb;a.style.flex=wa+' 1 0';b.style.flex=wb+' 1 0';reflectSizes(V);};
-    const up=()=>{rsz=null;window.removeEventListener('mousemove',mv);window.removeEventListener('mouseup',up);dv.classList.remove('dragging');document.body.style.userSelect='';document.body.style.cursor='';save();};
-    window.addEventListener('mousemove',mv);window.addEventListener('mouseup',up);rsz=up;
-  }
-  const zdir=z=>(z==='left'||z==='right')?'row':'col';
-  function removeLeaf(n,key){
-    if(typeof n==='string')return n===key?null:n;
-    const k=[],s=[];n.k.forEach((c,i)=>{const r=removeLeaf(c,key);if(r!==null){k.push(r);s.push(n.s[i]??1);}});
-    return k.length===0?null:k.length===1?k[0]:{d:n.d,k,s};
-  }
-  function insertBeside(n,tgt,key,z){
-    const dir=zdir(z),before=(z==='left'||z==='top');
-    if(typeof n==='string')return n===tgt?{d:dir,k:before?[key,n]:[n,key],s:[1,1]}:n;
-    const i=n.k.findIndex(c=>c===tgt);
-    if(i>=0){
-      if(n.d===dir){const k=n.k.slice(),s=n.s.slice();k.splice(before?i:i+1,0,key);s.splice(before?i:i+1,0,s[i]??1);return {d:n.d,k,s};}
-      return {d:n.d,k:n.k.map((c,j)=>j===i?{d:dir,k:before?[key,c]:[c,key],s:[1,1]}:c),s:n.s.slice()};
-    }
-    return {d:n.d,k:n.k.map(c=>insertBeside(c,tgt,key,z)),s:n.s.slice()};
-  }
-  const swapKeys=(n,a,b)=>typeof n==='string'?(n===a?b:n===b?a:n):{d:n.d,k:n.k.map(c=>swapKeys(c,a,b)),s:n.s.slice()};
-  function normalize(n){
-    if(typeof n==='string')return n;
-    const k=[],s=[];n.k.forEach((c,i)=>{const x=normalize(c);if(typeof x!=='string'&&x.d===n.d){k.push(...x.k);s.push(...x.s);}else{k.push(x);s.push(n.s[i]??1);}});
-    return k.length===1?k[0]:{d:n.d,k,s};
-  }
-  function showInd(t,z){
-    if(!ind){ind=document.createElement('div');ind.className='tile-dropind';document.body.appendChild(ind);}
-    const r=t.getBoundingClientRect();let x=r.left,y=r.top,w=r.width,h=r.height;
-    if(z==='left')w/=2;else if(z==='right'){x+=w/2;w/=2;}else if(z==='top')h/=2;else if(z==='bottom'){y+=h/2;h/=2;}
-    ind.style.cssText=`display:block;left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
-  }
-  const hideInd=()=>{if(ind)ind.style.display='none';};
-  SPECS.forEach(spec=>{
-    const view=document.getElementById(spec.id);if(!view)return;
-    const panel={};for(const k in spec.sel){const el=view.querySelector(spec.sel[k]);if(el)panel[k]=el;}
-    const keys=Object.keys(panel);if(!keys.length)return;
-    const optional=spec.optional||[];
-    const V={spec,view,panel,keys,optional,id:spec.id.replace('view-',''),dvc:0,tree:(saved[spec.id]&&valid(saved[spec.id],keys,optional))?saved[spec.id]:spec.def};
-    keys.forEach(k=>{
-      const g=document.createElement('div');g.className='tile-grip';g.title='drag to move / swap';g.textContent='⠿';
-      g.addEventListener('mousedown',e=>{e.preventDefault();pdrag={V,key:k};panel[k].classList.add('tile-dragging');document.body.classList.add('reordering-active');document.body.style.userSelect='none';document.body.style.cursor='grabbing';});
-      panel[k].insertBefore(g,panel[k].firstChild);  // first in flow: the handle reserves its own strip
-    });
-    views.push(V);
-  });
-  // Record's optional Run-result pane is added/removed with the same insert/remove-leaf machinery a
-  // drag uses, so the run handlers can show it on Run and its X can dismiss it.
-  const recV=views.find(v=>v.spec.id==='view-record');
-  const inTree=()=>leaves(recV.tree).includes('report');
-  // The pane may have been shown or dismissed while untiled (narrow tier), so reconcile the tree with
-  // its visibility before building — otherwise a visible pane missing from the tree is detached.
-  function syncReport(){
-    if(!recV.panel.report)return;   // the spec loop skips a pane whose selector doesn't match
-    const shown=!recV.panel.report.hidden;
-    if(shown&&!inTree())recV.tree=insertBeside(recV.tree,'yaml','report','bottom');
-    else if(!shown&&inTree())recV.tree=removeLeaf(recV.tree,'report')||recV.tree;
-  }
-  // mount() tiles every view; unmount() puts back the exact pre-tiling DOM (the narrow-tier CSS keys
-  // off main>[data-pane], .rec-stack and .viewswitch, all of which the tiled root drops). The home
-  // snapshot is taken per mount, so markup added while untiled survives the next unmount (#1801).
-  function mount(){
-    // Idempotent: a second mount() with no unmount() between would snapshot the already-tiled DOM as
-    // V.homes and lose the pre-tiling children (.viewswitch/.rec-stack/gutters) for good.
-    if(views.some(V=>V.view.querySelector(':scope>.tile-root')))return;
-    views.forEach(V=>{
-      const parents=new Set([V.view,...Object.values(V.panel).map(el=>el.parentNode)]);
-      V.homes=[...parents].map(p=>({p,kids:[...p.childNodes]}));
-      V.styles=Object.fromEntries(V.keys.map(k=>[k,V.panel[k].style.cssText]));
-      if(V===recV)syncReport();
-      rebuild(V);
-    });
-    if(recV){
-      state.recReportShow=()=>{recV.panel.report.hidden=false;if(!inTree()){recV.tree=insertBeside(recV.tree,'yaml','report','bottom');rebuild(recV);}};
-      state.recReportHide=()=>{if(inTree()){recV.tree=removeLeaf(recV.tree,'report')||recV.tree;rebuild(recV);}recV.panel.report.hidden=true;};
-    }
-  }
-  function unmount(){
-    if(pdrag){pdrag.V.panel[pdrag.key].classList.remove('tile-dragging');document.body.classList.remove('reordering-active');document.body.style.userSelect='';document.body.style.cursor='';pdrag=null;}
-    if(rsz)rsz();
-    hideInd();
-    views.forEach(V=>{
-      V.homes.forEach(({p,kids})=>p.replaceChildren(...kids));
-      V.keys.forEach(k=>{
-        const el=V.panel[k];el.classList.remove('tile-leaf');el.style.cssText=V.styles[k];
-        const r=el.querySelector(':scope>.tile-size');if(r)r.remove();
-      });
-    });
-    state.recReportShow=null;state.recReportHide=null;
-  }
-  window.addEventListener('mousemove',e=>{
-    if(!pdrag)return;
-    const el=document.elementFromPoint(e.clientX,e.clientY),t=el&&el.closest('.tile-leaf');
-    if(!t||!pdrag.V.view.contains(t)||t===pdrag.V.panel[pdrag.key]){pdrag.t=null;hideInd();return;}
-    const r=t.getBoundingClientRect(),zx=(e.clientX-r.left)/r.width,zy=(e.clientY-r.top)/r.height,mn=Math.min(zx,1-zx,zy,1-zy);
-    const z=mn>=0.28?'center':mn===zx?'left':mn===1-zx?'right':mn===zy?'top':'bottom';
-    pdrag.t=t;pdrag.tkey=keyOf(pdrag.V,t);pdrag.z=z;showInd(t,z);
-  });
-  window.addEventListener('mouseup',()=>{
-    if(!pdrag)return;const V=pdrag.V;
-    if(pdrag.t&&pdrag.tkey&&pdrag.tkey!==pdrag.key){
-      const bak=JSON.stringify(V.tree);
-      try{
-        V.tree=pdrag.z==='center'?swapKeys(V.tree,pdrag.key,pdrag.tkey):normalize(insertBeside(removeLeaf(V.tree,pdrag.key),pdrag.tkey,pdrag.key,pdrag.z));
-        if(!valid(V.tree,V.keys,V.optional))V.tree=JSON.parse(bak);
-      }catch(err){V.tree=JSON.parse(bak);}
-      rebuild(V);save();
-    }
-    V.panel[pdrag.key].classList.remove('tile-dragging');document.body.classList.remove('reordering-active');document.body.style.userSelect='';document.body.style.cursor='';hideInd();pdrag=null;
-  });
-  return {mount,unmount};
-}
-// The desktop layout — persisted column widths, splitter drags, and the drag-to-split/swap tiler —
-// has no touch equivalent and no room on a phone, so the narrow tier keeps the markup in its
-// single-column stack form (BE-0072). The tier is re-applied whenever the window crosses it, not only
-// at load: a page opened narrow and then widened must still tile, and vice versa (#1801).
-let splittersWired=false,tiler=null;
-function applyLayoutTier(){
-  if(NARROW_MQ.matches){if(tiler)tiler.unmount();clearSplits();return;}
-  restoreSplits();
-  if(!splittersWired){initSplitters();splittersWired=true;}
-  (tiler||=initTiling()).mount();
-}
-applyLayoutTier();
-NARROW_MQ.addEventListener('change',applyLayoutTier);
+// The desktop layout (splitters and tiling). Called after the init calls above for the reason
+// stated there.
+initLayout();
 
 // ===========================================================================
 // Author tab (BE-0098) — one open scenario, three modes (Capture / Edit / Enrich)
@@ -486,7 +215,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     // said capture was unavailable (#1721). Edit stands in: it is the mode Capture's own live
     // picker belongs to, and the reason says why the page landed there.
     const blocked=m==='capture'?unavailableReason('capture'):null;
-    if(blocked){$('#au-status').textContent=blocked;$('#au-status').className='status';m='edit';}
+    if(blocked){auStatus(blocked,'');m='edit';}
     mode=m;
     document.querySelectorAll('.modetab').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));
     document.querySelectorAll('#view-authoring .au-cap').forEach(e=>e.hidden=m!=='capture');
@@ -531,20 +260,16 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
 
   on('#au-start','click',async()=>{
     const target=$('#au-target').value;
-    if(!target){$('#au-status').textContent='Select a target first.';return;}
-    $('#au-status').textContent='Starting capture…';$('#au-status').className='status run';
-    try{
-      const r=await fetch('/api/capture/start',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target})});
-      const d=await r.json();
-      if(!r.ok||d.error){$('#au-status').textContent=d.error||'failed';$('#au-status').className='status ng';return;}
-      capActive=true;
-      $('#au-start').hidden=true;$('#au-finish').hidden=false;
-      $('#au-placeholder').hidden=true;$('#au-screenshot').hidden=false;
-      $('#au-screenshot').src='/api/capture/screenshot?t='+Date.now();
-      $('#au-status').textContent='Click on the screenshot to capture actions.';$('#au-status').className='status ok';
-      $('#au-steplist').innerHTML='';$('#au-step-count').textContent='0 steps';
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+    if(!target){auStatus('Select a target first.','ng');return;}
+    auStatus('Starting capture…','run');
+    const d=await postJSON('/api/capture/start',{target});
+    if(d.error){auStatus(d.error,'ng');return;}
+    capActive=true;
+    $('#au-start').hidden=true;$('#au-finish').hidden=false;
+    $('#au-placeholder').hidden=true;$('#au-screenshot').hidden=false;
+    $('#au-screenshot').src='/api/capture/screenshot?t='+Date.now();
+    auStatus('Click on the screenshot to capture actions.','ok');
+    $('#au-steplist').innerHTML='';$('#au-step-count').textContent='0 steps';
   });
 
   async function capMark(nx,ny){
@@ -552,18 +277,16 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     const m=capMode();
     const body={kind:m,point:[nx,ny]};
     if(m==='type')body.text=$('#au-text').value||'';
-    $('#au-status').textContent='Resolving…';$('#au-status').className='status run';
+    auStatus('Resolving…','run');
     try{
-      const r=await fetch('/api/capture/mark',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(body)});
-      const d=await r.json();
-      if(d.refused){$('#au-status').textContent='Refused: '+d.refused;$('#au-status').className='status ng';return;}
+      const d=await postJSON('/api/capture/mark',body);
+      if(d.refused){auStatus('Refused: '+d.refused,'ng');return;}
       if(d.ambiguity){
         const ids=d.ambiguity.map(a=>a.identifier||a.label||'?').join(', ');
-        $('#au-status').textContent='Ambiguous: '+ids;$('#au-status').className='status ng';
+        auStatus('Ambiguous: '+ids,'ng');
         return;
       }
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      if(d.error){auStatus(d.error,'ng');return;}
       const sel=d.selector;
       const desc=sel.id?('#'+sel.id):(sel.label||'?');
       const li=document.createElement('li');
@@ -576,25 +299,24 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
       $('#au-rung').textContent=d.rung;$('#au-rung').className='au-rung rung-'+d.rung;
       $('#au-sel').textContent=desc;
       $('#au-screenshot').src='/api/capture/screenshot?t='+Date.now();
-      $('#au-status').textContent='Captured: '+m+' '+desc;$('#au-status').className='status ok';
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+      auStatus('Captured: '+m+' '+desc,'ok');
+    }catch(e){auStatus(String(e),'ng');}
   }
 
   on('#au-finish','click',async()=>{
     if(!capActive||!auConfirmDiscard())return;  // a successful Finish loads the capture over the editor
-    $('#au-status').textContent='Saving…';$('#au-status').className='status run';
+    auStatus('Saving…','run');
     try{
-      const r=await fetch('/api/capture/finish',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target:$('#au-target').value})});
-      const d=await r.json();
+      const d=await postJSON('/api/capture/finish',{target:$('#au-target').value});
+      if(d.unsent||d.unreadable){auStatus(d.error,'ng');return;}  // keep Finish, so the session can be saved on a retry
       capActive=false;
       $('#au-start').hidden=false;$('#au-finish').hidden=true;
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      if(d.error){auStatus(d.error,'ng');return;}
       const path=d.path||'(unsaved)';
-      $('#au-status').textContent='Saved to '+path;$('#au-status').className='status ok';
+      auStatus('Saved to '+path,'ok');
       // Flow the captured scenario into Edit mode so it can be refined without a tab switch.
       if(d.path)await auOpenSaved(d.path);
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+    }catch(e){auStatus(String(e),'ng');}
   });
 
   // Load a just-captured file into Edit state: refresh the scenario dropdown, select it, load it.
@@ -604,7 +326,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     if(!opt){
       // The saved file didn't surface in the target's scenario list — keep the Finish success
       // visible and let the author open it from Edit, rather than silently loading a stale pick.
-      $('#au-status').textContent='Saved to '+path+' — switch to Edit to refine it.';$('#au-status').className='status ok';
+      auStatus('Saved to '+path+' — switch to Edit to refine it.','ok');
       return;
     }
     $('#au-scenario').value=opt.value;
@@ -628,7 +350,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     auCodegenReset();
     auDiagnostics=[];auRenderProblems();auRenderGutter();auHideComplete();
     if(keepYaml&&$('#au-yaml').value)auLintSoon();
-    if(stale){$('#au-status').textContent='';$('#au-status').className='status';}
+    if(stale){auStatus('','');}
     if(capActive)return;  // the step list and screenshot belong to the capture in progress
     auRenderStepList();
     $('#au-step-label').textContent='No step loaded';
@@ -687,19 +409,19 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
 
   async function auLoad(){
     const combo=$('#au-scenario').value;
-    if(!combo){$('#au-status').textContent='Select a scenario.';return;}
+    if(!combo){auStatus('Select a scenario.','ng');return;}
     const [path,scnName]=combo.split('|');
     const target=$('#au-target').value;
     const runId=$('#au-run').value;
     const gen=auGen;
-    $('#au-status').textContent='Loading…';$('#au-status').className='status run';
+    auStatus('Loading…','run');
     try{
       let url='/api/scenario?target='+encodeURIComponent(target)+'&path='+encodeURIComponent(path);
       if(runId)url+='&runId='+encodeURIComponent(runId)+'&scenario='+encodeURIComponent(scnName);
       const r=await fetch(url);
       const d=await r.json();
       if(gen!==auGen)return;
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      if(d.error){auStatus(d.error,'ng');return;}
       auPath=path;auTarget=target;
       $('#au-yaml').value=d.yaml||'';
       auSaved=$('#au-yaml').value;
@@ -710,11 +432,11 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
       if(auSteps.length>0){auShowStep(0);}
       else{auIdx=-1;$('#au-placeholder').hidden=false;$('#au-placeholder').textContent=runId?'No steps in this run.':'No run selected — edit YAML directly.';$('#au-screenshot').hidden=true;$('#au-feedback').hidden=true;$('#au-prev').disabled=true;$('#au-next').disabled=true;$('#au-step-label').textContent='No steps';}
       const msg=auSteps.length?auSteps.length+' step'+(auSteps.length===1?'':'s')+' loaded':'YAML loaded (no run selected)';
-      $('#au-status').textContent=msg;$('#au-status').className='status ok';
+      auStatus(msg,'ok');
       $('#au-enrich').disabled=false;
       $('#au-codegen').disabled=false;
       $('#au-enrich-panel').hidden=true;
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+    }catch(e){auStatus(String(e),'ng');}
   }
 
   function auRenderStepList(){
@@ -732,7 +454,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     if(idx<0||idx>=auSteps.length)return;
     auIdx=idx;
     // A resolve still out belongs to the step being left, and may never answer.
-    if($('#au-status').textContent==='Resolving…'){$('#au-status').textContent='';$('#au-status').className='status';}
+    if($('#au-status').textContent==='Resolving…'){auStatus('','');}
     const s=auSteps[idx];
     document.querySelectorAll('#au-steplist li').forEach((li,i)=>li.classList.toggle('active',i===idx));
     $('#au-prev').disabled=idx===0;
@@ -767,50 +489,44 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
   const resolveTurn=latest();
   async function editResolve(nx,ny){
     if(auIdx<0||auIdx>=auSteps.length)return;
-    $('#au-status').textContent='Resolving…';$('#au-status').className='status run';
+    auStatus('Resolving…','run');
     // The answer belongs to this click, on this step, against this screen. A later click replaces
     // it; a change of step or of live session leaves it with nothing to apply to.
     const current=resolveTurn(),s=auSteps[auIdx],live=liveActive;
     const stale=()=>{
       if(!current())return true;
       if(auSteps[auIdx]===s&&liveActive===live)return false;
-      if($('#au-status').textContent==='Resolving…'){$('#au-status').textContent='';$('#au-status').className='status';}
+      if($('#au-status').textContent==='Resolving…'){auStatus('','');}
       return true;
     };
     try{
       let d;
       if(liveActive){
         // Live session: resolve against the current on-device tree, no run required (BE-0262).
-        const r=await fetch('/api/capture/resolve',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({point:[nx,ny]})});
-        d=await r.json();
+        d=await postJSON('/api/capture/resolve',{point:[nx,ny]});
       }else{
         // Run-backed: resolve against the selected run's stored element tree for this step.
-        const r=await fetch('/api/scenario/resolve',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({target:$('#au-target').value,runId:$('#au-run').value,stepId:s.stepId,point:[nx,ny]})});
-        d=await r.json();
+        d=await postJSON('/api/scenario/resolve',{target:$('#au-target').value,runId:$('#au-run').value,stepId:s.stepId,point:[nx,ny]});
       }
       if(stale())return;
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
-      if(d.refused){$('#au-status').textContent=d.refused;$('#au-status').className='status ng';$('#au-feedback').hidden=true;auResolvedSel=null;return;}
+      if(d.error){auStatus(d.error,'ng');return;}
+      if(d.refused){auStatus(d.refused,'ng');$('#au-feedback').hidden=true;auResolvedSel=null;return;}
       // The two resolvers report ambiguity differently: run-backed gives {ambiguous, candidates},
       // the live one an {ambiguity:[…]} list. Surface either; both still return a selector to Apply.
       if(d.ambiguous){
-        $('#au-status').textContent='Ambiguous: '+d.candidates+' elements share this selector. Narrow with within/index.';
-        $('#au-status').className='status ng';
+        auStatus('Ambiguous: '+d.candidates+' elements share this selector. Narrow with within/index.','ng');
       }else if(d.ambiguity){
         const ids=d.ambiguity.map(a=>a.identifier||a.label||'?').join(', ');
-        $('#au-status').textContent='Ambiguous: '+ids+'. Narrow with within/index.';
-        $('#au-status').className='status ng';
+        auStatus('Ambiguous: '+ids+'. Narrow with within/index.','ng');
       }else{
-        $('#au-status').textContent='Resolved — click Apply to update the YAML';$('#au-status').className='status ok';
+        auStatus('Resolved — click Apply to update the YAML','ok');
       }
       auResolvedSel=d.selector;
       const desc=d.selector.id?('#'+d.selector.id):(d.selector.label||'?');
       $('#au-feedback').hidden=false;
       $('#au-rung').textContent=d.rung;$('#au-rung').className='au-rung rung-'+d.rung;
       $('#au-sel').textContent=desc;
-    }catch(e){if(!stale()){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}}
+    }catch(e){if(!stale()){auStatus(String(e),'ng');}}
   }
 
   // ---- Edit live session (BE-0262): boot a driver to pick against the current screen ----
@@ -819,28 +535,23 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
   // without saving. This gives Edit a working picker on a scenario that has never run.
   async function auLiveStart(){
     const target=$('#au-target').value;
-    if(!target){$('#au-status').textContent='Select a target first.';$('#au-status').className='status ng';return;}
-    $('#au-status').textContent='Starting live session…';$('#au-status').className='status run';
-    try{
-      const r=await fetch('/api/capture/start',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target})});
-      const d=await r.json();
-      if(!r.ok||d.error){$('#au-status').textContent=d.error||'failed';$('#au-status').className='status ng';return;}
-      liveActive=true;
-      $('#au-live-start').hidden=true;$('#au-live-stop').hidden=false;
-      $('#au-placeholder').hidden=true;$('#au-screenshot').hidden=false;
-      $('#au-screenshot').src='/api/capture/screenshot?t='+Date.now();
-      $('#au-status').textContent='Live session — click the screenshot to pick a selector for the current step.';$('#au-status').className='status ok';
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+    if(!target){auStatus('Select a target first.','ng');return;}
+    auStatus('Starting live session…','run');
+    const d=await postJSON('/api/capture/start',{target});
+    if(d.error){auStatus(d.error,'ng');return;}
+    liveActive=true;
+    $('#au-live-start').hidden=true;$('#au-live-stop').hidden=false;
+    $('#au-placeholder').hidden=true;$('#au-screenshot').hidden=false;
+    $('#au-screenshot').src='/api/capture/screenshot?t='+Date.now();
+    auStatus('Live session — click the screenshot to pick a selector for the current step.','ok');
   }
   async function auLiveStop(){
     if(!liveActive)return;
     liveActive=false;
     $('#au-live-start').hidden=false;$('#au-live-stop').hidden=true;
     // Best-effort teardown: the session is already dropped client-side, so a failed close (already
-    // gone / network) just leaves the server to time the driver out rather than blocking the UI.
-    try{await fetch('/api/capture/close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});}
-    catch(e){/* ignore */}
+    // gone / network) just leaves the server to time the driver out, so the result is not read.
+    await postJSON('/api/capture/close',{});
     // Fall back to the current step's own screen (a run screenshot, or the no-session prompt).
     if(auIdx>=0)auShowStep(auIdx);
   }
@@ -852,7 +563,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     const ny=(e.clientY-rect.top)/rect.height;
     if(mode==='capture')capMark(nx,ny);
     else if(mode==='edit')editResolve(nx,ny);
-    else{$('#au-status').textContent='Clicking the screenshot does nothing in Enrich mode — switch to Capture or Edit to pick elements.';$('#au-status').className='status';}
+    else{auStatus('Clicking the screenshot does nothing in Enrich mode — switch to Capture or Edit to pick elements.','');}
   });
 
   // Apply: write the resolved selector into the current step. The backend parses the YAML, sets the
@@ -865,11 +576,9 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     const scnName=combo?(combo.split('|')[1]||''):'';
     const gen=auGen;
     try{
-      const r=await fetch('/api/scenario/apply-selector',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({yaml:$('#au-yaml').value,scenario:scnName,stepIndex:auIdx,selector:auResolvedSel})});
-      const d=await r.json();
+      const d=await postJSON('/api/scenario/apply-selector',{yaml:$('#au-yaml').value,scenario:scnName,stepIndex:auIdx,selector:auResolvedSel});
       if(gen!==auGen)return;
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      if(d.error){auStatus(d.error,'ng');return;}
       $('#au-yaml').value=d.yaml;
       auRenderGutter();auLintSoon();
       // Reflect the new selector in the in-memory step + list label.
@@ -878,8 +587,8 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
       auRenderStepList();
       document.querySelectorAll('#au-steplist li').forEach((li,j)=>li.classList.toggle('active',j===auIdx));
       const desc=auResolvedSel.id?('#'+auResolvedSel.id):(auResolvedSel.label||'?');
-      $('#au-status').textContent='Applied '+desc+' to step '+(auIdx+1);$('#au-status').className='status ok';
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+      auStatus('Applied '+desc+' to step '+(auIdx+1),'ok');
+    }catch(e){auStatus(String(e),'ng');}
   });
 
   // ---- Inline validation + schema assistance (BE-0138) ----
@@ -933,11 +642,9 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     // clean", not "couldn't validate".
     const gen=auGen;
     try{
-      const r=await fetch('/api/lint',{method:'POST',headers:{'Content-Type':'application/json'},
-        // The selected target adds the checks `bajutsu lint --config --target` runs (BE-0467).
-        body:JSON.stringify({yaml:$('#au-yaml').value,target:$('#au-target').value,path:auPath})});
-      if(!r.ok)throw new Error('/api/lint returned '+r.status);
-      const d=await r.json();
+      // The selected target adds the checks `bajutsu lint --config --target` runs (BE-0467).
+      const d=await postJSON('/api/lint',{yaml:$('#au-yaml').value,target:$('#au-target').value,path:auPath});
+      if(d.error)throw new Error(d.error);
       if(!Array.isArray(d.diagnostics))throw new Error('unexpected response');
       if(gen!==auGen)return;
       auDiagnostics=d.diagnostics;
@@ -960,10 +667,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
   async function auAudit(){
     const seq=++auAuditSeq;
     try{
-      const r=await fetch('/api/audit',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({yaml:$('#au-yaml').value})});
-      if(!r.ok)throw new Error('/api/audit returned '+r.status);
-      const d=await r.json();
+      const d=await postJSON('/api/audit',{yaml:$('#au-yaml').value});
       if(seq!==auAuditSeq)return;  // a newer edit superseded this response
       if(!d.ok||!Array.isArray(d.reports))throw new Error('unexpected response');
       renderGradeBadge($('#au-grade'),d.reports);
@@ -1069,20 +773,18 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
 
   // Save.
   on('#au-save','click',async()=>{
-    if(!auPath){$('#au-status').textContent='Nothing to save yet — capture a flow or load a scenario first.';$('#au-status').className='status ng';return;}
+    if(!auPath){auStatus('Nothing to save yet — capture a flow or load a scenario first.','ng');return;}
     const target=$('#au-target').value;
-    if(target!==auTarget){$('#au-status').textContent='This file was loaded from another target — load it again before saving.';$('#au-status').className='status ng';return;}
+    if(target!==auTarget){auStatus('This file was loaded from another target — load it again before saving.','ng');return;}
     const yaml=$('#au-yaml').value;
     const gen=auGen;
     $('#au-save').disabled=true;
-    $('#au-status').textContent='Saving…';$('#au-status').className='status run';
+    auStatus('Saving…','run');
     try{
-      const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target:target,path:auPath,yaml:yaml})});
-      const d=await r.json();
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';}
-      else{if(gen===auGen)auSaved=yaml;$('#au-status').textContent='Saved ✓';$('#au-status').className='status ok';}
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+      const d=await postJSON('/api/scenario',{target:target,path:auPath,yaml:yaml});
+      if(d.error){auStatus(d.error,'ng');}
+      else{if(gen===auGen)auSaved=yaml;auStatus('Saved ✓','ok');}
+    }catch(e){auStatus(String(e),'ng');}
     if(gen===auGen)$('#au-save').disabled=false;
   });
 
@@ -1136,46 +838,42 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     const scnName=combo.split('|')[1]||'';
     const gen=auGen;
     try{
-      const r=await fetch('/api/scenario/enrich-apply',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({yaml:$('#au-yaml').value,scenario:scnName,expect:enrichResult.expect||[],settle:enrichResult.settle||null})});
-      const d=await r.json();
+      const d=await postJSON('/api/scenario/enrich-apply',{yaml:$('#au-yaml').value,scenario:scnName,expect:enrichResult.expect||[],settle:enrichResult.settle||null});
       if(gen!==auGen)return;
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      if(d.error){auStatus(d.error,'ng');return;}
       $('#au-yaml').value=d.yaml;
       auRenderGutter();auLintSoon();
       $('#au-save').disabled=false;
       $('#au-enrich-panel').hidden=true;
       enrichResult=null;
-      $('#au-status').textContent='Assertions applied — review and Save';$('#au-status').className='status ok';
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+      auStatus('Assertions applied — review and Save','ok');
+    }catch(e){auStatus(String(e),'ng');}
   }
 
   on('#au-enrich','click',async()=>{
     const combo=$('#au-scenario').value;
-    if(!combo){$('#au-status').textContent='Load a scenario first.';return;}
+    if(!combo){auStatus('Load a scenario first.','ng');return;}
     const [path,scnName]=combo.split('|');
     const target=$('#au-target').value;
     $('#au-enrich').disabled=true;
     $('#au-enrich-panel').hidden=true;
-    $('#au-status').textContent='Enriching — replaying steps and proposing assertions…';$('#au-status').className='status run';
+    auStatus('Enriching — replaying steps and proposing assertions…','run');
     const gen=auGen;
     try{
-      const r=await fetch('/api/enrich',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({target:target,scenario:path,name:scnName})});
-      const d=await r.json();
+      const d=await postJSON('/api/enrich',{target:target,scenario:path,name:scnName});
       if(gen!==auGen)return;
-      if(d.error){$('#au-status').textContent=d.error;$('#au-status').className='status ng';return;}
+      if(d.error){auStatus(d.error,'ng');return;}
       const count=(d.expect||[]).length;
-      $('#au-status').textContent=count+' assertion'+(count===1?'':'s')+' proposed';$('#au-status').className='status ok';
+      auStatus(count+' assertion'+(count===1?'':'s')+' proposed','ok');
       enrichRender(d);
-    }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
+    }catch(e){auStatus(String(e),'ng');}
     finally{if(gen===auGen)$('#au-enrich').disabled=false;}
   });
 
   on('#au-enrich-accept','click',enrichApply);
   on('#au-enrich-dismiss','click',()=>{
     $('#au-enrich-panel').hidden=true;enrichResult=null;
-    $('#au-status').textContent='Enrichment dismissed';$('#au-status').className='status';
+    auStatus('Enrichment dismissed','');
   });
 
   // ---- codegen (BE-0137): export the scenario as a native test ----
@@ -1234,7 +932,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     else if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();auAcceptComplete(auCompItems[auCompSel]);}
   });
   // Fetch the scenario schema once, for completion / hover.
-  fetch('/api/schema').then(r=>r.ok?r.json():null).then(s=>{auSchema=s;}).catch(()=>{});
+  getJSON('/api/schema',null).then(s=>{auSchema=s;});
 
   // Called by showView('authoring') — lazy init: default to Capture mode and load scenarios.
   authorInit=function(){
@@ -1249,7 +947,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
   // that run's evidence, and show the chosen step. A step outside the main list (setup, cleanup)
   // has no row in the editor, so it opens on the first step.
   authorOpenAt=async function({target,scenario,runId,step}){
-    showView('authoring');
+    pushAddress(()=>showView('authoring'));
     if(!auConfirmDiscard())return;
     if(liveActive)auLiveStop();  // the target may change below without a change event
     auDetach(false);
@@ -1257,7 +955,7 @@ authorDiscard=async()=>{if(liveActive)await auLiveStop();auDetach(false);};
     await auLoadScenarios();
     const opt=[...$('#au-scenario').options].find(o=>o.value.split('|')[1]===scenario);
     if(!opt){
-      $('#au-status').textContent=`Scenario "${scenario}" is not among this target's scenarios.`;$('#au-status').className='status ng';
+      auStatus(`Scenario "${scenario}" is not among this target's scenarios.`,'ng');
       return;
     }
     $('#au-scenario').value=opt.value;
@@ -1330,14 +1028,36 @@ if(_screen)openScreen(_screen.screen,_screen.section,{push:false,detail:!!_scree
 else if(!_shared){
   const v=parseViewQuery(_bootSearch);
   if(v){
-    // A hidden entry (Comparison, until two targets exist) is not offered, so the group opens on its first.
-    const entry=v.view&&document.querySelector('[data-group] [data-view="'+v.view+'"]');
     if(v.view==='evidence'){if(v.kind)showKind(v.kind);}
-    else if(v.view&&!(entry&&entry.hidden))showView(v.view);
-    else showView(v.tab);
-    if(v.mode)document.querySelector('.modetab[data-mode="'+v.mode+'"]')?.click();
+    else openView(v);
   }
 }
+function openView(v){
+  // A hidden entry (Comparison, until two targets exist) is not offered, so the group opens on its first.
+  const entry=v.view&&document.querySelector('[data-group] [data-view="'+v.view+'"]');
+  showView(v.view&&!(entry&&entry.hidden)?v.view:v.tab);
+  if(v.mode)document.querySelector('.modetab[data-mode="'+v.mode+'"]')?.click();
+}
+// Back and Forward between daily views, handed over by core once Settings and Admin are ruled out.
+// The evidence address is held before the view is shown, which would otherwise write the last one back.
+function restoreAddress(search){
+  // A modal belongs to the view it opened over. The handoff has no close button: its record is waiting.
+  document.querySelectorAll('.modal:not([hidden]) :is([data-escape-closes],#shotclose)').forEach(b=>b.click());
+  const shared=parseShareQuery(search),collection=parseCollectionQuery(search);
+  if(shared||collection){
+    holdShareAddress(search);
+    const loaded=shared&&isOpen(shared);
+    showView('evidence');
+    if(collection)followCollectionLink(collection);
+    else if(!loaded)followShareLink(shared);
+    return;
+  }
+  const v=parseViewQuery(search);
+  if(!v){showView('evidence');return;}  // a run-set link's address, which the library keeps as it is
+  if(v.tab==='evidence'){showList(v.kind||'runs');showView('evidence');}
+  else openView(v);
+}
+registerHooks({restoreAddress});
 const _booted=loadConfig({skipOpenFs:true});
 // Following waits for the boot read, which says what org this session acts as.
 if(_shared)_booted.then(()=>followShareLink(_shared));

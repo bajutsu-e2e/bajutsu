@@ -928,12 +928,13 @@ def test_done_event_and_poll_use_the_bus_final_status(tmp_path: Path) -> None:
     state.logbus.publish("k", "step ok\n")
     state.logbus.close("k", json.dumps({"id": "k", "status": "done", "ok": True, "runId": "R1"}))
 
-    events = ops.job_log_events(state, "k")
-    assert events is not None
-    pairs = list(events)
-    assert ("log", "step ok\n") in pairs
-    kind, data = pairs[-1]
-    assert kind == "done" and json.loads(data)["status"] == "done" and json.loads(data)["ok"]
+    frames = ops.job_sse(state, "k")
+    assert frames is not None
+    sent = list(frames)
+    assert any("event: log\ndata: step ok\n" in f for f in sent)
+    event, data = sent[-1].splitlines()[:2]
+    final = json.loads(data.removeprefix("data: "))
+    assert event == "event: done" and final["status"] == "done" and final["ok"]
 
     payload, code = ops.job_view(state, "k")
     assert code == 200 and payload["status"] == "done" and payload["runId"] == "R1"
@@ -966,7 +967,7 @@ def test_job_sse_emits_keepalive_then_log_and_done(tmp_path: Path) -> None:
     t.join(timeout=2)
     assert not t.is_alive()
     assert ":keepalive\n\n" in out
-    assert "event: log\ndata: hi\n\n" in out
+    assert any("event: log\ndata: hi\n\n" in frame for frame in out)
     assert out[-1].startswith("event: done") and '"ok": true' in out[-1]
 
 

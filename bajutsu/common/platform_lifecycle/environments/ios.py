@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import Effective, require_ios
 from bajutsu.common.config.preconditions import ResolvedPreconditions
+from bajutsu.common.crawl_seams import AliveCheck, ClearBlocking, Recover, Reset
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence import intervals
 from bajutsu.common.evidence.network import Collector
@@ -23,7 +24,6 @@ from bajutsu.common.platform_lifecycle.protocols import CollectorHost
 from bajutsu.common.platform_lifecycle.relaunchers import device_relauncher
 from bajutsu.common.platform_lifecycle.webview_source import WebViewSource, http_bridge_source
 from bajutsu.common.scenario import Scenario
-from bajutsu.crawl import AliveCheck, ClearBlocking, Recover, Reset
 
 
 class _DeviceEnvironment:

@@ -27,16 +27,11 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_annotations
+import gh_cli
 
 Gh = Callable[[Sequence[str]], str]
 
 ADVICE = "A re-run starts on its own; re-run by hand if it does not."
-
-
-def _gh(args: Sequence[str]) -> str:
-    return subprocess.run(
-        ["gh", *args], text=True, capture_output=True, check=True, errors="replace"
-    ).stdout
 
 
 def never_started(job: Mapping[str, Any]) -> bool:
@@ -81,7 +76,7 @@ def report(names: Sequence[str]) -> str:
     )
 
 
-def main(argv: Sequence[str] | None = None, *, gh: Gh = _gh) -> int:
+def main(argv: Sequence[str] | None = None, *, gh: Gh = gh_cli.output) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--repo", required=True, help="owner/name")
     parser.add_argument("--run-id", required=True)

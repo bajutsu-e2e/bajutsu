@@ -24,7 +24,7 @@ TAB_LOCATOR_MODEL = "claude-opus-4-8"
 
 # --- Claude vision locator (the production brain) ---
 
-_SYSTEM = f"""You locate the tab bar of an iOS app for an automated crawl. You are given a \
+_TAB_LOCATOR_SYSTEM_PROMPT = f"""You locate the tab bar of an iOS app for an automated crawl. You are given a \
 screenshot of the screen. A "tab bar" is the row of top-level sections — usually along the \
 bottom edge — that switches the whole view (e.g. Home / Search / Profile). It is NOT a navigation \
 bar, a toolbar, or in-content buttons.
@@ -86,7 +86,7 @@ class ClaudeTabLocator(ClaudeBackedAgent):
         )
         response = self._ensure_backend().create_message(
             MessageRequest(
-                system=_SYSTEM + self._lang,
+                system=_TAB_LOCATOR_SYSTEM_PROMPT + self._lang,
                 messages=[
                     Message(
                         role="user",
