@@ -92,9 +92,8 @@ def test_make_client_ant_reports_a_wedged_cli(monkeypatch: pytest.MonkeyPatch) -
     def hang() -> tuple[int, str, str]:
         raise subprocess.TimeoutExpired("ant", 30)
 
-    monkeypatch.setattr(ac, "_ant_token_result", hang)
     with pytest.raises(RuntimeError, match=r"could not run the `ant` CLI"):
-        ac.make_client()
+        ac.make_client(ant_token_result=hang)
 
 
 def test_ant_credential_gap_treats_a_wedged_cli_as_no_credential(
@@ -105,8 +104,17 @@ def test_ant_credential_gap_treats_a_wedged_cli_as_no_credential(
     def fail() -> tuple[int, str, str]:
         raise OSError("exec failed")
 
-    monkeypatch.setattr(ac, "_ant_token_result", fail)
-    assert ac.ant_credential_gap() == ac.ANT_CLI_UNAUTHENTICATED
+    assert ac.ant_credential_gap(token_result=fail) == ac.ANT_CLI_UNAUTHENTICATED
+
+
+def _signed_in() -> tuple[int, str, str]:
+    """The `ant` CLI's answer with an active credential."""
+    return 0, "oauth-tok-test", ""
+
+
+def _signed_out() -> tuple[int, str, str]:
+    """The `ant` CLI's answer without one."""
+    return 1, "", "not logged in"
 
 
 # BE-0163: the `ant` provider reads a bearer token from the Anthropic CLI (probed via subprocess,
@@ -118,8 +126,7 @@ def test_make_client_ant_uses_the_cli_bearer_token(monkeypatch: pytest.MonkeyPat
     monkeypatch.setenv(aic.PROVIDER_ENV, "ant")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
-    monkeypatch.setattr(ac, "_ant_token_result", lambda: (0, "oauth-tok-test", ""))
-    client = ac.make_client()
+    client = ac.make_client(ant_token_result=_signed_in)
     import anthropic
 
     assert isinstance(client, anthropic.Anthropic)
@@ -129,8 +136,9 @@ def test_make_client_ant_uses_the_cli_bearer_token(monkeypatch: pytest.MonkeyPat
 def test_make_client_ant_honors_the_config_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(aic.PROVIDER_ENV, "ant")
     monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
-    monkeypatch.setattr(ac, "_ant_token_result", lambda: (0, "oauth-tok-test", ""))
-    client = ac.make_client(ai=aic.AiConfig(base_url="https://gw.internal/v1"))
+    client = ac.make_client(
+        ai=aic.AiConfig(base_url="https://gw.internal/v1"), ant_token_result=_signed_in
+    )
 
     assert str(client.base_url).rstrip("/") == "https://gw.internal/v1"
     assert client.auth_token == "oauth-tok-test"
@@ -152,9 +160,8 @@ def test_make_client_ant_fails_closed_when_binary_absent(monkeypatch: pytest.Mon
 def test_make_client_ant_fails_closed_when_unauthenticated(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(aic.PROVIDER_ENV, "ant")
     monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
-    monkeypatch.setattr(ac, "_ant_token_result", lambda: (1, "", "not logged in"))
     with pytest.raises(RuntimeError, match=r"no active credential"):
-        ac.make_client()
+        ac.make_client(ant_token_result=_signed_out)
 
 
 def test_make_client_uses_config_base_url_and_key_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -192,11 +199,9 @@ def test_ant_credential_gap_missing_binary(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_ant_credential_gap_unauthenticated(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
-    monkeypatch.setattr(ac, "_ant_token_result", lambda: (1, "", "not logged in"))
-    assert ac.ant_credential_gap() == ac.ANT_CLI_UNAUTHENTICATED
+    assert ac.ant_credential_gap(token_result=_signed_out) == ac.ANT_CLI_UNAUTHENTICATED
 
 
 def test_ant_credential_gap_authenticated_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
-    monkeypatch.setattr(ac, "_ant_token_result", lambda: (0, "oauth-tok-test", ""))
-    assert ac.ant_credential_gap() is None
+    assert ac.ant_credential_gap(token_result=_signed_in) is None

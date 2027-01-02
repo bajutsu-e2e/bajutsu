@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -78,3 +79,13 @@ class RecordingExecutor:
 
     def dispatch(self, _state: ServeState, job: Any) -> None:
         self.jobs.append(job)
+
+
+def recording_client(regions: list[str]) -> Callable[[str], Any]:
+    """A Device Farm client factory that records the region it was asked for."""
+
+    def make(region: str) -> Any:
+        regions.append(region)
+        return object()
+
+    return make

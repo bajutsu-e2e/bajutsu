@@ -340,15 +340,12 @@ def test_adb_run_text_reads_the_ambient_trace_directly(monkeypatch: Any) -> None
     assert subprocess_records
 
 
-def test_adb_background_screenshot_records_its_own_subprocess_entry(monkeypatch: Any) -> None:
+def test_adb_background_screenshot_records_its_own_subprocess_entry() -> None:
     # `screenshot_in_background` defers the real capture to a worker thread, so `TracingDriver`'s
     # generic per-call wrap (which can only time the near-instant call that starts the thread and
     # returns `join`) cannot see it — this records from inside the thread instead, and must still
     # see the caller's open trace despite `threading.Thread` starting with a fresh, empty context.
-    from bajutsu.common.backend_cli.adb.env import Env
-
-    monkeypatch.setattr(Env, "_run_capture", staticmethod(lambda cmd, path: None))
-    driver = AdbDriver("U", run=lambda _args: _DUMP)
+    driver = AdbDriver("U", run=lambda _args: _DUMP, capture=lambda _cmd, _path: None)
     with tracing.open_trace() as ctx:
         join = driver.screenshot_in_background("/tmp/be0415-test-shot.png")
         join()

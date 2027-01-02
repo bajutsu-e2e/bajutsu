@@ -1657,16 +1657,23 @@ def test_started_at_is_absolute_and_carries_no_video_correction() -> None:
     assert confirmed.video_anchor_s == _WALL - 2.5
 
 
-def test_the_report_derives_the_same_video_relative_seconds_the_run_used_to_bake_in() -> None:
+@pytest.mark.parametrize(
+    ("true_start", "expected"),
+    [
+        pytest.param(None, 0.0, id="uncorrected"),
+        pytest.param(-2.5, 2.5, id="corrected"),
+    ],
+)
+def test_the_report_derives_the_same_video_relative_seconds_the_run_used_to_bake_in(
+    true_start: float | None, expected: float
+) -> None:
     # The behavior a report reader sees must be unchanged by the move to absolute storage: the
     # video-relative seek offset is now computed at render time from the two persisted values, and it
     # is the same number the run loop used to compute in-flight (0.0 uncorrected, 2.5 corrected).
-    for true_start, expected in ((None, 0.0), (-2.5, 2.5)):
-        result = _run_with_video(true_start)
-        assert (
-            video_seconds(result.steps[0].started_at, video_anchor_s=result.video_anchor_s)
-            == expected
-        )
+    result = _run_with_video(true_start)
+    assert (
+        video_seconds(result.steps[0].started_at, video_anchor_s=result.video_anchor_s) == expected
+    )
 
 
 def test_the_wall_clock_is_read_once_so_every_step_shares_one_anchor() -> None:

@@ -61,9 +61,11 @@ def test_a_backend_crash_recovers_by_respawn() -> None:
     assert recovers_by_respawn(xcuitest.XcuitestRunnerCrashError("channel timed out", method="tap"))
 
 
-def test_contract_violations_recover_by_nothing() -> None:
-    for exc in _CONTRACT_VIOLATIONS:
-        assert not recovers_by_respawn(exc)
+@pytest.mark.parametrize(
+    "exc", [pytest.param(exc, id=type(exc).__name__) for exc in _CONTRACT_VIOLATIONS]
+)
+def test_contract_violations_recover_by_nothing(exc: Exception) -> None:
+    assert not recovers_by_respawn(exc)
 
 
 def test_a_wedged_device_does_not_recover_by_respawn() -> None:
@@ -86,11 +88,17 @@ def test_a_wedge_is_diagnosed_by_its_neutral_type_not_the_ios_one() -> None:
     assert is_host_fault(device_errors.DeviceTimeout("device operation timed out after 60s"))
 
 
-def test_contract_violations_are_not_host_faults() -> None:
+@pytest.mark.parametrize(
+    "exc",
+    [
+        pytest.param(exc, id=type(exc).__name__)
+        for exc in (*_CONTRACT_VIOLATIONS, simctl.DeviceError("app is not installed"))
+    ],
+)
+def test_contract_violations_are_not_host_faults(exc: Exception) -> None:
     # A device fault that is *not* a timeout stays out too: a `simctl.DeviceError` says the app is not
     # installed or the udid is wrong, which is this run's own wiring rather than the host wedging.
-    for exc in (*_CONTRACT_VIOLATIONS, simctl.DeviceError("app is not installed")):
-        assert not is_host_fault(exc)
+    assert not is_host_fault(exc)
 
 
 def test_budget_rides_out_every_attempt_within_the_count() -> None:
@@ -164,15 +172,23 @@ def test_run_budget_never_exhausted_when_unbounded() -> None:
     assert budget.exhausted() is False
 
 
-def test_run_budget_normalizes_a_non_positive_budget_passed_directly_to_unbounded() -> None:
+@pytest.mark.parametrize(
+    "non_positive",
+    [
+        pytest.param(0.0, id="0.0"),
+        pytest.param(-5.0, id="-5.0"),
+    ],
+)
+def test_run_budget_normalizes_a_non_positive_budget_passed_directly_to_unbounded(
+    non_positive: float,
+) -> None:
     # `_default_run_crash_recovery_budget` maps `BAJUTSU_RUN_CRASH_RECOVERY_BUDGET=0` to None
     # (unbounded); a caller passing 0 (or a negative value) straight to the constructor must read the
     # same way, or `exhausted()` would return True before any recovery time is billed — inverting the
     # never-block-the-first-crash rule `exhausted()` documents.
-    for non_positive in (0.0, -5.0):
-        budget = RunCrashRecoveryBudget(budget=non_positive)
-        assert budget.budget is None
-        assert budget.exhausted() is False
+    budget = RunCrashRecoveryBudget(budget=non_positive)
+    assert budget.budget is None
+    assert budget.exhausted() is False
 
 
 def test_run_budget_exhausts_once_accumulated_recovery_time_meets_it() -> None:

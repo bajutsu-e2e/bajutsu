@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from _shared import SCENARIO, FakeObjectStore, fake_popen, project, write_run
+from _waits import wait_until
 from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
@@ -944,7 +945,6 @@ def test_job_sse_emits_keepalive_then_log_and_done(tmp_path: Path) -> None:
     # job_sse maps an idle stream's heartbeats to SSE keepalive comments, real lines to `log`
     # frames, and the end to a `done` frame (B). Unknown job -> None.
     import threading
-    import time
 
     state = _state(tmp_path)
     assert ops.job_sse(state, "nope", keepalive=1.0) is None
@@ -958,10 +958,8 @@ def test_job_sse_emits_keepalive_then_log_and_done(tmp_path: Path) -> None:
 
     t = threading.Thread(target=consume, daemon=True)
     t.start()
-    give_up = time.monotonic() + 5  # publish only after the idle stream emitted a keepalive
-    while ":keepalive\n\n" not in out:
-        assert time.monotonic() < give_up, "no keepalive"
-        time.sleep(0.005)
+    # publish only after the idle stream emitted a keepalive
+    assert wait_until(lambda: ":keepalive\n\n" in out, 5, interval=0.005), "no keepalive"
     state.logbus.publish("s", "hi\n")
     state.logbus.close("s", '{"status": "done", "ok": true, "id": "s"}')
     t.join(timeout=2)

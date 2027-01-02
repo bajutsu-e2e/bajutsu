@@ -70,14 +70,20 @@ def test_an_android_target_records_its_apk(tmp_path: Path) -> None:
     assert "appSource" not in stamp
 
 
-def test_a_target_without_a_path_or_source_records_neither(tmp_path: Path) -> None:
-    for config in (
-        "targets:\n  w:\n    platform: web\n    subject: {url: 'http://127.0.0.1/'}\n",
-        "targets:\n  w:\n    platform: ios\n    subject: {id: com.example.w}\n",
-    ):
-        assert (
-            target_identity(resolve(load_config(config), "w").rebased(tmp_path), trusted=True) == {}
-        )
+@pytest.mark.parametrize(
+    "config",
+    [
+        pytest.param(
+            "targets:\n  w:\n    platform: web\n    subject: {url: 'http://127.0.0.1/'}\n",
+            id="web-url",
+        ),
+        pytest.param(
+            "targets:\n  w:\n    platform: ios\n    subject: {id: com.example.w}\n", id="ios-id"
+        ),
+    ],
+)
+def test_a_target_without_a_path_or_source_records_neither(config: str, tmp_path: Path) -> None:
+    assert target_identity(resolve(load_config(config), "w").rebased(tmp_path), trusted=True) == {}
 
 
 def test_a_provider_installed_app_is_not_claimed(tmp_path: Path) -> None:

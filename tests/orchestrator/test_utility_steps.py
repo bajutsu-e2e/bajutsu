@@ -10,6 +10,7 @@ from threading import Thread
 
 import pytest
 from _fakes.elements import el
+from _http_step_fakes import fake_http_send
 
 from bajutsu.common.cancellation import not_cancelled
 from bajutsu.common.drivers import base
@@ -299,7 +300,7 @@ def test_http_wait_bounds_each_request_and_reports_a_cut_off_one_as_the_deadline
         clock.sleep(timeout)
         raise base.SelectorError("http: request failed: timed out")
 
-    monkeypatch.setattr(http_handler, "_send", send)
+    fake_http_send(monkeypatch, send)
     http = HttpRequest.model_validate({"url": "https://example.com", "status": 200, "timeout": 45})
     with pytest.raises(
         base.SelectorError, match=r"within 45s; last status was 503; last attempt: .*timed out"
@@ -321,7 +322,7 @@ def test_http_wait_retries_a_request_that_reaches_the_per_request_ceiling(
             raise base.SelectorError("http: request failed: timed out")
         return http_handler._Response(200, {}, b"ready")
 
-    monkeypatch.setattr(http_handler, "_send", send)
+    fake_http_send(monkeypatch, send)
     http = HttpRequest.model_validate(
         {"url": "https://example.com", "status": 200, "timeout": 120, "saveBody": "resp"}
     )

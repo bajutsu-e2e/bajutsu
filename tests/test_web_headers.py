@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import threading
-import time
 from typing import Any, cast
 
 import pytest
+from _waits import wait_until
 from pydantic import ValidationError
 
 from bajutsu.common.config import Effective, load_config, resolve
@@ -732,9 +732,7 @@ def test_bidi_dispatch_resolves_a_waiting_call_and_survives_a_late_reply() -> No
 def test_bidi_dispatch_hands_a_blocked_request_to_the_handler() -> None:
     inj = _BidiInjector([WebHeaders(values={"X-A": "1"})])
     inj._dispatch({"method": "network.beforeRequestSent", "params": _blocked(URL + "page")})
-    deadline = time.monotonic() + 5
-    while not inj.calls and time.monotonic() < deadline:
-        time.sleep(0.01)
+    wait_until(lambda: inj.calls, 5)
     assert [m for m, _ in inj.calls] == ["network.continueRequest"]
 
 

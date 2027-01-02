@@ -12,6 +12,7 @@ import sys
 from typing import Any, cast
 
 import pytest
+from _playwright_fakes import use_playwright_errors
 from pydantic import ValidationError
 
 from bajutsu.codegen import playwright as pw_codegen
@@ -369,9 +370,7 @@ _PwTimeout.__name__ = "TimeoutError"
 
 @pytest.fixture
 def _pw_errors(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        sys.modules["bajutsu.common.drivers.playwright._functions"], "_PW_ERRORS", (_PwError,)
-    )
+    use_playwright_errors(monkeypatch, (_PwError,))
 
 
 @pytest.mark.usefixtures("_pw_errors")

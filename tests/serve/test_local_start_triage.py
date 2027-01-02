@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 from _shared import FakeProc, fake_popen
+from _worker_fakes import fake_advertised_capabilities
 from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
@@ -176,7 +177,7 @@ def _worker_through(client: TestClient, monkeypatch: pytest.MonkeyPatch, project
         return resp.status_code, (resp.json() if resp.content else {})
 
     monkeypatch.setattr(worker_http, "post_json", post)
-    monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *_a: ["platform:ios"])
+    fake_advertised_capabilities(monkeypatch)
     with pytest.raises(_StopLoop):
         worker_mod.worker(
             server_url="http://cp",

@@ -9,11 +9,10 @@ single mock.
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
-from typing import Any
 
 from _shared import WorkerStandIn, _get, _get_json, _post, _serve, project
+from _waits import wait_until
 
 from bajutsu.serve.state import ServeState
 
@@ -90,12 +89,8 @@ def test_http_triage_diagnoses_and_serves_the_result(tmp_path: Path) -> None:
             port, "/api/triage", {"runId": run.name, "target": "demo", "scenario": "smoke.yaml"}
         )
         assert status == 200 and resp["jobId"]
-        job: Any = None
-        for _ in range(500):
-            job = _get_json(port, "/api/jobs/" + resp["jobId"])
-            if job["status"] == "done":
-                break
-            time.sleep(0.02)
+        wait_until(lambda: _get_json(port, "/api/jobs/" + resp["jobId"])["status"] == "done", 10)
+        job = _get_json(port, "/api/jobs/" + resp["jobId"])
         assert job["status"] == "done" and job["ok"] is True
 
         # The machine-readable result is written into the run dir and served back for the UI.

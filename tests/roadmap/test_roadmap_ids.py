@@ -6,6 +6,8 @@ check used to hardcode independently. These pin the three predicates the callers
 
 from __future__ import annotations
 
+import pytest
+
 from scripts.roadmap_ids import (
     PLACEHOLDER,
     is_item_dir,
@@ -34,9 +36,19 @@ def test_numbered_match_exposes_id_and_slug() -> None:
     assert m.group(2) == "do-a-thing"
 
 
-def test_non_item_names_are_rejected() -> None:
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param("README.md", id="README.md"),
+        pytest.param("BE-42-short", id="BE-42-short"),
+        pytest.param("BE-00423-toolong", id="BE-00423-toolong"),
+        pytest.param("notes", id="notes"),
+        pytest.param("BE-XXXX", id="BE-XXXX"),
+        pytest.param("BE-0042", id="BE-0042"),
+    ],
+)
+def test_non_item_names_are_rejected(name: str) -> None:
     # A bare id with no slug, too few/many digits, the placeholder token alone, and plain files are
     # all non-items — the shape requires ``BE-NNNN-<slug>`` or ``BE-XXXX-<slug>``.
-    for name in ("README.md", "BE-42-short", "BE-00423-toolong", "notes", "BE-XXXX", "BE-0042"):
-        assert not is_item_dir(name), name
-        assert numbered_match(name) is None, name
+    assert not is_item_dir(name), name
+    assert numbered_match(name) is None, name

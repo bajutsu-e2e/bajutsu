@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from bajutsu.common.drivers.dom import QUERY_JS
 from bajutsu.common.drivers.playwright import PlaywrightDriver
+from bajutsu.common.drivers.playwright import _functions as playwright_functions
 from bajutsu.common.drivers.playwright._functions import _FRAME_QUERY_JS
 
 
@@ -212,3 +215,10 @@ def framed_page_driver(
 ) -> tuple[PlaywrightDriver, FramedPage]:
     page = FramedPage(records, children)
     return PlaywrightDriver("http://app.test/index.html", page=page), page
+
+
+def use_playwright_errors(
+    monkeypatch: pytest.MonkeyPatch, errors: tuple[type[BaseException], ...] | None
+) -> None:
+    """Stand *errors* in for Playwright's exception types; None makes the driver load them again."""
+    monkeypatch.setattr(playwright_functions, "_PW_ERRORS", errors)

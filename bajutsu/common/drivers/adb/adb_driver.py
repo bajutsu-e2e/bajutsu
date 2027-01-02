@@ -522,8 +522,14 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
         package: str | None = None,
         api_level: int | None = None,
         launched_at: Callable[[], tuple[float, str] | None] | None = None,
+        run_text: Callable[[list[str], str], None] | None = None,
+        capture: Callable[[list[str], str], None] | None = None,
     ) -> None:
         super().__init__()
+        # The two subprocess calls `run` cannot carry: a script on stdin and binary screencap
+        # output. None uses `_run_text` and `adb.Env`'s own capture.
+        self._run_text_override = run_text
+        self._capture = capture
         # The app under test's package, its device's API level, and a live read of the environment's
         # launch marker — the three inputs BE-0424's crash signal needs. All three default to the
         # value that makes `app_crash_signal` answer "cannot confirm" up front rather than guess:
@@ -2882,8 +2888,9 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
         if not can_type:
             self._type_through_server(text, since)
         elif not self._type_as_keys(text, since):
-            # Routed through a class-level attribute so tests can patch it.
-            self._run_text(adb.shell_cmd(self.serial), adb.text_script(text))
+            # `run_text` stands in for `_run_text` when a caller injects one.
+            run_text = self._run_text_override or self._run_text
+            run_text(adb.shell_cmd(self.serial), adb.text_script(text))
 
     def _keys_route_offered(self) -> bool:
         return self._keys_fn is not None and not self._keys_unavailable
@@ -3067,7 +3074,8 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
         return None if mark is None else int(mark)
 
     def screenshot(self, path: str) -> None:
-        adb.Env(self.serial, run=self._run).screenshot(path, self._capture_display())
+        env = adb.Env(self.serial, run=self._run, capture=self._capture)
+        env.screenshot(path, self._capture_display())
 
     def _capture_display(self) -> str | None:
         """The lit display's id on a device with several, else None for `screencap`'s default.
@@ -3100,8 +3108,8 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
         """Start `screenshot` on a worker thread; the returned join waits for the PNG to land.
 
         `base.BackgroundScreenshotProvider`'s side of the overlap. It runs the very same `screenshot`
-        rather than a second `screencap` call of its own, so the binary-capture seam
-        (`adb.Env._run_capture`) a test patches is still the one path pixels take.
+        rather than a second `screencap` call of its own, so the injected `capture` callable (defaulting
+        to `adb.Env._run_capture`) is still the one path pixels take.
 
         Nothing here needs a lock: `screenshot` builds a throwaway `adb.Env` and shells out, reading
         `self.serial` and `self._run` and touching no mutable driver state — unlike every other call

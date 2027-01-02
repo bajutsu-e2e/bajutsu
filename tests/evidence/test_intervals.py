@@ -169,16 +169,26 @@ def test_video_start_timeout_env_override(monkeypatch: pytest.MonkeyPatch) -> No
     assert intervals._video_start_timeout() == intervals._VIDEO_START_TIMEOUT
 
 
-def test_video_start_timeout_rejects_non_finite_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "raw",
+    [
+        pytest.param("inf", id="inf"),
+        pytest.param("-inf", id="negative-inf"),
+        pytest.param("Infinity", id="Infinity"),
+        pytest.param("nan", id="nan"),
+    ],
+)
+def test_video_start_timeout_rejects_non_finite_overrides(
+    raw: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # `float()` parses "inf"/"-inf"/"nan" successfully, so the plain `except ValueError` fallback
     # does not catch them. Left unguarded, "inf" would make `deadline = time.monotonic() + timeout`
     # unreachable in `await_stderr`/`_await_screenrecord_started` — an unbounded wait,
     # which prime directive 2 (determinism first) forbids outright — and "nan" would silently produce
     # a 0-second timeout via `max(0.0, nan) == 0.0` (every comparison against nan is False) rather
     # than falling back to the compiled default like any other malformed value.
-    for raw in ("inf", "-inf", "Infinity", "nan"):
-        monkeypatch.setenv(intervals._VIDEO_START_TIMEOUT_ENV, raw)
-        assert intervals._video_start_timeout() == intervals._VIDEO_START_TIMEOUT, raw
+    monkeypatch.setenv(intervals._VIDEO_START_TIMEOUT_ENV, raw)
+    assert intervals._video_start_timeout() == intervals._VIDEO_START_TIMEOUT, raw
 
 
 def test_confirming_starters_resolve_the_timeout_per_call(

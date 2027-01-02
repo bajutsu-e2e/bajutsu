@@ -6,13 +6,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _playwright_fakes import use_playwright_errors
 from pydantic import ValidationError
 
 from bajutsu.common.config import Effective, WebConfig, load_config, resolve
 from bajutsu.common.config.preconditions import resolve_preconditions
 from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.devices.errors import PreconditionError
-from bajutsu.common.drivers.playwright import PlaywrightDriver, _functions, _Started
+from bajutsu.common.drivers.playwright import PlaywrightDriver, _Started
 from bajutsu.common.platform_lifecycle.environments.web import _resolved_context
 from bajutsu.common.runner.web_context_tokens import context_hook_names, resolve_context_tokens
 from bajutsu.common.scenario import Scenario, load_scenarios
@@ -285,7 +286,7 @@ def test_a_cookie_the_browser_refuses_is_named_without_its_value(
         raise Error("Invalid cookie fields: s3cret")
 
     # The error types are memoized for the process, and another test's fake Playwright can fill them.
-    monkeypatch.setattr(_functions, "_PW_ERRORS", None)
+    use_playwright_errors(monkeypatch, None)
     monkeypatch.setattr(_Context, "add_cookies", refuse)
     drv = _driver(
         _Browser(), WebContext(cookies=[WebCookie(name="a=b", value="s3cret", domain="app.test")])
@@ -306,7 +307,7 @@ def test_a_browser_that_died_or_hung_is_not_reported_as_a_bad_cookie(
     def fail(_self: _Context, _cookies: list[dict[str, Any]]) -> None:
         raise fault("Target page, context or browser has been closed")
 
-    monkeypatch.setattr(_functions, "_PW_ERRORS", None)
+    use_playwright_errors(monkeypatch, None)
     monkeypatch.setattr(_Context, "add_cookies", fail)
     drv = _driver(
         _Browser(), WebContext(cookies=[WebCookie(name="a", value="v", domain="app.test")])

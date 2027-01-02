@@ -110,6 +110,7 @@ def _run_with_heartbeat(
     lost: threading.Event | None = None,
     claim_check: Callable[[], str | None] | None = None,
     group: _GroupDir | None = None,
+    bundle_workspace: Callable[[Path, dict[str, Any], Any], Path] | None = None,
 ) -> tuple[dict[str, Any] | None, bool, Path]:
     """Run the job on a background thread while heart-beating its lease from this one.
 
@@ -197,7 +198,13 @@ def _run_with_heartbeat(
             return
         try:
             job_work, failure = _workspace_or_failure(
-                work, spec, bundle_urls, override_urls, app_url=app_url, group=group
+                work,
+                spec,
+                bundle_urls,
+                override_urls,
+                app_url=app_url,
+                group=group,
+                bundle_workspace=bundle_workspace,
             )
         except _TransientFetch as e:
             _logger.warning(

@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from _clock_fakes import FakeUtcClock
 from sqlalchemy import Engine
 
 from bajutsu.serve.server.models import Base
@@ -137,10 +138,14 @@ def test_session_ttl_from_env_parses_and_validates() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _sql_store(serve_engine: Callable[..., Engine], ttl: int = 3600) -> SqlSessionStore:
+def _sql_store(
+    serve_engine: Callable[..., Engine],
+    ttl: int = 3600,
+    clock: Callable[[], datetime] | None = None,
+) -> SqlSessionStore:
     engine = serve_engine()
     Base.metadata.create_all(engine)
-    return SqlSessionStore(engine, ttl=ttl)
+    return SqlSessionStore(engine, ttl=ttl, clock=clock)
 
 
 def test_sql_issue_then_valid(serve_engine: Callable[..., Engine]) -> None:
@@ -184,38 +189,34 @@ def _session_ids(store: SqlSessionStore) -> set[str]:
         return set(session.scalars(select(SessionRecord.id)))
 
 
-def test_sql_issue_sweeps_expired_rows(
-    serve_engine: Callable[..., Engine], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_sql_issue_sweeps_expired_rows(serve_engine: Callable[..., Engine]) -> None:
     # Expiry on read alone leaves every expired row in the table forever, so `issue` removes them.
-    store = _sql_store(serve_engine, ttl=900)
-    start = datetime(2026, 1, 1, tzinfo=UTC)
-    monkeypatch.setattr(store, "_now", lambda: start)
+    clock = FakeUtcClock()
+    store = _sql_store(serve_engine, ttl=900, clock=clock)
+    start = clock.start
     short = store.issue(expires_at=start + timedelta(seconds=10))
     long = store.issue()
 
-    monkeypatch.setattr(store, "_now", lambda: start + timedelta(seconds=120))
+    clock.at(120)
     fresh = store.issue()
     assert _session_ids(store) == {long, fresh}
     assert not store.valid(short)
     assert store.valid(long)
 
 
-def test_sql_sweep_runs_at_most_once_per_interval(
-    serve_engine: Callable[..., Engine], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_sql_sweep_runs_at_most_once_per_interval(serve_engine: Callable[..., Engine]) -> None:
     # The sweep scans the table, so a burst of sign-ins pays for one, not one each.
-    store = _sql_store(serve_engine, ttl=900)
-    start = datetime(2026, 1, 1, tzinfo=UTC)
-    monkeypatch.setattr(store, "_now", lambda: start)
+    clock = FakeUtcClock()
+    store = _sql_store(serve_engine, ttl=900, clock=clock)
+    start = clock.start
     short = store.issue(expires_at=start + timedelta(seconds=10))  # the first issue sweeps
 
-    monkeypatch.setattr(store, "_now", lambda: start + timedelta(seconds=59))
+    clock.at(59)
     store.issue()
     assert short in _session_ids(store)
     assert not store.valid(short)  # unswept, yet already refused by the read
 
-    monkeypatch.setattr(store, "_now", lambda: start + timedelta(seconds=60))
+    clock.at(60)
     store.issue()
     assert short not in _session_ids(store)
 
@@ -227,16 +228,16 @@ def test_sql_sweep_deletes_one_batch_per_interval(
     from bajutsu.serve.server.sessions import sql_session_store
 
     monkeypatch.setattr(sql_session_store, "_SWEEP_BATCH", 1)
-    store = _sql_store(serve_engine, ttl=900)
-    start = datetime(2026, 1, 1, tzinfo=UTC)
-    monkeypatch.setattr(store, "_now", lambda: start)
+    clock = FakeUtcClock()
+    store = _sql_store(serve_engine, ttl=900, clock=clock)
+    start = clock.start
     expired = {store.issue(expires_at=start + timedelta(seconds=10)) for _ in range(2)}
 
-    monkeypatch.setattr(store, "_now", lambda: start + timedelta(seconds=60))
+    clock.at(60)
     store.issue()
     assert len(expired & _session_ids(store)) == 1
 
-    monkeypatch.setattr(store, "_now", lambda: start + timedelta(seconds=120))
+    clock.at(120)
     store.issue()
     assert not expired & _session_ids(store)
 

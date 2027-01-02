@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import threading
-import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+from _waits import wait_until
 from sqlalchemy import Engine, update
 from sqlalchemy.orm import Session
 
@@ -93,9 +93,7 @@ def test_the_reaper_thread_sweeps_until_stopped(tmp_path: Path) -> None:
     thread = lease_reaper.start_lease_reaper(state, stop=stop, interval=0.01)
     assert thread is not None
     try:
-        deadline = time.monotonic() + 5
-        while _status(state, job_id) == "leased" and time.monotonic() < deadline:
-            stop.wait(0.01)
+        wait_until(lambda: _status(state, job_id) != "leased", 5)
         assert _status(state, job_id) == "failed"
     finally:
         stop.set()

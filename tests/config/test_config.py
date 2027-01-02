@@ -618,19 +618,25 @@ def test_hook_commands_parsed() -> None:
     ).hooks.any_command
 
 
-def test_removed_services_blocks_name_their_replacement() -> None:
+@pytest.mark.parametrize(
+    ("block", "cmd"),
+    [
+        pytest.param("server", "{cmd: x}", id="server"),
+        pytest.param("mockServer", "{cmd: x, port: 1}", id="mockServer"),
+    ],
+)
+def test_removed_services_blocks_name_their_replacement(block: str, cmd: str) -> None:
     # Both blocks left the schema with BE-0491; the loader reads neither name, so the error is the
     # whole migration path (the rule BE-0452 applied when it renamed the target's keys).
-    for block, cmd in (("server", "{cmd: x}"), ("mockServer", "{cmd: x, port: 1}")):
-        with pytest.raises(ValidationError, match=r"hooks\.beforeRun"):
-            load_config(
-                "targets:\n"
-                "  web:\n"
-                "    platform: web\n"
-                "    subject: {url: 'http://x/'}\n"
-                "    services:\n"
-                f"      {block}: {cmd}\n"
-            )
+    with pytest.raises(ValidationError, match=r"hooks\.beforeRun"):
+        load_config(
+            "targets:\n"
+            "  web:\n"
+            "    platform: web\n"
+            "    subject: {url: 'http://x/'}\n"
+            "    services:\n"
+            f"      {block}: {cmd}\n"
+        )
 
 
 def test_app_without_bundleid_or_baseurl_rejected() -> None:
@@ -859,21 +865,27 @@ def test_rebased_preserves_xcuitest_device_type() -> None:
     assert xcuitest.device_type == "device"
 
 
-def test_rebased_refuses_a_path_field_escaping_the_checkout() -> None:
+@pytest.mark.parametrize(
+    "bad",
+    [
+        pytest.param("../../etc", id="relative"),
+        pytest.param("/etc/passwd", id="absolute"),
+    ],
+)
+def test_rebased_refuses_a_path_field_escaping_the_checkout(bad: str) -> None:
     """A config path that climbs out of the checkout (`..` or absolute) is refused — confinement (BE-0051)."""
-    for bad in ("../../etc", "/etc/passwd"):
-        eff = resolve(
-            load_config(
-                "targets:\n"
-                "  x:\n"
-                "    platform: ios\n"
-                f"    subject: {{id: com.x}}\n"
-                f"    paths: {{scenarios: {bad}}}\n"
-            ),
-            "x",
-        )
-        with pytest.raises(ValueError, match="escapes the confinement root"):
-            eff.rebased(Path("/co"))
+    eff = resolve(
+        load_config(
+            "targets:\n"
+            "  x:\n"
+            "    platform: ios\n"
+            f"    subject: {{id: com.x}}\n"
+            f"    paths: {{scenarios: {bad}}}\n"
+        ),
+        "x",
+    )
+    with pytest.raises(ValueError, match="escapes the confinement root"):
+        eff.rebased(Path("/co"))
 
 
 def test_rebased_without_confinement_keeps_paths_outside_the_root() -> None:

@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from _fakes.elements import el
+from _http_step_fakes import fake_http_send
 from _runner import _eff, _lease
 
 from bajutsu.common.drivers import base
@@ -183,7 +184,7 @@ def test_setup_and_cleanup_steps_carry_their_phase() -> None:
 
 def test_a_body_that_is_not_utf8_keeps_only_its_length(monkeypatch: pytest.MonkeyPatch) -> None:
     raw = b"\xff\xfe\x00binary"
-    monkeypatch.setattr(http_handler, "_send", lambda _r, _t: http_handler._Response(200, {}, raw))
+    fake_http_send(monkeypatch, lambda _r, _t: http_handler._Response(200, {}, raw))
     http = HttpRequest.model_validate({"url": "https://example.test", "saveBody": "b"})
     recorder = StepExchangeRecorder()
     bindings: dict[str, str] = {}

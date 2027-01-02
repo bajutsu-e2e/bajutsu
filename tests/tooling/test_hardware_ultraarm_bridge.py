@@ -4,7 +4,6 @@ import importlib.util
 import json
 import sys
 import threading
-import time
 import types
 import urllib.error
 import urllib.request
@@ -15,6 +14,7 @@ from types import ModuleType
 from typing import Any, ClassVar
 
 import pytest
+from _waits import wait_until
 
 BRIDGE = Path(__file__).resolve().parents[2] / "docs/guides/hardware/ultraarm/bridge/arm_bridge.py"
 
@@ -97,11 +97,7 @@ def test_move_is_queued_then_status_goes_idle(url: str) -> None:
     assert _call(url, "/move_angles", {"j1": 10, "j2": -14, "j3": 10}) == (202, {"queued": True})
     code, status = _call(url, "/status")
     assert (code, status["state"], status["angles"]) == (200, "moving", [10.0, -14.0, 10.0])
-    deadline = time.monotonic() + 3
-    while status["state"] != "idle" and time.monotonic() < deadline:
-        time.sleep(0.05)
-        _, status = _call(url, "/status")
-    assert status["state"] == "idle"
+    assert wait_until(lambda: _call(url, "/status")[1]["state"] == "idle", 3, interval=0.05)
 
 
 def test_an_angle_outside_a_joint_range_answers_400(url: str) -> None:
@@ -115,11 +111,7 @@ def test_a_move_to_a_point_is_queued_then_status_goes_idle(url: str) -> None:
     assert _call(url, "/move", {"x": 200, "y": 0, "z": 100}) == (202, {"queued": True})
     code, status = _call(url, "/status")
     assert (code, status["state"], status["pose"]) == (200, "moving", [200.0, 0.0, 100.0])
-    deadline = time.monotonic() + 3
-    while status["state"] != "idle" and time.monotonic() < deadline:
-        time.sleep(0.05)
-        _, status = _call(url, "/status")
-    assert status["state"] == "idle"
+    assert wait_until(lambda: _call(url, "/status")[1]["state"] == "idle", 3, interval=0.05)
 
 
 def test_a_point_outside_the_coordinate_box_answers_400(url: str) -> None:

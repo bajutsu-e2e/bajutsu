@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import threading
 
+from _waits import wait_until
+
 from bajutsu import serve as srv
 
 
@@ -70,7 +72,6 @@ def test_inmemory_stream_timeout_yields_heartbeat_then_line() -> None:
     # disconnect); a real line still arrives, and the stream ends on close. Without a timeout the
     # stream never yields None (covered by the other tests).
     import threading
-    import time
 
     bus = srv.InMemoryLogBus()
     got: list[str | None] = []
@@ -81,10 +82,7 @@ def test_inmemory_stream_timeout_yields_heartbeat_then_line() -> None:
     t = threading.Thread(target=consume, daemon=True)
     t.start()
     # Publish only once the consumer has seen an idle heartbeat, not after a guessed wall delay.
-    give_up = time.monotonic() + 5
-    while None not in got:
-        assert time.monotonic() < give_up, "no idle heartbeat"
-        time.sleep(0.005)
+    assert wait_until(lambda: None in got, 5, interval=0.005), "no idle heartbeat"
     bus.publish("j", "x")
     bus.close("j")
     t.join(timeout=2)

@@ -309,10 +309,16 @@ def test_handle_system_alert_parses_with_label_selector() -> None:
     assert step.handle_system_alert.timeout == 5.0
 
 
-def test_handle_system_alert_accepts_labelmatches_and_index() -> None:
-    for sel in ({"labelMatches": "Allo.*"}, {"label": "OK", "index": 1}):
-        step = Step.model_validate({"handleSystemAlert": {"sel": sel, "timeout": 5}})
-        assert step.handle_system_alert is not None
+@pytest.mark.parametrize(
+    "sel",
+    [
+        pytest.param({"labelMatches": "Allo.*"}, id="labelMatches"),
+        pytest.param({"label": "OK", "index": 1}, id="label-and-index"),
+    ],
+)
+def test_handle_system_alert_accepts_labelmatches_and_index(sel: dict[str, object]) -> None:
+    step = Step.model_validate({"handleSystemAlert": {"sel": sel, "timeout": 5}})
+    assert step.handle_system_alert is not None
 
 
 @pytest.mark.parametrize(

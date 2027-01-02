@@ -568,26 +568,32 @@ def test_an_after_rule_that_runs_on_success_catches_the_crash_one_step_later() -
 # --- every step kind settles through the shared helper ---------------------------------------------
 
 
-def test_every_step_kind_settles_through_the_shared_check() -> None:
+@pytest.mark.parametrize(
+    ("steps", "expected_action"),
+    [
+        pytest.param([{"tap": {"id": "gone"}}], "tap", id="tap"),
+        pytest.param([{"wait": {"for": {"id": "gone"}, "timeout": 0}}], "wait", id="wait"),
+        pytest.param([{"assert": [{"exists": {"sel": {"id": "gone"}}}]}], "assert_", id="assert"),
+        pytest.param(
+            [{"if": {"condition": {"exists": {"sel": {"id": "gone"}}}, "then": []}}],
+            None,
+            id="if-without-match",  # a non-matching condition settles ok=True, so nothing is probed
+        ),
+    ],
+)
+def test_every_step_kind_settles_through_the_shared_check(
+    steps: list[dict[str, Any]], expected_action: str | None
+) -> None:
     # A behavioural pin, not a grep for `self.state.outcomes.append`: a sixth settle point added
     # later — including one spelled `insert` / `extend` / `+=`, or reached through a local alias —
     # must not reopen the gap silently. Each kind below fails its own way and must be probed.
-    for steps, expected_action in (
-        ([{"tap": {"id": "gone"}}], "tap"),
-        ([{"wait": {"for": {"id": "gone"}, "timeout": 0}}], "wait"),
-        ([{"assert": [{"exists": {"sel": {"id": "gone"}}}]}], "assert_"),
-        (
-            [{"if": {"condition": {"exists": {"sel": {"id": "gone"}}}, "then": []}}],
-            None,  # a non-matching condition settles ok=True, so nothing is probed
-        ),
-    ):
-        driver = CrashingDriver([el("home", "Home")])
-        result = _run(driver, steps)  # type: ignore[arg-type]
-        if expected_action is None:
-            assert driver.probes == 0
-            continue
-        assert driver.probes >= 1, steps
-        assert any(o.app_crashed and o.action == expected_action for o in _outcomes(result)), steps
+    driver = CrashingDriver([el("home", "Home")])
+    result = _run(driver, steps)
+    if expected_action is None:
+        assert driver.probes == 0
+        return
+    assert driver.probes >= 1, steps
+    assert any(o.app_crashed and o.action == expected_action for o in _outcomes(result)), steps
 
 
 def test_a_failing_inner_web_step_never_probes_but_the_wrapping_web_step_does() -> None:

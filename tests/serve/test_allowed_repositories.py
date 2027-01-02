@@ -151,16 +151,29 @@ def test_the_machine_roster_sits_beside_the_human_one_without_granting_a_role() 
     assert org.admits_workload(_workload())
 
 
-def test_an_empty_bound_is_refused_rather_than_left_inert() -> None:
+@pytest.mark.parametrize(
+    "field",
+    [
+        pytest.param("environment", id="environment"),
+        pytest.param("ref", id="ref"),
+        pytest.param("workflowRef", id="workflowRef"),
+    ],
+)
+@pytest.mark.parametrize(
+    "empty",
+    [
+        pytest.param("", id="empty"),
+        pytest.param("   ", id="blank"),
+    ],
+)
+def test_an_empty_bound_is_refused_rather_than_left_inert(field: str, empty: str) -> None:
     """The same silently-inert grant the name check prevents, one field over: a claim that arrives
     empty reads as absent, so `environment: ""` would match nothing while looking like a
     narrowing that works."""
-    for field in ("environment", "ref", "workflowRef"):
-        for empty in ("", "   "):
-            with pytest.raises(ValidationError):
-                OrgConfig.model_validate(
-                    {"allowedRepositories": [{"repository": "acme/app", field: empty}]}
-                )
+    with pytest.raises(ValidationError):
+        OrgConfig.model_validate(
+            {"allowedRepositories": [{"repository": "acme/app", field: empty}]}
+        )
 
 
 def test_the_repository_name_is_matched_case_insensitively() -> None:

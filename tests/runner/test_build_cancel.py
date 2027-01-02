@@ -13,6 +13,7 @@ from typing import NoReturn
 
 import pytest
 from _runner import _eff
+from _waits import wait_until
 
 from bajutsu.common import bounded_process
 from bajutsu.common.cancellation import (
@@ -81,10 +82,8 @@ def test_a_cancel_delivered_to_a_worker_thread_reaches_a_parallel_run() -> None:
             # the main thread has had time to block. A shorter wait only weakens the test.
             time.sleep(0.5)
             signal.pthread_kill(threading.get_ident(), signal.SIGTERM)
-            for _ in range(500):
-                if cancelled():
-                    raise RunCancelled
-                time.sleep(0.01)
+            if wait_until(cancelled, 5):
+                raise RunCancelled
             raise AssertionError("the main thread never ran the SIGTERM handler")
 
         results = run_all(
@@ -113,10 +112,7 @@ def test_a_cancel_is_still_noticed_after_another_scenario_has_raised() -> None:
             held.set()
             time.sleep(0.5)  # lets "b" raise and the main thread move on to draining the pool
             signal.pthread_kill(threading.get_ident(), signal.SIGTERM)
-            for _ in range(500):
-                if cancelled():
-                    break
-                time.sleep(0.01)
+            wait_until(cancelled, 5)
             noticed.append(cancelled())
             raise RunCancelled
 

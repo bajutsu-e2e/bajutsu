@@ -5,7 +5,7 @@ from __future__ import annotations
 import plistlib
 import signal
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +14,10 @@ import pytest
 from bajutsu.common import backends
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.drivers.xcuitest import XcuitestChannelError
-from bajutsu.common.platform_lifecycle.environments.xcuitest import _WARM_HEALTH_TIMEOUT_S
+from bajutsu.common.platform_lifecycle.environments.xcuitest import (
+    _WARM_HEALTH_TIMEOUT_S,
+    xcuitest_environment,
+)
 
 
 class FakeRunnerProc:
@@ -195,3 +198,9 @@ def device_json(udids: list[str], *, device_type: str = "com.apple.x.iPhone-17-P
             }
         }
     )
+
+
+def fix_bridge_port(monkeypatch: pytest.MonkeyPatch, allocate: Callable[[], int]) -> None:
+    """Replace the XCUITest environment's runner-bridge port allocation with *allocate*."""
+    # Patched where the spawn resolves it, not on the package's re-export (BE-0411).
+    monkeypatch.setattr(xcuitest_environment, "_allocate_port", allocate)

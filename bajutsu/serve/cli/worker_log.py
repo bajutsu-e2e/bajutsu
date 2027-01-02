@@ -87,8 +87,11 @@ class _LogStreamer:
         clock: Callable[[], float] = time.monotonic,
         max_pending: int = _LOG_MAX_PENDING,
         sleep: Callable[[float], None] = time.sleep,
+        idle_poll: float | None = None,
     ) -> None:
         self._post = post
+        # None reads the module default when the flusher checks it.
+        self._idle_poll = idle_poll
         self._sleep = sleep
         self._clock = clock
         self._max_pending = max_pending
@@ -245,7 +248,8 @@ class _LogStreamer:
                 waiting = bool(self._pending)
             self.flush()
             quiet = 0.0 if waiting else quiet + interval
-            if quiet >= _LOG_IDLE_POLL and not (self._lost.is_set() or self._disabled.is_set()):
+            idle_poll = _LOG_IDLE_POLL if self._idle_poll is None else self._idle_poll
+            if quiet >= idle_poll and not (self._lost.is_set() or self._disabled.is_set()):
                 quiet = 0.0
                 self._send([], None)
 

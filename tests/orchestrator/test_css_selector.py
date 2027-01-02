@@ -554,13 +554,18 @@ def test_preflight_reaches_expect_and_interrupt_conditions() -> None:
 
 
 @pytest.mark.parametrize("emit", [xc_codegen, ua_codegen])
-def test_native_codegen_writes_a_todo_for_css_in_any_position(emit: Any) -> None:
-    for raw, css in (
-        ({"type": {"into": {"css": "input"}, "text": "x"}}, "input"),
-        ({"assert": [{"exists": {"css": "canvas"}}]}, "canvas"),
-    ):
-        [line] = emit._emit_step(_step(raw))
-        assert line == f'// TODO: css(selector: "{css}") — web-only; not generated'
+@pytest.mark.parametrize(
+    ("raw", "css"),
+    [
+        pytest.param({"type": {"into": {"css": "input"}, "text": "x"}}, "input", id="type-into"),
+        pytest.param({"assert": [{"exists": {"css": "canvas"}}]}, "canvas", id="assert-exists"),
+    ],
+)
+def test_native_codegen_writes_a_todo_for_css_in_any_position(
+    raw: dict[str, Any], css: str, emit: Any
+) -> None:
+    [line] = emit._emit_step(_step(raw))
+    assert line == f'// TODO: css(selector: "{css}") — web-only; not generated'
 
 
 # --- BE-0542: coverage of the routing seams ---
