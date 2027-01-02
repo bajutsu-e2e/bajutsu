@@ -2678,7 +2678,7 @@ def test_run_and_report_refuses_a_second_run_dir(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="run_dir"):
         run_and_report(
             _eff(),
-            [],
+            [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})],
             lease,
             tmp_path / "runs",
             "r1",
