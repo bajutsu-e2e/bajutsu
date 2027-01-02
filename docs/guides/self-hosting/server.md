@@ -32,7 +32,7 @@ Run the control plane for a team. It has an API server. The server brings GitHub
 
 Setting `BAJUTSU_SERVER_STORE` makes a deployment hosted. A hosted server hides the server-side file browser. It also refuses device takeover. Override with `BAJUTSU_HOSTED=true|false|1|0` ([`hosted_from_env`](../../../bajutsu/serve/server/local_start.py)).
 
-The server refuses to start in two cases. One is a bucket without `BAJUTSU_DATABASE_URL`. The other is a database without `BAJUTSU_SECRETS_KEY` ([`__init__.py`](../../../bajutsu/serve/__init__.py), [`local_start.py`](../../../bajutsu/serve/server/local_start.py)).
+The server refuses to start in two cases. One is a bucket without `BAJUTSU_DATABASE_URL`. The other is a database without `BAJUTSU_SECRETS_KEY` ([`bootstrap.py`](../../../bajutsu/serve/bootstrap.py), [`local_start.py`](../../../bajutsu/serve/server/local_start.py)).
 
 ## Bring it up
 
@@ -93,7 +93,7 @@ Keep `BIND_ADDR` on loopback or a tailnet address. MinIO must never be public. T
 ## Sign in with GitHub
 
 1. Create a GitHub OAuth app. Set its callback URL to `https://<your-host>/api/oauth/callback`. Bajutsu requests the `read:user` and `read:org` scopes ([`git_hub_o_auth_client.py`](../../../bajutsu/serve/server/oauth/git_hub_o_auth_client.py)).
-2. Set all three variables. If one is missing, OAuth stays off and the shared-token login stays on ([`__init__.py`](../../../bajutsu/serve/__init__.py)).
+2. Set all three variables. If one is missing, OAuth stays off and the shared-token login stays on ([`bootstrap.py`](../../../bajutsu/serve/bootstrap.py)).
 
    | Variable | Value |
    |---|---|

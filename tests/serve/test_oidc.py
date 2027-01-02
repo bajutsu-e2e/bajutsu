@@ -395,7 +395,7 @@ def test_github_actions_is_the_registered_default_provider() -> None:
 def test_no_audience_leaves_oidc_unconfigured(monkeypatch: pytest.MonkeyPatch) -> None:
     """Unset is off, never "accept whichever audience arrives" — the one check an operator must
     not be able to skip by omission."""
-    from bajutsu.serve import _oidc_from_env
+    from bajutsu.serve.bootstrap import _oidc_from_env
 
     monkeypatch.delenv("BAJUTSU_OIDC_AUDIENCE", raising=False)
     assert _oidc_from_env() is None
@@ -406,7 +406,7 @@ def test_no_audience_leaves_oidc_unconfigured(monkeypatch: pytest.MonkeyPatch) -
 def test_an_audience_configures_github_actions_by_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from bajutsu.serve import _oidc_from_env
+    from bajutsu.serve.bootstrap import _oidc_from_env
 
     monkeypatch.setenv("BAJUTSU_OIDC_AUDIENCE", AUDIENCE)
     monkeypatch.delenv("BAJUTSU_OIDC_PROVIDER", raising=False)
@@ -426,7 +426,7 @@ def test_the_issuer_is_overridable_for_a_self_hosted_installation(
 ) -> None:
     """GitHub Enterprise Server issues from its own hostname, so the provider's default issuer is
     a default and not a constant."""
-    from bajutsu.serve import _oidc_from_env
+    from bajutsu.serve.bootstrap import _oidc_from_env
 
     monkeypatch.setenv("BAJUTSU_OIDC_AUDIENCE", AUDIENCE)
     monkeypatch.setenv("BAJUTSU_OIDC_ISSUER", "https://ghes.example.com/_services/token")
@@ -436,7 +436,7 @@ def test_the_issuer_is_overridable_for_a_self_hosted_installation(
 
 
 def test_an_unknown_provider_is_refused_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    from bajutsu.serve import _oidc_from_env
+    from bajutsu.serve.bootstrap import _oidc_from_env
 
     monkeypatch.setenv("BAJUTSU_OIDC_AUDIENCE", AUDIENCE)
     monkeypatch.setenv("BAJUTSU_OIDC_PROVIDER", "jenkins")
@@ -447,7 +447,7 @@ def test_an_unknown_provider_is_refused_by_name(monkeypatch: pytest.MonkeyPatch)
 def test_the_duration_knobs_are_parsed_defensively(monkeypatch: pytest.MonkeyPatch) -> None:
     """The same variable-naming error the other operator-facing durations give, rather than a bare
     ValueError from deep inside a constructor."""
-    from bajutsu.serve import _oidc_from_env
+    from bajutsu.serve.bootstrap import _oidc_from_env
 
     monkeypatch.setenv("BAJUTSU_OIDC_AUDIENCE", AUDIENCE)
     monkeypatch.setenv("BAJUTSU_OIDC_MAX_TOKEN_AGE", "600")
@@ -564,7 +564,7 @@ def test_the_joserfc_probe_answers_without_importing_it() -> None:
     the default path the import guard protects."""
     import sys
 
-    from bajutsu.serve import _joserfc_installed
+    from bajutsu.serve.bootstrap import _joserfc_installed
 
     assert _joserfc_installed() is True  # the gate installs the oauth extra
     # `find_spec` raising (a shadowed or half-installed package) must read as "not installed"
@@ -647,7 +647,7 @@ def test_an_empty_provider_variable_takes_the_default_rather_than_failing_the_bo
     `BAJUTSU_OIDC_PROVIDER=` — a docker-compose entry or an unset Helm value — would otherwise
     reach `PROVIDERS.get("")` and refuse to start, telling the operator the value they deliberately
     left empty is wrong. Every sibling read here already treats empty as unset."""
-    from bajutsu.serve import _oidc_from_env
+    from bajutsu.serve.bootstrap import _oidc_from_env
 
     monkeypatch.setenv("BAJUTSU_OIDC_AUDIENCE", AUDIENCE)
     monkeypatch.setenv("BAJUTSU_OIDC_PROVIDER", "")

@@ -28,7 +28,7 @@ from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
 from bajutsu.common.config_source import GitConfigSpec, resolve_github_credential
-from bajutsu.serve import jobs
+from bajutsu.serve import bootstrap, jobs
 from bajutsu.serve import operations as ops
 from bajutsu.serve.capabilities import machine_capability
 from bajutsu.serve.cli import worker as worker_mod
@@ -114,7 +114,7 @@ def _fake_project(tmp_path: Path, platform: str = "ios") -> Path:
 
 
 def _local_start(tmp_path: Path, cfg: Path, *, token: str | None = None) -> srv.ServeState:
-    return srv._build_state(
+    return bootstrap._build_state(
         runs_dir=tmp_path / "runs",
         config=cfg,
         scenarios_dir=None,
@@ -604,7 +604,7 @@ def test_sigterm_to_a_worker_cancels_its_leased_run_and_ends_the_child(
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = int(sock.getsockname()[1])
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=tmp_path / "runs",
         config=cfg,
         scenarios_dir=None,
@@ -971,7 +971,7 @@ def test_only_a_startup_check_becomes_a_clean_exit(
 ) -> None:
     cfg = _fake_project(tmp_path)
     with pytest.raises(srv.ServeStartupError, match="fixed --port"):
-        srv._build_state(
+        bootstrap._build_state(
             runs_dir=tmp_path / "runs",
             config=cfg,
             scenarios_dir=None,
@@ -985,9 +985,9 @@ def test_only_a_startup_check_becomes_a_clean_exit(
     def broken(**_kw: Any) -> srv.ServeState:
         raise ValueError("a bug, not a setting")
 
-    monkeypatch.setattr(srv, "_build_server_state", broken)
+    monkeypatch.setattr(bootstrap, "_build_server_state", broken)
     with pytest.raises(ValueError, match="a bug") as raised:
-        srv._build_state(
+        bootstrap._build_state(
             runs_dir=tmp_path / "runs",
             config=cfg,
             scenarios_dir=None,

@@ -606,6 +606,7 @@
     "bajutsu/serve/batch_provider/batch_request.py": 100.0,
     "bajutsu/serve/batch_provider/device_farm_batch_provider.py": 100.0,
     "bajutsu/serve/batch_provider/xctest_runner.py": 85.07,
+    "bajutsu/serve/bootstrap.py": 94.09,
     "bajutsu/serve/capabilities.py": 99.64,
     "bajutsu/serve/cli/approve.py": 87.5,
     "bajutsu/serve/cli/serve.py": 93.91,

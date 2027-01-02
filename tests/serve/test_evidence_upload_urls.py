@@ -19,6 +19,7 @@ from sqlalchemy.pool import StaticPool
 
 from bajutsu import serve as srv
 from bajutsu.common.run_meta.object_store import EvidenceTarget
+from bajutsu.serve import bootstrap
 from bajutsu.serve import operations as ops
 from bajutsu.serve.server.db import RunRecord, SqlRepository
 from bajutsu.serve.server.models import Base
@@ -282,7 +283,7 @@ def test_start_run_rejects_a_prefix_inside_another_orgs_partition(tmp_path: Path
 def test_build_state_holds_the_evidence_target(tmp_path: Path) -> None:
     # The serve wiring carries the CLI-resolved evidence target onto the state unchanged.
     target = EvidenceTarget(store=_FakeStore(), base_prefix="evidence/")
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=tmp_path / "runs",
         config=None,
         scenarios_dir=None,

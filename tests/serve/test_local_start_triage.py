@@ -22,7 +22,7 @@ from _shared import FakeProc, fake_popen
 from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
-from bajutsu.serve import jobs
+from bajutsu.serve import bootstrap, jobs
 from bajutsu.serve.capabilities import machine_capability
 from bajutsu.serve.cli import worker as worker_mod
 from bajutsu.serve.cli import worker_execution, worker_http
@@ -144,7 +144,7 @@ def _write_failed_run(runs: Path) -> Path:
 
 
 def _local_start(tmp_path: Path, cfg: Path) -> srv.ServeState:
-    return srv._build_state(
+    return bootstrap._build_state(
         runs_dir=tmp_path / "runs",
         config=cfg,
         scenarios_dir=None,

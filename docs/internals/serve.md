@@ -23,7 +23,7 @@ This page describes the control plane behind `bajutsu serve` and `bajutsu worker
 | Transport | Module | Used when |
 |---|---|---|
 | Standard library `ThreadingHTTPServer` | [`bajutsu/serve/handler.py`](../../bajutsu/serve/handler.py) | Local default. |
-| FastAPI on Asynchronous Server Gateway Interface (ASGI) | [`bajutsu/serve/server/app.py`](../../bajutsu/serve/server/app.py) | `--asgi`, which a local file object store forces ([`__init__.py`](../../bajutsu/serve/__init__.py)). |
+| FastAPI on Asynchronous Server Gateway Interface (ASGI) | [`bajutsu/serve/server/app.py`](../../bajutsu/serve/server/app.py) | `--asgi`, which a local file object store forces ([`bootstrap.py`](../../bajutsu/serve/bootstrap.py)). |
 
 [`Route`](../../bajutsu/serve/routes/route.py) has these fields:
 
@@ -89,7 +89,7 @@ The page keeps the ids of a running run, record, crawl, and run set in `sessionS
 | `register_worker`, `touch_worker`, `lacks_live_worker`, `retire_stale_route_jobs` | Worker liveness. A queued job no live worker can serve is retired. |
 
 - [`DEFAULT_LEASE_TIMEOUT_SECONDS`](../../bajutsu/serve/server/db/sql_repository.py) is 120.0. [`DEFAULT_LEASE_MAX_ATTEMPTS`](../../bajutsu/serve/server/db/_shared.py) is 3. The queue marks a job past the attempt cap as `failed`.
-- The local default is a SQLite queue under `.bajutsu/` ([`local_start.py`](../../bajutsu/serve/server/local_start.py)). `BAJUTSU_DATABASE_URL` selects a hosted database ([`__init__.py`](../../bajutsu/serve/__init__.py)).
+- The local default is a SQLite queue under `.bajutsu/` ([`local_start.py`](../../bajutsu/serve/server/local_start.py)). `BAJUTSU_DATABASE_URL` selects a hosted database ([`bootstrap.py`](../../bajutsu/serve/bootstrap.py)).
 - Handoff methods carry the human prompts of `record` and `crawl` between the worker and the UI.
 
 ## Capability-token routing

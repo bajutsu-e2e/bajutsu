@@ -28,6 +28,7 @@ from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
 from bajutsu.common.handoff import REQUEST_LINE_PREFIX
+from bajutsu.serve import bootstrap
 from bajutsu.serve import operations as ops
 from bajutsu.serve.capabilities import machine_capability
 from bajutsu.serve.cli import worker as worker_mod
@@ -124,7 +125,7 @@ def _project(tmp_path: Path) -> Path:
 
 def _local_start(tmp_path: Path, *, token: str | None = None) -> srv.ServeState:
     cfg = _project(tmp_path)
-    return srv._build_state(
+    return bootstrap._build_state(
         runs_dir=tmp_path / "runs",
         config=cfg,
         scenarios_dir=None,

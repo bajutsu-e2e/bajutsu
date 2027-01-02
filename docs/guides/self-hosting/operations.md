@@ -17,7 +17,7 @@ A bad value stops the server at startup ([`make_handler`](../../../bajutsu/serve
 {"ts": "2026-12-08T12:47:47+00:00", "level": "INFO", "logger": "bajutsu.serve.operations", "event": "run.dispatched", "msg": "job dispatched", "org": "acme", "actor": "alice", "job_id": "7"}
 ```
 
-The logger masks the operator token, the OAuth client secret and `ANTHROPIC_API_KEY` anywhere ([`serve`](../../../bajutsu/serve/__init__.py)).
+The logger masks the operator token, the OAuth client secret and `ANTHROPIC_API_KEY` anywhere ([`serve`](../../../bajutsu/serve/bootstrap.py)).
 
 It also masks any field whose name contains one of these words ([`_SENSITIVE_KEYS`](../../../bajutsu/serve/oplog/_functions.py)):
 
@@ -52,7 +52,7 @@ Alert on the `event` field, not on message text. The names come from [`EVENTS`](
 | `lease.sweep_failed` | A sweep of lapsed leases raised. The next sweep runs as usual. |
 | `group_event.retry`, `group_event.abandoned`, `group_event.pass_failed`, `group_event.contended` | Run-set notices. |
 
-The `check` values of `server.startup_warning` ([`serve`](../../../bajutsu/serve/__init__.py)) include:
+The `check` values of `server.startup_warning` ([`serve`](../../../bajutsu/serve/bootstrap.py)) include:
 
 - `oauth_half_configured`, `admin_teams_empty`, `admin_teams_malformed`.
 - `admin_team_retired_name`, `oauth_without_token`, `oidc_without_token`, `oidc_without_joserfc`.
@@ -84,8 +84,8 @@ The queue series need a database. Start Prometheus and Grafana with `docker comp
 | Cap | Set with | Default |
 |---|---|---|
 | Concurrent jobs, whole server | [`--max-concurrent-runs`](../../../bajutsu/serve/cli/serve.py) | 4 |
-| Concurrent jobs per user | [`BAJUTSU_MAX_CONCURRENT_PER_USER`](../../../bajutsu/serve/__init__.py) | 0, unlimited |
-| Concurrent jobs per org | [`BAJUTSU_MAX_CONCURRENT_PER_ORG`](../../../bajutsu/serve/__init__.py) | 0, unlimited |
+| Concurrent jobs per user | [`BAJUTSU_MAX_CONCURRENT_PER_USER`](../../../bajutsu/serve/bootstrap.py) | 0, unlimited |
+| Concurrent jobs per org | [`BAJUTSU_MAX_CONCURRENT_PER_ORG`](../../../bajutsu/serve/bootstrap.py) | 0, unlimited |
 
 A job over a cap waits as `queued` and logs `quota.held`. The job carries a notice that says why it waits. On a local start, the registry starts held jobs as slots free ([`job_registry.py`](../../../bajutsu/serve/state/job_registry.py)):
 
@@ -107,7 +107,7 @@ The registry keeps 1000 finished jobs in memory, the last ones registered. It ev
 
 ## Trash and holds
 
-Soft-deleted runs stay in Trash for 30 days. A lazy sweep then purges them on a history read. It skips a held run and a protected collection's run. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/__init__.py)). A value of 0 or less keeps the trash until an admin purges a run.
+Soft-deleted runs stay in Trash for 30 days. A lazy sweep then purges them on a history read. It skips a held run and a protected collection's run. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/bootstrap.py)). A value of 0 or less keeps the trash until an admin purges a run.
 
 A hold keeps every purge away from one run's evidence ([`holds.py`](../../../bajutsu/serve/operations/holds.py)). Use it for a release sign-off or an audit:
 
@@ -184,5 +184,5 @@ A local start migrates its own SQLite queue at startup. Back up the database bef
 - [`bajutsu/serve/operations/holds.py`](../../../bajutsu/serve/operations/holds.py)
 - [`bajutsu/serve/uploads/run_bundle.py`](../../../bajutsu/serve/uploads/run_bundle.py)
 - [`scripts/upload_run.py`](../../../scripts/upload_run.py)
-- [`bajutsu/serve/__init__.py`](../../../bajutsu/serve/__init__.py)
+- [`bajutsu/serve/bootstrap.py`](../../../bajutsu/serve/bootstrap.py)
 - [`deploy/self-host/docker-compose.yml`](../../../deploy/self-host/docker-compose.yml)

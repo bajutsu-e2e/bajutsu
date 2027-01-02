@@ -265,7 +265,7 @@ def test_the_server_retires_a_queued_job_that_waits_on_the_old_android_route(
 def test_start_logs_each_job_it_retires_and_tolerates_no_database(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    from bajutsu.serve import _retiring_stale_routes
+    from bajutsu.serve.bootstrap import _retiring_stale_routes
 
     class _Repo:
         def retire_stale_route_jobs(self) -> list[str]:

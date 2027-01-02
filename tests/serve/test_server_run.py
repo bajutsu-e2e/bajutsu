@@ -21,6 +21,7 @@ import pytest
 from _shared import log_field, patch_gcs_client, project
 
 from bajutsu import serve as srv
+from bajutsu.serve import bootstrap
 from bajutsu.serve.server.artifacts import ObjectStorageArtifactStore
 
 
@@ -40,7 +41,7 @@ def _with_database(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _state(tmp_path: Path) -> srv.ServeState:
     _scn, cfg, runs = project(tmp_path)
-    return srv._build_state(
+    return bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -84,7 +85,7 @@ def test_build_state_local_keeps_the_startup_cwd_and_provenance(tmp_path: Path) 
     # The local backend's startup inputs survive the move onto the server shape: a config's relative
     # paths still resolve from its own directory, and a Git config keeps its provenance stamp.
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -116,7 +117,7 @@ def test_build_state_server_wires_the_hosted_seams(
     monkeypatch.setenv("BAJUTSU_DATABASE_URL", "sqlite://")
     monkeypatch.setenv("BAJUTSU_SECRETS_KEY", Fernet.generate_key().decode("ascii"))
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -158,7 +159,7 @@ def test_build_state_refuses_a_bucket_without_a_database(
     monkeypatch.setenv("BAJUTSU_S3_REGION", "auto")
     _scn, cfg, runs = project(tmp_path)
     with pytest.raises(srv.ServeStartupError, match="BAJUTSU_DATABASE_URL is unset"):
-        srv._build_state(
+        bootstrap._build_state(
             runs_dir=runs,
             config=cfg,
             scenarios_dir=None,
@@ -184,7 +185,7 @@ def test_build_state_server_wires_the_repository_when_a_database_url_is_set(
     monkeypatch.setenv("BAJUTSU_DATABASE_URL", "sqlite://")
     monkeypatch.setenv("BAJUTSU_SECRETS_KEY", Fernet.generate_key().decode("ascii"))
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -219,7 +220,7 @@ def test_build_state_server_seeds_the_job_id_counter_past_a_restart(
     _scn, cfg, runs = project(tmp_path)
 
     def _build() -> srv.ServeState:
-        return srv._build_state(
+        return bootstrap._build_state(
             runs_dir=runs,
             config=cfg,
             scenarios_dir=None,
@@ -252,7 +253,7 @@ def test_build_state_server_requires_a_secrets_key_with_a_database(
     monkeypatch.delenv("BAJUTSU_SECRETS_KEY", raising=False)
     _scn, cfg, runs = project(tmp_path)
     with pytest.raises(ValueError, match="BAJUTSU_SECRETS_KEY"):
-        srv._build_state(
+        bootstrap._build_state(
             runs_dir=runs,
             config=cfg,
             scenarios_dir=None,
@@ -282,7 +283,7 @@ def test_build_state_server_uses_sql_sessions_when_db_is_configured(
     monkeypatch.setenv("BAJUTSU_DATABASE_URL", "sqlite://")
     monkeypatch.setenv("BAJUTSU_SECRETS_KEY", Fernet.generate_key().decode("ascii"))
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -316,7 +317,7 @@ def test_build_state_server_wires_oauth_when_configured(
         "BAJUTSU_OAUTH_GITHUB_REDIRECT_URI", "https://app.example/api/oauth/callback"
     )
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -338,7 +339,7 @@ def test_build_state_server_parses_the_admin_teams(
     monkeypatch.setenv("BAJUTSU_S3_REGION", "auto")
     monkeypatch.setenv("BAJUTSU_OAUTH_ADMIN_TEAMS", "acme-gh/ops, other-gh/root")
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -388,7 +389,7 @@ def test_build_state_server_warns_on_a_half_configured_oauth(
     monkeypatch.setenv("BAJUTSU_OAUTH_GITHUB_CLIENT_SECRET", "secret")
     # BAJUTSU_OAUTH_GITHUB_REDIRECT_URI deliberately left unset.
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -428,7 +429,7 @@ def test_build_state_server_warns_on_a_half_configured_oauth_naming_every_unset_
     monkeypatch.setenv("BAJUTSU_OAUTH_GITHUB_CLIENT_ID", "cid")
     # _CLIENT_SECRET and _REDIRECT_URI both deliberately left unset.
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -456,7 +457,7 @@ def test_build_state_server_warns_on_a_half_configured_oauth_with_a_token_set(
     monkeypatch.setenv("BAJUTSU_OAUTH_GITHUB_CLIENT_SECRET", "secret")
     # BAJUTSU_OAUTH_GITHUB_REDIRECT_URI deliberately left unset.
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -481,7 +482,7 @@ def test_build_state_server_does_not_warn_when_oauth_is_fully_unset(
     monkeypatch.setenv("BAJUTSU_S3_REGION", "auto")
     _delenv_oauth(monkeypatch)
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -511,7 +512,7 @@ def test_build_state_server_warns_on_the_retired_singular_admin_team_var(
     monkeypatch.delenv("BAJUTSU_OAUTH_ADMIN_TEAMS", raising=False)
     monkeypatch.setenv("BAJUTSU_OAUTH_ADMIN_TEAM", "acme-gh/ops")
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -539,7 +540,7 @@ def test_build_state_server_warns_on_the_retired_singular_admin_team_var(
     # `oplog.EVENTS` (which `log_event` would otherwise only surface as a boot-time ValueError on
     # the first deployment that actually has a warning to re-emit) (BE-0352).
     with caplog.at_level(logging.WARNING):
-        srv._emit_startup_warnings(state)
+        bootstrap._emit_startup_warnings(state)
     records = [r for r in caplog.records if getattr(r, "event", None) == "server.startup_warning"]
     assert len(records) == 3
     assert all(r.levelno == logging.WARNING for r in records)
@@ -564,7 +565,7 @@ def test_emit_startup_warnings_reemits_each_entry_under_its_own_event_and_check(
         ),
     )
     with caplog.at_level(logging.WARNING):
-        srv._emit_startup_warnings(state)
+        bootstrap._emit_startup_warnings(state)
     records = [r for r in caplog.records if getattr(r, "event", None) == "server.startup_warning"]
     assert len(records) == 2
     assert all(r.levelno == logging.WARNING for r in records)
@@ -585,7 +586,7 @@ def test_emit_startup_warnings_is_a_no_op_with_nothing_to_warn_about(
     # nothing above exercises directly.
     state = srv.ServeState(runs_dir=tmp_path / "runs")
     with caplog.at_level(logging.WARNING):
-        srv._emit_startup_warnings(state)
+        bootstrap._emit_startup_warnings(state)
     assert not any(getattr(r, "event", None) == "server.startup_warning" for r in caplog.records)
 
 
@@ -603,7 +604,7 @@ def test_build_state_server_warns_when_admin_teams_was_never_set(
     monkeypatch.delenv("BAJUTSU_OAUTH_ADMIN_TEAM", raising=False)
     monkeypatch.delenv("BAJUTSU_OAUTH_ADMIN_TEAMS", raising=False)
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -629,7 +630,7 @@ def test_build_state_server_without_oauth_does_not_warn_about_admin_teams(
     monkeypatch.setenv("BAJUTSU_S3_REGION", "auto")
     _delenv_oauth(monkeypatch)
     _scn, cfg, runs = project(tmp_path)
-    srv._build_state(
+    bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -652,7 +653,7 @@ def test_build_state_server_without_oauth_does_not_warn_on_malformed_admin_teams
     _delenv_oauth(monkeypatch)
     monkeypatch.setenv("BAJUTSU_OAUTH_ADMIN_TEAMS", "acme-gh/ops other-gh/root")
     _scn, cfg, runs = project(tmp_path)
-    srv._build_state(
+    bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -676,7 +677,7 @@ def test_build_state_server_without_oauth_does_not_warn_on_the_retired_admin_tea
     _delenv_oauth(monkeypatch)
     monkeypatch.setenv("BAJUTSU_OAUTH_ADMIN_TEAM", "acme-gh/ops")
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -703,7 +704,7 @@ def test_build_state_server_warns_on_the_retired_var_even_when_admin_teams_is_al
     monkeypatch.setenv("BAJUTSU_OAUTH_ADMIN_TEAM", "acme-gh/legacy")
     monkeypatch.setenv("BAJUTSU_OAUTH_ADMIN_TEAMS", "acme-gh/ops")
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -730,7 +731,7 @@ def test_build_state_server_warns_on_a_malformed_admin_teams_entry(
     _setenv_oauth(monkeypatch)
     monkeypatch.setenv("BAJUTSU_OAUTH_ADMIN_TEAMS", "acme-gh/ops other-gh/root")
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -764,7 +765,7 @@ def test_build_state_server_warns_on_an_empty_side_or_inner_space(
     _setenv_oauth(monkeypatch)
     monkeypatch.setenv("BAJUTSU_OAUTH_ADMIN_TEAMS", "acme-gh/,/ops,acme-gh/ ops")
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -794,7 +795,7 @@ def test_build_state_server_does_not_warn_on_an_uppercase_slug(
     _setenv_oauth(monkeypatch)
     monkeypatch.setenv("BAJUTSU_OAUTH_ADMIN_TEAMS", "acme-gh/Ops")
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -815,7 +816,7 @@ def test_build_state_server_parses_the_per_user_quota(
     monkeypatch.setenv("BAJUTSU_S3_REGION", "auto")
     monkeypatch.setenv("BAJUTSU_MAX_CONCURRENT_PER_USER", "3")
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -835,7 +836,7 @@ def test_build_state_server_parses_the_per_org_quota(
     monkeypatch.setenv("BAJUTSU_S3_REGION", "auto")
     monkeypatch.setenv("BAJUTSU_MAX_CONCURRENT_PER_ORG", "5")
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -855,7 +856,7 @@ def test_build_state_server_has_no_oauth_without_the_env(
     _with_database(monkeypatch)
     monkeypatch.setenv("BAJUTSU_S3_REGION", "auto")
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -876,7 +877,7 @@ def test_build_state_server_without_a_server_store_uses_the_local_file_store(
     monkeypatch.delenv("BAJUTSU_SERVER_STORE", raising=False)
     monkeypatch.delenv("BAJUTSU_DATABASE_URL", raising=False)
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -904,7 +905,7 @@ def test_build_state_server_without_extras_raises_a_clear_install_hint(
     monkeypatch.setitem(sys.modules, "boto3", None)
     _scn, cfg, runs = project(tmp_path)
     with pytest.raises(srv.MissingServerExtra, match="extra"):
-        srv._build_state(
+        bootstrap._build_state(
             runs_dir=runs,
             config=cfg,
             scenarios_dir=None,
@@ -929,7 +930,7 @@ def test_build_state_server_without_the_gcs_extra_names_it_in_the_install_hint(
     monkeypatch.setitem(sys.modules, "google", None)
     _scn, cfg, runs = project(tmp_path)
     with pytest.raises(srv.MissingServerExtra, match="gcs"):
-        srv._build_state(
+        bootstrap._build_state(
             runs_dir=runs,
             config=cfg,
             scenarios_dir=None,
@@ -948,7 +949,7 @@ def test_build_state_server_rejects_a_malformed_server_store(
     monkeypatch.setenv("BAJUTSU_SERVER_STORE", "bkt")  # no s3:// or gs:// scheme
     _scn, cfg, runs = project(tmp_path)
     with pytest.raises(ValueError, match="BAJUTSU_SERVER_STORE 'bkt' is invalid"):
-        srv._build_state(
+        bootstrap._build_state(
             runs_dir=runs,
             config=cfg,
             scenarios_dir=None,
@@ -968,10 +969,10 @@ def test_build_state_server_reraises_internal_import_bugs(
     def boom(**_kwargs: object) -> srv.ServeState:
         raise ImportError("cannot import name 'X'", name="bajutsu.serve.server.db")
 
-    monkeypatch.setattr(srv, "_build_server_state", boom)
+    monkeypatch.setattr(bootstrap, "_build_server_state", boom)
     _scn, cfg, runs = project(tmp_path)
     with pytest.raises(ImportError) as caught:
-        srv._build_state(
+        bootstrap._build_state(
             runs_dir=runs,
             config=cfg,
             scenarios_dir=None,
@@ -992,7 +993,7 @@ def test_build_state_server_normalizes_a_prefix_without_a_slash(
     _with_database(monkeypatch)
     monkeypatch.setenv("BAJUTSU_S3_REGION", "auto")
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -1017,7 +1018,7 @@ def test_build_state_server_wires_a_gcs_object_store_from_a_gs_uri(
     monkeypatch.setenv("BAJUTSU_SERVER_STORE", "gs://bucket/tenant")
     _with_database(monkeypatch)
     _scn, cfg, runs = project(tmp_path)
-    state = srv._build_state(
+    state = bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -1108,7 +1109,7 @@ def _delenv_oidc(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _server_state(tmp_path: Path) -> srv.ServeState:
     _scn, cfg, runs = project(tmp_path)
-    return srv._build_state(
+    return bootstrap._build_state(
         runs_dir=runs,
         config=cfg,
         scenarios_dir=None,
@@ -1129,7 +1130,7 @@ def test_build_state_warns_when_oidc_is_configured_without_joserfc(
     _delenv_oauth(monkeypatch)
     _delenv_oidc(monkeypatch)
     monkeypatch.setenv("BAJUTSU_OIDC_AUDIENCE", "https://bajutsu.example.com")
-    monkeypatch.setattr(srv, "_joserfc_installed", lambda: False)
+    monkeypatch.setattr(bootstrap, "_joserfc_installed", lambda: False)
 
     state = _server_state(tmp_path)
 
