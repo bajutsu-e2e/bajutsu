@@ -8,8 +8,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from bajutsu.common.orchestrator.actions._registry import _handler
-from bajutsu.common.scenario import DatetimeValue, Generate, RandomValue, Step
+from bajutsu.common.orchestrator.actions._registry import ActionContext, _handler
+from bajutsu.common.scenario import DatetimeValue, Generate, RandomValue
 
 # A system-entropy source rather than the `random` module's shared Mersenne Twister: the point of a
 # generated value is that it collides with nothing another run (or another worker in the same run)
@@ -77,10 +77,8 @@ def generated_value(spec: Generate) -> str:
 
 
 @_handler("generate")
-def _do_generate(
-    _d: object, step: Step, _r: object, _c: object, bindings: dict[str, str] | None
-) -> None:
-    assert step.generate is not None
-    if bindings is None:
+def _do_generate(ctx: ActionContext) -> None:
+    assert ctx.step.generate is not None
+    if ctx.bindings is None:
         return  # no var scope to write into (e.g. a bare condition eval) — nothing to do
-    bindings[f"vars.{step.generate.into.var}"] = generated_value(step.generate)
+    ctx.bindings[f"vars.{ctx.step.generate.into.var}"] = generated_value(ctx.step.generate)

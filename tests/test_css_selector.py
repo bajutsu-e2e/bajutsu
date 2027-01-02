@@ -20,6 +20,7 @@ from bajutsu.codegen import xcuitest as xc_codegen
 from bajutsu.common import backends
 from bajutsu.common.capability import capability_preflight
 from bajutsu.common.drivers import base
+from bajutsu.common.orchestrator.actions._registry import ActionContext
 from bajutsu.common.orchestrator.actions.handlers import gestures
 from bajutsu.common.scenario import Exists, PointSelector, Scenario, Selector, Step
 
@@ -140,14 +141,10 @@ class _Recorder:
 
 def test_handlers_pass_the_timeout_and_the_css_selector() -> None:
     rec: Any = _Recorder()
-    gestures._do_tap(rec, _step({"tap": {"css": "a", "timeout": 4}}), None, None, None)
-    gestures._do_double_tap(rec, _step({"doubleTap": {"css": "b"}}), None, None, None)
+    gestures._do_tap(ActionContext(rec, _step({"tap": {"css": "a", "timeout": 4}})))
+    gestures._do_double_tap(ActionContext(rec, _step({"doubleTap": {"css": "b"}})))
     gestures._do_long_press(
-        rec,
-        _step({"longPress": {"sel": {"css": "c", "timeout": 2}, "duration": 1}}),
-        None,
-        None,
-        None,
+        ActionContext(rec, _step({"longPress": {"sel": {"css": "c", "timeout": 2}, "duration": 1}}))
     )
     assert rec.calls == [
         ("tap", {"css": "a"}, 4),
@@ -161,7 +158,7 @@ def test_a_covered_css_tap_skips_the_snapshot_scroll_recovery() -> None:
     # bounded poll already waited, so the failure surfaces as-is after one actuation.
     rec: Any = _Recorder(fail=base.ElementNotTappable("covered"))
     with pytest.raises(base.ElementNotTappable, match=r"^covered$"):
-        gestures._do_tap(rec, _step({"tap": {"css": "a"}}), None, None, None)
+        gestures._do_tap(ActionContext(rec, _step({"tap": {"css": "a"}})))
     assert len(rec.calls) == 1
 
 
@@ -612,7 +609,7 @@ def test_a_css_text_target_skips_the_snapshot_scroll_recovery() -> None:
     rec: Any = _Recorder(fail=base.ElementNotTappable("covered"))
     with pytest.raises(base.ElementNotTappable, match=r"^covered$"):
         gestures._do_type(
-            rec, _step({"type": {"into": {"css": "input"}, "text": "x"}}), None, None, None
+            ActionContext(rec, _step({"type": {"into": {"css": "input"}, "text": "x"}}))
         )
     assert len(rec.calls) == 1
 
@@ -665,9 +662,7 @@ def test_a_css_text_target_that_taps_cleanly_types_once() -> None:
             self.calls.append(("type", {"id": text}, None))
 
     rec: Any = _Typing()
-    gestures._do_type(
-        rec, _step({"type": {"into": {"css": "input"}, "text": "x"}}), None, None, None
-    )
+    gestures._do_type(ActionContext(rec, _step({"type": {"into": {"css": "input"}, "text": "x"}})))
     assert [c[0] for c in rec.calls] == ["tap", "type"]
 
 

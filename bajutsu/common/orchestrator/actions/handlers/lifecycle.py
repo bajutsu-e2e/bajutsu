@@ -8,14 +8,14 @@ target with no roster, so the steps have nothing to act on there and fail clearl
 from __future__ import annotations
 
 from bajutsu.common.drivers import base
-from bajutsu.common.orchestrator.actions._registry import _handler
+from bajutsu.common.orchestrator.actions._registry import ActionContext, _handler
 
 
 @_handler("install_app")
-def _do_install_app(_d: object, _s: object, _r: object, _c: object, _b: object) -> None:
+def _do_install_app(_ctx: ActionContext) -> None:
     raise base.UnsupportedAction("installApp runs only in `bajutsu run`, against a device group")
 
 
 @_handler("set_primary_target")
-def _do_set_primary_target(_d: object, _s: object, _r: object, _c: object, _b: object) -> None:
+def _do_set_primary_target(_ctx: ActionContext) -> None:
     raise base.UnsupportedAction("setPrimaryTarget runs only in `bajutsu run`, across targets")

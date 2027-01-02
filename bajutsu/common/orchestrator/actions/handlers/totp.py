@@ -5,8 +5,7 @@ from __future__ import annotations
 import time
 
 from bajutsu.common.drivers import base
-from bajutsu.common.orchestrator.actions._registry import _handler
-from bajutsu.common.scenario import Step
+from bajutsu.common.orchestrator.actions._registry import ActionContext, _handler
 from bajutsu.common.totp import totp as _totp
 
 
@@ -31,38 +30,34 @@ def _code(kind: str, secret: str) -> str:
 
 
 @_handler("totp")
-def _do_totp(
-    _d: object, step: Step, _r: object, _c: object, bindings: dict[str, str] | None
-) -> None:
-    assert step.totp is not None
-    if bindings is None:
+def _do_totp(ctx: ActionContext) -> None:
+    assert ctx.step.totp is not None
+    if ctx.bindings is None:
         return  # no var scope to write into (e.g. a bare condition eval) — nothing to do
     # Computed even for a register-only step, so a bad secret fails here, not at a later `otp`.
-    code = _code("totp", step.totp.secret)
-    if step.totp.name is not None:
-        key = generator_key(step.totp.name)
-        if bindings.get(key, step.totp.secret) != step.totp.secret:
+    code = _code("totp", ctx.step.totp.secret)
+    if ctx.step.totp.name is not None:
+        key = generator_key(ctx.step.totp.name)
+        if ctx.bindings.get(key, ctx.step.totp.secret) != ctx.step.totp.secret:
             # Two authenticators given one name by mistake would otherwise swap codes silently; the
             # same secret again (a `totp` in a `forEach` body) re-registers harmlessly.
             raise base.SelectorError(
-                f"totp: generator {step.totp.name!r} is already registered with a different secret"
+                f"totp: generator {ctx.step.totp.name!r} is already registered with a different secret"
             )
-        bindings[key] = step.totp.secret
-    if step.totp.into is not None:
-        bindings[f"vars.{step.totp.into.var}"] = code
+        ctx.bindings[key] = ctx.step.totp.secret
+    if ctx.step.totp.into is not None:
+        ctx.bindings[f"vars.{ctx.step.totp.into.var}"] = code
 
 
 @_handler("otp")
-def _do_otp(
-    _d: object, step: Step, _r: object, _c: object, bindings: dict[str, str] | None
-) -> None:
-    assert step.otp is not None
-    if bindings is None:
+def _do_otp(ctx: ActionContext) -> None:
+    assert ctx.step.otp is not None
+    if ctx.bindings is None:
         return  # no var scope: no generator could have been registered, and nowhere to write
-    secret = bindings.get(generator_key(step.otp.from_))
+    secret = ctx.bindings.get(generator_key(ctx.step.otp.from_))
     if secret is None:
         raise base.SelectorError(
-            f"otp: no totp generator named {step.otp.from_!r} has run yet in this scenario "
+            f"otp: no totp generator named {ctx.step.otp.from_!r} has run yet in this scenario "
             "(a `totp` step with `name` must run first)"
         )
-    bindings[f"vars.{step.otp.into.var}"] = _code("otp", secret)
+    ctx.bindings[f"vars.{ctx.step.otp.into.var}"] = _code("otp", secret)

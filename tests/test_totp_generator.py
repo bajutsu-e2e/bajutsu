@@ -13,7 +13,7 @@ from bajutsu.codegen.common import RUNNER_ONLY_EMITTERS, emit_by_kind
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.orchestrator import run_scenario
-from bajutsu.common.orchestrator.actions._registry import _step_label
+from bajutsu.common.orchestrator.actions._registry import ActionContext, _step_label
 from bajutsu.common.orchestrator.actions.handlers.totp import _do_otp, _do_totp, generator_key
 from bajutsu.common.orchestrator.loop import _functions
 from bajutsu.common.orchestrator.loop._functions import _wait_for_totp_window
@@ -94,7 +94,7 @@ def test_otp_requires_a_generator_name(otp: dict[str, object]) -> None:
 def test_totp_name_registers_the_secret_and_still_writes_into() -> None:
     step = Step.model_validate({"totp": {"secret": _SEED, "name": "main", "into": {"var": "c"}}})
     bindings: dict[str, str] = {}
-    _do_totp(FakeDriver([]), step, None, None, bindings)
+    _do_totp(ActionContext(FakeDriver([]), step, bindings=bindings))
     assert bindings[generator_key("main")] == _SEED
     assert bindings["vars.c"].isdigit()
 
@@ -106,16 +106,16 @@ def test_otp_writes_the_current_code_of_the_named_generator(
     monkeypatch.setattr(_HANDLER_TIME, lambda: clock[0])
     bindings: dict[str, str] = {}
     _do_totp(
-        FakeDriver([]),
-        Step.model_validate({"totp": {"secret": _SEED, "name": "main"}}),
-        None,
-        None,
-        bindings,
+        ActionContext(
+            FakeDriver([]),
+            Step.model_validate({"totp": {"secret": _SEED, "name": "main"}}),
+            bindings=bindings,
+        )
     )
     # Later in the run, in a different window: the code follows the clock at the `otp` step.
     clock[0] += 120
     otp = Step.model_validate({"otp": {"from": "main", "into": {"var": "code"}}})
-    _do_otp(FakeDriver([]), otp, None, None, bindings)
+    _do_otp(ActionContext(FakeDriver([]), otp, bindings=bindings))
     assert bindings["vars.code"] == totp(_SEED, now=clock[0])
     assert bindings["vars.code"] != totp(_SEED, now=clock[0] - 120)
 
@@ -123,12 +123,12 @@ def test_otp_writes_the_current_code_of_the_named_generator(
 def test_otp_without_a_registered_generator_fails_the_step() -> None:
     otp = Step.model_validate({"otp": {"from": "main", "into": {"var": "code"}}})
     with pytest.raises(base.SelectorError, match="no totp generator named 'main'"):
-        _do_otp(FakeDriver([]), otp, None, None, {})
+        _do_otp(ActionContext(FakeDriver([]), otp, bindings={}))
 
 
 def test_otp_without_bindings_is_a_noop() -> None:
     otp = Step.model_validate({"otp": {"from": "main", "into": {"var": "code"}}})
-    _do_otp(FakeDriver([]), otp, None, None, None)
+    _do_otp(ActionContext(FakeDriver([]), otp))
 
 
 def test_a_register_only_step_still_rejects_a_bad_secret() -> None:
@@ -137,7 +137,7 @@ def test_a_register_only_step_still_rejects_a_bad_secret() -> None:
     step = Step.model_validate({"totp": {"secret": secret, "name": "main"}})
     bindings: dict[str, str] = {}
     with pytest.raises(base.SelectorError) as exc:
-        _do_totp(FakeDriver([]), step, None, None, bindings)
+        _do_totp(ActionContext(FakeDriver([]), step, bindings=bindings))
     assert secret not in str(exc.value)
     assert generator_key("main") not in bindings
 
@@ -171,7 +171,7 @@ def test_a_name_reused_for_another_secret_fails_the_step() -> None:
     bindings = {generator_key("main"): _SEED}
     step = Step.model_validate({"totp": {"secret": other, "name": "main"}})
     with pytest.raises(base.SelectorError, match="already registered") as exc:
-        _do_totp(FakeDriver([]), step, None, None, bindings)
+        _do_totp(ActionContext(FakeDriver([]), step, bindings=bindings))
     assert other not in str(exc.value) and _SEED not in str(exc.value)
     assert bindings[generator_key("main")] == _SEED
 
@@ -179,11 +179,11 @@ def test_a_name_reused_for_another_secret_fails_the_step() -> None:
 def test_the_same_secret_registers_again() -> None:
     bindings = {generator_key("main"): _SEED}
     _do_totp(
-        FakeDriver([]),
-        Step.model_validate({"totp": {"secret": _SEED, "name": "main"}}),
-        None,
-        None,
-        bindings,
+        ActionContext(
+            FakeDriver([]),
+            Step.model_validate({"totp": {"secret": _SEED, "name": "main"}}),
+            bindings=bindings,
+        )
     )
     assert bindings[generator_key("main")] == _SEED
 

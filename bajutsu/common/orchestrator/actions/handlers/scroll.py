@@ -37,13 +37,13 @@ from typing import NamedTuple
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.elements import screen_size
-from bajutsu.common.orchestrator.actions._registry import _handler
+from bajutsu.common.orchestrator.actions._registry import ActionContext, _handler
 from bajutsu.common.orchestrator.actions.handlers._gesture_math import (
     _SWIPE_FRACTION,
     _scroll_gesture,
 )
 from bajutsu.common.orchestrator.css_target import css_matches
-from bajutsu.common.scenario import RenderSettle, Step
+from bajutsu.common.scenario import RenderSettle
 
 _logger = logging.getLogger(__name__)
 
@@ -760,11 +760,11 @@ def scroll_until_tappable(
 
 
 @_handler("scroll")
-def _do_scroll(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.scroll is not None
-    s = step.scroll
+def _do_scroll(ctx: ActionContext) -> None:
+    assert ctx.step.scroll is not None
+    s = ctx.step.scroll
     scroll_to_target(
-        driver,
+        ctx.driver,
         s.to.as_selector(),
         s.direction,
         s.within.as_selector() if s.within is not None else None,

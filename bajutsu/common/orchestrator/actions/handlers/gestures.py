@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.elements import screen_size
-from bajutsu.common.orchestrator.actions._registry import _handler
+from bajutsu.common.orchestrator.actions._registry import ActionContext, _handler
 from bajutsu.common.orchestrator.actions.handlers._gesture_math import _scroll_gesture
 from bajutsu.common.orchestrator.actions.handlers.scroll import scroll_until_tappable
 from bajutsu.common.orchestrator.css_target import resolve_element
@@ -130,78 +130,80 @@ def _require_multi_touch(driver: base.Driver, action: str) -> None:
 
 
 @_handler("tap")
-def _do_tap(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.tap is not None
-    sel = step.tap.as_selector()
+def _do_tap(ctx: ActionContext) -> None:
+    assert ctx.step.tap is not None
+    sel = ctx.step.tap.as_selector()
     _point_action(
-        lambda t: driver.tap(sel, timeout=t),
-        lambda: driver.tap(sel),
-        driver,
+        lambda t: ctx.driver.tap(sel, timeout=t),
+        lambda: ctx.driver.tap(sel),
+        ctx.driver,
         sel,
-        step.tap.timeout,
+        ctx.step.tap.timeout,
     )
 
 
 @_handler("tap_point")
-def _do_tap_point(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.tap_point is not None
+def _do_tap_point(ctx: ActionContext) -> None:
+    assert ctx.step.tap_point is not None
     # Scale the normalized [0,1] point by the one screen-size definition every coordinate tap shares
     # — the alert guard's and the crawl's replay included.
-    w, h = screen_size(driver)
-    driver.tap_point((step.tap_point.x * w, step.tap_point.y * h))
+    w, h = screen_size(ctx.driver)
+    ctx.driver.tap_point((ctx.step.tap_point.x * w, ctx.step.tap_point.y * h))
 
 
 @_handler("double_tap")
-def _do_double_tap(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.double_tap is not None
-    sel = step.double_tap.as_selector()
+def _do_double_tap(ctx: ActionContext) -> None:
+    assert ctx.step.double_tap is not None
+    sel = ctx.step.double_tap.as_selector()
     _point_action(
-        lambda t: driver.double_tap(sel, timeout=t),
-        lambda: driver.double_tap(sel),
-        driver,
+        lambda t: ctx.driver.double_tap(sel, timeout=t),
+        lambda: ctx.driver.double_tap(sel),
+        ctx.driver,
         sel,
-        step.double_tap.timeout,
+        ctx.step.double_tap.timeout,
     )
 
 
 @_handler("long_press")
-def _do_long_press(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.long_press is not None
-    sel = step.long_press.sel.as_selector()
-    duration = step.long_press.duration
-    timeout = step.long_press.sel.timeout
+def _do_long_press(ctx: ActionContext) -> None:
+    assert ctx.step.long_press is not None
+    sel = ctx.step.long_press.sel.as_selector()
+    duration = ctx.step.long_press.duration
+    timeout = ctx.step.long_press.sel.timeout
     _point_action(
-        lambda t: driver.long_press(sel, duration, timeout=t),
-        lambda: driver.long_press(sel, duration),
-        driver,
+        lambda t: ctx.driver.long_press(sel, duration, timeout=t),
+        lambda: ctx.driver.long_press(sel, duration),
+        ctx.driver,
         sel,
         timeout,
     )
 
 
 @_handler("type")
-def _do_type(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.type is not None
-    if step.type.into is not None:
-        sel = step.type.into.as_selector()
-        _tap_with_recovery(lambda: driver.tap(sel), driver, sel)
-    driver.type_text(step.type.text)
+def _do_type(ctx: ActionContext) -> None:
+    assert ctx.step.type is not None
+    if ctx.step.type.into is not None:
+        sel = ctx.step.type.into.as_selector()
+        _tap_with_recovery(lambda: ctx.driver.tap(sel), ctx.driver, sel)
+    ctx.driver.type_text(ctx.step.type.text)
 
 
 @_handler("press")
-def _do_press(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.press is not None
+def _do_press(ctx: ActionContext) -> None:
+    assert ctx.step.press is not None
     # Focus `into` first, as `type` does; the key's effect is left to a later assertion (BE-0527).
-    if step.press.into is not None:
-        sel = step.press.into.as_selector()
-        _tap_with_recovery(lambda: driver.tap(sel), driver, sel)
-    driver.press_key(step.press.key, step.press.count)
+    if ctx.step.press.into is not None:
+        sel = ctx.step.press.into.as_selector()
+        _tap_with_recovery(lambda: ctx.driver.tap(sel), ctx.driver, sel)
+    ctx.driver.press_key(ctx.step.press.key, ctx.step.press.count)
 
 
 @_handler("select_option")
-def _do_select_option(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.select_option is not None
-    driver.select_option(step.select_option.sel.as_selector(), step.select_option.option)
+def _do_select_option(ctx: ActionContext) -> None:
+    assert ctx.step.select_option is not None
+    ctx.driver.select_option(
+        ctx.step.select_option.sel.as_selector(), ctx.step.select_option.option
+    )
 
 
 def _upload_file(ref: str, path: Path | None) -> base.UploadFile:
@@ -228,9 +230,9 @@ def _upload_file(ref: str, path: Path | None) -> base.UploadFile:
 
 
 @_handler("choose_files")
-def _do_choose_files(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.choose_files is not None
-    choose = step.choose_files
+def _do_choose_files(ctx: ActionContext) -> None:
+    assert ctx.step.choose_files is not None
+    choose = ctx.step.choose_files
     resolved = choose.resolved_files
     files = [
         _upload_file(ref, resolved[i] if i < len(resolved) else None)
@@ -238,40 +240,40 @@ def _do_choose_files(driver: base.Driver, step: Step, _r: object, _c: object, _b
     ]
     # No capability guard here: preflight rejects a CHOOSE_FILES-less backend before any device work,
     # and the driver's own UnsupportedAction is the mid-run backstop (mirrors select_option).
-    driver.choose_files(choose.into.as_selector(), files)
+    ctx.driver.choose_files(choose.into.as_selector(), files)
 
 
 @_handler("set_picker_value")
-def _do_set_picker_value(
-    driver: base.Driver, step: Step, _r: object, _c: object, _b: object
-) -> None:
-    assert step.set_picker_value is not None
+def _do_set_picker_value(ctx: ActionContext) -> None:
+    assert ctx.step.set_picker_value is not None
     # No capability guard here: preflight rejects a PICKER_WHEEL-less backend before any device work,
     # and the driver's own UnsupportedAction is the mid-run backstop (mirrors select_option).
-    driver.set_picker_value(step.set_picker_value.sel.as_selector(), step.set_picker_value.value)
+    ctx.driver.set_picker_value(
+        ctx.step.set_picker_value.sel.as_selector(), ctx.step.set_picker_value.value
+    )
 
 
 @_handler("select_photos")
-def _do_select_photos(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.select_photos is not None
+def _do_select_photos(ctx: ActionContext) -> None:
+    assert ctx.step.select_photos is not None
     # No capability guard here: preflight rejects a SELECT_PHOTOS-less backend — including an Apple
     # Silicon Simulator, which `capabilities_for_run` narrows the token away from — before any device
     # work, and the driver's own UnsupportedAction is the mid-run backstop (mirrors select_option /
     # set_picker_value).
-    driver.select_photos(step.select_photos.indices, timeout=step.select_photos.timeout)
+    ctx.driver.select_photos(ctx.step.select_photos.indices, timeout=ctx.step.select_photos.timeout)
 
 
 @_handler("clear")
-def _do_clear(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.clear is not None
-    sel = step.clear.into.as_selector()
+def _do_clear(ctx: ActionContext) -> None:
+    assert ctx.step.clear is not None
+    sel = ctx.step.clear.into.as_selector()
     # The `value` read only decides whether there's anything to clear (BE-0265) — nothing to delete
     # on an empty field.
-    current = resolve_element(driver, sel, driver.query())["value"] or ""
-    selects = bool(current) and base.Capability.TEXT_SELECTION in driver.capabilities()
+    current = resolve_element(ctx.driver, sel, ctx.driver.query())["value"] or ""
+    selects = bool(current) and base.Capability.TEXT_SELECTION in ctx.driver.capabilities()
     if not selects:
         # The counted backspace run below acts on whichever field has focus, so focus this one.
-        _tap_with_recovery(lambda: driver.tap(sel), driver, sel)
+        _tap_with_recovery(lambda: ctx.driver.tap(sel), ctx.driver, sel)
     if not current:
         return
     if selects:
@@ -281,45 +283,45 @@ def _do_clear(driver: base.Driver, step: Step, _r: object, _c: object, _b: objec
         # moves the caret to the end (a caret placed mid-string could leave a remainder undeleted).
         # `select_all` focuses the field itself: on iOS a separate focusing tap would already raise
         # the edit menu it drives (BE-0493).
-        _tap_with_recovery(lambda: driver.select_all(sel), driver, sel)
-        driver.delete_text(1)
+        _tap_with_recovery(lambda: ctx.driver.select_all(sel), ctx.driver, sel)
+        ctx.driver.delete_text(1)
         # The select-all's effect is unverifiable from here and a chord the platform maps elsewhere
         # would leave the field all but untouched, so confirm and finish with the counted run rather
         # than reporting a success that deleted one character.
-        remaining = resolve_element(driver, sel, driver.query())["value"] or ""
+        remaining = resolve_element(ctx.driver, sel, ctx.driver.query())["value"] or ""
         if remaining:
-            driver.delete_text(len(remaining))
+            ctx.driver.delete_text(len(remaining))
     else:
         # No select-all handle: fall back to the length-counted backspace run.
-        driver.delete_text(len(current))
+        ctx.driver.delete_text(len(current))
 
 
 @_handler("delete")
-def _do_delete(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.delete is not None
-    sel = step.delete.into.as_selector()
-    _tap_with_recovery(lambda: driver.tap(sel), driver, sel)
-    driver.delete_text(step.delete.count)
+def _do_delete(ctx: ActionContext) -> None:
+    assert ctx.step.delete is not None
+    sel = ctx.step.delete.into.as_selector()
+    _tap_with_recovery(lambda: ctx.driver.tap(sel), ctx.driver, sel)
+    ctx.driver.delete_text(ctx.step.delete.count)
 
 
 @_handler("select")
-def _do_select(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.select is not None
+def _do_select(ctx: ActionContext) -> None:
+    assert ctx.step.select is not None
     # `mode` is always "all" for now (BE-0265). The driver focuses the field itself, like `paste`: on
     # iOS a separate focusing tap would raise the edit menu before the driver counts its labels
     # (BE-0493).
-    sel = step.select.into.as_selector()
-    _tap_with_recovery(lambda: driver.select_all(sel), driver, sel)
+    sel = ctx.step.select.into.as_selector()
+    _tap_with_recovery(lambda: ctx.driver.select_all(sel), ctx.driver, sel)
 
 
 @_handler("paste")
-def _do_paste(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.paste is not None
+def _do_paste(ctx: ActionContext) -> None:
+    assert ctx.step.paste is not None
     # The driver focuses the field itself: iOS must read the screen before that tap to tell the edit
     # menu it raises from app content. A focusing tap that is not tappable fails before anything is
     # pasted, so the recovery's retry of the whole paste is safe. A `value` assertion checks the outcome.
-    sel = step.paste.into.as_selector()
-    _tap_with_recovery(lambda: driver.paste(sel), driver, sel)
+    sel = ctx.step.paste.into.as_selector()
+    _tap_with_recovery(lambda: ctx.driver.paste(sel), ctx.driver, sel)
 
 
 def _directional_endpoints(
@@ -348,43 +350,43 @@ def _directional_endpoints(
 
 
 @_handler("swipe")
-def _do_swipe(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.swipe is not None
-    sw = step.swipe
+def _do_swipe(ctx: ActionContext) -> None:
+    assert ctx.step.swipe is not None
+    sw = ctx.step.swipe
     if sw.from_ is not None and sw.to is not None:
         # Coordinate form: a literal pointer drag (canvas / map pan / drag handle), realized as-is.
-        driver.swipe(sw.from_, sw.to)
+        ctx.driver.swipe(sw.from_, sw.to)
     elif sw.on is not None and sw.direction is not None:
         # Directional form means "scroll": route to `driver.scroll`, so the web backend can realize
         # it as a real scroll (wheel / touch) rather than a page-inert mouse drag (BE-0227). To drag
         # a grabbed element (a resize handle) in a direction instead, use the `drag` action.
-        frm, to = _directional_endpoints(driver, sw.on.as_selector(), sw.direction, sw.amount)
-        driver.scroll(frm, to)
+        frm, to = _directional_endpoints(ctx.driver, sw.on.as_selector(), sw.direction, sw.amount)
+        ctx.driver.scroll(frm, to)
 
 
 @_handler("drag")
-def _do_drag(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.drag is not None
-    d = step.drag
+def _do_drag(ctx: ActionContext) -> None:
+    assert ctx.step.drag is not None
+    d = ctx.step.drag
     # A real pointer drag of the element in a direction (BE-0227): same endpoints as a directional
     # swipe, but `driver.swipe` (an actual drag) — so on web the grabbed element moves, where a
     # directional swipe would only wheel-scroll the page.
-    frm, to = _directional_endpoints(driver, d.on.as_selector(), d.direction, d.amount)
-    driver.swipe(frm, to)
+    frm, to = _directional_endpoints(ctx.driver, d.on.as_selector(), d.direction, d.amount)
+    ctx.driver.swipe(frm, to)
 
 
 @_handler("pinch")
-def _do_pinch(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.pinch is not None
-    _require_multi_touch(driver, "pinch")
-    driver.pinch(step.pinch.sel.as_selector(), step.pinch.scale)
+def _do_pinch(ctx: ActionContext) -> None:
+    assert ctx.step.pinch is not None
+    _require_multi_touch(ctx.driver, "pinch")
+    ctx.driver.pinch(ctx.step.pinch.sel.as_selector(), ctx.step.pinch.scale)
 
 
 @_handler("rotate")
-def _do_rotate(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
-    assert step.rotate is not None
-    _require_multi_touch(driver, "rotate")
-    driver.rotate(step.rotate.sel.as_selector(), step.rotate.radians)
+def _do_rotate(ctx: ActionContext) -> None:
+    assert ctx.step.rotate is not None
+    _require_multi_touch(ctx.driver, "rotate")
+    ctx.driver.rotate(ctx.step.rotate.sel.as_selector(), ctx.step.rotate.radians)
 
 
 def handle_system_alert_selector(step: Step) -> base.Selector | SystemAlertRole:
@@ -414,9 +416,7 @@ def handle_system_alert_selector(step: Step) -> base.Selector | SystemAlertRole:
 
 
 @_handler("handle_system_alert")
-def _do_handle_system_alert(
-    driver: base.Driver, step: Step, _r: object, _c: object, _b: object
-) -> None:
+def _do_handle_system_alert(ctx: ActionContext) -> None:
     # Tap an iOS SpringBoard permission prompt deterministically (BE-0316). Preflight has already
     # rejected the step on any backend without HANDLE_SYSTEM_ALERT; the driver raises UnsupportedAction
     # as the mid-run backstop, so no extra capability guard is needed here (mirrors select_option).
@@ -425,11 +425,11 @@ def _do_handle_system_alert(
     # does not come here: it runs the same wait from `_run_step_body` so the step can be given the
     # scenario's reactive guard (BE-0406), which the handler signature carries no room for. The wait
     # itself is the one below either way, so both paths keep the same condition-wait semantics.
-    assert step.handle_system_alert is not None
+    assert ctx.step.handle_system_alert is not None
     ok, reason = wait_for_system_alert(
-        driver,
-        handle_system_alert_selector(step),
-        step.handle_system_alert.timeout,
+        ctx.driver,
+        handle_system_alert_selector(ctx.step),
+        ctx.step.handle_system_alert.timeout,
         RealClock(),
     )
     if not ok:
