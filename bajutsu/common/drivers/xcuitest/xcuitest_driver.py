@@ -11,7 +11,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 from urllib.parse import urlsplit
 
 from bajutsu.common.config.schema.xcuitest_config import DEFAULT_STEP_EXECUTION, StepExecution
@@ -102,7 +102,7 @@ _UNIT = "point"
 # then for it to become hittable; the menu animates in within a second. The same budget bounds each
 # condition in turn rather than the second getting a knob of its own, so an item that appears and
 # never becomes hittable costs up to twice this (issue #2521).
-_EDIT_MENU_TIMEOUT = 5.0
+_EDIT_MENU_TIMEOUT_S = 5.0
 # How long they look for a menu their focusing tap raised before long-pressing for one instead.
 _EDIT_MENU_AFTER_TAP = 1.0
 # Long enough for iOS to read the press as a long press, which raises the edit menu.
@@ -123,8 +123,18 @@ IOS_PRESS_KEYS: tuple[str, ...] = ("Enter", "Space", "Backspace")
 IOS_PRESS_KEY_CAPABILITIES = frozenset(base.press_key_capability(k) for k in IOS_PRESS_KEYS)
 
 
-class XcuitestDriver:
+class XcuitestDriver(base.UnsupportedOperations):
     """Driver for the iOS Simulator via a resident XCUITest runner (semantic, identifier-based)."""
+
+    UNSUPPORTED: ClassVar[Mapping[str, str]] = {
+        "select_option": "selectOption is web-backend-only, for a <select>; iOS has no native <select>",
+        "choose_files": "chooseFiles is web-backend-only, for a file input; iOS has no file input to fill",
+        "read_attributes": "attribute is web-backend-only; iOS has no HTML attributes",
+        "query_css": "css is web-only; iOS has no CSS selectors",
+        # An iOS deep link is `openUrl` (BE-0487), not a `navigate` alias.
+        "goto": "navigate is web-backend-only; iOS uses openUrl",
+        "set_viewport": "setViewport is web-backend-only; a device's screen is fixed",
+    }
 
     name = "xcuitest"
 
@@ -1015,28 +1025,6 @@ class XcuitestDriver:
         if reply.status != _OK:
             raise XcuitestChannelError(f"scroll failed ({reply.status})")
 
-    def select_option(self, sel: base.Selector, option: str) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "selectOption is web-backend-only, for a <select>; iOS has no native <select>"
-        )
-
-    def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "chooseFiles is web-backend-only, for a file input; iOS has no file input to fill"
-        )
-
-    def read_attributes(
-        self,
-        reads: Sequence[tuple[base.Selector, str]],  # noqa: ARG002  # Driver shape
-    ) -> list[str | None | base.SelectorError]:
-        raise base.UnsupportedAction("attribute is web-backend-only; iOS has no HTML attributes")
-
-    def query_css(
-        self,
-        css: Sequence[str],  # noqa: ARG002  # Driver shape
-    ) -> list[list[base.Element] | base.SelectorError]:
-        raise base.UnsupportedAction("css is web-only; iOS has no CSS selectors")
-
     def set_picker_value(self, sel: base.Selector, value: str) -> None:
         # Handle-based like `tap`, not coordinate-based like `swipe` / `drag` (BE-0356): the runner
         # calls `adjust(toPickerWheelValue:)` on the element XCTest already resolved, so the wheel
@@ -1419,13 +1407,6 @@ class XcuitestDriver:
         if reply.status != _OK:
             raise XcuitestChannelError(f"pressKey {key} failed ({reply.status})")
 
-    def goto(self, url: str) -> None:  # noqa: ARG002  # Driver shape
-        # An iOS deep link is `openUrl` (BE-0487), not a `navigate` alias.
-        raise base.UnsupportedAction("navigate is web-backend-only; iOS uses openUrl")
-
-    def set_viewport(self, width: int, height: int, timeout: float) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction("setViewport is web-backend-only; a device's screen is fixed")
-
     def open_url(self, url: str) -> None:
         """Hand *url* to the OS for the app the runner addresses, then wait for it in front (BE-0487).
 
@@ -1684,12 +1665,12 @@ class XcuitestDriver:
         baseline = self._edit_menu_label_counts()
         self._select_all(sel, baseline, "copy")
         label = self._new_edit_menu_label(
-            COPY_MENU_LABELS, baseline, _EDIT_MENU_TIMEOUT, "Copy", lower=False
+            COPY_MENU_LABELS, baseline, _EDIT_MENU_TIMEOUT_S, "Copy", lower=False
         )
         if label is None:
             raise base.ElementNotFound(
                 f"copy: the menu that replaced Select All showed no new Copy item within "
-                f"{_EDIT_MENU_TIMEOUT:g}s (a toolkit that draws its own selection toolbar may offer "
+                f"{_EDIT_MENU_TIMEOUT_S:g}s (a toolkit that draws its own selection toolbar may offer "
                 f"none); edit-menu labels on screen: {self._edit_menu_labels_on_screen()}"
             )
         self._tap_edit_menu_item(label, item="Copy", step="copy")
@@ -1710,7 +1691,7 @@ class XcuitestDriver:
             )
             raise base.ElementNotFound(
                 f"paste: the edit menu showed no new Paste item within "
-                f"{_EDIT_MENU_TIMEOUT:g}s ({cause}); edit-menu labels on screen: "
+                f"{_EDIT_MENU_TIMEOUT_S:g}s ({cause}); edit-menu labels on screen: "
                 f"{self._edit_menu_labels_on_screen()}"
             )
         self._tap_edit_menu_item(label, item="Paste", step="paste")
@@ -1720,7 +1701,7 @@ class XcuitestDriver:
         if label is None:
             raise base.ElementNotFound(
                 f"{step}: the edit menu showed no new Select All item within "
-                f"{_EDIT_MENU_TIMEOUT:g}s (an empty field offers none); edit-menu labels on "
+                f"{_EDIT_MENU_TIMEOUT_S:g}s (an empty field offers none); edit-menu labels on "
                 f"screen: {self._edit_menu_labels_on_screen()}"
             )
         self._tap_edit_menu_item(label, item="Select All", step=step)
@@ -1750,7 +1731,7 @@ class XcuitestDriver:
         if label is None:
             self.long_press(sel, _EDIT_MENU_PRESS)
             label = self._new_edit_menu_label(
-                labels, baseline, _EDIT_MENU_TIMEOUT, item, lower=False
+                labels, baseline, _EDIT_MENU_TIMEOUT_S, item, lower=False
             )
         return label
 
@@ -1770,7 +1751,7 @@ class XcuitestDriver:
         """
         refusal: base.ElementNotTappable | None = None
         item_sel: base.Selector = {"label": label, "traits": [_EDIT_MENU_ITEM_TRAIT]}
-        for _ in base.deadline_ticks(_EDIT_MENU_TIMEOUT, 0.1, 0.5):
+        for _ in base.deadline_ticks(_EDIT_MENU_TIMEOUT_S, 0.1, 0.5):
             if not self.is_tappable(item_sel):
                 continue
             try:
@@ -1784,7 +1765,7 @@ class XcuitestDriver:
                 return
         raise base.ElementNotTappable(
             f"{step}: the edit menu's {item} item ({label!r}) never became hittable within "
-            f"{_EDIT_MENU_TIMEOUT:g}s (something covering the menu, or a menu that left while the "
+            f"{_EDIT_MENU_TIMEOUT_S:g}s (something covering the menu, or a menu that left while the "
             f"wait ran); edit-menu labels on screen: {self._edit_menu_labels_on_screen()}"
         ) from refusal
 

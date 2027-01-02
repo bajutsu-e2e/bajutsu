@@ -10,13 +10,14 @@ from __future__ import annotations
 import base64
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from _runner import _eff, _ios_eff, _web_eff
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import AndroidConfig, Effective, ResolvedPreconditions
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.platform_lifecycle import (
@@ -115,7 +116,7 @@ def test_resolve_device_routes_through_the_platform_resolver(
 
 def test_web_environment_requires_base_url() -> None:
     eff = _web_eff(base_url=None)
-    with pytest.raises(simctl.DeviceError, match="baseUrl"):
+    with pytest.raises(device_errors.DeviceError, match="baseUrl"):
         WebEnvironment("playwright").start(eff, ResolvedPreconditions())
 
 
@@ -243,6 +244,12 @@ def test_network_observation_strategy_is_per_platform() -> None:
     assert WebEnvironment("playwright").observes_network_via_driver() is True
     assert XcuitestEnvironment("xcuitest", "UDID").observes_network_via_driver() is False
     assert FakeEnvironment("fake", "UDID").observes_network_via_driver() is False
+
+
+def test_a_device_backend_hooks_no_collector() -> None:
+    # Only a driver-observed platform hooks one; the pool asks `observes_network_via_driver` first.
+    with pytest.raises(NotImplementedError):
+        XcuitestEnvironment("xcuitest", "UDID").hook_collector(FakeDriver([]), cast(Any, None))
 
 
 def test_only_android_mirrors_the_collector_port_onto_the_device() -> None:
@@ -823,7 +830,7 @@ def test_spawn_cold_discards_a_never_ready_runner(
     )
     # Shrink the cold-startup ceiling so a never-ready wait fails in one poll rather than 120s.
     monkeypatch.setattr(
-        "bajutsu.common.platform_lifecycle.environments.xcuitest._functions._RUNNER_STARTUP_TIMEOUT",
+        "bajutsu.common.platform_lifecycle.environments.xcuitest._functions._RUNNER_STARTUP_TIMEOUT_S",
         0.02,
     )
     monkeypatch.delenv("BAJUTSU_XCUITEST_RUNNER_LOG", raising=False)

@@ -10,8 +10,9 @@ import math
 import subprocess
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import ClassVar
 from xml.etree import ElementTree as ET
 
 from bajutsu.common import stall_diagnostics
@@ -102,14 +103,14 @@ _PIDOF_NO_MATCH = 1
 # and how often it re-reads. A condition wait, not a fixed sleep. Only the scenario's *first*
 # unconfirmed poll pays the full bound (`_exit_info_exhausted`), and it runs only on a step that has
 # already failed.
-_EXIT_INFO_TIMEOUT = 5.0
+_EXIT_INFO_TIMEOUT_S = 5.0
 _EXIT_INFO_POLL = 0.25
 
 # How long `enter_app` / `leave_app` wait for the package they started to hold the resumed activity,
 # and the backoff between `dumpsys` reads. A condition wait: a warm app returns on the first read, and
 # the bound covers a cold start on a contended emulator, where the Android lane already needs a 15s
 # floor for ordinary redraws (`E2E_WAIT_FLOOR`) — so the ceiling sits well above it.
-_APP_FRONT_TIMEOUT = 30.0
+_APP_FRONT_TIMEOUT_S = 30.0
 _APP_FRONT_POLL = 0.2
 _APP_FRONT_POLL_MAX = 1.0
 
@@ -406,7 +407,7 @@ def _picker_refusal(sel: base.Selector, value: str, exc: AdbPickerRefused) -> st
     return f"setPickerValue {sel!r}: the resident server could not land the wheel on {value!r} ({exc.detail})"
 
 
-class AdbDriver(CoordinateTreeDriver):
+class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
     """Driver implementation for the Android emulator via adb + UI Automator.
 
     The transient-empty retry, exponential backoff, stable-key projection, and not-found resolve loop
@@ -414,6 +415,26 @@ class AdbDriver(CoordinateTreeDriver):
     own describe (`uiautomator dump` / resident channel + XML), its wall-clock `_settle`, the
     scroll-into-view and `sendevent` paths, and its actuators.
     """
+
+    # `system_alert_labels` keeps the empty default:
+    # No SpringBoard on Android; the reactive guard's native path never runs here (BE-0315).
+    # `dismiss_blocking_tip` keeps the empty default:
+    # TipKit is an iOS framework. Android's nearest equivalents (`TooltipCompat`, Compose
+    # Material3 tooltips) are per-app widgets with no shared tree shape, so they stay BE-0314
+    # `interrupts` territory rather than a built-in guard.
+    UNSUPPORTED: ClassVar[Mapping[str, str]] = {
+        # An Android intent is `openUrl` (BE-0487), not a `navigate` alias.
+        "goto": "navigate is web-backend-only; Android uses openUrl",
+        "set_viewport": "setViewport is web-backend-only; a device's screen is fixed",
+        "select_option": "selectOption is web-backend-only, for a <select>; Android has no native <select>",
+        "choose_files": "chooseFiles is web-backend-only, for a file input; Android has no file input to fill",
+        "read_attributes": "attribute is web-backend-only; Android has no HTML attributes",
+        "query_css": "css is web-only; Android has no CSS selectors",
+        # BE-0316 is iOS-only: Android surfaces a system permission dialog in the topmost-window
+        # dump, so an ordinary `tap` already reaches it. Preflight rejects the step before any device
+        # work (adb never advertises HANDLE_SYSTEM_ALERT); this is the mid-run backstop.
+        "handle_system_alert": "handleSystemAlert is iOS-only; Android's system dialogs are reachable with an ordinary tap",
+    }
 
     name = "adb"
 
@@ -1290,7 +1311,7 @@ class AdbDriver(CoordinateTreeDriver):
     def settled_query(self) -> list[base.Element]:
         """A tree fit to resolve an actuation target from (`base.SettledReadProvider`).
 
-        The driver's own actuators reach `_settle` through `_center`; a directional `swipe` and a
+        The driver's own actuators reach `_settle` through `_center_with_element`; a directional `swipe` and a
         `drag` resolve their anchor above the driver, so without this seam they would anchor on a
         bare `query()` — the one selector-addressed actuation the catch-up barrier never covered.
         """
@@ -1445,7 +1466,7 @@ class AdbDriver(CoordinateTreeDriver):
             )
         )
 
-    def _center(self, sel: base.Selector) -> tuple[base.Point, base.Element]:
+    def _center_with_element(self, sel: base.Selector) -> tuple[base.Point, base.Element]:
         """The target's frame center, plus the element it came from (for the actuation record)."""
         frame, el = self._resolve_frame_and_screen(sel)
         return base.frame_center(frame), el
@@ -1865,7 +1886,7 @@ class AdbDriver(CoordinateTreeDriver):
     ) -> None:
         if self._device_act(sel, "tap"):
             return
-        (x, y), el = self._center(sel)
+        (x, y), el = self._center_with_element(sel)
         self._log_coordinate("tap", (x, y), el)
         self._actuate_centered(adb.tap_cmd(self.serial, x, y))
 
@@ -1894,7 +1915,7 @@ class AdbDriver(CoordinateTreeDriver):
         # narrows that gap to five process spawns (BE-0208), though a loaded host can still miss the
         # window and land the touches as two single taps. Both stay as the degraded path for a device
         # with no resident channel.
-        point, el = self._center(sel)
+        point, el = self._center_with_element(sel)
         # The tree-space point, not the raw touch-device range `scale_to_touch` maps it into below: the
         # raw range is an artifact of the injection method, and recording it would make two double-taps
         # on the same element look like different coordinates.
@@ -1964,7 +1985,7 @@ class AdbDriver(CoordinateTreeDriver):
         ticks = (
             iter((None,))
             if self._exit_info_exhausted
-            else base.deadline_ticks(_EXIT_INFO_TIMEOUT, _EXIT_INFO_POLL)
+            else base.deadline_ticks(_EXIT_INFO_TIMEOUT_S, _EXIT_INFO_POLL)
         )
         for _ in ticks:
             try:
@@ -2013,7 +2034,7 @@ class AdbDriver(CoordinateTreeDriver):
         if self._device_act(sel, "longPress", duration_ms=ms):
             return
         # `input` has no press-and-hold, so a zero-length swipe with a duration acts as a long press.
-        (x, y), el = self._center(sel)
+        (x, y), el = self._center_with_element(sel)
         self._log_coordinate("longPress", (x, y), el, duration_s=duration)
         self._actuate_centered(adb.swipe_cmd(self.serial, x, y, x, y, ms))
 
@@ -2189,13 +2210,6 @@ class AdbDriver(CoordinateTreeDriver):
         self._act(adb.keyevents_cmd(self.serial, [code] * count))
         if mark is not None:
             self._arm_catchup(pre_key, mark)
-
-    def goto(self, url: str) -> None:  # noqa: ARG002  # Driver shape
-        # An Android intent is `openUrl` (BE-0487), not a `navigate` alias.
-        raise base.UnsupportedAction("navigate is web-backend-only; Android uses openUrl")
-
-    def set_viewport(self, width: int, height: int, timeout: float) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction("setViewport is web-backend-only; a device's screen is fixed")
 
     def pinch(self, sel: base.Selector, scale: float) -> None:
         # Two contacts spread from / close to the target centre by `scale`, driven as a raw two-slot
@@ -2378,30 +2392,6 @@ class AdbDriver(CoordinateTreeDriver):
             self._actuations.settle(True)
         self.invalidate_settled_cache()
         return True
-
-    def select_option(self, sel: base.Selector, option: str) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "selectOption is web-backend-only, for a <select>; Android has no native <select>"
-        )
-
-    def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "chooseFiles is web-backend-only, for a file input; Android has no file input to fill"
-        )
-
-    def read_attributes(
-        self,
-        reads: Sequence[tuple[base.Selector, str]],  # noqa: ARG002  # Driver shape
-    ) -> list[str | None | base.SelectorError]:
-        raise base.UnsupportedAction(
-            "attribute is web-backend-only; Android has no HTML attributes"
-        )
-
-    def query_css(
-        self,
-        css: Sequence[str],  # noqa: ARG002  # Driver shape
-    ) -> list[list[base.Element] | base.SelectorError]:
-        raise base.UnsupportedAction("css is web-only; Android has no CSS selectors")
 
     def set_picker_value(self, sel: base.Selector, value: str) -> None:
         """Walk the `NumberPicker` `sel` resolves to the row showing `value`, on the device (BE-0480).
@@ -2643,15 +2633,6 @@ class AdbDriver(CoordinateTreeDriver):
                 raise base.ElementNotFound(f"timed out waiting for {what}")
             time.sleep(_PHOTO_PICKER_POLL_S)
 
-    def handle_system_alert(self, sel: base.Selector, timeout: float) -> None:  # noqa: ARG002  # Driver shape
-        # BE-0316 is iOS-only: Android surfaces a system permission dialog in the topmost-window
-        # dump, so an ordinary `tap` already reaches it. Preflight rejects the step before any device
-        # work (adb never advertises HANDLE_SYSTEM_ALERT); this is the mid-run backstop.
-        raise base.UnsupportedAction(
-            "handleSystemAlert is iOS-only; Android's system dialogs are reachable with an "
-            "ordinary tap"
-        )
-
     def enter_app(self, bundle_id: str) -> None:
         """Bring the installed package `bundle_id` to the front and address it until `leave_app`.
 
@@ -2711,7 +2692,7 @@ class AdbDriver(CoordinateTreeDriver):
     def _await_front(self, package: str) -> None:
         """Wait until *package* holds the resumed activity, within the `app:` block's bound."""
         last_error = ""
-        for _ in base.deadline_ticks(_APP_FRONT_TIMEOUT, _APP_FRONT_POLL, _APP_FRONT_POLL_MAX):
+        for _ in base.deadline_ticks(_APP_FRONT_TIMEOUT_S, _APP_FRONT_POLL, _APP_FRONT_POLL_MAX):
             try:
                 resumed = adb.resumed_packages(self._run(adb.resumed_activities_cmd(self.serial)))
             except adb.DeviceTimeout:
@@ -2727,13 +2708,9 @@ class AdbDriver(CoordinateTreeDriver):
                 return
             last_error = ""
         raise base.ElementNotFound(
-            f"app did not reach the foreground within {_APP_FRONT_TIMEOUT:g}s: "
+            f"app did not reach the foreground within {_APP_FRONT_TIMEOUT_S:g}s: "
             f"{package!r}{last_error}"
         )
-
-    def system_alert_labels(self) -> list[str]:
-        # No SpringBoard on Android; the reactive guard's native path never runs here (BE-0315).
-        return []
 
     def notification_banner_frame(self) -> base.Frame | None:
         """The heads-up notification's frame, from a fresh resident read or a pending post-gesture tree.
@@ -2888,12 +2865,6 @@ class AdbDriver(CoordinateTreeDriver):
                     "cannot confirm that a notification banner over the gesture's point cleared: "
                     "reads fell back to uiautomator dump, which cannot see it"
                 )
-
-    def dismiss_blocking_tip(self, tree: list[base.Element] | None = None) -> bool:  # noqa: ARG002  # Driver shape
-        # TipKit is an iOS framework. Android's nearest equivalents (`TooltipCompat`, Compose
-        # Material3 tooltips) are per-app widgets with no shared tree shape, so they stay BE-0314
-        # `interrupts` territory rather than a built-in guard.
-        return False
 
     def type_text(self, text: str) -> None:
         # `text` is deliberately absent from the record — not even its length (see `actuation.py`).

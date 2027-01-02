@@ -6,6 +6,8 @@ The `Driver` Protocol is the single seam between the deterministic runner and a 
 
 `Driver` is in [`bajutsu/common/drivers/base/driver.py`](../../bajutsu/common/drivers/base/driver.py). The runner, the assertions, and the evidence code call these methods alone. A method a backend cannot honor raises `UnsupportedAction`. The runner reads the declared capabilities first, so it seldom gets that far ([`UnsupportedAction`](../../bajutsu/common/drivers/base/unsupported_action.py)).
 
+A driver inherits those refusals from [`UnsupportedOperations`](../../bajutsu/common/drivers/base/unsupported_operations.py). It overrides what its backend supports and words each refusal in `UNSUPPORTED`.
+
 | Purpose | Methods |
 |---|---|
 | Read | `query`, `is_tappable`, `wait_for` (single shot), `screenshot`, `capabilities`, attribute `name` |
@@ -229,10 +231,10 @@ Preflight refuses a `tag` selector inside a web block before the run starts.
 
 ## Adding a backend
 
-1. Create [`bajutsu/common/drivers/`](../../bajutsu/common/drivers/)`<name>/` with a class that implements `Driver`. Set `CAPABILITIES` and `HOST_OS`. Raise `UnsupportedAction` for the rest.
+1. Create [`bajutsu/common/drivers/`](../../bajutsu/common/drivers/)`<name>/` with a class that implements `Driver`. Inherit `UnsupportedOperations`. Set `CAPABILITIES` and `HOST_OS`. Word each refusal in `UNSUPPORTED`.
 2. Build `Element` lists from the native tree. Reuse `resolve_unique` and `find_all` from [`base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py). Never write a second resolver.
 3. Add the provider protocols the backend can honor. Skip the rest.
-4. Add an `Environment` in `bajutsu/common/platform_lifecycle/environments/`. Wire it in `factories.environment_for`.
+4. Add an `Environment` in `bajutsu/common/platform_lifecycle/environments/`. Inherit `_BaseEnvironment`. Wire it in `factories.environment_for`.
 5. Register the actuator in `bajutsu/common/backends.py`. Update `PLATFORMS` and `IMPLEMENTED`. Update `default_available`, `make_driver`, and the capability lookups.
 6. Add a `ConformanceHarness` in `tests/`. Add `tests/test_driver_conformance_<name>.py`, which subclasses `DriverConformanceContract`.
 7. Add the backend's tokens to the capability sources. Run `make docs-reference` so [capabilities](../reference/generated/capabilities.md) updates.

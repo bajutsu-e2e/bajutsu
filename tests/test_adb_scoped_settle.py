@@ -384,7 +384,7 @@ def test_scrolling_toward_a_target_on_the_coordinate_path_settles_on_the_whole_s
         return original(sel)
 
     driver._settle = spy  # type: ignore[method-assign]
-    driver._center(SEL)
+    driver._center_with_element(SEL)
     assert swiped[0]
     assert len(seen) >= 2 and all(s is None for s in seen)
 

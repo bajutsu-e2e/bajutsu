@@ -38,7 +38,7 @@ _RESULT_OK = 0
 _CHUNK = 64 * 1024
 # A ceiling on each usbmuxd request/reply exchange, so a mux that stops answering fails the spawn or
 # the one connection instead of hanging a thread; a joined tunnel drops it (`connect`).
-_HANDSHAKE_TIMEOUT = 5.0
+_HANDSHAKE_TIMEOUT_S = 5.0
 
 
 class UsbmuxError(OSError):
@@ -60,7 +60,7 @@ def _recv_exact(sock: socket.socket, n: int) -> bytes:
         try:
             chunk = sock.recv(n - len(buf))
         except TimeoutError as exc:
-            raise UsbmuxError(f"usbmuxd did not answer within {_HANDSHAKE_TIMEOUT}s") from exc
+            raise UsbmuxError(f"usbmuxd did not answer within {_HANDSHAKE_TIMEOUT_S}s") from exc
         if not chunk:
             raise UsbmuxError("usbmuxd closed the connection mid-reply")
         buf += chunk
@@ -77,7 +77,7 @@ def _recv(sock: socket.socket) -> dict[str, Any]:
 
 def _mux_socket(socket_path: str) -> socket.socket:
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    sock.settimeout(_HANDSHAKE_TIMEOUT)
+    sock.settimeout(_HANDSHAKE_TIMEOUT_S)
     try:
         sock.connect(socket_path)
     except OSError as exc:

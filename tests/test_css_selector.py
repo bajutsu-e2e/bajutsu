@@ -633,7 +633,7 @@ def test_a_native_backend_refuses_query_css() -> None:
         web_context_driver.WebContextDriver,
     ):
         with pytest.raises(base.UnsupportedAction):
-            cls.query_css(None, ["a"])  # type: ignore[arg-type]  # the refusal reads no state
+            cls.query_css(object.__new__(cls), ["a"])  # the refusal reads no state
 
 
 def test_playwright_query_css_with_nothing_to_read_asks_the_page_nothing() -> None:

@@ -17,6 +17,7 @@ from _runner import _eff, _el, _web_eff
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import Effective
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver, FakeNetworkCollector
 from bajutsu.common.drivers.webview import CdpDomSource, WebViewBridge
@@ -2224,7 +2225,7 @@ def test_device_pool_release_swallows_a_page_hooked_collector_stop_failure(
 
 
 def test_device_pool_web_requires_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
-    # A web app with no baseUrl fails cleanly at launch (simctl.DeviceError), not deep in Playwright.
+    # A web app with no baseUrl fails cleanly at launch (device_errors.DeviceError), not deep in Playwright.
     monkeypatch.setattr(
         "bajutsu.common.backends.make_driver",
         lambda actuator, udid, base_url=None: FakeDriver([]),
@@ -2234,7 +2235,7 @@ def test_device_pool_web_requires_base_url(monkeypatch: pytest.MonkeyPatch) -> N
         ["web"], ["web"], eff_no_url, Path("runs"), network=False, available=lambda b: True
     )
     try:
-        with pytest.raises(simctl.DeviceError, match="baseUrl"):
+        with pytest.raises(device_errors.DeviceError, match="baseUrl"):
             lease(eff_no_url, _scn("a"))
     finally:
         shutdown()

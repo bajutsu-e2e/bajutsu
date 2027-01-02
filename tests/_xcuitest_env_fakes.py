@@ -14,7 +14,7 @@ import pytest
 from bajutsu.common import backends
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.drivers.xcuitest import XcuitestChannelError
-from bajutsu.common.platform_lifecycle.environments.xcuitest import _WARM_HEALTH_TIMEOUT
+from bajutsu.common.platform_lifecycle.environments.xcuitest import _WARM_HEALTH_TIMEOUT_S
 
 
 class FakeRunnerProc:
@@ -113,7 +113,7 @@ def fake_toolchain(  # noqa: C901
     """Fake Popen (the runner), the driver factory, and simctl; return (popen log, simctl log, run).
 
     The returned `run` is the fake simctl runner to hand the environment as `env_run`. `wedged`, when
-    given, makes the driver's *warm* health probe (`_WARM_HEALTH_TIMEOUT`) raise while `wedged["v"]`
+    given, makes the driver's *warm* health probe (`_WARM_HEALTH_TIMEOUT_S`) raise while `wedged["v"]`
     is True, so a test can wedge the reused runner; the cold-startup `await_ready` (the long timeout)
     always succeeds, so a respawn still comes up.
 
@@ -142,7 +142,7 @@ def fake_toolchain(  # noqa: C901
 
     class _Driver:
         def await_ready(self, timeout: float = 10.0) -> None:
-            if wedged is not None and wedged["v"] and timeout == _WARM_HEALTH_TIMEOUT:
+            if wedged is not None and wedged["v"] and timeout == _WARM_HEALTH_TIMEOUT_S:
                 raise XcuitestChannelError("wedged")
 
         def health_ready(self) -> bool:

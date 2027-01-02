@@ -30,7 +30,7 @@ def _fast_poll(monkeypatch: pytest.MonkeyPatch) -> None:
     takes to give up — never whether a matching entry is found. Left at its production value these
     tests would spend seconds of wall clock each proving nothing extra.
     """
-    monkeypatch.setattr(adb_driver, "_EXIT_INFO_TIMEOUT", 0.05)
+    monkeypatch.setattr(adb_driver, "_EXIT_INFO_TIMEOUT_S", 0.05)
     monkeypatch.setattr(adb_driver, "_EXIT_INFO_POLL", 0.001)
 
 

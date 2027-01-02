@@ -53,11 +53,11 @@ from bajutsu.common.evidence import intervals
 from bajutsu.common.platform_lifecycle.environments.xcuitest import (
     _MAX_WARM_REUSES,
     _MAX_WARM_REUSES_ENV,
-    _RECOVERY_TIMEOUT,
+    _RECOVERY_TIMEOUT_S,
     _RESPAWN_TIMEOUT_ENV,
     _RESULT_BUNDLE_ENV,
-    _RUNNER_STARTUP_TIMEOUT,
     _RUNNER_STARTUP_TIMEOUT_ENV,
+    _RUNNER_STARTUP_TIMEOUT_S,
     RUNNER_PROCESS_ENV_PREFIX,
     UNAVAILABLE_REASON_PREFIX,
     XcuitestEnvironment,
@@ -1166,11 +1166,11 @@ def test_runner_startup_timeout_env_override(monkeypatch: pytest.MonkeyPatch) ->
     # A contended CI host can extend the cold-start ceiling without a code change (the ios-e2e
     # workflow raises it to 300s); a blank or malformed value falls back to the compiled default.
     monkeypatch.delenv(_RUNNER_STARTUP_TIMEOUT_ENV, raising=False)
-    assert _runner_startup_timeout() == _RUNNER_STARTUP_TIMEOUT
+    assert _runner_startup_timeout() == _RUNNER_STARTUP_TIMEOUT_S
     monkeypatch.setenv(_RUNNER_STARTUP_TIMEOUT_ENV, "300")
     assert _runner_startup_timeout() == 300.0
     monkeypatch.setenv(_RUNNER_STARTUP_TIMEOUT_ENV, "not-a-number")
-    assert _runner_startup_timeout() == _RUNNER_STARTUP_TIMEOUT
+    assert _runner_startup_timeout() == _RUNNER_STARTUP_TIMEOUT_S
 
 
 def test_respawn_timeout_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1991,7 +1991,7 @@ def test_a_repeatable_cold_spawn_failure_fails_loudly_and_keeps_the_logs(
     # misleading "mid-run crash" warning (its reason is in the error), and both attempts' captured
     # logs are kept on disk as evidence past the 20-line tail (BE-0319 units 1/3/4).
     module = "bajutsu.common.platform_lifecycle.environments.xcuitest"
-    monkeypatch.setattr(f"{module}._functions._RUNNER_STARTUP_TIMEOUT", 0.05)
+    monkeypatch.setattr(f"{module}._functions._RUNNER_STARTUP_TIMEOUT_S", 0.05)
     monkeypatch.setattr(f"{module}.xcuitest_environment._DEFAULT_RUNNER_LOG_DIR", tmp_path / "logs")
     monkeypatch.delenv("BAJUTSU_XCUITEST_RUNNER_LOG", raising=False)
 
@@ -3330,7 +3330,7 @@ def test_recovery_timeout_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BAJUTSU_XCUITEST_RECOVERY_TIMEOUT", "42")
     assert _recovery_timeout() == 42.0
     monkeypatch.setenv("BAJUTSU_XCUITEST_RECOVERY_TIMEOUT", "not-a-number")
-    assert _recovery_timeout() == _RECOVERY_TIMEOUT  # an unparseable override keeps the default
+    assert _recovery_timeout() == _RECOVERY_TIMEOUT_S  # an unparseable override keeps the default
 
 
 def test_the_recovery_bound_excludes_the_unbounded_reprep(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -4515,7 +4515,7 @@ def test_a_provisioned_app_crash_falls_back_to_the_unified_log_via_the_installed
 
     monkeypatch.setattr(f"{_XCUITEST_MODULE}._diagnostic_reports_dir", lambda: tmp_path / "none")
     # No crash report ever lands here, so the wait for one would run its whole 30 seconds.
-    monkeypatch.setattr(f"{_XCUITEST_MODULE}._APP_CRASH_REPORT_TIMEOUT", 0.05)
+    monkeypatch.setattr(f"{_XCUITEST_MODULE}._APP_CRASH_REPORT_TIMEOUT_S", 0.05)
     monkeypatch.setattr(f"{_XCUITEST_MODULE}._APP_CRASH_REPORT_POLL", 0.001)
     env = _managed_env(_run)
     eff = _managed_eff(

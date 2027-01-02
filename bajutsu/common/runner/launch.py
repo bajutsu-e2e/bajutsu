@@ -80,7 +80,7 @@ def launch_driver(
         carried so a first-wait timeout can be diagnosed from artifacts (BE-0231).
 
     Raises:
-        simctl.DeviceError: A simctl step failed, or a web target declares no `baseUrl`.
+        device_errors.DeviceError: A device step failed, or a web target declares no `baseUrl`.
     """
     pre = preconditions or ResolvedPreconditions()
     # The per-platform startup (iOS simctl sequence, web browser context, …) lives behind the

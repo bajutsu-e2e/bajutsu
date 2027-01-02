@@ -97,7 +97,7 @@ def _xcuitest_env(
     env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID)
     monkeypatch.setattr(xcuitest_environment, "_diagnostic_reports_dir", lambda: reports)
     # A short bound: the sweep is a condition wait, so this changes only how long a *miss* takes.
-    monkeypatch.setattr(xcuitest_environment, "_APP_CRASH_REPORT_TIMEOUT", 0.05)
+    monkeypatch.setattr(xcuitest_environment, "_APP_CRASH_REPORT_TIMEOUT_S", 0.05)
     monkeypatch.setattr(xcuitest_environment, "_APP_CRASH_REPORT_POLL", 0.001)
     return env
 
@@ -305,7 +305,7 @@ def _logging_env(
     reports.mkdir()
     env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID, run)
     monkeypatch.setattr(xcuitest_environment, "_diagnostic_reports_dir", lambda: reports)
-    monkeypatch.setattr(xcuitest_environment, "_APP_CRASH_REPORT_TIMEOUT", 0.05)
+    monkeypatch.setattr(xcuitest_environment, "_APP_CRASH_REPORT_TIMEOUT_S", 0.05)
     monkeypatch.setattr(xcuitest_environment, "_APP_CRASH_REPORT_POLL", 0.001)
     env._app_path = str(_app_bundle(tmp_path))
     env._bundle_id = "com.example.Showcase"
@@ -756,7 +756,7 @@ def test_the_logcat_layer_rejects_another_packages_block_in_the_same_window(
 ) -> None:
     # The buffer is device-global across processes as well as across launches, so the time bound
     # alone is not enough: a system service faulting in the same window must never be attached.
-    monkeypatch.setattr(android_environment, "_LOGCAT_TIMEOUT", 0.05)
+    monkeypatch.setattr(android_environment, "_LOGCAT_TIMEOUT_S", 0.05)
     monkeypatch.setattr(android_environment, "_LOGCAT_POLL", 0.001)
     theirs = "FATAL EXCEPTION: main\nProcess: com.other.app, PID: 9\njava.lang.Error: theirs\n"
     env = _android(lambda cmd: theirs if "logcat" in cmd else "")
@@ -771,7 +771,7 @@ def test_the_logcat_layer_polls_rather_than_trusting_one_dump(
 ) -> None:
     # `crash_dump` writes a native `>>> <process> <<<` block only *after* the death the detection
     # already keyed off, so a single `-d` snapshot can legitimately come up empty.
-    monkeypatch.setattr(android_environment, "_LOGCAT_TIMEOUT", 1.0)
+    monkeypatch.setattr(android_environment, "_LOGCAT_TIMEOUT_S", 1.0)
     monkeypatch.setattr(android_environment, "_LOGCAT_POLL", 0.001)
     dumps = {"n": 0}
 

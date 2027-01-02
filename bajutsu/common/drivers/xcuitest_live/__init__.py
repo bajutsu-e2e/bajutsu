@@ -28,8 +28,8 @@ on the live route rather than silently no-op'ing (determinism first). The run-ti
 capability narrowing, config, and docs (Slice C) are the remaining follow-on.
 """
 
-from ._functions import _READ_TIMEOUT_SECONDS as _READ_TIMEOUT_SECONDS
-from ._functions import _WRITE_TIMEOUT_SECONDS as _WRITE_TIMEOUT_SECONDS
+from ._functions import _READ_TIMEOUT_S as _READ_TIMEOUT_S
+from ._functions import _WRITE_TIMEOUT_S as _WRITE_TIMEOUT_S
 from ._functions import _is_true as _is_true
 from ._functions import _norm_type as _norm_type
 from ._functions import _raw_wd_transport as _raw_wd_transport

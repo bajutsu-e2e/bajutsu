@@ -13,7 +13,7 @@ import shlex
 import subprocess
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -271,9 +271,9 @@ def test_a_literal_token_left_in_the_url_fails_the_step() -> None:
 
 @pytest.mark.parametrize("driver_cls", [PlaywrightDriver, XcuitestLiveDriver, WebContextDriver])
 def test_other_backends_refuse(driver_cls: Any) -> None:
-    # Called unbound: the refusal reads no driver state, so no device is needed to pin it.
+    # An uninitialised instance: the refusal reads no driver state, so no device is needed to pin it.
     with pytest.raises(base.UnsupportedAction, match="openUrl"):
-        driver_cls.open_url(cast(Any, None), "myapp://x")
+        driver_cls.open_url(object.__new__(driver_cls), "myapp://x")
     assert base.Capability.OPEN_URL not in getattr(driver_cls, "CAPABILITIES", frozenset())
 
 
@@ -417,7 +417,7 @@ class _Device:
 
 @pytest.fixture
 def _fast_poll(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_TIMEOUT", 0.3)
+    monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_TIMEOUT_S", 0.3)
     monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_POLL", 0.001)
     monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_POLL_MAX", 0.001)
 

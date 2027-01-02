@@ -22,7 +22,7 @@ from _playwright_fakes import (
     framed_page_driver,
 )
 
-from bajutsu.common.backend_cli import simctl
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.dom import (
     ATTRIBUTE_QUERY_JS,
@@ -105,7 +105,7 @@ def test_a_tagged_read_that_returns_no_dict_is_a_browser_fault_not_an_empty_page
     drv.set_tagged_reads(True)
     page.tagged = []
     page.evaluate = lambda expression: None  # type: ignore[method-assign]
-    with pytest.raises(simctl.DeviceError, match="tagged read returned NoneType"):
+    with pytest.raises(device_errors.DeviceError, match="tagged read returned NoneType"):
         drv.query()
 
 
@@ -180,7 +180,7 @@ def test_read_attributes_reports_a_missing_tag_as_not_found_and_faults_loudly() 
     (miss,) = drv.read_attributes([({"tag": "table"}, "open")])
     assert isinstance(miss, base.ElementNotFound)
     page.evaluate = lambda expression: None  # type: ignore[method-assign]
-    with pytest.raises(simctl.DeviceError, match="tagged attribute read returned NoneType"):
+    with pytest.raises(device_errors.DeviceError, match="tagged attribute read returned NoneType"):
         drv.read_attributes([({"tag": "dialog"}, "open")])
 
 

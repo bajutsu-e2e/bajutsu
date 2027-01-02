@@ -1294,9 +1294,9 @@ def test_wedge_surfaces_as_device_error_but_selection_errors_pass_through(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A wedged browser raises a Playwright error from a page op; the driver re-raises it as the
-    crawl's recoverable `simctl.DeviceError` (BE-0077), so a pool worker relaunches instead of the crawl
+    crawl's recoverable `device_errors.DeviceError` (BE-0077), so a pool worker relaunches instead of the crawl
     aborting. A selection failure is not a wedge and still propagates unchanged."""
-    from bajutsu.common.backend_cli import simctl
+    from bajutsu.common.devices import errors as device_errors
 
     class _PwError(Exception):
         pass
@@ -1313,9 +1313,9 @@ def test_wedge_surfaces_as_device_error_but_selection_errors_pass_through(
             raise _PwError("Target page, context or browser has been closed")
 
     wedged = PlaywrightDriver("http://app.test/", page=_WedgedPage([]))
-    with pytest.raises(simctl.DeviceError):
+    with pytest.raises(device_errors.DeviceError):
         wedged.query()
-    with pytest.raises(simctl.DeviceError):
+    with pytest.raises(device_errors.DeviceError):
         wedged.tap({"id": "anything"})  # tap → _center → query() wedges → DeviceError
 
     # A missing selector is a SelectorError, not a wedge — it must not be masked as a DeviceError.
@@ -1381,22 +1381,22 @@ def test_screenshot_retries_a_timeout_after_waiting_for_the_new_document(
 
 
 def test_screenshot_timeout_on_every_attempt_still_wedges(monkeypatch: pytest.MonkeyPatch) -> None:
-    from bajutsu.common.backend_cli import simctl
+    from bajutsu.common.devices import errors as device_errors
 
     _stub_playwright_errors(monkeypatch)
     page = _NavigatingPage([], [_PwTimeout("first"), _PwTimeout("second")])
-    with pytest.raises(simctl.DeviceError, match="second"):
+    with pytest.raises(device_errors.DeviceError, match="second"):
         PlaywrightDriver("http://app.test/", page=page).screenshot("after.png")
     assert page.shot_timeouts == [5_000, None]
 
 
 def test_screenshot_does_not_retry_a_closed_page(monkeypatch: pytest.MonkeyPatch) -> None:
     """A timeout or a refused capture is the navigation race; a closed target is a real wedge."""
-    from bajutsu.common.backend_cli import simctl
+    from bajutsu.common.devices import errors as device_errors
 
     _stub_playwright_errors(monkeypatch)
     page = _NavigatingPage([], [_NavPwError("Target page, context or browser has been closed")])
-    with pytest.raises(simctl.DeviceError, match="has been closed"):
+    with pytest.raises(device_errors.DeviceError, match="has been closed"):
         PlaywrightDriver("http://app.test/", page=page).screenshot("after.png")
     assert page.shot_timeouts == [5_000]
     assert page.load_waits == []
@@ -1425,7 +1425,7 @@ def test_screenshot_retries_a_refused_capture_after_the_new_document_paints(
 
 
 def test_screenshot_refused_on_every_attempt_still_wedges(monkeypatch: pytest.MonkeyPatch) -> None:
-    from bajutsu.common.backend_cli import simctl
+    from bajutsu.common.devices import errors as device_errors
 
     _stub_playwright_errors(monkeypatch)
     page = _NavigatingPage([], [])
@@ -1435,7 +1435,7 @@ def test_screenshot_refused_on_every_attempt_still_wedges(monkeypatch: pytest.Mo
         raise _NavPwError(_CAPTURE_REFUSED)
 
     page.screenshot = refuse  # type: ignore[method-assign]
-    with pytest.raises(simctl.DeviceError, match="Unable to capture screenshot"):
+    with pytest.raises(device_errors.DeviceError, match="Unable to capture screenshot"):
         PlaywrightDriver("http://app.test/", page=page).screenshot("after.png")
     assert page.shot_timeouts == [5_000, None]
 
@@ -1445,11 +1445,11 @@ def test_wedge_message_does_not_call_a_run_fault_recoverable(
 ) -> None:
     """Only the crawl recovers from a wedge, so the message a `run` sees must not promise recovery
     (issue #2509)."""
-    from bajutsu.common.backend_cli import simctl
+    from bajutsu.common.devices import errors as device_errors
 
     _stub_playwright_errors(monkeypatch)
     page = _NavigatingPage([], [_NavPwError("Target crashed")])
-    with pytest.raises(simctl.DeviceError) as info:
+    with pytest.raises(device_errors.DeviceError) as info:
         PlaywrightDriver("http://app.test/", page=page).screenshot("after.png")
     assert str(info.value) == "web browser fault: Target crashed"
 
@@ -1501,21 +1501,21 @@ def test_the_tap_hit_check_reruns_on_the_new_document_when_navigation_destroys_i
 
 
 def test_query_gives_up_after_its_attempts_and_wedges(monkeypatch: pytest.MonkeyPatch) -> None:
-    from bajutsu.common.backend_cli import simctl
+    from bajutsu.common.devices import errors as device_errors
 
     _stub_playwright_errors(monkeypatch)
     page = _NavigatingPage([], [_NavPwError(_DESTROYED) for _ in range(3)])
-    with pytest.raises(simctl.DeviceError, match="Execution context was destroyed"):
+    with pytest.raises(device_errors.DeviceError, match="Execution context was destroyed"):
         PlaywrightDriver("http://app.test/", page=page).query()
     assert page.load_waits == ["domcontentloaded", "domcontentloaded"]
 
 
 def test_query_does_not_retry_an_unrelated_page_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    from bajutsu.common.backend_cli import simctl
+    from bajutsu.common.devices import errors as device_errors
 
     _stub_playwright_errors(monkeypatch)
     page = _NavigatingPage([], [_NavPwError("Target page, context or browser has been closed")])
-    with pytest.raises(simctl.DeviceError):
+    with pytest.raises(device_errors.DeviceError):
         PlaywrightDriver("http://app.test/", page=page).query()
     assert page.load_waits == []
 
@@ -2145,9 +2145,9 @@ def test_query_fails_when_a_frame_never_reads(monkeypatch: pytest.MonkeyPatch) -
     # Returning the snapshot without the frame would let `not exists` pass on an unread iframe.
     frame, _ = _detaching_frame(monkeypatch, failures=99)
     drv, _ = framed_page_driver([element_record(identifier="outer", frame=[0, 0, 10, 10])], [frame])
-    from bajutsu.common.backend_cli import simctl
+    from bajutsu.common.devices import errors as device_errors
 
-    with pytest.raises(simctl.DeviceError, match="iframe detached or navigated"):
+    with pytest.raises(device_errors.DeviceError, match="iframe detached or navigated"):
         drv.query()
 
 
@@ -2404,11 +2404,11 @@ def test_read_attributes_resolves_css_in_the_same_page_call_as_the_tree_walk() -
 
 
 def test_read_attributes_refuses_a_css_read_the_page_did_not_answer() -> None:
-    from bajutsu.common.backend_cli import simctl
+    from bajutsu.common.devices import errors as device_errors
 
     drv, page = fake_page_driver([])
     page.evaluate_returns = [None]
-    with pytest.raises(simctl.DeviceError, match="css attribute read returned NoneType"):
+    with pytest.raises(device_errors.DeviceError, match="css attribute read returned NoneType"):
         drv.read_attributes([({"css": ".go"}, "x")])
 
 
