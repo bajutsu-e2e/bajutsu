@@ -19,6 +19,7 @@ from bajutsu.common.config import Effective
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence import NullSink
 from bajutsu.common.runner import Lease, run_all
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.runner.types import LeaseFn, TargetPool
 from bajutsu.common.scenario import Interrupt, Scenario
 
@@ -83,7 +84,14 @@ def _run_cross(
         "app": TargetPool(_eff(), _lease_of(app), "fake"),
         "site": TargetPool(site_eff or _web_eff(), _lease_of(site), "playwright"),
     }
-    result = run_all(_eff(), [scenario], _lease_of(FakeDriver([])), targets=targets)[0]
+    result = run_all(
+        _eff(),
+        [scenario],
+        _lease_of(FakeDriver([])),
+        options=RunOptions(
+            targets=targets,
+        ),
+    )[0]
     assert result.ok, result.failure
     return app, site
 

@@ -27,6 +27,7 @@ from bajutsu.common.devices.errors.device_error import DeviceError
 from bajutsu.common.drivers.base import BackendCrashError
 from bajutsu.common.platform_lifecycle.environments.xcuitest import _functions
 from bajutsu.common.runner import run_all
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.scenario import Scenario
 
 posix_signals = pytest.mark.skipif(
@@ -90,9 +91,11 @@ def test_a_cancel_delivered_to_a_worker_thread_reaches_a_parallel_run() -> None:
             _eff(),
             _scenarios("a", "b"),
             lease,
-            workers=2,
-            cancelled=cancelled,
-            resolve_actuator=lambda _s: "xcuitest",
+            options=RunOptions(
+                workers=2,
+                cancelled=cancelled,
+                resolve_actuator=lambda _s: "xcuitest",
+            ),
         )
     assert [r.failure for r in results] == [CANCELLED_FAILURE, CANCELLED_FAILURE]
 
@@ -122,9 +125,11 @@ def test_a_cancel_is_still_noticed_after_another_scenario_has_raised() -> None:
                 _eff(),
                 _scenarios("a", "b"),
                 lease,
-                workers=2,
-                cancelled=cancelled,
-                resolve_actuator=lambda _s: "xcuitest",
+                options=RunOptions(
+                    workers=2,
+                    cancelled=cancelled,
+                    resolve_actuator=lambda _s: "xcuitest",
+                ),
             )
     assert noticed == [True]
 
@@ -177,8 +182,10 @@ def test_a_cancel_during_bring_up_fails_the_scenario_instead_of_ending_the_run()
         _eff(),
         _scenarios("a", "b"),
         lease,
-        cancelled=lambda: state["cancelled"],
-        resolve_actuator=lambda _s: "xcuitest",
+        options=RunOptions(
+            cancelled=lambda: state["cancelled"],
+            resolve_actuator=lambda _s: "xcuitest",
+        ),
     )
     assert [r.failure for r in results] == [CANCELLED_FAILURE, CANCELLED_FAILURE]
     # The scenario that reached bring-up names the actuator resolved for it.
@@ -194,7 +201,14 @@ def test_a_cancel_during_a_crash_respawn_keeps_the_crash_in_the_failure() -> Non
             raise BackendCrashError("runner died")
         raise RunCancelled
 
-    (result,) = run_all(_eff(), _scenarios("a"), lease, crash_retries=2)
+    (result,) = run_all(
+        _eff(),
+        _scenarios("a"),
+        lease,
+        options=RunOptions(
+            crash_retries=2,
+        ),
+    )
     assert not result.ok
     assert result.failure is not None
     assert result.failure.startswith(f"{CANCELLED_FAILURE}: ")

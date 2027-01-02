@@ -187,8 +187,8 @@ def _started(run: _Simctl, runner: _Runner, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(
         backends,
         "make_driver",
-        lambda *a, **k: XcuitestDriver(
-            transport=runner.transport, url_schemes=k.get("url_schemes")
+        lambda _actuator, _udid, deps: XcuitestDriver(
+            transport=runner.transport, url_schemes=deps.url_schemes
         ),
     )
     return env

@@ -22,7 +22,7 @@ from bajutsu.common.evidence.stream_events import (
     StreamEvent,
     StreamStore,
 )
-from bajutsu.common.runner import Lease, run_and_report
+from bajutsu.common.runner import Lease, RunOptions, run_and_report
 from bajutsu.common.scenario import Scenario, _check_stream_names
 
 
@@ -158,8 +158,7 @@ def test_a_run_writes_events_json_masked(tmp_path: Path) -> None:
         run_dir = _run(
             tmp_path,
             _scenario([step]),
-            bindings={"secrets.KEY": credential},
-            secret_values=[credential],
+            options=RunOptions(bindings={"secrets.KEY": credential}, secret_values=[credential]),
         )
     data = json.loads((run_dir / "00-s" / "events.json").read_text(encoding="utf-8"))
     assert [e["event"] for e in data["chat"]["events"]] == ["message", "done"]

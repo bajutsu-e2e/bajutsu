@@ -19,6 +19,7 @@ from bajutsu.common.config import Effective, HookCommand, HookPhases
 from bajutsu.common.devices.errors import DeviceError
 from bajutsu.common.runner.hook_commands import HookRunner, raw_root
 from bajutsu.common.runner.hook_session import HookSession, phases_of, start_session
+from bajutsu.common.runner.options import EvidenceDirs, RunOptions
 from bajutsu.common.runner.pipeline import _ScenarioRunner, run_all
 from bajutsu.common.scenario import Scenario
 
@@ -58,7 +59,14 @@ def test_before_scenario_runs_once_per_scenario_ahead_of_the_lease(tmp_path: Pat
         order.open("a").write("lease\n")
         return _lease(e, s)  # type: ignore[arg-type]
 
-    results = run_all(eff, [_scenario(), _scenario()], lease, hooks=session)  # type: ignore[arg-type]
+    results = run_all(
+        eff,
+        [_scenario(), _scenario()],
+        lease,  # type: ignore[arg-type]
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert [r.ok for r in results] == [True, True]
     assert order.read_text().split() == ["before", "lease", "before", "lease"]
 
@@ -70,7 +78,14 @@ def test_a_failed_before_scenario_fails_the_scenario_without_leasing(tmp_path: P
     def lease(e: object, s: object) -> object:
         raise AssertionError("a scenario whose beforeScenario failed leased a device")
 
-    [result] = run_all(eff, [_scenario()], lease, hooks=session)  # type: ignore[arg-type]
+    [result] = run_all(
+        eff,
+        [_scenario()],
+        lease,  # type: ignore[arg-type]
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert not result.ok
     assert result.failure is not None and result.failure.startswith("beforeScenario:")
     assert "exited 7" in result.failure
@@ -88,7 +103,14 @@ def test_after_scenario_sees_the_verdict_and_folds_its_failure_in(tmp_path: Path
         ]
     )
     session, eff = _session(tmp_path, phases)
-    [result] = run_all(eff, [_scenario()], _lease, hooks=session)
+    [result] = run_all(
+        eff,
+        [_scenario()],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert seen.read_text().strip() == "success"  # the steps passed
     assert not result.ok  # the teardown failure became the verdict
     assert result.failure is not None and "exited 2" in result.failure
@@ -99,7 +121,14 @@ def test_a_failed_scenario_keeps_its_own_failure_ahead_of_the_teardown_s(tmp_pat
     session, eff = _session(tmp_path, phases)
     # A step that cannot pass on the fake screen, so the scenario fails on its own first.
     scenario = Scenario.model_validate({"name": "demo", "steps": [{"tap": {"id": "missing"}}]})
-    [result] = run_all(eff, [scenario], _lease, hooks=session)
+    [result] = run_all(
+        eff,
+        [scenario],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert not result.ok and result.failure is not None
     assert "exited 3" in result.failure  # appended behind the step's own failure
     assert not result.failure.startswith("afterScenario")
@@ -115,7 +144,14 @@ def test_inherit_setup_false_skips_both_scenario_lists(tmp_path: Path) -> None:
     )
     session, eff = _session(tmp_path, phases)
     scenario = _scenario(preconditions={"inheritSetup": False})
-    [result] = run_all(eff, [scenario], _lease, hooks=session)
+    [result] = run_all(
+        eff,
+        [scenario],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert result.ok
     assert not ran.exists()
 
@@ -143,7 +179,14 @@ def test_a_scenario_reads_a_hook_output_through_the_token(tmp_path: Path) -> Non
         held = _lease(e, s)  # type: ignore[arg-type]
         return replace(held, driver=driver)
 
-    [result] = run_all(eff, [scenario], lease, hooks=session)  # type: ignore[arg-type]
+    [result] = run_all(
+        eff,
+        [scenario],
+        lease,  # type: ignore[arg-type]
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert result.ok, result.failure
     # The fake driver logs what it was asked to type, so the substituted value is observable.
     assert ("type", "u-42") in driver.actions  # type: ignore[attr-defined]
@@ -164,7 +207,14 @@ def test_a_key_the_command_never_wrote_fails_the_scenario_naming_both(tmp_path: 
             "steps": [{"type": {"text": "${hooks.user.email}", "into": {"id": "ok"}}}],
         }
     )
-    [result] = run_all(eff, [scenario], _lease, hooks=session)
+    [result] = run_all(
+        eff,
+        [scenario],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert not result.ok and result.failure is not None
     assert "'user'" in result.failure and "'email'" in result.failure
 
@@ -187,7 +237,14 @@ def test_one_scenario_s_outputs_do_not_leak_into_the_next(tmp_path: Path) -> Non
         ]
     )
     session, eff = _session(tmp_path, phases)
-    run_all(eff, [_scenario(), _scenario()], _lease, hooks=session)
+    run_all(
+        eff,
+        [_scenario(), _scenario()],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert seen.read_text().split() == ["prev=[]", "prev=[]"]
 
 
@@ -207,7 +264,14 @@ def test_after_scenario_reads_what_before_scenario_wrote(tmp_path: Path) -> None
         ],
     )
     session, eff = _session(tmp_path, phases)
-    [result] = run_all(eff, [_scenario()], _lease, hooks=session)
+    [result] = run_all(
+        eff,
+        [_scenario()],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert result.ok, result.failure
     assert seen.read_text().strip() == "u-9"
 
@@ -217,7 +281,14 @@ def test_a_before_scenario_failure_is_not_prefixed_twice(tmp_path: Path) -> None
         before_scenario=[HookCommand(name="seed", cmd=_script(tmp_path, "b2.sh", "exit 1"))]
     )
     session, eff = _session(tmp_path, phases)
-    [result] = run_all(eff, [_scenario()], _lease, hooks=session)
+    [result] = run_all(
+        eff,
+        [_scenario()],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert result.failure == "beforeScenario: seed: exited 1"
 
 
@@ -230,7 +301,13 @@ def test_a_scenario_the_worker_cannot_run_seeds_nothing(tmp_path: Path) -> None:
     )
     session, eff = _session(tmp_path, phases)
     [result] = run_all(
-        eff, [_scenario()], _lease, hooks=session, worker_failures={0: "unsupported here"}
+        eff,
+        [_scenario()],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+            worker_failures={0: "unsupported here"},
+        ),
     )
     assert not result.ok and result.failure == "unsupported here"
     assert not ran.exists()
@@ -242,7 +319,15 @@ def test_a_cancelled_run_seeds_nothing_either(tmp_path: Path) -> None:
         before_scenario=[HookCommand(cmd=_script(tmp_path, "b4.sh", f"touch {ran}"))]
     )
     session, eff = _session(tmp_path, phases)
-    [result] = run_all(eff, [_scenario()], _lease, hooks=session, cancelled=lambda: True)
+    [result] = run_all(
+        eff,
+        [_scenario()],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+            cancelled=lambda: True,
+        ),
+    )
     assert not result.ok
     assert not ran.exists()
 
@@ -261,7 +346,14 @@ def test_a_masked_hook_value_is_masked_in_the_scenario_s_own_result(tmp_path: Pa
     session, eff = _session(tmp_path, phases)
     # A step that fails and quotes the value back, so the masking is observable in the result.
     scenario = Scenario.model_validate({"name": "demo", "steps": [{"tap": {"id": "sekret99"}}]})
-    [result] = run_all(eff, [scenario], _lease, hooks=session)
+    [result] = run_all(
+        eff,
+        [scenario],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert not result.ok and result.failure is not None
     assert "sekret99" not in result.failure
 
@@ -311,7 +403,14 @@ def test_the_report_renders_each_hook_phase_as_its_own_block(tmp_path: Path) -> 
     )
     assert session.before_run().ok
     results, manifest = run_and_report(
-        eff, [_scenario()], _lease, tmp_path / "runs", "r1", hooks=session
+        eff,
+        [_scenario()],
+        _lease,
+        tmp_path / "runs",
+        "r1",
+        options=RunOptions(
+            hooks=session,
+        ),
     )
     assert [r.ok for r in results] == [True]
     records = json.loads(manifest.read_text(encoding="utf-8"))["provenance"][HOOKS_KEY]
@@ -395,12 +494,21 @@ def test_a_scenario_that_never_runs_still_reports_its_progress_line(tmp_path: Pa
         eff,
         [_scenario()],
         _lease,
-        hooks=session,
-        progress=lines.append,
-        worker_failures={0: "unsupported here"},
+        options=RunOptions(
+            hooks=session,
+            progress=lines.append,
+            worker_failures={0: "unsupported here"},
+        ),
     )
     run_all(
-        eff, [_scenario()], _lease, hooks=session, progress=lines.append, cancelled=lambda: True
+        eff,
+        [_scenario()],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+            progress=lines.append,
+            cancelled=lambda: True,
+        ),
     )
     assert any("unsupported on this worker" in line for line in lines)
     assert any("cancelled" in line for line in lines)
@@ -433,7 +541,15 @@ def test_a_cancelled_run_bounds_its_scenario_teardown(
         return _lease(e, s)  # type: ignore[arg-type]
 
     started = _time.monotonic()
-    [result] = run_all(eff, [_scenario()], lease, hooks=session, cancelled=cancelled)  # type: ignore[arg-type]
+    [result] = run_all(
+        eff,
+        [_scenario()],
+        lease,  # type: ignore[arg-type]
+        options=RunOptions(
+            hooks=session,
+            cancelled=cancelled,
+        ),
+    )
     elapsed = _time.monotonic() - started
     assert not result.ok
     # The teardown ran and was cut short: the entry's own timeout is 300s, the grace slice a second.
@@ -474,7 +590,14 @@ def test_a_skipped_and_a_failed_entry_reach_the_report_through_the_manifest(
         run_dir=run_dir,
     )
     _results, manifest = run_and_report(
-        eff, [_scenario()], _lease, tmp_path / "runs", "r1", hooks=session
+        eff,
+        [_scenario()],
+        _lease,
+        tmp_path / "runs",
+        "r1",
+        options=RunOptions(
+            hooks=session,
+        ),
     )
     records = json.loads(manifest.read_text(encoding="utf-8"))["provenance"][HOOKS_KEY]
     [block] = report_hook_phases(records)
@@ -703,7 +826,14 @@ def test_a_teardown_that_raises_does_not_replace_the_scenarios_own_error(
 
     monkeypatch.setattr(session.runner, "copy_log", copy_log)
     with pytest.raises(DeviceError, match="the device is gone"):
-        run_all(eff, [_scenario()], lease, hooks=session)  # type: ignore[arg-type]
+        run_all(
+            eff,
+            [_scenario()],
+            lease,  # type: ignore[arg-type]
+            options=RunOptions(
+                hooks=session,
+            ),
+        )
     assert "afterScenario also raised" in caplog.text and "no space left" in caplog.text
 
 
@@ -721,7 +851,14 @@ def test_a_teardown_that_raises_keeps_the_verdict_and_the_run(
     def lease(e: object, s: object) -> object:
         raise AssertionError("a failed beforeScenario leases nothing")
 
-    results = run_all(eff, [_scenario()], lease, hooks=session)  # type: ignore[arg-type]
+    results = run_all(
+        eff,
+        [_scenario()],
+        lease,  # type: ignore[arg-type]
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
 
     assert [r.ok for r in results] == [False]
     failure = results[0].failure or ""
@@ -741,9 +878,13 @@ def test_a_scenario_that_raises_keeps_its_reason_and_the_teardowns(tmp_path: Pat
             eff,
             [_scenario()],
             lease,  # type: ignore[arg-type]
-            hooks=session,
-            run_dir=tmp_path / "run",
-            secret_values=["sekret99"],
+            dirs=EvidenceDirs(
+                run_dir=tmp_path / "run",
+            ),
+            options=RunOptions(
+                hooks=session,
+                secret_values=["sekret99"],
+            ),
         )
 
     [stored] = (tmp_path / "run").glob("*/result.json")
@@ -767,7 +908,17 @@ def test_a_scenario_that_raises_keeps_a_teardown_that_raised_too(
         raise DeviceError("the device is gone")
 
     with pytest.raises(DeviceError):
-        run_all(eff, [_scenario()], lease, hooks=session, run_dir=tmp_path / "run")  # type: ignore[arg-type]
+        run_all(
+            eff,
+            [_scenario()],
+            lease,  # type: ignore[arg-type]
+            dirs=EvidenceDirs(
+                run_dir=tmp_path / "run",
+            ),
+            options=RunOptions(
+                hooks=session,
+            ),
+        )
 
     [stored] = (tmp_path / "run").glob("*/result.json")
     failure = json.loads(stored.read_text(encoding="utf-8"))["scenario"]["failure"]

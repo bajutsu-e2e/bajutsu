@@ -56,7 +56,7 @@ from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.platform_lifecycle import environment_for
 from bajutsu.common.run_meta.files import runs_root
 from bajutsu.common.run_meta.id import new_run_id
-from bajutsu.common.runner import device_pool, run_all
+from bajutsu.common.runner import RunOptions, device_pool, run_all
 from bajutsu.common.runner.conditions import ConditionContext, condition_context
 from bajutsu.common.runner.hook_commands import HookPhaseResult
 from bajutsu.common.runner.pipeline import with_lifecycle_phases
@@ -346,19 +346,23 @@ def _repeat_audit(
                         run_eff,
                         [s] * repeat,
                         pools.lease_for(run_eff, run_udids),
-                        workers=1,
-                        # Mirror `run`: resolve the actuator per scenario (BE-0240), so the
-                        # preflight and the pool's lease agree on the cheapest actuator each
-                        # repeat runs against.
-                        resolve_actuator=lambda scn: select_actuator_for_scenario(backends, scn),
-                        # The provider's udid spec is the live-route narrowing signal (BE-0238):
-                        # an `appium` grid's endpoint audits against the live capability set,
-                        # keeping preflight in lockstep with routing.
-                        lease_udid_spec=udid,
-                        # Audit replays scenarios through `run_all`, so each repeat runs their own
-                        # `beforeScenario` / `afterScenario` and reads `${hooks.*}` (BE-0491) —
-                        # otherwise a scenario that depends on seeded data could not be audited.
-                        hooks=hooks,
+                        RunOptions(
+                            workers=1,
+                            # Mirror `run`: resolve the actuator per scenario (BE-0240), so the
+                            # preflight and the pool's lease agree on the cheapest actuator each
+                            # repeat runs against.
+                            resolve_actuator=lambda scn: select_actuator_for_scenario(
+                                backends, scn
+                            ),
+                            # The provider's udid spec is the live-route narrowing signal (BE-0238):
+                            # an `appium` grid's endpoint audits against the live capability set,
+                            # keeping preflight in lockstep with routing.
+                            lease_udid_spec=udid,
+                            # Audit replays scenarios through `run_all`, so each repeat runs their own
+                            # `beforeScenario` / `afterScenario` and reads `${hooks.*}` (BE-0491) —
+                            # otherwise a scenario that depends on seeded data could not be audited.
+                            hooks=hooks,
+                        ),
                     )
                 ),
                 label,

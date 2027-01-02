@@ -24,6 +24,7 @@ from bajutsu.common.config.schema.hooks import Hooks
 from bajutsu.common.report.html import html_report
 from bajutsu.common.runner import hook_commands as hc
 from bajutsu.common.runner.hook_session import HookSession, run_tags
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.runner.pipeline import run_all
 from bajutsu.common.scenario import Scenario, expand_data
 
@@ -280,7 +281,14 @@ def test_a_scenario_level_when_reads_its_own_scenario_and_never_the_run_set(
         ran_before.append(list(spawn.ran))
         return _lease(e, s)
 
-    run_all(eff, [_scn("plain", ["smoke"]), _scn("data", ["db"])], lease, hooks=session)
+    run_all(
+        eff,
+        [_scn("plain", ["smoke"]), _scn("data", ["db"])],
+        lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert ran_before == [[], ["reset"]]
     assert spawn.ran == ["reset", "clean"]
 
@@ -292,7 +300,14 @@ def test_inherit_setup_false_skips_a_matching_entry() -> None:
     scenario = Scenario.model_validate(
         {"name": "x", "tags": ["db"], "steps": [], "preconditions": {"inheritSetup": False}}
     )
-    run_all(replace(_eff(), hooks=phases), [scenario], _lease, hooks=session)
+    run_all(
+        replace(_eff(), hooks=phases),
+        [scenario],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert spawn.ran == []
 
 
@@ -372,9 +387,23 @@ def test_a_scenario_s_own_hook_picks_the_rows_it_runs_for() -> None:
     session = HookSession(
         runner=_runner(spawn), phases={}, run_id="r", tags={"demo": (("premium",),)}
     )
-    run_all(_eff(), [free], _lease, hooks=session)
+    run_all(
+        _eff(),
+        [free],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert spawn.ran == []
-    run_all(_eff(), [premium], _lease, hooks=session)
+    run_all(
+        _eff(),
+        [premium],
+        _lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert spawn.ran == ["grant", "revoke"]
 
 

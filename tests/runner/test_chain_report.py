@@ -21,6 +21,7 @@ from bajutsu.common.run_identity.step_chain import (
     record_hashes,
 )
 from bajutsu.common.runner import run_and_report
+from bajutsu.common.runner.options import EvidenceDirs, RunOptions
 from bajutsu.common.scenario import Scenario
 
 
@@ -137,7 +138,17 @@ def test_a_matrix_pass_reports_the_key_the_manifest_files_its_chain_under(
     scenarios = _scenarios()
 
     def run_pass(engine: str, run_dir: Path) -> list:  # type: ignore[type-arg]
-        return run_all(_eff(), scenarios, _lease, run_dir=run_dir, evidence_prefix=engine)
+        return run_all(
+            _eff(),
+            scenarios,
+            _lease,
+            dirs=EvidenceDirs(
+                run_dir=run_dir,
+            ),
+            options=RunOptions(
+                evidence_prefix=engine,
+            ),
+        )
 
     _, manifest = run_matrix_and_report(
         _eff(), scenarios, ["chrome"], run_pass, tmp_path / "runs", "run1"

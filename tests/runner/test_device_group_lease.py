@@ -25,6 +25,7 @@ from bajutsu.common.orchestrator import run_scenario
 from bajutsu.common.platform_lifecycle.environments.web import WebEnvironment
 from bajutsu.common.platform_lifecycle.environments.xcuitest import XcuitestEnvironment
 from bajutsu.common.runner import Lease, device_pool, run_all
+from bajutsu.common.runner.options import EvidenceDirs, RunOptions
 from bajutsu.common.runner.types import LeaseFn, TargetPool
 from bajutsu.common.scenario import Scenario
 
@@ -87,7 +88,14 @@ def test_a_group_leases_once_and_its_members_join_in_reverse_order() -> None:
             "steps": [{"tap": {"id": "ok"}}, {"target": "auth", "tap": {"id": "other"}}],
         }
     )
-    results = run_all(_eff(), [s], device.pool("unused"), targets=_pools(device, *_NAMES.values()))
+    results = run_all(
+        _eff(),
+        [s],
+        device.pool("unused"),
+        options=RunOptions(
+            targets=_pools(device, *_NAMES.values()),
+        ),
+    )
     assert results[0].ok, results[0].failure
     # One lease for the device, taken by the last starting member, then the others join so the
     # primary comes up last and is in front; teardown stops every joined app before the device.
@@ -110,7 +118,14 @@ def test_a_later_member_is_not_brought_up_at_the_start() -> None:
             "steps": [{"tap": {"id": "ok"}}],
         }
     )
-    results = run_all(_eff(), [s], device.pool("unused"), targets=_pools(device, "app", "auth"))
+    results = run_all(
+        _eff(),
+        [s],
+        device.pool("unused"),
+        options=RunOptions(
+            targets=_pools(device, "app", "auth"),
+        ),
+    )
     assert results[0].ok, results[0].failure
     assert device.log == ["lease app", "release app"]
 
@@ -124,7 +139,14 @@ def test_a_step_addressed_to_a_later_member_fails_by_name() -> None:
             "steps": [{"target": "auth", "tap": {"id": "ok"}}],
         }
     )
-    results = run_all(_eff(), [s], device.pool("unused"), targets=_pools(device, "app", "auth"))
+    results = run_all(
+        _eff(),
+        [s],
+        device.pool("unused"),
+        options=RunOptions(
+            targets=_pools(device, "app", "auth"),
+        ),
+    )
     assert not results[0].ok
     assert "target 'auth' is not installed yet" in (results[0].failure or "")
     assert device.log == ["lease app", "release app"]
@@ -140,7 +162,14 @@ def test_two_groups_lease_one_device_each() -> None:
             "steps": [{"tap": {"id": "ok"}}, {"target": "beta", "tap": {"id": "ok"}}],
         }
     )
-    results = run_all(_eff(), [s], device.pool("unused"), targets=_pools(device, *_NAMES.values()))
+    results = run_all(
+        _eff(),
+        [s],
+        device.pool("unused"),
+        options=RunOptions(
+            targets=_pools(device, *_NAMES.values()),
+        ),
+    )
     assert results[0].ok, results[0].failure
     assert [e for e in device.log if not e.startswith("release")] == [
         "lease auth",
@@ -172,7 +201,14 @@ def test_a_lease_that_cannot_host_a_second_app_fails_loudly() -> None:
     # A wiring defect, not an authoring mistake: the caller handed the pipeline a lease with no way
     # to start a second app, so the run stops rather than drive both members through one app.
     with pytest.raises(RuntimeError, match="cannot host a second app"):
-        run_all(_eff(), [s], lease, targets=targets)
+        run_all(
+            _eff(),
+            [s],
+            lease,
+            options=RunOptions(
+                targets=targets,
+            ),
+        )
 
 
 def test_preflight_refuses_a_group_on_a_backend_that_cannot_share_a_device() -> None:
@@ -186,7 +222,14 @@ def test_preflight_refuses_a_group_on_a_backend_that_cannot_share_a_device() -> 
         }
     )
     targets = {n: TargetPool(_web_eff(), device.pool(n), "playwright") for n in ("site", "other")}
-    results = run_all(_eff(), [s], device.pool("unused"), targets=targets)
+    results = run_all(
+        _eff(),
+        [s],
+        device.pool("unused"),
+        options=RunOptions(
+            targets=targets,
+        ),
+    )
     assert not results[0].ok
     assert "a device group" in (results[0].failure or "")
     assert device.log == []  # refused before any device was leased
@@ -210,7 +253,14 @@ def test_preflight_refuses_a_member_that_erases_on_an_anchor_that_does_not(
     targets = _pools(device, "app", "auth")
     pool = targets[erasing]
     targets[erasing] = replace(pool, eff=replace(pool.eff, reinstall="erase"))
-    results = run_all(_eff(), [s], device.pool("unused"), targets=targets)
+    results = run_all(
+        _eff(),
+        [s],
+        device.pool("unused"),
+        options=RunOptions(
+            targets=targets,
+        ),
+    )
     if refused:
         assert not results[0].ok
         assert "target 'app' sets subject.reinstall: erase" in (results[0].failure or "")
@@ -343,7 +393,14 @@ def test_activating_a_later_member_joins_its_groups_device(
             "steps": [{"tap": {"id": "ok"}}],
         }
     )
-    results = run_all(_eff(), [s], device.pool("unused"), targets=_pools(device, "app", "auth"))
+    results = run_all(
+        _eff(),
+        [s],
+        device.pool("unused"),
+        options=RunOptions(
+            targets=_pools(device, "app", "auth"),
+        ),
+    )
     assert results[0].ok, results[0].failure
     # Launch only: the later member's build came from its `installApp`, never reinstalled here.
     assert device.log == ["lease app", "launch auth", "release auth", "release app"]
@@ -403,7 +460,17 @@ def test_a_groups_shared_collector_is_written_once(tmp_path: Path) -> None:
         }
     )
     targets = {n: TargetPool(_app_eff(f"com.example.{n}"), lease, "fake") for n in ("app", "auth")}
-    results = run_all(_eff(), [s], lease, targets=targets, run_dir=tmp_path)
+    results = run_all(
+        _eff(),
+        [s],
+        lease,
+        dirs=EvidenceDirs(
+            run_dir=tmp_path,
+        ),
+        options=RunOptions(
+            targets=targets,
+        ),
+    )
     assert results[0].ok, results[0].failure
     written = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("network.json"))
     assert len(written) == 1, written
@@ -458,6 +525,13 @@ def test_a_later_member_that_never_came_up_still_reports_its_device() -> None:
             "steps": [{"tap": {"id": "ok"}}],
         }
     )
-    results = run_all(_eff(), [s], device.pool("unused"), targets=_pools(device, "app", "auth"))
+    results = run_all(
+        _eff(),
+        [s],
+        device.pool("unused"),
+        options=RunOptions(
+            targets=_pools(device, "app", "auth"),
+        ),
+    )
     assert results[0].ok, results[0].failure
     assert list(results[0].target_devices) == ["app", "auth"]

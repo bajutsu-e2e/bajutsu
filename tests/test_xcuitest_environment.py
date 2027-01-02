@@ -340,11 +340,9 @@ def test_a_real_device_runner_is_reached_through_a_usbmux_bridge(
 
     tokens: list[str | None] = []
 
-    def _make_driver(
-        *_a: Any, runner_port: int = 0, runner_token: str | None = None, **_k: Any
-    ) -> _FakeDriver:
-        ports.append(runner_port)
-        tokens.append(runner_token)
+    def _make_driver(_actuator: str, _udid: str, deps: backends.XcuitestDeps) -> _FakeDriver:
+        ports.append(deps.runner_port)
+        tokens.append(deps.runner_token)
         return _FakeDriver()
 
     def _popen(argv: list[str], **_kw: Any) -> FakeRunnerProc:
@@ -500,8 +498,8 @@ def _start_with_zorder(
         def health_ready(self) -> bool:
             return True
 
-    def _make_driver(*_a: Any, zorder: Any = None, **_k: Any) -> _FakeDriver:
-        zorders.append(zorder)
+    def _make_driver(_actuator: str, _udid: str, deps: backends.XcuitestDeps) -> _FakeDriver:
+        zorders.append(deps.zorder)
         return _FakeDriver()
 
     monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: FakeRunnerProc())
@@ -2947,8 +2945,8 @@ def test_both_driver_construction_sites_hand_over_the_parsed_device_os(
         def health_ready(self) -> bool:
             return True
 
-    def _make_driver(*_a: object, **kwargs: Any) -> _Driver:
-        handed.append(kwargs.get("device_os"))
+    def _make_driver(_actuator: str, _udid: str, deps: backends.XcuitestDeps) -> _Driver:
+        handed.append(deps.device_os)
         return _Driver()
 
     monkeypatch.setattr(backends, "make_driver", _make_driver)

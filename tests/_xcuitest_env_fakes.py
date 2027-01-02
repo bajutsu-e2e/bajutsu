@@ -170,10 +170,10 @@ def fake_toolchain(  # noqa: C901
             domain["v"] = argv[-1]
         return ""
 
-    def _make_driver(*_a: object, **kwargs: Any) -> _Driver:
+    def _make_driver(_actuator: str, _udid: str, deps: backends.XcuitestDeps) -> _Driver:
         # Recorded, not discarded: the environment injects `runner_alive` and BE-0361's `on_stall`
-        # here, and a swallowed **kwargs would let either wiring be deleted with the suite still green.
-        DRIVER_KWARGS.append(kwargs)
+        # here, and a swallowed deps object would let either wiring be deleted with the suite still green.
+        DRIVER_KWARGS.append(vars(deps))
         return _Driver()
 
     monkeypatch.setattr(subprocess, "Popen", _popen)

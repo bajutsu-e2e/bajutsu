@@ -46,7 +46,9 @@ from bajutsu.common.orchestrator.substitution import (
 )
 from bajutsu.common.orchestrator.types import (
     AlertEvent,
+    AlertGuardConfig,
     AlertTitleCheck,
+    ParallelExchange,
     ResolvedAlertRule,
     StepGate,
     StepOutcome,
@@ -100,6 +102,7 @@ from ._interrupt_guard import _InterruptGuard
 from ._loop_config import _LoopConfig
 from ._screen_read import _ScreenRead
 from ._shared import _logger
+from ._step_io import _StepIO
 from .before_capture import BeforeCapture
 from .failure_evidence import keep_failure_evidence
 from .step_loop_state import StepLoopState
@@ -1523,6 +1526,38 @@ class _StepRunner:
             results: list[AssertionResult] = []
         else:
 
+            def step_io(
+                trace: WaitTrace | None,
+                *,
+                alert_guard: AlertGuardConfig | None = None,
+                exchanges: list[ParallelExchange] | None = None,
+            ) -> _StepIO:
+                # Built per attempt, so each one reads the bindings and actuation mark current then.
+                return _StepIO(
+                    bindings=self.state.bindings,
+                    ctx=self._eval_ctx(),
+                    selection=self.state.selection,
+                    alert_guard=alert_guard,
+                    system_alert_title=system_alert_title,
+                    wait_trace=trace,
+                    on_wait_tick=wait_tick,
+                    on_interrupt_poll=tip_poll,
+                    resolving=resolving,
+                    actuation_mark=self._actuation_mark(),
+                    step_id=step_id,
+                    step_index=idx,
+                    secret_bearing=secret_bearing,
+                    # A rerun arms no guard, so this list then receives only a step-level `visual`
+                    # capture's own banner dismissal (BE-0496), which belongs to this step too.
+                    alerts=outcome.alerts,
+                    system_alert_taps=system_alert_taps,
+                    warnings=step_warnings,
+                    exchanges=exchanges,
+                    artifacts=outcome.artifacts,
+                    deferred_writes=deferred_writes,
+                    websocket_log=websocket_log,
+                )
+
             def rerun_body(
                 trace: WaitTrace | None,
             ) -> tuple[bool, str, list[AssertionResult], list[base.Element] | None]:
@@ -1531,44 +1566,7 @@ class _StepRunner:
                 # resolving reads still carry it, since they keep no state a re-run could re-arm.
                 if resolving is not None:
                     resolving.start_body()
-                return _run_step_body(
-                    active_driver,
-                    interp_step,
-                    kind,
-                    self.cfg.clock,
-                    self.cfg.network,
-                    self.cfg.relaunch,
-                    self.state.bindings,
-                    self.cfg.control,
-                    self.cfg.mailbox,
-                    self._eval_ctx(),
-                    wait_trace=trace,
-                    selection=self.state.selection,
-                    # The rerun arms no guard, so this list receives only a step-level `visual`
-                    # capture's own banner dismissal (BE-0496), which belongs to this step too.
-                    alerts=outcome.alerts,
-                    system_alert_taps=system_alert_taps,
-                    warnings=step_warnings,
-                    system_alert_title=system_alert_title,
-                    on_wait_tick=wait_tick,
-                    transitions=self.cfg.transitions,
-                    on_interrupt_poll=tip_poll,
-                    cancelled=self.cfg.cancelled,
-                    step_id=step_id,
-                    step_index=idx,
-                    channel=self.cfg.channel,
-                    hide_markers=self.cfg.hide_markers,
-                    resolving=resolving,
-                    render_settle=self.cfg.render_settle,
-                    cycle_settle=self.cfg.cycle_settle,
-                    actuation_mark=self._actuation_mark(),
-                    sink=self.cfg.sink,
-                    artifacts=outcome.artifacts,
-                    deferred_writes=deferred_writes,
-                    websocket_log=websocket_log,
-                    secret_bearing=secret_bearing,
-                    mask_text=self.cfg.mask_text,
-                )
+                return _run_step_body(active_driver, interp_step, kind, self.cfg, step_io(trace))
 
             # Push the interruption monitor this step's own declared alert for the
             # duration of its own wait, restored below whether it passes, fails, or
@@ -1593,39 +1591,12 @@ class _StepRunner:
                     active_driver,
                     interp_step,
                     kind,
-                    self.cfg.clock,
-                    self.cfg.network,
-                    self.cfg.relaunch,
-                    self.state.bindings,
-                    self.cfg.control,
-                    self.cfg.mailbox,
-                    self._eval_ctx(),
-                    wait_trace=wait_trace,
-                    selection=self.state.selection,
-                    alert_guard=self.cfg.alert_guard,
-                    alerts=outcome.alerts,
-                    system_alert_taps=system_alert_taps,
-                    warnings=step_warnings,
-                    system_alert_title=system_alert_title,
-                    on_wait_tick=wait_tick,
-                    transitions=self.cfg.transitions,
-                    on_interrupt_poll=tip_poll,
-                    cancelled=self.cfg.cancelled,
-                    step_id=step_id,
-                    step_index=idx,
-                    channel=self.cfg.channel,
-                    hide_markers=self.cfg.hide_markers,
-                    resolving=resolving,
-                    exchanges=outcome.parallel_exchanges,
-                    render_settle=self.cfg.render_settle,
-                    cycle_settle=self.cfg.cycle_settle,
-                    actuation_mark=self._actuation_mark(),
-                    sink=self.cfg.sink,
-                    artifacts=outcome.artifacts,
-                    deferred_writes=deferred_writes,
-                    websocket_log=websocket_log,
-                    secret_bearing=secret_bearing,
-                    mask_text=self.cfg.mask_text,
+                    self.cfg,
+                    step_io(
+                        wait_trace,
+                        alert_guard=self.cfg.alert_guard,
+                        exchanges=outcome.parallel_exchanges,
+                    ),
                 )
                 # Ahead of any retry below, which may act again.
                 before_shot.ensure()

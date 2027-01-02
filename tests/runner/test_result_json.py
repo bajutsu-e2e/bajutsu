@@ -19,6 +19,7 @@ from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.report import manifest_dict
 from bajutsu.common.report.manifest import SCHEMA_VERSION
 from bajutsu.common.runner import Lease, run_all
+from bajutsu.common.runner.options import EvidenceDirs, RunOptions
 from bajutsu.common.scenario import Redact, Scenario
 
 
@@ -33,7 +34,14 @@ def _read(run_dir: Path, sid: str) -> dict[str, Any]:
 
 def test_each_scenario_writes_its_own_result_json(tmp_path: Path) -> None:
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [_scenario("a"), _scenario("b")], _lease, run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [_scenario("a"), _scenario("b")],
+        _lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     for r in results:
         doc = _read(run_dir, r.sid)
@@ -46,7 +54,14 @@ def test_result_json_matches_the_manifest_entry(tmp_path: Path) -> None:
     # The same shape `manifest.json` carries under `scenarios`, so a reader of a crashed run's
     # partial records needs no second parser.
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [_scenario("a")], _failing_lease, run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [_scenario("a")],
+        _failing_lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     doc = _read(run_dir, results[0].sid)
     assert doc["scenario"]["ok"] is False
@@ -61,7 +76,14 @@ def test_config_redact_fields_do_not_mask_the_entrys_own_keys(tmp_path: Path) ->
     # masked in one record and not the other.
     eff = replace(_eff(), redact=Redact(fields=["reason"]))
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(eff, [_scenario("a")], _failing_lease, run_dir=run_dir)
+    results = run_all(
+        eff,
+        [_scenario("a")],
+        _failing_lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     doc = _read(run_dir, results[0].sid)
     assert "reason" in doc["scenario"]["steps"][0]
@@ -95,7 +117,17 @@ def test_crash_recovered_scenario_records_the_final_attempt(tmp_path: Path) -> N
         )
 
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [_scenario("a")], lease, run_dir=run_dir, crash_retries=1)
+    results = run_all(
+        _eff(),
+        [_scenario("a")],
+        lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            crash_retries=1,
+        ),
+    )
 
     assert calls["n"] == 2
     assert results[0].ok, results[0].failure
@@ -118,9 +150,13 @@ def test_secret_values_are_masked_in_result_json(tmp_path: Path) -> None:
         _eff(),
         [scenario],
         _lease,
-        run_dir=run_dir,
-        bindings={"secrets.token": secret},
-        secret_values=[secret],
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            bindings={"secrets.token": secret},
+            secret_values=[secret],
+        ),
     )
 
     # The assertion failed, so the secret really did reach the in-memory result text...
@@ -140,7 +176,14 @@ def test_result_json_is_on_disk_before_the_next_scenario_starts(tmp_path: Path) 
         seen_before_lease.append(sorted(p.parent.name for p in run_dir.glob("*/result.json")))
         return _lease(eff, scenario)
 
-    results = run_all(_eff(), [_scenario("a"), _scenario("b")], lease, run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [_scenario("a"), _scenario("b")],
+        lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     assert seen_before_lease == [[], [results[0].sid]]
 
@@ -148,14 +191,34 @@ def test_result_json_is_on_disk_before_the_next_scenario_starts(tmp_path: Path) 
 def test_parallel_workers_each_write_their_own_result_json(tmp_path: Path) -> None:
     run_dir = tmp_path / "runs" / "run1"
     scenarios = [_scenario(name) for name in ("a", "b", "c")]
-    results = run_all(_eff(), scenarios, _lease, run_dir=run_dir, workers=2)
+    results = run_all(
+        _eff(),
+        scenarios,
+        _lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            workers=2,
+        ),
+    )
 
     assert [_read(run_dir, r.sid)["scenario"]["scenario"] for r in results] == ["a", "b", "c"]
 
 
 def test_trace_driver_run_still_writes_result_json(tmp_path: Path) -> None:
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [_scenario("a")], _lease, run_dir=run_dir, trace_driver=True)
+    results = run_all(
+        _eff(),
+        [_scenario("a")],
+        _lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            trace_driver=True,
+        ),
+    )
 
     assert _read(run_dir, results[0].sid)["scenario"]["ok"] is True
     assert (run_dir / results[0].sid / "driver_trace.json").is_file()
@@ -174,7 +237,17 @@ def test_trace_driver_run_writes_result_json_before_the_trace(
         return original(self, name, data)
 
     monkeypatch.setattr(RunArtifactWriter, "write_json", _record)
-    run_all(_eff(), [_scenario("a")], _lease, run_dir=tmp_path / "run1", trace_driver=True)
+    run_all(
+        _eff(),
+        [_scenario("a")],
+        _lease,
+        dirs=EvidenceDirs(
+            run_dir=tmp_path / "run1",
+        ),
+        options=RunOptions(
+            trace_driver=True,
+        ),
+    )
 
     assert written.index("result.json") < written.index("driver_trace.json")
 
@@ -195,7 +268,14 @@ def test_unencodable_result_is_warned_about_not_raised(
 
     monkeypatch.setattr(pipeline, "scenario_result_dict", lambda r: {"blob": b"\x00"})
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [_scenario("a"), _scenario("b")], _lease, run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [_scenario("a"), _scenario("b")],
+        _lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     assert [r.ok for r in results] == [True, True]
     assert "writing result.json failed" in caplog.text
@@ -211,7 +291,14 @@ def test_write_failure_is_warned_about_not_raised(
 
     monkeypatch.setattr(RunArtifactWriter, "write_json", _boom)
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [_scenario("a")], _lease, run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [_scenario("a")],
+        _lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
 
     assert results[0].ok, results[0].failure
     assert not (run_dir / results[0].sid / "result.json").exists()

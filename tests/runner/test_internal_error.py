@@ -16,6 +16,7 @@ from bajutsu.common.evidence import FileSink
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.orchestrator import run_scenario
 from bajutsu.common.runner import Lease, run_and_report
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.scenario import Scenario
 
 # Both quote kinds and a backslash, so `repr` escapes the `'` as well as the backslash.
@@ -60,8 +61,10 @@ def _run(tmp_path: Path, first: dict[str, Any], error: BaseException | None = No
         _lease(runs / "run1", error or ValueError(f"bad value {_SECRET!r}")),
         runs,
         "run1",
-        bindings={"secrets.API_TOKEN": _SECRET},
-        secret_values=[_SECRET],
+        options=RunOptions(
+            bindings={"secrets.API_TOKEN": _SECRET},
+            secret_values=[_SECRET],
+        ),
     )
 
 

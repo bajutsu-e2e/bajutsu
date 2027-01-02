@@ -41,6 +41,7 @@ from bajutsu.common.runner.hook_scratch import (
     remove_scratch,
 )
 from bajutsu.common.runner.hook_session import HookSession, start_session
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.runner.pipeline import run_all
 from bajutsu.common.runner.web_context_tokens import resolve_context_tokens, resolve_state_path
 from bajutsu.common.scenario import Scenario
@@ -96,7 +97,14 @@ def _run(eff: Effective, session: HookSession, *scenarios: Scenario) -> tuple[li
         leased.append((block, state is not None and Path(state).is_file()))
         return _lease(e, s)
 
-    return run_all(eff, list(scenarios), lease, hooks=session), leased
+    return run_all(
+        eff,
+        list(scenarios),
+        lease,
+        options=RunOptions(
+            hooks=session,
+        ),
+    ), leased
 
 
 def test_a_before_run_state_file_reaches_the_lease_and_is_removed_after(tmp_path: Path) -> None:
