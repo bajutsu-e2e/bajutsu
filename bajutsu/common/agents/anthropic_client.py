@@ -31,6 +31,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from typing import Any
 
 from bajutsu.common.agents.ai_config import AiConfig, resolve_provider
@@ -66,7 +67,10 @@ def _ant_token_result() -> tuple[int, str, str]:
     return result.returncode, result.stdout.strip(), result.stderr.strip()
 
 
-def _ant_access_token(ai: AiConfig | None = None) -> str:  # noqa: ARG001  # provider-probe shape
+def _ant_access_token(
+    ai: AiConfig | None = None,  # noqa: ARG001  # provider-probe shape
+    token_result: Callable[[], tuple[int, str, str]] | None = None,
+) -> str:
     """The bearer token for the `ant` provider, read from the Anthropic CLI (BE-0163).
 
     Raises:
@@ -81,7 +85,7 @@ def _ant_access_token(ai: AiConfig | None = None) -> str:  # noqa: ARG001  # pro
             "api-key / bedrock."
         )
     try:
-        code, token, err = _ant_token_result()
+        code, token, err = (token_result or _ant_token_result)()
     except (OSError, subprocess.TimeoutExpired) as e:  # exec failure or a wedged CLI
         raise RuntimeError(f"could not run the `ant` CLI: {e}") from e
     if code != 0 or not token:
@@ -91,7 +95,9 @@ def _ant_access_token(ai: AiConfig | None = None) -> str:  # noqa: ARG001  # pro
     return token
 
 
-def ant_credential_gap() -> str | None:
+def ant_credential_gap(
+    token_result: Callable[[], tuple[int, str, str]] | None = None,
+) -> str | None:
     """Whether the `ant` provider can authenticate, or which gap token if not (BE-0163).
 
     The `ant` half of the Anthropic adapter's credential check (`bajutsu.common.ai.anthropic`), kept here
@@ -102,7 +108,7 @@ def ant_credential_gap() -> str | None:
     if shutil.which(ANT_BINARY) is None:
         return ANT_CLI_MISSING
     try:
-        code, token, _ = _ant_token_result()
+        code, token, _ = (token_result or _ant_token_result)()
     except (OSError, subprocess.TimeoutExpired):  # exec failure or a wedged CLI = no credential
         return ANT_CLI_UNAUTHENTICATED
     return None if code == 0 and token else ANT_CLI_UNAUTHENTICATED
@@ -145,7 +151,12 @@ def key_withheld(ai: AiConfig | None) -> str | None:
     return secret_scope.refusal(withheld, policy.source) if withheld else None
 
 
-def make_client(client: Any = None, ai: AiConfig | None = None) -> Any:
+def make_client(
+    client: Any = None,
+    ai: AiConfig | None = None,
+    *,
+    ant_token_result: Callable[[], tuple[int, str, str]] | None = None,
+) -> Any:
     """Return the Anthropic SDK client for the resolved provider.
 
     ``client`` short-circuits the factory — it is the injection seam the AI classes use in tests.
@@ -188,7 +199,7 @@ def make_client(client: Any = None, ai: AiConfig | None = None) -> Any:
     if prov == "ant":
         # Bearer token from the Anthropic CLI's OAuth/SSO credential (BE-0163) — auth_token, not
         # api_key, so the SDK sends `Authorization: Bearer` and the subscription/SSO seat is billed.
-        return Anthropic(auth_token=_ant_access_token(ai), base_url=base_url)
+        return Anthropic(auth_token=_ant_access_token(ai, ant_token_result), base_url=base_url)
     key = api_key(ai)
     if not key:
         reason = key_withheld(ai) or f"${key_env(ai)} is unset"

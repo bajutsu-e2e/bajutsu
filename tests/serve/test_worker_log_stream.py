@@ -16,6 +16,7 @@ from typing import Any
 from urllib.error import URLError
 
 import pytest
+from _worker_fakes import answer_posts
 from conftest import StubArtifactStore
 from fastapi.testclient import TestClient
 
@@ -530,7 +531,7 @@ def _run_streaming(
         return _PrintingJob()
 
     monkeypatch.setattr(worker_execution, "execute_job_spec", execute)
-    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))  # keep hermetic
+    answer_posts(monkeypatch)  # keep hermetic
     out = worker_execution._run_with_heartbeat(
         {"cmd": "run"},
         job_id="j1",
@@ -958,7 +959,7 @@ def test_the_worker_hands_execute_job_spec_its_console_log_writer(
         return _PrintingJob()
 
     monkeypatch.setattr(worker_execution, "execute_job_spec", execute)
-    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))
+    answer_posts(monkeypatch)
     worker_execution._run_with_heartbeat(
         {"cmd": "run"},
         job_id="j1",

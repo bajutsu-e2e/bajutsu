@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
+import pytest
+
 from bajutsu.common.config import NotifyEndpoint
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.run.notify import (
@@ -24,6 +26,12 @@ from bajutsu.run.notify import (
     emit,
     emit_start,
 )
+
+
+@pytest.fixture
+def no_retry_delay(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Retry a failed webhook at once, so a test of the retries spends no time between them."""
+    monkeypatch.setattr("bajutsu.run.notify._functions._RETRY_DELAY", 0.0)
 
 
 def _res(name: str, ok: bool, failure: str | None = None, duration: float = 1.0) -> RunResult:
@@ -382,6 +390,7 @@ def test_deliver_success(monkeypatch: Any) -> None:
     assert _deliver("https://hook", {"text": "hi"}, masked="https://hook/***") is True
 
 
+@pytest.mark.usefixtures("no_retry_delay")
 def test_deliver_retry_on_error(monkeypatch: Any) -> None:
     call_count = 0
 
@@ -397,17 +406,16 @@ def test_deliver_retry_on_error(monkeypatch: Any) -> None:
         return resp
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-    monkeypatch.setattr("bajutsu.run.notify._functions._RETRY_DELAY", 0.0)
     assert _deliver("https://hook", {"text": "hi"}, masked="https://hook/***") is True
     assert call_count == 2
 
 
+@pytest.mark.usefixtures("no_retry_delay")
 def test_deliver_never_raises(monkeypatch: Any) -> None:
     def explode(req: Any, timeout: Any = None) -> Any:
         raise OSError("network down")
 
     monkeypatch.setattr(urllib.request, "urlopen", explode)
-    monkeypatch.setattr("bajutsu.run.notify._functions._RETRY_DELAY", 0.0)
     assert _deliver("https://hook", {"text": "hi"}, masked="https://hook/***") is False
 
 
@@ -606,6 +614,7 @@ def test_emit_start_skips_non_start_endpoints(monkeypatch: Any) -> None:
 # --- Review-driven edge case tests ---
 
 
+@pytest.mark.usefixtures("no_retry_delay")
 def test_deliver_exhausts_all_retries(monkeypatch: Any) -> None:
     call_count = 0
 
@@ -615,17 +624,16 @@ def test_deliver_exhausts_all_retries(monkeypatch: Any) -> None:
         raise urllib.error.HTTPError("https://hook", 500, "ISE", {}, None)  # type: ignore[arg-type]
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-    monkeypatch.setattr("bajutsu.run.notify._functions._RETRY_DELAY", 0.0)
     assert _deliver("https://hook", {"text": "hi"}, masked="https://hook/***") is False
     assert call_count == 3  # initial + 2 retries
 
 
+@pytest.mark.usefixtures("no_retry_delay")
 def test_emit_delivery_failure_returns_false(monkeypatch: Any) -> None:
     def explode(req: Any, timeout: Any = None) -> Any:
         raise OSError("network down")
 
     monkeypatch.setattr(urllib.request, "urlopen", explode)
-    monkeypatch.setattr("bajutsu.run.notify._functions._RETRY_DELAY", 0.0)
     results = [_res("s", False, "err")]
     fired = emit(
         results,
@@ -710,6 +718,7 @@ def test_emit_mixed_start_and_failure(monkeypatch: Any) -> None:
 # --- CodeQL clear-text-logging regression (alerts #71-73) ---
 
 
+@pytest.mark.usefixtures("no_retry_delay")
 def test_emit_failure_logs_never_contain_resolved_secret(monkeypatch: Any, caplog: Any) -> None:
     """The failure/retry log label must come from the endpoint's un-interpolated URL
     template, never from the secret-resolved URL — else the webhook secret (or the host
@@ -721,7 +730,6 @@ def test_emit_failure_logs_never_contain_resolved_secret(monkeypatch: Any, caplo
         raise OSError("network down")
 
     monkeypatch.setattr(urllib.request, "urlopen", explode)
-    monkeypatch.setattr("bajutsu.run.notify._functions._RETRY_DELAY", 0.0)
 
     secret_url = "https://hooks.slack.com/services/T00/B00/SECRETVALUE"
     results = [_res("s", False, "err")]
@@ -775,6 +783,7 @@ def test_emit_unexpected_error_log_names_endpoint_once(monkeypatch: Any, caplog:
     assert "endpoint '${secrets.HOOK}'" in log_text
 
 
+@pytest.mark.usefixtures("no_retry_delay")
 def test_emit_start_failure_logs_never_contain_resolved_secret(
     monkeypatch: Any, caplog: Any
 ) -> None:
@@ -784,7 +793,6 @@ def test_emit_start_failure_logs_never_contain_resolved_secret(
         raise OSError("network down")
 
     monkeypatch.setattr(urllib.request, "urlopen", explode)
-    monkeypatch.setattr("bajutsu.run.notify._functions._RETRY_DELAY", 0.0)
 
     secret_url = "https://hooks.slack.com/services/T00/B00/SECRETVALUE"
     with caplog.at_level(logging.WARNING, logger="bajutsu.run.notify"):

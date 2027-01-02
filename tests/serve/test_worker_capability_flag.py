@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 import typer
+from _worker_fakes import fake_advertised_capabilities
 
 from bajutsu.serve.cli import worker as worker_mod
 from bajutsu.serve.cli import worker_capabilities, worker_execution, worker_http
@@ -154,7 +155,7 @@ def test_the_worker_loop_hands_its_file_to_every_leased_job(
 
     monkeypatch.setattr(worker_http, "post_json", fake_post)
     monkeypatch.setattr(worker_execution, "execute_job_spec", fake_execute)
-    monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *_a: ["platform:ios"])
+    fake_advertised_capabilities(monkeypatch)
     monkeypatch.setattr(worker_capabilities, "devicectl_capabilities", lambda **_k: set())
     with pytest.raises(_Stop):
         worker_mod.worker(

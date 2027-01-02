@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 import httpx
 import pytest
 from _shared import FakeProc
+from _worker_fakes import answer_posts, fake_advertised_capabilities
 from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
@@ -183,7 +184,7 @@ def test_a_local_start_queues_a_run_and_a_worker_runs_it(
     monkeypatch.setenv(
         "PYTHONPATH", os.pathsep.join(p for p in (str(site), os.environ.get("PYTHONPATH")) if p)
     )
-    monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *_a: ["platform:ios"])
+    fake_advertised_capabilities(monkeypatch)
     # The worker's own spawn records the environment its run gets, then runs it for real.
     seen: dict[str, Any] = {}
     real_execute = execute_job_spec
@@ -764,7 +765,7 @@ def test_a_platform_with_no_driver_yet_is_left_out_rather_than_raising(
 def test_a_worker_without_the_servers_files_fails_the_job_clearly(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (200, {}))
+    answer_posts(monkeypatch)
     result, abandoned, _work = worker_execution._run_with_heartbeat(
         {"job_id": "1", "cmd": ["bajutsu", "run"], "cwd": str(tmp_path / "not-on-this-machine")},
         job_id="1",
@@ -795,7 +796,7 @@ def test_an_uploaded_bundle_runs_on_a_same_machine_worker(
     monkeypatch.setenv(
         "PYTHONPATH", os.pathsep.join(p for p in (str(site), os.environ.get("PYTHONPATH")) if p)
     )
-    monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *_a: ["platform:ios"])
+    fake_advertised_capabilities(monkeypatch)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr(
@@ -853,7 +854,7 @@ def test_a_signal_while_idle_ends_the_poll_loop_with_the_signals_code(
         return 204, {}
 
     monkeypatch.setattr(worker_http, "post_json", post)
-    monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *_a: ["platform:ios"])
+    fake_advertised_capabilities(monkeypatch)
     workdir = tmp_path / "work"
     with pytest.raises(typer.Exit) as stopped:
         worker_mod.worker(

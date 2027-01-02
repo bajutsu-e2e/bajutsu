@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _worker_fakes import answer_posts
 from conftest import FakeObjectStore
 from sqlalchemy import create_engine
 from typer.testing import CliRunner
@@ -524,11 +525,10 @@ def test_a_second_stop_ends_the_wait_for_the_slots() -> None:
     assert shutdown.now
 
 
-def test_a_slot_that_fails_frees_its_place(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_a_slot_that_fails_frees_its_place(tmp_path: Path) -> None:
     def boom(*_a: Any, **_k: Any) -> Any:
         raise RuntimeError("unexpected")
 
-    monkeypatch.setattr(worker_slots, "_run_with_heartbeat", boom)
     freed: list[bool] = []
     dirs = worker_workspace._SlotDirs(tmp_path)
     worker_slots._run_slot(
@@ -543,14 +543,13 @@ def test_a_slot_that_fails_frees_its_place(monkeypatch: pytest.MonkeyPatch, tmp_
         heartbeat_interval=0.05,
         worker_file=None,
         environment="devicefarm",
+        run_job=boom,
     )
     assert freed == [True]
     assert dirs.acquire() == tmp_path / ".slots" / "0"
 
 
-def test_a_slot_whose_run_raises_leaves_no_batch_tree_behind(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_a_slot_whose_run_raises_leaves_no_batch_tree_behind(tmp_path: Path) -> None:
     # The job's tree holds the uploaded binary; the reused slot directory must not keep it.
     staged: list[Path] = []
 
@@ -561,7 +560,6 @@ def test_a_slot_whose_run_raises_leaves_no_batch_tree_behind(
         (tree / "app.apk").write_bytes(b"APK")
         raise RuntimeError("unexpected")
 
-    monkeypatch.setattr(worker_slots, "_run_with_heartbeat", boom)
     dirs = worker_workspace._SlotDirs(tmp_path)
     worker_slots._run_slot(
         body={"job_id": "j1", "group_id": "g1", "spec": {"materials": {"a.yaml": ""}}},
@@ -575,6 +573,7 @@ def test_a_slot_whose_run_raises_leaves_no_batch_tree_behind(
         heartbeat_interval=0.05,
         worker_file=None,
         environment="devicefarm",
+        run_job=boom,
     )
     assert not (tmp_path / ".slots" / "0" / ".batch").exists()
     # Nor does the group's staging directory outlive its last job.
@@ -591,7 +590,6 @@ def test_a_slot_whose_run_raises_leaves_no_batch_tree_behind(
     ids=["an override job", "a non-batch worker", "an unusable group directory"],
 )
 def test_a_grouped_job_that_cannot_use_its_group_s_directory_still_runs(
-    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     group_id: str,
     spec: dict[str, Any],
@@ -604,7 +602,6 @@ def test_a_grouped_job_that_cannot_use_its_group_s_directory_still_runs(
         runs.append((spec, group))
         raise RuntimeError("stop")
 
-    monkeypatch.setattr(worker_slots, "_run_with_heartbeat", run)
     worker_slots._run_slot(
         body={
             "job_id": "j1",
@@ -622,6 +619,7 @@ def test_a_grouped_job_that_cannot_use_its_group_s_directory_still_runs(
         heartbeat_interval=0.05,
         worker_file=None,
         environment=environment,
+        run_job=run,
     )
     [(ran, group)] = runs
     assert group is None
@@ -659,9 +657,7 @@ def test_a_malformed_lease_frees_its_place_and_takes_no_workspace(tmp_path: Path
     assert not (tmp_path / ".slots").exists()
 
 
-def test_a_failing_lease_loop_still_lets_in_flight_leases_lapse(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_failing_lease_loop_still_lets_in_flight_leases_lapse(tmp_path: Path) -> None:
     shutdown = worker_slots._SlotShutdown()
     lost = threading.Event()
     shutdown.attach(lost)  # a slot already in flight
@@ -669,7 +665,6 @@ def test_a_failing_lease_loop_still_lets_in_flight_leases_lapse(
     def boom(*_a: Any) -> Any:
         raise RuntimeError("lease exploded")
 
-    monkeypatch.setattr(worker_slots, "_lease_bundle", boom)
     with pytest.raises(RuntimeError, match="lease exploded"):
         worker_slots._serve_slots(
             url="http://server",
@@ -684,6 +679,7 @@ def test_a_failing_lease_loop_still_lets_in_flight_leases_lapse(
             shutdown=shutdown,
             stopped=lambda: False,
             environment="devicefarm",
+            lease_bundle=boom,
         )
     assert shutdown.stopping and lost.is_set()
 
@@ -692,7 +688,6 @@ def test_a_slot_whose_thread_cannot_start_gives_its_place_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     leases = iter([[{"job_id": "j1", "spec": {}}], []])
-    monkeypatch.setattr(worker_slots, "_lease_bundle", lambda *_a: next(leases))
 
     class _NoStart(threading.Thread):
         def start(self) -> None:
@@ -714,6 +709,7 @@ def test_a_slot_whose_thread_cannot_start_gives_its_place_back(
             shutdown=shutdown,
             stopped=lambda: False,
             environment="devicefarm",
+            lease_bundle=lambda *_a: next(leases),
         )
     assert shutdown.stopping
 
@@ -912,7 +908,7 @@ def test_a_bundle_lease_keeps_every_runnable_body_and_warns_on_the_rest(
     answer: Any,
     jobs: list[str],
 ) -> None:
-    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (200, answer))
+    answer_posts(monkeypatch, 200, answer)
 
     bodies = worker_lease._lease_bundle("http://server", None, "w1", [], 3, "devicefarm")
 

@@ -13,9 +13,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _cli_fakes import skip_launch_hooks
 from run_cli import invoke
 from typer.testing import CliRunner
 
+import bajutsu.cli._shared as cli_shared
 from bajutsu.cli import app
 from bajutsu.cli._shared import _resolve_browser, _resolve_language
 from bajutsu.common.config import Effective, IosConfig, WebConfig, load_config, resolve
@@ -494,7 +496,7 @@ def test_record_writes_the_authored_scenario(
     )
     monkeypatch.setattr(rec, "make_agent", lambda *a, **k: object())
     monkeypatch.setattr(rec, "launch_driver", lambda *a, **k: (object(), None))
-    monkeypatch.setattr("bajutsu.cli._shared._start_hooks_or_exit", lambda *a, **k: None)
+    skip_launch_hooks(monkeypatch, cli_shared)
     monkeypatch.setattr(rec, "record_loop", lambda *a, **k: authored)
 
     cfg = tmp_path / "bajutsu.config.yaml"
@@ -554,7 +556,7 @@ def test_record_needs_human_handoff_exits_3(
     )
     monkeypatch.setattr(rec, "make_agent", lambda *a, **k: object())
     monkeypatch.setattr(rec, "launch_driver", lambda *a, **k: (object(), None))
-    monkeypatch.setattr("bajutsu.cli._shared._start_hooks_or_exit", lambda *a, **k: None)
+    skip_launch_hooks(monkeypatch, cli_shared)
 
     def _needs_human(*_a: object, **_k: object) -> object:
         usage.record({"input_tokens": 7, "output_tokens": 3})
@@ -602,7 +604,7 @@ def test_record_incomplete_exits_1_and_writes_no_scenario(
     )
     monkeypatch.setattr(rec, "make_agent", lambda *a, **k: object())
     monkeypatch.setattr(rec, "launch_driver", lambda *a, **k: (object(), None))
-    monkeypatch.setattr("bajutsu.cli._shared._start_hooks_or_exit", lambda *a, **k: None)
+    skip_launch_hooks(monkeypatch, cli_shared)
 
     def _never_finishes(*_a: object, **_k: object) -> object:
         # The spend of an unfinished recording is still reported.
@@ -670,7 +672,7 @@ def test_record_device_error_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyP
         "bajutsu.common.backend_cli.simctl.resolve_udid", lambda u, run=None: "FAKE-UDID"
     )
     monkeypatch.setattr(rec, "make_agent", lambda *a, **k: object())
-    monkeypatch.setattr("bajutsu.cli._shared._start_hooks_or_exit", lambda *a, **k: None)
+    skip_launch_hooks(monkeypatch, cli_shared)
     monkeypatch.setattr(rec, "launch_driver", no_device)
     r = invoke(
         runner,
@@ -2567,7 +2569,7 @@ def test_crawl_web_builds_one_browser_lane_per_worker(
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")  # clear the credential gate (guide is lazy)
     monkeypatch.setattr("bajutsu.cli._shared.ensure_web_runtime", lambda *a, **k: None)
     monkeypatch.setattr("bajutsu.cli._shared.select_actuator", lambda *a, **k: "playwright")
-    monkeypatch.setattr("bajutsu.cli._shared._start_hooks_or_exit", lambda *a, **k: None)
+    skip_launch_hooks(monkeypatch, cli_shared)
 
     launched = {"n": 0}
 

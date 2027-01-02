@@ -7,12 +7,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _worker_fakes import answer_posts
 from sqlalchemy import Engine
 
 from bajutsu import serve as srv
 from bajutsu.serve import operations as ops
 from bajutsu.serve.capabilities import claim_refusal
-from bajutsu.serve.cli import worker_capabilities, worker_execution, worker_http
+from bajutsu.serve.cli import worker_capabilities, worker_execution
 from bajutsu.serve.logbus import InMemoryLogBus
 from bajutsu.serve.server.db import SqlRepository
 from bajutsu.serve.server.db_executor import DbQueueExecutor
@@ -75,7 +76,7 @@ def test_a_lease_from_a_server_before_this_item_is_not_rechecked(tmp_path: Path)
 def test_a_refused_claim_fails_before_anything_is_fetched(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (200, {}))
+    answer_posts(monkeypatch)
 
     def fetch(*_a: Any, **_k: Any) -> Any:
         raise AssertionError("a refused claim must not fetch the bundle")

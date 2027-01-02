@@ -14,6 +14,7 @@ from typing import Any, cast
 
 import pytest
 from _runner import _eff, _ios_eff, _web_eff
+from _xcuitest_env_fakes import fix_bridge_port
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import AndroidConfig, Effective, ResolvedPreconditions
@@ -518,10 +519,7 @@ def test_xcuitest_environment_start_launches_runner_and_creates_driver(
         simctl_calls.append(args)
         return ""
 
-    monkeypatch.setattr(
-        "bajutsu.common.platform_lifecycle.environments.xcuitest.xcuitest_environment._allocate_port",
-        lambda: 54321,
-    )
+    fix_bridge_port(monkeypatch, lambda: 54321)
 
     popen_calls: list[dict[str, Any]] = []
 
@@ -601,10 +599,7 @@ def test_xcuitest_environment_applies_permissions_before_the_runner_launches(
         simctl_calls.append(args)
         return ""
 
-    monkeypatch.setattr(
-        "bajutsu.common.platform_lifecycle.environments.xcuitest.xcuitest_environment._allocate_port",
-        lambda: 54321,
-    )
+    fix_bridge_port(monkeypatch, lambda: 54321)
 
     popen_started_after_privacy: list[bool] = []
 
@@ -824,10 +819,7 @@ def test_spawn_cold_discards_a_never_ready_runner(
     from bajutsu.common.config import XcuitestConfig
     from bajutsu.common.drivers.xcuitest import XcuitestChannelError
 
-    monkeypatch.setattr(
-        "bajutsu.common.platform_lifecycle.environments.xcuitest.xcuitest_environment._allocate_port",
-        lambda: 12345,
-    )
+    fix_bridge_port(monkeypatch, lambda: 12345)
     # Shrink the cold-startup ceiling so a never-ready wait fails in one poll rather than 120s.
     monkeypatch.setattr(
         "bajutsu.common.platform_lifecycle.environments.xcuitest._functions._RUNNER_STARTUP_TIMEOUT_S",
@@ -885,10 +877,7 @@ def test_xcuitest_environment_forwards_preconditions_to_runner_env(
 
     from bajutsu.common.config import XcuitestConfig
 
-    monkeypatch.setattr(
-        "bajutsu.common.platform_lifecycle.environments.xcuitest.xcuitest_environment._allocate_port",
-        lambda: 11111,
-    )
+    fix_bridge_port(monkeypatch, lambda: 11111)
 
     popen_calls: list[dict[str, Any]] = []
 

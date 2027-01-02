@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import secrets
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -38,14 +38,20 @@ class SqlSessionStore:
     expired rows so the table stays bounded; the engine is injected so a test can hand in an
     in-memory SQLite."""
 
-    def __init__(self, engine: Engine, *, ttl: int = _DEFAULT_TTL) -> None:
+    def __init__(
+        self,
+        engine: Engine,
+        *,
+        ttl: int = _DEFAULT_TTL,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
         self._engine = engine
+        self._clock = clock
         self._ttl = ttl
         self._last_sweep: datetime | None = None
 
-    @staticmethod
-    def _now() -> datetime:
-        return datetime.now(UTC)
+    def _now(self) -> datetime:
+        return datetime.now(UTC) if self._clock is None else self._clock()
 
     @staticmethod
     def _ensure_aware(dt: datetime) -> datetime:

@@ -24,6 +24,7 @@ from typing import Any
 
 import pytest
 from _shared import FakeProc
+from _worker_fakes import fake_advertised_capabilities
 from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
@@ -190,7 +191,7 @@ def _worker_thread(
         return resp.status_code, (resp.json() if resp.content else {})
 
     monkeypatch.setattr(worker_http, "post_json", post)
-    monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *_a: ["platform:ios"])
+    fake_advertised_capabilities(monkeypatch)
 
     def loop() -> None:
         with contextlib.suppress(_StopLoop):

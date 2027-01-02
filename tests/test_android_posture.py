@@ -190,15 +190,12 @@ def test_a_fold_keeps_the_requested_rotation_not_the_apps() -> None:
     assert emulator.rotation == 0
 
 
-def test_a_dump_naming_no_display_keeps_the_last_lit_one(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_a_dump_naming_no_display_keeps_the_last_lit_one(tmp_path: Path) -> None:
     captured: list[list[str]] = []
-    monkeypatch.setattr(
-        adb.Env, "_run_capture", staticmethod(lambda cmd, path: captured.append(cmd))
-    )
     dumps = [_TWO, ""]
-    driver = AdbDriver(_SERIAL, run=lambda argv: dumps.pop(0))
+    driver = AdbDriver(
+        _SERIAL, run=lambda argv: dumps.pop(0), capture=lambda cmd, _path: captured.append(cmd)
+    )
     for name in "ab":
         driver.screenshot(str(tmp_path / f"{name}.png"))
     assert [cmd[-1] for cmd in captured] == ["22", "22"]
@@ -306,16 +303,14 @@ def test_a_restore_the_guest_never_applies_warns(
     assert "did not return to its starting posture" in caplog.text
 
 
-def test_an_unlistable_display_falls_back_to_the_default_capture(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_an_unlistable_display_falls_back_to_the_default_capture(tmp_path: Path) -> None:
     captured: list[list[str]] = []
-    monkeypatch.setattr(
-        adb.Env, "_run_capture", staticmethod(lambda cmd, path: captured.append(cmd))
+    driver = AdbDriver(
+        _SERIAL,
+        run=_failing_on(_Emulator(), "dumpsys display"),
+        capture=lambda cmd, _path: captured.append(cmd),
     )
-    AdbDriver(_SERIAL, run=_failing_on(_Emulator(), "dumpsys display")).screenshot(
-        str(tmp_path / "a.png")
-    )
+    driver.screenshot(str(tmp_path / "a.png"))
     assert captured == [adb.screencap_cmd(_SERIAL)]
 
 
@@ -357,19 +352,16 @@ _ONE = '  DisplayDeviceInfo{"Built-in Screen": uniqueId="local:11", 1768 x 2208,
 
 @pytest.mark.parametrize(("dump", "expected"), [(_TWO, ["-d", "22"]), (_ONE, [])])
 def test_the_screenshot_names_the_lit_display_only_when_there_are_several(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, dump: str, expected: list[str]
+    tmp_path: Path, dump: str, expected: list[str]
 ) -> None:
     captured: list[list[str]] = []
-    monkeypatch.setattr(
-        adb.Env, "_run_capture", staticmethod(lambda cmd, path: captured.append(cmd))
-    )
     calls: list[list[str]] = []
 
     def run(argv: list[str]) -> str:
         calls.append(argv)
         return dump
 
-    driver = AdbDriver(_SERIAL, run=run)
+    driver = AdbDriver(_SERIAL, run=run, capture=lambda cmd, _path: captured.append(cmd))
     driver.screenshot(str(tmp_path / "a.png"))
     driver.screenshot(str(tmp_path / "b.png"))
     assert captured[0] == adb.screencap_cmd(_SERIAL) + expected
@@ -377,16 +369,13 @@ def test_the_screenshot_names_the_lit_display_only_when_there_are_several(
     assert len(calls) == (2 if expected else 1)
 
 
-def test_a_two_display_device_always_names_one(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_a_two_display_device_always_names_one(tmp_path: Path) -> None:
     captured: list[list[str]] = []
-    monkeypatch.setattr(
-        adb.Env, "_run_capture", staticmethod(lambda cmd, path: captured.append(cmd))
-    )
     dark = _TWO.replace("state ON", "state OFF")
     dumps = [dark, _TWO, dark]
-    driver = AdbDriver(_SERIAL, run=lambda argv: dumps.pop(0))
+    driver = AdbDriver(
+        _SERIAL, run=lambda argv: dumps.pop(0), capture=lambda cmd, _path: captured.append(cmd)
+    )
     for name in "abc":
         driver.screenshot(str(tmp_path / f"{name}.png"))
     assert [cmd[-1] for cmd in captured] == ["11", "22", "22"]

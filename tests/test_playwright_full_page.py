@@ -8,12 +8,12 @@ with the same reads (placement of fixed elements, relayout, lazy loads) is pinne
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _playwright_fakes import use_playwright_errors
 from PIL import Image
 
 from bajutsu.common.drivers import base
@@ -32,9 +32,7 @@ class _PwError(Exception):
 
 @pytest.fixture(autouse=True)
 def _playwright_errors(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        sys.modules["bajutsu.common.drivers.playwright._functions"], "_PW_ERRORS", (_PwError,)
-    )
+    use_playwright_errors(monkeypatch, (_PwError,))
 
 
 def _state(**over: Any) -> dict[str, Any]:

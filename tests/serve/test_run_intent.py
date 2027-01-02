@@ -7,6 +7,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
+from _worker_fakes import answer_posts
 
 from bajutsu.serve.capabilities import RUN_INTENT_CAPABILITY, can_serve
 from bajutsu.serve.commands import run_command
@@ -190,7 +191,7 @@ def test_a_leased_intent_job_runs_in_its_workers_form(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, environment: str, form: str, checkpointed: bool
 ) -> None:
     # Only a batch stores its run's ARN, so a re-lease resumes it (BE-0448).
-    from bajutsu.serve.cli import worker_execution, worker_http
+    from bajutsu.serve.cli import worker_execution
     from bajutsu.serve.logbus import InMemoryLogBus
 
     ran: dict[str, object] = {}
@@ -199,7 +200,7 @@ def test_a_leased_intent_job_runs_in_its_workers_form(
         ran.update(spec=spec, checkpoint=kw.get("batch_checkpoint"))
         return Job()
 
-    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (200, {}))
+    answer_posts(monkeypatch)
     monkeypatch.setattr(
         worker_execution, "_workspace_or_failure", lambda work, *_a, **_k: (work, None)
     )

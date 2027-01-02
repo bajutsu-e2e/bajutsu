@@ -9,6 +9,7 @@ import re
 import shutil
 import tempfile
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -279,6 +280,7 @@ def _workspace_or_failure(
     *,
     app_url: Any = None,
     group: _GroupDir | None = None,
+    bundle_workspace: Callable[[Path, dict[str, Any], Any], Path] | None = None,
 ) -> tuple[Path, dict[str, Any] | None]:
     """The workspace to run this job from, or the failed result to post when none can be prepared.
 
@@ -299,7 +301,7 @@ def _workspace_or_failure(
     workspace still receives the materials `execute_job_spec` writes, and the run's output.
     """
     try:
-        base = _bundle_workspace(work, spec, bundle_urls)
+        base = (bundle_workspace or _bundle_workspace)(work, spec, bundle_urls)
         if group is None:
             _place_batch_app(base, spec, app_url)
         else:

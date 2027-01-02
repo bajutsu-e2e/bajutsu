@@ -20,6 +20,7 @@ from _playwright_fakes import (
     element_record,
     fake_page_driver,
     framed_page_driver,
+    use_playwright_errors,
 )
 
 from bajutsu.common.devices import errors as device_errors
@@ -240,7 +241,7 @@ def test_playwright_error_types_memoize_and_survive_a_missing_import(
 
     from bajutsu.common.drivers.playwright import _functions as pf
 
-    monkeypatch.setattr(pf, "_PW_ERRORS", None)
+    use_playwright_errors(monkeypatch, None)
     real_import = builtins.__import__
 
     def _no_playwright(name: str, *args: Any, **kwargs: Any) -> Any:
@@ -251,7 +252,7 @@ def test_playwright_error_types_memoize_and_survive_a_missing_import(
     monkeypatch.setattr(builtins, "__import__", _no_playwright)
     assert pf._playwright_error_types() == ()
     monkeypatch.setattr(builtins, "__import__", real_import)
-    monkeypatch.setattr(pf, "_PW_ERRORS", None)
+    use_playwright_errors(monkeypatch, None)
     fake = types.ModuleType("playwright.sync_api")
     fake.Error = ValueError  # type: ignore[attr-defined]
     fake.TimeoutError = KeyError  # type: ignore[attr-defined]

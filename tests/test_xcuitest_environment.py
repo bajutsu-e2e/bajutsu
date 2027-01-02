@@ -29,6 +29,7 @@ from _xcuitest_env_fakes import (
     FakeRunnerProc,
     device_json,
     fake_toolchain,
+    fix_bridge_port,
     globals_plist,
     patch_group_signals,
     write_runner,
@@ -351,9 +352,7 @@ def test_a_real_device_runner_is_reached_through_a_usbmux_bridge(
 
     monkeypatch.setattr(subprocess, "Popen", _popen)
     monkeypatch.setattr(backends, "make_driver", _make_driver)
-    monkeypatch.setattr(
-        xcuitest_env_impl, "_allocate_port", lambda: pytest.fail("a real device needs the bridge")
-    )
+    fix_bridge_port(monkeypatch, lambda: pytest.fail("a real device needs the bridge"))
     patch_group_signals(monkeypatch)
     env = XcuitestEnvironment("xcuitest", _DEVICE_UDID, env_run=lambda *_a, **_k: "")
     env.start(_device_eff(test_runner=str(write_runner(tmp_path))), ResolvedPreconditions())
@@ -1621,7 +1620,7 @@ def test_result_bundle_path_is_cleared_before_the_spawn(
     monkeypatch.setenv(_RESULT_BUNDLE_ENV, str(bundles))
     _, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    monkeypatch.setattr(xcuitest_env_impl, "_allocate_port", lambda: 4242)
+    fix_bridge_port(monkeypatch, lambda: 4242)
     stale = bundles / "result-UDID-4242.xcresult"
     stale.mkdir(parents=True)
     (stale / "Info.plist").write_bytes(b"leftover")
@@ -1643,7 +1642,7 @@ def test_a_leftover_that_survives_the_clearing_degrades_to_no_bundles(
     monkeypatch.setenv(_RESULT_BUNDLE_ENV, str(bundles))
     popen_argvs, _, run = fake_toolchain(monkeypatch)
     env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
-    monkeypatch.setattr(xcuitest_env_impl, "_allocate_port", lambda: 4242)
+    fix_bridge_port(monkeypatch, lambda: 4242)
     bundles.mkdir(parents=True)
     (bundles / "result-UDID-4242.xcresult").write_text("not a directory")
 

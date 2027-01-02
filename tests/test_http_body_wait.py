@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+from _http_step_fakes import fake_http_send
 from conftest import el
 
 from bajutsu.common.cancellation import RunCancelled
@@ -320,7 +321,7 @@ def test_request_timeout_replaces_the_thirty_second_limit(monkeypatch: pytest.Mo
         limits.append(timeout)
         return http_handler._Response(200, {}, b"ok")
 
-    monkeypatch.setattr(http_handler, "_send", send)
+    fake_http_send(monkeypatch, send)
     _run(HttpRequest.model_validate({"url": "https://x", "requestTimeout": 90}), FakeClock())
     _run(HttpRequest.model_validate({"url": "https://x"}), FakeClock())
     _run(
@@ -523,7 +524,7 @@ def test_a_request_thread_that_leaves_no_result_fails_the_step(
     def interrupted(_request: object, _timeout: float) -> http_handler._Response:
         raise SystemExit
 
-    monkeypatch.setattr(http_handler, "_send", interrupted)
+    fake_http_send(monkeypatch, interrupted)
     with pytest.raises(base.SelectorError, match="thread ended early"):
         http_handler._do_http(HttpRequest.model_validate({"url": "https://x"}), {})
 
