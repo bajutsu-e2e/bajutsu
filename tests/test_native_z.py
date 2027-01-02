@@ -406,7 +406,7 @@ def test_zorder_responder_latches_on_a_permanent_http_error() -> None:
         pytest.param({"elements": "not a list"}, id="elements-not-a-list"),
     ],
 )
-def test_zorder_responder_reports_nothing_for_a_non_object_reply(payload: Any) -> None:
+def test_zorder_responder_reports_nothing_for_a_non_object_reply(payload: object) -> None:
     # Loopback is not isolated between apps, so the reply need not be bajutsu's own responder —
     # a malformed top-level shape must degrade to the same absence, not raise into the caller's
     # own element query.

@@ -6,7 +6,6 @@ import json
 import re
 import urllib.error
 from pathlib import Path
-from typing import Any
 
 import pytest
 from _shared import (
@@ -253,7 +252,7 @@ def test_hosted_backend_serves_frontend_modules(tmp_path: Path) -> None:
         )
     ],
 )
-def test_serve_assets_present(name: Any) -> None:
+def test_serve_assets_present(name: str) -> None:
     """Guard against a template file going missing from the package — including every serve.*.mjs
     ES module (BE-0247), which handler.py serves at its own route."""
     # BE-0560 unit 5: serve.css is now the three layers the handler concatenates.

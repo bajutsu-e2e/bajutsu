@@ -766,7 +766,7 @@ def test_the_token_reads_both_credentials_from_the_environment() -> None:
         pytest.param("act", id="act"),
     ],
 )
-def test_no_script_interpolates_an_expression(job: Any) -> None:
+def test_no_script_interpolates_an_expression(job: str) -> None:
     """A title or a branch name spliced into a script would run as shell."""
     for script in _run_scripts(job):
         assert "${{" not in script

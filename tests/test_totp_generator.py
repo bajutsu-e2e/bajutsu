@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 from functools import partial
-from typing import Any
 
 import pytest
 from conftest import el
@@ -152,7 +151,7 @@ def test_a_register_only_step_still_rejects_a_bad_secret() -> None:
         pytest.param("${main}", id="main"),
     ],
 )
-def test_no_token_can_read_a_registered_secret(text: Any) -> None:
+def test_no_token_can_read_a_registered_secret(text: str) -> None:
     # The key holds a `}`, which the `${...}` grammar cannot contain, so no spelling reaches it.
     bindings = {generator_key("main"): _SEED}
     step = Step.model_validate({"type": {"text": text, "into": {"id": "f"}}})

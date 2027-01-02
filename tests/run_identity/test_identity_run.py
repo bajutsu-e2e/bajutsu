@@ -82,7 +82,7 @@ def test_an_android_target_records_its_apk(tmp_path: Path) -> None:
         ),
     ],
 )
-def test_a_target_without_a_path_or_source_records_neither(config: Any, tmp_path: Path) -> None:
+def test_a_target_without_a_path_or_source_records_neither(config: str, tmp_path: Path) -> None:
     assert target_identity(resolve(load_config(config), "w").rebased(tmp_path), trusted=True) == {}
 
 

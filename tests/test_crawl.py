@@ -12,7 +12,6 @@ import json
 import time
 from collections.abc import Callable
 from dataclasses import replace
-from typing import Any
 
 import pytest
 from conftest import el, json_list, json_obj
@@ -497,7 +496,7 @@ def test_screenmap_round_trips_through_dict_for_resume() -> None:
         pytest.param(crawl.Action("tap_point", label="Home", point=(0.5, 0.9)), id="tap_point"),
     ],
 )
-def test_action_dict_round_trips_every_kind(a: Any) -> None:
+def test_action_dict_round_trips_every_kind(a: crawl.Action) -> None:
     assert serialize.action_from_dict(serialize.action_to_dict(a)) == a
 
 

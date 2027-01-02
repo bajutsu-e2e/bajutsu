@@ -10,7 +10,6 @@ import re
 import textwrap
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import pytest
 from conftest import json_list
@@ -92,7 +91,7 @@ def test_showcase_scenarios_parse() -> None:
         ),
     ],
 )
-def test_dedicated_lane_scenarios_carry_their_exclusion_tag(name: Any, tag: Any) -> None:
+def test_dedicated_lane_scenarios_carry_their_exclusion_tag(name: str, tag: str) -> None:
     # The bulk iOS lanes (demos/showcase/Makefile run-swiftui / run-uikit / run-flutter) skip these
     # files by tag alone; an untagged scenario silently rejoins a lane that can only fail it. The
     # scenario schema has no file-level `tags`, so the tag is repeated per scenario and nothing but

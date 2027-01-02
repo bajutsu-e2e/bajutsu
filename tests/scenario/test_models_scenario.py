@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 from pydantic import ValidationError
 
@@ -139,7 +137,9 @@ def test_interrupts_rejects_two_tip_kit_entries() -> None:
         ),
     ],
 )
-def test_interrupts_rejects_unknown_prompt_choice_or_tip_kit_value(entry: Any) -> None:
+def test_interrupts_rejects_unknown_prompt_choice_or_tip_kit_value(
+    entry: dict[str, object],
+) -> None:
     with pytest.raises(ValidationError):
         _scenario([entry])
 

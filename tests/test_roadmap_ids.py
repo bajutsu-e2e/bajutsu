@@ -6,8 +6,6 @@ check used to hardcode independently. These pin the three predicates the callers
 
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 
 from scripts.roadmap_ids import (
@@ -49,7 +47,7 @@ def test_numbered_match_exposes_id_and_slug() -> None:
         pytest.param("BE-0042", id="BE-0042"),
     ],
 )
-def test_non_item_names_are_rejected(name: Any) -> None:
+def test_non_item_names_are_rejected(name: str) -> None:
     # A bare id with no slug, too few/many digits, the placeholder token alone, and plain files are
     # all non-items — the shape requires ``BE-NNNN-<slug>`` or ``BE-XXXX-<slug>``.
     assert not is_item_dir(name), name

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -626,7 +625,7 @@ def test_hook_commands_parsed() -> None:
         pytest.param("mockServer", "{cmd: x, port: 1}", id="mockServer"),
     ],
 )
-def test_removed_services_blocks_name_their_replacement(block: Any, cmd: Any) -> None:
+def test_removed_services_blocks_name_their_replacement(block: str, cmd: str) -> None:
     # Both blocks left the schema with BE-0491; the loader reads neither name, so the error is the
     # whole migration path (the rule BE-0452 applied when it renamed the target's keys).
     with pytest.raises(ValidationError, match=r"hooks\.beforeRun"):
@@ -873,7 +872,7 @@ def test_rebased_preserves_xcuitest_device_type() -> None:
         pytest.param("/etc/passwd", id="absolute"),
     ],
 )
-def test_rebased_refuses_a_path_field_escaping_the_checkout(bad: Any) -> None:
+def test_rebased_refuses_a_path_field_escaping_the_checkout(bad: str) -> None:
     """A config path that climbs out of the checkout (`..` or absolute) is refused — confinement (BE-0051)."""
     eff = resolve(
         load_config(

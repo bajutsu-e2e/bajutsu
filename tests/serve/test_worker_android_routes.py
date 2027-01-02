@@ -7,11 +7,11 @@ from __future__ import annotations
 
 import subprocess
 from collections.abc import Callable
-from typing import Any
 
 import pytest
 
 from bajutsu.common.capability.route_tokens import route_tokens, worker_routes
+from bajutsu.common.capability.settings_support import Route
 from bajutsu.common.capability.worker_capability import (
     RESERVED_ROUTING_PREFIXES,
     WorkerCapability,
@@ -173,7 +173,7 @@ def test_the_route_prefix_is_reserved() -> None:
         pytest.param("web", id="web"),
     ],
 )
-def test_every_route_set_names_its_own_route(route: Any) -> None:
+def test_every_route_set_names_its_own_route(route: Route) -> None:
     assert f"route:{route}" in route_tokens(route)
 
 

@@ -390,7 +390,7 @@ def test_multiline_text_goes_in_a_longer_fence() -> None:
         pytest.param("--<!---->>", id="empty-comment-rejoined"),
     ],
 )
-def test_comment_delimiters_are_stripped_until_none_remain(text: Any) -> None:
+def test_comment_delimiters_are_stripped_until_none_remain(text: str) -> None:
     # Removing one delimiter joins its neighbours into another; a single pass would leave it.
     out = pru.code(text)
     assert "<!--" not in out and "-->" not in out

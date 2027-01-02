@@ -718,7 +718,7 @@ def test_resident_read_fallback_captures_stall_diagnostics(monkeypatch: pytest.M
     ],
 )
 def test_the_act_path_never_captures_stall_diagnostics(
-    reply: Any, monkeypatch: pytest.MonkeyPatch
+    reply: Exception, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # `AdbActUnsupported` (an older server with no /act endpoint) and `AdbActUncertain` (a lost
     # response the driver deliberately treats as landed) both fire during perfectly healthy runs and
@@ -2776,7 +2776,7 @@ def test_read_lag_default_spans_the_measured_ci_lag() -> None:
         pytest.param("usb_serial.01", id="usb_serial.01"),
     ],
 )
-def test_checked_serial_accepts_real_serials(good: Any) -> None:
+def test_checked_serial_accepts_real_serials(good: str) -> None:
     # Concrete serials, the `booted` alias, and IP:port `adb connect` targets pass unchanged —
     # every command builder embeds the serial via `_adb`.
     assert adb._adb(good, "devices") == ["adb", "-s", good, "devices"]
@@ -2793,7 +2793,7 @@ def test_checked_serial_accepts_real_serials(good: Any) -> None:
         pytest.param("x" * 129, id="too-long"),
     ],
 )
-def test_checked_serial_rejects_injection(bad: Any) -> None:
+def test_checked_serial_rejects_injection(bad: str) -> None:
     # A serial that could inject an adb option (leading `-`) or reach argv with a shell
     # metacharacter / space is rejected. adb keeps its own error type (`adb.DeviceError`, an
     # exit-2 device fault) even though the underlying policy is shared with serve.

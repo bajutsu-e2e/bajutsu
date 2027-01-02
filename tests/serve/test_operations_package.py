@@ -8,8 +8,6 @@ each function actually lives in its resource submodule (so the split is real, no
 
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 
 import bajutsu.serve.operations as ops
@@ -43,7 +41,7 @@ def test_every_facade_export_is_a_real_attribute() -> None:
         ),
     ],
 )
-def test_public_functions_live_in_their_resource_submodule(name: Any, module: Any) -> None:
+def test_public_functions_live_in_their_resource_submodule(name: str, module: str) -> None:
     # A representative function per submodule — their `__module__` proves the body was relocated,
     # not left behind and merely re-exported from a still-monolithic module.
     assert getattr(ops, name).__module__ == module, name

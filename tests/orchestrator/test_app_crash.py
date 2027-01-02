@@ -581,7 +581,9 @@ def test_an_after_rule_that_runs_on_success_catches_the_crash_one_step_later() -
         ),
     ],
 )
-def test_every_step_kind_settles_through_the_shared_check(steps: Any, expected_action: Any) -> None:
+def test_every_step_kind_settles_through_the_shared_check(
+    steps: list[dict[str, Any]], expected_action: str | None
+) -> None:
     # A behavioural pin, not a grep for `self.state.outcomes.append`: a sixth settle point added
     # later — including one spelled `insert` / `extend` / `+=`, or reached through a local alias —
     # must not reopen the gap silently. Each kind below fails its own way and must be probed.

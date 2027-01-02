@@ -350,7 +350,7 @@ def test_the_primary_cannot_move_to_a_retired_member() -> None:
         pytest.param({"setPrimaryTarget": {"target": "new"}}, id="setPrimaryTarget"),
     ],
 )
-def test_lifecycle_steps_fail_outside_a_multi_target_run(data: Any) -> None:
+def test_lifecycle_steps_fail_outside_a_multi_target_run(data: dict[str, Any]) -> None:
     with pytest.raises(base.UnsupportedAction, match="runs only in `bajutsu run`"):
         _do_action(FakeDriver(screen=[]), Step.model_validate(data))
 

@@ -562,7 +562,7 @@ def test_preflight_reaches_expect_and_interrupt_conditions() -> None:
     ],
 )
 def test_native_codegen_writes_a_todo_for_css_in_any_position(
-    raw: Any, css: Any, emit: Any
+    raw: dict[str, Any], css: str, emit: Any
 ) -> None:
     [line] = emit._emit_step(_step(raw))
     assert line == f'// TODO: css(selector: "{css}") — web-only; not generated'

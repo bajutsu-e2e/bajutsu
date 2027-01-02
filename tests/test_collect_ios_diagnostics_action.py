@@ -27,7 +27,6 @@ import shutil
 import signal
 import subprocess
 from pathlib import Path
-from typing import Any
 
 import pytest
 import yaml
@@ -312,7 +311,7 @@ def test_the_collect_phase_stops_the_recorder_and_counts_its_events(tmp_path: Pa
         pytest.param("collect", id="collect"),
     ],
 )
-def test_the_recorder_pid_match_reads_the_full_command_line(phase: Any) -> None:
+def test_the_recorder_pid_match_reads_the_full_command_line(phase: str) -> None:
     # BSD `ps` may cut `command` to the terminal width, well before the script name in the long
     # runner path; the Linux gate's procps never truncates, so pin the flag against the script.
     assert "ps -ww -p" in _script(phase), phase

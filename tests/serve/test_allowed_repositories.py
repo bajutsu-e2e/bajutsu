@@ -7,8 +7,6 @@ these run on the fast gate with no database, no network, and no LLM anywhere nea
 
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 from pydantic import ValidationError
 
@@ -168,7 +166,7 @@ def test_the_machine_roster_sits_beside_the_human_one_without_granting_a_role() 
         pytest.param("   ", id="blank"),
     ],
 )
-def test_an_empty_bound_is_refused_rather_than_left_inert(field: Any, empty: Any) -> None:
+def test_an_empty_bound_is_refused_rather_than_left_inert(field: str, empty: str) -> None:
     """The same silently-inert grant the name check prevents, one field over: a claim that arrives
     empty reads as absent, so `environment: ""` would match nothing while looking like a
     narrowing that works."""

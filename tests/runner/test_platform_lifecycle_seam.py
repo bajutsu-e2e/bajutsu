@@ -73,7 +73,7 @@ def test_every_environment_satisfies_both_lease_surfaces() -> None:
         pytest.param("adb", id="adb"),
     ],
 )
-def test_only_the_xcuitest_simulator_backend_captures_anything_for_a_crash(actuator: Any) -> None:
+def test_only_the_xcuitest_simulator_backend_captures_anything_for_a_crash(actuator: str) -> None:
     # BE-0421: the pipeline copies a crashed backend's own evidence into the failed scenario's
     # directory without branching on the platform, which holds only because every environment answers.
     # A fresh environment has nothing to hand over — the capture happens where a crash is observed —
@@ -90,7 +90,7 @@ def test_only_the_xcuitest_simulator_backend_captures_anything_for_a_crash(actua
         pytest.param("adb", id="adb"),
     ],
 )
-def test_a_fresh_environment_captures_nothing_for_an_app_crash(actuator: Any) -> None:
+def test_a_fresh_environment_captures_nothing_for_an_app_crash(actuator: str) -> None:
     # BE-0424's app-side sibling to the check above: every environment answers both methods, so
     # `pool.py`'s lease closure can read them off unconditionally with no per-backend branch. A fresh
     # environment (no package, no `appPath`, no launch marker) has nothing to sweep for either way —
@@ -990,7 +990,7 @@ def test_xcuitest_environment_forwards_preconditions_to_runner_env(
     ],
 )
 def test_every_platform_that_shares_a_loopback_declines_the_real_device_hooks(
-    env: Any, eff: Any
+    env: FakeEnvironment | WebEnvironment | AndroidEnvironment, eff: Effective
 ) -> None:
     # The two hooks a real iOS device answers differently (BE: real-device host channels) decline
     # with the loopback and the port itself everywhere else — a no-op, never a raise.

@@ -57,7 +57,7 @@ def test_exactly_one_generator_kind_is_required() -> None:
         pytest.param({"uuid": {}, "int": {"min": 1, "max": 2}}, id="two"),
     ],
 )
-def test_exactly_one_random_kind_is_required(random: Any) -> None:
+def test_exactly_one_random_kind_is_required(random: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         _step({"random": random})
 
@@ -72,7 +72,7 @@ def test_exactly_one_random_kind_is_required(random: Any) -> None:
         pytest.param({"float": {"min": 0.0, "max": 1.0, "precision": -1}}, id="negative-precision"),
     ],
 )
-def test_random_ranges_and_length_are_validated_at_load_time(random: Any) -> None:
+def test_random_ranges_and_length_are_validated_at_load_time(random: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         _step({"random": random})
 

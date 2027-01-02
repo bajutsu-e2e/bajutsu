@@ -266,7 +266,7 @@ def test_no_fix_when_omitted() -> None:
         ),
     ],
 )
-def test_invalid_fix_is_rejected(bad: Any) -> None:
+def test_invalid_fix_is_rejected(bad: dict[str, Any]) -> None:
     result = ClaudeTriageAgent(backend=FakeBackend(_diagnose_with_fix(bad))).triage(_ctx())
     assert result.fix is None, bad
 

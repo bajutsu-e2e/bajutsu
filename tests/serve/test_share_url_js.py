@@ -162,7 +162,7 @@ def test_a_query_that_names_neither_screen_is_not_a_screen_address(search: str) 
     ],
 )
 def test_a_daily_view_address_round_trips_through_the_parser(
-    view: Any, kwargs: Any, tab: Any
+    view: str, kwargs: str, tab: str
 ) -> None:
     query = _node(f"m.viewQuery('{view}', {kwargs or '{}'})")
     parsed = _node(f"m.parseViewQuery({json.dumps(query)})")

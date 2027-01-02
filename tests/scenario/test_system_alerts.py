@@ -7,7 +7,7 @@ the exact string Apple ships, and that an uncovered one fails loudly rather than
 
 from __future__ import annotations
 
-from typing import Any, get_args
+from typing import get_args
 
 import pytest
 
@@ -87,7 +87,7 @@ def test_no_label_carries_the_ascii_apostrophe() -> None:
         pytest.param("en_AU", id="en_AU"),
     ],
 )
-def test_the_region_does_not_change_the_labels(locale: Any) -> None:
+def test_the_region_does_not_change_the_labels(locale: str) -> None:
     # SpringBoard localizes by language, not by region, so every `en_*` resolves alike — which is
     # what lets one table cover a locale the run was configured with, whatever its region.
     assert system_alert_label("notifications", "deny", locale) == system_alert_label(
@@ -104,7 +104,7 @@ def test_the_region_does_not_change_the_labels(locale: Any) -> None:
         pytest.param("fr", id="fr"),
     ],
 )
-def test_the_language_split_matches_the_app_launch_argument(locale: Any) -> None:
+def test_the_language_split_matches_the_app_launch_argument(locale: str) -> None:
     # The lookup keys on the same subtag `simctl.language_of` derives for the app's own
     # `-AppleLanguages` and for the Simulator's pinned system language; the split is duplicated to
     # keep the scenario schema free of the device layer, so pin the two together here.

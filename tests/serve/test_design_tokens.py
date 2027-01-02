@@ -10,7 +10,6 @@ report's palette equals the token values, so a report opened from disk matches t
 from __future__ import annotations
 
 import re
-from typing import Any
 
 import pytest
 
@@ -111,7 +110,7 @@ _PAIRS = [
     ("text", "surface"), [pytest.param(text, surface, id=str(text)) for text, surface in _PAIRS]
 )
 def test_every_fill_meets_4_5_to_1_in_both_modes(
-    text: Any, surface: Any, mode: Any, block: Any
+    text: str, surface: str, mode: str, block: dict[str, str]
 ) -> None:
     ratio = _ratio(block[text], block[surface])
     assert ratio >= 4.5, f"{mode}: {text} on {surface} is {ratio:.2f}:1"

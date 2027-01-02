@@ -69,6 +69,7 @@ def _ant_token_result() -> tuple[int, str, str]:
 
 def _ant_access_token(
     ai: AiConfig | None = None,  # noqa: ARG001  # provider-probe shape
+    *,
     token_result: Callable[[], tuple[int, str, str]] | None = None,
 ) -> str:
     """The bearer token for the `ant` provider, read from the Anthropic CLI (BE-0163).
@@ -96,6 +97,7 @@ def _ant_access_token(
 
 
 def ant_credential_gap(
+    *,
     token_result: Callable[[], tuple[int, str, str]] | None = None,
 ) -> str | None:
     """Whether the `ant` provider can authenticate, or which gap token if not (BE-0163).
@@ -199,7 +201,9 @@ def make_client(
     if prov == "ant":
         # Bearer token from the Anthropic CLI's OAuth/SSO credential (BE-0163) — auth_token, not
         # api_key, so the SDK sends `Authorization: Bearer` and the subscription/SSO seat is billed.
-        return Anthropic(auth_token=_ant_access_token(ai, ant_token_result), base_url=base_url)
+        return Anthropic(
+            auth_token=_ant_access_token(ai, token_result=ant_token_result), base_url=base_url
+        )
     key = api_key(ai)
     if not key:
         reason = key_withheld(ai) or f"${key_env(ai)} is unset"

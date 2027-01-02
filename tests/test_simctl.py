@@ -684,7 +684,7 @@ def test_system_locale_command_builders() -> None:
         pytest.param("", id="empty"),
     ],
 )
-def test_system_locale_builders_reject_an_option_injecting_locale(bad: Any) -> None:
+def test_system_locale_builders_reject_an_option_injecting_locale(bad: str) -> None:
     # A locale is config-supplied, so it reaches an argv the same way a --udid does: a leading `-`
     # would be read by `defaults` as an option. Rejected before any subprocess sees it.
     with pytest.raises(simctl.DeviceError, match="invalid locale"):
@@ -700,7 +700,7 @@ def test_system_locale_builders_reject_an_option_injecting_locale(bad: Any) -> N
         pytest.param("zh_Hans_CN", id="zh_Hans_CN"),
     ],
 )
-def test_language_of_matches_the_app_launch_argument(locale: Any) -> None:
+def test_language_of_matches_the_app_launch_argument(locale: str) -> None:
     # The Simulator's system language and the app's own `-AppleLanguages` must never name different
     # languages — that disagreement is exactly what BE-0320 removes.
     language = simctl.language_of(locale)
@@ -1023,7 +1023,7 @@ def test_an_unset_or_blank_bajutsu_simctl_keeps_xcrun_simctl(
     ],
 )
 def test_a_bajutsu_simctl_that_is_not_a_simctl_command_is_refused(
-    value: Any,
+    value: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # A path ending in simctl is refused too: the per-subcommand deadline finds the literal word.

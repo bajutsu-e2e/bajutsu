@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 
 from bajutsu.common.backend_cli import adb, simctl
@@ -29,7 +27,7 @@ def test_backend_errors_are_siblings_not_a_chain() -> None:
         pytest.param(adb.DeviceError("android fault"), id="android"),
     ],
 )
-def test_generic_handler_catches_either_backend(err: Any) -> None:
+def test_generic_handler_catches_either_backend(err: Exception) -> None:
     with pytest.raises(device_errors.DeviceError):
         raise err
 

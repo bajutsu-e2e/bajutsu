@@ -179,7 +179,7 @@ def test_video_start_timeout_env_override(monkeypatch: pytest.MonkeyPatch) -> No
     ],
 )
 def test_video_start_timeout_rejects_non_finite_overrides(
-    raw: Any, monkeypatch: pytest.MonkeyPatch
+    raw: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # `float()` parses "inf"/"-inf"/"nan" successfully, so the plain `except ValueError` fallback
     # does not catch them. Left unguarded, "inf" would make `deadline = time.monotonic() + timeout`

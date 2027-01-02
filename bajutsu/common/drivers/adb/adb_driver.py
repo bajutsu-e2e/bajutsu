@@ -3108,8 +3108,8 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
         """Start `screenshot` on a worker thread; the returned join waits for the PNG to land.
 
         `base.BackgroundScreenshotProvider`'s side of the overlap. It runs the very same `screenshot`
-        rather than a second `screencap` call of its own, so the binary-capture seam
-        (`adb.Env._run_capture`) a test patches is still the one path pixels take.
+        rather than a second `screencap` call of its own, so the injected `capture` callable (defaulting
+        to `adb.Env._run_capture`) is still the one path pixels take.
 
         Nothing here needs a lock: `screenshot` builds a throwaway `adb.Env` and shells out, reading
         `self.serial` and `self._run` and touching no mutable driver state — unlike every other call

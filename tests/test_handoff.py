@@ -7,7 +7,6 @@ import os
 import sys
 import types
 from collections.abc import Callable
-from typing import Any
 
 import pytest
 
@@ -45,7 +44,7 @@ def test_request_round_trips_without_a_screenshot() -> None:
         pytest.param("42", id="number"),
     ],
 )
-def test_request_from_json_rejects_non_object_json(payload: Any) -> None:
+def test_request_from_json_rejects_non_object_json(payload: str) -> None:
     # Symmetric with response_from_json: a non-object payload is a ValueError, not an AttributeError.
     with pytest.raises(ValueError, match="JSON object"):
         request_from_json(payload)
@@ -162,7 +161,7 @@ def test_stream_handoff_times_out_to_a_cancel(monkeypatch: pytest.MonkeyPatch) -
         pytest.param("42", id="number"),
     ],
 )
-def test_response_from_json_rejects_non_object_json(payload: Any) -> None:
+def test_response_from_json_rejects_non_object_json(payload: str) -> None:
     # Valid JSON that isn't an object must be a ValueError (not an AttributeError from `.get`), so
     # the StreamHandoff responder can map it to a cancel rather than crashing `record`.
     with pytest.raises(ValueError, match="JSON object"):

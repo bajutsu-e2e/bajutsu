@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import subprocess
 from collections.abc import Callable
-from typing import Any
 
 import pytest
 
@@ -63,7 +62,7 @@ def test_ios_confirms_a_crash_only_on_not_running() -> None:
         pytest.param("runningBackgroundSuspended", id="runningBackgroundSuspended"),
     ],
 )
-def test_ios_does_not_confirm_a_backgrounded_app(state: Any) -> None:
+def test_ios_does_not_confirm_a_backgrounded_app(state: str) -> None:
     # The reason `app.state` is used instead of the element tree: a deliberate `background` step, or
     # a system alert covering the app, leaves an empty or unexpected tree but never `notRunning`.
     driver, _ = _ios(state)
@@ -183,7 +182,7 @@ def test_android_confirms_a_native_crash_too() -> None:
         pytest.param("LOW_MEMORY", id="LOW_MEMORY"),
     ],
 )
-def test_android_does_not_confirm_an_ordinary_exit(reason: Any) -> None:
+def test_android_does_not_confirm_an_ordinary_exit(reason: str) -> None:
     # An empty `pidof` is necessary but not sufficient: it matches an ordinary process exit just as
     # well as a crash, which is exactly what the exit-info corroboration is for.
     driver = _adb(_no_process(_exit_info_entry(reason, "2026-09-16 10:00:05")))
@@ -401,7 +400,7 @@ def test_newest_exit_info_answers_none_on_an_empty_history() -> None:
     ],
 )
 def test_newest_exit_info_tolerates_a_numeric_code_around_the_reason_token(
-    punctuation: Any,
+    punctuation: str,
 ) -> None:
     # The exact punctuation `reasonCodeToString`'s numeric constant is decorated with varies across
     # AOSP revisions and could not be pinned against a live device, so the parser matches the reason

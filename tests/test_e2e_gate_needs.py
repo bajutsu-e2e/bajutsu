@@ -175,7 +175,7 @@ def _disarms_its_own_failure(node: dict[str, Any]) -> bool:
 
 
 @pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in LANES])
-def test_every_needed_job_reaches_the_verdict(lane: Any) -> None:
+def test_every_needed_job_reaches_the_verdict(lane: str) -> None:
     """A job in `needs:` whose result is never read makes the gate pass on its failure.
 
     A failed dependency skips the jobs downstream of it, and a skip is the aggregator's *pass* — that
@@ -197,7 +197,7 @@ def test_every_needed_job_reaches_the_verdict(lane: Any) -> None:
 
 
 @pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in LANES])
-def test_every_aggregator_always_reports(lane: Any) -> None:
+def test_every_aggregator_always_reports(lane: str) -> None:
     """A required check that can be skipped stays pending forever and blocks the merge instead."""
     assert _aggregator(lane)["if"] == "always()", lane
 
@@ -209,7 +209,7 @@ def test_every_aggregator_always_reports(lane: Any) -> None:
         pytest.param("android", id="android"),
     ],
 )
-def test_the_fault_injection_lanes_are_on_the_gate(lane: Any) -> None:
+def test_the_fault_injection_lanes_are_on_the_gate(lane: str) -> None:
     """BE-0305's promotion: a real-fault regression must block a merge, not surface as a signal.
 
     Both lanes landed as per-PR signals — they break the device on purpose — and were promoted once
@@ -223,7 +223,7 @@ def test_the_fault_injection_lanes_are_on_the_gate(lane: Any) -> None:
     ("lane", "expected"),
     [pytest.param(lane, expected, id=str(lane)) for lane, expected in GATED.items()],
 )
-def test_each_gate_depends_on_the_jobs_it_is_supposed_to(lane: Any, expected: Any) -> None:
+def test_each_gate_depends_on_the_jobs_it_is_supposed_to(lane: str, expected: set[str]) -> None:
     """Dropping a job from `needs:` and from the step reads consistently, and gates nothing.
 
     `test_every_needed_job_reaches_the_verdict` only holds the two halves in agreement, so an edit
@@ -250,7 +250,7 @@ def test_every_e2e_lane_is_pinned_here() -> None:
 
 
 @pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in LANES])
-def test_nothing_on_the_verdict_path_disarms_itself_with_continue_on_error(lane: Any) -> None:
+def test_nothing_on_the_verdict_path_disarms_itself_with_continue_on_error(lane: str) -> None:
     """`continue-on-error` reports success for a failure, and no assertion above would notice.
 
     On a gated job it hands `needs:` a `success` the job never earned; on the aggregator, or on the
@@ -270,7 +270,7 @@ def test_nothing_on_the_verdict_path_disarms_itself_with_continue_on_error(lane:
 
 
 @pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in LANES])
-def test_the_verdict_script_reddens_the_gate_for_every_dependency(lane: Any) -> None:
+def test_the_verdict_script_reddens_the_gate_for_every_dependency(lane: str) -> None:
     """Run the real script: each dependency's failure must exit non-zero, and a skip must not.
 
     The structural tests above are satisfied by a loop comparing against a value no job ever reports
@@ -363,7 +363,7 @@ def _contexts() -> list[dict[str, str]]:
 
 
 @pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in SIGNAL_LANES])
-def test_the_verdict_reddens_a_gate_job_skipped_while_its_own_if_was_true(lane: Any) -> None:
+def test_the_verdict_reddens_a_gate_job_skipped_while_its_own_if_was_true(lane: str) -> None:
     """Run the real script with one gate job skipped, under each context its `if:` can see.
 
     The gate must go red exactly when that job's guard was true — the job should have run — and stay
@@ -401,14 +401,14 @@ def test_the_verdict_reddens_a_gate_job_skipped_while_its_own_if_was_true(lane: 
 
 
 @pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in SIGNAL_LANES])
-def test_no_signal_job_takes_a_required_check_name(lane: Any) -> None:
+def test_no_signal_job_takes_a_required_check_name(lane: str) -> None:
     """A ruleset pins `E2E (...)` by name; a signal job carrying one would gate as a twin."""
     for job_id, job in _signal_jobs(lane).items():
         assert not str(job.get("name", "")).startswith("E2E"), (lane, job_id)
 
 
 @pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in SIGNAL_LANES])
-def test_the_signal_workflows_never_share_the_gates_concurrency_group(lane: Any) -> None:
+def test_the_signal_workflows_never_share_the_gates_concurrency_group(lane: str) -> None:
     """A shared group would let a label or a dispatch cancel the gate run on the same ref."""
     gate = yaml.safe_load((WORKFLOWS / f"{lane}-e2e.yml").read_text(encoding="utf-8"))
     signals = yaml.safe_load((WORKFLOWS / f"{lane}-e2e-signals.yml").read_text(encoding="utf-8"))
@@ -419,7 +419,7 @@ def test_the_signal_workflows_never_share_the_gates_concurrency_group(lane: Any)
 
 
 @pytest.mark.parametrize("lane", [pytest.param(lane, id=str(lane)) for lane in SIGNAL_LANES])
-def test_report_failures_needs_every_other_signal_job(lane: Any) -> None:
+def test_report_failures_needs_every_other_signal_job(lane: str) -> None:
     """A job left out of `needs:` would never appear in the failure report it feeds."""
     jobs = _signal_jobs(lane)
     report = jobs["report-failures"]

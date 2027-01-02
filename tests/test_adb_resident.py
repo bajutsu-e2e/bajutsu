@@ -17,7 +17,6 @@ import subprocess
 import threading
 import urllib.parse
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -379,7 +378,7 @@ def test_a_reply_without_a_read_mark_carries_no_tree() -> None:
         pytest.param(b"<hierarchy>truncated", id="truncated-xml"),
     ],
 )
-def test_a_tree_the_reply_could_not_carry_intact_is_dropped_not_raised(body: Any) -> None:
+def test_a_tree_the_reply_could_not_carry_intact_is_dropped_not_raised(body: bytes) -> None:
     # The gesture itself landed. Losing this optimisation costs the read it would have saved and
     # nothing else, so an undecodable or unparseable body degrades to "read again" rather than failing
     # an actuation that actually happened.
@@ -1603,7 +1602,9 @@ def test_gesture_sends_both_paths_rounded_to_pixels() -> None:
         pytest.param(503, AdbResidentError, "HTTP 503", id="503-resident-error"),
     ],
 )
-def test_gesture_maps_each_answer_to_its_fault(status: Any, raised: Any, match: Any) -> None:
+def test_gesture_maps_each_answer_to_its_fault(
+    status: int, raised: type[Exception], match: str
+) -> None:
     # 404 is an older server (nothing injected); anything else is a refusal the step fails on.
     port, server = _serve_once()
     _SourceHandler.gesture_status = status

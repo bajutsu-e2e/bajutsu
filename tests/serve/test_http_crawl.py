@@ -347,7 +347,9 @@ def test_http_crawl_continue_is_a_strict_boolean(tmp_path: Path) -> None:
         )
         assert status == 200
         assert resp["runId"] != "20260101-000000"  # a fresh run, not a continuation of the given id
-        wait_until(lambda: _get_json(port, "/api/jobs/" + resp["jobId"])["status"] == "done", 10)
+        assert wait_until(
+            lambda: _get_json(port, "/api/jobs/" + resp["jobId"])["status"] == "done", 10
+        ), "the crawl job never finished"
         assert "--continue" not in captured[0]
     finally:
         server.shutdown()

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 from pydantic import ValidationError
 
@@ -318,7 +316,7 @@ def test_handle_system_alert_parses_with_label_selector() -> None:
         pytest.param({"label": "OK", "index": 1}, id="label-and-index"),
     ],
 )
-def test_handle_system_alert_accepts_labelmatches_and_index(sel: Any) -> None:
+def test_handle_system_alert_accepts_labelmatches_and_index(sel: dict[str, object]) -> None:
     step = Step.model_validate({"handleSystemAlert": {"sel": sel, "timeout": 5}})
     assert step.handle_system_alert is not None
 

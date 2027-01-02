@@ -69,7 +69,7 @@ class _Client:
             refuse = self.reject_all
         if refuse:
             # Held until a second job attempts too, so the two jobs' uploads overlap.
-            wait_until(lambda: self.attempts >= 2, 30)
+            assert wait_until(lambda: self.attempts >= 2, 30), "no second job attempted"
             raise _RejectedUpload(refuse)
         with self._lock:
             used = {kwargs["appArn"], kwargs["test"]["testPackageArn"]}

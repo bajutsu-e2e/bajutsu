@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any
 
 import pytest
 import typer
@@ -96,7 +95,7 @@ def test_a_spec_supplied_flag_cannot_override_the_workers_file(tmp_path: Path) -
         pytest.param(["--worker-config=/elsewhere.yaml"], id="equals-form"),
     ],
 )
-def test_a_default_worker_strips_a_spec_supplied_flag(injected: Any) -> None:
+def test_a_default_worker_strips_a_spec_supplied_flag(injected: list[str]) -> None:
     # A worker with no file runs under the shipped default; the spec must not swap in its own.
     cmd = [sys.executable, "-m", "bajutsu", "run", *injected, "--target", "demo"]
     assert _with_worker_config(cmd, None) == [
@@ -198,7 +197,9 @@ def test_the_flag_is_inserted_into_the_internal_run_module(tmp_path: Path) -> No
         pytest.param(["--worker-config=/elsewhere.yaml"], id="equals-form"),
     ],
 )
-def test_the_internal_run_module_strips_a_spec_supplied_flag(injected: Any, tmp_path: Path) -> None:
+def test_the_internal_run_module_strips_a_spec_supplied_flag(
+    injected: list[str], tmp_path: Path
+) -> None:
     cmd = [*_INTERNAL, *injected, "--target", "demo"]
     assert _with_worker_config(cmd, None) == [*_INTERNAL, "--target", "demo"]
     out = _with_worker_config(cmd, tmp_path / "w.yaml")

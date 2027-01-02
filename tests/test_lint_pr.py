@@ -9,7 +9,6 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -195,7 +194,7 @@ def test_commit_msg_problem_skips_the_comment_lines_git_appends() -> None:
         pytest.param("squash! x", id="squash-x"),
     ],
 )
-def test_commit_msg_problem_does_not_gate_merge_revert_fixup_squash(subject: Any) -> None:
+def test_commit_msg_problem_does_not_gate_merge_revert_fixup_squash(subject: str) -> None:
     assert lp.commit_msg_problem(subject) is None
 
 

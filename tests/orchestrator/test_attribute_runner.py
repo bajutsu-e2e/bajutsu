@@ -7,7 +7,6 @@ the lane's wait floor, and an `if` / `interrupts` condition reads it against the
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
 
 import pytest
 from _orch import FakeClock, _scenario
@@ -71,7 +70,7 @@ def test_an_ambiguous_selector_fails_without_a_read() -> None:
         pytest.param("idle", "cart", id="idle"),
     ],
 )
-def test_an_if_condition_reads_the_attribute_to_pick_the_branch(state: Any, want: Any) -> None:
+def test_an_if_condition_reads_the_attribute_to_pick_the_branch(state: str, want: str) -> None:
     driver = _driver(state)
     sc = _scenario(
         {

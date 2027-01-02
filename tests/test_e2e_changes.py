@@ -19,7 +19,6 @@ import sys
 import threading
 from pathlib import Path
 from types import FrameType
-from typing import Any
 
 import pytest
 import yaml
@@ -179,7 +178,7 @@ def test_run_path_subpackage_is_relevant() -> None:
         pytest.param("bajutsu/common/handoff.py", id="bajutsu-common-handoff.py"),
     ],
 )
-def test_run_path_top_level_modules_are_relevant(module: Any) -> None:
+def test_run_path_top_level_modules_are_relevant(module: str) -> None:
     # The run / codegen / record surface: the run loop, assertions, the element model, the driver
     # helpers, the visual/golden dimensions, codegen, the run-pipeline's direct dependencies
     # (evidence, redaction, artifact_perms, mailbox), and record/loop.py's direct imports (the agent
@@ -215,7 +214,7 @@ def test_run_path_top_level_modules_are_relevant(module: Any) -> None:
         pytest.param("bajutsu/crawl/tabs/tab_target.py", id="bajutsu-crawl-tabs-tab_target.py"),
     ],
 )
-def test_non_run_path_top_level_modules_are_not_relevant(module: Any) -> None:
+def test_non_run_path_top_level_modules_are_not_relevant(module: str) -> None:
     # A serve/analytics/crawl module lives at the top level too, and the on-device jobs never import
     # it, so touching it must not burn the metered macOS jobs. Under the BE-0333 inverted default each
     # of these fires nothing only because it is a classified `_PERIPHERY_EXCLUSIONS` entry — a new,
@@ -253,7 +252,7 @@ def test_report_package_is_relevant_on_every_lane() -> None:
         ),
     ],
 )
-def test_previously_missed_run_path_modules_now_fire(module: Any) -> None:
+def test_previously_missed_run_path_modules_now_fire(module: str) -> None:
     # The BE-0333 motivation cites these among the run-path-closure files that fired no lane under the
     # old positive list. Each is a top-level module the run imports (through the report writer, the
     # deprecation shims, the object store, record capture, or the grouping helper), so a change to it
@@ -277,7 +276,7 @@ def test_previously_missed_run_path_modules_now_fire(module: Any) -> None:
         pytest.param("web", id="web"),
     ],
 )
-def test_new_unclassified_module_fires_every_lane(path: Any, lane: Any) -> None:
+def test_new_unclassified_module_fires_every_lane(path: str, lane: str) -> None:
     # The property BE-0333 buys: a module added anywhere under `bajutsu/` that nobody has classified
     # fires all three lanes (a wasted job, the safe direction) rather than defaulting to firing
     # nothing and surfacing later as a mysteriously green required check. A top-level module, a file
@@ -364,7 +363,7 @@ def test_any_relevant_path_amid_irrelevant_ones_triggers() -> None:
         pytest.param("web", id="web"),
     ],
 )
-def test_shared_run_path_is_relevant_on_every_lane(lane: Any) -> None:
+def test_shared_run_path_is_relevant_on_every_lane(lane: str) -> None:
     # The run / codegen / record importable surface (`_RUN_PATH`) is identical across lanes, so a
     # change to it re-runs all three. Sample the subpackage sweep, a top-level allow-listed module,
     # the assertions package, and the shared deps.
@@ -408,7 +407,7 @@ def test_shared_run_path_is_relevant_on_every_lane(lane: Any) -> None:
         pytest.param("bajutsu/common/devices/errors.py", id="bajutsu-common-devices-errors.py"),
     ],
 )
-def test_doctor_onboarding_gate_code_is_relevant_on_every_lane(lane: Any, path: Any) -> None:
+def test_doctor_onboarding_gate_code_is_relevant_on_every_lane(lane: str, path: str) -> None:
     # All three lanes run `bajutsu doctor --environment-only` as the BE-0304 onboarding gate and
     # assert its output with `scripts/assert_doctor_env.py`. The assertion script was allow-listed
     # from the start; the code it asserts against was not, so a change to the doctor gate itself
@@ -424,7 +423,7 @@ def test_doctor_onboarding_gate_code_is_relevant_on_every_lane(lane: Any, path: 
         pytest.param("web", id="web"),
     ],
 )
-def test_doctors_ai_availability_half_stays_excluded(lane: Any) -> None:
+def test_doctors_ai_availability_half_stays_excluded(lane: str) -> None:
     # `cli/commands/doctor.py` also reports whether AI credentials are present, via
     # `common/agents/availability` and the `credential_gap` lookup `bajutsu/common/ai/registry.py`
     # backs. Those
@@ -449,7 +448,7 @@ def test_doctors_ai_availability_half_stays_excluded(lane: Any) -> None:
         ),
     ],
 )
-def test_evidence_actions_are_web_only(path: Any) -> None:
+def test_evidence_actions_are_web_only(path: str) -> None:
     assert is_relevant([path], "web") is True
     assert is_relevant([path], "ios") is False
     assert is_relevant([path], "android") is False
@@ -781,7 +780,7 @@ def test_harness_helpers_shared_with_android_fire_both_device_lanes(path: str) -
         ),
     ],
 )
-def test_lifecycle_package_files_are_relevant(lane: Any, path: Any) -> None:
+def test_lifecycle_package_files_are_relevant(lane: str, path: str) -> None:
     # The regression: `platform_lifecycle` became a package, so every one of these matched nothing.
     # The package root, the shared plumbing, and the environments the whole family shares fire every
     # lane; the per-backend leaves are pinned to their own lane below.
@@ -822,7 +821,7 @@ def test_lifecycle_package_files_are_relevant(lane: Any, path: Any) -> None:
     ],
 )
 def test_lifecycle_environment_leaves_fire_only_their_own_lane(
-    path: Any, own_lane: Any, lane: Any
+    path: str, own_lane: str, lane: str
 ) -> None:
     # The four per-backend `Environment` leaves follow the `bajutsu/common/drivers/` contract one layer up:
     # an XCUITest-only lifecycle change must not burn the Android KVM or web Playwright jobs, which
@@ -863,7 +862,7 @@ _PER_BACKEND_DIRS = ("bajutsu/common/drivers", "bajutsu/common/platform_lifecycl
 
 
 @pytest.mark.parametrize("rel", [pytest.param(rel, id=str(rel)) for rel in _PER_BACKEND_DIRS])
-def test_no_per_backend_file_is_orphaned(rel: Any) -> None:
+def test_no_per_backend_file_is_orphaned(rel: str) -> None:
     # Every file under a per-backend directory must fire at least one lane. A file that fires none is
     # invisible to CI: it can break any lane that imports it while all three required checks stay
     # green. Both directories sweep by default and exclude only the leaves a lane claims, so a newly
@@ -1323,7 +1322,7 @@ def test_main_emits_false_for_a_roadmap_only_pr(
         pytest.param("demos/showcase/android/Makefile", id="demos-showcase-android-Makefile"),
     ],
 )
-def test_pool_fires_on_the_parallel_run_surface(path: Any) -> None:
+def test_pool_fires_on_the_parallel_run_surface(path: str) -> None:
     assert touches_pool([path], "android") is True, path
 
 
@@ -1343,7 +1342,7 @@ def test_pool_fires_on_the_parallel_run_surface(path: Any) -> None:
         ),
     ],
 )
-def test_pool_does_not_fire_on_a_relevant_change_off_that_surface(path: Any) -> None:
+def test_pool_does_not_fire_on_a_relevant_change_off_that_surface(path: str) -> None:
     # The whole point of the narrower key: an ordinary driver or scenario change fires the lane's
     # single-device jobs (`is_relevant` stays true) without paying for two booted emulators.
     assert is_relevant([path], "android") is True, path
@@ -1575,7 +1574,7 @@ def test_job_scenario_map_raises_on_a_malformed_workflow() -> None:
         pytest.param("|", id="block-scalar"),
     ],
 )
-def test_job_scenario_map_rejects_a_non_plain_scenario_value(value: Any) -> None:
+def test_job_scenario_map_rejects_a_non_plain_scenario_value(value: str) -> None:
     # A quoted value or an unsupported block scalar (`|` literal) raises rather than mis-parsing —
     # the caller falls back to the whole fleet rather than silently under-firing a job.
     workflow = (
@@ -1790,7 +1789,7 @@ def test_ios_actuation_job_still_declares_the_authoring_scenarios() -> None:
         pytest.param("web", "gate", id="web-gate"),
     ],
 )
-def test_android_and_web_workflows_have_no_scenario_keyed_jobs(lane: Any, tier: Any) -> None:
+def test_android_and_web_workflows_have_no_scenario_keyed_jobs(lane: str, tier: str) -> None:
     # Neither lane drives the bajutsu-e2e action, so both maps are empty — every scenario-only change
     # on them is unattributable and falls back to the whole fleet (they keep today's behavior).
     text = lane_workflow_text(lane, tier)

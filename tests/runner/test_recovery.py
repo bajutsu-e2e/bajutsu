@@ -9,7 +9,6 @@ crash-recovery tests then re-exercise it through `run_all`.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
 
 import pytest
 
@@ -65,7 +64,7 @@ def test_a_backend_crash_recovers_by_respawn() -> None:
 @pytest.mark.parametrize(
     "exc", [pytest.param(exc, id=type(exc).__name__) for exc in _CONTRACT_VIOLATIONS]
 )
-def test_contract_violations_recover_by_nothing(exc: Any) -> None:
+def test_contract_violations_recover_by_nothing(exc: Exception) -> None:
     assert not recovers_by_respawn(exc)
 
 
@@ -96,7 +95,7 @@ def test_a_wedge_is_diagnosed_by_its_neutral_type_not_the_ios_one() -> None:
         for exc in (*_CONTRACT_VIOLATIONS, simctl.DeviceError("app is not installed"))
     ],
 )
-def test_contract_violations_are_not_host_faults(exc: Any) -> None:
+def test_contract_violations_are_not_host_faults(exc: Exception) -> None:
     # A device fault that is *not* a timeout stays out too: a `simctl.DeviceError` says the app is not
     # installed or the udid is wrong, which is this run's own wiring rather than the host wedging.
     assert not is_host_fault(exc)
@@ -177,11 +176,11 @@ def test_run_budget_never_exhausted_when_unbounded() -> None:
     "non_positive",
     [
         pytest.param(0.0, id="0.0"),
-        pytest.param(-5.0, id="5.0"),
+        pytest.param(-5.0, id="-5.0"),
     ],
 )
 def test_run_budget_normalizes_a_non_positive_budget_passed_directly_to_unbounded(
-    non_positive: Any,
+    non_positive: float,
 ) -> None:
     # `_default_run_crash_recovery_budget` maps `BAJUTSU_RUN_CRASH_RECOVERY_BUDGET=0` to None
     # (unbounded); a caller passing 0 (or a negative value) straight to the constructor must read the

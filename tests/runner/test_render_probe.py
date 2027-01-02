@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -79,7 +78,7 @@ def test_a_probe_left_by_an_earlier_run_is_no_evidence(tmp_path: Path) -> None:
         pytest.param("probed at not-a-time against X\n" + _WEDGED, id="unreadable-time"),
     ],
 )
-def test_a_probe_without_a_readable_stamp_is_no_evidence(text: Any, tmp_path: Path) -> None:
+def test_a_probe_without_a_readable_stamp_is_no_evidence(text: str, tmp_path: Path) -> None:
     assert not is_host_fault_on_wedged_render(_FOREGROUND, _probe(tmp_path, text), _NOW)
 
 

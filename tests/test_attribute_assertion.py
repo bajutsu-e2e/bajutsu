@@ -282,7 +282,7 @@ def test_present_but_empty_differs_from_absent() -> None:
         pytest.param({"matches": ".*"}, id="matches"),
     ],
 )
-def test_a_missing_attribute_fails_value_operators_naming_its_absence(op: Any) -> None:
+def test_a_missing_attribute_fails_value_operators_naming_its_absence(op: dict[str, str]) -> None:
     r = _eval(_attr(name="href", **op), AttributeRead(value=None))
     assert not r.ok
     assert "attribute 'href' is absent" in r.reason

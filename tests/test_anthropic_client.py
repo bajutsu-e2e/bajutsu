@@ -104,7 +104,7 @@ def test_ant_credential_gap_treats_a_wedged_cli_as_no_credential(
     def fail() -> tuple[int, str, str]:
         raise OSError("exec failed")
 
-    assert ac.ant_credential_gap(fail) == ac.ANT_CLI_UNAUTHENTICATED
+    assert ac.ant_credential_gap(token_result=fail) == ac.ANT_CLI_UNAUTHENTICATED
 
 
 def _signed_in() -> tuple[int, str, str]:
@@ -199,9 +199,9 @@ def test_ant_credential_gap_missing_binary(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_ant_credential_gap_unauthenticated(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
-    assert ac.ant_credential_gap(_signed_out) == ac.ANT_CLI_UNAUTHENTICATED
+    assert ac.ant_credential_gap(token_result=_signed_out) == ac.ANT_CLI_UNAUTHENTICATED
 
 
 def test_ant_credential_gap_authenticated_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
-    assert ac.ant_credential_gap(_signed_in) is None
+    assert ac.ant_credential_gap(token_result=_signed_in) is None

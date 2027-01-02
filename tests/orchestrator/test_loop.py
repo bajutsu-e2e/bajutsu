@@ -6,7 +6,7 @@ import json
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 import pytest
 from _orch import FakeClock, _scenario
@@ -1664,7 +1664,7 @@ def test_started_at_is_absolute_and_carries_no_video_correction() -> None:
     ],
 )
 def test_the_report_derives_the_same_video_relative_seconds_the_run_used_to_bake_in(
-    true_start: Any, expected: Any
+    true_start: float | None, expected: float
 ) -> None:
     # The behavior a report reader sees must be unchanged by the move to absolute storage: the
     # video-relative seek offset is now computed at render time from the two persisted values, and it
