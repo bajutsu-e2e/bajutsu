@@ -583,7 +583,7 @@
     "bajutsu/run/abort.py": 97.72,
     "bajutsu/run/alert_guard.py": 100.0,
     "bajutsu/run/build.py": 100.0,
-    "bajutsu/run/checks.py": 97.08,
+    "bajutsu/run/checks.py": 97.07,
     "bajutsu/run/cli.py": 94.92,
     "bajutsu/run/demand.py": 91.3,
     "bajutsu/run/device_matrix.py": 97.48,

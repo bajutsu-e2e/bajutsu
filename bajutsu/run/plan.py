@@ -6,9 +6,6 @@ import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
-
-
 
 from bajutsu.common.assertions import GoldenContext
 from bajutsu.common.cancellation import (
