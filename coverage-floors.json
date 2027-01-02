@@ -215,6 +215,7 @@
     "bajutsu/common/drivers/base/resolving_read.py": 100.0,
     "bajutsu/common/drivers/base/selector.py": 100.0,
     "bajutsu/common/drivers/base/tagged_read_provider.py": 100.0,
+    "bajutsu/common/drivers/base/unsupported_operations.py": 95.71,
     "bajutsu/common/drivers/coordinate_tree.py": 100.0,
     "bajutsu/common/drivers/dom.py": 100.0,
     "bajutsu/common/drivers/elements.py": 100.0,

@@ -227,7 +227,7 @@ def test_a_mobile_driver_raises_unsupported() -> None:
 
     for cls in (AdbDriver, XcuitestDriver, XcuitestLiveDriver, WebContextDriver):
         with pytest.raises(base.UnsupportedAction):
-            cls.choose_files(None, {"id": "u"}, [])  # type: ignore[arg-type]
+            cls.choose_files(object.__new__(cls), {"id": "u"}, [])
 
 
 # --- the Playwright driver ---

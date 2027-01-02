@@ -7,10 +7,10 @@ import json
 import logging
 import shutil
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 from urllib.parse import urljoin
 
 from bajutsu.common.backend_cli import simctl
@@ -239,8 +239,33 @@ SCROLL_UNSUPPORTED = (
 )
 
 
-class PlaywrightDriver:
+class PlaywrightDriver(base.UnsupportedOperations):
     """Driver implementation for the web via Playwright."""
+
+    # `system_alert_labels` keeps the empty default:
+    # No OS-level SpringBoard prompt on the web; the reactive guard's native path never runs here.
+    # `notification_banner_frame` keeps the empty default:
+    # No OS-level foreground banner on the web; this backend does not advertise
+    # HANDLE_NOTIFICATION_BANNER (BE-0416).
+    # `dismiss_blocking_tip` keeps the empty default:
+    # TipKit is an iOS framework; this backend does not advertise HANDLE_TIPKIT_TIP. A
+    # browser-owned dialog, the nearest web analogue, is already auto-dismissed by `_on_dialog`.
+    UNSUPPORTED: ClassVar[Mapping[str, str]] = {
+        # A browser loads a URL with `navigate`; `openUrl` hands one to a mobile OS (BE-0487).
+        "open_url": "openUrl is iOS / Android only; the web backend uses navigate",
+        # The mirror of `select_option`'s iOS/Android refusal (BE-0356): a picker wheel is a native
+        # iOS control with no DOM counterpart — a `<select>` is how the web expresses the same intent.
+        "set_picker_value": "setPickerValue drives a native iOS / Android wheel; use selectOption for a web <select>",
+        "select_photos": "selectPhotos drives a native system photo picker (iOS, Android); the web has none",
+        # BE-0316 is an iOS SpringBoard concept: the web backend has no OS-level permission prompt at
+        # all, so it never advertises the capability and preflight rejects the step. Mid-run backstop.
+        "handle_system_alert": "handleSystemAlert is iOS-only; the web backend has no OS-level permission prompt",
+        # app: rests on a native backend's own app switching (XCUITest's activate(), adb's
+        # `am start`); a browser has no bundle-id concept to switch to. Preflight rejects the step before any device work; this is the
+        # mid-run backstop.
+        "enter_app": "app is not supported on the web backend; it has no bundle ids",
+        "leave_app": "app is not supported on the web backend; it has no bundle ids",
+    }
 
     name = "playwright"
     # Playwright's own `record_video_dir` always writes Matroska/WebM (VP8/VP9), regardless of the
@@ -1471,10 +1496,6 @@ class PlaywrightDriver:
         self._record_actuation(Actuation(gesture="back", via="history", unit=_UNIT))
         self._page.go_back()
 
-    def open_url(self, url: str) -> None:  # noqa: ARG002  # Driver shape
-        # A browser loads a URL with `navigate`; `openUrl` hands one to a mobile OS (BE-0487).
-        raise base.UnsupportedAction("openUrl is iOS / Android only; the web backend uses navigate")
-
     @_wedge_guard
     def set_viewport(self, width: int, height: int, timeout: float) -> None:
         """Resize the page, then wait until it reports the new size (BE-0528).
@@ -1782,52 +1803,6 @@ class PlaywrightDriver:
             )
         finally:
             js.dispose()
-
-    def set_picker_value(self, sel: base.Selector, value: str) -> None:  # noqa: ARG002  # Driver shape
-        # The mirror of `select_option`'s iOS/Android refusal (BE-0356): a picker wheel is a native
-        # iOS control with no DOM counterpart — a `<select>` is how the web expresses the same intent.
-        raise base.UnsupportedAction(
-            "setPickerValue drives a native iOS / Android wheel; use selectOption for a web <select>"
-        )
-
-    def select_photos(self, indices: list[int], *, timeout: float) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "selectPhotos drives a native system photo picker (iOS, Android); the web has none"
-        )
-
-    def handle_system_alert(self, sel: base.Selector, timeout: float) -> None:  # noqa: ARG002  # Driver shape
-        # BE-0316 is an iOS SpringBoard concept: the web backend has no OS-level permission prompt at
-        # all, so it never advertises the capability and preflight rejects the step. Mid-run backstop.
-        raise base.UnsupportedAction(
-            "handleSystemAlert is iOS-only; the web backend has no OS-level permission prompt"
-        )
-
-    def enter_app(self, bundle_id: str) -> None:  # noqa: ARG002  # Driver shape
-        # app: rests on a native backend's own app switching (XCUITest's activate(), adb's
-        # `am start`); a browser has no bundle-id concept to switch to. Preflight rejects the step before any device work; this is the
-        # mid-run backstop.
-        raise base.UnsupportedAction(
-            "app is not supported on the web backend; it has no bundle ids"
-        )
-
-    def leave_app(self) -> None:
-        raise base.UnsupportedAction(
-            "app is not supported on the web backend; it has no bundle ids"
-        )
-
-    def system_alert_labels(self) -> list[str]:
-        # No OS-level SpringBoard prompt on the web; the reactive guard's native path never runs here.
-        return []
-
-    def notification_banner_frame(self) -> base.Frame | None:
-        # No OS-level foreground banner on the web; this backend does not advertise
-        # HANDLE_NOTIFICATION_BANNER (BE-0416).
-        return None
-
-    def dismiss_blocking_tip(self, tree: list[base.Element] | None = None) -> bool:  # noqa: ARG002  # Driver shape
-        # TipKit is an iOS framework; this backend does not advertise HANDLE_TIPKIT_TIP. A
-        # browser-owned dialog, the nearest web analogue, is already auto-dismissed by `_on_dialog`.
-        return False
 
     @_wedge_guard
     def wait_for(self, sel: base.Selector) -> bool:

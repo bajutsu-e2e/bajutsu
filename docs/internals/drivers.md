@@ -6,6 +6,8 @@ The `Driver` Protocol is the single seam between the deterministic runner and a 
 
 `Driver` is in [`bajutsu/common/drivers/base/driver.py`](../../bajutsu/common/drivers/base/driver.py). The runner, the assertions, and the evidence code call these methods alone. A method a backend cannot honor raises `UnsupportedAction`. The runner reads the declared capabilities first, so it seldom gets that far ([`UnsupportedAction`](../../bajutsu/common/drivers/base/unsupported_action.py)).
 
+A driver inherits those refusals from [`UnsupportedOperations`](../../bajutsu/common/drivers/base/unsupported_operations.py). It overrides what its backend supports and words each refusal in `UNSUPPORTED`.
+
 | Purpose | Methods |
 |---|---|
 | Read | `query`, `is_tappable`, `wait_for` (single shot), `screenshot`, `capabilities`, attribute `name` |

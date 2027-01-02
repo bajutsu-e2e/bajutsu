@@ -329,9 +329,9 @@ def test_fake_run_dispatches_set_viewport() -> None:
     "driver_cls", [AdbDriver, XcuitestDriver, XcuitestLiveDriver, WebContextDriver]
 )
 def test_non_web_backends_refuse(driver_cls: Any) -> None:
-    # Called unbound: the refusal reads no driver state, so no device is needed to pin it.
+    # An uninitialised instance: the refusal reads no driver state, so no device is needed to pin it.
     with pytest.raises(base.UnsupportedAction, match="setViewport"):
-        driver_cls.set_viewport(cast(Any, None), 375, 812, 5)
+        driver_cls.set_viewport(object.__new__(driver_cls), 375, 812, 5)
     assert base.Capability.VIEWPORT_RESIZE not in getattr(driver_cls, "CAPABILITIES", frozenset())
 
 

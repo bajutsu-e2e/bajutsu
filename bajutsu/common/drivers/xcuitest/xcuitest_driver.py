@@ -11,7 +11,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 from urllib.parse import urlsplit
 
 from bajutsu.common.config.schema.xcuitest_config import DEFAULT_STEP_EXECUTION, StepExecution
@@ -123,8 +123,18 @@ IOS_PRESS_KEYS: tuple[str, ...] = ("Enter", "Space", "Backspace")
 IOS_PRESS_KEY_CAPABILITIES = frozenset(base.press_key_capability(k) for k in IOS_PRESS_KEYS)
 
 
-class XcuitestDriver:
+class XcuitestDriver(base.UnsupportedOperations):
     """Driver for the iOS Simulator via a resident XCUITest runner (semantic, identifier-based)."""
+
+    UNSUPPORTED: ClassVar[Mapping[str, str]] = {
+        "select_option": "selectOption is web-backend-only, for a <select>; iOS has no native <select>",
+        "choose_files": "chooseFiles is web-backend-only, for a file input; iOS has no file input to fill",
+        "read_attributes": "attribute is web-backend-only; iOS has no HTML attributes",
+        "query_css": "css is web-only; iOS has no CSS selectors",
+        # An iOS deep link is `openUrl` (BE-0487), not a `navigate` alias.
+        "goto": "navigate is web-backend-only; iOS uses openUrl",
+        "set_viewport": "setViewport is web-backend-only; a device's screen is fixed",
+    }
 
     name = "xcuitest"
 
@@ -1015,28 +1025,6 @@ class XcuitestDriver:
         if reply.status != _OK:
             raise XcuitestChannelError(f"scroll failed ({reply.status})")
 
-    def select_option(self, sel: base.Selector, option: str) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "selectOption is web-backend-only, for a <select>; iOS has no native <select>"
-        )
-
-    def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "chooseFiles is web-backend-only, for a file input; iOS has no file input to fill"
-        )
-
-    def read_attributes(
-        self,
-        reads: Sequence[tuple[base.Selector, str]],  # noqa: ARG002  # Driver shape
-    ) -> list[str | None | base.SelectorError]:
-        raise base.UnsupportedAction("attribute is web-backend-only; iOS has no HTML attributes")
-
-    def query_css(
-        self,
-        css: Sequence[str],  # noqa: ARG002  # Driver shape
-    ) -> list[list[base.Element] | base.SelectorError]:
-        raise base.UnsupportedAction("css is web-only; iOS has no CSS selectors")
-
     def set_picker_value(self, sel: base.Selector, value: str) -> None:
         # Handle-based like `tap`, not coordinate-based like `swipe` / `drag` (BE-0356): the runner
         # calls `adjust(toPickerWheelValue:)` on the element XCTest already resolved, so the wheel
@@ -1418,13 +1406,6 @@ class XcuitestDriver:
         reply = self._transport("POST", "/pressKey", {"key": key, "count": count})
         if reply.status != _OK:
             raise XcuitestChannelError(f"pressKey {key} failed ({reply.status})")
-
-    def goto(self, url: str) -> None:  # noqa: ARG002  # Driver shape
-        # An iOS deep link is `openUrl` (BE-0487), not a `navigate` alias.
-        raise base.UnsupportedAction("navigate is web-backend-only; iOS uses openUrl")
-
-    def set_viewport(self, width: int, height: int, timeout: float) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction("setViewport is web-backend-only; a device's screen is fixed")
 
     def open_url(self, url: str) -> None:
         """Hand *url* to the OS for the app the runner addresses, then wait for it in front (BE-0487).

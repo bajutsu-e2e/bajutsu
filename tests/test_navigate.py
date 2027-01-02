@@ -246,9 +246,9 @@ def test_a_literal_token_left_in_the_url_fails_the_step() -> None:
     "driver_cls", [AdbDriver, XcuitestDriver, XcuitestLiveDriver, WebContextDriver]
 )
 def test_non_web_backends_refuse(driver_cls: Any) -> None:
-    # Called unbound: the refusal reads no driver state, so no device is needed to pin it.
+    # An uninitialised instance: the refusal reads no driver state, so no device is needed to pin it.
     with pytest.raises(base.UnsupportedAction, match="navigate"):
-        driver_cls.goto(cast(Any, None), "/x")
+        driver_cls.goto(object.__new__(driver_cls), "/x")
     assert base.Capability.URL_NAVIGATION not in getattr(driver_cls, "CAPABILITIES", frozenset())
 
 

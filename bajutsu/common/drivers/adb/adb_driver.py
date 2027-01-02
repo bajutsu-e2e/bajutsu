@@ -10,8 +10,9 @@ import math
 import subprocess
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import ClassVar
 from xml.etree import ElementTree as ET
 
 from bajutsu.common import stall_diagnostics
@@ -406,7 +407,7 @@ def _picker_refusal(sel: base.Selector, value: str, exc: AdbPickerRefused) -> st
     return f"setPickerValue {sel!r}: the resident server could not land the wheel on {value!r} ({exc.detail})"
 
 
-class AdbDriver(CoordinateTreeDriver):
+class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
     """Driver implementation for the Android emulator via adb + UI Automator.
 
     The transient-empty retry, exponential backoff, stable-key projection, and not-found resolve loop
@@ -414,6 +415,26 @@ class AdbDriver(CoordinateTreeDriver):
     own describe (`uiautomator dump` / resident channel + XML), its wall-clock `_settle`, the
     scroll-into-view and `sendevent` paths, and its actuators.
     """
+
+    # `system_alert_labels` keeps the empty default:
+    # No SpringBoard on Android; the reactive guard's native path never runs here (BE-0315).
+    # `dismiss_blocking_tip` keeps the empty default:
+    # TipKit is an iOS framework. Android's nearest equivalents (`TooltipCompat`, Compose
+    # Material3 tooltips) are per-app widgets with no shared tree shape, so they stay BE-0314
+    # `interrupts` territory rather than a built-in guard.
+    UNSUPPORTED: ClassVar[Mapping[str, str]] = {
+        # An Android intent is `openUrl` (BE-0487), not a `navigate` alias.
+        "goto": "navigate is web-backend-only; Android uses openUrl",
+        "set_viewport": "setViewport is web-backend-only; a device's screen is fixed",
+        "select_option": "selectOption is web-backend-only, for a <select>; Android has no native <select>",
+        "choose_files": "chooseFiles is web-backend-only, for a file input; Android has no file input to fill",
+        "read_attributes": "attribute is web-backend-only; Android has no HTML attributes",
+        "query_css": "css is web-only; Android has no CSS selectors",
+        # BE-0316 is iOS-only: Android surfaces a system permission dialog in the topmost-window
+        # dump, so an ordinary `tap` already reaches it. Preflight rejects the step before any device
+        # work (adb never advertises HANDLE_SYSTEM_ALERT); this is the mid-run backstop.
+        "handle_system_alert": "handleSystemAlert is iOS-only; Android's system dialogs are reachable with an ordinary tap",
+    }
 
     name = "adb"
 
@@ -2190,13 +2211,6 @@ class AdbDriver(CoordinateTreeDriver):
         if mark is not None:
             self._arm_catchup(pre_key, mark)
 
-    def goto(self, url: str) -> None:  # noqa: ARG002  # Driver shape
-        # An Android intent is `openUrl` (BE-0487), not a `navigate` alias.
-        raise base.UnsupportedAction("navigate is web-backend-only; Android uses openUrl")
-
-    def set_viewport(self, width: int, height: int, timeout: float) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction("setViewport is web-backend-only; a device's screen is fixed")
-
     def pinch(self, sel: base.Selector, scale: float) -> None:
         # Two contacts spread from / close to the target centre by `scale`, driven as a raw two-slot
         # `sendevent` sweep (BE-0232) — the machinery the double-tap established, one slot to two.
@@ -2378,30 +2392,6 @@ class AdbDriver(CoordinateTreeDriver):
             self._actuations.settle(True)
         self.invalidate_settled_cache()
         return True
-
-    def select_option(self, sel: base.Selector, option: str) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "selectOption is web-backend-only, for a <select>; Android has no native <select>"
-        )
-
-    def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "chooseFiles is web-backend-only, for a file input; Android has no file input to fill"
-        )
-
-    def read_attributes(
-        self,
-        reads: Sequence[tuple[base.Selector, str]],  # noqa: ARG002  # Driver shape
-    ) -> list[str | None | base.SelectorError]:
-        raise base.UnsupportedAction(
-            "attribute is web-backend-only; Android has no HTML attributes"
-        )
-
-    def query_css(
-        self,
-        css: Sequence[str],  # noqa: ARG002  # Driver shape
-    ) -> list[list[base.Element] | base.SelectorError]:
-        raise base.UnsupportedAction("css is web-only; Android has no CSS selectors")
 
     def set_picker_value(self, sel: base.Selector, value: str) -> None:
         """Walk the `NumberPicker` `sel` resolves to the row showing `value`, on the device (BE-0480).
@@ -2643,15 +2633,6 @@ class AdbDriver(CoordinateTreeDriver):
                 raise base.ElementNotFound(f"timed out waiting for {what}")
             time.sleep(_PHOTO_PICKER_POLL_S)
 
-    def handle_system_alert(self, sel: base.Selector, timeout: float) -> None:  # noqa: ARG002  # Driver shape
-        # BE-0316 is iOS-only: Android surfaces a system permission dialog in the topmost-window
-        # dump, so an ordinary `tap` already reaches it. Preflight rejects the step before any device
-        # work (adb never advertises HANDLE_SYSTEM_ALERT); this is the mid-run backstop.
-        raise base.UnsupportedAction(
-            "handleSystemAlert is iOS-only; Android's system dialogs are reachable with an "
-            "ordinary tap"
-        )
-
     def enter_app(self, bundle_id: str) -> None:
         """Bring the installed package `bundle_id` to the front and address it until `leave_app`.
 
@@ -2730,10 +2711,6 @@ class AdbDriver(CoordinateTreeDriver):
             f"app did not reach the foreground within {_APP_FRONT_TIMEOUT:g}s: "
             f"{package!r}{last_error}"
         )
-
-    def system_alert_labels(self) -> list[str]:
-        # No SpringBoard on Android; the reactive guard's native path never runs here (BE-0315).
-        return []
 
     def notification_banner_frame(self) -> base.Frame | None:
         """The heads-up notification's frame, from a fresh resident read or a pending post-gesture tree.
@@ -2888,12 +2865,6 @@ class AdbDriver(CoordinateTreeDriver):
                     "cannot confirm that a notification banner over the gesture's point cleared: "
                     "reads fell back to uiautomator dump, which cannot see it"
                 )
-
-    def dismiss_blocking_tip(self, tree: list[base.Element] | None = None) -> bool:  # noqa: ARG002  # Driver shape
-        # TipKit is an iOS framework. Android's nearest equivalents (`TooltipCompat`, Compose
-        # Material3 tooltips) are per-app widgets with no shared tree shape, so they stay BE-0314
-        # `interrupts` territory rather than a built-in guard.
-        return False
 
     def type_text(self, text: str) -> None:
         # `text` is deliberately absent from the record — not even its length (see `actuation.py`).

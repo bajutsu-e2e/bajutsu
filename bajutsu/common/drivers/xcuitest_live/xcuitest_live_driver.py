@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import ClassVar
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.actuation import Actuation, ActuationLog, Drained
@@ -39,8 +40,46 @@ _SNAPSHOT_BACKOFF_BASE_SECONDS = 0.5
 _UNIT = "point"
 
 
-class XcuitestLiveDriver:
+class XcuitestLiveDriver(base.UnsupportedOperations):
     """Drive a reserved iOS device over W3C WebDriver, resolving selectors Python-side (BE-0238)."""
+
+    # `system_alert_labels` keeps the empty default:
+    # The SpringBoard query channel is a resident-runner capability the live grid does not expose;
+    # this backend does not advertise HANDLE_SYSTEM_ALERT, so the reactive native path never runs.
+    # `notification_banner_frame` keeps the empty default:
+    # This backend does not advertise HANDLE_NOTIFICATION_BANNER, for the same reason.
+    # `dismiss_blocking_tip` keeps the empty default:
+    # This backend does not advertise HANDLE_TIPKIT_TIP, so neither guard calls it.
+    UNSUPPORTED: ClassVar[Mapping[str, str]] = {
+        "select_all": "selectAll is not reachable over the live Appium / WebDriver route (BE-0238); it has no first-class XCUITest command",
+        "copy_selection": "copy is not reachable over the live Appium / WebDriver route (BE-0238); it has no first-class XCUITest command",
+        "paste": "paste is not reachable over the live Appium / WebDriver route (BE-0238); the local driver's edit-menu paste is not wired onto this route",
+        # The route declares no `pressKey.*` token, so preflight stops a `press` first (BE-0527).
+        "press_key": "press is not reachable over the live Appium / WebDriver route (BE-0527)",
+        "goto": "navigate is web-backend-only; iOS uses openUrl",
+        "set_viewport": "setViewport is web-backend-only; a device's screen is fixed",
+        "open_url": "openUrl needs the XCUITest runner; xcuitest-live has no route",
+        "select_option": "selectOption is web-only; iOS has no native <select>",
+        "choose_files": "chooseFiles is web-only; iOS has no file input to fill",
+        "read_attributes": "attribute is web-only; iOS has no HTML attributes",
+        "query_css": "css is web-only; iOS has no CSS selectors",
+        # The same platform as the resident runner, so a live-route implementation through Appium's
+        # XCUITest driver may well be possible — but that is its own evaluation, and BE-0356 does not
+        # commit to it. Refuse loudly meanwhile rather than silently doing nothing.
+        "set_picker_value": "setPickerValue is not implemented on the XCUITest live route (BE-0356)",
+        # app: is scoped to the resident runner's own app stack for its first slice; a
+        # live Appium / WebDriver grid session has no equivalent here. This backend does not
+        # advertise APP_CONTEXT, so preflight rejects the step; this is only the mid-run backstop.
+        "enter_app": "app is served by the resident-runner XCUITest backend; not on the live grid",
+        "leave_app": "app is served by the resident-runner XCUITest backend; not on the live grid",
+        # Same reasoning as `set_picker_value` above: the resident runner's own actuation is not
+        # implemented for this transport, not ruled out by it.
+        "select_photos": "selectPhotos is not implemented on the XCUITest live route",
+        # BE-0316 targets the resident-runner XCUITest backend's SpringBoard query channel, which a
+        # live Appium / WebDriver grid does not expose here; this backend does not advertise the
+        # capability, so preflight rejects the step and this is only the mid-run backstop.
+        "handle_system_alert": "handleSystemAlert is served by the resident-runner XCUITest backend; not on the live grid",
+    }
 
     name = "xcuitest"
 
@@ -369,106 +408,6 @@ class XcuitestLiveDriver:
         # A run of backspaces on the focused field (BE-0265) — the W3C backspace key, once per count.
         self._actuations.record(Actuation(gesture="deleteText", via="focused", unit=_UNIT))
         self._client.send_keys(self._client.active_element(), BACKSPACE_KEY * count)
-
-    def select_all(self, sel: base.Selector) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "selectAll is not reachable over the live Appium / WebDriver route (BE-0238); it has no "
-            "first-class XCUITest command"
-        )
-
-    def copy_selection(self, sel: base.Selector) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "copy is not reachable over the live Appium / WebDriver route (BE-0238); it has no "
-            "first-class XCUITest command"
-        )
-
-    def paste(self, sel: base.Selector) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "paste is not reachable over the live Appium / WebDriver route (BE-0238); the local "
-            "driver's edit-menu paste is not wired onto this route"
-        )
-
-    def press_key(self, key: str, count: int) -> None:  # noqa: ARG002  # Driver shape
-        # The route declares no `pressKey.*` token, so preflight stops a `press` first (BE-0527).
-        raise base.UnsupportedAction(
-            "press is not reachable over the live Appium / WebDriver route (BE-0527)"
-        )
-
-    def goto(self, url: str) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction("navigate is web-backend-only; iOS uses openUrl")
-
-    def set_viewport(self, width: int, height: int, timeout: float) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction("setViewport is web-backend-only; a device's screen is fixed")
-
-    def open_url(self, url: str) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction(
-            "openUrl needs the XCUITest runner; xcuitest-live has no route"
-        )
-
-    def select_option(self, sel: base.Selector, option: str) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction("selectOption is web-only; iOS has no native <select>")
-
-    def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:  # noqa: ARG002  # Driver shape
-        raise base.UnsupportedAction("chooseFiles is web-only; iOS has no file input to fill")
-
-    def read_attributes(
-        self,
-        reads: Sequence[tuple[base.Selector, str]],  # noqa: ARG002  # Driver shape
-    ) -> list[str | None | base.SelectorError]:
-        raise base.UnsupportedAction("attribute is web-only; iOS has no HTML attributes")
-
-    def query_css(
-        self,
-        css: Sequence[str],  # noqa: ARG002  # Driver shape
-    ) -> list[list[base.Element] | base.SelectorError]:
-        raise base.UnsupportedAction("css is web-only; iOS has no CSS selectors")
-
-    def set_picker_value(self, sel: base.Selector, value: str) -> None:  # noqa: ARG002  # Driver shape
-        # The same platform as the resident runner, so a live-route implementation through Appium's
-        # XCUITest driver may well be possible — but that is its own evaluation, and BE-0356 does not
-        # commit to it. Refuse loudly meanwhile rather than silently doing nothing.
-        raise base.UnsupportedAction(
-            "setPickerValue is not implemented on the XCUITest live route (BE-0356)"
-        )
-
-    def enter_app(self, bundle_id: str) -> None:  # noqa: ARG002  # Driver shape
-        # app: is scoped to the resident runner's own app stack for its first slice; a
-        # live Appium / WebDriver grid session has no equivalent here. This backend does not
-        # advertise APP_CONTEXT, so preflight rejects the step; this is only the mid-run backstop.
-        raise base.UnsupportedAction(
-            "app is served by the resident-runner XCUITest backend; not on the live grid"
-        )
-
-    def leave_app(self) -> None:
-        raise base.UnsupportedAction(
-            "app is served by the resident-runner XCUITest backend; not on the live grid"
-        )
-
-    def select_photos(self, indices: list[int], *, timeout: float) -> None:  # noqa: ARG002  # Driver shape
-        # Same reasoning as `set_picker_value` above: the resident runner's own actuation is not
-        # implemented for this transport, not ruled out by it.
-        raise base.UnsupportedAction("selectPhotos is not implemented on the XCUITest live route")
-
-    def handle_system_alert(self, sel: base.Selector, timeout: float) -> None:  # noqa: ARG002  # Driver shape
-        # BE-0316 targets the resident-runner XCUITest backend's SpringBoard query channel, which a
-        # live Appium / WebDriver grid does not expose here; this backend does not advertise the
-        # capability, so preflight rejects the step and this is only the mid-run backstop.
-        raise base.UnsupportedAction(
-            "handleSystemAlert is served by the resident-runner XCUITest backend; not on the live grid"
-        )
-
-    def system_alert_labels(self) -> list[str]:
-        # The SpringBoard query channel is a resident-runner capability the live grid does not expose;
-        # this backend does not advertise HANDLE_SYSTEM_ALERT, so the reactive native path never runs.
-        return []
-
-    def notification_banner_frame(self) -> base.Frame | None:
-        # This backend does not advertise HANDLE_NOTIFICATION_BANNER, for the same reason.
-        return None
-
-    def dismiss_blocking_tip(self, tree: list[base.Element] | None = None) -> bool:  # noqa: ARG002  # Driver shape
-        # This backend does not advertise HANDLE_TIPKIT_TIP, so neither guard calls it.
-        return False
 
     # --- lifecycle ---
 
