@@ -22,9 +22,8 @@ from .run_executor_record import RunExecutorRecord
 from .run_record import RunRecord
 
 
-@runtime_checkable
-class Repository(Protocol):
-    """Persistence for the control plane. 7a covers runs; identity/audit land in 7b/7c."""
+class RunStore(Protocol):
+    """The run records and their import, trash, and hold states."""
 
     def record_run(self, run: RunRecord) -> None:
         """Insert *run*, or update it in place when its id already exists (e.g. a status change).
@@ -124,6 +123,20 @@ class Repository(Protocol):
         eligibility scan (BE-0239). Reaches a run trashed only in the DB (soft-deleted before any
         evidence upload, so it never got a store tombstone) that the store-side scan misses."""
 
+    def run_id_taken(self, run_id: str, *, job_id: str | None = None) -> bool:
+        """Whether *run_id* names a recorded run, or belongs to an unfinished job other than *job_id*.
+
+        An unfinished job holds the id of its latest lease attempt, and a crawl job the run
+        directory its command writes into.
+        """
+
+    def mint_run_id(self) -> str:
+        """A timestamp run id for the current second that no recorded run or unfinished job holds."""
+
+
+class OrgStore(Protocol):
+    """Orgs, their membership, and the configuration each last bound."""
+
     def ensure_org(self, org_id: str, *, slug: str, name: str) -> None:
         """Create the org if it does not exist yet (idempotent) — 7c-1's single default org.
 
@@ -199,6 +212,17 @@ class Repository(Protocol):
         already marked seeded, and a soft-deleted one, are both left alone — retired, not unseeded.
         """
 
+    def soft_delete_org(self, org_id: str, *, at: datetime) -> bool:
+        """Mark the org deleted at *at* (BE-0375). False when there is none, or it already was.
+
+        A soft delete, not a row removal: `users`, `runs`, `secrets`, `provider_settings`, and
+        `audit_log` still hold foreign keys on this id — including the delete's own audit entry.
+        """
+
+
+class OidcTokenStore(Protocol):
+    """The OIDC token ids already spent."""
+
     def spend_oidc_jti(self, jti: str, *, expires_at: datetime) -> bool:
         """Claim *jti* as spent, returning False when it already was (BE-0414 unit 1).
 
@@ -210,12 +234,9 @@ class Repository(Protocol):
         — so the table stays bounded with no schedule of its own.
         """
 
-    def soft_delete_org(self, org_id: str, *, at: datetime) -> bool:
-        """Mark the org deleted at *at* (BE-0375). False when there is none, or it already was.
 
-        A soft delete, not a row removal: `users`, `runs`, `secrets`, `provider_settings`, and
-        `audit_log` still hold foreign keys on this id — including the delete's own audit entry.
-        """
+class UserStore(Protocol):
+    """Users and the orgs each may act as."""
 
     def list_org_user_ids(self, org_id: str) -> list[str]:
         """Every user id recorded under *org_id* — whose sessions retiring the org revokes (BE-0375).
@@ -266,6 +287,10 @@ class Repository(Protocol):
         is given, the way `upsert_user` writes the role it is given.
         """
 
+
+class ApiKeyStore(Protocol):
+    """Org and personal API keys."""
+
     def create_api_key(self, key: ApiKeyRecord) -> None:
         """Insert a new API key (BE-0509)."""
 
@@ -281,6 +306,21 @@ class Repository(Protocol):
 
     def get_api_key(self, key_id: str) -> ApiKeyRecord | None:
         """The key with identifier *key_id*, revoked ones included, or None if there is none."""
+
+    def revoke_api_key(self, key_id: str, *, org_id: str, at: datetime) -> bool:
+        """Revoke the org's key *key_id* at *at*. False when the org has no unrevoked key by that
+        identifier, so another org's key is untouched."""
+
+    def revoke_org_keys(self, org_id: str, *, at: datetime) -> int:
+        """Revoke every unrevoked key of *org_id*; returns how many were."""
+
+    def touch_api_key(self, key_id: str, *, at: datetime, min_interval: timedelta) -> bool:
+        """Record *at* as the key's last use, unless one less than *min_interval* older is already
+        recorded. Returns whether it wrote."""
+
+
+class RunExecutorStore(Protocol):
+    """Registered execution environments and the step hashes their runs report (BE-0581)."""
 
     def create_run_executor(self, executor: RunExecutorRecord) -> None:
         """Register an execution environment (BE-0581)."""
@@ -315,21 +355,18 @@ class Repository(Protocol):
     def get_run_chain_hashes(self, run_id: str, org_id: str) -> dict[str, dict[int, str]]:
         """The hashes reported for *run_id* of *org_id*, by scenario key then index; empty when none were."""
 
-    def revoke_api_key(self, key_id: str, *, org_id: str, at: datetime) -> bool:
-        """Revoke the org's key *key_id* at *at*. False when the org has no unrevoked key by that
-        identifier, so another org's key is untouched."""
 
-    def revoke_org_keys(self, org_id: str, *, at: datetime) -> int:
-        """Revoke every unrevoked key of *org_id*; returns how many were."""
-
-    def touch_api_key(self, key_id: str, *, at: datetime, min_interval: timedelta) -> bool:
-        """Record *at* as the key's last use, unless one less than *min_interval* older is already
-        recorded. Returns whether it wrote."""
+class AuditLog(Protocol):
+    """The append-only record of who did what."""
 
     def record_audit(
         self, *, org_id: str, actor_id: str | None, action: str, target: str, detail: dict[str, Any]
     ) -> None:
         """Append an audit-log entry — who did what to which target, and when (server clock)."""
+
+
+class JobStore(Protocol):
+    """The jobs table as a queue: enqueueing, grouping, reading, and cancelling jobs."""
 
     def enqueue_job(
         self,
@@ -408,6 +445,75 @@ class Repository(Protocol):
                 migrating.
         """
 
+    def max_job_id(self) -> int:
+        """The highest numeric job id persisted so far, or 0 if the table is empty."""
+
+    def unfinished_job_commands(self, org_id: str) -> list[list[str]]:
+        """The ``cmd`` of each of the org's jobs that is still queued or leased."""
+
+    def quota_snapshot(self, caps: ConcurrencyCaps) -> QuotaSnapshot:
+        """Which queued plain jobs *caps* hold, and who holds the slots (BE-0521)."""
+
+    def held_by_caps(self, job_id: str, caps: ConcurrencyCaps) -> bool:
+        """Whether *job_id* is a queued plain job *caps* hold back (BE-0521)."""
+
+    def leased_group_counts(self) -> dict[tuple[str, str | None], int]:
+        """How many `run-set` group jobs are leased, by org and actor (BE-0484).
+
+        The registry leaves a queued group job out of its concurrency count, so this is how a
+        leased one enters it.
+        """
+
+    def cancel_job(self, job_id: str) -> tuple[str, bool] | None:
+        """Cancel a job wherever it is in the queue, returning its status afterwards (BE-0449).
+
+        A ``queued`` job becomes ``cancelled`` with `cancelled_job_result` as its terminal payload,
+        so no worker ever leases it. A ``leased`` job stays leased and gets its cancel-requested flag
+        set, which the heartbeat hands to the worker; the worker's cancelled result then finishes it.
+        A job already ``done``, ``failed``, or ``cancelled`` is left alone, and its status returned.
+        Either cancel records the reason ``user`` unless the job already holds one (BE-0499).
+
+        Returns:
+            The job's status after the call and whether this call cancelled it, or None when no
+            such job exists. ``("cancelled", True)`` is a queued job cancelled now, ``("leased",
+            True)`` a job whose worker now has a cancel to honor, and ``(<terminal status>,
+            False)`` a job that had already finished.
+        """
+
+    def get_job(self, job_id: str) -> dict[str, Any] | None:
+        """Return the job's status, result, org_id, current lease holder (``leased_by``), ``spec``,
+        ``awaiting_human`` (whether a leased `record` waits on a person), and ``cancel_requested``
+        (whether a cancel reached the row, which every replica reads, BE-0521), or None if it does
+        not exist.
+
+        The spec rides along because a worker's result carries no `actor` / `label` of its own:
+        `worker_result` records the finished run under the identity and run-history partition the
+        control plane resolved at enqueue. The row is loaded whole either way, so it costs a dict
+        copy — unlike a per-id `get_job` in a loop, which `finished_job_ids` exists to avoid."""
+
+    def job_status(self, job_id: str) -> str | None:
+        """Return only the job's status, or None if it does not exist.
+
+        For a loop that polls until a job ends: `get_job` loads the whole row, spec and result
+        included."""
+
+    def finished_job_ids(self, job_ids: Iterable[str]) -> set[str]:
+        """Which of *job_ids* have reached a terminal state (``done`` / ``failed`` / ``cancelled``).
+
+        The control plane asks this on every dispatch and every metrics scrape to release the
+        concurrency-cap slots of jobs that finished on a worker, so it is one narrow read for the
+        whole set rather than a row per id: `spec` carries a run's materials (its scenario and config
+        text), which a `get_job` per id would ship every time — the same reason `metrics_snapshot`
+        selects the columns it needs. An id with no row is simply absent from the answer.
+        """
+
+    def metrics_snapshot(self) -> JobMetrics:
+        """A one-pass aggregate of the jobs table for the ``/metrics`` endpoint (BE-0169)."""
+
+
+class ConfigBindingStore(Protocol):
+    """The configuration bound to each slot, shared across replicas (BE-0521)."""
+
     def get_config_binding(self, session_id: str, org_id: str) -> dict[str, Any] | None:
         """The slot's ``version``, ``source``, ``origin``, and ``launch``, or None (BE-0521)."""
 
@@ -429,8 +535,9 @@ class Repository(Protocol):
     def delete_config_binding(self, session_id: str, org_id: str) -> None:
         """Drop the slot's row, if it has one."""
 
-    def max_job_id(self) -> int:
-        """The highest numeric job id persisted so far, or 0 if the table is empty."""
+
+class WorkerRegistry(Protocol):
+    """Which workers are live and what they can serve."""
 
     def register_worker(self, worker_id: str, capabilities: Iterable[str]) -> None:
         """Record what *worker_id* can serve and that it is live now (BE-0166 routing).
@@ -439,6 +546,70 @@ class Repository(Protocol):
         its liveness and keeps counting toward what the pool can route (else its jobs would look
         unroutable). Idempotent upsert keyed by *worker_id*.
         """
+
+    def touch_worker(self, worker_id: str) -> None:
+        """Refresh *worker_id*'s liveness without changing its capabilities (BE-0166 routing).
+
+        A worker polls `lease` only between jobs, so a worker busy on a run longer than the lease
+        timeout would otherwise age out of the live set and make its capability's queued jobs look
+        unroutable. The heartbeat calls this so a busy worker stays counted as live. A no-op if the
+        worker has no registry row yet (it registers on its first lease before any heartbeat).
+        """
+
+    def live_worker_capabilities(self) -> list[list[str]]:
+        """The advertised capability set of every live worker (BE-0467, the submission refusal).
+
+        Live means seen within the lease timeout, as for `lacks_live_worker`.
+        """
+
+    @property
+    def lease_timeout_seconds(self) -> float:
+        """How long after its last poll a worker still counts as live."""
+
+    def unroutable_job_ids(self, job_ids: Iterable[str]) -> set[str]:
+        """Which of *job_ids* wait in the queue with no live worker to serve them.
+
+        The batch form of `lacks_live_worker`.
+        """
+
+    def list_live_workers(self) -> list[LiveWorker]:
+        """Every live worker with the ids of the jobs it holds, in no order (BE-0558).
+
+        Live means seen within the lease timeout, as for `lacks_live_worker`, so a row the sweep
+        has not deleted yet stays out. No job's `spec` or `result` is read.
+        """
+
+    def retire_stale_route_jobs(self) -> list[str]:
+        """Fail every queued job that waits on an Android route token no worker advertises (BE-0518).
+
+        An upgrade replaces the one `android` route with `android-emulator` and `android-device`, so
+        a job a server from before it queued holds tokens that match no upgraded worker. It would sit
+        in the queue with no error; this ends it with a message that names the upgrade.
+
+        Returns:
+            The ids it failed.
+        """
+
+    def live_environments(self) -> dict[str, int]:
+        """Live workers per advertised `environment:<name>` capability (BE-0465).
+
+        Live means seen within the lease timeout, the same window `lacks_live_worker` uses, and a
+        worker counts once per name it advertises. The UI lists these so an operator picks only an
+        environment a worker could actually serve.
+        """
+
+    def lacks_live_worker(self, job_id: str) -> bool:
+        """Whether *job_id* is queued and no live worker can serve it (BE-0449, the no-worker notice).
+
+        Live means seen within the lease timeout, the window `metrics_snapshot` counts unroutable
+        jobs by, and a worker can serve the job when it advertises every capability the job
+        requires (`can_serve`, the lease's own test). False for a job that is leased, finished, or
+        not in the table, so the notice clears as soon as a worker takes the job.
+        """
+
+
+class LeaseStore(Protocol):
+    """A worker's hold on a job: taking it, renewing it, and ending it."""
 
     def lease_job(self, worker_id: str, capabilities: Iterable[str] = ()) -> LeasedJob | None:
         """`lease_jobs` with one slot and no caps: the oldest queued job *worker_id* can serve."""
@@ -482,88 +653,12 @@ class Repository(Protocol):
             moves on to the next servable job; empty when no servable job fits within the caps.
         """
 
-    def unfinished_job_commands(self, org_id: str) -> list[list[str]]:
-        """The ``cmd`` of each of the org's jobs that is still queued or leased."""
-
-    def quota_snapshot(self, caps: ConcurrencyCaps) -> QuotaSnapshot:
-        """Which queued plain jobs *caps* hold, and who holds the slots (BE-0521)."""
-
-    def held_by_caps(self, job_id: str, caps: ConcurrencyCaps) -> bool:
-        """Whether *job_id* is a queued plain job *caps* hold back (BE-0521)."""
-
-    def leased_group_counts(self) -> dict[tuple[str, str | None], int]:
-        """How many `run-set` group jobs are leased, by org and actor (BE-0484).
-
-        The registry leaves a queued group job out of its concurrency count, so this is how a
-        leased one enters it.
-        """
-
-    def touch_worker(self, worker_id: str) -> None:
-        """Refresh *worker_id*'s liveness without changing its capabilities (BE-0166 routing).
-
-        A worker polls `lease` only between jobs, so a worker busy on a run longer than the lease
-        timeout would otherwise age out of the live set and make its capability's queued jobs look
-        unroutable. The heartbeat calls this so a busy worker stays counted as live. A no-op if the
-        worker has no registry row yet (it registers on its first lease before any heartbeat).
-        """
-
-    def live_worker_capabilities(self) -> list[list[str]]:
-        """The advertised capability set of every live worker (BE-0467, the submission refusal).
-
-        Live means seen within the lease timeout, as for `lacks_live_worker`.
-        """
-
-    @property
-    def lease_timeout_seconds(self) -> float:
-        """How long after its last poll a worker still counts as live."""
-
     def sweep_expired_leases(
         self, *, on_stopped: Callable[[list[str]], None] | None = None
     ) -> None:
         """Reclaim every lapsed lease with this repository's own timeout and attempt cap.
 
         The sweep `lease_jobs` runs on every poll, for a caller with no poll to ride on.
-        """
-
-    def unroutable_job_ids(self, job_ids: Iterable[str]) -> set[str]:
-        """Which of *job_ids* wait in the queue with no live worker to serve them.
-
-        The batch form of `lacks_live_worker`.
-        """
-
-    def list_live_workers(self) -> list[LiveWorker]:
-        """Every live worker with the ids of the jobs it holds, in no order (BE-0558).
-
-        Live means seen within the lease timeout, as for `lacks_live_worker`, so a row the sweep
-        has not deleted yet stays out. No job's `spec` or `result` is read.
-        """
-
-    def retire_stale_route_jobs(self) -> list[str]:
-        """Fail every queued job that waits on an Android route token no worker advertises (BE-0518).
-
-        An upgrade replaces the one `android` route with `android-emulator` and `android-device`, so
-        a job a server from before it queued holds tokens that match no upgraded worker. It would sit
-        in the queue with no error; this ends it with a message that names the upgrade.
-
-        Returns:
-            The ids it failed.
-        """
-
-    def live_environments(self) -> dict[str, int]:
-        """Live workers per advertised `environment:<name>` capability (BE-0465).
-
-        Live means seen within the lease timeout, the same window `lacks_live_worker` uses, and a
-        worker counts once per name it advertises. The UI lists these so an operator picks only an
-        environment a worker could actually serve.
-        """
-
-    def lacks_live_worker(self, job_id: str) -> bool:
-        """Whether *job_id* is queued and no live worker can serve it (BE-0449, the no-worker notice).
-
-        Live means seen within the lease timeout, the window `metrics_snapshot` counts unroutable
-        jobs by, and a worker can serve the job when it advertises every capability the job
-        requires (`can_serve`, the lease's own test). False for a job that is leased, finished, or
-        not in the table, so the notice clears as soon as a worker takes the job.
         """
 
     def heartbeat_job(self, job_id: str, worker_id: str) -> bool:
@@ -682,22 +777,6 @@ class Repository(Protocol):
         Stops a fail-fast group and calls *on_stopped* as `complete_job` does.
         """
 
-    def cancel_job(self, job_id: str) -> tuple[str, bool] | None:
-        """Cancel a job wherever it is in the queue, returning its status afterwards (BE-0449).
-
-        A ``queued`` job becomes ``cancelled`` with `cancelled_job_result` as its terminal payload,
-        so no worker ever leases it. A ``leased`` job stays leased and gets its cancel-requested flag
-        set, which the heartbeat hands to the worker; the worker's cancelled result then finishes it.
-        A job already ``done``, ``failed``, or ``cancelled`` is left alone, and its status returned.
-        Either cancel records the reason ``user`` unless the job already holds one (BE-0499).
-
-        Returns:
-            The job's status after the call and whether this call cancelled it, or None when no
-            such job exists. ``("cancelled", True)`` is a queued job cancelled now, ``("leased",
-            True)`` a job whose worker now has a cancel to honor, and ``(<terminal status>,
-            False)`` a job that had already finished.
-        """
-
     def cancel_leased_job(self, job_id: str, result: dict[str, Any], *, worker_id: str) -> bool:
         """Mark a job ``cancelled`` with the result its lease holder posted; False if it may not.
 
@@ -705,32 +784,25 @@ class Repository(Protocol):
         stale worker cannot turn a re-leased job's run into a cancel (see `complete_job`).
         """
 
-    def get_job(self, job_id: str) -> dict[str, Any] | None:
-        """Return the job's status, result, org_id, current lease holder (``leased_by``), ``spec``,
-        ``awaiting_human`` (whether a leased `record` waits on a person), and ``cancel_requested``
-        (whether a cancel reached the row, which every replica reads, BE-0521), or None if it does
-        not exist.
+    def save_batch_run_arn(self, job_id: str, run_arn: str, *, worker_id: str) -> bool:
+        """Persist the scheduled Device Farm run ARN for *job_id*, if *worker_id* holds its lease.
 
-        The spec rides along because a worker's result carries no `actor` / `label` of its own:
-        `worker_result` records the finished run under the identity and run-history partition the
-        control plane resolved at enqueue. The row is loaded whole either way, so it costs a dict
-        copy — unlike a per-id `get_job` in a loop, which `finished_job_ids` exists to avoid."""
-
-    def job_status(self, job_id: str) -> str | None:
-        """Return only the job's status, or None if it does not exist.
-
-        For a loop that polls until a job ends: `get_job` loads the whole row, spec and result
-        included."""
-
-    def finished_job_ids(self, job_ids: Iterable[str]) -> set[str]:
-        """Which of *job_ids* have reached a terminal state (``done`` / ``failed`` / ``cancelled``).
-
-        The control plane asks this on every dispatch and every metrics scrape to release the
-        concurrency-cap slots of jobs that finished on a worker, so it is one narrow read for the
-        whole set rather than a row per id: `spec` carries a run's materials (its scenario and config
-        text), which a `get_job` per id would ship every time — the same reason `metrics_snapshot`
-        selects the columns it needs. An id with no row is simply absent from the answer.
+        A worker records the ARN the moment the cloud-batch run is scheduled (BE-0336 Unit 5), so a
+        worker that re-leases the job after a restart resumes polling that run rather than
+        resubmitting. Checked against the lease owner in the same statement, as the heartbeat is
+        (BE-0448): False when the job is not leased to *worker_id*, or gone, and nothing is written.
         """
+
+    def load_batch_run_arn(self, job_id: str) -> str | None:
+        """The scheduled Device Farm run ARN persisted for *job_id*, or None (BE-0336 Unit 5).
+
+        None when the run is not yet scheduled, or the job does not exist — the caller then submits a
+        fresh run rather than resuming.
+        """
+
+
+class GroupEventStore(Protocol):
+    """The delivery state of job-group events (BE-0500)."""
 
     def claim_group_events(
         self, sinks: Collection[str], *, now: datetime, hold: timedelta, limit: int = 20
@@ -774,21 +846,24 @@ class Repository(Protocol):
             The sink of each row abandoned, one entry per row.
         """
 
-    def metrics_snapshot(self) -> JobMetrics:
-        """A one-pass aggregate of the jobs table for the ``/metrics`` endpoint (BE-0169)."""
 
-    def save_batch_run_arn(self, job_id: str, run_arn: str, *, worker_id: str) -> bool:
-        """Persist the scheduled Device Farm run ARN for *job_id*, if *worker_id* holds its lease.
+@runtime_checkable
+class Repository(
+    RunStore,
+    OrgStore,
+    OidcTokenStore,
+    UserStore,
+    ApiKeyStore,
+    RunExecutorStore,
+    AuditLog,
+    JobStore,
+    ConfigBindingStore,
+    WorkerRegistry,
+    LeaseStore,
+    GroupEventStore,
+    Protocol,
+):
+    """Persistence for the control plane, composed of one Protocol per concern.
 
-        A worker records the ARN the moment the cloud-batch run is scheduled (BE-0336 Unit 5), so a
-        worker that re-leases the job after a restart resumes polling that run rather than
-        resubmitting. Checked against the lease owner in the same statement, as the heartbeat is
-        (BE-0448): False when the job is not leased to *worker_id*, or gone, and nothing is written.
-        """
-
-    def load_batch_run_arn(self, job_id: str) -> str | None:
-        """The scheduled Device Farm run ARN persisted for *job_id*, or None (BE-0336 Unit 5).
-
-        None when the run is not yet scheduled, or the job does not exist — the caller then submits a
-        fresh run rather than resuming.
-        """
+    Depend on the narrow Protocol where a caller needs only one concern.
+    """

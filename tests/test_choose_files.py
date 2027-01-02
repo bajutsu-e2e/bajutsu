@@ -10,12 +10,12 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _playwright_fakes import FakePage
 from pydantic import ValidationError
-from test_playwright import _FakePage
 
-from bajutsu.common.backend_cli import simctl
 from bajutsu.common.capability import capability_preflight
 from bajutsu.common.config import load_config_file, resolve
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.dom import FILE_INPUT_QUERY_JS
 from bajutsu.common.drivers.fake import FakeDriver
@@ -227,7 +227,7 @@ def test_a_mobile_driver_raises_unsupported() -> None:
 
     for cls in (AdbDriver, XcuitestDriver, XcuitestLiveDriver, WebContextDriver):
         with pytest.raises(base.UnsupportedAction):
-            cls.choose_files(None, {"id": "u"}, [])  # type: ignore[arg-type]
+            cls.choose_files(object.__new__(cls), {"id": "u"}, [])
 
 
 # --- the Playwright driver ---
@@ -249,7 +249,7 @@ class _Handle:
         self.disposed = True
 
 
-class _UploadPage(_FakePage):
+class _UploadPage(FakePage):
     def __init__(self, inputs: list[dict[str, Any]]) -> None:
         super().__init__([])
         self.inputs = inputs
@@ -340,7 +340,7 @@ def test_a_non_object_file_read_is_a_browser_fault() -> None:
             return "oops" if FILE_INPUT_QUERY_JS in expression else super().evaluate(expression)
 
     drv = PlaywrightDriver("http://app.test/", page=_Bad([]))
-    with pytest.raises(simctl.DeviceError, match="file input read"):
+    with pytest.raises(device_errors.DeviceError, match="file input read"):
         drv.choose_files({"id": "x"}, _FILES)
 
 

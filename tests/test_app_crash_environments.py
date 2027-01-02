@@ -97,7 +97,7 @@ def _xcuitest_env(
     env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID)
     monkeypatch.setattr(xcuitest_environment, "_diagnostic_reports_dir", lambda: reports)
     # A short bound: the sweep is a condition wait, so this changes only how long a *miss* takes.
-    monkeypatch.setattr(xcuitest_environment, "_APP_CRASH_REPORT_TIMEOUT", 0.05)
+    monkeypatch.setattr(xcuitest_environment, "_APP_CRASH_REPORT_TIMEOUT_S", 0.05)
     monkeypatch.setattr(xcuitest_environment, "_APP_CRASH_REPORT_POLL", 0.001)
     return env
 
@@ -305,7 +305,7 @@ def _logging_env(
     reports.mkdir()
     env = xcuitest_environment.XcuitestEnvironment("xcuitest", _UDID, run)
     monkeypatch.setattr(xcuitest_environment, "_diagnostic_reports_dir", lambda: reports)
-    monkeypatch.setattr(xcuitest_environment, "_APP_CRASH_REPORT_TIMEOUT", 0.05)
+    monkeypatch.setattr(xcuitest_environment, "_APP_CRASH_REPORT_TIMEOUT_S", 0.05)
     monkeypatch.setattr(xcuitest_environment, "_APP_CRASH_REPORT_POLL", 0.001)
     env._app_path = str(_app_bundle(tmp_path))
     env._bundle_id = "com.example.Showcase"
@@ -645,11 +645,11 @@ def test_start_stamps_the_launch_marker_before_launching_the_app() -> None:
     # of an app that crashed during that very launch (Unit 13's own "startup-crash" case: the one
     # shape neither showcase fixture, which taps its trigger mid-scenario, can exercise on real
     # hardware).
-    from test_adb_lifecycle import _eff, _resolve_activity_run
+    from _adb_lifecycle_fakes import android_eff, resolve_activity_run
 
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run(calls))
-    env.start(_eff(device_kind="emulator"), ResolvedPreconditions())
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run(calls))
+    env.start(android_eff(device_kind="emulator"), ResolvedPreconditions())
 
     joined = [" ".join(c) for c in calls]
     date_index = next(
@@ -660,17 +660,17 @@ def test_start_stamps_the_launch_marker_before_launching_the_app() -> None:
 
 
 def test_relauncher_stamps_the_launch_marker_before_launching_the_app() -> None:
-    from test_adb_lifecycle import _eff, _resolve_activity_run
+    from _adb_lifecycle_fakes import android_eff, resolve_activity_run
 
     from bajutsu.common.scenario import Relaunch, Scenario
 
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run(calls))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run(calls))
     scenario = Scenario.model_validate(
         {"name": "s", "preconditions": {}, "steps": [{"tap": {"id": "x"}}]}
     )
     # Two elements satisfy `await_ready`'s bare-count rung so the closure returns without spinning.
-    relaunch = env.relauncher(_eff(), scenario, FakeDriver([_el("a", "A"), _el("b", "B")]))
+    relaunch = env.relauncher(android_eff(), scenario, FakeDriver([_el("a", "A"), _el("b", "B")]))
     relaunch(Relaunch())
 
     joined = [" ".join(c) for c in calls]
@@ -682,11 +682,11 @@ def test_relauncher_stamps_the_launch_marker_before_launching_the_app() -> None:
 
 
 def test_crawl_reset_stamps_the_launch_marker_before_launching_the_app() -> None:
-    from test_adb_lifecycle import _eff, _resolve_activity_run
+    from _adb_lifecycle_fakes import android_eff, resolve_activity_run
 
     calls: list[list[str]] = []
-    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run(calls))
-    env.crawl_reset(_eff())(FakeDriver([_el("a", "A"), _el("b", "B")]))
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=resolve_activity_run(calls))
+    env.crawl_reset(android_eff())(FakeDriver([_el("a", "A"), _el("b", "B")]))
 
     joined = [" ".join(c) for c in calls]
     date_index = next(
@@ -756,7 +756,7 @@ def test_the_logcat_layer_rejects_another_packages_block_in_the_same_window(
 ) -> None:
     # The buffer is device-global across processes as well as across launches, so the time bound
     # alone is not enough: a system service faulting in the same window must never be attached.
-    monkeypatch.setattr(android_environment, "_LOGCAT_TIMEOUT", 0.05)
+    monkeypatch.setattr(android_environment, "_LOGCAT_TIMEOUT_S", 0.05)
     monkeypatch.setattr(android_environment, "_LOGCAT_POLL", 0.001)
     theirs = "FATAL EXCEPTION: main\nProcess: com.other.app, PID: 9\njava.lang.Error: theirs\n"
     env = _android(lambda cmd: theirs if "logcat" in cmd else "")
@@ -771,7 +771,7 @@ def test_the_logcat_layer_polls_rather_than_trusting_one_dump(
 ) -> None:
     # `crash_dump` writes a native `>>> <process> <<<` block only *after* the death the detection
     # already keyed off, so a single `-d` snapshot can legitimately come up empty.
-    monkeypatch.setattr(android_environment, "_LOGCAT_TIMEOUT", 1.0)
+    monkeypatch.setattr(android_environment, "_LOGCAT_TIMEOUT_S", 1.0)
     monkeypatch.setattr(android_environment, "_LOGCAT_POLL", 0.001)
     dumps = {"n": 0}
 

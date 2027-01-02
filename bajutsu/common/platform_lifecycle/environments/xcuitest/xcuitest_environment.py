@@ -140,7 +140,7 @@ _MAX_CRASH_REPORTS = 3
 # PR #2012 on the theory that a contended CI host wrote the report late; the job's own listing later
 # showed the GitHub-hosted runner writes none at all for a Simulator app, which is what the
 # unified-log fallback (`_app_log_excerpt`) exists for.
-_APP_CRASH_REPORT_TIMEOUT = 30.0
+_APP_CRASH_REPORT_TIMEOUT_S = 30.0
 _APP_CRASH_REPORT_POLL = 0.2
 
 # The unified-log fallback's file name and size bound (BE-0424). Bounded like the report count above:
@@ -152,7 +152,7 @@ _APP_LOG_EXCERPT_BYTES = 256 * 1024
 # Probing a *warm* runner before reuse (BE-0291): a live runner answers /health at once, so this only
 # bounds the wedged case — a runner that crashed after repeated app.launch() cycles must be detected
 # quickly and respawned, not waited on for the cold ceiling.
-_WARM_HEALTH_TIMEOUT = 10.0
+_WARM_HEALTH_TIMEOUT_S = 10.0
 
 
 def _touch_journal_path(runner_log: Path) -> Path:
@@ -1151,16 +1151,18 @@ class XcuitestEnvironment(_DeviceEnvironment):
         driver = backends.make_driver(
             self._actuator,
             self._udid,
-            runner_port=self._runner_port,
-            runner_token=self._runner_token,
-            runner_alive=self._runner_alive,
-            on_stall=self._capture_stall,
-            device_os=self._device_os(),
-            is_real_device=self._is_real_device,
-            zorder=self._zorder,
-            url_schemes=self._url_schemes,
-            touch_monitor=self._touch_monitor,
-            step_execution=self._step_execution,
+            backends.XcuitestDeps(
+                runner_port=self._runner_port,
+                runner_token=self._runner_token,
+                runner_alive=self._runner_alive,
+                on_stall=self._capture_stall,
+                device_os=self._device_os(),
+                is_real_device=self._is_real_device,
+                zorder=self._zorder,
+                url_schemes=self._url_schemes,
+                touch_monitor=self._touch_monitor,
+                step_execution=self._step_execution,
+            ),
         )
         # `log_tail` / `discard` reach live environment state (`self._runner_log` / `self._runner_proc`);
         # they are valid only until the next `spawn()` overwrites it, which the strictly sequential
@@ -1642,19 +1644,21 @@ class XcuitestEnvironment(_DeviceEnvironment):
         driver = backends.make_driver(
             self._actuator,
             self._udid,
-            runner_port=self._runner_port,
-            runner_token=self._runner_token,
-            runner_alive=self._runner_alive,
-            on_stall=self._capture_stall,
-            device_os=self._device_os(),
-            is_real_device=self._is_real_device,
-            zorder=self._zorder,
-            url_schemes=self._url_schemes,
-            touch_monitor=self._touch_monitor,
-            step_execution=self._step_execution,
+            backends.XcuitestDeps(
+                runner_port=self._runner_port,
+                runner_token=self._runner_token,
+                runner_alive=self._runner_alive,
+                on_stall=self._capture_stall,
+                device_os=self._device_os(),
+                is_real_device=self._is_real_device,
+                zorder=self._zorder,
+                url_schemes=self._url_schemes,
+                touch_monitor=self._touch_monitor,
+                step_execution=self._step_execution,
+            ),
         )
         try:
-            cast(base.BackendLifecycle, driver).await_ready(timeout=_WARM_HEALTH_TIMEOUT)
+            cast(base.BackendLifecycle, driver).await_ready(timeout=_WARM_HEALTH_TIMEOUT_S)
         except XcuitestChannelError:
             return None  # wedged / unreachable — treat as a cache miss and respawn
         return driver
@@ -1888,16 +1892,18 @@ class XcuitestEnvironment(_DeviceEnvironment):
         driver = backends.make_driver(
             self._actuator,
             self._udid,
-            runner_port=self._runner_port,
-            runner_token=self._runner_token,
-            runner_alive=self._runner_alive,
-            on_stall=self._capture_stall,
-            device_os=self._device_os(),
-            # The `nativeZ` responder lives in the lease's own app, never in a member's.
-            zorder=None,
-            url_schemes=self._url_schemes,
-            touch_monitor=self._touch_monitor,
-            step_execution=self._step_execution,
+            backends.XcuitestDeps(
+                runner_port=self._runner_port,
+                runner_token=self._runner_token,
+                runner_alive=self._runner_alive,
+                on_stall=self._capture_stall,
+                device_os=self._device_os(),
+                # The `nativeZ` responder lives in the lease's own app, never in a member's.
+                zorder=None,
+                url_schemes=self._url_schemes,
+                touch_monitor=self._touch_monitor,
+                step_execution=self._step_execution,
+            ),
         )
         _bind_member(driver, ios.bundle_id, group)
         self._member_drivers[ios.bundle_id] = driver
@@ -2209,7 +2215,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             f"{executable}-*.ips",
             self._app_launched_at,
             self._udid,
-            base.deadline_ticks(_APP_CRASH_REPORT_TIMEOUT, _APP_CRASH_REPORT_POLL),
+            base.deadline_ticks(_APP_CRASH_REPORT_TIMEOUT_S, _APP_CRASH_REPORT_POLL),
         )
         reports = [(path.name, content) for path in paths if (content := _read_report(path))][
             :_MAX_CRASH_REPORTS

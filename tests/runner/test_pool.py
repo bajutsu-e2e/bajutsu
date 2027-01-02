@@ -16,7 +16,9 @@ import pytest
 from _runner import _eff, _el, _web_eff
 
 from bajutsu.common.backend_cli import simctl
+from bajutsu.common.backends import WebDeps
 from bajutsu.common.config import Effective
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver, FakeNetworkCollector
 from bajutsu.common.drivers.webview import CdpDomSource, WebViewBridge
@@ -2055,21 +2057,14 @@ def test_device_pool_web_lease(monkeypatch: pytest.MonkeyPatch) -> None:
     def fake_make_driver(
         actuator: str,
         udid: str,
-        base_url: str | None = None,
-        headless: bool = True,
-        browser: str = "chromium",
-        device_mode: str = "desktop",
-        viewport: tuple[int, int] | None = None,
-        device_scale_factor: float | None = None,
-        id_attributes: tuple[str, ...] = ("data-testid",),
-        record_video_dir: object = None,
+        deps: WebDeps,
     ) -> base.Driver:
         assert actuator == "playwright"
-        assert base_url == "http://x/index.html"  # threaded from eff.base_url
-        assert headless is True  # threaded from eff.headless (default headless)
-        assert browser == "chromium"  # threaded from eff.browser (default engine, BE-0076)
-        assert device_mode == "desktop"  # threaded from eff.device_mode (default, BE-0228)
-        assert viewport is None  # no explicit size by default (BE-0528)
+        assert deps.base_url == "http://x/index.html"  # threaded from eff.base_url
+        assert deps.headless is True  # threaded from eff.headless (default headless)
+        assert deps.browser == "chromium"  # threaded from eff.browser (default engine, BE-0076)
+        assert deps.device_mode == "desktop"  # threaded from eff.device_mode (default, BE-0228)
+        assert deps.viewport is None  # no explicit size by default (BE-0528)
         d = _FakeWeb([_el("home.title", "H"), _el("ok", "OK")])
         fakes.append(d)
         return d
@@ -2112,16 +2107,9 @@ def test_device_pool_web_lease_starts_video_from_config_defaults(
     def fake_make_driver(
         actuator: str,
         udid: str,
-        base_url: str | None = None,
-        headless: bool = True,
-        browser: str = "chromium",
-        device_mode: str = "desktop",
-        viewport: tuple[int, int] | None = None,
-        device_scale_factor: float | None = None,
-        id_attributes: tuple[str, ...] = ("data-testid",),
-        record_video_dir: object = None,
+        deps: WebDeps,
     ) -> base.Driver:
-        captured["record_video_dir"] = record_video_dir
+        captured["record_video_dir"] = deps.record_video_dir
         return _FakeWeb([_el("home", "H"), _el("ok", "OK")])
 
     monkeypatch.setattr("bajutsu.common.backends.make_driver", fake_make_driver)
@@ -2150,14 +2138,7 @@ def test_device_pool_web_lease_builds_a_page_hooked_collector(
     def fake_make_driver(
         actuator: str,
         udid: str,
-        base_url: str | None = None,
-        headless: bool = True,
-        browser: str = "chromium",
-        device_mode: str = "desktop",
-        viewport: tuple[int, int] | None = None,
-        device_scale_factor: float | None = None,
-        id_attributes: tuple[str, ...] = ("data-testid",),
-        record_video_dir: object = None,
+        deps: WebDeps,
     ) -> base.Driver:
         d = _FakeWeb([_el("home", "H"), _el("ok", "OK")])
         fakes.append(d)
@@ -2193,14 +2174,7 @@ def test_device_pool_release_swallows_a_page_hooked_collector_stop_failure(
     def fake_make_driver(
         actuator: str,
         udid: str,
-        base_url: str | None = None,
-        headless: bool = True,
-        browser: str = "chromium",
-        device_mode: str = "desktop",
-        viewport: tuple[int, int] | None = None,
-        device_scale_factor: float | None = None,
-        id_attributes: tuple[str, ...] = ("data-testid",),
-        record_video_dir: object = None,
+        deps: WebDeps,
     ) -> base.Driver:
         d = _FakeWeb([_el("home", "H"), _el("ok", "OK")], fail_collector_stop=True)
         fakes.append(d)
@@ -2224,7 +2198,7 @@ def test_device_pool_release_swallows_a_page_hooked_collector_stop_failure(
 
 
 def test_device_pool_web_requires_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
-    # A web app with no baseUrl fails cleanly at launch (simctl.DeviceError), not deep in Playwright.
+    # A web app with no baseUrl fails cleanly at launch (device_errors.DeviceError), not deep in Playwright.
     monkeypatch.setattr(
         "bajutsu.common.backends.make_driver",
         lambda actuator, udid, base_url=None: FakeDriver([]),
@@ -2234,7 +2208,7 @@ def test_device_pool_web_requires_base_url(monkeypatch: pytest.MonkeyPatch) -> N
         ["web"], ["web"], eff_no_url, Path("runs"), network=False, available=lambda b: True
     )
     try:
-        with pytest.raises(simctl.DeviceError, match="baseUrl"):
+        with pytest.raises(device_errors.DeviceError, match="baseUrl"):
             lease(eff_no_url, _scn("a"))
     finally:
         shutdown()

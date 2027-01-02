@@ -68,9 +68,11 @@ def harness(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         seen["pools"].append((list(udids), run_dir.name))
         return object(), lambda: None
 
-    def run_all(eff: Any, scenarios: list[Scenario], _lease: object, **kw: Any) -> list[RunResult]:
+    def run_all(
+        eff: Any, scenarios: list[Scenario], _lease: object, options: Any, _dirs: object
+    ) -> list[RunResult]:
         seen["runs"].append([s.name for s in scenarios])
-        seen.setdefault("prefixes", []).append(kw["evidence_prefix"])
+        seen.setdefault("prefixes", []).append(options.evidence_prefix)
         return [
             RunResult(scenario=s.name, ok=s.name != "breaks", steps=[], sid=f"{i:02d}-x")
             for i, s in enumerate(scenarios)
@@ -898,10 +900,12 @@ def test_a_cell_the_device_pool_no_longer_forms_is_not_found(
 def test_an_abort_between_cells_fails_the_cells_that_never_ran(
     tmp_path: Path, harness: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def run_all(eff: Any, scenarios: list[Scenario], _lease: object, **kw: Any) -> list[RunResult]:
-        if kw["evidence_prefix"] != "run-01":
+    def run_all(
+        eff: Any, scenarios: list[Scenario], _lease: object, options: Any, dirs: Any
+    ) -> list[RunResult]:
+        if options.evidence_prefix != "run-01":
             raise DeviceError("the device is gone")
-        entry = kw["run_dir"] / "00-s" / "result.json"
+        entry = dirs.run_dir / "00-s" / "result.json"
         entry.parent.mkdir(parents=True)
         done = RunResult(scenario="login", ok=True, steps=[], sid="00-s")
         entry.write_text(json.dumps(scenario_result_dict(done)), encoding="utf-8")

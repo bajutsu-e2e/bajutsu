@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
 from bajutsu.serve import operations as ops
-from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import worker_execution, worker_heartbeat, worker_http, worker_log
 from bajutsu.serve.commands import crawl_command, record_command, run_command, triage_command
 from bajutsu.serve.operations.worker import WORKER_LOG_MAX_LINE_CHARS, WORKER_LOG_MAX_LINES
 from bajutsu.serve.server.app import make_app
@@ -52,7 +52,7 @@ def _repo(tmp_path: Path) -> SqlRepository:
 def _state(
     tmp_path: Path, repo: SqlRepository, files: dict[str, bytes] | None = None
 ) -> srv.ServeState:
-    artifacts = _Artifacts(files or {})
+    artifacts = _Artifacts({} if files is None else files)
     return srv.ServeState(
         runs_dir=tmp_path / "runs",
         executor=DbQueueExecutor(repo),
@@ -176,7 +176,8 @@ def test_posted_lines_stream_live_and_the_result_closes_the_stream(tmp_path: Pat
     assert next(frames).endswith("event: log\ndata: step 2 ok\n\n")
     assert repo.get_job("j1")["status"] == "leased"  # type: ignore[index]
 
-    result = {"ok": True, "runId": "20260101-000000"}
+    run_id = leased.json()["spec"]["assigned_run_id"]
+    result = {"ok": True, "runId": run_id}
     done = worker.post(
         "/api/worker/result", json={"worker_id": "w1", "job_id": "j1", "result": result}
     )
@@ -185,7 +186,7 @@ def test_posted_lines_stream_live_and_the_result_closes_the_stream(tmp_path: Pat
     # The result closed the stream: the generator ends with the worker's terminal view.
     rest = list(frames)
     assert rest[-1].startswith("event: done\n")
-    assert '"runId": "20260101-000000"' in rest[-1]
+    assert f'"runId": "{run_id}"' in rest[-1]
     browser.join(timeout=5.0)
     assert not browser.is_alive()
     assert "data: step 1 ok" in seen[0] and "data: step 2 ok" in seen[0]
@@ -210,10 +211,14 @@ def test_a_stale_worker_cannot_post_into_the_next_attempts_stream(tmp_path: Path
 def test_with_no_live_line_the_stream_replays_the_uploaded_log(tmp_path: Path) -> None:
     # An older worker posts no lines, so the stream serves the durable copy as before (BE-0106).
     repo = _repo(tmp_path)
-    state = _state(tmp_path, repo, {"r1/console.log": b"line 1\nline 2\n"})
+    files: dict[str, bytes] = {}
+    state = _state(tmp_path, repo, files)
     _queued(state)
-    assert repo.lease_job("w1") is not None
-    result = {"ok": True, "runId": "r1"}
+    leased = repo.lease_job("w1")
+    assert leased is not None
+    run_id = leased.spec["assigned_run_id"]
+    files[f"{run_id}/console.log"] = b"line 1\nline 2\n"
+    result = {"ok": True, "runId": run_id}
     assert ops.worker_result(state, {"job_id": "j1", "worker_id": "w1", "result": result})[1] == 200
     assert list(state.logbus.stream("j1")) == ["line 1\n", "line 2\n"]
 
@@ -354,7 +359,7 @@ class _Posts:
 
 def test_the_streamer_batches_within_the_server_cap() -> None:
     posts = _Posts()
-    streamer = worker_mod._LogStreamer(posts)
+    streamer = worker_log._LogStreamer(posts)
     for i in range(WORKER_LOG_MAX_LINES * 2 + 3):
         streamer.add(f"line {i}\n")
     streamer.flush()
@@ -366,7 +371,7 @@ def test_the_streamer_batches_within_the_server_cap() -> None:
 
 def test_the_streamer_masks_and_cuts_lines_like_the_stored_log() -> None:
     posts = _Posts()
-    streamer = worker_mod._LogStreamer(posts)
+    streamer = worker_log._LogStreamer(posts)
     streamer.add("key sk-ant-abcdefghijklmnopqrstuv\n")
     streamer.add("z" * (WORKER_LOG_MAX_LINE_CHARS + 10))
     streamer.flush()
@@ -376,7 +381,7 @@ def test_the_streamer_masks_and_cuts_lines_like_the_stored_log() -> None:
 
 def test_a_409_marks_the_lease_lost_and_stops_posting() -> None:
     posts = _Posts(409)
-    streamer = worker_mod._LogStreamer(posts)
+    streamer = worker_log._LogStreamer(posts)
     for i in range(WORKER_LOG_MAX_LINES + 1):
         streamer.add(f"{i}\n")
     streamer.flush()
@@ -390,7 +395,7 @@ def test_a_409_marks_the_lease_lost_and_stops_posting() -> None:
 @pytest.mark.parametrize("code", [500, 503])
 def test_a_failed_post_keeps_its_lines_for_the_next_flush(code: int | None) -> None:
     posts = _Posts(code)
-    streamer = worker_mod._LogStreamer(posts)
+    streamer = worker_log._LogStreamer(posts)
     streamer.add("first\n")
     streamer.flush()
     streamer.add("second\n")
@@ -402,7 +407,7 @@ def test_a_failed_post_keeps_its_lines_for_the_next_flush(code: int | None) -> N
 @pytest.mark.parametrize("code", [None, 504, 524])
 def test_an_unanswered_batch_is_not_resent_and_the_backlog_waits(code: int | None) -> None:
     posts = _Posts(code)
-    streamer = worker_mod._LogStreamer(posts)
+    streamer = worker_log._LogStreamer(posts)
     for i in range(WORKER_LOG_MAX_LINES + 1):
         streamer.add(f"{i}\n")
     streamer.flush()
@@ -416,7 +421,7 @@ def test_an_unanswered_batch_is_not_resent_and_the_backlog_waits(code: int | Non
 
 def test_a_refused_batch_is_not_resent_and_the_log_says_how_many_lines_it_lost() -> None:
     posts = _Posts(413)
-    streamer = worker_mod._LogStreamer(posts)
+    streamer = worker_log._LogStreamer(posts)
     streamer.add("a\n")
     streamer.add("b\n")
     streamer.flush()
@@ -428,7 +433,7 @@ def test_a_refused_batch_is_not_resent_and_the_log_says_how_many_lines_it_lost()
 def test_the_final_flush_retries_until_the_server_answers() -> None:
     now = [0.0]
     posts = _Posts(503, 502)
-    streamer = worker_mod._LogStreamer(
+    streamer = worker_log._LogStreamer(
         posts, clock=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s)
     )
     streamer.add("tail\n")
@@ -445,7 +450,7 @@ def test_a_final_flush_that_gives_up_reports_the_lines_it_left_out() -> None:
         # The server refuses the lines for as long as the budget lasts, then takes the notice.
         return 200 if now[0] >= 5.0 else 503
 
-    streamer = worker_mod._LogStreamer(
+    streamer = worker_log._LogStreamer(
         post, clock=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s)
     )
     streamer.add("a\n")
@@ -463,12 +468,12 @@ def test_the_final_flush_bounds_each_post_by_what_is_left_of_its_budget() -> Non
         now[0] += 3.0
         return 200
 
-    streamer = worker_mod._LogStreamer(post, clock=lambda: now[0])
+    streamer = worker_log._LogStreamer(post, clock=lambda: now[0])
     for i in range(WORKER_LOG_MAX_LINES * 3):
         streamer.add(f"{i}\n")
     streamer.stop(flush=True, budget=5.0)
     # Two batches, then the omitted-lines notice after the budget is spent.
-    assert timeouts == [5.0, 2.0, worker_mod._LOG_MIN_POST_TIMEOUT]
+    assert timeouts == [5.0, 2.0, worker_log._LOG_MIN_POST_TIMEOUT]
 
 
 def test_the_background_flusher_posts_on_its_interval() -> None:
@@ -478,7 +483,7 @@ def test_the_background_flusher_posts_on_its_interval() -> None:
         posted.set()
         return 200
 
-    streamer = worker_mod._LogStreamer(post)
+    streamer = worker_log._LogStreamer(post)
     streamer.add("tick\n")
     streamer.start(0.01)
     assert posted.wait(5.0)
@@ -494,8 +499,8 @@ def test_post_log_reports_the_status_and_survives_a_transport_error(
         calls.append((url, body))
         return 503, {}
 
-    monkeypatch.setattr(worker_mod, "_post_json", fake_post)
-    assert worker_mod._post_log("http://cp", "w1", "j1", None, ["a\n"]) == 503
+    monkeypatch.setattr(worker_http, "post_json", fake_post)
+    assert worker_log._post_log("http://cp", "w1", "j1", None, ["a\n"]) == 503
     assert calls == [
         ("http://cp/api/worker/log", {"worker_id": "w1", "job_id": "j1", "lines": ["a\n"]})
     ]
@@ -503,8 +508,8 @@ def test_post_log_reports_the_status_and_survives_a_transport_error(
     def broken(*_a: Any, **_k: Any) -> tuple[int, Any]:
         raise URLError("down")
 
-    monkeypatch.setattr(worker_mod, "_post_json", broken)
-    assert worker_mod._post_log("http://cp", "w1", "j1", None, ["a\n"]) is None
+    monkeypatch.setattr(worker_http, "post_json", broken)
+    assert worker_log._post_log("http://cp", "w1", "j1", None, ["a\n"]) is None
 
 
 class _PrintingJob:
@@ -514,9 +519,9 @@ class _PrintingJob:
 
 def _run_streaming(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, posts: _Posts
-) -> tuple[tuple[dict[str, Any] | None, bool, Path], worker_mod._TeeLogBus]:
-    streamer = worker_mod._LogStreamer(posts)
-    bus = worker_mod._TeeLogBus(streamer.add)
+) -> tuple[tuple[dict[str, Any] | None, bool, Path], worker_log._TeeLogBus]:
+    streamer = worker_log._LogStreamer(posts)
+    bus = worker_log._TeeLogBus(streamer.add)
 
     def execute(*_a: Any, **_k: Any) -> _PrintingJob:
         bus.publish("j1", "step 1\n")
@@ -524,16 +529,16 @@ def _run_streaming(
         bus.close("j1")
         return _PrintingJob()
 
-    monkeypatch.setattr(worker_mod, "execute_job_spec", execute)
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *a, **k: (200, {}))  # keep hermetic
-    out = worker_mod._run_with_heartbeat(
+    monkeypatch.setattr(worker_execution, "execute_job_spec", execute)
+    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))  # keep hermetic
+    out = worker_execution._run_with_heartbeat(
         {"cmd": "run"},
         job_id="j1",
         work=tmp_path,
         bundle_urls=None,
         bus=bus,
         url="http://cp",
-        wid="w1",
+        worker_id="w1",
         auth_token=None,
         heartbeat_interval=5.0,
         streamer=streamer,
@@ -575,7 +580,7 @@ def test_a_lost_log_lease_stops_the_heartbeat_loop(tmp_path: Path) -> None:
     release = threading.Event()
     runner = threading.Thread(target=release.wait, args=(5.0,), daemon=True)
     runner.start()
-    streamer = worker_mod._LogStreamer(_Posts(409))
+    streamer = worker_log._LogStreamer(_Posts(409))
     streamer.add("x\n")
     streamer.flush()
     lost = threading.Event()
@@ -584,7 +589,7 @@ def test_a_lost_log_lease_stops_the_heartbeat_loop(tmp_path: Path) -> None:
         release.set()
         return 200
 
-    assert worker_mod._beat_until_done(
+    assert worker_heartbeat._beat_until_done(
         runner, beat=beat, interval=0.01, lost=lost, streamer=streamer
     )
     assert lost.is_set()
@@ -606,7 +611,7 @@ _PEM = [
 
 def test_a_private_key_streamed_across_two_batches_never_posts_its_body() -> None:
     posts = _Posts()
-    streamer = worker_mod._LogStreamer(posts)
+    streamer = worker_log._LogStreamer(posts)
     streamer.add("before\n")
     for line in _PEM[:3]:
         streamer.add(line)
@@ -740,11 +745,15 @@ def test_in_memory_discard_forgets_a_channel() -> None:
 
 def test_a_late_viewer_reads_console_log_not_the_live_backlog(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
-    state = _state(tmp_path, repo, {"r1/console.log": b"full 1\nfull 2\nfull 3\n"})
+    files: dict[str, bytes] = {}
+    state = _state(tmp_path, repo, files)
     _queued(state)
-    assert repo.lease_job("w1") is not None
+    leased = repo.lease_job("w1")
+    assert leased is not None
+    run_id = leased.spec["assigned_run_id"]
+    files[f"{run_id}/console.log"] = b"full 1\nfull 2\nfull 3\n"
     assert _log(state, "w1", ["full 1\n", "full 3\n"])[1] == 200  # a batch went missing
-    result = {"ok": True, "runId": "r1"}
+    result = {"ok": True, "runId": run_id}
     assert ops.worker_result(state, {"job_id": "j1", "worker_id": "w1", "result": result})[1] == 200
     assert list(state.logbus.stream("j1")) == ["full 1\n", "full 2\n", "full 3\n"]
 
@@ -777,7 +786,7 @@ def test_a_failing_live_bus_falls_back_to_the_jobs_table(tmp_path: Path) -> None
 
 def test_an_older_control_plane_turns_the_streamer_off(caplog: pytest.LogCaptureFixture) -> None:
     posts = _Posts(404)
-    streamer = worker_mod._LogStreamer(posts)
+    streamer = worker_log._LogStreamer(posts)
     streamer.add("a\n")
     with caplog.at_level("WARNING", logger="bajutsu.worker"):
         streamer.flush()
@@ -790,7 +799,7 @@ def test_an_older_control_plane_turns_the_streamer_off(caplog: pytest.LogCapture
 
 def test_the_pending_queue_keeps_the_newest_lines() -> None:
     posts = _Posts()
-    streamer = worker_mod._LogStreamer(posts, max_pending=3)
+    streamer = worker_log._LogStreamer(posts, max_pending=3)
     for i in range(5):
         streamer.add(f"{i}\n")
     assert streamer.dropped == 2
@@ -807,7 +816,7 @@ def test_the_final_flush_stops_at_its_deadline() -> None:
         now[0] += 3.0  # each batch takes three seconds on this clock
         return 200
 
-    streamer = worker_mod._LogStreamer(post, clock=lambda: now[0])
+    streamer = worker_log._LogStreamer(post, clock=lambda: now[0])
     for i in range(WORKER_LOG_MAX_LINES * 3):
         streamer.add(f"{i}\n")
     streamer.stop(flush=True, budget=5.0)
@@ -819,8 +828,8 @@ def test_post_log_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     def boom(*_a: Any, **_k: Any) -> tuple[int, Any]:
         raise RuntimeError("unexpected")
 
-    monkeypatch.setattr(worker_mod, "_post_json", boom)
-    assert worker_mod._post_log("http://cp", "w1", "j1", None, ["a\n"]) is None
+    monkeypatch.setattr(worker_http, "post_json", boom)
+    assert worker_log._post_log("http://cp", "w1", "j1", None, ["a\n"]) is None
 
 
 def test_the_streamer_stops_even_when_the_heartbeat_loop_raises() -> None:
@@ -828,7 +837,7 @@ def test_the_streamer_stops_even_when_the_heartbeat_loop_raises() -> None:
     runner = threading.Thread(target=release.wait, args=(5.0,), daemon=True)
     runner.start()
     posts = _Posts()
-    streamer = worker_mod._LogStreamer(posts)
+    streamer = worker_log._LogStreamer(posts)
     streamer.add("unsent\n")
 
     def beat() -> int:
@@ -836,7 +845,7 @@ def test_the_streamer_stops_even_when_the_heartbeat_loop_raises() -> None:
         raise RuntimeError("beat blew up")
 
     with pytest.raises(RuntimeError):
-        worker_mod._beat_and_stream(
+        worker_heartbeat._beat_and_stream(
             runner,
             beat=beat,
             interval=0.01,
@@ -852,7 +861,7 @@ def test_handoff_requests_stay_out_of_the_live_stream() -> None:
     from bajutsu.common.handoff import REQUEST_LINE_PREFIX
 
     queued: list[str] = []
-    bus = worker_mod._TeeLogBus(queued.append)
+    bus = worker_log._TeeLogBus(queued.append)
     bus.publish("j1", "step\n")
     bus.publish("j1", REQUEST_LINE_PREFIX + '{"prompt": "otp?"}\n')
     bus.close("j1")
@@ -864,7 +873,7 @@ def test_a_batched_publish_reaches_the_live_stream_too() -> None:
     from bajutsu.common.handoff import REQUEST_LINE_PREFIX
 
     queued: list[str] = []
-    bus = worker_mod._TeeLogBus(queued.append)
+    bus = worker_log._TeeLogBus(queued.append)
     bus.publish_many("j1", ["a\n", REQUEST_LINE_PREFIX + "{}\n", "b\n"])
     bus.close("j1")
     assert queued == ["a\n", "b\n"]
@@ -874,7 +883,7 @@ def test_a_batched_publish_reaches_the_live_stream_too() -> None:
 def test_a_background_flush_yields_its_backlog_to_stop() -> None:
     # `stop` must not wait on a long backlog in the background flush; the rest goes back to the
     # queue and the final flush posts it within its budget.
-    streamer: worker_mod._LogStreamer
+    streamer: worker_log._LogStreamer
     posts: list[list[str]] = []
 
     def post(lines: list[str], *, timeout: float) -> int:
@@ -882,7 +891,7 @@ def test_a_background_flush_yields_its_backlog_to_stop() -> None:
         streamer._stop.set()  # `stop` arrives while the first batch is in flight
         return 200
 
-    streamer = worker_mod._LogStreamer(post)
+    streamer = worker_log._LogStreamer(post)
     for i in range(WORKER_LOG_MAX_LINES * 2 + 1):
         streamer.add(f"{i}\n")
     streamer.flush()  # a background flush: no deadline
@@ -928,7 +937,7 @@ def test_console_log_is_written_before_the_run_tree_uploads(tmp_path: Path) -> N
         cwd=tmp_path,
         bus=bus,
         io=io,
-        before_upload=functools.partial(worker_mod._write_job_console_log, tmp_path, bus),
+        before_upload=functools.partial(worker_log._write_job_console_log, tmp_path, bus),
     )
     assert io.saw_console_log is True
     log = (tmp_path / "runs" / "20260610-1" / "console.log").read_text(encoding="utf-8")
@@ -948,16 +957,16 @@ def test_the_worker_hands_execute_job_spec_its_console_log_writer(
         kwargs["before_upload"](srv.Job(id="j1"))  # no run: nothing to write
         return _PrintingJob()
 
-    monkeypatch.setattr(worker_mod, "execute_job_spec", execute)
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *a, **k: (200, {}))
-    worker_mod._run_with_heartbeat(
+    monkeypatch.setattr(worker_execution, "execute_job_spec", execute)
+    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))
+    worker_execution._run_with_heartbeat(
         {"cmd": "run"},
         job_id="j1",
         work=tmp_path,
         bundle_urls=None,
         bus=bus,
         url="http://cp",
-        wid="w1",
+        worker_id="w1",
         auth_token=None,
         heartbeat_interval=5.0,
     )
@@ -997,7 +1006,7 @@ def test_the_streamer_splits_a_batch_by_its_encoded_size() -> None:
     from bajutsu.serve.operations.worker import WORKER_LOG_MAX_BODY_BYTES
 
     posts = _Posts()
-    streamer = worker_mod._LogStreamer(posts)
+    streamer = worker_log._LogStreamer(posts)
     # One emoji escapes to 12 bytes of JSON, so 500 such lines would be ~49 MiB in one post.
     lines = [f"{i:04d}" + "\U0001f600" * (WORKER_LOG_MAX_LINE_CHARS - 4) for i in range(200)]
     for line in lines:
@@ -1014,7 +1023,7 @@ def test_a_full_batch_of_maximal_plain_lines_fits_one_post() -> None:
     from bajutsu.serve.operations.worker import WORKER_LOG_MAX_BODY_BYTES
 
     posts = _Posts()
-    streamer = worker_mod._LogStreamer(posts)
+    streamer = worker_log._LogStreamer(posts)
     for _ in range(WORKER_LOG_MAX_LINES):
         streamer.add("x" * WORKER_LOG_MAX_LINE_CHARS)
     streamer.flush()

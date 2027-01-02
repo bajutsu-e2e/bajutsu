@@ -17,7 +17,7 @@ from urllib.error import HTTPError
 
 import pytest
 
-from bajutsu.serve.cli import worker as worker_cli
+from bajutsu.serve.cli import worker_http, worker_lease, worker_workspace
 
 _CONFIG = (
     "targets:\n"
@@ -65,7 +65,7 @@ def _serve_urls(monkeypatch: pytest.MonkeyPatch, bodies: dict[str, bytes]) -> li
         fetched.append(url)
         dest.write_bytes(bodies[url])
 
-    monkeypatch.setattr(worker_cli, "_get_file", fake_get)
+    monkeypatch.setattr(worker_http, "get_file", fake_get)
     return fetched
 
 
@@ -102,7 +102,7 @@ def _bundle_spec(**legs: bytes) -> dict[str, Any]:
 
 
 def _workspace(work: Path, spec: dict[str, Any], urls: dict[str, str] | None = None) -> Path:
-    job_work, failure = worker_cli._workspace_or_failure(
+    job_work, failure = worker_workspace._workspace_or_failure(
         work, spec, {"bundle": "https://signed/bundle"}, _OVERRIDE_URLS if urls is None else urls
     )
     assert failure is None, failure
@@ -230,7 +230,7 @@ def test_jobs_sharing_a_binary_but_not_scenarios_get_separate_workspaces(
 
 
 def test_an_override_the_lease_could_not_sign_fails_the_job(tmp_path: Path) -> None:
-    _job_work, failure = worker_cli._workspace_or_failure(
+    _job_work, failure = worker_workspace._workspace_or_failure(
         tmp_path, _materials_spec(binary=_BINARY), None, {}
     )
     assert failure is not None
@@ -243,15 +243,15 @@ def test_a_gone_override_fails_the_job_and_leaves_nothing_installed(
     def gone(url: str, dest: Path, *, timeout: float | None = None) -> None:
         raise HTTPError(url, 404, "Not Found", {}, None)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(worker_cli, "_get_file", gone)
+    monkeypatch.setattr(worker_http, "get_file", gone)
 
-    _job_work, failure = worker_cli._workspace_or_failure(
+    _job_work, failure = worker_workspace._workspace_or_failure(
         tmp_path, _materials_spec(binary=_BINARY), None, _OVERRIDE_URLS
     )
 
     assert failure is not None
     assert "override" in failure["error"]
-    trees = tmp_path / worker_cli._OVERRIDE_CACHE_DIR / "acme"
+    trees = tmp_path / worker_workspace._OVERRIDE_CACHE_DIR / "acme"
     assert not [p for p in trees.iterdir() if not p.name.startswith(".")]
 
 
@@ -260,8 +260,8 @@ def test_a_mismatched_override_is_transient_so_the_lease_lapses(
 ) -> None:
     # A truncated download is not the artifact being gone: another attempt can still succeed.
     _serve_urls(monkeypatch, {"https://signed/binary": b"truncated"})
-    with pytest.raises(worker_cli._TransientFetch):
-        worker_cli._workspace_or_failure(
+    with pytest.raises(worker_workspace._TransientFetch):
+        worker_workspace._workspace_or_failure(
             tmp_path, _materials_spec(binary=_BINARY), None, _OVERRIDE_URLS
         )
 
@@ -269,14 +269,16 @@ def test_a_mismatched_override_is_transient_so_the_lease_lapses(
 def test_an_invalid_override_digest_is_refused_before_it_becomes_a_key(tmp_path: Path) -> None:
     spec = _materials_spec(binary=_BINARY)
     spec["overrides"]["binary"] = "../escape"
-    _job_work, failure = worker_cli._workspace_or_failure(tmp_path, spec, None, _OVERRIDE_URLS)
+    _job_work, failure = worker_workspace._workspace_or_failure(
+        tmp_path, spec, None, _OVERRIDE_URLS
+    )
     assert failure is not None
     assert "invalid binary override" in failure["error"]
 
 
 def test_the_lease_response_urls_map_onto_override_kinds() -> None:
     body = {"binary_url": "https://signed/binary", "bundle_urls": {"bundle": "x"}}
-    assert worker_cli._override_urls(body) == {"binary": "https://signed/binary"}
+    assert worker_lease._override_urls(body) == {"binary": "https://signed/binary"}
 
 
 def test_an_overrides_block_naming_no_leg_is_no_override(tmp_path: Path) -> None:
@@ -287,7 +289,7 @@ def test_an_overrides_block_naming_no_leg_is_no_override(tmp_path: Path) -> None
 def test_a_malformed_overrides_block_fails_rather_than_running_the_binding(tmp_path: Path) -> None:
     # Running the bound binary here would contradict the manifest's recorded override provenance.
     spec = {"org": "acme", "overrides": ["binary"]}
-    _job_work, failure = worker_cli._workspace_or_failure(tmp_path, spec, None, {})
+    _job_work, failure = worker_workspace._workspace_or_failure(tmp_path, spec, None, {})
     assert failure is not None
     assert "malformed overrides" in failure["error"]
 
@@ -295,7 +297,9 @@ def test_a_malformed_overrides_block_fails_rather_than_running_the_binding(tmp_p
 def test_overrides_naming_no_target_fail_the_job(tmp_path: Path) -> None:
     spec = _materials_spec(binary=_BINARY)
     spec["overrides"]["target"] = ""
-    _job_work, failure = worker_cli._workspace_or_failure(tmp_path, spec, None, _OVERRIDE_URLS)
+    _job_work, failure = worker_workspace._workspace_or_failure(
+        tmp_path, spec, None, _OVERRIDE_URLS
+    )
     assert failure is not None
     assert "names no target" in failure["error"]
 
@@ -325,7 +329,7 @@ def test_a_concurrent_build_of_the_same_tree_keeps_the_winner(
         (root.parent / key).mkdir()
         (root.parent / key / "winner").touch()
 
-    monkeypatch.setattr(worker_cli, "place_overrides", place_then_lose_the_race)
+    monkeypatch.setattr(worker_workspace, "place_overrides", place_then_lose_the_race)
 
     job_work = _workspace(tmp_path, _materials_spec(binary=_BINARY))
 

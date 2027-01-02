@@ -28,9 +28,11 @@ from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
 from bajutsu.common.handoff import REQUEST_LINE_PREFIX
+from bajutsu.serve import bootstrap
 from bajutsu.serve import operations as ops
 from bajutsu.serve.capabilities import machine_capability
 from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import worker_execution, worker_http
 from bajutsu.serve.cli.worker_relay import ArtifactStreamer, HandoffRelay
 from bajutsu.serve.logbus import ARTIFACT_LINE_PREFIX, InMemoryLogBus
 from bajutsu.serve.operations.sse import _classify
@@ -123,7 +125,7 @@ def _project(tmp_path: Path) -> Path:
 
 def _local_start(tmp_path: Path, *, token: str | None = None) -> srv.ServeState:
     cfg = _project(tmp_path)
-    return srv._build_state(
+    return bootstrap._build_state(
         runs_dir=tmp_path / "runs",
         config=cfg,
         scenarios_dir=None,
@@ -160,12 +162,12 @@ def _stub_children(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[list
         kwargs["popen"] = popen
         return execute_job_spec(spec, **kwargs)
 
-    monkeypatch.setattr(worker_mod, "execute_job_spec", execute)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", execute)
     # A short flush interval, so the screen map is checked while the stub crawl still runs.
     monkeypatch.setattr(
         worker_mod,
         "_run_with_heartbeat",
-        functools.partial(worker_mod._run_with_heartbeat, log_flush_interval=0.1),
+        functools.partial(worker_execution._run_with_heartbeat, log_flush_interval=0.1),
     )
     return spawned
 
@@ -187,7 +189,7 @@ def _worker_thread(
             raise _StopLoop
         return resp.status_code, (resp.json() if resp.content else {})
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
+    monkeypatch.setattr(worker_http, "post_json", post)
     monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *_a: ["platform:ios"])
 
     def loop() -> None:

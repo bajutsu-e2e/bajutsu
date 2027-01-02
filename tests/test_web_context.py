@@ -8,9 +8,9 @@ from typing import Any, cast
 import pytest
 from pydantic import ValidationError
 
-from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import Effective, WebConfig, load_config, resolve
 from bajutsu.common.config.preconditions import resolve_preconditions
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.devices.errors import PreconditionError
 from bajutsu.common.drivers.playwright import PlaywrightDriver, _functions, _Started
 from bajutsu.common.platform_lifecycle.environments.web import _resolved_context
@@ -183,12 +183,12 @@ def test_a_storage_state_outside_the_suite_is_refused(tmp_path: Path) -> None:
     suite = tmp_path / "suite"
     suite.mkdir()
     (tmp_path / "s.json").write_text("{}")
-    with pytest.raises(simctl.DeviceError, match="outside the suite root"):
+    with pytest.raises(device_errors.DeviceError, match="outside the suite root"):
         _resolved_context(WebContext(storageState="../s.json"), suite)
 
 
 def test_a_missing_storage_state_is_refused(tmp_path: Path) -> None:
-    with pytest.raises(simctl.DeviceError, match="not a file"):
+    with pytest.raises(device_errors.DeviceError, match="not a file"):
         _resolved_context(WebContext(storageState="nope.json"), tmp_path)
 
 

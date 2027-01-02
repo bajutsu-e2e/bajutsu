@@ -8,6 +8,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 from _runner import _eff, _el, _failing_lease, _fake_driver, _ios_eff, _lease, _web_eff
@@ -31,6 +32,7 @@ from bajutsu.common.orchestrator import (
 from bajutsu.common.orchestrator.types._functions import _MAX_SLUG_CHARS
 from bajutsu.common.report.format import video_seconds
 from bajutsu.common.runner import Lease, run_all, run_and_report, run_matrix_and_report
+from bajutsu.common.runner.options import EvidenceDirs, ReportMeta, RunOptions
 from bajutsu.common.runner.pipeline import STALLED_VIDEO_NOTE
 from bajutsu.common.runner.types import TargetPool
 from bajutsu.common.scenario import Scenario
@@ -54,7 +56,15 @@ def test_on_score_emits_the_entry_screen_grade_once() -> None:
         Scenario.model_validate({"name": "b", "steps": [{"tap": {"id": "ok"}}]}),
     ]
     scores: list[Score] = []
-    run_all(_eff(), scenarios, _lease, workers=2, on_score=scores.append)
+    run_all(
+        _eff(),
+        scenarios,
+        _lease,
+        options=RunOptions(
+            workers=2,
+            on_score=scores.append,
+        ),
+    )
     # Exactly once for the whole run (index 0), even with parallel workers; `_fake_driver`'s single
     # id-carrying button grades Ready.
     assert len(scores) == 1
@@ -72,7 +82,14 @@ def test_on_score_defaults_to_not_scoring() -> None:
     # The default call (no on_score) is unchanged; passing the sink is what opts in.
     run_all(_eff(), scenarios, _lease)
     assert scored is False
-    run_all(_eff(), scenarios, _lease, on_score=_sink)
+    run_all(
+        _eff(),
+        scenarios,
+        _lease,
+        options=RunOptions(
+            on_score=_sink,
+        ),
+    )
     assert scored is True
 
 
@@ -83,7 +100,14 @@ def test_on_score_failure_never_breaks_the_run() -> None:
         raise RuntimeError("score sink blew up")
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_eff(), scenarios, _lease, on_score=boom)
+    results = run_all(
+        _eff(),
+        scenarios,
+        _lease,
+        options=RunOptions(
+            on_score=boom,
+        ),
+    )
     assert results[0].ok
 
 
@@ -151,7 +175,14 @@ def test_on_score_emits_once_even_when_scenario_zero_crashes_and_recovers() -> N
     lease, _events = _crash_then_ok_lease()
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     scores: list[Score] = []
-    results = run_all(_eff(), scenarios, lease, on_score=scores.append)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            on_score=scores.append,
+        ),
+    )
     assert results[0].ok  # recovered on the fresh-lease retry
     assert len(scores) == 1  # latched: the retry's fresh launch is not re-scored
 
@@ -221,7 +252,15 @@ def test_run_all_fails_a_scenario_that_crashes_every_attempt() -> None:
         )
     ]
     messages: list[str] = []
-    results = run_all(_eff(), scenarios, lease, crash_retries=2, progress=messages.append)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            crash_retries=2,
+            progress=messages.append,
+        ),
+    )
     assert not results[0].ok and leases == 3  # crash_retries=2 → 3 attempts, all crashed
     assert "crashed mid-run" in (results[0].failure or "")
     # The final, non-retried attempt must not claim a retry that never happens (would mislead an
@@ -253,7 +292,14 @@ def test_run_all_never_discloses_a_missing_video_for_a_scenario_that_never_reque
         )
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_eff(), scenarios, lease, crash_retries=1)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            crash_retries=1,
+        ),
+    )
     assert not results[0].ok
     assert results[0].skipped_captures == []
 
@@ -300,7 +346,14 @@ def test_run_all_shows_the_video_recovered_from_a_scenario_that_crashes_every_at
             }
         )
     ]
-    results = run_all(_eff(), scenarios, lease, crash_retries=2)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            crash_retries=2,
+        ),
+    )
     assert not results[0].ok and leases == 3  # crash_retries=2 → 3 attempts, all crashed
     # The recovered recording rides the ordinary artifact list — no "video unavailable" disclosure
     # alongside a player that is, in fact, showing something.
@@ -354,7 +407,14 @@ def test_run_all_keeps_an_earlier_attempts_recovered_video_past_a_later_bring_up
             }
         )
     ]
-    results = run_all(_eff(), scenarios, lease, crash_retries=1)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            crash_retries=1,
+        ),
+    )
     assert not results[0].ok and leases == 2  # crash_retries=1 → 2 attempts, both crashed
     # Attempt 1's recording survives even though attempt 2 (the last crash) recorded nothing.
     video_arts = [a for a in results[0].artifacts if a.kind == "video"]
@@ -380,7 +440,14 @@ def test_run_all_crash_retries_zero_disables_recovery() -> None:
         )
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_eff(), scenarios, lease, crash_retries=0)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            crash_retries=0,
+        ),
+    )
     assert not results[0].ok and leases == 1  # no retry
 
 
@@ -470,7 +537,14 @@ def test_run_all_forces_erase_on_a_crash_triggered_retry_against_an_xcuitest_sim
         )
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_ios_eff(), scenarios, lease, actuator="xcuitest")
+    results = run_all(
+        _ios_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert results[0].ok
     assert erase_seen == [None, "erase"]  # attempt 1 unmodified, attempt 2 forces erase
 
@@ -506,7 +580,15 @@ def test_run_all_degrades_to_a_bare_respawn_when_the_forced_erase_lease_itself_f
         )
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_ios_eff(), scenarios, lease, actuator="xcuitest", crash_retries=2)
+    results = run_all(
+        _ios_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            crash_retries=2,
+        ),
+    )
     assert results[0].ok
     assert erase_seen == [None, "erase", None]
     assert state["n"] == 3
@@ -562,7 +644,15 @@ def test_a_forced_erase_retry_that_crashes_again_escalates_to_a_replacement_devi
     # predicting that environment, and an attempt whose request never landed would get neither remedy.
     lease, erase_seen, replacements = _escalating_lease(crashes=2)
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_replaceable_eff(), scenarios, lease, actuator="xcuitest", crash_retries=2)
+    results = run_all(
+        _replaceable_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            crash_retries=2,
+        ),
+    )
     assert results[0].ok
     assert erase_seen == [None, "erase", "erase"]
     assert replacements == [2]  # only the forced-erase attempt's crash escalated
@@ -574,7 +664,15 @@ def test_a_scenario_asks_for_at_most_one_replacement_device() -> None:
     # away from working.
     lease, _erase_seen, replacements = _escalating_lease(crashes=3, stalled=True)
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_replaceable_eff(), scenarios, lease, actuator="xcuitest", crash_retries=3)
+    results = run_all(
+        _replaceable_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            crash_retries=3,
+        ),
+    )
     assert results[0].ok
     assert replacements == [1]
 
@@ -585,7 +683,14 @@ def test_a_stalled_video_start_escalates_from_the_first_crash() -> None:
     # erase to be tried and fail first.
     lease, _erase_seen, replacements = _escalating_lease(crashes=1, stalled=True)
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_replaceable_eff(), scenarios, lease, actuator="xcuitest")
+    results = run_all(
+        _replaceable_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert results[0].ok
     assert replacements == [1]
 
@@ -605,7 +710,14 @@ def test_a_scenario_keeping_its_app_data_is_never_moved_to_a_blank_device() -> N
             }
         )
     ]
-    results = run_all(_replaceable_eff(), scenarios, lease, actuator="xcuitest")
+    results = run_all(
+        _replaceable_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert results[0].ok
     assert replacements == []
     assert erase_seen == [
@@ -620,7 +732,13 @@ def test_no_erase_also_opts_out_of_the_replacement_rung() -> None:
     lease, erase_seen, replacements = _escalating_lease(crashes=1, stalled=True)
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     results = run_all(
-        _replaceable_eff(), scenarios, lease, actuator="xcuitest", force_erase_on_retry=False
+        _replaceable_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            force_erase_on_retry=False,
+        ),
     )
     assert results[0].ok
     assert replacements == []
@@ -633,7 +751,14 @@ def test_a_target_with_no_app_path_keeps_the_erase_rung() -> None:
     # *below* the erase rung it displaced — so the route is excluded before anything is asked.
     lease, erase_seen, replacements = _escalating_lease(crashes=1, stalled=True)
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_ios_eff(app_path=None), scenarios, lease, actuator="xcuitest")
+    results = run_all(
+        _ios_eff(app_path=None),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert results[0].ok
     assert replacements == []
     assert erase_seen == [None, "erase"]
@@ -653,7 +778,15 @@ def test_a_lease_time_crash_keeps_the_erase_rung() -> None:
         return _lease(eff, scenario)
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_ios_eff(), scenarios, lease, actuator="xcuitest", crash_retries=2)
+    results = run_all(
+        _ios_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            crash_retries=2,
+        ),
+    )
     assert results[0].ok
     assert erase_seen == [None, "erase", "erase"]
 
@@ -664,7 +797,13 @@ def test_a_pinned_run_keeps_the_erase_rung_rather_than_replacing_the_named_devic
     lease, erase_seen, replacements = _escalating_lease(crashes=1, stalled=True)
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     results = run_all(
-        _replaceable_eff(), scenarios, lease, actuator="xcuitest", lease_udid_spec="1234-ABCD"
+        _replaceable_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            lease_udid_spec="1234-ABCD",
+        ),
     )
     assert results[0].ok
     assert replacements == []
@@ -691,7 +830,14 @@ def test_run_all_still_propagates_a_device_error_from_a_bare_lease() -> None:
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     with pytest.raises(simctl.DeviceError):
-        run_all(_ios_eff(), scenarios, lease, actuator="xcuitest")
+        run_all(
+            _ios_eff(),
+            scenarios,
+            lease,
+            options=RunOptions(
+                actuator="xcuitest",
+            ),
+        )
 
 
 def test_a_timeout_on_a_non_forced_erase_lease_still_propagates() -> None:
@@ -705,7 +851,14 @@ def test_a_timeout_on_a_non_forced_erase_lease_still_propagates() -> None:
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     with pytest.raises(simctl.DeviceTimeout):
-        run_all(_ios_eff(), scenarios, lease, actuator="xcuitest")
+        run_all(
+            _ios_eff(),
+            scenarios,
+            lease,
+            options=RunOptions(
+                actuator="xcuitest",
+            ),
+        )
 
 
 # --- a device preparation that timed out is not a device that refused (BE-0374) --- #
@@ -741,7 +894,14 @@ def test_a_timed_out_forced_erase_prep_fails_the_scenario_instead_of_degrading()
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     results = run_all(
-        _ios_eff(), scenarios, lease, actuator="xcuitest", crash_retries=2, progress=messages.append
+        _ios_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            crash_retries=2,
+            progress=messages.append,
+        ),
     )
     assert not results[0].ok
     assert erase_seen == [None, "erase"]  # the degraded bare respawn was never leased
@@ -770,7 +930,15 @@ def test_an_ordinary_device_fault_still_degrades_after_the_timeout_split() -> No
         return _lease(eff, scenario)
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_ios_eff(), scenarios, lease, actuator="xcuitest", crash_retries=2)
+    results = run_all(
+        _ios_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            crash_retries=2,
+        ),
+    )
     assert results[0].ok
     assert erase_seen == [None, "erase", None]  # degraded to the bare respawn, exactly as before
 
@@ -808,7 +976,15 @@ def test_a_timed_out_replacement_device_lease_fails_the_scenario_too() -> None:
         Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]}),
         Scenario.model_validate({"name": "b", "steps": [{"tap": {"id": "ok"}}]}),
     ]
-    results = run_all(_replaceable_eff(), scenarios, lease, actuator="xcuitest", crash_retries=3)
+    results = run_all(
+        _replaceable_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            crash_retries=3,
+        ),
+    )
     assert replacements == [2]  # the forced-erase retry crashed again and escalated
     assert not results[0].ok and not results[1].ok
     assert erase_seen == [None, "erase", "erase"]  # no fourth, degraded lease
@@ -841,7 +1017,15 @@ def test_a_timed_out_preparation_latches_the_run_with_no_budget_configured(
         Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]}),
         Scenario.model_validate({"name": "b", "steps": [{"tap": {"id": "ok"}}]}),
     ]
-    results = run_all(_ios_eff(), scenarios, lease, actuator="xcuitest", crash_retries=2)
+    results = run_all(
+        _ios_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            crash_retries=2,
+        ),
+    )
     assert not results[0].ok and not results[1].ok
     assert state["n"] == 2  # scenario b was never leased at all
     assert "timed out" in (results[1].failure or "")
@@ -954,7 +1138,14 @@ def test_run_all_honors_an_explicit_no_erase_override_on_a_crash_triggered_retry
             }
         )
     ]
-    results = run_all(_eff(), scenarios, lease, force_erase_on_retry=False)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            force_erase_on_retry=False,
+        ),
+    )
     assert results[0].ok
     assert erase_seen == ["clean", "clean"]  # never forced — the operator opted out
 
@@ -983,7 +1174,14 @@ def test_run_all_skips_forced_erase_on_a_real_device() -> None:
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     dev = _ios_eff(xcuitest=XcuitestConfig(testRunner="Runner.xctestrun", deviceType="device"))
-    results = run_all(dev, scenarios, lease, actuator="xcuitest")
+    results = run_all(
+        dev,
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert results[0].ok
     assert erase_seen == [None, None]  # never forced on a real device
 
@@ -1014,7 +1212,15 @@ def test_run_all_skips_forced_erase_when_a_routed_target_is_a_real_device() -> N
             ],
         }
     )
-    results = run_all(sim, [scenario], lease, actuator="xcuitest", targets=targets)
+    results = run_all(
+        sim,
+        [scenario],
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            targets=targets,
+        ),
+    )
     assert results[0].ok, results[0].failure
     assert "erase" not in erase_seen
 
@@ -1044,8 +1250,10 @@ def test_run_all_skips_forced_erase_on_the_live_webdriver_route() -> None:
         _ios_eff(),
         scenarios,
         lease,
-        actuator="xcuitest",
-        lease_udid_spec="https://example.test/wd/hub",
+        options=RunOptions(
+            actuator="xcuitest",
+            lease_udid_spec="https://example.test/wd/hub",
+        ),
     )
     assert results[0].ok
     assert erase_seen == [None, None]  # never forced on the live WebDriver route
@@ -1095,7 +1303,14 @@ def test_run_all_fails_when_the_lease_crashes_every_attempt() -> None:
         raise base.BackendCrashError("runner crashed during the readiness gate (test)")
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_eff(), scenarios, lease, crash_retries=1)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            crash_retries=1,
+        ),
+    )
     assert not results[0].ok and leases == 2  # crash_retries=1 → 2 attempts, both crashed at lease
     assert "crashed mid-run" in (results[0].failure or "")
 
@@ -1138,7 +1353,14 @@ def test_run_all_stops_respawning_once_the_crash_recovery_budget_is_spent() -> N
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     results = run_all(
-        _eff(), scenarios, lease, clock=clock, crash_retries=5, crash_recovery_budget=300.0
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            clock=clock,
+            crash_retries=5,
+            crash_recovery_budget=300.0,
+        ),
     )
     # Deadline is set at the first crash: t=200 + 300 = 500. Attempt 2 crashes at t=400 (<500, retry);
     # attempt 3 at t=600 (≥500, budget spent → stop). So 3 leases, not the 6 the count alone allows.
@@ -1168,7 +1390,14 @@ def test_run_all_crash_recovery_budget_still_rides_out_a_fast_one_off() -> None:
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     results = run_all(
-        _eff(), scenarios, lease, clock=clock, crash_retries=2, crash_recovery_budget=1.0
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            clock=clock,
+            crash_retries=2,
+            crash_recovery_budget=1.0,
+        ),
     )
     assert results[0].ok and state["n"] == 2  # recovered on the first respawn, clock never advanced
 
@@ -1209,7 +1438,15 @@ def test_run_all_honors_the_crash_recovery_budget_environment_override(
         raise base.BackendCrashError("runner crashed during the readiness gate (test)")
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_eff(), scenarios, lease, clock=clock, crash_retries=5)  # budget arg unset
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            clock=clock,
+            crash_retries=5,
+        ),
+    )  # budget arg unset
     assert not results[0].ok and leases == 3  # env budget 300 -> stopped after ~one slow respawn
     assert "crash-recovery budget" in (results[0].failure or "")
 
@@ -1246,7 +1483,14 @@ def test_run_all_stops_respawning_once_the_run_crash_recovery_budget_is_spent() 
         Scenario.model_validate({"name": "b", "steps": [{"tap": {"id": "ok"}}]}),
     ]
     results = run_all(
-        _eff(), scenarios, lease, clock=clock, crash_retries=5, run_crash_recovery_budget=50.0
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            clock=clock,
+            crash_retries=5,
+            run_crash_recovery_budget=50.0,
+        ),
     )
     assert results[0].ok  # scenario a recovered; its 60s of recovery time is now billed in full
     assert not results[1].ok
@@ -1295,7 +1539,14 @@ def test_run_all_run_crash_recovery_budget_latch_skips_every_remaining_scenario(
         ),
     ]
     results = run_all(
-        _eff(), scenarios, lease, clock=clock, crash_retries=5, run_crash_recovery_budget=50.0
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            clock=clock,
+            crash_retries=5,
+            run_crash_recovery_budget=50.0,
+        ),
     )
     assert results[0].ok
     assert not results[1].ok and not results[2].ok
@@ -1343,7 +1594,14 @@ def test_run_all_run_crash_recovery_budget_does_not_fail_a_scenario_after_a_slow
         Scenario.model_validate({"name": "b", "steps": [{"tap": {"id": "ok"}}]}),
     ]
     results = run_all(
-        _eff(), scenarios, lease, clock=clock, crash_retries=5, run_crash_recovery_budget=600.0
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            clock=clock,
+            crash_retries=5,
+            run_crash_recovery_budget=600.0,
+        ),
     )
     assert results[0].ok  # a recovered, spending the whole 600s budget doing it
     assert results[1].ok  # b never crashed and must not be denied a lease it never asked to retry
@@ -1376,7 +1634,14 @@ def test_run_all_run_crash_recovery_budget_ignores_healthy_scenarios_between_cra
         Scenario.model_validate({"name": "late-crash", "steps": [{"tap": {"id": "ok"}}]}),
     ]
     results = run_all(
-        _eff(), scenarios, lease, clock=clock, crash_retries=5, run_crash_recovery_budget=50.0
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            clock=clock,
+            crash_retries=5,
+            run_crash_recovery_budget=50.0,
+        ),
     )
     assert results[0].ok
     assert not results[1].ok  # every attempt crashes (the lease always raises for "late-crash")
@@ -1409,7 +1674,14 @@ def test_run_all_run_crash_recovery_budget_never_blocks_the_very_first_crash() -
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     results = run_all(
-        _eff(), scenarios, lease, clock=clock, crash_retries=2, run_crash_recovery_budget=0.001
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            clock=clock,
+            crash_retries=2,
+            run_crash_recovery_budget=0.001,
+        ),
     )
     assert results[0].ok and state["n"] == 2
 
@@ -1464,7 +1736,13 @@ def test_run_all_honors_the_run_crash_recovery_budget_environment_override(
         Scenario.model_validate({"name": "b", "steps": [{"tap": {"id": "ok"}}]}),
     ]
     results = run_all(
-        _eff(), scenarios, lease, clock=clock, crash_retries=5
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            clock=clock,
+            crash_retries=5,
+        ),
     )  # run_crash_recovery_budget arg unset
     assert results[0].ok
     assert not results[1].ok
@@ -1633,7 +1911,14 @@ def test_preflight_fails_unsupported_scenario_before_leasing() -> None:
     def lease_must_not_run(eff: Effective, s: Scenario) -> Lease:
         raise AssertionError("lease must not be called when the preflight rejects the scenario")
 
-    results = run_all(_eff(), scenarios, lease_must_not_run, actuator="xcuitest")
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease_must_not_run,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert len(results) == 1 and not results[0].ok
     assert results[0].backend == "xcuitest"
     assert "selectOption" in (results[0].failure or "")
@@ -1641,7 +1926,14 @@ def test_preflight_fails_unsupported_scenario_before_leasing() -> None:
 
 def test_preflight_allows_supported_scenario_on_xcuitest() -> None:
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_eff(), scenarios, _lease, actuator="xcuitest")
+    results = run_all(
+        _eff(),
+        scenarios,
+        _lease,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert results[0].ok
 
 
@@ -1657,7 +1949,14 @@ def test_real_device_narrowing_reaches_the_preflight_from_run_all() -> None:
         raise AssertionError("lease must not be called when the preflight rejects the scenario")
 
     dev = _ios_eff(xcuitest=XcuitestConfig(testRunner="Runner.xctestrun", deviceType="device"))
-    results = run_all(dev, scenarios, lease_must_not_run, actuator="xcuitest")
+    results = run_all(
+        dev,
+        scenarios,
+        lease_must_not_run,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert len(results) == 1 and not results[0].ok
     assert results[0].backend == "xcuitest"
     assert "deviceControl.push" in (results[0].failure or "")
@@ -1680,7 +1979,14 @@ def test_simulator_still_leases_a_device_control_scenario_on_xcuitest() -> None:
         return _lease(eff, s)
 
     sim = _ios_eff(xcuitest=XcuitestConfig(testRunner="Runner.xctestrun", deviceType="simulator"))
-    results = run_all(sim, scenarios, recording_lease, actuator="xcuitest")
+    results = run_all(
+        sim,
+        scenarios,
+        recording_lease,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert leased == ["loc"]
     assert "deviceControl.setLocation" not in (results[0].failure or "")
 
@@ -1697,7 +2003,14 @@ def test_a_setting_the_route_cannot_apply_fails_before_any_lease() -> None:
         raise AssertionError("lease must not be called when the settings check rejects")
 
     device = _ios_eff(xcuitest=XcuitestConfig(testRunner="Runner.xctestrun", deviceType="device"))
-    results = run_all(device, scenarios, lease_must_not_run, actuator="xcuitest")
+    results = run_all(
+        device,
+        scenarios,
+        lease_must_not_run,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert not results[0].ok
     assert "subject.reinstall: erase" in (results[0].failure or "")
     assert "ignoredSettings" in (results[0].failure or "")
@@ -1720,7 +2033,14 @@ def test_a_declared_setting_passes_the_preflight() -> None:
         device,
         run_defaults=replace(device.run_defaults, ignored_settings={"erase": "keeps app data"}),
     )
-    results = run_all(device, scenarios, lease, actuator="xcuitest")
+    results = run_all(
+        device,
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert leased == ["e"]
     assert "unsupported on backend" not in (results[0].failure or "")
     # The report names what the run went without (BE-0467 unit 4); the verdict does not read it.
@@ -1749,7 +2069,14 @@ def _erasing_scenario() -> Scenario:
 def test_a_per_scenario_actuator_judges_the_ignored_settings() -> None:
     # BE-0240's resolver picks the scenario's actuator, and that route decides what was ignored.
     device = _device_ignoring_erase()
-    results = run_all(device, [_erasing_scenario()], _lease, resolve_actuator=lambda s: "xcuitest")
+    results = run_all(
+        device,
+        [_erasing_scenario()],
+        _lease,
+        options=RunOptions(
+            resolve_actuator=lambda s: "xcuitest",
+        ),
+    )
     assert results[0].ignored_settings == [
         IgnoredSetting(target=device.target, key="erase", reason="x")
     ]
@@ -1768,7 +2095,15 @@ def test_a_scenario_that_crashes_every_attempt_still_lists_its_ignored_settings(
         )
 
     device = _device_ignoring_erase()
-    results = run_all(device, [_erasing_scenario()], lease, actuator="xcuitest", crash_retries=1)
+    results = run_all(
+        device,
+        [_erasing_scenario()],
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            crash_retries=1,
+        ),
+    )
     assert not results[0].ok
     assert results[0].ignored_settings == [
         IgnoredSetting(target=device.target, key="erase", reason="x")
@@ -1781,7 +2116,15 @@ def test_a_scenario_whose_every_lease_bring_up_crashes_still_lists_its_ignored_s
         raise base.BackendCrashError("runner crashed during launch (test)")
 
     device = _device_ignoring_erase()
-    results = run_all(device, [_erasing_scenario()], lease, actuator="xcuitest", crash_retries=1)
+    results = run_all(
+        device,
+        [_erasing_scenario()],
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            crash_retries=1,
+        ),
+    )
     assert not results[0].ok
     assert results[0].ignored_settings == [
         IgnoredSetting(target=device.target, key="erase", reason="x")
@@ -1799,7 +2142,14 @@ def test_a_scenario_refused_before_any_lease_records_no_ignored_setting() -> Non
             }
         )
     ]
-    results = run_all(_device_ignoring_erase(), scenarios, _lease, actuator="xcuitest")
+    results = run_all(
+        _device_ignoring_erase(),
+        scenarios,
+        _lease,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert not results[0].ok
     assert results[0].ignored_settings == []
 
@@ -1831,7 +2181,9 @@ def test_a_routed_target_that_cannot_apply_a_setting_fails_before_any_lease() ->
         _eff(),
         [_two_targets(permissions={"camera": "grant"})],
         lease_must_not_run,
-        targets=_routed_pair(),
+        options=RunOptions(
+            targets=_routed_pair(),
+        ),
     )
     assert not results[0].ok
     assert "(target 'site')" in (results[0].failure or "")
@@ -1844,7 +2196,9 @@ def test_a_scenario_deeplink_is_not_in_effect_on_a_web_target() -> None:
         _eff(),
         [_two_targets(preconditions={"subject": {"launch": {"deeplink": "app://x"}}})],
         _lease,
-        targets=_routed_pair(),
+        options=RunOptions(
+            targets=_routed_pair(),
+        ),
     )
     assert "unsupported on backend" not in (results[0].failure or "")
 
@@ -1852,14 +2206,28 @@ def test_a_scenario_deeplink_is_not_in_effect_on_a_web_target() -> None:
 def test_a_scenario_launch_env_fails_a_web_target_unless_it_is_ignored() -> None:
     # A web `subject` has `launch.env`, yet the browser never reads it, so the run must not pass silently.
     scenario = _two_targets(preconditions={"subject": {"launch": {"env": {"A": "1"}}}})
-    failed = run_all(_eff(), [scenario], _lease, targets=_routed_pair())[0]
+    failed = run_all(
+        _eff(),
+        [scenario],
+        _lease,
+        options=RunOptions(
+            targets=_routed_pair(),
+        ),
+    )[0]
     assert "(target 'site')" in (failed.failure or "")
     site = _web_eff()
     site = replace(
         site, run_defaults=replace(site.run_defaults, ignored_settings={"launchEnv": "x"})
     )
     pair = {**_routed_pair(), "site": TargetPool(site, _lease, "playwright")}
-    passed = run_all(_eff(), [scenario], _lease, targets=pair)[0]
+    passed = run_all(
+        _eff(),
+        [scenario],
+        _lease,
+        options=RunOptions(
+            targets=pair,
+        ),
+    )[0]
     assert "unsupported on backend" not in (passed.failure or "")
     # Recorded against the target that declared it, not the primary.
     assert passed.ignored_settings == [IgnoredSetting(target="site", key="launchEnv", reason="x")]
@@ -1874,7 +2242,14 @@ def test_a_stale_declaration_fails_every_scenario_on_its_target() -> None:
 
     sim = _ios_eff(xcuitest=XcuitestConfig(testRunner="Runner.xctestrun", deviceType="simulator"))
     sim = replace(sim, run_defaults=replace(sim.run_defaults, ignored_settings={"erase": "x"}))
-    results = run_all(sim, scenarios, lease_must_not_run, actuator="xcuitest")
+    results = run_all(
+        sim,
+        scenarios,
+        lease_must_not_run,
+        options=RunOptions(
+            actuator="xcuitest",
+        ),
+    )
     assert "remove the declaration" in (results[0].failure or "")
 
 
@@ -1890,7 +2265,14 @@ def test_resolve_actuator_preflights_per_scenario_and_fails_fast() -> None:
     def lease_must_not_run(eff: Effective, s: Scenario) -> Lease:
         raise AssertionError("lease must not be called when the preflight rejects the scenario")
 
-    results = run_all(_eff(), scenarios, lease_must_not_run, resolve_actuator=lambda s: "xcuitest")
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease_must_not_run,
+        options=RunOptions(
+            resolve_actuator=lambda s: "xcuitest",
+        ),
+    )
     assert len(results) == 1 and not results[0].ok
     assert results[0].backend == "xcuitest" and "selectOption" in (results[0].failure or "")
 
@@ -1910,7 +2292,14 @@ def test_resolve_actuator_escalates_to_a_capable_actuator() -> None:
         leased.append(s.name)
         return _lease(eff, s)
 
-    results = run_all(_eff(), scenarios, lease, resolve_actuator=lambda s: "xcuitest")
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            resolve_actuator=lambda s: "xcuitest",
+        ),
+    )
     assert leased == ["z"]  # the lease was reached: no capability fail-fast
     assert "unsupported on backend" not in (results[0].failure or "")
 
@@ -1921,7 +2310,13 @@ def test_run_all_rejects_both_actuator_and_resolve_actuator() -> None:
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     with pytest.raises(ValueError, match="not both"):
         run_all(
-            _eff(), scenarios, _lease, actuator="xcuitest", resolve_actuator=lambda s: "xcuitest"
+            _eff(),
+            scenarios,
+            _lease,
+            options=RunOptions(
+                actuator="xcuitest",
+                resolve_actuator=lambda s: "xcuitest",
+            ),
         )
 
 
@@ -1978,7 +2373,14 @@ def test_resolve_actuator_no_available_actuator_fails_cleanly() -> None:
     def lease_must_not_run(eff: Effective, s: Scenario) -> Lease:
         raise AssertionError("lease must not be called when no actuator is available")
 
-    results = run_all(_eff(), scenarios, lease_must_not_run, resolve_actuator=resolver)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease_must_not_run,
+        options=RunOptions(
+            resolve_actuator=resolver,
+        ),
+    )
     assert len(results) == 1 and not results[0].ok
     assert results[0].backend == "" and "no available actuator" in (results[0].failure or "")
 
@@ -2000,7 +2402,14 @@ def test_run_all_parallel_preserves_order_and_releases() -> None:
             release=lambda: released.append(s.name),
         )
 
-    results = run_all(_eff(), scenarios, lease, workers=2)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            workers=2,
+        ),
+    )
     assert [r.scenario for r in results] == ["a", "b", "c"]  # order preserved despite concurrency
     assert all(r.ok for r in results)
     assert len(released) == 3 and set(released) == {"a", "b", "c"}  # every leased device released
@@ -2132,7 +2541,14 @@ def test_run_all_alert_guard_for_selects_per_scenario() -> None:
             release=lambda: None,
         )
 
-    results = run_all(_eff(), scenarios, lease, alert_guard_for=alert_guard_for)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            alert_guard_for=alert_guard_for,
+        ),
+    )
     assert [r.ok for r in results] == [True, False]
 
 
@@ -2158,7 +2574,14 @@ def test_run_all_marks_the_scenario_start_policy_push() -> None:
             release=lambda: None,
         )
 
-    run_all(_eff(), [scenario], lease, alert_guard_for=lambda s: AlertGuardConfig(rules=[in_tree]))
+    run_all(
+        _eff(),
+        [scenario],
+        lease,
+        options=RunOptions(
+            alert_guard_for=lambda s: AlertGuardConfig(rules=[in_tree]),
+        ),
+    )
     (driver,) = drivers
     assert driver.interruption_scenario_start is True
     assert driver.interruption_in_tree_rules == [({"Save", "Not Now"}, "Not Now", set())]
@@ -2183,7 +2606,14 @@ def test_run_all_alert_guard_for_uncovered_locale_fails_the_scenario_not_the_run
             raise UncoveredSystemAlertLocale("no labels for language 'fr'")
         return None
 
-    results = run_all(_eff(), scenarios, _lease, alert_guard_for=alert_guard_for)
+    results = run_all(
+        _eff(),
+        scenarios,
+        _lease,
+        options=RunOptions(
+            alert_guard_for=alert_guard_for,
+        ),
+    )
     assert [r.ok for r in results] == [False, True]  # "a" fails cleanly; "b" still runs
     assert "no labels for language 'fr'" in (results[0].failure or "")
 
@@ -2204,7 +2634,14 @@ def test_run_all_attributes_each_scenario_to_its_device() -> None:
             udid=f"DEV-{s.name}",
         )
 
-    results = run_all(_eff(), scenarios, lease, workers=2)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            workers=2,
+        ),
+    )
     # Each result records the device that ran it, so the report can show the parallel split.
     assert {r.scenario: r.device for r in results} == {"a": "DEV-a", "b": "DEV-b"}
 
@@ -2234,12 +2671,36 @@ def test_run_and_report(tmp_path: Path) -> None:
     assert "configSource" not in prov  # a local config records no Git source
 
 
+def test_run_and_report_refuses_a_second_run_dir(tmp_path: Path) -> None:
+    def lease(*_args: object, **_kwargs: object) -> NoReturn:
+        raise AssertionError("refused before any device is leased")
+
+    with pytest.raises(ValueError, match="run_dir"):
+        run_and_report(
+            _eff(),
+            [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})],
+            lease,
+            tmp_path / "runs",
+            "r1",
+            dirs=EvidenceDirs(run_dir=tmp_path / "elsewhere"),
+        )
+
+
 def test_run_and_report_forwards_on_score(tmp_path: Path) -> None:
     # `run_and_report` threads `--score`'s sink through to the pipeline, so the CLI's `--score` reaches
     # the first lease's grade.
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     scores: list[Score] = []
-    run_and_report(_eff(), scenarios, _lease, tmp_path / "runs", "run1", on_score=scores.append)
+    run_and_report(
+        _eff(),
+        scenarios,
+        _lease,
+        tmp_path / "runs",
+        "run1",
+        options=RunOptions(
+            on_score=scores.append,
+        ),
+    )
     assert len(scores) == 1 and scores[0].grade == "Ready"
 
 
@@ -2256,7 +2717,12 @@ def test_run_matrix_and_report_writes_one_report_with_a_matrix(tmp_path: Path) -
         seen.append((engine, run_dir))
         # webkit fails the scenario; chromium passes it — a machine-detected incompatibility.
         return run_all(
-            _eff(), scenarios, _lease if engine == "chromium" else _failing_lease, run_dir=run_dir
+            _eff(),
+            scenarios,
+            _lease if engine == "chromium" else _failing_lease,
+            dirs=EvidenceDirs(
+                run_dir=run_dir,
+            ),
         )
 
     results, manifest = run_matrix_and_report(
@@ -2298,7 +2764,14 @@ def test_run_matrix_and_report_owns_the_top_run_dir_before_the_first_engine_pass
     modes: list[int] = []
 
     def run_pass(engine: str, run_dir: Path) -> list[RunResult]:
-        results = run_all(_eff(), scenarios, _lease, run_dir=run_dir)
+        results = run_all(
+            _eff(),
+            scenarios,
+            _lease,
+            dirs=EvidenceDirs(
+                run_dir=run_dir,
+            ),
+        )
         modes.append(stat.S_IMODE((tmp_path / "runs" / "run1").stat().st_mode))
         return results
 
@@ -2358,7 +2831,14 @@ def test_run_matrix_and_report_green_only_when_every_engine_passes(tmp_path: Pat
     scenarios = [Scenario.model_validate({"name": "login", "steps": [{"tap": {"id": "ok"}}]})]
 
     def run_pass(engine: str, run_dir: Path) -> list[RunResult]:
-        return run_all(_eff(), scenarios, _lease, run_dir=run_dir)
+        return run_all(
+            _eff(),
+            scenarios,
+            _lease,
+            dirs=EvidenceDirs(
+                run_dir=run_dir,
+            ),
+        )
 
     _, manifest = run_matrix_and_report(
         _eff(), scenarios, ["chromium", "firefox", "webkit"], run_pass, tmp_path / "runs", "run1"
@@ -2372,7 +2852,14 @@ def test_run_and_report_records_git_config_source(tmp_path: Path) -> None:
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     src = {"host": "github.com", "owner": "acme", "repo": "tests", "ref": "main", "sha": "deadbeef"}
     _, manifest = run_and_report(
-        _eff(), scenarios, _lease, tmp_path / "runs", "run1", config_source=src
+        _eff(),
+        scenarios,
+        _lease,
+        tmp_path / "runs",
+        "run1",
+        meta=ReportMeta(
+            config_source=src,
+        ),
     )
     data = json.loads(manifest.read_text(encoding="utf-8"))
     assert data["provenance"]["configSource"] == src
@@ -2392,7 +2879,14 @@ def test_run_and_report_records_command_executions(tmp_path: Path) -> None:
         }
     ]
     _, manifest = run_and_report(
-        _eff(), scenarios, _lease, tmp_path / "runs", "run1", command_executions=records
+        _eff(),
+        scenarios,
+        _lease,
+        tmp_path / "runs",
+        "run1",
+        meta=ReportMeta(
+            command_executions=records,
+        ),
     )
     data = json.loads(manifest.read_text(encoding="utf-8"))
     assert data["provenance"]["commandExecutions"] == records
@@ -2401,7 +2895,14 @@ def test_run_and_report_records_command_executions(tmp_path: Path) -> None:
 def test_run_and_report_omits_command_executions_when_none_ran(tmp_path: Path) -> None:
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     _, manifest = run_and_report(
-        _eff(), scenarios, _lease, tmp_path / "runs", "run1", command_executions=[]
+        _eff(),
+        scenarios,
+        _lease,
+        tmp_path / "runs",
+        "run1",
+        meta=ReportMeta(
+            command_executions=[],
+        ),
     )
     data = json.loads(manifest.read_text(encoding="utf-8"))
     assert "commandExecutions" not in data["provenance"]
@@ -2452,7 +2953,9 @@ def test_run_and_report_forwards_baselines_dir(tmp_path: Path) -> None:
         _lease,
         tmp_path / "runs",
         "run1",
-        baselines_dir=tmp_path / "baselines",
+        dirs=EvidenceDirs(
+            baselines_dir=tmp_path / "baselines",
+        ),
     )
     ev = results[0].expect_results[0]
     assert ev.kind == "visual"
@@ -2476,7 +2979,14 @@ def test_run_and_report_forwards_schemas_dir(tmp_path: Path) -> None:
         )
     ]
     results, _ = run_and_report(
-        _eff(), scenarios, _lease, tmp_path / "runs", "run1", schemas_dir=tmp_path / "schemas"
+        _eff(),
+        scenarios,
+        _lease,
+        tmp_path / "runs",
+        "run1",
+        dirs=EvidenceDirs(
+            schemas_dir=tmp_path / "schemas",
+        ),
     )
     ev = results[0].expect_results[0]
     assert ev.kind == "responseSchema"
@@ -2503,8 +3013,10 @@ def test_run_and_report_scrubs_secret_values_from_artifacts(tmp_path: Path) -> N
         _lease,
         tmp_path / "runs",
         "run1",
-        bindings={"secrets.token": secret},
-        secret_values=[secret],
+        options=RunOptions(
+            bindings={"secrets.token": secret},
+            secret_values=[secret],
+        ),
     )
     # The assertion failed, so the secret value really did reach the in-memory result text.
     assert not results[0].ok
@@ -2550,8 +3062,10 @@ def test_run_and_report_keeps_totp_reference_and_scrubs_the_resolved_seed(tmp_pa
         _lease,
         tmp_path / "runs",
         "run1",
-        bindings={"secrets.SEED": seed},
-        secret_values=[seed],
+        options=RunOptions(
+            bindings={"secrets.SEED": seed},
+            secret_values=[seed],
+        ),
     )
     run_dir = tmp_path / "runs" / "run1"
     assert "${secrets.SEED}" in (run_dir / "scenario.yaml").read_text(encoding="utf-8")
@@ -2668,7 +3182,14 @@ def test_network_json_anchors_to_the_video_corrected_start(tmp_path: Path) -> No
         )
 
     results, _ = run_and_report(
-        _eff(), [scn], lease, tmp_path / "runs", "run1", clock=_AdvancingClock()
+        _eff(),
+        [scn],
+        lease,
+        tmp_path / "runs",
+        "run1",
+        options=RunOptions(
+            clock=_AdvancingClock(),
+        ),
     )
     data = json.loads((run_dir / "00-net" / "network.json").read_text(encoding="utf-8"))
     # scenario_start is 0.0 on this clock (nothing here calls sleep), so the exchange's own absolute
@@ -2714,7 +3235,14 @@ def _webcam_run(
         )
 
     results, _ = run_and_report(
-        _eff(), [scn], lease, tmp_path / "runs", "run1", clock=_AdvancingClock()
+        _eff(),
+        [scn],
+        lease,
+        tmp_path / "runs",
+        "run1",
+        options=RunOptions(
+            clock=_AdvancingClock(),
+        ),
     )
     return results[0]
 
@@ -2817,7 +3345,14 @@ def test_run_all_threads_collector_provider_and_discloses_skips(tmp_path: Path) 
             skipped_captures=[SkippedCapture("video", "no provider")],
         )
 
-    r = run_all(_eff(), [scn], lease, run_dir=tmp_path)[0]
+    r = run_all(
+        _eff(),
+        [scn],
+        lease,
+        dirs=EvidenceDirs(
+            run_dir=tmp_path,
+        ),
+    )[0]
     assert r.ok
     assert [s.kind for s in r.skipped_captures] == ["video"]
     net = [a for a in r.artifacts if a.kind == "network"]
@@ -2891,7 +3426,17 @@ def test_trace_driver_writes_driver_trace_json(tmp_path: Path) -> None:
     # transport/subprocess wraps directly against `XcuitestDriver`/`AdbDriver`.
     scenario = Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [scenario], _lease, run_dir=run_dir, trace_driver=True)
+    results = run_all(
+        _eff(),
+        [scenario],
+        _lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            trace_driver=True,
+        ),
+    )
     assert results[0].ok, results[0].failure
     trace_path = run_dir / results[0].sid / "driver_trace.json"
     assert trace_path.is_file()
@@ -2910,7 +3455,14 @@ def test_trace_driver_writes_driver_trace_json(tmp_path: Path) -> None:
 def test_trace_driver_off_by_default_writes_no_file(tmp_path: Path) -> None:
     scenario = Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [scenario], _lease, run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        [scenario],
+        _lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+    )
     assert results[0].ok, results[0].failure
     assert not (run_dir / results[0].sid / "driver_trace.json").exists()
 
@@ -2922,7 +3474,17 @@ def test_trace_driver_attributes_records_to_their_crash_recovery_attempt(tmp_pat
     lease, _events = _crash_then_ok_lease()
     scenario = Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [scenario], lease, run_dir=run_dir, trace_driver=True)
+    results = run_all(
+        _eff(),
+        [scenario],
+        lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            trace_driver=True,
+        ),
+    )
     assert results[0].ok, results[0].failure
     doc = json.loads((run_dir / results[0].sid / "driver_trace.json").read_text(encoding="utf-8"))
     tap_records = [r for r in doc["records"] if r["name"] == "tap"]
@@ -2953,7 +3515,14 @@ def test_trace_driver_stamps_the_attempt_before_leasing() -> None:
         )
 
     scenario = Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})
-    results = run_all(_eff(), [scenario], lease, trace_driver=True)
+    results = run_all(
+        _eff(),
+        [scenario],
+        lease,
+        options=RunOptions(
+            trace_driver=True,
+        ),
+    )
     assert results[0].ok, results[0].failure
     assert seen_attempts == [1, 2]
 
@@ -2971,7 +3540,17 @@ def test_trace_driver_write_failure_is_warned_about_not_raised(
     monkeypatch.setattr(RunArtifactWriter, "write_json", _boom)
     scenario = Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})
     run_dir = tmp_path / "runs" / "run1"
-    results = run_all(_eff(), [scenario], _lease, run_dir=run_dir, trace_driver=True)
+    results = run_all(
+        _eff(),
+        [scenario],
+        _lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            trace_driver=True,
+        ),
+    )
     assert results[0].ok, results[0].failure
     assert not (run_dir / results[0].sid / "driver_trace.json").exists()
 
@@ -3012,7 +3591,15 @@ def test_a_crash_exhausted_scenario_keeps_the_backends_own_crash_evidence(tmp_pa
     run_dir = tmp_path / "runs" / "run1"
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     results = run_all(
-        _eff(), scenarios, _crash_evidence_lease(crashes=2), crash_retries=1, run_dir=run_dir
+        _eff(),
+        scenarios,
+        _crash_evidence_lease(crashes=2),
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            crash_retries=1,
+        ),
     )
     directory = run_dir / "00-a" / "crash-diagnostics"
     assert (directory / "runner.log").read_text(encoding="utf-8") == "the runner's last words\n"
@@ -3027,7 +3614,15 @@ def test_a_recovered_scenario_keeps_no_crash_evidence(tmp_path: Path) -> None:
     run_dir = tmp_path / "runs" / "run1"
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     results = run_all(
-        _eff(), scenarios, _crash_evidence_lease(crashes=1), crash_retries=1, run_dir=run_dir
+        _eff(),
+        scenarios,
+        _crash_evidence_lease(crashes=1),
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            crash_retries=1,
+        ),
     )
     assert results[0].ok
     assert not (run_dir / "00-a" / "crash-diagnostics").exists()
@@ -3049,7 +3644,17 @@ def test_a_backend_that_captures_nothing_leaves_the_failure_untouched(tmp_path: 
             release=lambda: None,
         )
 
-    results = run_all(_eff(), scenarios, lease, crash_retries=0, run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            crash_retries=0,
+        ),
+    )
     assert not (run_dir / "00-a" / "crash-diagnostics").exists()
     failure = results[0].failure or ""
     assert "crashed mid-run" in failure and "crash-diagnostics" not in failure
@@ -3071,7 +3676,15 @@ def test_a_failed_crash_evidence_write_does_not_displace_the_scenarios_failure(
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     with caplog.at_level("WARNING"):
         results = run_all(
-            _eff(), scenarios, _crash_evidence_lease(crashes=1), crash_retries=0, run_dir=run_dir
+            _eff(),
+            scenarios,
+            _crash_evidence_lease(crashes=1),
+            dirs=EvidenceDirs(
+                run_dir=run_dir,
+            ),
+            options=RunOptions(
+                crash_retries=0,
+            ),
         )
     failure = results[0].failure or ""
     assert "crashed mid-run" in failure and "crash-diagnostics" not in failure
@@ -3100,7 +3713,17 @@ def test_a_lease_time_crash_keeps_the_earlier_attempts_crash_evidence(tmp_path: 
         )
 
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
-    results = run_all(_eff(), scenarios, lease, crash_retries=1, run_dir=run_dir)
+    results = run_all(
+        _eff(),
+        scenarios,
+        lease,
+        dirs=EvidenceDirs(
+            run_dir=run_dir,
+        ),
+        options=RunOptions(
+            crash_retries=1,
+        ),
+    )
     assert not results[0].ok
     directory = run_dir / "00-a" / "crash-diagnostics"
     assert (directory / "runner.log").exists()
@@ -3130,7 +3753,14 @@ def test_a_routed_android_target_fails_a_status_bar_value_it_cannot_show() -> No
         "phone": TargetPool(phone, _lease, "adb"),
         "site": TargetPool(_web_eff(), _lease, "playwright"),
     }
-    results = run_all(_eff(), [scenario], lease_must_not_run, targets=targets)
+    results = run_all(
+        _eff(),
+        [scenario],
+        lease_must_not_run,
+        options=RunOptions(
+            targets=targets,
+        ),
+    )
     assert not results[0].ok
     assert "(target 'phone')" in (results[0].failure or "")
     assert "must be H:MM or HH:MM" in (results[0].failure or "")
@@ -3151,7 +3781,15 @@ def _stall_run(*, ok: bool, stalled: bool, crash: bool = False) -> RunResult:
 
     step = {"tap": {"id": "ok" if ok else "missing"}}
     scenarios = [Scenario.model_validate({"name": "a", "steps": [step]})]
-    return run_all(_ios_eff(), scenarios, lease, actuator="xcuitest", crash_retries=1)[0]
+    return run_all(
+        _ios_eff(),
+        scenarios,
+        lease,
+        options=RunOptions(
+            actuator="xcuitest",
+            crash_retries=1,
+        ),
+    )[0]
 
 
 @pytest.mark.parametrize("crash", [False, True], ids=["red-step", "retries-exhausted"])
@@ -3185,7 +3823,14 @@ def test_a_red_result_names_a_log_stream_that_wrote_nothing() -> None:
     )
     for target, ok in (("ok", True), ("missing", False)):
         scenario = Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": target}}]})
-        result = run_all(_ios_eff(), [scenario], lease, actuator="xcuitest")[0]
+        result = run_all(
+            _ios_eff(),
+            [scenario],
+            lease,
+            options=RunOptions(
+                actuator="xcuitest",
+            ),
+        )[0]
         assert result.ok is ok
         assert result.device_notes == ([] if ok else [note])
 
@@ -3231,7 +3876,14 @@ def test_run_matrix_and_report_runs_each_engine_its_own_scenarios(tmp_path: Path
     def run_pass(engine: str, run_dir: Path) -> list[RunResult]:
         chosen = [scenarios[i] for i in {"chromium": [0], "webkit": [1, 0]}[engine]]
         ran[engine] = [s.name for s in chosen]
-        return run_all(_eff(), chosen, _lease, run_dir=run_dir)
+        return run_all(
+            _eff(),
+            chosen,
+            _lease,
+            dirs=EvidenceDirs(
+                run_dir=run_dir,
+            ),
+        )
 
     results, manifest = run_matrix_and_report(
         _eff(),
@@ -3306,7 +3958,14 @@ def test_run_all_parallel_stops_starting_scenarios_after_a_raise() -> None:
         )
 
     with pytest.raises(simctl.DeviceError):
-        run_all(_eff(), scenarios, lease, workers=2)
+        run_all(
+            _eff(),
+            scenarios,
+            lease,
+            options=RunOptions(
+                workers=2,
+            ),
+        )
     assert set(started) <= {"a", "b"}
 
 
@@ -3374,7 +4033,14 @@ def test_run_and_report_records_unbound_secrets(tmp_path: Path) -> None:
     scenarios = [Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})]
     records = [{"name": "WORKER_OWN", "source": "uploaded"}]
     _, manifest = run_and_report(
-        _eff(), scenarios, _lease, tmp_path / "runs", "run1", unbound_secrets=records
+        _eff(),
+        scenarios,
+        _lease,
+        tmp_path / "runs",
+        "run1",
+        meta=ReportMeta(
+            unbound_secrets=records,
+        ),
     )
     data = json.loads(manifest.read_text(encoding="utf-8"))
     assert data["provenance"]["unboundSecrets"] == records

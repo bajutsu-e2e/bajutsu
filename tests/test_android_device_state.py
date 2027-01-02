@@ -114,7 +114,7 @@ def test_background_waits_until_the_app_leaves_the_front() -> None:
 def test_background_fails_the_step_when_the_app_never_leaves(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(android_environment, "_BACKGROUND_TIMEOUT", 0.05)
+    monkeypatch.setattr(android_environment, "_BACKGROUND_TIMEOUT_S", 0.05)
     monkeypatch.setattr(android_environment, "_BACKGROUND_POLL", 0.01)
     monkeypatch.setattr(android_environment, "_BACKGROUND_POLL_MAX", 0.01)
     env = _env_with_dumps([_RESUMED_APP], [])
@@ -306,7 +306,7 @@ def test_status_bar_reentry_restores_what_earlier_steps_pinned() -> None:
 def test_status_bar_keeps_the_override_when_the_wifi_icon_never_registers(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr(_DEVICE_CONTROL, "_WIFI_ICON_TIMEOUT", 0.05)
+    monkeypatch.setattr(_DEVICE_CONTROL, "_WIFI_ICON_TIMEOUT_S", 0.05)
     monkeypatch.setattr(_DEVICE_CONTROL, "_WIFI_ICON_POLL", 0.01)
     monkeypatch.setattr(_DEVICE_CONTROL, "_WIFI_ICON_POLL_MAX", 0.01)
     calls = _override_wifi([_WIFI_UNREGISTERED])

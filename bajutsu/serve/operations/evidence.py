@@ -16,6 +16,7 @@ from bajutsu.serve.helpers import valid_relative_key, valid_run_id
 from bajutsu.serve.operations.presign import sign_put_urls
 from bajutsu.serve.operations.worker_uploads import held_job
 from bajutsu.serve.orgs import DEFAULT_ORG
+from bajutsu.serve.run_assignment import run_id_refusal
 from bajutsu.serve.server.object_store import org_prefix
 from bajutsu.serve.state import ServeState
 
@@ -51,8 +52,8 @@ def generate_upload_urls(
     selects the cloud lifecycle policy), then the run id, so runs never collide. Returns empty ``urls``
     when no evidence store is configured, so a worker can always ask and simply upload nothing.
 
-    The run id is the worker's own, since a run is named only once it executes; one that another
-    org's recorded run already holds is refused.
+    The job may name only the run id `run_id_refusal` allows it, and never one another org's
+    recorded run holds.
 
     Args:
         run_id: the run whose evidence is uploaded; must be a safe path segment.
@@ -62,8 +63,9 @@ def generate_upload_urls(
     Returns:
         ``({"urls": {file: url, ...}}, 200)``, or an error payload: 400 for a missing id or an
         unsafe run id, prefix, or file path or a default-org key inside another org's partition, 404
-        for an unknown job, 409 when the worker does not hold the job's lease or the run id belongs
-        to another org, and 503 when no database is wired to read the lease from.
+        for an unknown job, 409 when the worker does not hold the job's lease, the run id belongs to
+        another org, or the job may not name it, and 503 when no database is wired to read the lease
+        from.
     """
     target = state.evidence
     if target is None:
@@ -78,6 +80,10 @@ def generate_upload_urls(
     recorded = state.repository.get_run(run_id)
     if recorded is not None and recorded.org_id != org:
         return {"error": "run id is held by another org"}, 409
+    if refused := run_id_refusal(
+        state.repository, str(body["job_id"]), info.get("spec") or {}, run_id
+    ):
+        return {"error": refused}, 409
     evidence_prefix = str(info["spec"].get("evidence_prefix") or "")
     if not valid_relative_key(evidence_prefix, allow_empty=True):
         return {"error": "invalid evidence_prefix"}, 400

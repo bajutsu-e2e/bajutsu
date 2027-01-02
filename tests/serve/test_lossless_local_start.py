@@ -8,7 +8,6 @@ settings file. The secret read that makes the second possible is locked off ever
 
 from __future__ import annotations
 
-import ast
 import fcntl
 import hashlib
 import json
@@ -18,11 +17,12 @@ from urllib.parse import urlsplit
 
 import pytest
 from _shared import SCENARIO, FakeObjectStore, project
+from _source_calls import calls_of
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
-from bajutsu.serve import jobs
+from bajutsu.serve import bootstrap, jobs
 from bajutsu.serve import operations as ops
 from bajutsu.serve.helpers import ServeStartupError
 from bajutsu.serve.jobs import _spawn_env, job_secret_env
@@ -84,7 +84,7 @@ def _project(tmp_path: Path) -> Path:
 
 
 def _local(tmp_path: Path) -> srv.ServeState:
-    return srv._build_state(
+    return bootstrap._build_state(
         runs_dir=tmp_path / "runs",
         config=tmp_path / "bajutsu.config.yaml",
         scenarios_dir=None,
@@ -364,29 +364,14 @@ def test_a_jobs_secrets_stay_out_of_its_repr_and_its_stored_spec() -> None:
     assert "never-logged" not in json.dumps(job_spec(job))
 
 
-def _calls_of(name: str) -> set[str]:
-    """Every module under `bajutsu/` that calls *name*, as a repo-relative path."""
-    found: set[str] = set()
-    for path in (_REPO / "bajutsu").rglob("*.py"):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            func = node.func
-            called = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
-            if called == name:
-                found.add(path.relative_to(_REPO).as_posix())
-    return found
-
-
 def test_only_the_job_execution_path_reads_a_secrets_plaintext() -> None:
     # BE-0136 keeps every plaintext read away from an HTTP handler. The one read (BE-0449) is called
     # from `serve.jobs` alone, and `job_secret_env` from there too: the lease's own named reader
     # (`test_local_start_worker`) goes through it. This is a tripwire
     # on direct calls by name, not a lock: a call through an alias or `getattr` would slip past it.
     # It catches the likely mistake, an operation or route calling either function outright.
-    assert _calls_of("values_for_job") == {"bajutsu/serve/jobs.py"}
-    assert _calls_of("job_secret_env") == {"bajutsu/serve/jobs.py"}
+    assert calls_of("values_for_job") == {"bajutsu/serve/jobs.py"}
+    assert calls_of("job_secret_env") == {"bajutsu/serve/jobs.py"}
 
 
 def test_a_worker_downloads_the_baseline_an_approve_wrote(tmp_path: Path) -> None:
@@ -480,7 +465,7 @@ def test_a_local_start_refuses_baselines_that_overlap_the_runs_or_state_director
     # directory would hand out the signing key, the secrets key, and the queue database.
     _project(tmp_path)
     with pytest.raises(ValueError, match="--baselines"):
-        srv._build_state(
+        bootstrap._build_state(
             runs_dir=tmp_path / "runs",
             config=tmp_path / "bajutsu.config.yaml",
             scenarios_dir=None,

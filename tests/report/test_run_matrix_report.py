@@ -11,7 +11,7 @@ import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from test_ctrf import _validate
+from _ctrf_schema import validate_ctrf
 
 from bajutsu.common.orchestrator import RunResult, StepOutcome
 from bajutsu.common.report import ctrf_json, html_report, junit_xml, manifest_dict, write_report
@@ -144,7 +144,7 @@ def test_junit_without_records_keeps_its_shape() -> None:
 
 def test_ctrf_counts_records_as_skipped_and_carries_the_grid() -> None:
     doc = ctrf_json("20260101-000000", _matrix_results(), not_applicable=[_NA])
-    _validate(doc)
+    validate_ctrf(doc)
     results = doc["results"]
     assert isinstance(results, dict)
     summary = results["summary"]

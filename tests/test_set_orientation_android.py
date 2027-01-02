@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import pytest
-from test_adb import FIXTURE, GETEVENT_LP
+from _adb_fakes import FIXTURE, GETEVENT_LP
 
 from bajutsu.codegen.uiautomator import _emit_step
 from bajutsu.common import backends
@@ -273,7 +273,7 @@ def test_a_device_that_refuses_the_rotation_fails_the_start(
 ) -> None:
     from bajutsu.common.platform_lifecycle.environments.android import android_environment
 
-    monkeypatch.setattr(android_environment, "_ROTATION_RESET_TIMEOUT", 0.0)
+    monkeypatch.setattr(android_environment, "_ROTATION_RESET_TIMEOUT_S", 0.0)
     device = _StuckDevice()
     device.user_rotation = 1
     with pytest.raises(adb.DeviceError, match="portrait"):

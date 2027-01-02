@@ -17,6 +17,7 @@ from bajutsu.common.cancellation import CANCELLED_FAILURE
 from bajutsu.common.drivers.base import BackendCrashError
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.runner import run_all, run_and_report, run_matrix_and_report
+from bajutsu.common.runner.options import EvidenceDirs, RunOptions
 from bajutsu.common.scenario import Scenario
 
 
@@ -62,7 +63,14 @@ def test_cancelled_matrix_pass_sid_falls_back_to_name_slug_with_no_source_stem(
 
 
 def test_a_cancel_before_the_run_fails_every_scenario_in_order() -> None:
-    results = run_all(_eff(), _scenarios("a", "b", "c"), _lease, cancelled=lambda: True)
+    results = run_all(
+        _eff(),
+        _scenarios("a", "b", "c"),
+        _lease,
+        options=RunOptions(
+            cancelled=lambda: True,
+        ),
+    )
     # One result per scenario, in declaration order: nothing downstream has to know a cancellation
     # happened, and the manifest's all-must-pass `ok` is False because these carry ok=False.
     assert [r.scenario for r in results] == ["a", "b", "c"]
@@ -86,7 +94,14 @@ def test_a_cancel_mid_run_keeps_the_verdicts_already_reached() -> None:
         # is leased at all.
         return replace(lz, release=lambda: state.__setitem__("cancelled", True))
 
-    results = run_all(_eff(), _scenarios("a", "b", "c"), lease, cancelled=cancelled)
+    results = run_all(
+        _eff(),
+        _scenarios("a", "b", "c"),
+        lease,
+        options=RunOptions(
+            cancelled=cancelled,
+        ),
+    )
     assert [(r.scenario, r.ok, r.failure) for r in results] == [
         ("a", True, None),
         ("b", False, CANCELLED_FAILURE),
@@ -98,7 +113,14 @@ def test_a_cancelled_run_still_writes_its_manifest_and_report(tmp_path: Path) ->
     # The failure this item removes: without a manifest there is no `PASS/FAIL runs/<id>/manifest.json`
     # line for serve to read the run id from, so nothing is persisted at all.
     results, manifest = run_and_report(
-        _eff(), _scenarios("a", "b"), _lease, tmp_path / "runs", "run1", cancelled=lambda: True
+        _eff(),
+        _scenarios("a", "b"),
+        _lease,
+        tmp_path / "runs",
+        "run1",
+        options=RunOptions(
+            cancelled=lambda: True,
+        ),
     )
     assert manifest.exists()
     assert (manifest.parent / "report.html").exists()
@@ -117,7 +139,17 @@ def test_a_cancel_starts_no_further_engine_pass(tmp_path: Path) -> None:
 
     def run_pass(engine: str, run_dir: Path) -> list[RunResult]:
         seen.append(engine)
-        return run_all(_eff(), scenarios, _lease, run_dir=run_dir, cancelled=lambda: True)
+        return run_all(
+            _eff(),
+            scenarios,
+            _lease,
+            dirs=EvidenceDirs(
+                run_dir=run_dir,
+            ),
+            options=RunOptions(
+                cancelled=lambda: True,
+            ),
+        )
 
     results, manifest = run_matrix_and_report(
         _eff(),
@@ -154,8 +186,10 @@ def test_a_cancel_stops_backend_crash_recovery_instead_of_leasing_again() -> Non
         _eff(),
         _scenarios("a"),
         lease,
-        cancelled=lambda: state["cancelled"],
-        crash_retries=3,
+        options=RunOptions(
+            cancelled=lambda: state["cancelled"],
+            crash_retries=3,
+        ),
     )
     assert leases == 1  # the count still allowed three more attempts
     assert [r.ok for r in results] == [False]
@@ -176,7 +210,14 @@ def test_a_cancel_after_a_green_engine_pass_still_records_a_failed_run(tmp_path:
     state = {"cancelled": False}
 
     def run_pass(engine: str, run_dir: Path) -> list[RunResult]:
-        passed = run_all(_eff(), scenarios, _lease, run_dir=run_dir)
+        passed = run_all(
+            _eff(),
+            scenarios,
+            _lease,
+            dirs=EvidenceDirs(
+                run_dir=run_dir,
+            ),
+        )
         state["cancelled"] = True  # the operator cancels as the first engine finishes, all green
         return passed
 

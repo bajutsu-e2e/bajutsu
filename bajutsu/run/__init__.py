@@ -16,3 +16,7 @@ INTERNAL_MODULE = "bajutsu.run.internal"
 # The environment variable naming the read end of a pipe whose write end the one-shot caller holds
 # open for as long as it waits on the run. The run treats end of file on it as the caller's death.
 PARENT_FD_ENV = "BAJUTSU_PARENT_FD"
+# The run id a server assigned to the leased job, which a worker hands its `run` child. The child
+# removes it at once, so a `bajutsu run` started from inside a run mints its own. Not the
+# `BAJUTSU_RUN_ID` that hook commands receive.
+ASSIGNED_RUN_ID_ENV = "BAJUTSU_ASSIGNED_RUN_ID"

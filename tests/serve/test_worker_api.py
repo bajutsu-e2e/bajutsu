@@ -227,13 +227,21 @@ def test_worker_result_reads_the_manifest_from_the_orgs_object_prefix(
     control plane's `record_run` must land on top of it rather than duplicate it; a retried result
     POST is refused as stale before it can reach the persist at all."""
     state, repo = _state_with_db(serve_engine, tmp_path)
+    repo.enqueue_job(
+        "j1",
+        org_id="acme",
+        spec={"cmd": ["python", "-m", "bajutsu.run.internal"], "label": "showcase"},
+    )
+    leased = repo.lease_job("w1")
+    assert leased is not None
+    run_id = leased.spec["assigned_run_id"]
     manifest = {
-        "runId": "20260904-051448",
+        "runId": run_id,
         "ok": True,
         "target": "showcase",
         "scenarios": [{"scenario": "smoke.yaml", "ok": True}],
     }
-    key = f"{artifact_prefix(org_prefix('tenant/', 'acme'))}20260904-051448/manifest.json"
+    key = f"{artifact_prefix(org_prefix('tenant/', 'acme'))}{run_id}/manifest.json"
     store = FakeObjectStore({key: json.dumps(manifest).encode()})
     state.org_stores = lambda org: StoreBundle(
         ObjectStorageArtifactStore(store, prefix=artifact_prefix(org_prefix("tenant/", org))),
@@ -241,8 +249,6 @@ def test_worker_result_reads_the_manifest_from_the_orgs_object_prefix(
         state.baselines,
         state.secrets,
     )
-    repo.enqueue_job("j1", org_id="acme", spec={"cmd": [], "label": "showcase"})
-    repo.lease_job("w1")
     # The row a DB-holding worker wrote before posting its result, thin because its own upload had
     # not finished when it read the manifest — the control plane's write must replace it in place.
     # The org row is seeded first because `runs.org_id` is a real foreign key on Postgres, and this
@@ -250,26 +256,26 @@ def test_worker_result_reads_the_manifest_from_the_orgs_object_prefix(
     repo.ensure_org("acme", slug="acme", name="acme")
     repo.record_run(
         RunRecord(
-            id="20260904-051448",
+            id=run_id,
             org_id="acme",
             status="done",
             created_by=None,
             ok=True,
-            summary={"id": "20260904-051448", "ok": True, "report": False, "scenarios": []},
+            summary={"id": run_id, "ok": True, "report": False, "scenarios": []},
             label="showcase",
         )
     )
     body = {
         "job_id": "j1",
         "worker_id": "w1",
-        "result": {"ok": True, "runId": "20260904-051448"},
+        "result": {"ok": True, "runId": run_id},
     }
     _payload, code = ops.worker_result(state, body)
     assert code == 200
     _retry, retry_code = ops.worker_result(state, body)  # a retried POST is refused as stale
     assert retry_code == 409
     recorded = repo.list_runs(org_id="acme")
-    assert [r.id for r in recorded] == ["20260904-051448"]
+    assert [r.id for r in recorded] == [run_id]
     assert recorded[0].summary["scenarios"] == ["smoke.yaml"]
     assert recorded[0].summary["report"] is True
     assert recorded[0].target == "showcase"

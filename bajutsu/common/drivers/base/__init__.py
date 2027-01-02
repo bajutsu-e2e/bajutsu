@@ -114,6 +114,7 @@ from .tagged_read_provider import TaggedReadProvider, tagged_reads
 from .touch_not_delivered import TouchNotDelivered
 from .trait import Trait
 from .unsupported_action import UnsupportedAction
+from .unsupported_operations import UnsupportedOperations
 from .upload_file import UploadFile
 from .viewport_cache import ViewportCache
 from .viewport_provider import ViewportProvider
@@ -191,6 +192,7 @@ __all__ = [
     "TouchNotDelivered",
     "Trait",
     "UnsupportedAction",
+    "UnsupportedOperations",
     "UploadFile",
     "ViewportCache",
     "ViewportProvider",

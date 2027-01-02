@@ -206,6 +206,9 @@ class Job:
     # Whether a worker supervises this run and relays the step hashes it prints to the control plane
     # (BE-0581). `_spawn_env` then asks the child to print them, and `_take_line` lets them through.
     report_chain: bool = False
+    # Worker-side only: the run id the server assigned to this lease attempt, which the spawned
+    # `run` takes instead of minting its own. None for a job the server assigns none.
+    assigned_run_id: str | None = None
     # The `run-set` group this job belongs to and what a worker may share between its jobs (BE-0484);
     # both None for a job any other route registers. The jobs table stores them, not the spec; a slot
     # worker reads them from the lease, and its batch provider shares uploads under them.

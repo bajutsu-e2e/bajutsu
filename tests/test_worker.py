@@ -1,8 +1,8 @@
 """Tests for `bajutsu worker`'s helpers and its polling loop (BE-0117, BE-0106).
 
-`_post_json` is driven against a real loopback HTTP server rather than a mocked `urlopen`, so the
+`post_json` is driven against a real loopback HTTP server rather than a mocked `urlopen`, so the
 actual urllib request/response path is exercised. The `worker()` loop test substitutes only the
-orchestration boundaries the checklist names (`_post_json` and `_run_with_heartbeat`) — the HTTP
+orchestration boundaries the checklist names (`post_json` and `_run_with_heartbeat`) — the HTTP
 client and the job executor — so one iteration runs without a live control plane or a real job.
 """
 
@@ -26,21 +26,27 @@ import typer
 from bajutsu.serve import InMemoryLogBus
 from bajutsu.serve.capabilities import WORKER_CAPABILITIES_ENV
 from bajutsu.serve.cli import worker as worker_mod
-from bajutsu.serve.cli.worker import (
+from bajutsu.serve.cli import (
+    worker_capabilities,
+    worker_execution,
+    worker_http,
+    worker_lease,
+    worker_log,
+    worker_upload,
+    worker_workspace,
+)
+from bajutsu.serve.cli.worker import worker
+from bajutsu.serve.cli.worker_capabilities import _advertised_capabilities
+from bajutsu.serve.cli.worker_http import _without_query, get_file, post_json, put_file
+from bajutsu.serve.cli.worker_log import _write_console_log
+from bajutsu.serve.cli.worker_upload import (
     PresignedWorkerIO,
-    _advertised_capabilities,
-    _download_baselines,
     _evidence_files,
-    _get_file,
-    _post_json,
-    _put_file,
     _put_tree_files,
     _sign_evidence,
     _upload_evidence,
-    _without_query,
-    _write_console_log,
-    worker,
 )
+from bajutsu.serve.cli.worker_workspace import _download_baselines
 from bajutsu.serve.server import worker_job
 from bajutsu.serve.server.db import cancelled_job_result
 from bajutsu.serve.state import Job
@@ -62,7 +68,7 @@ def _stub_advertised_capabilities(monkeypatch: pytest.MonkeyPatch) -> None:
     no test shells out to real `simctl` or `devicectl` (BE-0468). The derivation itself is covered by
     test_capabilities.py; a test that cares about flag wiring overrides this with its own recorder."""
     monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *a, **k: ["platform:ios"])
-    monkeypatch.setattr(worker_mod, "devicectl_capabilities", lambda **k: set())
+    monkeypatch.setattr(worker_capabilities, "devicectl_capabilities", lambda **k: set())
     # The per-lease adb read (BE-0518) must not see whatever emulator this machine has running.
     monkeypatch.setattr(worker_mod, "_route_reader", lambda devices, *_a: devices)
     # The command-policy tokens (BE-0492) are covered by test_command_policy.py; stubbing them keeps
@@ -120,12 +126,12 @@ def _server(routes: dict[str, tuple[int, Any]]) -> Iterator[tuple[ThreadingHTTPS
         yield httpd, base
 
 
-# --- _post_json ---------------------------------------------------------------------------------
+# --- post_json ---------------------------------------------------------------------------------
 
 
 def test_post_json_success_with_body() -> None:
     with _server({"/x": (200, {"hello": "world"})}) as (httpd, base):
-        code, body = _post_json(f"{base}/x", {"a": 1})
+        code, body = post_json(f"{base}/x", {"a": 1})
         assert code == 200
         assert body == {"hello": "world"}
         assert httpd.last_request["body"] == {"a": 1}  # type: ignore[attr-defined]
@@ -133,7 +139,7 @@ def test_post_json_success_with_body() -> None:
 
 def test_post_json_success_empty_body() -> None:
     with _server({"/x": (200, None)}) as (_httpd, base):
-        code, body = _post_json(f"{base}/x", {})
+        code, body = post_json(f"{base}/x", {})
         assert code == 200
         assert body == {}
 
@@ -146,12 +152,12 @@ def test_post_json_non_json_success_raises_transport_error() -> None:
         _server({"/x": (200, b"<html>login</html>")}) as (_httpd, base),
         pytest.raises(URLError, match="non-JSON response"),
     ):
-        _post_json(f"{base}/x", {})
+        post_json(f"{base}/x", {})
 
 
 def test_post_json_sends_bearer_token() -> None:
     with _server({"/x": (200, {})}) as (httpd, base):
-        _post_json(f"{base}/x", {}, token="secret")
+        post_json(f"{base}/x", {}, token="secret")
         assert httpd.last_request["authorization"] == "Bearer secret"  # type: ignore[attr-defined]
 
 
@@ -210,7 +216,7 @@ def test_post_json_refuses_a_redirect_and_keeps_the_token(status: int) -> None:
     with _serving(other) as other_base, _serving(front) as front_base:
         front.redirect_to = f"{other_base}/login?state=opaque"  # type: ignore[attr-defined]
         with pytest.raises(URLError) as excinfo:
-            _post_json(f"{front_base}/x", {}, token="secret")
+            post_json(f"{front_base}/x", {}, token="secret")
     assert other.seen == []  # type: ignore[attr-defined]
     message = str(excinfo.value)
     assert f"redirect ({status}) to {other_base}/login;" in message
@@ -219,8 +225,8 @@ def test_post_json_refuses_a_redirect_and_keeps_the_token(status: int) -> None:
 
 
 def test_get_file_still_follows_a_redirect(tmp_path: Path) -> None:
-    """`_get_file` keeps following redirects: an S3-compatible store answers a presigned GET with a
-    region or bucket redirect, and it carries no `Authorization` to leak, so the reason `_post_json`
+    """`get_file` keeps following redirects: an S3-compatible store answers a presigned GET with a
+    region or bucket redirect, and it carries no `Authorization` to leak, so the reason `post_json`
     refuses does not apply to it."""
     other = ThreadingHTTPServer(("127.0.0.1", 0), _RecordingHandler)
     other.seen = []  # type: ignore[attr-defined]
@@ -229,7 +235,7 @@ def test_get_file_still_follows_a_redirect(tmp_path: Path) -> None:
     dest = tmp_path / "part"
     with _serving(other) as other_base, _serving(front) as front_base:
         front.redirect_to = f"{other_base}/object?X-Amz-Signature=s"  # type: ignore[attr-defined]
-        _get_file(f"{front_base}/object", dest)
+        get_file(f"{front_base}/object", dest)
     assert dest.read_bytes() == b"{}"
     assert other.seen == [("GET", None)]  # type: ignore[attr-defined]
 
@@ -263,7 +269,7 @@ def test_put_file_reports_a_redirect_with_its_target(status: int, tmp_path: Path
         _redirecting_store(status) as (other, other_base, front_base),
         pytest.raises(URLError) as excinfo,
     ):
-        _put_file(f"{front_base}/key?X-Amz-Signature=source", src, "image/png")
+        put_file(f"{front_base}/key?X-Amz-Signature=source", src, "image/png")
     assert other.seen == []  # type: ignore[attr-defined]
     assert not isinstance(excinfo.value, HTTPError)
     message = str(excinfo.value)
@@ -294,7 +300,7 @@ def test_put_tree_files_logs_the_redirect_target_when_best_effort(
 def test_post_json_http_error_non_json_body() -> None:
     """A proxy's error page comes back as text with its status, not a decode error hiding it."""
     with _server({"/x": (403, b"error code: 1010")}) as (_httpd, base):
-        code, body = _post_json(f"{base}/x", {})
+        code, body = post_json(f"{base}/x", {})
         assert code == 403
         assert body == "error code: 1010"
 
@@ -303,20 +309,20 @@ def test_post_json_names_the_client_in_its_user_agent() -> None:
     """Never urllib's default UA: a Cloudflare-fronted control plane answers `Python-urllib/*` with a
     403 (`error code: 1010`) before the auth gate, so a correctly-tokened worker leases nothing."""
     with _server({"/x": (200, {})}) as (httpd, base):
-        _post_json(f"{base}/x", {})
+        post_json(f"{base}/x", {})
         assert httpd.last_request["user_agent"] == "bajutsu-worker"  # type: ignore[attr-defined]
 
 
 def test_post_json_http_error_with_body() -> None:
     with _server({"/x": (400, {"error": "bad request"})}) as (_httpd, base):
-        code, body = _post_json(f"{base}/x", {})
+        code, body = post_json(f"{base}/x", {})
         assert code == 400
         assert body == {"error": "bad request"}
 
 
 def test_post_json_http_error_empty_body() -> None:
     with _server({"/x": (503, None)}) as (_httpd, base):
-        code, body = _post_json(f"{base}/x", {})
+        code, body = post_json(f"{base}/x", {})
         assert code == 503
         assert body == {}
 
@@ -406,8 +412,8 @@ def test_worker_runs_one_iteration(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
             raise _StopLoop  # completed one job, polled again — stop
         return 200, {}
 
-    monkeypatch.setattr(worker_mod, "_post_json", fake_post)
-    monkeypatch.setattr(worker_mod, "execute_job_spec", lambda *a, **k: _FakeJob())
+    monkeypatch.setattr(worker_http, "post_json", fake_post)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", lambda *a, **k: _FakeJob())
 
     with pytest.raises(_StopLoop):
         worker(server_url="http://cp", poll_interval=1, heartbeat_interval=5, worker_id="w1")
@@ -458,16 +464,16 @@ def test_worker_runs_a_bundle_job_from_the_bundles_own_tree(
             raise _StopLoop
         return 200, {}
 
-    monkeypatch.setattr(worker_mod, "_post_json", fake_post)
-    monkeypatch.setattr(worker_mod, "_bundle_workspace", lambda *_a, **_k: tree)
+    monkeypatch.setattr(worker_http, "post_json", fake_post)
+    monkeypatch.setattr(worker_workspace, "_bundle_workspace", lambda *_a, **_k: tree)
     # The console log lands in the runs dir the run wrote: the bundle tree's own (BE-0449).
     monkeypatch.setattr(
-        worker_mod,
+        worker_log,
         "_write_run_console_log",
         lambda run_dir, *_a: seen.setdefault("log", run_dir.parent.parent),
     )
     monkeypatch.setattr(
-        worker_mod, "_upload_evidence", lambda work, *_a, **_k: seen.setdefault("evidence", work)
+        worker_lease, "_upload_evidence", lambda work, *_a, **_k: seen.setdefault("evidence", work)
     )
 
     def fake_execute(spec: dict[str, Any], **kwargs: Any) -> _FakeJob:
@@ -475,7 +481,7 @@ def test_worker_runs_a_bundle_job_from_the_bundles_own_tree(
         kwargs["before_upload"](Job(id="j1", run_id="r1"))  # the console log, ahead of the upload
         return _FakeJob()
 
-    monkeypatch.setattr(worker_mod, "execute_job_spec", fake_execute)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", fake_execute)
 
     with pytest.raises(_StopLoop):
         worker(server_url="http://cp", poll_interval=1, heartbeat_interval=5, worker_id="w1")
@@ -497,7 +503,7 @@ def test_advertised_capabilities_splits_platforms_and_falls_back_to_env(
         seen["override"] = override
         return {"platform:ios", "platform:web"}
 
-    monkeypatch.setattr(worker_mod, "worker_capabilities", record)
+    monkeypatch.setattr(worker_capabilities, "worker_capabilities", record)
     monkeypatch.setenv(WORKER_CAPABILITIES_ENV, "ios18")
     caps = _advertised_capabilities("ios, web", "", None, "darwin")  # empty flag → env applies
     assert seen == {"platforms": ["ios", "web"], "override": "ios18"}
@@ -544,7 +550,7 @@ def test_worker_advertises_capabilities_on_every_lease(
             raise _StopLoop  # asserted the first poll's body — stop
         return 200, {}
 
-    monkeypatch.setattr(worker_mod, "_post_json", fake_post)
+    monkeypatch.setattr(worker_http, "post_json", fake_post)
     with pytest.raises(_StopLoop):
         worker(
             server_url="http://cp",
@@ -565,7 +571,7 @@ def test_worker_advertises_capabilities_on_every_lease(
 
 def test_worker_logs_result_post_failure(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(worker_mod, "_RESULT_RETRY_SECONDS", 0.0)
+    monkeypatch.setattr(worker_lease, "_RESULT_RETRY_SECONDS", 0.0)
     leases = 0
 
     def fake_post(
@@ -581,8 +587,8 @@ def test_worker_logs_result_post_failure(monkeypatch: pytest.MonkeyPatch, tmp_pa
             raise URLError("control plane down")  # swallowed; the worker keeps going
         return 200, {}
 
-    monkeypatch.setattr(worker_mod, "_post_json", fake_post)
-    monkeypatch.setattr(worker_mod, "execute_job_spec", lambda *a, **k: _FakeJob())
+    monkeypatch.setattr(worker_http, "post_json", fake_post)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", lambda *a, **k: _FakeJob())
 
     with pytest.raises(_StopLoop):
         worker(server_url="http://cp", poll_interval=1, heartbeat_interval=5, worker_id="w1")
@@ -590,7 +596,7 @@ def test_worker_logs_result_post_failure(monkeypatch: pytest.MonkeyPatch, tmp_pa
 
 
 def test_worker_idle_polls_when_no_job(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *a, **k: (204, {}))
+    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (204, {}))
 
     def stop_sleep(_seconds: float) -> None:
         raise _StopLoop
@@ -604,7 +610,7 @@ def test_worker_reports_a_refused_lease(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A refused lease says so — a blocked or unauthenticated worker must not read as an idle queue."""
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *a, **k: (403, "error code: 1010\n"))
+    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (403, "error code: 1010\n"))
     sleeps = 0
 
     def stop_sleep(_seconds: float) -> None:
@@ -624,7 +630,7 @@ def test_worker_retries_after_lease_failure(monkeypatch: pytest.MonkeyPatch) -> 
     def failing_post(*a: Any, **k: Any) -> tuple[int, Any]:
         raise URLError("connection refused")
 
-    monkeypatch.setattr(worker_mod, "_post_json", failing_post)
+    monkeypatch.setattr(worker_http, "post_json", failing_post)
 
     def stop_sleep(_seconds: float) -> None:
         raise _StopLoop
@@ -648,7 +654,7 @@ def test_worker_abandons_reclaimed_job(monkeypatch: pytest.MonkeyPatch) -> None:
             raise _StopLoop  # second poll — stop after the abandon path ran once
         return 200, {}
 
-    monkeypatch.setattr(worker_mod, "_post_json", fake_post)
+    monkeypatch.setattr(worker_http, "post_json", fake_post)
     # abandoned=True → worker drops the result and continues to the next lease poll.
     monkeypatch.setattr(worker_mod, "_run_with_heartbeat", lambda *a, **k: ({}, True, Path()))
 
@@ -675,7 +681,7 @@ def test_worker_leaves_a_transient_bundle_fetch_to_lapse(monkeypatch: pytest.Mon
         posted.append((url, body))
         return 200, {}
 
-    monkeypatch.setattr(worker_mod, "_post_json", fake_post)
+    monkeypatch.setattr(worker_http, "post_json", fake_post)
     monkeypatch.setattr(worker_mod, "_run_with_heartbeat", lambda *a, **k: (None, False, Path()))
 
     with pytest.raises(_StopLoop):
@@ -710,7 +716,7 @@ def test_worker_hands_the_leases_override_urls_to_the_run(monkeypatch: pytest.Mo
         seen.update(kwargs)
         return {}, True, Path()
 
-    monkeypatch.setattr(worker_mod, "_post_json", fake_post)
+    monkeypatch.setattr(worker_http, "post_json", fake_post)
     monkeypatch.setattr(worker_mod, "_run_with_heartbeat", fake_run)
 
     with pytest.raises(_StopLoop):
@@ -727,14 +733,14 @@ def test_worker_hands_the_leases_override_urls_to_the_run(monkeypatch: pytest.Mo
 def _run_hb(
     tmp_path: Path, *, bundle_urls: Any = None, spec: dict[str, Any] | None = None
 ) -> tuple[dict[str, Any] | None, bool, Path]:
-    return worker_mod._run_with_heartbeat(
+    return worker_execution._run_with_heartbeat(
         spec if spec is not None else {"cmd": "run"},
         job_id="j1",
         work=tmp_path,
         bundle_urls=bundle_urls,
         bus=InMemoryLogBus(),
         url="http://cp",
-        wid="w1",
+        worker_id="w1",
         auth_token=None,
         heartbeat_interval=0.02,
         io=None,
@@ -744,10 +750,10 @@ def _run_hb(
 def test_run_with_heartbeat_normal_completion(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # Stub _post_json so that if the fast job somehow outlives the short join timeout, the stray
+    # Stub post_json so that if the fast job somehow outlives the short join timeout, the stray
     # heartbeat stays in-process rather than reaching out to http://cp/… — keeps the test hermetic.
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *a, **k: (200, {}))
-    monkeypatch.setattr(worker_mod, "execute_job_spec", lambda *a, **k: _FakeJob())
+    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))
+    monkeypatch.setattr(worker_execution, "execute_job_spec", lambda *a, **k: _FakeJob())
     result, abandoned, job_work = _run_hb(tmp_path)
     assert abandoned is False
     assert result == {"ok": True, "runId": "r1"}  # `lines` popped before return
@@ -755,12 +761,12 @@ def test_run_with_heartbeat_normal_completion(
 
 
 def test_run_with_heartbeat_job_exception(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *a, **k: (200, {}))  # keep hermetic
+    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))  # keep hermetic
 
     def boom(*a: Any, **k: Any) -> Any:
         raise RuntimeError("job blew up")
 
-    monkeypatch.setattr(worker_mod, "execute_job_spec", boom)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", boom)
     result, abandoned, _job_work = _run_hb(tmp_path)
     assert abandoned is False
     assert result is not None
@@ -777,7 +783,7 @@ def test_run_with_heartbeat_reclaimed_on_409(
         release.wait(2.0)  # stay alive until the heartbeat fires
         return _FakeJob()
 
-    monkeypatch.setattr(worker_mod, "execute_job_spec", slow_exec)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", slow_exec)
 
     def hb_409(
         url: str, body: dict[str, Any], *, token: str | None = None, timeout: float | None = None
@@ -788,7 +794,7 @@ def test_run_with_heartbeat_reclaimed_on_409(
         assert timeout == 0.02
         return 409, {}  # the control plane reclaimed the lease
 
-    monkeypatch.setattr(worker_mod, "_post_json", hb_409)
+    monkeypatch.setattr(worker_http, "post_json", hb_409)
     _result, abandoned, _job_work = _run_hb(tmp_path)
     assert abandoned is True
 
@@ -802,7 +808,7 @@ def test_run_with_heartbeat_survives_heartbeat_error(
         release.wait(2.0)
         return _FakeJob()
 
-    monkeypatch.setattr(worker_mod, "execute_job_spec", slow_exec)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", slow_exec)
 
     def hb_error(
         url: str, body: dict[str, Any], *, token: str | None = None, timeout: float | None = None
@@ -810,7 +816,7 @@ def test_run_with_heartbeat_survives_heartbeat_error(
         release.set()
         raise URLError("heartbeat dropped")  # logged and retried, not fatal
 
-    monkeypatch.setattr(worker_mod, "_post_json", hb_error)
+    monkeypatch.setattr(worker_http, "post_json", hb_error)
     _result, abandoned, _job_work = _run_hb(tmp_path)
     assert abandoned is False
 
@@ -828,10 +834,10 @@ def test_run_with_heartbeat_covers_the_bundle_fetch(
         release.wait(2.0)  # stay alive until the heartbeat fires
         return work
 
-    monkeypatch.setattr(worker_mod, "_bundle_workspace", slow_workspace)
+    monkeypatch.setattr(worker_workspace, "_bundle_workspace", slow_workspace)
     # Keep the real executor out of reach: if `release.wait` ever times out on a slow runner, the
     # thread would otherwise fall into `subprocess.Popen` with a spec that carries no `cmd`.
-    monkeypatch.setattr(worker_mod, "execute_job_spec", lambda *a, **k: _FakeJob())
+    monkeypatch.setattr(worker_execution, "execute_job_spec", lambda *a, **k: _FakeJob())
 
     def hb_409(
         url: str, body: dict[str, Any], *, token: str | None = None, timeout: float | None = None
@@ -839,7 +845,7 @@ def test_run_with_heartbeat_covers_the_bundle_fetch(
         release.set()
         return 409, {}
 
-    monkeypatch.setattr(worker_mod, "_post_json", hb_409)
+    monkeypatch.setattr(worker_http, "post_json", hb_409)
     _result, abandoned, _job_work = _run_hb(
         tmp_path, bundle_urls={"bundle": "https://signed/bundle"}, spec={"bundle": {"id": "a" * 64}}
     )
@@ -862,7 +868,7 @@ def test_run_with_heartbeat_never_starts_the_run_once_the_lease_is_lost_mid_fetc
     def slow_workspace(work: Path, spec: dict[str, Any], urls: Any) -> Path:
         # Deliberately *not* keyed off the heartbeat: it would fire before the main thread
         # runs `lost.set()`, so waking on it would leave this thread racing that assignment. No
-        # signal exists after `lost.set()` either — the only hook is inside `_post_json`, which
+        # signal exists after `lost.set()` either — the only hook is inside `post_json`, which
         # returns first — so bound the fetch by a wait nothing ever sets, long enough (25 times
         # `_run_hb`'s 0.02 interval) that the 409 and the `lost.set()` behind it have both landed.
         threading.Event().wait(0.5)
@@ -872,15 +878,15 @@ def test_run_with_heartbeat_never_starts_the_run_once_the_lease_is_lost_mid_fetc
         started.set()  # would prove the bug if this ever fires
         return _FakeJob()
 
-    monkeypatch.setattr(worker_mod, "_bundle_workspace", slow_workspace)
-    monkeypatch.setattr(worker_mod, "execute_job_spec", recording_execute)
+    monkeypatch.setattr(worker_workspace, "_bundle_workspace", slow_workspace)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", recording_execute)
 
     def hb_409(
         url: str, body: dict[str, Any], *, token: str | None = None, timeout: float | None = None
     ) -> tuple[int, Any]:
         return 409, {}
 
-    monkeypatch.setattr(worker_mod, "_post_json", hb_409)
+    monkeypatch.setattr(worker_http, "post_json", hb_409)
     _result, abandoned, _job_work = _run_hb(
         tmp_path, bundle_urls={"bundle": "https://signed/bundle"}, spec={"bundle": {"id": "a" * 64}}
     )
@@ -925,8 +931,8 @@ def test_run_with_heartbeat_cancels_the_job_on_a_heartbeat_cancel(
         return 200, {"ok": True, "cancel": True}
 
     monkeypatch.setattr(worker_job, "cancel_job", fake_cancel)
-    monkeypatch.setattr(worker_mod, "execute_job_spec", running_execute)
-    monkeypatch.setattr(worker_mod, "_post_json", hb_cancel)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", running_execute)
+    monkeypatch.setattr(worker_http, "post_json", hb_cancel)
     result, abandoned, _job_work = _run_hb(tmp_path)
     assert abandoned is False
     assert repeated.is_set()
@@ -960,9 +966,9 @@ def test_run_with_heartbeat_skips_the_run_when_cancelled_during_the_fetch(
             relayed.set()
         return 200, {"ok": True, "cancel": True}
 
-    monkeypatch.setattr(worker_mod, "_bundle_workspace", slow_workspace)
-    monkeypatch.setattr(worker_mod, "execute_job_spec", recording_execute)
-    monkeypatch.setattr(worker_mod, "_post_json", hb_cancel)
+    monkeypatch.setattr(worker_workspace, "_bundle_workspace", slow_workspace)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", recording_execute)
+    monkeypatch.setattr(worker_http, "post_json", hb_cancel)
     result, abandoned, _job_work = _run_hb(
         tmp_path, bundle_urls={"bundle": "https://signed/bundle"}, spec={"bundle": {"id": "a" * 64}}
     )
@@ -987,10 +993,10 @@ def test_run_with_heartbeat_leaves_a_transient_fetch_failure_to_lapse(
     # A reset connection partway through the fetch is transient: another worker (or this one, a
     # minute later) would likely succeed, so nothing is posted and the lease is left to lapse.
     def failing_workspace(work: Path, spec: dict[str, Any], urls: Any) -> Path:
-        raise worker_mod._TransientFetch("could not fetch bundle: connection reset")
+        raise worker_workspace._TransientFetch("could not fetch bundle: connection reset")
 
-    monkeypatch.setattr(worker_mod, "_bundle_workspace", failing_workspace)
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *a, **k: (200, {}))
+    monkeypatch.setattr(worker_workspace, "_bundle_workspace", failing_workspace)
+    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))
     result, abandoned, _job_work = _run_hb(
         tmp_path, bundle_urls={"bundle": "https://signed/bundle"}, spec={"bundle": {"id": "a" * 64}}
     )
@@ -1003,7 +1009,7 @@ def test_run_with_heartbeat_reports_a_permanent_fetch_failure(
 ) -> None:
     # An invalid bundle id is permanent: no worker could ever start this job, so it is reported
     # failed rather than left for the queue to keep re-leasing forever.
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *a, **k: (200, {}))
+    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))
     result, abandoned, _job_work = _run_hb(
         tmp_path, bundle_urls={}, spec={"bundle": {"id": "not-a-digest"}}
     )
@@ -1183,11 +1189,11 @@ def test_a_finished_job_signs_evidence_before_it_posts_the_result(
         posted.append(url)
         return 200, {"urls": {}}
 
-    monkeypatch.setattr(worker_mod, "_post_json", post)
-    worker_mod._finish_job(
+    monkeypatch.setattr(worker_http, "post_json", post)
+    worker_lease._finish_job(
         url="http://cp",
         auth_token=None,
-        wid="w1",
+        worker_id="w1",
         job_id="j1",
         spec={},
         outcome=({"ok": True, "runId": "r1"}, False, tmp_path),
@@ -1198,12 +1204,12 @@ def test_a_finished_job_signs_evidence_before_it_posts_the_result(
 def test_signing_evidence_leaves_the_result_post_inside_the_lease() -> None:
     # Heartbeats have stopped by then, so everything up to the last result try shares the lease.
     backoff = sum(
-        worker_mod._RESULT_RETRY_SECONDS * 2**n for n in range(worker_mod._RESULT_ATTEMPTS - 1)
+        worker_lease._RESULT_RETRY_SECONDS * 2**n for n in range(worker_lease._RESULT_ATTEMPTS - 1)
     )
     worst = (
-        worker_mod._LOG_FINAL_FLUSH_BUDGET
-        + worker_mod._EVIDENCE_SIGN_TIMEOUT
-        + worker_mod._RESULT_ATTEMPTS * worker_mod._RESULT_TIMEOUT_SECONDS
+        worker_log._LOG_FINAL_FLUSH_BUDGET
+        + worker_upload._EVIDENCE_SIGN_TIMEOUT
+        + worker_lease._RESULT_ATTEMPTS * worker_lease._RESULT_TIMEOUT_SECONDS
         + backoff
     )
     assert worst < 90  # the 120 s lease less a heartbeat interval
@@ -1456,8 +1462,8 @@ def test_run_with_heartbeat_reports_a_failure_raised_after_the_download(
     def bad_tree(work: Path, spec: dict[str, Any], urls: Any) -> Path:
         raise FileExistsError("appPath collides with a file the scenarios zip placed")
 
-    monkeypatch.setattr(worker_mod, "_bundle_workspace", bad_tree)
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *a, **k: (200, {}))
+    monkeypatch.setattr(worker_workspace, "_bundle_workspace", bad_tree)
+    monkeypatch.setattr(worker_http, "post_json", lambda *a, **k: (200, {}))
     result, abandoned, _job_work = _run_hb(
         tmp_path, bundle_urls={"bundle": "https://signed/bundle"}, spec={"bundle": {"id": "a" * 64}}
     )

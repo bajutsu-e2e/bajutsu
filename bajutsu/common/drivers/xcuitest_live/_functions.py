@@ -15,12 +15,12 @@ from .web_driver_error import WebDriverError
 # tight, a write (a synthesized UI event) gets more headroom on a contended grid. Unlike the runner
 # channel the live client does not retry — a WebDriver click cannot be re-issued safely after delivery
 # — so each request simply fails loudly on timeout rather than hanging.
-_READ_TIMEOUT_SECONDS = 15
-_WRITE_TIMEOUT_SECONDS = 30
+_READ_TIMEOUT_S = 15
+_WRITE_TIMEOUT_S = 30
 
 
 def _timeout_for(method: str) -> float:
-    return _READ_TIMEOUT_SECONDS if method == "GET" else _WRITE_TIMEOUT_SECONDS
+    return _READ_TIMEOUT_S if method == "GET" else _WRITE_TIMEOUT_S
 
 
 def _raw_wd_transport(endpoint: str) -> WdTransportFn:

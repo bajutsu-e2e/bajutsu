@@ -62,7 +62,6 @@ from bajutsu.common.orchestrator.types import (
     DEFAULT_ALERT_POLL_INTERVAL,
     AlertEvent,
     AlertGuardConfig,
-    AlertTitleCheck,
     Clock,
     DerivedSecrets,
     DeviceControl,
@@ -95,8 +94,6 @@ from bajutsu.common.orchestrator.types.pumping_clock import PumpingClock
 from bajutsu.common.orchestrator.waits import (
     ActuationMark,
     ResolvingReads,
-    WaitTick,
-    WaitTrace,
     _adaptive_sleep,
     _timeout_floor,
     _wait,
@@ -131,6 +128,7 @@ from ._emitting_outcomes import _EmittingOutcomes
 from ._loop_config import _LoopConfig
 from ._shared import _ExecSteps, _logger, _with_attributes, raise_on_invalid_css
 from ._step_counter import _StepCounter
+from ._step_io import _StepIO
 from .app_crash_latches import AppCrashLatches
 from .failure_evidence import keep_failure_evidence
 from .internal_errors import InternalErrors
@@ -632,39 +630,8 @@ def _run_step_body(
     driver: base.Driver,
     step: Step,
     kind: str,
-    clock: Clock,
-    network: NetworkSource,
-    relaunch: RelaunchFn | None = None,
-    bindings: dict[str, str] | None = None,
-    control: DeviceControl | None = None,
-    mailbox: MailboxReader | None = None,
-    ctx: EvalContext | None = None,
-    wait_trace: WaitTrace | None = None,
-    selection: SelectionState | None = None,
-    alert_guard: AlertGuardConfig | None = None,
-    alerts: list[AlertEvent] | None = None,
-    system_alert_taps: list[str] | None = None,
-    warnings: list[str] | None = None,
-    system_alert_title: AlertTitleCheck | None = None,
-    on_wait_tick: WaitTick | None = None,
-    transitions: TransitionSource = _no_transitions,
-    on_interrupt_poll: Callable[[list[base.Element]], bool] | None = None,
-    cancelled: CancelSource = not_cancelled,
-    step_id: str | None = None,
-    step_index: int | None = None,
-    channel: Collector | None = None,
-    hide_markers: bool = False,
-    resolving: ResolvingReads | None = None,
-    exchanges: list[ParallelExchange] | None = None,
-    render_settle: RenderSettle | None = None,
-    cycle_settle: CycleSettle | None = None,
-    actuation_mark: ActuationMark | None = None,
-    sink: EvidenceSink | None = None,
-    artifacts: list[Artifact] | None = None,
-    deferred_writes: list[Callable[[], None]] | None = None,
-    websocket_log: list[dict[str, Any]] | None = None,
-    secret_bearing: bool = False,
-    mask_text: Callable[[str], str] = str,
+    cfg: _LoopConfig,
+    io: _StepIO,
 ) -> tuple[bool, str, list[AssertionResult], list[base.Element] | None]:
     """Execute one step's effect, returning (ok, reason, assertion_results, snapshot).
 
@@ -675,7 +642,13 @@ def _run_step_body(
     where "before" and "after" may differ.
 
     The caller is responsible for interpolation (``_interp_step``) before
-    calling this function. ``wait_trace``, when given for a wait step, records the poll timeline so a
+    calling this function. ``cfg`` is the loop's run-invariant inputs and ``io`` this attempt's own
+    (`_StepIO`); the names below are fields of one or the other. `driver` stays its own parameter
+    because it is the step's *active* driver, not ``cfg.driver``: a step inside a ``web:`` block
+    runs against the block's `WebContextDriver` (see `_route`), and reading ``cfg.driver`` here
+    would run it against the app surface underneath the WebView instead.
+
+    ``wait_trace``, when given for a wait step, records the poll timeline so a
     timeout is diagnosable from artifacts (BE-0231 Unit 1). ``alert_guard``/``alerts``, when given
     for a ``wait`` or ``handleSystemAlert`` step, drive the alert guard while that step's own wait
     runs (BE-0269, BE-0406); other step kinds ignore them. ``system_alert_taps`` receives the label
@@ -702,18 +675,18 @@ def _run_step_body(
             ok, reason, tree = _wait(
                 driver,
                 step.wait,
-                clock,
-                network,
-                trace=wait_trace,
-                alert_guard=alert_guard,
-                on_tick=on_wait_tick,
-                transitions=transitions,
-                on_interrupt_poll=on_interrupt_poll,
-                cancelled=cancelled,
-                resolving=resolving,
-                render_settle=render_settle,
-                cycle_settle=cycle_settle,
-                actuation_mark=actuation_mark,
+                cfg.clock,
+                cfg.network,
+                trace=io.wait_trace,
+                alert_guard=io.alert_guard,
+                on_tick=io.on_wait_tick,
+                transitions=cfg.transitions,
+                on_interrupt_poll=io.on_interrupt_poll,
+                cancelled=cfg.cancelled,
+                resolving=io.resolving,
+                render_settle=cfg.render_settle,
+                cycle_settle=cfg.cycle_settle,
+                actuation_mark=io.actuation_mark,
             )
             return ok, reason, [], tree
         if kind == "handle_system_alert":
@@ -725,21 +698,21 @@ def _run_step_body(
                 driver,
                 handle_system_alert_selector(step),
                 step.handle_system_alert.timeout,
-                clock,
-                alert_guard=alert_guard,
-                alerts=alerts,
-                tapped=system_alert_taps,
-                title_check=system_alert_title,
-                cancelled=cancelled,
-                resolving=resolving,
+                cfg.clock,
+                alert_guard=io.alert_guard,
+                alerts=io.alerts,
+                tapped=io.system_alert_taps,
+                title_check=io.system_alert_title,
+                cancelled=cfg.cancelled,
+                resolving=io.resolving,
             )
-            if ok and selection is not None:
+            if ok and io.selection is not None:
                 # `_do_action` invalidates the live selection after every action but `select` and
                 # `copy` (BE-0265), and this branch bypasses it. The step actuates the device, so a
                 # `copy` after it must fail for want of a selection rather than copy whatever the
                 # tap left — and only on a tap that landed, matching `_do_action`, which skips the
                 # invalidation when its handler raises.
-                selection.invalidate()
+                io.selection.invalidate()
             return ok, reason, [], None
         if kind == "set_mocks":
             assert step.set_mocks is not None
@@ -748,7 +721,7 @@ def _run_step_body(
             # neither the channel nor the cancel source (BE-0365 unit 4). A table the app never
             # confirmed fails this step, so the next one never runs against stubs it lacks.
             try:
-                replace_stub_table(channel, step.set_mocks, cancelled=cancelled)
+                replace_stub_table(cfg.channel, step.set_mocks, cancelled=cfg.cancelled)
             except ControlChannelError as exc:
                 return False, f"control channel: {exc}", [], None
             return True, "", [], None
@@ -757,36 +730,36 @@ def _run_step_body(
             # cancel source, which the action-handler signature carries neither of.
             failure = _do_clocked_step(
                 step,
-                clock,
-                bindings,
-                cancelled,
-                selection,
-                exchanges,
+                cfg.clock,
+                io.bindings,
+                cfg.cancelled,
+                io.selection,
+                io.exchanges,
                 _websocket_recorder(
-                    sink,
-                    artifacts,
-                    step_id,
-                    step_index,
-                    deferred_writes if deferred_writes is not None else [],
-                    websocket_log if websocket_log is not None else [],
+                    cfg.sink,
+                    io.artifacts,
+                    io.step_id,
+                    io.step_index,
+                    io.deferred_writes if io.deferred_writes is not None else [],
+                    io.websocket_log if io.websocket_log is not None else [],
                 ),
-                secret_bearing,
-                mask_text,
+                io.secret_bearing,
+                cfg.mask_text,
             )
             return not failure, failure, [], None
         if kind == "email":
             assert step.email is not None
-            ok, reason = _do_email(step.email, clock, mailbox, bindings, cancelled)
+            ok, reason = _do_email(step.email, cfg.clock, cfg.mailbox, io.bindings, cfg.cancelled)
             return ok, reason, [], None
         if kind == "assert_":
             assert step.assert_ is not None
-            clip = _clipboard_for(step.assert_, control)
+            clip = _clipboard_for(step.assert_, cfg.control)
             visual_ctx: VisualContext | None = None
             if (
-                ctx is not None
-                and ctx.visual is not None
-                and step_id is not None
-                and step_index is not None
+                io.ctx is not None
+                and io.ctx.visual is not None
+                and io.step_id is not None
+                and io.step_index is not None
                 and any(a.visual is not None for a in step.assert_)
             ):
                 # A step-level visual entry gets its own fresh screenshot, taken once here rather
@@ -794,11 +767,13 @@ def _run_step_body(
                 # prefix and outcome index so it never collides with the scenario's own
                 # `visual-actual.png`, nor with another execution of the same step (a retry, a
                 # `for_each` iteration, both of which can share one step's `step_id`).
-                step_prefix = f"{step_id}/visual-{step_index}"
+                step_prefix = f"{io.step_id}/visual-{io.step_index}"
                 visual_ctx = replace(
-                    ctx.visual,
+                    io.ctx.visual,
                     prefix=step_prefix,
-                    screenshot_path=ctx.visual.writer.reserve(f"{step_prefix}/visual-actual.png"),
+                    screenshot_path=io.ctx.visual.writer.reserve(
+                        f"{step_prefix}/visual-actual.png"
+                    ),
                 )
                 # The banner clear a step-level capture needs runs here, ahead of the shutter, not
                 # through `_clear_notification_banner_before_visual_capture`: that wrapper drains its
@@ -806,42 +781,42 @@ def _run_step_body(
                 # the ordinary end-of-step `drain_actuations` call already picks it up from the
                 # driver's own log, the same way it picks up every other actuation the step made.
                 # Its dismissal record joins this step's alerts for the same reason (BE-0496).
-                swept = _clear_notification_banner(driver, clock)
-                if swept is not None and alerts is not None:
-                    alerts.append(swept)
+                swept = _clear_notification_banner(driver, cfg.clock)
+                if swept is not None and io.alerts is not None:
+                    io.alerts.append(swept)
                 _capture_visual_actual(
                     EvalContext(visual=visual_ctx),
                     driver,
-                    channel=channel,
-                    hide_markers=hide_markers,
-                    cancelled=cancelled,
+                    channel=cfg.channel,
+                    hide_markers=cfg.hide_markers,
+                    cancelled=cfg.cancelled,
                     full_page=_wants_full_page(step.assert_),
                 )
-            step_ctx = replace(ctx or EvalContext(), visual=visual_ctx, clipboard=clip)
+            step_ctx = replace(io.ctx or EvalContext(), visual=visual_ctx, clipboard=clip)
             # A condition wait, not a single snapshot: a value the prior action mirrors into the tree
             # a beat late is caught, the same race the trailing `expect` already closes (BE-0299
             # Unit 2). Zero-budget (no wait floor) reads exactly once, as before; `visual` is a
             # `_READ_ONCE_KINDS` entry, so the poll never re-shoots the screenshot taken above.
             results, tree = _poll_asserts(
-                driver, step.assert_, network, clock, ctx=step_ctx, cancelled=cancelled
+                driver, step.assert_, cfg.network, cfg.clock, ctx=step_ctx, cancelled=cfg.cancelled
             )
             ok = assertions.passed(results)
             return ok, "" if ok else _fail_reason(results), results, tree
         # Here rather than in the handler, like `sleep`: the wait needs the clock and the cancel
         # source, which the action-handler signature carries neither of (BE-0474).
-        _align_step_window(step, bindings, clock, cancelled, warnings)
+        _align_step_window(step, io.bindings, cfg.clock, cfg.cancelled, io.warnings)
         # Noted before the action, since a step that fails to pose the device is the one whose
         # evidence most needs the route it tried.
-        _note_posture_strategy(step, control, warnings)
+        _note_posture_strategy(step, cfg.control, io.warnings)
         # A `scroll`, or a `tap`'s scroll recovery, judges the rendered screen by this (BE-0547).
-        with render_settle_scope(render_settle):
+        with render_settle_scope(cfg.render_settle):
             _do_action(
-                _action_driver(driver, resolving),
+                _action_driver(driver, io.resolving),
                 step,
-                relaunch,
-                control,
-                bindings,
-                selection,
+                cfg.relaunch,
+                cfg.control,
+                io.bindings,
+                io.selection,
             )
         # Four branches return from this block; hoisting only the last into an `else` would suggest
         # the other three are not on the success path.
@@ -854,7 +829,7 @@ def _run_step_body(
         base.UnsupportedAction,
         NotImplementedError,
     ) as e:
-        _note_refusal(resolving, e)
+        _note_refusal(io.resolving, e)
         return False, str(e), [], None
 
 
@@ -1426,46 +1401,46 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         # Every phase shares `live_bindings`, so a `setup` step's `vars.*` reaches `steps` and a
         # `cleanup` step can address what `steps` captured; everything else is per-phase.
         return _run_steps(
-            driver,
-            scenario,
-            steps,
-            clock,
-            sink,
-            alert_guard,
-            wants_screen_changed,
-            phase_outcomes,
-            wall_offset_s,
-            sid,
-            network,
-            relaunch,
-            live_bindings,
-            control,
-            progress,
-            mailbox,
-            ctx,
-            webview_bridge,
-            transitions,
-            interrupts,
-            locale,
-            capture,
-            phase_cancelled,
-            phase,
-            counter,
-            target_runtimes,
-            primary_target,
-            channel,
-            hide_markers,
-            app_crash_latches,
-            capture_app_crash,
-            roster,
-            step_gate,
-            derived,
-            render_settle,
-            actuation_marks,
-            cycle_settle,
-            on_device_timeout,
-            reuse_before_screenshot,
-            internal_error.mask,
+            driver=driver,
+            scenario=scenario,
+            steps=steps,
+            clock=clock,
+            sink=sink,
+            alert_guard=alert_guard,
+            wants_screen_changed=wants_screen_changed,
+            outcomes=phase_outcomes,
+            wall_offset_s=wall_offset_s,
+            sid=sid,
+            network=network,
+            relaunch=relaunch,
+            bindings=live_bindings,
+            control=control,
+            progress=progress,
+            mailbox=mailbox,
+            ctx=ctx,
+            webview_bridge=webview_bridge,
+            transitions=transitions,
+            interrupts=interrupts,
+            locale=locale,
+            capture=capture,
+            cancelled=phase_cancelled,
+            phase=phase,
+            counter=counter,
+            target_runtimes=target_runtimes,
+            primary_target=primary_target,
+            channel=channel,
+            hide_markers=hide_markers,
+            app_crash=app_crash_latches,
+            capture_app_crash=capture_app_crash,
+            roster=roster,
+            step_gate=step_gate,
+            derived=derived,
+            render_settle=render_settle,
+            actuation_marks=actuation_marks,
+            cycle_settle=cycle_settle,
+            on_device_timeout=on_device_timeout,
+            reuse_before_screenshot=reuse_before_screenshot,
+            mask_text=internal_error.mask,
         )
 
     try:

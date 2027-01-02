@@ -45,6 +45,9 @@ class _FakeRepo:
         self._status = status
         self._leased_by = leased_by
 
+    def run_id_taken(self, run_id: str, *, job_id: str | None = None) -> bool:
+        return False
+
     def get_job(self, job_id: str) -> dict[str, Any] | None:
         org = self._jobs.get(job_id)
         if org is None:

@@ -97,14 +97,16 @@ def test_a_worker_that_does_not_advertise_the_intent_token_cannot_serve_the_job(
 def test_a_local_intent_job_places_its_application_in_a_workspace_of_its_own(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from bajutsu.serve.cli import worker as worker_mod
+    from bajutsu.serve.cli import worker_workspace
 
     placed: list[Path] = []
-    monkeypatch.setattr(worker_mod, "_fetch_part", lambda _url, dest, _sha: placed.append(dest))
+    monkeypatch.setattr(
+        worker_workspace, "_fetch_part", lambda _url, dest, _sha: placed.append(dest)
+    )
     spec = resolve_run_intent({**_spec(batch_app="a" * 64), "job_id": "j1"}, "local")
 
-    tree = worker_mod._bundle_workspace(tmp_path, spec, None)
-    worker_mod._place_batch_app(tree, spec, "https://signed/app")
+    tree = worker_workspace._bundle_workspace(tmp_path, spec, None)
+    worker_workspace._place_batch_app(tree, spec, "https://signed/app")
 
     assert tree == tmp_path / ".batch" / "j1"
     assert placed == [tree / "app.apk"]
@@ -158,7 +160,7 @@ def test_worker_once_runs_the_intent_in_its_own_environments_form(
 ) -> None:
     import json
 
-    from bajutsu.serve.cli import worker as worker_mod
+    from bajutsu.serve.cli import worker_execution
     from bajutsu.serve.server import one_shot
 
     ran: list[dict[str, object]] = []
@@ -174,7 +176,7 @@ def test_worker_once_runs_the_intent_in_its_own_environments_form(
     path = tmp_path / "spec.json"
     path.write_text(json.dumps(spec), encoding="utf-8")
 
-    assert worker_mod._run_once(path, None, environment) == 0
+    assert worker_execution._run_once(path, None, environment) == 0
 
     (resolved,) = ran
     assert resolved[form]
@@ -188,7 +190,7 @@ def test_a_leased_intent_job_runs_in_its_workers_form(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, environment: str, form: str, checkpointed: bool
 ) -> None:
     # Only a batch stores its run's ARN, so a re-lease resumes it (BE-0448).
-    from bajutsu.serve.cli import worker as worker_mod
+    from bajutsu.serve.cli import worker_execution, worker_http
     from bajutsu.serve.logbus import InMemoryLogBus
 
     ran: dict[str, object] = {}
@@ -197,18 +199,20 @@ def test_a_leased_intent_job_runs_in_its_workers_form(
         ran.update(spec=spec, checkpoint=kw.get("batch_checkpoint"))
         return Job()
 
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *_a, **_k: (200, {}))
-    monkeypatch.setattr(worker_mod, "_workspace_or_failure", lambda work, *_a, **_k: (work, None))
-    monkeypatch.setattr(worker_mod, "execute_job_spec", execute)
+    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (200, {}))
+    monkeypatch.setattr(
+        worker_execution, "_workspace_or_failure", lambda work, *_a, **_k: (work, None)
+    )
+    monkeypatch.setattr(worker_execution, "execute_job_spec", execute)
 
-    worker_mod._run_with_heartbeat(
+    worker_execution._run_with_heartbeat(
         {**_spec(), "job_id": "j1"},
         job_id="j1",
         work=tmp_path,
         bundle_urls=None,
         bus=InMemoryLogBus(),
         url="http://cp",
-        wid="w1",
+        worker_id="w1",
         auth_token=None,
         heartbeat_interval=0.02,
         environment=environment,

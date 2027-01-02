@@ -125,13 +125,13 @@ _RUN_ENDED_OVERLAP = max(len(m) for m in (*_RUN_ENDED_MARKERS, _LAUNCH_TIMEOUT_M
 # server answers /health) routinely exceeds the driver's 10s default on a loaded CI runner; a warm
 # start still returns as soon as /health is ready, so this only raises the ceiling for the cold case.
 # Overridable per lane so a contended CI host can extend the ceiling without a code change.
-_RUNNER_STARTUP_TIMEOUT = 120.0
+_RUNNER_STARTUP_TIMEOUT_S = 120.0
 _RUNNER_STARTUP_TIMEOUT_ENV = "BAJUTSU_XCUITEST_STARTUP_TIMEOUT"
 
 
 # A *respawn* — a cold spawn on a device this run already brought up once, because a mid-run crash
 # evicted its warm resident — is not the first bring-up: the Simulator is booted and the app
-# installed, so the slow parts of `_RUNNER_STARTUP_TIMEOUT` (first boot + install + the initial
+# installed, so the slow parts of `_RUNNER_STARTUP_TIMEOUT_S` (first boot + install + the initial
 # `xcodebuild test-without-building` host spin-up) are already paid. Waiting the full cold ceiling
 # again on a respawn only lets a dead runner burn minutes before a crash surfaces (the between-attempt
 # recovery budget in pipeline.py cannot cut a single respawn's readiness wait short). This overrides
@@ -143,7 +143,7 @@ _RESPAWN_TIMEOUT_ENV = "BAJUTSU_XCUITEST_RESPAWN_TIMEOUT"
 # (`_check_recovery_budget`). Generous enough for the slowest rung — creating a Simulator and waiting
 # out its first boot — but bounded, because a device that takes longer than this to come back is not
 # coming back, and a retry funded out of the remaining job time would only fail later.
-_RECOVERY_TIMEOUT = 180.0
+_RECOVERY_TIMEOUT_S = 180.0
 _RECOVERY_TIMEOUT_ENV = "BAJUTSU_XCUITEST_RECOVERY_TIMEOUT"
 
 # Empirical cap, not a documented platform limit: each warm reuse re-attaches the XCTest automation
@@ -241,22 +241,22 @@ def _runner_startup_timeout() -> float:
     """The cold-runner startup ceiling in seconds, from the env override or the default."""
     raw = os.environ.get(_RUNNER_STARTUP_TIMEOUT_ENV)
     if not raw:
-        return _RUNNER_STARTUP_TIMEOUT
+        return _RUNNER_STARTUP_TIMEOUT_S
     try:
         return max(0.0, float(raw))
     except ValueError:
-        return _RUNNER_STARTUP_TIMEOUT
+        return _RUNNER_STARTUP_TIMEOUT_S
 
 
 def _recovery_timeout() -> float:
     """The device-recovery wall bound in seconds, from the env override or the default."""
     raw = os.environ.get(_RECOVERY_TIMEOUT_ENV)
     if not raw:
-        return _RECOVERY_TIMEOUT
+        return _RECOVERY_TIMEOUT_S
     try:
         return max(0.0, float(raw))
     except ValueError:
-        return _RECOVERY_TIMEOUT
+        return _RECOVERY_TIMEOUT_S
 
 
 def _respawn_timeout() -> float | None:
@@ -758,7 +758,7 @@ def _classify_runner(
 
 
 # Generous: a real build runs for minutes. Exists only to turn a hung xcodebuild into a diagnostic.
-_RUNNER_BUILD_TIMEOUT_SECONDS = 60 * 60
+_RUNNER_BUILD_TIMEOUT_S = 60 * 60
 
 
 def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
@@ -785,7 +785,7 @@ def _build_runner(build: str, test_runner: str, build_cwd: Path | None) -> None:
     if active_cancel_source()():
         raise RunCancelled  # before the `try`: a build that never started is not recorded as run
     try:
-        run_bounded(argv, cwd=build_cwd, timeout=_RUNNER_BUILD_TIMEOUT_SECONDS)
+        run_bounded(argv, cwd=build_cwd, timeout=_RUNNER_BUILD_TIMEOUT_S)
     except RunCancelled:
         gate.record(RUNNER_BUILD_FIELD, build, exit_code=None, cwd=build_cwd)
         raise

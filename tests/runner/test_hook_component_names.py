@@ -17,6 +17,7 @@ from _runner import _eff
 from bajutsu.common.config import Effective, HookCommand, HookPhases, load_config_file, resolve
 from bajutsu.common.runner import hook_commands as hc
 from bajutsu.common.runner import scenario_hooks as sh
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.scenario import Scenario, load_expanded_scenarios
 from bajutsu.common.scenario.models.hook_command import HookOrigin, env_name, split_hook_token
 
@@ -343,7 +344,14 @@ def test_a_target_components_value_reaches_the_step_on_the_run_path(tmp_path: Pa
         scenario_targets={eff.target},
     )
     driver = _fake_driver()
-    [result] = run_all(eff, [s], lambda e, sc: replace(_lease(e, sc), driver=driver), hooks=session)
+    [result] = run_all(
+        eff,
+        [s],
+        lambda e, sc: replace(_lease(e, sc), driver=driver),
+        options=RunOptions(
+            hooks=session,
+        ),
+    )
     assert result.ok, result.failure
     assert ("type", "c-1") in driver.actions  # type: ignore[attr-defined]
 

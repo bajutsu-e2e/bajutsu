@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
-from bajutsu.common.backend_cli import simctl
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.devices.browsers import browser_launch
 from bajutsu.common.devices.errors import PreconditionError
 from bajutsu.common.drivers import base
@@ -548,10 +548,10 @@ def _iframe_records(
 
 
 def _wedge_guard[F: Callable[..., Any]](method: F) -> F:
-    """Turn a browser-side failure into the "lane wedged" `simctl.DeviceError` signal (BE-0077).
+    """Turn a browser-side failure into the "lane wedged" `device_errors.DeviceError` signal (BE-0077).
 
     A renderer crash, a hung page, a navigation timeout — any Playwright error from a page operation —
-    re-raises as `simctl.DeviceError`. Only the crawl recovers from it: a pool worker isolates the
+    re-raises as `device_errors.DeviceError`. Only the crawl recovers from it: a pool worker isolates the
     wedge (handing its frontier entry back and relaunching the browser) instead of sinking the crawl.
     On the `run` path it is a device fault that fails the scenario, so the message does not call it
     recoverable (issue #2509). Selection failures (`base.SelectorError`) and an obstructed-target
@@ -567,7 +567,7 @@ def _wedge_guard[F: Callable[..., Any]](method: F) -> F:
             raise
         except Exception as exc:
             if isinstance(exc, _playwright_error_types()):
-                raise simctl.DeviceError(f"web browser fault: {exc}") from exc
+                raise device_errors.DeviceError(f"web browser fault: {exc}") from exc
             raise
 
     return cast(F, wrapper)

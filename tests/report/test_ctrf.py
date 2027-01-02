@@ -11,8 +11,8 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+from _ctrf_schema import validate_ctrf
 from _report import _json_obj
-from jsonschema import Draft7Validator
 
 from bajutsu.common.assertions import AssertionResult
 from bajutsu.common.evidence import Artifact
@@ -26,18 +26,6 @@ from bajutsu.common.orchestrator import (
     TargetDeviceInfo,
 )
 from bajutsu.common.report import ctrf_json
-
-_SCHEMA = json.loads((Path(__file__).parent / "ctrf.schema.json").read_text(encoding="utf-8"))
-
-
-def _validate(doc: dict[str, object]) -> None:
-    """Fail with every schema violation at once (clearer than the first-error default)."""
-    # `e.path` is a deque of mixed str keys / int indices; stringify each element so the sort key is
-    # always orderable (comparing a str to an int would raise and hide the real violations).
-    errors = sorted(
-        Draft7Validator(_SCHEMA).iter_errors(doc), key=lambda e: [str(p) for p in e.path]
-    )
-    assert not errors, "\n".join(f"{list(e.path)}: {e.message}" for e in errors)
 
 
 def _passing() -> RunResult:
@@ -71,7 +59,7 @@ def _failing() -> RunResult:
 
 def test_serial_run_validates_against_ctrf_schema() -> None:
     doc = ctrf_json("20260704-101500", [_passing(), _failing()])
-    _validate(doc)
+    validate_ctrf(doc)
 
 
 def test_report_and_spec_identity() -> None:
@@ -180,7 +168,7 @@ def test_matrix_run_one_test_per_cell_validates() -> None:
         _engine("login", "webkit", False),
     ]
     doc = ctrf_json("20260704-101500", results)
-    _validate(doc)
+    validate_ctrf(doc)
     tests = doc["results"]["tests"]  # type: ignore[index]
     assert doc["results"]["summary"]["tests"] == 2  # type: ignore[index]
     # The engine is carried in the test name and the browser field, mirroring junit's classname.
@@ -211,7 +199,7 @@ def test_tool_version_from_provenance() -> None:
 
 def test_environment_commit_from_provenance() -> None:
     doc = ctrf_json("20260704-101500", [_passing()], provenance={"gitRevision": "abc123"})
-    _validate(doc)
+    validate_ctrf(doc)
     assert doc["results"]["environment"]["commit"] == "abc123"  # type: ignore[index]
 
 
@@ -328,7 +316,7 @@ def test_write_report_emits_valid_ctrf_json(tmp_path: Path) -> None:
 
     run_dir = tmp_path / "20260704-101500"
     write_report(run_dir, run_dir.name, [_passing()])
-    _validate(json.loads((run_dir / "ctrf.json").read_text(encoding="utf-8")))
+    validate_ctrf(json.loads((run_dir / "ctrf.json").read_text(encoding="utf-8")))
 
 
 def test_report_command_regenerates_ctrf(tmp_path: Path) -> None:
@@ -348,7 +336,7 @@ def test_report_command_regenerates_ctrf(tmp_path: Path) -> None:
     result = CliRunner().invoke(app, ["report", str(run_dir)])
     assert result.exit_code == 0, result.output
     # `bajutsu report` re-emits ctrf.json for a past run from its stored model (BE-0068).
-    _validate(json.loads((run_dir / "ctrf.json").read_text(encoding="utf-8")))
+    validate_ctrf(json.loads((run_dir / "ctrf.json").read_text(encoding="utf-8")))
 
 
 def _multi_target() -> RunResult:
@@ -410,4 +398,4 @@ def test_a_single_target_step_carries_no_target_key() -> None:
 def test_a_multi_target_document_still_validates_against_the_ctrf_schema() -> None:
     # Every Bajutsu-specific addition lives under `extra`, so the export stays a valid CTRF
     # document however many targets a scenario declares.
-    _validate(ctrf_json("r1", [_multi_target()]))
+    validate_ctrf(ctrf_json("r1", [_multi_target()]))

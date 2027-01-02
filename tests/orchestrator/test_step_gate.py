@@ -23,6 +23,7 @@ from bajutsu.common.orchestrator import run_scenario
 from bajutsu.common.orchestrator.types import RunResult, StepPause
 from bajutsu.common.report.manifest import scenario_result_dict
 from bajutsu.common.runner import run_all
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.repl.session import ACTUATING_VERBS, ReplSession
 from bajutsu.run.cli import _build_step_gate
 from bajutsu.run.step_gate import PromptStepGate
@@ -325,7 +326,9 @@ def test_run_all_refuses_a_shared_gate_across_scenarios() -> None:
             None,  # type: ignore[arg-type]
             [_scenario(_TWO_TAPS), _scenario(_TWO_TAPS)],
             lambda *_a, **_k: None,  # type: ignore[arg-type]
-            step_gate=_gate(_Terminal([])),
+            options=RunOptions(
+                step_gate=_gate(_Terminal([])),
+            ),
         )
 
 

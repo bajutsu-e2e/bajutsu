@@ -72,7 +72,7 @@ def _driver(device: _Device, **kwargs: object) -> AdbDriver:
 def _fast_poll(monkeypatch: pytest.MonkeyPatch) -> None:
     # Tiny poll intervals keep the suite fast; the timeout stays generous so a success-path test
     # never runs out of time on a loaded CI host.
-    monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_TIMEOUT", 10.0)
+    monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_TIMEOUT_S", 10.0)
     monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_POLL", 0.001)
     monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_POLL_MAX", 0.001)
 
@@ -80,7 +80,7 @@ def _fast_poll(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def _short_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     # Only for the tests that expect the wait to run out.
-    monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_TIMEOUT", 0.3)
+    monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_TIMEOUT_S", 0.3)
 
 
 def test_adb_advertises_app_context() -> None:

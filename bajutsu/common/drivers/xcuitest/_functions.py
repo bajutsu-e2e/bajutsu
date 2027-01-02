@@ -32,7 +32,7 @@ from .xcuitest_unauthorized_error import XcuitestUnauthorizedError
 # bounded window: generous enough for a cold first snapshot (XCUITest waits for the app to idle),
 # tight enough that a wedged runner fails loudly rather than hanging. A transient read blip is
 # absorbed by the BE-0207 retry, so this stays tight.
-_SOCKET_TIMEOUT_SECONDS = 15
+_SOCKET_TIMEOUT_S = 15
 
 # Socket timeout for a single actuation *write* request (POST). A write synthesizes a real UI event —
 # a two-finger gesture on a loaded CI host can take longer than a read — and BE-0207 must NOT re-issue
@@ -40,7 +40,7 @@ _SOCKET_TIMEOUT_SECONDS = 15
 # does. It gets ONE longer but still bounded window instead: enough headroom for a slow actuation on a
 # contended host, while a genuinely wedged runner still fails loudly rather than hanging. Kept ≤ the
 # job's per-step budget by a wide margin.
-_ACTUATION_TIMEOUT_SECONDS = 30
+_ACTUATION_TIMEOUT_S = 30
 
 # Socket timeout for an app switch (`/app/enter`, `/app/leave`). The runner calls XCTest's
 # `activate()`, which does not return until the app has launched and gone idle, then waits up to 10 s
@@ -49,7 +49,7 @@ _ACTUATION_TIMEOUT_SECONDS = 30
 # was still launching the app, and that respawn's own device calls wedged CoreSimulator in the
 # on-device conformance lane. A switch is a write, so the retry never re-issues it; a longer window is
 # the one way to wait it out. Still bounded, so a runner that is truly hung fails loudly.
-_APP_SWITCH_TIMEOUT_SECONDS = 120
+_APP_SWITCH_TIMEOUT_S = 120
 _APP_SWITCH_PATHS = frozenset({"/app/enter", "/app/leave"})
 
 # How long a kept-alive connection (BE-0407 Unit 11) may sit idle before `_raw_http_transport` forces
@@ -65,7 +65,7 @@ _KEEPALIVE_IDLE_RECONNECT_SECONDS = 5.0
 
 
 # Bounded retry for a *transient* transport hiccup (BE-0207), beside the per-attempt window above:
-# `_SOCKET_TIMEOUT_SECONDS` still bounds each single attempt (a wedged runner fails fast per try),
+# `_SOCKET_TIMEOUT_S` still bounds each single attempt (a wedged runner fails fast per try),
 # and these bound how many times a recoverable blip is re-issued before the loud failure. Kept small
 # so a genuinely wedged runner is not retried for an unbounded stretch.
 _MAX_ATTEMPTS = 3
@@ -75,7 +75,7 @@ _BACKOFF_BASE_SECONDS = 0.5  # exponential per retry: 0.5s, 1.0s, … between at
 # loudly. A different concern from the transient retry above, which bounds a sub-second blip: a crash
 # can leave the runner gone far longer than that as it relaunches, so this budget is generous enough to
 # ride that out yet still bounded — a runner that is truly gone fails the run rather than hanging it.
-_RECOVERY_TIMEOUT_SECONDS = 60
+_RECOVERY_TIMEOUT_S = 60
 
 # How often the recovery wait re-asks the runner's liveness while it polls `/health` (BE-0360). The
 # `/health` probe runs every 100ms, but the liveness check reads the runner's capture from a private
@@ -123,17 +123,17 @@ def _is_resolving_read(method: str, path: str) -> bool:
 def _timeout_for(method: str, path: str = "") -> float:
     """Per-attempt socket timeout for a channel call, chosen by its idempotency class.
 
-    Reads (`GET`) get the tight `_SOCKET_TIMEOUT_SECONDS` and lean on the BE-0207 retry to absorb a
+    Reads (`GET`) get the tight `_SOCKET_TIMEOUT_S` and lean on the BE-0207 retry to absorb a
     transient blip; a write (`POST`) cannot be retried after delivery, so it gets the longer, still
-    bounded `_ACTUATION_TIMEOUT_SECONDS` to tolerate a slow actuation on a loaded host. A resolving
+    bounded `_ACTUATION_TIMEOUT_S` to tolerate a slow actuation on a loaded host. A resolving
     read gets the write's window, since it has given up the retry a read leans on. An app switch gets
-    the longest window, `_APP_SWITCH_TIMEOUT_SECONDS`, because it waits on another app's launch.
+    the longest window, `_APP_SWITCH_TIMEOUT_S`, because it waits on another app's launch.
     """
     if method == "GET" and not _is_resolving_read(method, path):
-        return _SOCKET_TIMEOUT_SECONDS
+        return _SOCKET_TIMEOUT_S
     if method == "POST" and path.partition("?")[0] in _APP_SWITCH_PATHS:
-        return _APP_SWITCH_TIMEOUT_SECONDS
-    return _ACTUATION_TIMEOUT_SECONDS
+        return _APP_SWITCH_TIMEOUT_S
+    return _ACTUATION_TIMEOUT_S
 
 
 def _tip_is_up(tree: list[base.Element]) -> bool:
@@ -581,7 +581,7 @@ def _with_crash_recovery(
     health: Callable[[float], _HealthWait],
     runner_alive: Callable[[], bool] | None = None,
     on_stall: Callable[[], None] | None = None,
-    recovery_timeout: float = _RECOVERY_TIMEOUT_SECONDS,
+    recovery_timeout: float = _RECOVERY_TIMEOUT_S,
     max_recoveries: int = _MAX_CRASH_RECOVERIES,
     max_hung_calls: int = _MAX_HUNG_CALLS,
 ) -> TransportFn:

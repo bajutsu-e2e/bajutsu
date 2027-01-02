@@ -8,7 +8,7 @@ from typing import Any
 
 from bajutsu.common.run_identity.step_chain import CHAIN_LINE_PREFIX, REPORT_ENV
 from bajutsu.serve import jobs
-from bajutsu.serve.cli.worker import _TeeLogBus
+from bajutsu.serve.cli.worker_log import _TeeLogBus
 from bajutsu.serve.cli.worker_relay import ChainRelay
 from bajutsu.serve.logbus import InMemoryLogBus
 from bajutsu.serve.state import Job

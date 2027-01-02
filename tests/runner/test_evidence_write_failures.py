@@ -13,6 +13,7 @@ from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.runner import pipeline, run_all
+from bajutsu.common.runner.options import EvidenceDirs
 from bajutsu.common.scenario import Scenario
 
 
@@ -52,7 +53,14 @@ def test_stream_event_evidence_write_failure_does_not_abort_run(
     monkeypatch.setattr(pipeline, "_write_stream_events", _boom)
     scenario = Scenario.model_validate({"name": "a", "steps": [{"tap": {"id": "ok"}}]})
 
-    results = run_all(_eff(), [scenario], _lease, run_dir=tmp_path / "run1")
+    results = run_all(
+        _eff(),
+        [scenario],
+        _lease,
+        dirs=EvidenceDirs(
+            run_dir=tmp_path / "run1",
+        ),
+    )
 
     assert results[0].ok, results[0].failure
     assert any(

@@ -107,22 +107,28 @@ def test_from_manifest_is_unknown_without_labels() -> None:
     assert device_os.from_manifest({}) is None
 
 
-# --- the channel to the driver (a `make_driver` keyword, not a `Driver` member) ---
+# --- the channel to the driver (a `make_driver` dependency, not a `Driver` member) ---
 
 
 def test_make_driver_hands_the_parsed_os_to_the_xcuitest_driver() -> None:
     parsed = device_os.parse("iOS 18.6")
-    driver = backends.make_driver("xcuitest", "UDID", runner_port=1, device_os=parsed)
+    driver = backends.make_driver(
+        "xcuitest", "UDID", backends.XcuitestDeps(runner_port=1, device_os=parsed)
+    )
     assert isinstance(driver, XcuitestDriver) and driver.device_os is parsed
 
 
 def test_a_driver_built_without_an_os_reports_none() -> None:
     """Absence is a normal state (the web backend and the grid return no device catalog at all)."""
-    driver = backends.make_driver("xcuitest", "UDID", runner_port=1)
+    driver = backends.make_driver("xcuitest", "UDID", backends.XcuitestDeps(runner_port=1))
     assert isinstance(driver, XcuitestDriver) and driver.device_os is None
 
 
 def test_other_backends_ignore_the_keyword() -> None:
     """It travels as a keyword precisely so no other backend — and no test double — has to declare it."""
-    driver = backends.make_driver("fake", "UDID", device_os=device_os.parse("iOS 18.6"))
+    driver = backends.make_driver(
+        "fake",
+        "UDID",
+        backends.XcuitestDeps(device_os=device_os.parse("iOS 18.6")),
+    )
     assert not hasattr(driver, "device_os")

@@ -18,7 +18,7 @@ from urllib.error import HTTPError
 
 import pytest
 
-from bajutsu.serve.cli import worker as worker_cli
+from bajutsu.serve.cli import worker_http, worker_workspace
 
 _CONFIG = (
     "targets:\n"
@@ -96,13 +96,13 @@ def _serve_urls(monkeypatch: pytest.MonkeyPatch, bodies: dict[str, bytes]) -> li
         fetched.append(url)
         dest.write_bytes(bodies[url])
 
-    monkeypatch.setattr(worker_cli, "_get_file", fake_get)
+    monkeypatch.setattr(worker_http, "get_file", fake_get)
     return fetched
 
 
 def test_a_job_with_no_bundle_keeps_the_plain_workspace(tmp_path: Path) -> None:
     # A Git-sourced or local-file run ships no bundle, so the worker's own working directory stands.
-    assert worker_cli._bundle_workspace(tmp_path, {"cmd": ["run"]}, None) == tmp_path
+    assert worker_workspace._bundle_workspace(tmp_path, {"cmd": ["run"]}, None) == tmp_path
 
 
 def test_a_single_zip_bundle_becomes_the_workspace(
@@ -111,7 +111,7 @@ def test_a_single_zip_bundle_becomes_the_workspace(
     blob = _bundle_zip()
     _serve_urls(monkeypatch, {"https://signed/bundle": blob})
 
-    work = worker_cli._bundle_workspace(
+    work = worker_workspace._bundle_workspace(
         tmp_path, _zip_spec(blob), {"bundle": "https://signed/bundle"}
     )
 
@@ -126,7 +126,7 @@ def test_a_bundle_zip_wrapped_in_one_folder_resolves_to_that_folder(
     blob = _bundle_zip("myapp/")
     _serve_urls(monkeypatch, {"https://signed/bundle": blob})
 
-    work = worker_cli._bundle_workspace(
+    work = worker_workspace._bundle_workspace(
         tmp_path, _zip_spec(blob), {"bundle": "https://signed/bundle"}
     )
 
@@ -142,8 +142,8 @@ def test_a_second_job_off_the_same_bundle_fetches_nothing(
     fetched = _serve_urls(monkeypatch, {"https://signed/bundle": blob})
     spec = _zip_spec(blob)
 
-    first = worker_cli._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
-    second = worker_cli._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
+    first = worker_workspace._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
+    second = worker_workspace._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
 
     assert first == second
     assert fetched == ["https://signed/bundle"]
@@ -161,7 +161,7 @@ def test_two_bundles_whose_binaries_share_a_name_get_separate_workspaces(
     _serve_urls(monkeypatch, {"https://signed/old": old, "https://signed/new": new})
 
     def workspace(blob: bytes, url: str) -> Path:
-        return worker_cli._bundle_workspace(tmp_path, _zip_spec(blob), {"bundle": url})
+        return worker_workspace._bundle_workspace(tmp_path, _zip_spec(blob), {"bundle": url})
 
     first = workspace(old, "https://signed/old")
     second = workspace(new, "https://signed/new")
@@ -188,7 +188,7 @@ def test_a_composed_triple_is_reassembled_from_its_legs(
     )
     spec = _triple_spec(config=_CONFIG.encode(), scenarios=scenarios, binary=binary)
 
-    work = worker_cli._bundle_workspace(
+    work = worker_workspace._bundle_workspace(
         tmp_path,
         spec,
         {
@@ -213,13 +213,13 @@ def test_a_bundle_the_lease_could_not_sign_fails_the_job(tmp_path: Path) -> None
     # ever run this job. Saying so here beats an opaque install-time failure (directive 2).
     spec = {"bundle": {"id": _BUNDLE_ID, "artifacts": None, "scenarios_filename": None}}
     with pytest.raises(RuntimeError, match="signed no url"):
-        worker_cli._bundle_workspace(tmp_path, spec, {})
+        worker_workspace._bundle_workspace(tmp_path, spec, {})
 
 
 def test_an_invalid_bundle_id_is_refused_before_it_becomes_a_directory(tmp_path: Path) -> None:
     spec = {"bundle": {"id": "../escape", "artifacts": None, "scenarios_filename": None}}
     with pytest.raises(RuntimeError, match="invalid bundle id"):
-        worker_cli._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
+        worker_workspace._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
 
 
 def test_an_unexpected_part_name_in_the_lease_is_refused(
@@ -230,7 +230,7 @@ def test_an_unexpected_part_name_in_the_lease_is_refused(
     _serve_urls(monkeypatch, {"https://signed/x": b""})
     spec = {"bundle": {"id": _BUNDLE_ID, "artifacts": None, "scenarios_filename": None}}
     with pytest.raises(RuntimeError, match="unexpected bundle part"):
-        worker_cli._bundle_workspace(tmp_path, spec, {"../etc/passwd": "https://signed/x"})
+        worker_workspace._bundle_workspace(tmp_path, spec, {"../etc/passwd": "https://signed/x"})
 
 
 def test_a_half_fetched_bundle_leaves_no_reusable_tree(
@@ -240,11 +240,11 @@ def test_a_half_fetched_bundle_leaves_no_reusable_tree(
     def fake_get(url: str, dest: Path, *, timeout: float | None = None) -> None:
         raise OSError("connection reset")
 
-    monkeypatch.setattr(worker_cli, "_get_file", fake_get)
+    monkeypatch.setattr(worker_http, "get_file", fake_get)
     spec = {"bundle": {"id": _BUNDLE_ID, "artifacts": None, "scenarios_filename": None}}
-    with pytest.raises(worker_cli._TransientFetch, match="connection reset"):
-        worker_cli._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
-    assert not (tmp_path / worker_cli._BUNDLE_CACHE_DIR / "default" / _BUNDLE_ID).exists()
+    with pytest.raises(worker_workspace._TransientFetch, match="connection reset"):
+        worker_workspace._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
+    assert not (tmp_path / worker_workspace._BUNDLE_CACHE_DIR / "default" / _BUNDLE_ID).exists()
 
 
 def test_get_file_streams_a_body_larger_than_one_read(
@@ -266,9 +266,9 @@ def test_get_file_streams_a_body_larger_than_one_read(
         def __exit__(self, *_: Any) -> None:
             return None
 
-    monkeypatch.setattr(worker_cli, "urlopen", lambda *_a, **_k: _Body(payload))
+    monkeypatch.setattr(worker_http, "urlopen", lambda *_a, **_k: _Body(payload))
     dest = tmp_path / "big.zip"
-    worker_cli._get_file("https://signed/bundle", dest)
+    worker_http.get_file("https://signed/bundle", dest)
 
     assert dest.read_bytes() == payload
     assert all(size > 0 for size in reads), "the body was read whole instead of in blocks"
@@ -278,7 +278,7 @@ def test_an_unfetchable_bundle_is_reported_as_a_failed_job(tmp_path: Path) -> No
     # The poll loop must keep running: a job this worker can never start would otherwise be
     # re-leased forever, and the user would wait on a verdict that never arrives.
     spec = {"bundle": {"id": _BUNDLE_ID, "artifacts": None, "scenarios_filename": None}}
-    work, failure = worker_cli._workspace_or_failure(tmp_path, spec, {})
+    work, failure = worker_workspace._workspace_or_failure(tmp_path, spec, {})
     assert work == tmp_path
     assert failure is not None
     assert failure["ok"] is False
@@ -286,7 +286,7 @@ def test_an_unfetchable_bundle_is_reported_as_a_failed_job(tmp_path: Path) -> No
 
 
 def test_a_job_that_prepares_cleanly_reports_no_failure(tmp_path: Path) -> None:
-    work, failure = worker_cli._workspace_or_failure(tmp_path, {"cmd": ["run"]}, None)
+    work, failure = worker_workspace._workspace_or_failure(tmp_path, {"cmd": ["run"]}, None)
     assert (work, failure) == (tmp_path, None)
 
 
@@ -298,7 +298,9 @@ def test_a_bundle_zip_with_no_config_is_refused(
     blob = _zip({"readme.txt": b"nothing here"})
     _serve_urls(monkeypatch, {"https://signed/bundle": blob})
     with pytest.raises(ValueError, match=r"bajutsu\.config\.yaml"):
-        worker_cli._bundle_workspace(tmp_path, _zip_spec(blob), {"bundle": "https://signed/bundle"})
+        worker_workspace._bundle_workspace(
+            tmp_path, _zip_spec(blob), {"bundle": "https://signed/bundle"}
+        )
 
 
 def test_a_single_zip_bundle_signed_without_its_zip_is_refused(
@@ -307,7 +309,7 @@ def test_a_single_zip_bundle_signed_without_its_zip_is_refused(
     _serve_urls(monkeypatch, {"https://signed/config": _CONFIG.encode()})
     spec = {"bundle": {"id": _BUNDLE_ID, "artifacts": None, "scenarios_filename": None}}
     with pytest.raises(RuntimeError, match="no zip to fetch"):
-        worker_cli._bundle_workspace(tmp_path, spec, {"config": "https://signed/config"})
+        worker_workspace._bundle_workspace(tmp_path, spec, {"config": "https://signed/config"})
 
 
 def test_a_composed_bundle_signed_without_its_config_leg_is_refused(
@@ -317,17 +319,17 @@ def test_a_composed_bundle_signed_without_its_config_leg_is_refused(
     _serve_urls(monkeypatch, {"https://signed/binary": binary})
     spec = _triple_spec(config=_CONFIG.encode(), binary=binary)
     with pytest.raises(RuntimeError, match="no config artifact"):
-        worker_cli._bundle_workspace(tmp_path, spec, {"binary": "https://signed/binary"})
+        worker_workspace._bundle_workspace(tmp_path, spec, {"binary": "https://signed/binary"})
 
 
 def test_a_cached_tree_that_lost_its_config_is_refused(tmp_path: Path) -> None:
     # A tree already on disk is reused without re-validating, the same trust boundary the control
     # plane's own cache has. An entry an operator or a disk failure emptied must fail the job rather
     # than hand back a workspace with no config for the run to resolve against.
-    (tmp_path / worker_cli._BUNDLE_CACHE_DIR / "default" / _BUNDLE_ID).mkdir(parents=True)
+    (tmp_path / worker_workspace._BUNDLE_CACHE_DIR / "default" / _BUNDLE_ID).mkdir(parents=True)
     spec = {"bundle": {"id": _BUNDLE_ID, "artifacts": None, "scenarios_filename": None}}
     with pytest.raises(RuntimeError, match="holds no bajutsu"):
-        worker_cli._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
+        worker_workspace._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
 
 
 def test_a_single_yaml_scenarios_leg_lands_under_the_name_the_bind_composed_with(
@@ -351,7 +353,7 @@ def test_a_single_yaml_scenarios_leg_lands_under_the_name_the_bind_composed_with
         config=_CONFIG.encode(), scenarios=scenarios, binary=binary, name="login.yml"
     )
 
-    work = worker_cli._bundle_workspace(
+    work = worker_workspace._bundle_workspace(
         tmp_path,
         spec,
         {
@@ -382,7 +384,7 @@ def test_a_reactivated_composition_composes_with_no_scenarios_name(
     )
     spec = _triple_spec(config=_CONFIG.encode(), scenarios=scenarios, binary=binary)
 
-    work = worker_cli._bundle_workspace(
+    work = worker_workspace._bundle_workspace(
         tmp_path,
         spec,
         {
@@ -405,7 +407,9 @@ def test_the_bundle_cache_is_scoped_per_org(
 
     def workspace(org: str) -> Path:
         spec = {"org": org, **_zip_spec(blob)}
-        return worker_cli._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
+        return worker_workspace._bundle_workspace(
+            tmp_path, spec, {"bundle": "https://signed/bundle"}
+        )
 
     assert workspace("acme") != workspace("globex")
 
@@ -415,10 +419,12 @@ def test_an_org_that_is_not_a_safe_path_segment_falls_back(tmp_path: Path) -> No
     # Anything that is not already a safe segment — a stripped character, an over-long id, any
     # uppercase — gets a digest suffix (see the collision test below), so a reduced id is never
     # mistaken for the org it was reduced from.
-    assert worker_cli._safe_org("../../etc").startswith("etc-")
-    assert worker_cli._safe_org("..").startswith("org-")
-    assert worker_cli._safe_org(None) == "default"
-    assert worker_cli._safe_org("acme") == "acme"  # untouched by the allowlist: returned as-is
+    assert worker_workspace._safe_org("../../etc").startswith("etc-")
+    assert worker_workspace._safe_org("..").startswith("org-")
+    assert worker_workspace._safe_org(None) == "default"
+    assert (
+        worker_workspace._safe_org("acme") == "acme"
+    )  # untouched by the allowlist: returned as-is
 
 
 def test_two_orgs_that_reduce_to_the_same_segment_stay_apart() -> None:
@@ -426,22 +432,22 @@ def test_two_orgs_that_reduce_to_the_same_segment_stay_apart() -> None:
     # or an over-long id is legal upstream. Stripped down to the same segment, two such ids must not
     # collapse onto one mutable cache directory — a bundle's tree, and the `runs/` evidence each job
     # writes inside it, would then leak between tenants.
-    assert worker_cli._safe_org("acme corp") != worker_cli._safe_org("acmecorp")
+    assert worker_workspace._safe_org("acme corp") != worker_workspace._safe_org("acmecorp")
     long_a = "acme" * 20  # 80 chars — over the old 64-char truncation
     long_b = long_a[:-1] + "!"  # differs only past the old truncation point
-    assert worker_cli._safe_org(long_a) != worker_cli._safe_org(long_b)
+    assert worker_workspace._safe_org(long_a) != worker_workspace._safe_org(long_b)
     # A macOS worker's filesystem is case-insensitive by default, so these two would be one
     # directory without the digest — the platform this cache mostly runs on.
-    assert worker_cli._safe_org("Acme") != worker_cli._safe_org("acme")
+    assert worker_workspace._safe_org("Acme") != worker_workspace._safe_org("acme")
     # An id already a safe segment needs no digest.
-    assert worker_cli._safe_org("acme") == "acme"
+    assert worker_workspace._safe_org("acme") == "acme"
 
 
 def test_an_org_holding_a_lone_surrogate_still_yields_a_segment() -> None:
     # `json.loads` decodes "\ud800" into a str that strict UTF-8 refuses to encode, so hashing the
     # raw value without `surrogatepass` would raise — and `_workspace_or_failure` would read that as
     # a permanent failure and post a red run for a scenario that never executed.
-    assert worker_cli._safe_org("\ud800x").startswith("x-")
+    assert worker_workspace._safe_org("\ud800x").startswith("x-")
 
 
 def test_a_truncated_download_is_caught_and_left_to_retry(
@@ -460,11 +466,11 @@ def test_a_truncated_download_is_caught_and_left_to_retry(
         "bundle": {"id": _digest(whole), "artifacts": None, "scenarios_filename": None},
     }
 
-    with pytest.raises(worker_cli._TransientFetch, match="did not match its digest"):
-        worker_cli._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
+    with pytest.raises(worker_workspace._TransientFetch, match="did not match its digest"):
+        worker_workspace._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
 
     # Nothing cached, so the next attempt re-downloads instead of reusing a half-written tree.
-    assert not (tmp_path / worker_cli._BUNDLE_CACHE_DIR / "default" / _digest(whole)).exists()
+    assert not (tmp_path / worker_workspace._BUNDLE_CACHE_DIR / "default" / _digest(whole)).exists()
 
 
 def test_a_composed_legs_digest_is_verified_too(
@@ -488,8 +494,8 @@ def test_a_composed_legs_digest_is_verified_too(
         }
     }
 
-    with pytest.raises(worker_cli._TransientFetch, match="did not match its digest"):
-        worker_cli._bundle_workspace(
+    with pytest.raises(worker_workspace._TransientFetch, match="did not match its digest"):
+        worker_workspace._bundle_workspace(
             tmp_path,
             spec,
             {"config": "https://signed/config", "binary": "https://signed/binary"},
@@ -509,11 +515,11 @@ def test_a_gone_object_is_permanent_not_transient(
     def gone(url: str, dest: Path, *, timeout: float | None = None) -> None:
         raise HTTPError(url, 404, "Not Found", {}, None)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(worker_cli, "_get_file", gone)
+    monkeypatch.setattr(worker_http, "get_file", gone)
     spec = {"bundle": {"id": _BUNDLE_ID, "artifacts": None, "scenarios_filename": None}}
 
     with pytest.raises(HTTPError):
-        worker_cli._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
+        worker_workspace._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
 
 
 def test_a_server_error_on_the_fetch_is_transient(
@@ -523,8 +529,8 @@ def test_a_server_error_on_the_fetch_is_transient(
     def unavailable(url: str, dest: Path, *, timeout: float | None = None) -> None:
         raise HTTPError(url, 503, "Service Unavailable", {}, None)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(worker_cli, "_get_file", unavailable)
+    monkeypatch.setattr(worker_http, "get_file", unavailable)
     spec = {"bundle": {"id": _BUNDLE_ID, "artifacts": None, "scenarios_filename": None}}
 
-    with pytest.raises(worker_cli._TransientFetch, match="HTTP 503"):
-        worker_cli._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})
+    with pytest.raises(worker_workspace._TransientFetch, match="HTTP 503"):
+        worker_workspace._bundle_workspace(tmp_path, spec, {"bundle": "https://signed/bundle"})

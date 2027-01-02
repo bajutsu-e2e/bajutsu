@@ -306,7 +306,7 @@ def test_goto_maps_a_bad_url_to_a_step_failure_and_a_closed_page_to_a_wedge(chro
     An unresolvable host is the author's URL, so it must fail the step (`SelectorError`) rather than
     pass through `_wedge_guard` as a browser fault; a closed page is the browser's, and stays one.
     """
-    from bajutsu.common.backend_cli import simctl
+    from bajutsu.common.devices import errors as device_errors
 
     page = chromium.new_page()
     driver = PlaywrightDriver("about:blank", page=page)
@@ -314,7 +314,7 @@ def test_goto_maps_a_bad_url_to_a_step_failure_and_a_closed_page_to_a_wedge(chro
     with pytest.raises(base.SelectorError, match="navigate could not load"):
         driver.goto("http://bajutsu-navigate.invalid/")
     page.close()
-    with pytest.raises(simctl.DeviceError):
+    with pytest.raises(device_errors.DeviceError):
         driver.goto("about:blank")
 
 

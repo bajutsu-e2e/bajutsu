@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 import typer
 import yaml
+from _devicefarm_fakes import SCENARIO, RecordingExecutor, storage_state
 from typer.testing import CliRunner
 
 from bajutsu.cli import app
@@ -32,7 +33,7 @@ from bajutsu.common.capability.worker_capability import WorkerCapability, parse_
 from bajutsu.common.cloud.devicefarm import DeviceFarmError, Platform, Verdict
 from bajutsu.serve import batch_bootstrap
 from bajutsu.serve import batch_provider as bp
-from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import worker_capabilities, worker_execution, worker_http, worker_workspace
 from bajutsu.serve.executor import UnqueuedExecutor
 from bajutsu.serve.logbus import InMemoryLogBus
 from bajutsu.serve.operations.dispatch import start_run_set
@@ -41,8 +42,6 @@ from bajutsu.serve.server.worker_job import execute_job_spec
 from bajutsu.serve.state import ServeState
 
 runner = CliRunner()
-
-_SCENARIO = "- name: a\n  steps:\n    - tap: { id: x }\n"
 
 
 @pytest.fixture(autouse=True)
@@ -151,7 +150,7 @@ def _provider(
 def _bundle(root: Path) -> Path:
     """A job's bundle directory: config, one scenario, the binary, and a stray earlier run."""
     (root / "scenarios").mkdir(parents=True)
-    (root / "scenarios" / "one.yaml").write_text(_SCENARIO, encoding="utf-8")
+    (root / "scenarios" / "one.yaml").write_text(SCENARIO, encoding="utf-8")
     (root / "bajutsu.config.yaml").write_text("targets: {}\n", encoding="utf-8")
     (root / "app.apk").write_bytes(b"APK")
     (root / "runs" / "old").mkdir(parents=True)
@@ -165,7 +164,7 @@ def _ios_bundle(
     """An iOS job's bundle: a target of *kind*, its `.ipa`, and the runner build `testRunner` names."""
     sdk = "Debug-iphonesimulator" if kind == "simulator" else "Debug-iphoneos"
     (root / "scenarios").mkdir(parents=True)
-    (root / "scenarios" / "one.yaml").write_text(_SCENARIO, encoding="utf-8")
+    (root / "scenarios" / "one.yaml").write_text(SCENARIO, encoding="utf-8")
     driver = f"    driver: {{ runner: {{ testRunner: {runner} }} }}\n" if runner else ""
     (root / "bajutsu.config.yaml").write_text(
         "targets:\n  demo:\n    platform: ios\n    subject: { id: com.example, path: app.ipa }\n"
@@ -215,7 +214,7 @@ def _request(app_path: str = "app.apk") -> bp.BatchRequest:
 def test_a_device_farm_worker_registers_its_provider(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DEVICEFARM_PROJECT_ARN", "arn:aws:devicefarm:us-west-2:1:project:p")
     monkeypatch.setattr(batch_bootstrap, "_make_devicefarm_client", lambda _region: object())
-    worker_mod._register_environment_or_exit("devicefarm")
+    worker_capabilities._register_environment_or_exit("devicefarm")
     provider = bp.resolve("devicefarm")
     assert isinstance(provider, bp.DeviceFarmBatchProvider)
     # The package is composed from the checkout this worker runs from.
@@ -225,7 +224,7 @@ def test_a_device_farm_worker_registers_its_provider(monkeypatch: pytest.MonkeyP
 def test_a_local_worker_registers_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DEVICEFARM_PROJECT_ARN", "arn:aws:devicefarm:us-west-2:1:project:p")
     bp._PROVIDERS.clear()
-    worker_mod._register_environment_or_exit("local")
+    worker_capabilities._register_environment_or_exit("local")
     assert bp._PROVIDERS == {}
 
 
@@ -233,7 +232,7 @@ def test_a_provider_that_cannot_be_built_stops_the_worker(monkeypatch: pytest.Mo
     monkeypatch.setenv("DEVICEFARM_PROJECT_ARN", "arn:aws:devicefarm:us-west-2:1:project:p")
     monkeypatch.setenv("BAJUTSU_BATCH_HOOKS", "not-a-hook-path")
     with pytest.raises(typer.BadParameter, match="cannot register its provider"):
-        worker_mod._register_environment_or_exit("devicefarm")
+        worker_capabilities._register_environment_or_exit("devicefarm")
 
 
 def test_registration_needs_a_source_checkout(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -257,7 +256,7 @@ def test_a_device_farm_worker_advertises_its_providers_platforms_and_device_kind
     # The host token is the machine's (BE-0450); the run-intent, platform, and kind tokens let a
     # `run-set` job of either platform route here, on a physical device (BE-0484). No family token:
     # the provider's device selection filters by platform alone.
-    assert worker_mod._advertised_capabilities("", "", _worker("devicefarm"), "linux") == [
+    assert worker_capabilities._advertised_capabilities("", "", _worker("devicefarm"), "linux") == [
         "environment:devicefarm",
         "host:linux",
         "job:run-intent",
@@ -271,14 +270,14 @@ def test_a_device_farm_worker_advertises_its_providers_platforms_and_device_kind
 
 def test_a_device_farm_worker_refuses_an_explicit_platform() -> None:
     with pytest.raises(typer.BadParameter, match="environment is 'devicefarm'"):
-        worker_mod._advertised_capabilities("android", "", _worker("devicefarm"), "linux")
+        worker_capabilities._advertised_capabilities("android", "", _worker("devicefarm"), "linux")
 
 
 def test_a_local_worker_defaults_to_ios(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("BAJUTSU_WORKER_CAPABILITIES", raising=False)
     # No Simulator inventory is probed, so the platform axis and the host alone are advertised.
     monkeypatch.setattr(simctl, "real_run", None)
-    caps = worker_mod._advertised_capabilities("", "", _worker("local"), "darwin")
+    caps = worker_capabilities._advertised_capabilities("", "", _worker("local"), "darwin")
     assert [c for c in caps if not is_route_token(c) and not c.startswith("route:")] == [
         "build:ios",
         "host:darwin",
@@ -294,12 +293,12 @@ def test_the_environment_prefix_is_reserved_in_the_override(
     environment: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with pytest.raises(typer.BadParameter, match="reserved"):
-        worker_mod._advertised_capabilities(
+        worker_capabilities._advertised_capabilities(
             "", "environment:devicefarm", _worker(environment), "darwin"
         )
     monkeypatch.setenv("BAJUTSU_WORKER_CAPABILITIES", "ios18,environment:x")
     with pytest.raises(typer.BadParameter, match="reserved"):
-        worker_mod._advertised_capabilities("", "", _worker(environment), "darwin")
+        worker_capabilities._advertised_capabilities("", "", _worker(environment), "darwin")
 
 
 @pytest.mark.parametrize("token", ["platform:ios", "kind:device"])
@@ -310,7 +309,7 @@ def test_the_platform_and_kind_prefixes_are_reserved_in_the_override(
     # follows, so the worker refuses to start rather than drop it (BE-0484).
     monkeypatch.delenv("BAJUTSU_WORKER_CAPABILITIES", raising=False)
     with pytest.raises(typer.BadParameter, match=f"{token}: .*reserved"):
-        worker_mod._advertised_capabilities("", token, _worker("local"), "darwin")
+        worker_capabilities._advertised_capabilities("", token, _worker("local"), "darwin")
 
 
 def test_a_server_without_a_queue_refuses_a_fan_out(tmp_path: Path) -> None:
@@ -503,76 +502,6 @@ def test_an_application_missing_from_the_bundle_fails_before_any_upload(tmp_path
     assert client.schedule_calls == 0 and transfer.uploads == {}
 
 
-def _storage_state(
-    tmp_path: Path, executor: Any, *, app_path: str = "app.apk", store: bool = True
-) -> ServeState:
-    """A server whose scenario store ships scenario text as materials, as the hosted store does.
-
-    The config's directory holds the binary its `appPath` names, and the server has an object store
-    to deliver it through unless *store* is False.
-    """
-    from unittest import mock
-
-    from _shared import queue_repository
-    from conftest import FakeObjectStore
-
-    from bajutsu.serve.scenarios import Runnable
-
-    cfg = tmp_path / "server" / "bajutsu.config.yaml"
-    cfg.parent.mkdir()
-    cfg.write_text(
-        (
-            "targets:\n"
-            "  demo:\n"
-            "    platform: android\n"
-            "    runsOn: {android: {kind: device}}\n"
-            f"    subject: {{id: com.example.demo, path: {app_path}}}\n"
-            f"    paths: {{scenarios: scenarios}}\n"
-        ),
-        encoding="utf-8",
-    )
-    (cfg.parent / "app.apk").write_bytes(b"APK")
-
-    class _Scope:
-        def list(self) -> list[dict[str, str]]:
-            return [{"file": "one.yaml"}]
-
-        def runnable(self, name: str) -> Runnable:
-            return Runnable(arg=f"scenarios/{name}", materials={f"scenarios/{name}": _SCENARIO})
-
-        def read(self, name: str) -> str:
-            return _SCENARIO
-
-        def directory(self) -> None:
-            return None
-
-    class _Store:
-        def scope(self, *_a: Any, **_k: Any) -> _Scope:
-            return _Scope()
-
-    state = ServeState(
-        config=cfg,
-        runs_dir=tmp_path / "runs",
-        cwd=cfg.parent,
-        executor=executor,
-        repository=queue_repository(),
-    )
-    if store:
-        state.object_store = FakeObjectStore()
-    bundle = mock.MagicMock()
-    bundle.scenarios = _Store()
-    state.for_org = lambda *_a, **_k: bundle  # type: ignore[method-assign]
-    return state
-
-
-class _Recording:
-    def __init__(self) -> None:
-        self.jobs: list[Any] = []
-
-    def dispatch(self, _state: ServeState, job: Any) -> None:
-        self.jobs.append(job)
-
-
 def test_a_leased_fan_out_job_runs_on_the_worker_from_its_own_workspace(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -584,8 +513,8 @@ def test_a_leased_fan_out_job_runs_on_the_worker_from_its_own_workspace(
     from bajutsu.serve.server.worker_job import job_spec, resolve_run_intent
 
     monkeypatch.delenv("BAJUTSU_DATABASE_URL", raising=False)
-    executor = _Recording()
-    state = _storage_state(tmp_path, executor)
+    executor = RecordingExecutor()
+    state = storage_state(tmp_path, executor)
     _payload, status = start_run_set(state, {"target": "demo"})
     assert status == 200
     (job,) = state.jobs.values()
@@ -609,11 +538,11 @@ def test_a_leased_fan_out_job_runs_on_the_worker_from_its_own_workspace(
         fetched.append(url)
         dest.write_bytes(b"APK")
 
-    monkeypatch.setattr(worker_mod, "_get_file", fake_get)
+    monkeypatch.setattr(worker_http, "get_file", fake_get)
     work = tmp_path / "worker"
     work.mkdir()
     (work / "stray.txt").write_text("another job's file", encoding="utf-8")
-    job_work, failure = worker_mod._workspace_or_failure(
+    job_work, failure = worker_workspace._workspace_or_failure(
         work, spec, None, app_url="https://signed/app"
     )
     assert failure is None
@@ -631,7 +560,7 @@ def test_a_leased_fan_out_job_runs_on_the_worker_from_its_own_workspace(
     assert {"bundle/bajutsu.config.yaml", "bundle/scenarios/one.yaml"} <= names
     assert not any("stray" in n for n in names)
     assert (job_work / "runs" / "20260101-1" / "manifest.json").is_file()
-    worker_mod._discard_batch_workspace(work, job_work)
+    worker_workspace._discard_batch_workspace(work, job_work)
     assert not job_work.exists() and (work / "stray.txt").exists()
 
 
@@ -655,7 +584,7 @@ def _group_spec(job_id: str, scenario: str) -> dict[str, Any]:
         },
         "materials": {
             "bajutsu.config.yaml": "targets: {}\n",
-            f"scenarios/{scenario}": _SCENARIO,
+            f"scenarios/{scenario}": SCENARIO,
         },
         "batch_app": _APK_SHA,
         "bundle": None,
@@ -671,7 +600,7 @@ def _fetching(monkeypatch: pytest.MonkeyPatch, *bodies: bytes) -> list[str]:
         fetched.append(url)
         dest.write_bytes(pending.pop(0))
 
-    monkeypatch.setattr(worker_mod, "_get_file", fake_get)
+    monkeypatch.setattr(worker_http, "get_file", fake_get)
     return fetched
 
 
@@ -679,13 +608,13 @@ def test_jobs_of_one_group_stage_their_files_and_app_in_one_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fetched = _fetching(monkeypatch, b"APK")
-    groups = worker_mod._GroupDirs(tmp_path / "worker")
+    groups = worker_workspace._GroupDirs(tmp_path / "worker")
     group = groups.acquire("g1")
     groups.acquire("g1")
 
     works = []
     for job_id, scenario in (("1", "a.yaml"), ("2", "b.yaml")):
-        job_work, failure = worker_mod._workspace_or_failure(
+        job_work, failure = worker_workspace._workspace_or_failure(
             tmp_path / "worker" / ".slots" / job_id,
             _group_spec(job_id, scenario),
             None,
@@ -707,7 +636,7 @@ def test_jobs_of_one_group_stage_their_files_and_app_in_one_directory(
 
 
 def test_a_group_directory_goes_once_its_last_job_is_done(tmp_path: Path) -> None:
-    groups = worker_mod._GroupDirs(tmp_path)
+    groups = worker_workspace._GroupDirs(tmp_path)
     first = groups.acquire("g1")
     second = groups.acquire("g1")
     assert first is second
@@ -720,24 +649,24 @@ def test_a_group_directory_goes_once_its_last_job_is_done(tmp_path: Path) -> Non
 
 def test_a_group_with_an_unsafe_id_gets_no_directory(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="cannot name a directory"):
-        worker_mod._GroupDirs(tmp_path).acquire("../x")
+        worker_workspace._GroupDirs(tmp_path).acquire("../x")
 
 
 def test_a_corrupt_app_fetch_leaves_nothing_a_later_job_would_reuse(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fetched = _fetching(monkeypatch, b"AP", b"APK")
-    group = worker_mod._GroupDirs(tmp_path / "worker").acquire("g1")
+    group = worker_workspace._GroupDirs(tmp_path / "worker").acquire("g1")
     spec = _group_spec("1", "a.yaml")
 
-    with pytest.raises(worker_mod._TransientFetch):
-        worker_mod._workspace_or_failure(
+    with pytest.raises(worker_workspace._TransientFetch):
+        worker_workspace._workspace_or_failure(
             tmp_path / "s0", spec, None, app_url="https://signed/app", group=group
         )
     assert not (group.path / "app.apk").exists()
     assert not [p for p in group.path.parent.iterdir() if p != group.path]
 
-    worker_mod._workspace_or_failure(
+    worker_workspace._workspace_or_failure(
         tmp_path / "s1", spec, None, app_url="https://signed/app", group=group
     )
     assert len(fetched) == 2 and (group.path / "app.apk").read_bytes() == b"APK"
@@ -746,7 +675,7 @@ def test_a_corrupt_app_fetch_leaves_nothing_a_later_job_would_reuse(
 @pytest.mark.parametrize(
     ("rel", "content", "words"),
     [
-        ("../escape.yaml", _SCENARIO, "outside its group's directory"),
+        ("../escape.yaml", SCENARIO, "outside its group's directory"),
         ("bajutsu.config.yaml", "targets: {other: {}}\n", "ship different 'bajutsu.config.yaml'"),
     ],
 )
@@ -754,14 +683,14 @@ def test_a_material_the_group_cannot_share_fails_the_job(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rel: str, content: str, words: str
 ) -> None:
     _fetching(monkeypatch, b"APK")
-    group = worker_mod._GroupDirs(tmp_path / "worker").acquire("g1")
-    worker_mod._workspace_or_failure(
+    group = worker_workspace._GroupDirs(tmp_path / "worker").acquire("g1")
+    worker_workspace._workspace_or_failure(
         tmp_path / "s0", _group_spec("1", "a.yaml"), None, app_url="u", group=group
     )
     spec = _group_spec("2", "b.yaml")
     spec["materials"][rel] = content
 
-    _work, failure = worker_mod._workspace_or_failure(
+    _work, failure = worker_workspace._workspace_or_failure(
         tmp_path / "s1", spec, None, app_url="u", group=group
     )
 
@@ -775,9 +704,9 @@ def test_a_staged_job_packages_its_group_and_lands_its_run_in_its_own_workspace(
 ) -> None:
     monkeypatch.delenv("BAJUTSU_DATABASE_URL", raising=False)
     _fetching(monkeypatch, b"APK")
-    group = worker_mod._GroupDirs(tmp_path / "worker").acquire("g1")
+    group = worker_workspace._GroupDirs(tmp_path / "worker").acquire("g1")
     works = [
-        worker_mod._workspace_or_failure(
+        worker_workspace._workspace_or_failure(
             tmp_path / "slot", _group_spec(job_id, scenario), None, app_url="u", group=group
         )[0]
         for job_id, scenario in (("1", "a.yaml"), ("2", "b.yaml"))
@@ -812,7 +741,7 @@ def test_a_job_naming_a_host_directory_packages_that_directory(
     }
     provider, client, transfer = _provider(_source_tree(tmp_path / "src"))
     bp.register("devicefarm", provider)
-    job_work = worker_mod._bundle_workspace(tmp_path / "worker", spec, None)
+    job_work = worker_workspace._bundle_workspace(tmp_path / "worker", spec, None)
 
     ran = execute_job_spec(spec, cwd=job_work, bus=InMemoryLogBus())
 
@@ -824,7 +753,7 @@ def test_a_job_naming_a_host_directory_packages_that_directory(
 
 def test_a_batch_job_with_an_unsafe_id_gets_no_workspace(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="cannot name a directory"):
-        worker_mod._bundle_workspace(
+        worker_workspace._bundle_workspace(
             tmp_path, {"job_id": "../x", "batch": {"provider": "devicefarm"}}, None
         )
 
@@ -850,15 +779,15 @@ def test_a_job_outside_the_workers_environment_is_refused(
 def test_a_leased_job_outside_the_environment_fails_before_it_is_fetched(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(worker_mod, "_post_json", lambda *_a, **_k: (200, {}))
-    result, abandoned, _work = worker_mod._run_with_heartbeat(
+    monkeypatch.setattr(worker_http, "post_json", lambda *_a, **_k: (200, {}))
+    result, abandoned, _work = worker_execution._run_with_heartbeat(
         {"cmd": ["x"], "bundle": {"id": "a" * 64}},
         job_id="j1",
         work=tmp_path,
         bundle_urls=None,
         bus=InMemoryLogBus(),
         url="http://cp",
-        wid="w1",
+        worker_id="w1",
         auth_token=None,
         heartbeat_interval=0.02,
         environment="devicefarm",
@@ -996,7 +925,7 @@ def _shipped_spec(job_id: str, app_path: str) -> dict[str, Any]:
     return {
         "job_id": job_id,
         "cmd": [],
-        "materials": {"bajutsu.config.yaml": "targets: {}\n", "scenarios/one.yaml": _SCENARIO},
+        "materials": {"bajutsu.config.yaml": "targets: {}\n", "scenarios/one.yaml": SCENARIO},
         "batch": asdict(_request(app_path)),
     }
 
@@ -1009,7 +938,7 @@ def test_a_shipped_job_may_not_upload_a_binary_outside_its_workspace(
     outside = tmp_path / "host.apk"
     outside.write_bytes(b"host file")
     spec = _shipped_spec(f"j-{how}", str(outside))
-    job_work = worker_mod._bundle_workspace(tmp_path / "worker", spec, None)
+    job_work = worker_workspace._bundle_workspace(tmp_path / "worker", spec, None)
     if how == "dotdot":
         spec["batch"]["app_path"] = "../../../host.apk"
     elif how == "symlink":
@@ -1038,7 +967,7 @@ def test_a_shipped_job_may_not_name_a_config_outside_its_workspace(
         "empty": "",
         "dot": ".",
     }[how]
-    job_work = worker_mod._bundle_workspace(tmp_path / "worker", spec, None)
+    job_work = worker_workspace._bundle_workspace(tmp_path / "worker", spec, None)
     (job_work / "app.apk").write_bytes(b"app")
     provider, client, transfer = _provider(_source_tree(tmp_path / "src"))
     bp.register("devicefarm", provider)
@@ -1089,7 +1018,7 @@ def test_a_host_directory_job_may_name_a_binary_anywhere_on_its_machine(
     }
     provider, client, _transfer = _provider(_source_tree(tmp_path / "src"))
     bp.register("devicefarm", provider)
-    job_work = worker_mod._bundle_workspace(tmp_path / "worker", spec, None)
+    job_work = worker_workspace._bundle_workspace(tmp_path / "worker", spec, None)
 
     ran = execute_job_spec(spec, cwd=job_work, bus=InMemoryLogBus())
 
@@ -1171,7 +1100,7 @@ def test_a_device_farm_worker_advertises_the_kinds_its_worker_yaml_opts_into(
     cap = WorkerCapability.model_validate(
         {"version": 1, "environment": "devicefarm", "drivers": ["xcuitest"], **extra}
     )
-    caps = worker_mod._advertised_capabilities("", "", cap, "linux")
+    caps = worker_capabilities._advertised_capabilities("", "", cap, "linux")
     assert [c for c in caps if c.startswith("kind:")] == tokens
     # Android devices are physical; an iOS route follows the kinds it opts into (BE-0518).
     assert [c for c in caps if c.startswith("route:")] == routes

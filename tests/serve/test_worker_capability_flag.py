@@ -9,11 +9,12 @@ import pytest
 import typer
 
 from bajutsu.serve.cli import worker as worker_mod
+from bajutsu.serve.cli import worker_capabilities, worker_execution, worker_http
 from bajutsu.serve.server.worker_job import _with_worker_config
 
 
 def test_no_flag_leaves_every_run_on_the_default() -> None:
-    path, cap = worker_mod._worker_file_or_exit(None)
+    path, cap = worker_capabilities._worker_file_or_exit(None)
     assert path is None
     assert cap.is_local
 
@@ -23,21 +24,23 @@ def test_a_valid_file_is_resolved_to_an_absolute_path(
 ) -> None:
     (tmp_path / "w.yaml").write_text("version: 1\ndrivers: [playwright]\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    assert worker_mod._worker_file_or_exit(Path("w.yaml"))[0] == tmp_path.resolve() / "w.yaml"
+    assert (
+        worker_capabilities._worker_file_or_exit(Path("w.yaml"))[0] == tmp_path.resolve() / "w.yaml"
+    )
 
 
 def test_an_invalid_file_stops_the_worker_before_it_leases(tmp_path: Path) -> None:
     path = tmp_path / "w.yaml"
     path.write_text("version: 1\ndrivers: [selenium]\n", encoding="utf-8")
     with pytest.raises(typer.BadParameter, match="unknown driver"):
-        worker_mod._worker_file_or_exit(path)
+        worker_capabilities._worker_file_or_exit(path)
 
 
 def test_a_device_cloud_file_loads_with_its_environment(tmp_path: Path) -> None:
     # The Device Farm dispatch runs on such a worker (BE-0448), so the file is no longer refused.
     path = tmp_path / "w.yaml"
     path.write_text("version: 1\nenvironment: devicefarm\ndrivers: [adb]\n", encoding="utf-8")
-    assert worker_mod._worker_file_or_exit(path)[1].environment == "devicefarm"
+    assert worker_capabilities._worker_file_or_exit(path)[1].environment == "devicefarm"
 
 
 def test_the_flag_is_inserted_into_a_leased_run(tmp_path: Path) -> None:
@@ -149,10 +152,10 @@ def test_the_worker_loop_hands_its_file_to_every_leased_job(
         seen.append(kwargs.get("worker_config"))
         return _Job()
 
-    monkeypatch.setattr(worker_mod, "_post_json", fake_post)
-    monkeypatch.setattr(worker_mod, "execute_job_spec", fake_execute)
+    monkeypatch.setattr(worker_http, "post_json", fake_post)
+    monkeypatch.setattr(worker_execution, "execute_job_spec", fake_execute)
     monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *_a: ["platform:ios"])
-    monkeypatch.setattr(worker_mod, "devicectl_capabilities", lambda **_k: set())
+    monkeypatch.setattr(worker_capabilities, "devicectl_capabilities", lambda **_k: set())
     with pytest.raises(_Stop):
         worker_mod.worker(
             server_url="http://cp",
@@ -201,7 +204,7 @@ def test_a_device_cloud_worker_without_a_provider_stops_at_startup(
     # Leasing jobs it could only fail is worse than not starting (BE-0448).
     monkeypatch.delenv("DEVICEFARM_PROJECT_ARN", raising=False)
     with pytest.raises(typer.BadParameter, match="registered no provider"):
-        worker_mod._register_environment_or_exit("devicefarm")
+        worker_capabilities._register_environment_or_exit("devicefarm")
 
 
 def test_the_worker_stamps_the_specs_source_over_the_argvs() -> None:

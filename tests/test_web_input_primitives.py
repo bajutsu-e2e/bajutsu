@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
-from test_playwright import _driver
+from _playwright_fakes import fake_page_driver
 
 from bajutsu.common.capability import capability_preflight
 from bajutsu.common.config import Effective
@@ -18,7 +18,7 @@ from bajutsu.common.scenario import Scenario
 
 
 def _touch_context(kind: str, device_mode: str) -> tuple[PlaywrightDriver, Any]:
-    drv, page = _driver([])
+    drv, page = fake_page_driver([])
     drv._browser_kind, drv._device_mode = kind, device_mode
     drv._device_kwargs = {"has_touch": True}
     return drv, page
@@ -91,7 +91,7 @@ def test_the_run_preflight_refuses_a_scroll_a_mobile_webkit_target_cannot_do(
 def test_a_delayed_mock_makes_the_driver_pump_events() -> None:
     from bajutsu.common.scenario.models.mocks import Mock
 
-    drv, page = _driver([])
+    drv, page = fake_page_driver([])
     cast(Any, page).route = lambda *_: None
     drv.network_collector([Mock.model_validate({"match": {"path": "/a"}, "respond": {}})])
     assert not drv.pumps_events()

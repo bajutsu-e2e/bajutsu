@@ -8,6 +8,7 @@ from _runner import _eff, _lease
 
 from bajutsu.common.cancellation import CANCELLED_FAILURE
 from bajutsu.common.runner import run_all
+from bajutsu.common.runner.options import RunOptions
 from bajutsu.common.runner.types import Lease
 from bajutsu.common.scenario import Scenario
 
@@ -26,7 +27,12 @@ def test_a_worker_failure_is_reported_in_place_and_never_leased() -> None:
         return _lease(eff, scenario)  # type: ignore[arg-type]
 
     results = run_all(
-        _eff(), _scenarios("a", "b", "c"), counting_lease, worker_failures={1: _FAILURE}
+        _eff(),
+        _scenarios("a", "b", "c"),
+        counting_lease,
+        options=RunOptions(
+            worker_failures={1: _FAILURE},
+        ),
     )
     assert [r.scenario for r in results] == ["a", "b", "c"]
     assert [r.ok for r in results] == [True, False, True]
@@ -53,7 +59,13 @@ def test_a_failed_scenario_folds_in_no_other_targets_hooks() -> None:
 
 def test_a_worker_failure_keeps_its_reason_under_a_cancel() -> None:
     results = run_all(
-        _eff(), _scenarios("a", "b"), _lease, worker_failures={1: _FAILURE}, cancelled=lambda: True
+        _eff(),
+        _scenarios("a", "b"),
+        _lease,
+        options=RunOptions(
+            worker_failures={1: _FAILURE},
+            cancelled=lambda: True,
+        ),
     )
     assert results[1].failure == _FAILURE
 
