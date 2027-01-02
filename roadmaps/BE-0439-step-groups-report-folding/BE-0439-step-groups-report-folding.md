@@ -393,7 +393,7 @@ this item's scope; a separate GitHub issue tracks it
   legitimately carries a set `report_group`. The validator turned away that dump too, so `run` on
   any `group:` scenario broke while it wrote its own evidence snapshot. This item drops that
   validator now. `SkipJsonSchema` alone keeps both fields off the authoring surface.
-  `tests/test_group_steps.py` and `tests/scenario/test_models_steps.py` now cover that round trip.
+  `tests/orchestrator/test_group_steps.py` and `tests/scenario/test_models_steps.py` now cover that round trip.
 - `_fold_groups` keyed a fold's DOM `data-group-id` on the shared `group_id`. Two folds split from
   one `group:` invocation then rendered with the same key. That is the normal shape of a failing
   group. A network-exchange row or a not-run tail can break one invocation into two folds.

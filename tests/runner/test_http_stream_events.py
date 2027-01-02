@@ -7,9 +7,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _fakes.elements import el
 from _runner import _eff, _lease
 from _sse_server import Script, events, serving
-from conftest import el
 from pydantic import ValidationError
 
 from bajutsu.common.config import Effective

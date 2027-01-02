@@ -126,7 +126,7 @@ selector, and zero-match rules on every backend.
 Log:
 
 - 2026-07-04: First slice — the executable contract (`tests/driver_conformance.py`) and the
-  FakeDriver conformance suite (`tests/test_driver_conformance.py`) on the fast Linux gate, plus
+  FakeDriver conformance suite (`tests/drivers/test_driver_conformance.py`) on the fast Linux gate, plus
   the contract documented in `docs/architecture.md`. Playwright (web CI) and idb / XCUITest
   (on-device E2E) remain, tracked here.
 - 2026-07-04: Playwright slice — the same contract now runs against a real headless Chromium

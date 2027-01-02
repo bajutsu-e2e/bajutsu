@@ -11,8 +11,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from _fakes.elements import el
+from _fakes.guard import AlertingDriver, guard_rule
 from _orch import FakeClock, _scenario, _tap_ids
-from conftest import AlertingDriver, el, guard_rule
 from pydantic import ValidationError
 
 from bajutsu.common.config import load_config, load_config_file, resolve
@@ -567,7 +568,7 @@ def test_cleared_interstitial_is_not_misattributed_as_the_steps_screen_change() 
     The rule requests `actionLog` rather than a `screenshot` modifier: `.before` is always filtered
     out of the post-step call as redundant with the pre-step baseline (BE-0341), so it could no
     longer distinguish "the rule fired" from "every step's own baseline" — see the identical fix in
-    `tests/test_capture_firing.py` and `tests/orchestrator/test_read_count.py`.
+    `tests/orchestrator/test_capture_firing.py` and `tests/orchestrator/test_read_count.py`.
     """
 
     def react(d: FakeDriver, kind: str, arg: object) -> None:

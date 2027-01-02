@@ -195,7 +195,7 @@ fail-closed で停止します（`anthropic_client.credential_gap()`）。[BE-00
 
 - 4 つの部品を 1 つの変更でまとめて実装しました。`bajutsu/capabilities.py`（唯一の分類。`--help`、
   ドキュメントページ、`doctor`、ゼロ設定テストが参照します）、`bajutsu/ai_availability.py`（SDK と
-  Claude Code CLI のバックエンドを横断した到達可否の統一判定）、`tests/test_zero_config.py`（import
+  Claude Code CLI のバックエンドを横断した到達可否の統一判定）、`tests/cli/test_zero_config.py`（import
   時のガードと、Claude を使わない集合に対する AI 準備無しの回帰テスト）、そして可視化として、
   グループ化した `bajutsu --help`、`doctor` の任意の「Claude (optional)」節、`serve` の無効化した
   record / crawl タブとインラインの説明を追加しました。ドキュメントは `docs/ai-boundary.md`（および

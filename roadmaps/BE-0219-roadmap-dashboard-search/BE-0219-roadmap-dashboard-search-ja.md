@@ -76,7 +76,7 @@ origin を持ちます。カードは `<h3>` がトピックである `.be-cat` 
 5. **スタイル**。入力欄の CSS を `_STYLE` に追加します。チップのスタイルと揃え、1 行で書き、新たなアセットは
    使いません。MkDocs のライトテーマとダークテーマの双方で読みやすくします。
 
-6. **テスト**。[`tests/test_roadmap_dashboard.py`](../../tests/test_roadmap_dashboard.py) を拡張し、次の 3 点を
+6. **テスト**。[`tests/roadmap/test_roadmap_dashboard.py`](../../tests/roadmap/test_roadmap_dashboard.py) を拡張し、次の 3 点を
    確認します。レンダリングしたページに検索入力欄が含まれること、すべてのカードが `data-topic` を持つこと、
    フィルタスクリプトが入力欄の `input` イベントを結線することです。これが機械的に検証できる成果です。
    ブラウザを必要とせず、ゲートを高速かつ LLM のない状態に保ちます。
@@ -111,7 +111,7 @@ origin を持ちます。カードは `<h3>` がトピックである `.be-cat` 
 - [x] 検索と状態チップを組み合わせる（AND）フィルタ処理。一致カテゴリを展開する。
 - [x] 該当なし（「一致する項目がありません」）の表示。
 - [x] ライトテーマとダークテーマ双方のスタイル。
-- [x] `tests/test_roadmap_dashboard.py` のテスト。
+- [x] `tests/roadmap/test_roadmap_dashboard.py` のテスト。
 
 ログ：
 

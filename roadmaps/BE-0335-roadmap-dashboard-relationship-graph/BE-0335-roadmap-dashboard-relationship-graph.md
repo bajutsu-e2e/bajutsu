@@ -81,7 +81,7 @@ Determinism still shapes the design, even away from the gate. The layout draws i
 
    Word the caption as *participation*, not *declaration*, because the two differ. `Origin` is one-directional, and `Related`'s expected reciprocity is a convention, not a checked rule. An item named only by another item is therefore drawn while declaring no relation of its own. Saying such an item "declares" a relation would be untrue. [BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard.md)'s rule about the data the dashboard shows forbids that: never present a figure with no source in the metadata, and never let a view imply completeness it does not have.
 7. **Styling.** Add the graph's canvas, node, edge, and caption rules to the generator's stylesheet. Reuse the per-status colors the cards and badges already use, so a node's color means the same thing everywhere on the page. Keep the graph legible in both the light and the dark theme.
-8. **Tests.** Extend [`tests/test_roadmap_dashboard.py`](../../tests/test_roadmap_dashboard.py) and [`tests/test_roadmap_index.py`](../../tests/test_roadmap_index.py) to pin the machine-checkable outcome:
+8. **Tests.** Extend [`tests/roadmap/test_roadmap_dashboard.py`](../../tests/roadmap/test_roadmap_dashboard.py) and [`tests/test_roadmap_index.py`](../../tests/test_roadmap_index.py) to pin the machine-checkable outcome:
    - The relation fields parse out of a metadata block.
    - A self-reference and a reference to a missing item are both dropped.
    - A mutual `Related` pair yields exactly one undirected edge.
@@ -116,7 +116,7 @@ The page's introductory prose gains a sentence describing the third view, next t
 - [x] `Graph` added to the existing view toggle, composing with the search and status filters.
 - [x] Caption reporting how many items the graph draws and how many take part in none.
 - [x] Styling for both the light and the dark theme.
-- [x] Tests in `tests/test_roadmap_dashboard.py` and `tests/test_roadmap_index.py`.
+- [x] Tests in `tests/roadmap/test_roadmap_dashboard.py` and `tests/test_roadmap_index.py`.
 
 ## References
 

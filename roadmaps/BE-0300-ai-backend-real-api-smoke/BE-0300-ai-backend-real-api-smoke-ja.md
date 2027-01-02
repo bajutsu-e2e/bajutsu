@@ -135,5 +135,5 @@
 - [BE-0163 — Claude Code CLI バックエンドを `ant` CLI の OAuth プロバイダに置き換える](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider-ja.md)
 - [BE-0282 — ネットワークのキャプチャ・モック・アサーションを CI で実バックエンド検証する](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)
 - `bajutsu/ai/anthropic.py`、`bajutsu/agents/anthropic_client.py`、`bajutsu/ai/registry.py`、
-  `tests/conftest.py`（`FakeAnthropic` / `FakeBlock`）、`tests/test_ai_anthropic_adapter.py`、
-  `tests/test_anthropic_client.py`、`tests/test_ai_backend.py`
+  `tests/conftest.py`（`FakeAnthropic` / `FakeBlock`）、`tests/agents/test_ai_anthropic_adapter.py`、
+  `tests/agents/test_anthropic_client.py`、`tests/agents/test_ai_backend.py`

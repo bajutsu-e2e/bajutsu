@@ -61,7 +61,7 @@ within 5.0s; step/network timestamps stay uncorrected for this scenario's video
 
 **Unit 6 — `_VIDEO_START_TIMEOUT`を設定可能にする。** `bajutsu/evidence/intervals.py`に、`_VIDEO_START_TIMEOUT_ENV = "BAJUTSU_VIDEO_START_TIMEOUT"`と、解決用の関数`_video_start_timeout() -> float`を追加します。この関数は、`bajutsu/platform_lifecycle/environments/xcuitest.py`の`_runner_startup_timeout()` / `_recovery_timeout()`とまったく同じパターンに倣います。環境変数を優先し、未設定または非数値ならコンパイル時のデフォルトにフォールバックし、`max(0.0, float(raw))`とします。
 
-本番の2つの呼び出し箇所（`start_video`、`start_screenrecord`）は、解決済みの値を明示的に渡します。関数のデフォルト引数はimport時に束縛されるため、呼び出しごとに環境変数を反映できません。これは、`tests/test_intervals.py`が、モジュール定数へのパッチではなく明示的な引数で締め切りを操作している理由でもあります。
+本番の2つの呼び出し箇所（`start_video`、`start_screenrecord`）は、解決済みの値を明示的に渡します。関数のデフォルト引数はimport時に束縛されるため、呼び出しごとに環境変数を反映できません。これは、`tests/evidence/test_intervals.py`が、モジュール定数へのパッチではなく明示的な引数で締め切りを操作している理由でもあります。
 
 `.github/workflows/ios-e2e.yml`のワークフローレベルの`env:`ブロックで、この値を引き上げます。4つの兄弟タイムアウトがすでに受けているのと同じ扱いです。このUnitは、Unit 1〜5とコードを共有しません。しかし、それらが手を入れるのとまったく同じ、確認とアンカーの経路に触れます。そのため、無関係な1行修正として別出しにせず、本項目の範囲に含めます。
 

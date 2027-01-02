@@ -12,8 +12,9 @@ independently of the driver.
 from __future__ import annotations
 
 import pytest
+from _fakes.elements import el
+from _fakes.guard import AlertingDriver, guard_rule
 from _orch import FakeClock, _scenario
-from conftest import AlertingDriver, el, guard_rule
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.actuation import MAX_RECORDS, Actuation, ActuationLog

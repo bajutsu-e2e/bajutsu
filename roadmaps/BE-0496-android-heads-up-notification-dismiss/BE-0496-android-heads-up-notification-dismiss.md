@@ -292,7 +292,7 @@ Cover the host side in the fast Python suite, with dump fixtures recorded in Uni
   one that does not, and fails with the resident-channel cause on a manifest that carries the
   fallback marker.
 
-Replace `test_notification_banner_frame_is_none` in `tests/test_adb.py` with these tests.
+Replace `test_notification_banner_frame_is_none` in `tests/drivers/test_adb.py` with these tests.
 
 ### Unit 8 — docs
 

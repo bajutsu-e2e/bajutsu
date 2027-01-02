@@ -65,7 +65,7 @@ Anthropic のルールだけは、単純な追加では済みませんでした�
 - [`tests/test_github_app.py`](../../tests/test_github_app.py) にある、意図的に壊れた PEM フィクスチャ（鍵の本体に文字どおり `nope` を置いたもの）は、gitleaks の既定の `private-key` ルールに一致します。ただし、秘密鍵ではありません。
 - `deploy/self-host/.env.example` の自己説明的なプレースホルダー `change-me` と、`deploy/self-host/docker-compose.yml` の `${VAR:?…}` / `${VAR:-…}` というシェルの変数展開は、どちらも `BAJUTSU_SERVE_TOKEN` / `GRAFANA_ADMIN_PASSWORD` をリテラルな値なしに参照しているだけです。
 - [`bajutsu/serve/launchagent.py`](../../bajutsu/serve/launchagent.py) は、すでに検証済みの `token` 変数から代入しているだけで、リテラル値ではありません。
-- gitleaks 自身の、エントロピーによるヒューリスティックである既定ルール `generic-api-key` は、Android の AVD デバイス名（`.github/workflows/android-e2e.yml`）、JS のメトリクスキーのリテラル（`bajutsu/templates/serve.metrics.mjs`）、TOTP のテストフィクスチャのシークレット（`tests/test_totp.py`、`tests/test_totp_step.py`）にも一致します。どれも API キーではありません。
+- gitleaks 自身の、エントロピーによるヒューリスティックである既定ルール `generic-api-key` は、Android の AVD デバイス名（`.github/workflows/android-e2e.yml`）、JS のメトリクスキーのリテラル（`bajutsu/templates/serve.metrics.mjs`）、TOTP のテストフィクスチャのシークレット（`tests/test_totp.py`、`tests/orchestrator/test_totp_step.py`）にも一致します。どれも API キーではありません。
 
 **E. ドキュメント。** [`docs/ai-development.md`](../../docs/contributing/README.md)（および `docs/ja/` の対訳）に、この 2 層のガードを説明する節を追加します。[`SECURITY.md`](../../SECURITY.md)（および日本語版）にも、既存の API キーに関する注意点と並べて記載します。
 

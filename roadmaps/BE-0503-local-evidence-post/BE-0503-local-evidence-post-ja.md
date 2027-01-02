@@ -93,7 +93,7 @@ GitHub には、画像や動画をコメントの中へアップロードする�
 
 ### 置き場所、テスト、ゲートの対象
 
-スクリプトは、リポジトリの補助スクリプトの置き場である `scripts/` に置きます。そのため、`make typecheck`（`mypy bajutsu demos scripts`）と `ruff` は、変更なしで検査します。テストファイルは、`tests/test_devicefarm_submit.py` が Device Farm のサブミッターを import するのと同じ方法で、スクリプトを import します。テストは偽の GitHub HTTP サーバーに対して動くので、ゲートにネットワークは要りません。スクリプトは、`scripts/gh_cli.py` を意図して import しません。これは、ロードマップのスクリプトが `gh` を呼び出すときに共有するラッパーです。そのラッパーは `gh` CLI を動かします。一方、このファイルは、Bajutsu のチェックアウトを持たないリポジトリへ単独でコピーできる必要があり、標準ライブラリで REST API と直接やり取りします。`gh` の呼び出しは、トークンのフォールバックとしての `gh auth token` だけです。
+スクリプトは、リポジトリの補助スクリプトの置き場である `scripts/` に置きます。そのため、`make typecheck`（`mypy bajutsu demos scripts`）と `ruff` は、変更なしで検査します。テストファイルは、`tests/tooling/test_devicefarm_submit.py` が Device Farm のサブミッターを import するのと同じ方法で、スクリプトを import します。テストは偽の GitHub HTTP サーバーに対して動くので、ゲートにネットワークは要りません。スクリプトは、`scripts/gh_cli.py` を意図して import しません。これは、ロードマップのスクリプトが `gh` を呼び出すときに共有するラッパーです。そのラッパーは `gh` CLI を動かします。一方、このファイルは、Bajutsu のチェックアウトを持たないリポジトリへ単独でコピーできる必要があり、標準ライブラリで REST API と直接やり取りします。`gh` の呼び出しは、トークンのフォールバックとしての `gh auth token` だけです。
 
 カバレッジのラチェットが計測するのは `bajutsu/` だけなので、このスクリプトは守られません。スクリプトをパッケージの外に置くのが、この項目の狙いであり、テストがその費用を負います。[BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out-ja.md) は、その計測を得るために、Device Farm の中核を `bajutsu/` へ移しました。スクリプトが育てば、後続の項目で同じことができます。
 

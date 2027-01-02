@@ -155,8 +155,8 @@ questions. The recommendation is in brackets, and the alternatives are real:
 
 - [#652](https://github.com/bajutsu-e2e/bajutsu/pull/652) — Shipped the CLI-first slice: the deterministic aggregator `bajutsu/stats.py`
   (`aggregate_runs` + text/JSON/HTML renderers, flakiness reused from the [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md) longitudinal audit)
-  and the `bajutsu stats --runs/--json/--html` command, with `tests/test_stats.py` /
-  `tests/test_cli_stats.py` on the Linux gate and bilingual `cli.md` docs. The serve Stats tab
+  and the `bajutsu stats --runs/--json/--html` command, with `tests/analysis/test_stats.py` /
+  `tests/cli/test_cli_stats.py` on the Linux gate and bilingual `cli.md` docs. The serve Stats tab
   (unit 4) is deferred to a follow-on.
 - [#654](https://github.com/bajutsu-e2e/bajutsu/pull/654) — Added the serve **Stats** tab (unit 4): a new `stats_html` serve operation reusing
   the aggregator over the org's run history through the existing seams (DB-else-artifact for the id

@@ -241,10 +241,10 @@ same change; neither is hand-edited.
 ### Test code
 
 Ten test files assert against the literal `"Proposal"` value: `tests/conftest.py`,
-`tests/test_check_roadmap_format.py`,
-`tests/test_fix_roadmap_drift.py`, `tests/test_lint_roadmap.py`, `tests/test_new_roadmap_item.py`,
-`tests/test_roadmap_dashboard.py`, `tests/test_roadmap_index.py`, `tests/test_roadmap_query.py`,
-`tests/test_sync_roadmap_topic_labels.py`, and `tests/test_sync_roadmap_tracking_issues.py`. Each
+`tests/roadmap/test_check_roadmap_format.py`,
+`tests/roadmap/test_fix_roadmap_drift.py`, `tests/test_lint_roadmap.py`, `tests/test_new_roadmap_item.py`,
+`tests/roadmap/test_roadmap_dashboard.py`, `tests/test_roadmap_index.py`, `tests/test_roadmap_query.py`,
+`tests/roadmap/test_sync_roadmap_topic_labels.py`, and `tests/test_sync_roadmap_tracking_issues.py`. Each
 fixture, parametrization, and assertion updates to `"Approved"` (and, in the three files that also
 build a Japanese fixture — `test_lint_roadmap.py`, `test_fix_roadmap_drift.py`,
 `test_new_roadmap_item.py` — the Japanese value `提案` to `承認済み`). No test function name

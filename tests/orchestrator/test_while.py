@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
+from _fakes.elements import el
 from _orch import FakeClock, _scenario, _tap_ids
-from conftest import el
 from pydantic import ValidationError
 
 from bajutsu.codegen.common import CodegenError

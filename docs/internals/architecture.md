@@ -54,7 +54,7 @@ List the modules of any package with `make repo-map ARGS="--code"`. Add `--grep 
 | 5 | Only the artifact sink can derive a writable run directory | protected | Only `bajutsu.common.evidence.sink` may import `bajutsu.common.run_meta.root`. |
 | 6 | Bundle packaging stays provider-neutral | forbidden | `bajutsu.common.packaging`, `bajutsu.common.project_bundle`, and `bajutsu.cli.commands.bundle` must not import `bajutsu.common.cloud`. |
 
-import-linter reads static imports, so an import made by name at run time slips past it. [`tests/test_run_no_model_backend.py`](../../tests/test_run_no_model_backend.py) covers the model modules on the run path. It drives a real `run` to its verdict. A run that imports the model SDK or a provider adapter, or calls a model entry point, fails it.
+import-linter reads static imports, so an import made by name at run time slips past it. [`tests/agents/test_run_no_model_backend.py`](../../tests/agents/test_run_no_model_backend.py) covers the model modules on the run path. It drives a real `run` to its verdict. A run that imports the model SDK or a provider adapter, or calls a model entry point, fails it.
 
 Contract 1 sources:
 
@@ -115,7 +115,7 @@ Generated references under `docs/reference/generated/` come from `make docs-refe
 | [`tests/scenario/`](../../tests/scenario/), [`orchestrator/`](../../tests/orchestrator/), [`runner/`](../../tests/runner/), [`report/`](../../tests/report/), [`run_identity/`](../../tests/run_identity/), [`serve/`](../../tests/serve/), [`ai/`](../../tests/ai/), [`maestro/`](../../tests/maestro/) | Tests grouped by package. |
 | [`tests/fixtures/`](../../tests/fixtures/), [`tests/data/`](../../tests/data/) | Captured trees, language-neutral selector and protocol fixtures (`fixtures/be0408/`). |
 | [`tests/driver_conformance.py`](../../tests/driver_conformance.py) | The `Driver` conformance contract. Not collected itself. |
-| [`tests/test_driver_conformance.py`](../../tests/test_driver_conformance.py) and siblings | The contract run per backend. |
+| [`tests/drivers/test_driver_conformance.py`](../../tests/drivers/test_driver_conformance.py) and siblings | The contract run per backend. |
 
 - The fake driver ([`bajutsu/common/drivers/fake/fake_driver.py`](../../bajutsu/common/drivers/fake/fake_driver.py)) is an in-memory `Driver`. Its `react` callback scripts how the screen changes after an action. The runner's tests run on it with no device.
 - [`DriverConformanceContract`](../../tests/driver_conformance.py) states the invariants every backend meets. They are: ambiguity fails, capabilities match behavior, scroll is non-inertial. A backend implements `ConformanceHarness` and subclasses the contract. Pytest collects the inherited bodies.

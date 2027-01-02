@@ -233,7 +233,7 @@ Android の e2e レーン（[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208
     [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md)
     として着地しました。
 - [x] 高速ゲートで読み取り回数を検査して改善を守る（ランナー側の削減は
-  `tests/orchestrator/test_read_count.py`、adb の `_settle` の読み取りは `tests/test_adb.py`）。
+  `tests/orchestrator/test_read_count.py`、adb の `_settle` の読み取りは `tests/drivers/test_adb.py`）。
   実時間のゲートはスコープ外のまま（環境に依存し、不安定になる）。
 
 ## 参考

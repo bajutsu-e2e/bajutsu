@@ -124,8 +124,8 @@ system プロンプト、`tool_choice` の強制、画像コンテンツブロ�
 6. **ドキュメントとテストを更新する。** `docs/configuration.md`（および `docs/ja/`）に、Bedrock と
    並べて新しいプロバイダを記載します。`docs/recording.md`（および `docs/ja/`）からは、Claude Code
    CLI の節を落とします。`claude_code_agent.py` / `agents.py` / `ai_availability.py` の既存テストは、
-   新しいプロバイダ分岐のテストに置き換えます。`tests/test_anthropic_client.py`、
-   `tests/test_ai_availability.py`、`tests/test_ai_backend.py` にはすでに Bedrock 相当のひな形が
+   新しいプロバイダ分岐のテストに置き換えます。`tests/agents/test_anthropic_client.py`、
+   `tests/agents/test_ai_availability.py`、`tests/agents/test_ai_backend.py` にはすでに Bedrock 相当のひな形が
    あり、それを拡張します。
 7. **新しい依存は増えません。** `ant` は、ユーザー自身が導入する外部バイナリです（Homebrew、
    リリースバイナリ、`go install`）。bajutsu は `subprocess` 経由で呼び出します。`ai_availability.py`

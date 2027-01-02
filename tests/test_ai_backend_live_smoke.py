@@ -22,7 +22,7 @@ the wire-contract assertion honest, so a live run genuinely validates rather tha
 from __future__ import annotations
 
 import pytest
-from conftest import FakeAnthropic, FakeBlock
+from _fakes.ai import FakeAnthropic, FakeBlock
 
 from bajutsu.common.agents.ai_config import AiConfig, resolve_model
 from bajutsu.common.ai import create_backend, credential_gap

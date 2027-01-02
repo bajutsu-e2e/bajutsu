@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
-from conftest import el
+from _fakes.elements import el
 
 from bajutsu.common.cancellation import RunCancelled
 from bajutsu.common.drivers import base

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from conftest import FakeTouchMonitor, stub_touch_monitor
+from _fakes.touch_monitor import FakeTouchMonitor, stub_touch_monitor
 
 from bajutsu.analysis.trace import _actuation_summary
 from bajutsu.common.backend_cli import simctl

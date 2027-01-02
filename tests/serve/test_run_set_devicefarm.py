@@ -19,8 +19,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _fakes.stores import FakeObjectStore
 from _shared import queue_repository
-from conftest import FakeObjectStore
 
 from bajutsu import serve as srv
 from bajutsu.serve import batch_provider as bp

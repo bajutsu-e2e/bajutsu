@@ -15,8 +15,8 @@ from contextlib import AbstractContextManager, nullcontext
 from typing import Any
 
 import pytest
+from _fakes.elements import el
 from _orch import FakeClock, _scenario
-from conftest import el
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver

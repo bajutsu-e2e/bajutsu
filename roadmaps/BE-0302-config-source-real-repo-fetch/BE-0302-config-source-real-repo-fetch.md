@@ -98,4 +98,4 @@ Proposal altitude. The work is MECE along the units below.
 - [BE-0063 — Load config (and its scenario tree) from a Git repository + ref](../BE-0063-git-config-source/BE-0063-git-config-source.md)
 - [BE-0224 — Granting private-repository access for the GitHub config source](../BE-0224-github-private-repo-config-auth/BE-0224-github-private-repo-config-auth.md)
 - [BE-0282 — Real-backend network capture, mock, and assertion coverage in CI](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)
-- `bajutsu/config_source.py`, `tests/test_config_source.py`, `.github/workflows/roadmap-id.yml`
+- `bajutsu/config_source.py`, `tests/config/test_config_source.py`, `.github/workflows/roadmap-id.yml`

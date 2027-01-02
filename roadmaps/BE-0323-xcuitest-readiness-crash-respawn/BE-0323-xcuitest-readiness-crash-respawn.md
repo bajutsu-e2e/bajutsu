@@ -152,7 +152,7 @@ is required.
    - Unit 1, in `tests/runner/test_pipeline.py`: a lease whose bring-up raises `BackendCrashError`
      recovers on the retry's fresh lease. A lease that crashes every attempt fails loudly after
      exactly the bounded number of leases.
-   - Unit 2, in `tests/test_xcuitest.py`: a crash whose predicate reports the process **gone** fails
+   - Unit 2, in `tests/drivers/test_xcuitest.py`: a crash whose predicate reports the process **gone** fails
      fast. It never polls the recovery window. A crash whose predicate reports the process **alive**
      still waits the window ([BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md) intact). The absent-predicate default is unchanged.
 

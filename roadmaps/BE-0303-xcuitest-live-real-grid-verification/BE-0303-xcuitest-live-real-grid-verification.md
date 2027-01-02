@@ -87,4 +87,4 @@ Proposal altitude. The work is MECE along the units below.
 - [BE-0236 — Device-cloud provider abstraction](../BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction.md)
 - [BE-0282 — Real-backend network capture, mock, and assertion coverage in CI](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)
 - `bajutsu/drivers/xcuitest_live.py` (`WebDriverClient`, `XcuitestLiveDriver`),
-  `tests/test_xcuitest_live.py`
+  `tests/drivers/test_xcuitest_live.py`

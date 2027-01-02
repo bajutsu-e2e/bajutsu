@@ -140,7 +140,7 @@ Simulator を起動する残り1つの macOS ジョブである `codegen` は、
 
    この穴から、実際に欠陥が出荷されました。action の番犬が、固まった `simctl` のスクリーンショットを SIGKILL し、`wait` がその子の 137 を返しました。Actions 自身がシェル行に errexit を付けます。`bash --noprofile --norc -e -o pipefail` で、スクリプト側の `set -uo pipefail` では解除できません。この errexit がステップを落とし、本来のテストステップを skip させ、iOS の5ジョブを赤くしました。
 
-   そこでテストは、action 自身の `run:` ブロックを、まさにその処理系とフラグの下で、ハングする `xcrun` のスタブとともに実行します（`tests/test_collect_ios_diagnostics_action.py`）。固定するのは、ただ1つの性質です。診断のステップはジョブを落とせない、ということです。このテストを書く過程で、上限のない呼び出しがもう1つ見つかりました。*常時*段の `simctl list` です。CoreSimulator が固まっていれば、すべてのジョブを止めていたはずのものです。すべての composite action について静的な lint の穴を閉じるのは、引き続き別途の後続作業とします。
+   そこでテストは、action 自身の `run:` ブロックを、まさにその処理系とフラグの下で、ハングする `xcrun` のスタブとともに実行します（`tests/ci/test_collect_ios_diagnostics_action.py`）。固定するのは、ただ1つの性質です。診断のステップはジョブを落とせない、ということです。このテストを書く過程で、上限のない呼び出しがもう1つ見つかりました。*常時*段の `simctl list` です。CoreSimulator が固まっていれば、すべてのジョブを止めていたはずのものです。すべての composite action について静的な lint の穴を閉じるのは、引き続き別途の後続作業とします。
 
 ### 最重要原則の維持
 

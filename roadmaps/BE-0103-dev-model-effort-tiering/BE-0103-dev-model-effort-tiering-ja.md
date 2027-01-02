@@ -131,11 +131,11 @@ frontmatter に**既定の `model:` を埋め込む**ことです。こうすれ
 - [x] タスク → 能力の対応表：段階、タスクごとの割り当て、段階 → モデル id の対応。`docs/ai-development.md`（および `docs/ja/` 版）に単一の出典として文書化しました。
 - [x] リポジトリ内スキルへの既定 `model:` frontmatter：`implement-be` は `opus`、`ideation` は `sonnet`、`japanese-tech-writing` は `sonnet`。
 - [x] `docs/ai-development.md`（および `docs/ja/` 版）へのフェーズとサブエージェントのモデル/エフォート指針、`CLAUDE.md` からのリンク。
-- [x] 各スキルの `model:` が既知の妥当なモデル id であることの軽い検証：`tests/test_skill_models.py`。
+- [x] 各スキルの `model:` が既知の妥当なモデル id であることの軽い検証：`tests/tooling/test_skill_models.py`。
 
 4 つのピースは 1 つの変更でまとめて出荷しました。対応表とフェーズ/サブエージェントの指針を
 `docs/ai-development.md`（と `docs/ja/` 版）へ、既定の `model:` frontmatter を 3 つのリポジトリ内スキルへ、
-`CLAUDE.md` からの発見用リンク、そして `tests/test_skill_models.py` の検証です。
+`CLAUDE.md` からの発見用リンク、そして `tests/tooling/test_skill_models.py` の検証です。
 
 ## 参考
 

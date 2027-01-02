@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from conftest import el
+from _fakes.elements import el
 from pydantic import ValidationError
 
 from bajutsu.common.assertions import evaluate, evaluate_one

@@ -7,7 +7,7 @@ once, as an executable contract, and runs the *same* test body against every bac
 
 The contract is the definition a new backend meets: implement `ConformanceHarness` for the
 backend, subclass `DriverConformanceContract`, and pytest collects the inherited test bodies
-against it. `tests/test_driver_conformance.py` does this for `FakeDriver` on the fast Linux
+against it. `tests/drivers/test_driver_conformance.py` does this for `FakeDriver` on the fast Linux
 gate; the Playwright (web CI) and XCUITest (on-device E2E) harnesses plug into the same
 contract without a second spec.
 

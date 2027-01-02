@@ -73,7 +73,7 @@ moving, not redesign.
 - [#866](https://github.com/bajutsu-e2e/bajutsu/pull/866): decomposed `crawl` into a frozen
   `_CrawlPlan` record plus `_resolve_warm_start` / `_plan_lanes` / `_make_callbacks` / `_wire_health`
   helpers and an `_execute` sequence, matching the shape [BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition.md) gave `run`; added
-  `tests/test_crawl_lanes.py` for the extracted helpers. Behavior unchanged; the typer signature
+  `tests/crawl/test_crawl_lanes.py` for the extracted helpers. Behavior unchanged; the typer signature
   stays inline ([BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift.md) mirror).
 
 ## References

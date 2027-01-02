@@ -83,7 +83,7 @@ A resolver on the device must match the Python reference outcome for the same sn
 
 | Test | What it pins |
 |---|---|
-| [`tests/test_resolve.py`](../../tests/test_resolve.py) | The Python reference implementation. |
+| [`tests/drivers/test_resolve.py`](../../tests/drivers/test_resolve.py) | The Python reference implementation. |
 | [`tests/test_selector_fixtures.py`](../../tests/test_selector_fixtures.py) | Replays `selector_resolution.json` (42 cases) and `android_derived_label.json` against the reference. |
 | [`tests/fixtures/be0408/selector_resolution.json`](../../tests/fixtures/be0408/selector_resolution.json) | Language-neutral cases: `name`, `note`, `elements`, `selector`, `findAll`, `resolveUnique`. |
 | [`tests/driver_conformance.py`](../../tests/driver_conformance.py) | Each backend must report ambiguity as `AmbiguousSelector`. See [architecture](architecture.md#tests). |
@@ -99,6 +99,6 @@ Every fixture element spells out all five fields, with `null` or `[]` for absenc
 - [`element_not_found.py`](../../bajutsu/common/drivers/base/element_not_found.py)
 - [`element_not_tappable.py`](../../bajutsu/common/drivers/base/element_not_tappable.py)
 - [`css_selector_unsupported.py`](../../bajutsu/common/drivers/base/css_selector_unsupported.py)
-- [`tests/test_resolve.py`](../../tests/test_resolve.py)
+- [`tests/drivers/test_resolve.py`](../../tests/drivers/test_resolve.py)
 - [`tests/test_selector_fixtures.py`](../../tests/test_selector_fixtures.py)
 - [`tests/fixtures/be0408/selector_resolution.json`](../../tests/fixtures/be0408/selector_resolution.json)

@@ -136,7 +136,7 @@ matches no import.
 
 The same absence shapes how the script is tested. The dev environment never installs `sudachipy`,
 so the analyzer sits behind a lazily imported seam, called only from the one function that walks a
-sentence's trailing morphemes. `tests/test_ja_register_check.py` covers the pre-scan exclusion, the
+sentence's trailing morphemes. `tests/tooling/test_ja_register_check.py` covers the pre-scan exclusion, the
 sentence split, and the candidate logic against a fake tokenizer. [`pyproject.toml`](../../pyproject.toml)
 already notes the same approach for the cloud-SDK seams around `boto3` and `google-cloud-storage`:
 "the seam adapters around them are typed and tested."

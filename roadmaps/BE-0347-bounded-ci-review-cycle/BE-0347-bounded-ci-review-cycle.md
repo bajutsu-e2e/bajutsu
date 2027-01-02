@@ -58,7 +58,7 @@ leaves something adjacent for a fresh look to flag again, whether its own next r
 bot after the push.
 
 `fable` is a Claude Code model alias this repository's tooling already recognizes
-(`tests/test_skill_models.py`'s `KNOWN_ALIASES`), yet no role in the repository uses it. It fits a
+(`tests/tooling/test_skill_models.py`'s `KNOWN_ALIASES`), yet no role in the repository uses it. It fits a
 judgment-only reviewer and planner that never trades a full fix for a quiet round.
 
 Separating what must change from making it change should let each round close a finding instead of

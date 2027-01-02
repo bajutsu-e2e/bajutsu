@@ -200,7 +200,7 @@
 ログ:
 
 - 2 つの作業単位を 1 つの変更で実装しました。あるべき状態へ調整する分類処理
-  （`scripts/sync_roadmap_topic_labels.py`。`tests/test_sync_roadmap_topic_labels.py` でユニット
+  （`scripts/sync_roadmap_topic_labels.py`。`tests/roadmap/test_sync_roadmap_topic_labels.py` でユニット
   テスト済み）と、そのアクションを PR に適用する `roadmap-topic-labels.yml` ワークフローです。
   マージ前のレビューで、当初仕様の base→head 差分方式がプッシュをまたいで収束しない（新しい項目を
   レビュー中に分類し直すと両方のラベルが残る）ことが分かったため、要素2 を、PR の現在の `topic:*`

@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 
 import pytest
+from _fakes.elements import el
 from _orch import FakeClock, _scenario
-from conftest import el
 from pydantic import ValidationError
 
 from bajutsu.common.drivers import base

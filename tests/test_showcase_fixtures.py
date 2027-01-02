@@ -12,7 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from conftest import json_list
+from _fakes.documents import json_list
 
 from bajutsu.common import _yaml
 from bajutsu.common.config import (

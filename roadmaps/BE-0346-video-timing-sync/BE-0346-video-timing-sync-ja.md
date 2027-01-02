@@ -50,7 +50,7 @@ Webアクチュエーターにはポーリングが不要です。`PlaywrightDri
 
 `AdbDriver.driver_interval`（`bajutsu/drivers/adb.py`）もこの引数を渡します。このドライバーへ直接到達する呼び出し元にも、修正前の無補正な挙動へ黙って後退させず、同じ確認処理を働かせるためです。デバイスプールは、`AndroidEnvironment`が常に事前録画するため、現状ここに到達しません。それ以外の**呼び出し元**はすべてデフォルトの`confirm_started=False`のままです。オプトインは呼び出し箇所ごとであり、シナリオ単位ではありません。
 
-一方で、既存テストのすべてが影響を受けないわけではありません。`tests/test_adb.py`、`tests/test_evidence.py`、`tests/test_adb_lifecycle.py`は、それぞれ変更後の呼び出し箇所向けに、新設した`pgrep`プローブへの応答をスクリプトする必要がありました。応答しないままだと`_VIDEO_START_TIMEOUT`いっぱいまで待たされるためです。
+一方で、既存テストのすべてが影響を受けないわけではありません。`tests/drivers/test_adb.py`、`tests/evidence/test_evidence.py`、`tests/drivers/test_adb_lifecycle.py`は、それぞれ変更後の呼び出し箇所向けに、新設した`pgrep`プローブへの応答をスクリプトする必要がありました。応答しないままだと`_VIDEO_START_TIMEOUT`いっぱいまで待たされるためです。
 
 **3. `scenario_start`を書き換えずに補正を反映する。** Androidの動画は事前録画されたインターバルです。シナリオ開始時に新規開始ではなく`intervals.adopt`（`bajutsu/evidence/intervals.py`）で引き取られます。そのため`adopt`は、ラップした元のインターバルの`true_start`を、返す`Interval`にそのまま引き継がなければなりません。引き継がなければ、手順1で確認した値が手順3まで届かず、Androidの修正は無効化のまま何もしません。
 

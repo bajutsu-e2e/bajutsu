@@ -19,7 +19,7 @@ return) and/or `resolveUnique` (the outcome a caller like an action handler's si
 resolution should reach — `identifier` and, where an identifier alone cannot disambiguate a
 `within` result, an exact `frame` pin).
 
-Ported from `tests/test_resolve.py`'s 28 semantic cases (its four purely Python-internal
+Ported from `tests/drivers/test_resolve.py`'s 28 semantic cases (its four purely Python-internal
 mechanism tests — the `_compile` cache, the `_id_index` cache, `id_candidates`'s scalar/list
 normalization — are implementation caching details, not selector semantics, so they carry nothing
 for a device-side port and are not fixtured here). Covers: exact `id` / OR-candidate-list `id`
@@ -41,7 +41,7 @@ The Android-only label-derivation rule for a clickable node carrying neither `te
 `_to_element`). Unlike the selector-resolution cases above, this operates one layer earlier — on
 raw `dumpWindowHierarchy` XML, before an `Element` exists at all — so each case is a literal
 `<hierarchy>` XML fragment (the same shape `parse_hierarchy` consumes, matching the precedent in
-`tests/test_adb.py`) plus the `frame` of the node under test and its `expectedLabel`. Covers: `text`
+`tests/drivers/test_adb.py`) plus the `frame` of the node under test and its `expectedLabel`. Covers: `text`
 and `content-desc` both winning outright over derivation, a non-clickable container never deriving
 (derivation is scoped to `clickable="true"` nodes only), the depth-first pre-order join of
 non-clickable descendants' text, a nested clickable descendant's subtree being skipped entirely

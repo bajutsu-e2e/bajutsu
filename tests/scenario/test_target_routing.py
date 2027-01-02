@@ -3,7 +3,7 @@
 Covers the `Scenario`-level validator (`_check_target_requirements`) across zero/one/two-or-more
 `targets`, on `steps`/`setup`/`cleanup`/`expect`/`interrupts` and every nested `if`/`forEach`/`web`
 shape, duplicate-name rejection, and the `Assertion.target`-outside-`expect` rejection. The
-`expand_components`/`with_lifecycle_phases` re-check survival lives in `tests/test_components.py`
+`expand_components`/`with_lifecycle_phases` re-check survival lives in `tests/scenario/test_components.py`
 and `tests/orchestrator/test_setup_cleanup.py`, alongside the mutation points themselves.
 """
 

@@ -14,8 +14,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from _fakes.elements import el
+from _fakes.guard import AlertingDriver, guard_rule
 from _orch import FakeClock, _scenario
-from conftest import AlertingDriver, el, guard_rule
 
 from bajutsu.common.assertions import EvalContext, VisualContext
 from bajutsu.common.drivers import base

@@ -186,13 +186,13 @@ condition wait in the runner already respects, and it never uses a fixed sleep.
    merging the two methods into one.
 
 5. **Verify against the exact failures this item traces to.** Add a regression test that reproduces
-   the `extract`-after-tap race in `tests/test_driver_conformance.py`, the `FakeDriver`-based fast-gate
+   the `extract`-after-tap race in `tests/drivers/test_driver_conformance.py`, the `FakeDriver`-based fast-gate
    suite. The test uses a driver double that mirrors a value into the tree one read late. A double
    fits that suite naturally, while `tests/test_driver_conformance_ondevice.py` drives merely the real
    iOS Simulator backends and never a double.
 
    Give the conversion of unit 4 the same deterministic proof that [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md) added for the analogous adb
-   change (`tests/test_adb.py:963`–`1024`). The proof is a `FakeClock`-driven addition to
+   change (`tests/drivers/test_adb.py:963`–`1024`). The proof is a `FakeClock`-driven addition to
    `tests/test_idb.py`. It confirms that `IdbDriver._settle` polls past the old fixed-poll cap while the
    tree keeps moving, and gives up at its wall-clock deadline rather than at a fixed count. A fast,
    deterministic test then proves the conversion, not merely on-device reruns.

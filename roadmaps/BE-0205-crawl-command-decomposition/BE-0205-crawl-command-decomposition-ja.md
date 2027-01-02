@@ -74,7 +74,7 @@
 - [#866](https://github.com/bajutsu-e2e/bajutsu/pull/866)：`crawl` 本体を frozen な `_CrawlPlan`
   レコードと `_resolve_warm_start` / `_plan_lanes` / `_make_callbacks` / `_wire_health` の各ヘルパ、
   そして `_execute` の列に分解しました。[BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) が `run` に与えた形に揃えています。切り出した
-  ヘルパ向けに `tests/test_crawl_lanes.py` を追加しました。挙動は変えておらず、typer シグネチャは
+  ヘルパ向けに `tests/crawl/test_crawl_lanes.py` を追加しました。挙動は変えておらず、typer シグネチャは
   インラインのままです（[BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift-ja.md) のミラー制約）。
 
 ## 参考

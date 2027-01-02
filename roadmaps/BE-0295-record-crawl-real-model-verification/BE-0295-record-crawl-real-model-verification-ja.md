@@ -34,7 +34,7 @@ transport 水準のアダプタ検証とは異なり、それを補完する位�
 スキーマへパースできるのでしょうか。これは `record` と `crawl` が使う具体的なプロンプトとスキーマに
 関する問いであり、手組みの `FakeBlock` では構造上どうしても再現できません。
 
-`tests/test_crawl_lanes.py` と `tests/test_crawl.py` は、実際の認証情報にもっとも近づいています。
+`tests/crawl/test_crawl_lanes.py` と `tests/crawl/test_crawl.py` は、実際の認証情報にもっとも近づいています。
 しかし、やっていることは逆です。`ANTHROPIC_API_KEY` を削除して、認証情報が欠落したときの
 エラーメッセージを検証するだけです。キーを渡して実際の提案経路を検証することはありません。
 `record` や `crawl` を実デバイスに対して実際の API キーで走らせる CI ジョブも、どこにも存在しません。
@@ -60,8 +60,8 @@ transport 水準のアダプタ検証とは異なり、それを補完する位�
   結果が妥当なアクションへパースできることを検証します。
   [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)
   と同じ、まずゲート対象外のシグナルとして着地させる前例に従います。
-- **認証情報が欠落したときのテストはそのまま残す**：`tests/test_crawl_lanes.py` と
-  `tests/test_crawl.py` は、キー欠落時のエラー経路をすでにカバーしています。本項目はこれらを
+- **認証情報が欠落したときのテストはそのまま残す**：`tests/crawl/test_crawl_lanes.py` と
+  `tests/crawl/test_crawl.py` は、キー欠落時のエラー経路をすでにカバーしています。本項目はこれらを
   置き換えず、キーが存在する場合の経路をその隣に追加します。
 - **判定の境界には手を入れない**：どちらの追加も、AI が*著者として*生成した出力がパースできることを
   検証します。`run` の決定的な判定にモデル呼び出しを近づけることはありません（prime directive 1）。
@@ -91,7 +91,7 @@ transport 水準のアダプタ検証とは異なり、それを補完する位�
 **ログ**
 
 - API キーで gate したライブ smoke テスト 2 本を、signal-first の方針（[BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md) の前例）で先に着地
-  させました。`tests/test_real_model_smoke.py` は、コミット済みのショーケース golden 画面に対して
+  させました。`tests/agents/test_real_model_smoke.py` は、コミット済みのショーケース golden 画面に対して
   `ClaudeAgent.next_action` と `ClaudeActionProposer.propose` を実モデルで実行し（Simulator は不要で、
   ライブなのはモデル呼び出しだけです）、実レスポンスが propose ループのアクションスキーマへパース
   できることを検証します。AI の認証情報が未設定のときはスキップするので、ゲートは密閉のままです。
@@ -104,7 +104,7 @@ transport 水準のアダプタ検証とは異なり、それを補完する位�
   `load_fixture` を追加します。`save_fixture` はレスポンスの全 tool-use ブロックを直列化し、
   `load_fixture` は捕捉した全ブロックを1つの `MessageResponse` として再生する `_FixtureReplay` バックエンド
   を返します。これにより、実際のマルチアクションターンをそのまま保持します（[BE-0178](../BE-0178-record-multi-action-turn/BE-0178-record-multi-action-turn-ja.md) バッチアクション）。
-  `tests/test_real_model_fixtures.py` は、捕捉→保存→読み込み→再生の全経路を決定的に検証します（認証情報
+  `tests/agents/test_real_model_fixtures.py` は、捕捉→保存→読み込み→再生の全経路を決定的に検証します（認証情報
   は不要です）。マルチブロック版の round-trip テストも含むため、`_FixtureReplay` 経路を鍵なしで検証できます。
   さらに、`tests/fixtures/be0295/` にコミット済みのフィクスチャがあれば再生し（signal-first の方針で、
   ない間はスキップします）、コミット用フィクスチャを書き出す API キーで gate したライブ捕捉も持ちます。
@@ -113,7 +113,7 @@ transport 水準のアダプタ検証とは異なり、それを補完する位�
   フィクスチャテストが単一の真実源を共有するようにしました。
 - 両方のフィクスチャを、`claude-code` バックエンド（[BE-0176](../BE-0176-claude-code-ai-backend/BE-0176-claude-code-ai-backend-ja.md)）経由で実モデルから捕捉しました。この
   バックエンドは `claude` CLI 自身の認証情報で実モデルへ到達するため、`ANTHROPIC_API_KEY` は不要でした
-  （`BAJUTSU_AI_PROVIDER=claude-code uv run pytest tests/test_real_model_fixtures.py -m live -k capture`）。
+  （`BAJUTSU_AI_PROVIDER=claude-code uv run pytest tests/agents/test_real_model_fixtures.py -m live -k capture`）。
   `tests/fixtures/be0295/record.json` と `crawl.json` には、各ループのプロンプトが実際に生んだ本物の
   tool-use が入っています（`crawl.json` は `propose_actions` ブロック 1 つで、その `input.actions` に
   実アクション 4 件が入った形です。fake では生成できない実際のフィクスチャですが、ToolUseBlock は
@@ -127,6 +127,6 @@ transport 水準のアダプタ検証とは異なり、それを補完する位�
 - [BE-0282 — ネットワークのキャプチャ・モック・アサーションを CI で実バックエンド検証する](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)
 - [PR #1233 — AI backend アダプタの実 API 契約 smoke レーン](https://github.com/bajutsu-e2e/bajutsu/pull/1233)
 - `bajutsu/agents/claude.py`、`bajutsu/crawl/guide.py`、`bajutsu/crawl/tabs.py`、
-  `tests/conftest.py`(`FakeBackend` / `FakeBlock`)、`tests/test_claude_agent.py`、
-  `tests/test_crawl_guide.py`、`tests/test_crawl_tabs.py`、`tests/test_crawl_lanes.py`、
-  `tests/test_crawl.py`
+  `tests/conftest.py`(`FakeBackend` / `FakeBlock`)、`tests/agents/test_claude_agent.py`、
+  `tests/crawl/test_crawl_guide.py`、`tests/crawl/test_crawl_tabs.py`、`tests/crawl/test_crawl_lanes.py`、
+  `tests/crawl/test_crawl.py`

@@ -32,7 +32,7 @@ does Claude locate the dismiss control correctly?
 
 ## Motivation
 
-`StubLocator` and `FakeBackend(FakeBlock("resolve_alert", ...))` in `tests/test_alerts.py` prove that
+`StubLocator` and `FakeBackend(FakeBlock("resolve_alert", ...))` in `tests/orchestrator/test_alerts.py` prove that
 the guard's code plumbs whatever `AlertDecision` it receives through to an action. That is a real and
 useful check of the wiring.
 
@@ -159,6 +159,6 @@ Proposal altitude. The work is MECE along the units below.
   — its SpringBoard accessibility query supplies the captured fixtures' ground-truth frames
 - [BE-0326 — The `scroll` action: scroll until an element appears](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md)
   — it introduced `Driver.viewport()`, the true screen bounds a scrollable element tree cannot supply
-- `bajutsu/agents/alerts.py`, `tests/test_alerts.py` (`StubLocator`, `FakeBackend`/`FakeBlock`)
+- `bajutsu/agents/alerts.py`, `tests/orchestrator/test_alerts.py` (`StubLocator`, `FakeBackend`/`FakeBlock`)
 - `tests/test_alert_fixtures_ondevice.py`, `tests/test_real_model_alerts.py`,
   `tests/alert_fixture_support.py`, `tests/fixtures/be0308/`

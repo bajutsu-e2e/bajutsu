@@ -130,7 +130,7 @@ Device Farm 上での生 adb アクセスは、ホストのツールチェイン
 - `scripts/devicefarm_submit.py` — CI 側のサブミッター。`render_test_spec`、`build_package`、
   `verdict_from_manifest`（Device Farm の分類ではなく Bajutsu 自身の `manifest.json` から合否を出します）、
   そして `DeviceFarmClient` / `Transfer` の継ぎ目の裏に置いた `submit_and_collect`（boto3 は遅延 import）。
-  インメモリの fake に対して単体テストします（`tests/test_devicefarm_submit.py`）。
+  インメモリの fake に対して単体テストします（`tests/tooling/test_devicefarm_submit.py`）。
 - `demos/showcase/devicefarm/testspec.yml` — コミット済みの参照用 spec。
 - `.github/workflows/devicefarm.yml` — 手動でオプトイン（`workflow_dispatch`）、OIDC でゲートし、
   運用者がアカウントを接続するまで休止します。

@@ -329,7 +329,7 @@ otherwise. The call never queries to fill that gap.
    - A content-level case proves that the last step's `elements.json` stays the pre-action tree. It
      matches `before.png`, and never the post-action tree that the final capture's
      `screenshot.after` alone shows. Unit 2's design note above depends on this pairing.
-   - `tests/test_alerts.py` and `tests/orchestrator/test_waits.py` gain cases for the two retry
+   - `tests/orchestrator/test_alerts.py` and `tests/orchestrator/test_waits.py` gain cases for the two retry
      paths of the `alert_guard` reactive guard: the end-of-step one-shot retry in `_handle_action`,
      and the mid-wait `_AlertGuardGate` in `waits.py`. The cases prove that neither path corrupts
      this item's evidence. The retried/dismissed step's pre-step baseline still shows the true

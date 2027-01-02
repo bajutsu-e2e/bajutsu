@@ -156,7 +156,7 @@ serve UI にはすでに動作するダーク・ライト機構があります�
   ドッグフードは、ピッカーを両方向に切り替えてその変化を検証できるようになり、単位 3 が先送りにした穴を
   塞ぎました。reduced-motion による条件待ちの保証は、現時点ではトランジションが存在しないため自明に成り立って
   おり、`prefers-reduced-motion` での畳み込みは単位 4 のモーションと一緒に入ります。テストは
-  `tests/test_select_option.py` と、`tests/test_playwright.py` / `test_idb.py` / `test_adb.py` /
+  `tests/orchestrator/test_select_option.py` と、`tests/drivers/test_playwright.py` / `test_idb.py` / `test_adb.py` /
   `test_xcuitest.py` の `select_option` ケースです。ドキュメントは `docs/scenarios.md` と
   `docs/dsl-grammar.md`（および日本語版）を更新しました。（[#859](https://github.com/bajutsu-e2e/bajutsu/pull/859)）
 - 単位 4：テーマが定義する差し替え可能なトランジション。トークン契約を `--motion-*` 群（ビュー・モーダル・
@@ -172,7 +172,7 @@ serve UI にはすでに動作するダーク・ライト機構があります�
   Playwright バックエンドはすべてのコンテキストを `reduced_motion="reduce"` で開くようになりました。これが
   決定性のレバー（単位 5）です。ドッグフードと CI では遷移がすべて即座になり、ゴーストの二重バッファは元の
   即時 `replaceChildren` に縮退し、条件待ちがアニメーションと競合しません。テストは
-  `tests/serve/test_theme_tokens.py` の `--motion-*` 契約と reduced-motion 畳み込み、`tests/test_playwright.py`
+  `tests/serve/test_theme_tokens.py` の `--motion-*` 契約と reduced-motion 畳み込み、`tests/drivers/test_playwright.py`
   の `reduced_motion` コンテキスト検証です。ドキュメントは `docs/web-ui.md`（および日本語版）を更新しました。
   （[#881](https://github.com/bajutsu-e2e/bajutsu/pull/881)）
 - 単位 6（全 2 回のうち 1 回目）：UI 内テーマエディタ、ライブプレビュー、クライアント側のエクスポートと

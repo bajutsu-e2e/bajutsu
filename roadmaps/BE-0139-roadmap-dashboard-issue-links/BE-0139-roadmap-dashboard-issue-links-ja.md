@@ -156,7 +156,7 @@ Issue 番号をそのつど取得することはありません。ダッシュ�
 > ともに記録します。
 
 - [x] 1. `scripts/build_roadmap_dashboard.py` に、機械的に組み立てるトラッキング Issue 検索 URL
-  のヘルパーと、カードの副リンクを追加する。`tests/test_roadmap_dashboard.py` を更新し、新しい
+  のヘルパーと、カードの副リンクを追加する。`tests/roadmap/test_roadmap_dashboard.py` を更新し、新しい
   リンクをカバーする。
 - [x] 2. 「トラッキング Issue」フィールドを正規のスキーマ（`tests/test_roadmap_format.py` の
   `ORDER_EN` / `ORDER_JA` と必須フィールドの集合、および値が自身の ID と一致するかのチェック）と

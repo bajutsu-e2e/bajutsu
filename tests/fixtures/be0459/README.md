@@ -5,7 +5,7 @@ collector byte for byte, as
 [BE-0459](../../../roadmaps/BE-0459-real-device-collector-hmac-auth/BE-0459-real-device-collector-hmac-auth.md)
 specifies it. Two suites read the same file:
 
-- `tests/test_collector_hmac.py` checks the Python reference
+- `tests/evidence/test_collector_hmac.py` checks the Python reference
   (`bajutsu/common/evidence/network/_hmac_auth.py`).
 - `CollectorSigningTests.swift` in `BajutsuKit/Tests/BajutsuKitTests/` checks the Swift side.
 

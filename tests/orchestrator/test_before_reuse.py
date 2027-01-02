@@ -12,8 +12,9 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+from _fakes.elements import el
+from _fakes.guard import guard_rule
 from _orch import FakeClock, _scenario
-from conftest import el, guard_rule
 
 from bajutsu.common.config import load_config, resolve
 from bajutsu.common.drivers import base

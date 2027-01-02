@@ -162,7 +162,7 @@ YAML の一部ではないため、`run`、`codegen`、レポート、それら�
   （`bajutsu/record.py`）の `_downscaled` で行い、iOS と web をバックエンドごとの分岐ではなく一箇所で、
   ベンダー中立なアダプター（[BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md)）より上の層でまとめて処理します。`MAX_IMAGE_LONG_EDGE = 1568` は
   モジュール定数です。Pillow（`visual` エクストラ）は遅延読み込みで、無い場合はフル解像度のバイト列を
-  そのまま通します。テストは `tests/test_downscale.py` にあります。
+  そのまま通します。テストは `tests/evidence/test_downscale.py` にあります。
 
 ## 参考
 

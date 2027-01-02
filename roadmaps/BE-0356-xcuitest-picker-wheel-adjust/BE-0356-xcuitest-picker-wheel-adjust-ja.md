@@ -74,7 +74,7 @@ XCUITest 自身は、この問題を `XCUIElement.adjust(toPickerWheelValue:)` �
 
 `xcuitest_live.py` の `XcuitestLiveDriver` は、[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) が追加したデバイスクラウド向けの W3C WebDriver 経路です。常駐ランナーの `XcuitestDriver` とは別に存在する、もう1つの XCUITest 系実装でもあります。この項目では、これも `UnsupportedAction` を送出します。同じプラットフォームである以上、Appium の XCUITest ドライバ経由でライブ経路を実装できるかもしれません。しかしそれは別途ビルド時に評価する事柄であり、この項目ではコミットしません。
 
-`fake.py` には、`select_option` と同じ形以上のものが必要です。`FakeDriver.select_option` は、`sel` が一意に解決できるかしか確認せず、選択肢そのものを検証しません。そのため、この項目が必要とする「値が存在しない」という振る舞いには、`select_option` 側に対応するテストがありません。`tests/test_select_option.py` が扱うのは、パース、ディスパッチ、fake への記録だけで、存在しない option のケースを持ちません。
+`fake.py` には、`select_option` と同じ形以上のものが必要です。`FakeDriver.select_option` は、`sel` が一意に解決できるかしか確認せず、選択肢そのものを検証しません。そのため、この項目が必要とする「値が存在しない」という振る舞いには、`select_option` 側に対応するテストがありません。`tests/orchestrator/test_select_option.py` が扱うのは、パース、ディスパッチ、fake への記録だけで、存在しない option のケースを持ちません。
 
 値が存在しない場合の検出は、この項目の中心にある振る舞いです。`adjust(toPickerWheelValue:)` 自身では検出できないために、Swift ランナー側で値の読み戻しという回避策が必要になります（後述）。同じ理由で、実機を使う経路とは別に、高速なユニットテストの経路も必要です。
 
@@ -112,7 +112,7 @@ XCUITest 自身は、この問題を `XCUIElement.adjust(toPickerWheelValue:)` �
 - `docs/drivers.md` のケーパビリティ表には、`pickerWheel` の行を追加します（xcuitest のみ対応）。`docs/ja/drivers.md` にも同じ行を追加します。
 - `docs/selectors.md` と `docs/ja/selectors.md` には、上記の `datePicker` に関する一文を追記します。
 
-**テスト。** `tests/test_select_option.py` のパース、ディスパッチ、fake への記録という形に、上記の `picker_wheel_options` を組み合わせて、次の4つのテストを追加します。
+**テスト。** `tests/orchestrator/test_select_option.py` のパース、ディスパッチ、fake への記録という形に、上記の `picker_wheel_options` を組み合わせて、次の4つのテストを追加します。
 
 - fake のホイールがシードで持つ選択肢を `value` に指定してディスパッチすると、`driver.set_picker_value` に届き、actuation が記録されること
 - fake のホイールがシードで持たない選択肢を `value` に指定してディスパッチすると、`ElementNotFound` で失敗すること

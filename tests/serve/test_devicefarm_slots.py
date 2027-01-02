@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import FakeObjectStore
+from _fakes.stores import FakeObjectStore
 from sqlalchemy import create_engine
 from typer.testing import CliRunner
 

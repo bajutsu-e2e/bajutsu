@@ -90,7 +90,7 @@ Web UI の Author エディタ（[`serve.author.mjs`](../../bajutsu/templates/se
 | 2 | キャンセルに備えて区切った `Clock` 経由の run loop 実行と、`record` の再生 | `orchestrator/loop/_functions.py`、`orchestrator/loop/_step_runner.py`、`record/loop.py` | fake clock のテストで時刻が `seconds` だけ進み、キャンセルされた run は途中で抜ける | 1 |
 | 3 | report の行と進捗ラベル | `common/report`、`orchestrator/actions/_registry.py` | report が `sleep Ns — reason` を表示し、run の合計が導ける | 2 |
 | 4 | `fixed-sleep` の audit finding、10 秒の階層規則、triage の警告 | `analysis/audit/_functions.py`、`triage/heuristic/_functions.py` | どこに置いた `sleep` にも finding が出ること、階層の変化、`sleep` を足す修正案への警告をテストで示す | 1 |
-| 5 | `record` と `crawl` の AI 経路に `sleep` を出さない | `tests/test_sleep_step.py` | モデルのツール一覧に `sleep` がないことをテストで示す | 1 |
+| 5 | `record` と `crawl` の AI 経路に `sleep` を出さない | `tests/orchestrator/test_sleep_step.py` | モデルのツール一覧に `sleep` がないことをテストで示す | 1 |
 | 6 | 3 つの codegen エミッタとカバレッジ項目 | `bajutsu/codegen/*.py` | 各エミッタに reason コメント付きの golden 出力テストがある | 1 |
 | 7 | serve Author エディタの step ラベル | `templates/serve.author.mjs` | `make lint-js` が通り、`/api/lint` が reason のない下書きを拒否する | 1 |
 | 8 | 両言語のドキュメントと、改めた原則の文言 | `docs/scenarios.md`、`docs/concepts.md`、`docs/cli.md`、`docs/README.md`、`docs/vision.md`、`docs/run-loop.md`、`docs/dsl-grammar.md`、`docs/codegen.md`、`DESIGN.md`、`README.md`、`CLAUDE.md`、`CONTRIBUTING.md`、PR と Issue のテンプレート、原則を述べ直すスキル、日本語の対応ファイル | `make check` が通り、例外を欠いた原則の記述が残らない | 1〜7 |

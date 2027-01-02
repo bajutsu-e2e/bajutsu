@@ -87,7 +87,7 @@ pass/fail is decided:
       `0600` permissions (`artifact_perms.restrict_file`, called at each write site).
 - [x] Add a test asserting the created run directory and its sensitive files have the
       restricted mode on a fresh run (`tests/test_artifact_perms.py`,
-      `tests/runner/test_pipeline.py`, `tests/test_evidence.py`).
+      `tests/runner/test_pipeline.py`, `tests/evidence/test_evidence.py`).
 
 - Introduced `bajutsu/artifact_perms.py` (`make_run_dir` / `restrict_file`, chmod after write so
   the mode is umask-independent) and called it from the shared runner code

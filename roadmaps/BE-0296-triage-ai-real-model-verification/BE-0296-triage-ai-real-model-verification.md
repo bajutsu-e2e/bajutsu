@@ -27,7 +27,7 @@ diagnosis-parsing path itself.
 
 ## Motivation
 
-The fakes in `tests/test_claude_triage.py` have the shape their authors expect a diagnosis
+The fakes in `tests/agents/test_claude_triage.py` have the shape their authors expect a diagnosis
 response to take. `_stub_ai_cli` in `tests/test_triage.py` backs the CLI's `--ai` tests and goes
 further: it swaps `ClaudeCrossRunTriageAgent` for `_FakeAgent`. The credential-gap path
 (`_require_ai_credential`) is stubbed as well, so the real check never runs.
@@ -85,5 +85,5 @@ Proposal altitude. The work is MECE along the units below.
 - [BE-0104 — Vendor-neutral AI backend interface](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)
 - [BE-0282 — Real-backend network capture, mock, and assertion coverage in CI](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)
 - `bajutsu/agents/claude_triage.py`, `bajutsu/triage.py`, `tests/conftest.py`
-  (`FakeBackend` / `FakeBlock`), `tests/test_claude_triage.py`, `tests/test_triage.py`
+  (`FakeBackend` / `FakeBlock`), `tests/agents/test_claude_triage.py`, `tests/test_triage.py`
   (`_stub_ai_cli`, `_FakeAgent`)

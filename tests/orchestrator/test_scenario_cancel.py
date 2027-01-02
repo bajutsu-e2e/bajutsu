@@ -8,8 +8,9 @@ to still writes a manifest, a report, and a history row instead of vanishing.
 from __future__ import annotations
 
 import pytest
+from _fakes.elements import el
+from _fakes.guard import AlertingDriver, guard_rule
 from _orch import FakeClock, _scenario
-from conftest import AlertingDriver, el, guard_rule
 
 from bajutsu.common.cancellation import CANCELLED_FAILURE
 from bajutsu.common.drivers.fake import FakeDriver

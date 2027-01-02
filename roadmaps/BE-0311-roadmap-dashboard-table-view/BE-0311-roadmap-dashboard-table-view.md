@@ -136,7 +136,7 @@ collectively exhaustive (MECE) across these units:
    JavaScript, the page shows the Cards view unconditionally, as it does today.
 6. **Styling.** Add the table, toggle, and progress-strip CSS to `_STYLE`. The CSS matches the
    existing chip and card styling and stays legible in both the light and dark MkDocs themes.
-7. **Tests.** Extend [`tests/test_roadmap_dashboard.py`](../../tests/test_roadmap_dashboard.py) to
+7. **Tests.** Extend [`tests/roadmap/test_roadmap_dashboard.py`](../../tests/roadmap/test_roadmap_dashboard.py) to
    assert four outcomes:
    - Every item renders one table row with its six columns.
    - Each date column holds a value in ISO-8601 form.
@@ -187,7 +187,7 @@ sentence there enumerates the views of the dashboard, update the sentence in the
       filters.
 - [x] Persisted view choice via `localStorage`, defaulting to Cards.
 - [x] Styling for both light and dark themes.
-- [x] Tests in `tests/test_roadmap_dashboard.py`.
+- [x] Tests in `tests/roadmap/test_roadmap_dashboard.py`.
 
 ## References
 

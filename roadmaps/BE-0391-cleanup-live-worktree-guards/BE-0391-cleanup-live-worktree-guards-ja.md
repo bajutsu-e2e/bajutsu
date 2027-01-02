@@ -136,7 +136,7 @@ gitによる2つの拒否は、上記のガードの背後に控える最後の�
 > ともに記録します。
 
 - [x] ガードスクリプト`scripts/worktree_cleanup.sh`と、`lint-sh`ターゲットへの登録。
-- [x] `tests/test_worktree_cleanup.py`の回帰テスト。今回の事例と同じ形を含みます。
+- [x] `tests/tooling/test_worktree_cleanup.py`の回帰テスト。今回の事例と同じ形を含みます。
 - [x] 書き直した`cleanup`ワークフローと、ClaudeおよびCodexのアダプター。
 
 ログ：

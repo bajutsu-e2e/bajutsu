@@ -81,7 +81,7 @@
 
    キャプションの言い回しは「宣言している」ではなく「加わっている」にします。両者は一致しないからです。`由来` は一方向です。`関連` に期待される相互宣言は、検査されない慣習にすぎません。そのため、自分では関係を1つも宣言していないのに、ほかの項目から名指しされて描かれる項目があります。そうした項目について「関係を宣言している」と書けば、事実に反します。ダッシュボードが見せるデータについて、[BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard-ja.md) は2つの原則を立てました。メタデータに根拠のない数値を出さないことと、ある表示に実際にはない網羅性を読者へ暗示させないことです。作業単位6は、その2つを守るためにあります。
 7. **スタイル**。関係図のキャンバス、ノード、辺、キャプションのスタイル規則を、生成側のスタイルシートに足します。色は、カードとバッジがすでに使っている状態ごとの色を再利用します。ノードの色がページのどこでも同じ意味を持ち、明るいテーマと暗いテーマのどちらでも読めるようにするためです。
-8. **テスト**。[`tests/test_roadmap_dashboard.py`](../../tests/test_roadmap_dashboard.py) と [`tests/test_roadmap_index.py`](../../tests/test_roadmap_index.py) を拡張して、機械的に検査できる成果を固定します。
+8. **テスト**。[`tests/roadmap/test_roadmap_dashboard.py`](../../tests/roadmap/test_roadmap_dashboard.py) と [`tests/test_roadmap_index.py`](../../tests/test_roadmap_index.py) を拡張して、機械的に検査できる成果を固定します。
    - メタデータ欄から関係のフィールドが読めること。
    - 自分自身への参照と、存在しない項目への参照がどちらも落ちること。
    - 相互に張られた `関連` の対が、ちょうど1本の無向辺になること。
@@ -131,7 +131,7 @@
 - [x] 既存の表示切り替えへの `Graph` の追加と、検索およびステータス絞り込みとの組み合わせ。
 - [x] 描いた件数と、どの関係にも加わっていない件数を伝えるキャプション。
 - [x] 明るいテーマと暗いテーマの両方に対応するスタイル。
-- [x] `tests/test_roadmap_dashboard.py` と `tests/test_roadmap_index.py` のテスト。
+- [x] `tests/roadmap/test_roadmap_dashboard.py` と `tests/test_roadmap_index.py` のテスト。
 
 ## 参考
 

@@ -329,7 +329,9 @@ enable_error_code = ["possibly-undefined", "truthy-bool"]
 # own generated tooling (e.g. ios/Flutter/ephemeral/flutter_lldb_helper.py), which is gitignored and
 # absent on a fresh CI checkout but present locally after a `flutter build`. Exclude the subtree so a
 # local `make check` matches CI and never type-checks generated Flutter scripts we do not own.
-exclude = ["demos/showcase/flutter/"]
+# `tests/serve/conftest.py` shares its module name with `tests/conftest.py`, so the run over `tests/`
+# leaves it out and `make typecheck` checks it in a run of its own.
+exclude = ["demos/showcase/flutter/", "^tests/serve/conftest\\.py$"]
 
 # The cloud SDKs (boto3, google-cloud-storage) are lazy imports behind the optional extras and ship
 # no type stubs, so resolve their imports loosely — the seam adapters around them are typed and tested.

@@ -231,7 +231,7 @@ and after per-step timings are recorded on device.
     does not fit this item's fast-gate change. Landed as
     [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md).
 - [x] Guard the win with a read-count assertion on the fast gate (`tests/orchestrator/test_read_count.py`
-  for the runner reductions, `tests/test_adb.py` for the adb `_settle` reads); a wall-clock timing
+  for the runner reductions, `tests/drivers/test_adb.py` for the adb `_settle` reads); a wall-clock timing
   gate stays out of scope (environment-dependent, would be flaky).
 
 ## References

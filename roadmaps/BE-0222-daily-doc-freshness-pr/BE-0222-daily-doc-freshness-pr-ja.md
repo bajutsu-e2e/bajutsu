@@ -222,7 +222,7 @@ LLM は純粋に*起草*の経路でのみ使います。`record` がシナリ�
   の `roadmap-refresh.yml` / `docs-refresh.yml`、それぞれの契約
   （`.github/{roadmap,docs}-refresh-prompt.md`）、決定論的な `scripts/refresh_pr.py`（パス許可リストの
   強制、差分ゼロなら開かない冪等な終了、固定ブランチの上書き防止ガード、常にドラフトで人間がマージする PR）
-  と `tests/test_refresh_pr.py`。
+  と `tests/tooling/test_refresh_pr.py`。
 
 ## 参考
 

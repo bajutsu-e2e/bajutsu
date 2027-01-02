@@ -189,13 +189,13 @@ idb の settle の隙間は、`_settle` が採るポーリング戦略の違い�
    統合すべきかどうかを判断する価値があります。
 
 5. **本項目の動機となった不具合そのものに対して検証します。** `FakeDriver` ベースの高速ゲートスイートである
-   `tests/test_driver_conformance.py` に、`extract` がタップ直後に競合を起こす状況を再現する回帰テストを
+   `tests/drivers/test_driver_conformance.py` に、`extract` がタップ直後に競合を起こす状況を再現する回帰テストを
    追加します。このテストは、値を1拍遅れてツリーへ映すドライバの二重体を使います。
    `tests/test_driver_conformance_ondevice.py` は実機の iOS Simulator バックエンドだけを駆動し、二重体を
    使いません。二重体を使う回帰テストの置き場所としては、高速ゲート側が自然です。
 
    作業4の変換にも、[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md) が Android 側の対応する変更に追加したのと同じ形の、決定的な検証を与えます
-   （`tests/test_adb.py:963`〜`1024`）。`tests/test_idb.py` に `FakeClock` を使ったテストを追加します。
+   （`tests/drivers/test_adb.py:963`〜`1024`）。`tests/test_idb.py` に `FakeClock` を使ったテストを追加します。
    `IdbDriver._settle` が、古い固定ポーリング回数の上限を超えても、ツリーが動いている間はポーリングを
    続けることを確かめます。固定回数ではなく壁時計のデッドラインで諦めることも確かめます。これにより、
    この変換は on-device の再実行だけでなく、高速で決定的なテストによっても証明されます。

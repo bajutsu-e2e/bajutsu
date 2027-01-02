@@ -134,7 +134,7 @@ not recover within 60s
    リトライの新しい lease で回復することを確認します。毎回クラッシュする lease が、上限の lease 回数ちょうどで
    大きく失敗することも確認します。
 
-   ユニット 2 のテスト（`tests/test_xcuitest.py`）は、liveness 述語がプロセスの**消滅**を報告するクラッシュが、
+   ユニット 2 のテスト（`tests/drivers/test_xcuitest.py`）は、liveness 述語がプロセスの**消滅**を報告するクラッシュが、
    復旧予算をポーリングせず即座に失敗することを確認します。**生存**を報告するクラッシュが予算を待ち続け、
    [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) の挙動を保つことも確認します。述語がないデフォルトの挙動が不変であることも確認します。
 

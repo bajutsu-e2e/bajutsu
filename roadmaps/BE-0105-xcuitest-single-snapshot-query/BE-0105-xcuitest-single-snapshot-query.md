@@ -135,7 +135,7 @@ Log:
   XCTest-facing `XcuitestElementProvider` now takes one `app.snapshot()` and re-derives the live
   `XCUIElement` from the recorded index path at `tap` / `gesture` time, returning `.stale` on an
   attribute mismatch. The Python driver's stopgap 60s socket timeout is reverted to a bounded
-  `_SOCKET_TIMEOUT_SECONDS` (`tests/test_xcuitest.py`). The `/elements` baseline and the on-device
+  `_SOCKET_TIMEOUT_SECONDS` (`tests/drivers/test_xcuitest.py`). The `/elements` baseline and the on-device
   acceptance number (target 1–2s) remain, per the proposal's validation split.
 - 2026-07-05: On-device measurement and validation on iPhone 17 Pro Max, iOS 26.5, Xcode 26.6
   (17F113), against the showcase SwiftUI screen (~112–114 elements). `GET /elements` went from a

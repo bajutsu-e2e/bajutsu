@@ -131,7 +131,7 @@ Playwright テストは `run` とまったく同じようにスクロールし�
    正しい向きと距離でスクロールする wheel の `(delta_x, delta_y)` に変換します。
 3. **codegen の整合**：`bajutsu/codegen_playwright.py` の `_emit_swipe_direction` を更新し、方向指定形式に
    wheel スクロールを出力します。座標形式はドラッグのままです。
-4. **テスト**：`tests/test_playwright.py::test_swipe` のマウス呼び出し列のアサーションを、本物のスクロール
+4. **テスト**：`tests/drivers/test_playwright.py::test_swipe` のマウス呼び出し列のアサーションを、本物のスクロール
    効果を確認するものに置き換えます。確認するのは `window.scrollY` や対象の `scrollTop` の変化です。
    方向から移動量への符号の対応づけも検証します。`tests/test_codegen_playwright.py` の codegen テストも
    追加または調整します。

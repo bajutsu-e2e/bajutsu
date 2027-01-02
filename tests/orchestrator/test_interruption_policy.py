@@ -9,7 +9,8 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
-from conftest import el, guard_rule
+from _fakes.elements import el
+from _fakes.guard import guard_rule
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver

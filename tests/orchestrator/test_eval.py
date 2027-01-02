@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from _fakes.elements import el
 from _orch import FakeClock, _scenario
-from conftest import el
 
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence import NullSink

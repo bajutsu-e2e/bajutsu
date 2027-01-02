@@ -17,7 +17,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-from conftest import FakeObjectStore
+from _fakes.stores import FakeObjectStore
 
 from bajutsu import serve as srv
 from bajutsu.serve import operations as ops

@@ -87,4 +87,4 @@ CI レーンは、ありません。本項目は、そのレーンを1つ追加�
 - [BE-0236 — Device-cloud provider abstraction](../BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction-ja.md)
 - [BE-0282 — ネットワークのキャプチャ・モック・アサーションを CI で実バックエンド検証する](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)
 - `bajutsu/drivers/xcuitest_live.py`（`WebDriverClient`、`XcuitestLiveDriver`）、
-  `tests/test_xcuitest_live.py`
+  `tests/drivers/test_xcuitest_live.py`

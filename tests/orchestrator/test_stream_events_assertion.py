@@ -225,7 +225,7 @@ def test_from_is_required() -> None:
 
 
 def test_a_scenario_asserts_on_its_saved_stream() -> None:
-    from conftest import el
+    from _fakes.elements import el
 
     from bajutsu.common.drivers.fake import FakeDriver
     from bajutsu.common.orchestrator import run_scenario

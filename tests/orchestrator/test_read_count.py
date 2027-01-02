@@ -5,7 +5,7 @@ dominant per-step waste. These tests pin the reductions — BE-0234's lazy end-o
 `before`-reuse, and BE-0259's reuse of the tree a non-mutating step already settled on — as
 behavior, so a future change that reintroduces a redundant read is caught on the fast gate. They
 count runner-issued reads via a FakeDriver that tallies `query()` (the loop is its only caller); the
-adb driver's internal `_settle` reads are counted separately in `tests/test_adb.py`.
+adb driver's internal `_settle` reads are counted separately in `tests/drivers/test_adb.py`.
 """
 
 from __future__ import annotations
@@ -14,8 +14,8 @@ from collections.abc import Sequence
 from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
+from _fakes.elements import el
 from _orch import FakeClock, _scenario
-from conftest import el
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver, React

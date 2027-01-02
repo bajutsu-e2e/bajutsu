@@ -126,7 +126,7 @@ separate build-time evaluation, which this item does not commit to.
 `fake.py` needs more than the shape of `select_option` here. `FakeDriver.select_option` checks
 only that `sel` resolves uniquely, and never validates the option itself. The absent-value
 behavior that this item must unit-test has no equivalent in `select_option`'s own test suite:
-`tests/test_select_option.py` covers parse, dispatch, and fake recording, and has no absent-option
+`tests/orchestrator/test_select_option.py` covers parse, dispatch, and fake recording, and has no absent-option
 case.
 
 Absent-value detection is a central part of this item. It is the one behavior for which the Swift
@@ -225,7 +225,7 @@ fallback that `selectOption` already hits on those two generators today.
 - `docs/selectors.md` and `docs/ja/selectors.md` get the `datePicker` note described above.
 
 **Tests.** Four tests follow the parse, dispatch, and fake-recording shape that
-`tests/test_select_option.py` already uses, extended with the seeded `picker_wheel_options` above:
+`tests/orchestrator/test_select_option.py` already uses, extended with the seeded `picker_wheel_options` above:
 
 - dispatching `setPickerValue` with a `value` that the fake wheel's seeded options hold reaches
   `driver.set_picker_value` and records the actuation;

@@ -479,7 +479,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
   mirror record what the field means and, explicitly, that no occlusion check reads it. Unit 6
   stays open for the choice of Unit 0 on what `nativeZ` means across backends. Unit 7 stays open for
   the per-backend reporting paths that Units 2 and 3 will add. The regression net that this slice
-  does carry lives in `tests/test_native_z.py`. It pins both the honest absence and the untouched
+  does carry lives in `tests/drivers/test_native_z.py`. It pins both the honest absence and the untouched
   behavior of `is_tappable` and `topmost_at_point`.
 - The second slice ran the spike of Unit 0 on real devices and shipped the two reporting paths that
   it scoped. *Detailed design* above records what the spike found. Three findings changed the design

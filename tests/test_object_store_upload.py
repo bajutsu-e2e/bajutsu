@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from conftest import FakeObjectStore
+from _fakes.stores import FakeObjectStore
 
 from bajutsu.common.run_meta.object_store import (
     S3ObjectStore,

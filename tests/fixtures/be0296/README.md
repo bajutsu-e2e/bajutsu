@@ -1,7 +1,7 @@
 # [BE-0296](../../../roadmaps/BE-0296-triage-ai-real-model-verification/BE-0296-triage-ai-real-model-verification.md) triage real-model fixtures
 
 A captured real-model `diagnose` response for the `triage --ai` path, replayed as a permanent
-regression fixture by `tests/test_real_model_triage_fixtures.py`. A hand-built `FakeBlock` is only
+regression fixture by `tests/agents/test_real_model_triage_fixtures.py`. A hand-built `FakeBlock` is only
 ever the shape the test author expected; this file is the shape a real model actually produced.
 
 - `triage.json` — the `diagnose` tool-use blocks (`[{ "name": "diagnose", "input": {...} }]`)
@@ -15,7 +15,7 @@ default. Any configured AI provider works. Inside a Claude Code session the `cla
 needs no API key — it shells out to the `claude` CLI and reuses its own credential:
 
 ```bash
-BAJUTSU_AI_PROVIDER=claude-code uv run pytest tests/test_real_model_triage_fixtures.py \
+BAJUTSU_AI_PROVIDER=claude-code uv run pytest tests/agents/test_real_model_triage_fixtures.py \
   -m live -k capture
 ```
 

@@ -192,13 +192,13 @@ work splits into six independent units, MECE by the surface each touches:
 Each unit is independently shippable and independently testable. The existing test suite for each
 touched class is the regression net that confirms each rename or hoist preserves behavior:
 
-- `tests/test_claude_agent.py`
-- `tests/test_claude_triage.py`
-- `tests/test_claude_enrich_agent.py`
-- `tests/test_crawl_guide.py`
-- `tests/test_crawl_tabs.py`
-- `tests/test_alerts.py`
-- `tests/test_record.py`
+- `tests/agents/test_claude_agent.py`
+- `tests/agents/test_claude_triage.py`
+- `tests/agents/test_claude_enrich_agent.py`
+- `tests/crawl/test_crawl_guide.py`
+- `tests/crawl/test_crawl_tabs.py`
+- `tests/orchestrator/test_alerts.py`
+- `tests/record/test_record.py`
 
 Nothing here changes what a class does. Only where its code lives and what it is called change.
 
@@ -295,7 +295,7 @@ Nothing here changes what a class does. Only where its code lives and what it is
   (e.g. `record._downscaled`) stayed private. Also updated the docstring-lint path list, the
   E2E-relevance allowlist, the periphery-independence import-linter contract, and the recording
   docs in both languages. Behavior-preserving on the AI paths; nothing reaches the `run` / CI
-  verdict. The existing per-module suites plus a new `tests/test_screenshots.py` are the
+  verdict. The existing per-module suites plus a new `tests/evidence/test_screenshots.py` are the
   regression net.
 
 ## References

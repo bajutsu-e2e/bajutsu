@@ -58,7 +58,7 @@ Bajutsu は、実行の証跡を実行ディレクトリ配下に書き込みま
       書き込む（各書き込み箇所で `artifact_perms.restrict_file` を呼びます）。
 - [x] 新規実行で作成した実行ディレクトリと機微なファイルが制限されたモードになっていることを
       検証するテストを追加する（`tests/test_artifact_perms.py`、`tests/runner/test_pipeline.py`、
-      `tests/test_evidence.py`）。
+      `tests/evidence/test_evidence.py`）。
 
 - `bajutsu/artifact_perms.py`（`make_run_dir` / `restrict_file`。書き込み後に chmod するため
   モードは umask に依存しません）を新設し、共有のランナーコードから呼び出しました

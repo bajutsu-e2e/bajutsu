@@ -6,7 +6,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from conftest import dispose_test_engines
+from _fakes.db_engines import dispose_test_engines
 from sqlalchemy import create_engine, text
 
 

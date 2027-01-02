@@ -73,7 +73,7 @@
 
 **ログ**
 
-- [#652](https://github.com/bajutsu-e2e/bajutsu/pull/652) — CLI 先行のスライスを出荷しました。決定的な集計器 `bajutsu/stats.py`（`aggregate_runs` とテキスト／JSON／HTML のレンダラ。flaky 度は [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md) の longitudinal 監査から再利用）と、`bajutsu stats --runs/--json/--html` コマンドを追加し、Linux ゲートで動く `tests/test_stats.py` と `tests/test_cli_stats.py`、および `cli.md` の二言語ドキュメントを備えます。serve の Stats タブ（作業単位 4）は後続へ先送りしました。
+- [#652](https://github.com/bajutsu-e2e/bajutsu/pull/652) — CLI 先行のスライスを出荷しました。決定的な集計器 `bajutsu/stats.py`（`aggregate_runs` とテキスト／JSON／HTML のレンダラ。flaky 度は [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md) の longitudinal 監査から再利用）と、`bajutsu stats --runs/--json/--html` コマンドを追加し、Linux ゲートで動く `tests/analysis/test_stats.py` と `tests/cli/test_cli_stats.py`、および `cli.md` の二言語ドキュメントを備えます。serve の Stats タブ（作業単位 4）は後続へ先送りしました。
 - [#654](https://github.com/bajutsu-e2e/bajutsu/pull/654) — serve の **Stats** タブ（作業単位 4）を追加しました。新しい `stats_html` serve オペレーションが、既存の継ぎ目（id 一覧は DB-else-artifact、manifest は ArtifactStore）を通して org の run 履歴に集計器を再利用します。stdlib と FastAPI の両バックエンドで `GET /stats` として配信し、SPA の新しい Stats タブで表示します。`tests/serve/test_stats_tab.py` で検証します。
 
 ## 参考

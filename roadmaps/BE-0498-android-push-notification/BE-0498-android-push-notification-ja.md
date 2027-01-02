@@ -284,7 +284,7 @@ Android のデバイス制御 `android_device_control` は、`bajutsu/common/pla
 `tests/test_android_device_control.py` はすでに `env_run` を差し替えているので、プッシュのケースに新しい引数は要りません。
 
 `AndroidEnvironment` は、`controller` でこの制御を作ります。自身の `adb_run` を `env_run` として渡します。
-偽の `adb_run` で環境を作るテストがあります。`tests/test_adb_lifecycle.py` と `tests/test_android_mock_location.py` です。
+偽の `adb_run` で環境を作るテストがあります。`tests/drivers/test_adb_lifecycle.py` と `tests/platform_lifecycle/test_android_mock_location.py` です。
 そこでのプッシュも、その偽の関数に届きます。`android_device_control` と `AndroidEnvironment` のどちらにも、引数は加えません。
 このクラスは `platform_lifecycle/environments/android/android_environment.py` にあります。
 

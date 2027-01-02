@@ -17,9 +17,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import FakeObjectStore as FakeObjectStore
-from conftest import StubArtifactStore as StubArtifactStore
-from conftest import log_field as log_field
+from _fakes.documents import log_field as log_field
+from _fakes.stores import FakeObjectStore as FakeObjectStore
+from _fakes.stores import StubArtifactStore as StubArtifactStore
 
 from bajutsu import serve as srv
 

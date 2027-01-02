@@ -283,7 +283,7 @@ Unit 1 で記録したダンプの fixture を使い、高速な Python のテ�
 - `assert_notification_banner_evidence.py` が、記録を含む manifest では合格し、含まない manifest では
   失敗すること。また、フォールバックの印を持つ manifest では、resident channel を原因として失敗すること。
 
-`tests/test_adb.py` の `test_notification_banner_frame_is_none` は、これらのテストに置き換えます。
+`tests/drivers/test_adb.py` の `test_notification_banner_frame_is_none` は、これらのテストに置き換えます。
 
 ### Unit 8：ドキュメント
 

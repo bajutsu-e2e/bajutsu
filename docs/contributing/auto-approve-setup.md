@@ -203,7 +203,7 @@ Copy [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) to the same 
 | `no-automerge` | Your opt-out label, if you picked another name in step 9 |
 | Comments that cite a Bajutsu proposal | Remove them |
 
-Never add a checkout step to this file. It runs with access to the key. [`test_auto_approve_workflow.py`](../../tests/test_auto_approve_workflow.py) tests the rule and is worth adapting too.
+Never add a checkout step to this file. It runs with access to the key. [`test_auto_approve_workflow.py`](../../tests/ci/test_auto_approve_workflow.py) tests the rule and is worth adapting too.
 
 Merge the workflow to `main`, with the team's approval. A copy on another branch has no effect. The workflow then runs on each pull request and approves nothing, because the switch is off.
 

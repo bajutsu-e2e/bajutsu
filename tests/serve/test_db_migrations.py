@@ -20,11 +20,11 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from alembic.config import Config
 
-# Shared with the serve_engine fixture in tests/conftest.py: constants, dialect params, and the
+# Shared with the serve_engine fixture in tests/serve/conftest.py: constants, dialect params, and the
 # double opt-in URL resolver have a single source of truth there so both suites stay in sync.
-from conftest import _DIALECTS, _require_postgres_url
+from _fakes.postgres import _DIALECTS, _require_postgres_url
+from alembic.config import Config
 from sqlalchemy import (
     Column,
     ForeignKey,

@@ -279,8 +279,8 @@ existing `env_run`, as today, and passes no `push_run`. The default above then a
 parameter.
 
 `AndroidEnvironment` builds this control in `controller`. It passes its `adb_run` on as `env_run`.
-Some tests build environments with a fake `adb_run`. They live in `tests/test_adb_lifecycle.py` and
-`tests/test_android_mock_location.py`. A push there reaches that fake. Neither `android_device_control` nor
+Some tests build environments with a fake `adb_run`. They live in `tests/drivers/test_adb_lifecycle.py` and
+`tests/platform_lifecycle/test_android_mock_location.py`. A push there reaches that fake. Neither `android_device_control` nor
 `AndroidEnvironment` gains a parameter. The class lives in
 `platform_lifecycle/environments/android/android_environment.py`.
 

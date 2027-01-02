@@ -97,7 +97,7 @@ Log:
   four scenarios yield two distinct udids even if the pool alternated them serially, so the check
   derives each scenario's window from its steps' own absolute `started_at` (manifest v6) and requires
   a genuine cross-device overlap. Every violation has a unit test
-  (`tests/test_assert_pool_isolation.py`), including the case a same-device overlap must *not*
+  (`tests/tooling/test_assert_pool_isolation.py`), including the case a same-device overlap must *not*
   satisfy. The device count is a lower bound rather than an equality: a run that loses a Simulator
   mid-flight continues on the replacement the pool adopts ([BE-0344](../BE-0344-xcuitest-device-recovery/BE-0344-xcuitest-device-recovery.md), reachable on a `--udid`-pinned run
   too), which names a device the pool was never handed, and exceeding the pool size is strictly more

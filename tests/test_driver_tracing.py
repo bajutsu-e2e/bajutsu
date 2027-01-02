@@ -4,7 +4,7 @@
 exercised directly against `XcuitestDriver`/`AdbDriver` built with a stub transport / fake `run`,
 since the `fake` backend itself produces no `transport` or `subprocess` records (see this item's own
 Progress unit 8). `tests/runner/test_pipeline.py`'s `test_trace_driver_*` tests cover the real,
-unstubbed pipeline path (`run_all(..., trace_driver=True)`) end to end; `tests/test_cli.py`'s
+unstubbed pipeline path (`run_all(..., trace_driver=True)`) end to end; `tests/cli/test_cli.py`'s
 `test_run_trace_driver_flag_reaches_run_and_report` covers `--trace-driver` threading from the CLI
 down to `run_and_report`.
 """
