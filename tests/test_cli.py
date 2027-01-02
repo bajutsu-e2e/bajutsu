@@ -17,7 +17,7 @@ from _cli_fakes import skip_launch_hooks
 from run_cli import invoke
 from typer.testing import CliRunner
 
-import bajutsu.cli._shared as cli_shared
+from bajutsu.cli import _shared as cli_shared
 from bajutsu.cli import app
 from bajutsu.cli._shared import _resolve_browser, _resolve_language
 from bajutsu.common.config import Effective, IosConfig, WebConfig, load_config, resolve
