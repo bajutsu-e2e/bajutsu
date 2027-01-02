@@ -103,14 +103,14 @@ _PIDOF_NO_MATCH = 1
 # and how often it re-reads. A condition wait, not a fixed sleep. Only the scenario's *first*
 # unconfirmed poll pays the full bound (`_exit_info_exhausted`), and it runs only on a step that has
 # already failed.
-_EXIT_INFO_TIMEOUT = 5.0
+_EXIT_INFO_TIMEOUT_S = 5.0
 _EXIT_INFO_POLL = 0.25
 
 # How long `enter_app` / `leave_app` wait for the package they started to hold the resumed activity,
 # and the backoff between `dumpsys` reads. A condition wait: a warm app returns on the first read, and
 # the bound covers a cold start on a contended emulator, where the Android lane already needs a 15s
 # floor for ordinary redraws (`E2E_WAIT_FLOOR`) — so the ceiling sits well above it.
-_APP_FRONT_TIMEOUT = 30.0
+_APP_FRONT_TIMEOUT_S = 30.0
 _APP_FRONT_POLL = 0.2
 _APP_FRONT_POLL_MAX = 1.0
 
@@ -1985,7 +1985,7 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
         ticks = (
             iter((None,))
             if self._exit_info_exhausted
-            else base.deadline_ticks(_EXIT_INFO_TIMEOUT, _EXIT_INFO_POLL)
+            else base.deadline_ticks(_EXIT_INFO_TIMEOUT_S, _EXIT_INFO_POLL)
         )
         for _ in ticks:
             try:
@@ -2692,7 +2692,7 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
     def _await_front(self, package: str) -> None:
         """Wait until *package* holds the resumed activity, within the `app:` block's bound."""
         last_error = ""
-        for _ in base.deadline_ticks(_APP_FRONT_TIMEOUT, _APP_FRONT_POLL, _APP_FRONT_POLL_MAX):
+        for _ in base.deadline_ticks(_APP_FRONT_TIMEOUT_S, _APP_FRONT_POLL, _APP_FRONT_POLL_MAX):
             try:
                 resumed = adb.resumed_packages(self._run(adb.resumed_activities_cmd(self.serial)))
             except adb.DeviceTimeout:
@@ -2708,7 +2708,7 @@ class AdbDriver(CoordinateTreeDriver, base.UnsupportedOperations):
                 return
             last_error = ""
         raise base.ElementNotFound(
-            f"app did not reach the foreground within {_APP_FRONT_TIMEOUT:g}s: "
+            f"app did not reach the foreground within {_APP_FRONT_TIMEOUT_S:g}s: "
             f"{package!r}{last_error}"
         )
 

@@ -301,7 +301,7 @@ def test_a_restore_the_guest_never_applies_warns(
     emulator.states = ["CLOSED"] * 100
     # The package re-exports a `device_control` function under the module's name.
     module = importlib.import_module("bajutsu.common.platform_lifecycle.device_control")
-    monkeypatch.setattr(module, "_POSTURE_RESTORE_TIMEOUT", 0.01)
+    monkeypatch.setattr(module, "_POSTURE_RESTORE_TIMEOUT_S", 0.01)
     restores[0]()
     assert "did not return to its starting posture" in caplog.text
 

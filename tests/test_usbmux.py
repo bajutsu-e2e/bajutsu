@@ -263,7 +263,7 @@ def test_a_silent_usbmuxd_fails_within_the_handshake_ceiling(
     mux_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A mux that accepts but never answers must not hang the spawn or a health-probe thread.
-    monkeypatch.setattr(usbmux, "_HANDSHAKE_TIMEOUT", 0.2)
+    monkeypatch.setattr(usbmux, "_HANDSHAKE_TIMEOUT_S", 0.2)
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     server.bind(str(mux_path))
     server.listen(1)

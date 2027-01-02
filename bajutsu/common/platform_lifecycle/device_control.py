@@ -22,12 +22,12 @@ _logger = logging.getLogger(__name__)
 # How long `overrideStatusBar` waits for System UI to register its Wi-Fi icon (issue #2555). The
 # registration lands within a second of `wifi show`; a System UI that never registers one (an older
 # icon pipeline) cannot draw the duplicate, so the wait ends without failing the step.
-_WIFI_ICON_TIMEOUT = 5.0
+_WIFI_ICON_TIMEOUT_S = 5.0
 _WIFI_ICON_POLL = 0.1
 _WIFI_ICON_POLL_MAX = 0.5
 
 # The bound on the guest applying the starting posture at a lease's end; it applies within a second.
-_POSTURE_RESTORE_TIMEOUT = 10.0
+_POSTURE_RESTORE_TIMEOUT_S = 10.0
 _POSTURE_POLL = 0.1
 _POSTURE_POLL_MAX = 0.5
 
@@ -339,7 +339,7 @@ def _restore_posture(
 
     def hinge() -> None:
         e.set_hinge_angle(angle)
-        for _ in base.deadline_ticks(_POSTURE_RESTORE_TIMEOUT, _POSTURE_POLL, _POSTURE_POLL_MAX):
+        for _ in base.deadline_ticks(_POSTURE_RESTORE_TIMEOUT_S, _POSTURE_POLL, _POSTURE_POLL_MAX):
             state, changing = e.device_state()
             if not changing and state in adb.posture_states(angle):
                 break
@@ -543,7 +543,7 @@ def _android_override_status_bar(
     e.override_status_bar(**fields)
     if not may_double:
         return
-    for _ in base.deadline_ticks(_WIFI_ICON_TIMEOUT, _WIFI_ICON_POLL, _WIFI_ICON_POLL_MAX):
+    for _ in base.deadline_ticks(_WIFI_ICON_TIMEOUT_S, _WIFI_ICON_POLL, _WIFI_ICON_POLL_MAX):
         if not e.wifi_icon_unregistered():
             e.clear_status_bar()
             e.override_status_bar(**pinned)
@@ -551,7 +551,7 @@ def _android_override_status_bar(
     _logger.warning(
         "overrideStatusBar: System UI registered no Wi-Fi icon within %gs, so the demo mode was "
         "not re-entered; a registration after this would draw the icon twice",
-        _WIFI_ICON_TIMEOUT,
+        _WIFI_ICON_TIMEOUT_S,
     )
 
 

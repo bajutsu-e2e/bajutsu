@@ -102,7 +102,7 @@ _UNIT = "point"
 # then for it to become hittable; the menu animates in within a second. The same budget bounds each
 # condition in turn rather than the second getting a knob of its own, so an item that appears and
 # never becomes hittable costs up to twice this (issue #2521).
-_EDIT_MENU_TIMEOUT = 5.0
+_EDIT_MENU_TIMEOUT_S = 5.0
 # How long they look for a menu their focusing tap raised before long-pressing for one instead.
 _EDIT_MENU_AFTER_TAP = 1.0
 # Long enough for iOS to read the press as a long press, which raises the edit menu.
@@ -1665,12 +1665,12 @@ class XcuitestDriver(base.UnsupportedOperations):
         baseline = self._edit_menu_label_counts()
         self._select_all(sel, baseline, "copy")
         label = self._new_edit_menu_label(
-            COPY_MENU_LABELS, baseline, _EDIT_MENU_TIMEOUT, "Copy", lower=False
+            COPY_MENU_LABELS, baseline, _EDIT_MENU_TIMEOUT_S, "Copy", lower=False
         )
         if label is None:
             raise base.ElementNotFound(
                 f"copy: the menu that replaced Select All showed no new Copy item within "
-                f"{_EDIT_MENU_TIMEOUT:g}s (a toolkit that draws its own selection toolbar may offer "
+                f"{_EDIT_MENU_TIMEOUT_S:g}s (a toolkit that draws its own selection toolbar may offer "
                 f"none); edit-menu labels on screen: {self._edit_menu_labels_on_screen()}"
             )
         self._tap_edit_menu_item(label, item="Copy", step="copy")
@@ -1691,7 +1691,7 @@ class XcuitestDriver(base.UnsupportedOperations):
             )
             raise base.ElementNotFound(
                 f"paste: the edit menu showed no new Paste item within "
-                f"{_EDIT_MENU_TIMEOUT:g}s ({cause}); edit-menu labels on screen: "
+                f"{_EDIT_MENU_TIMEOUT_S:g}s ({cause}); edit-menu labels on screen: "
                 f"{self._edit_menu_labels_on_screen()}"
             )
         self._tap_edit_menu_item(label, item="Paste", step="paste")
@@ -1701,7 +1701,7 @@ class XcuitestDriver(base.UnsupportedOperations):
         if label is None:
             raise base.ElementNotFound(
                 f"{step}: the edit menu showed no new Select All item within "
-                f"{_EDIT_MENU_TIMEOUT:g}s (an empty field offers none); edit-menu labels on "
+                f"{_EDIT_MENU_TIMEOUT_S:g}s (an empty field offers none); edit-menu labels on "
                 f"screen: {self._edit_menu_labels_on_screen()}"
             )
         self._tap_edit_menu_item(label, item="Select All", step=step)
@@ -1731,7 +1731,7 @@ class XcuitestDriver(base.UnsupportedOperations):
         if label is None:
             self.long_press(sel, _EDIT_MENU_PRESS)
             label = self._new_edit_menu_label(
-                labels, baseline, _EDIT_MENU_TIMEOUT, item, lower=False
+                labels, baseline, _EDIT_MENU_TIMEOUT_S, item, lower=False
             )
         return label
 
@@ -1751,7 +1751,7 @@ class XcuitestDriver(base.UnsupportedOperations):
         """
         refusal: base.ElementNotTappable | None = None
         item_sel: base.Selector = {"label": label, "traits": [_EDIT_MENU_ITEM_TRAIT]}
-        for _ in base.deadline_ticks(_EDIT_MENU_TIMEOUT, 0.1, 0.5):
+        for _ in base.deadline_ticks(_EDIT_MENU_TIMEOUT_S, 0.1, 0.5):
             if not self.is_tappable(item_sel):
                 continue
             try:
@@ -1765,7 +1765,7 @@ class XcuitestDriver(base.UnsupportedOperations):
                 return
         raise base.ElementNotTappable(
             f"{step}: the edit menu's {item} item ({label!r}) never became hittable within "
-            f"{_EDIT_MENU_TIMEOUT:g}s (something covering the menu, or a menu that left while the "
+            f"{_EDIT_MENU_TIMEOUT_S:g}s (something covering the menu, or a menu that left while the "
             f"wait ran); edit-menu labels on screen: {self._edit_menu_labels_on_screen()}"
         ) from refusal
 

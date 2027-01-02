@@ -12,13 +12,13 @@ from ._functions import _COLD_SPAWN_ATTEMPTS as _COLD_SPAWN_ATTEMPTS
 from ._functions import _LAUNCH_TIMEOUT_MARKER as _LAUNCH_TIMEOUT_MARKER
 from ._functions import _MAX_WARM_REUSES as _MAX_WARM_REUSES
 from ._functions import _MAX_WARM_REUSES_ENV as _MAX_WARM_REUSES_ENV
-from ._functions import _RECOVERY_TIMEOUT as _RECOVERY_TIMEOUT
 from ._functions import _RECOVERY_TIMEOUT_ENV as _RECOVERY_TIMEOUT_ENV
+from ._functions import _RECOVERY_TIMEOUT_S as _RECOVERY_TIMEOUT_S
 from ._functions import _RESPAWN_TIMEOUT_ENV as _RESPAWN_TIMEOUT_ENV
 from ._functions import _RUN_ENDED_MARKERS as _RUN_ENDED_MARKERS
 from ._functions import _RUN_ENDED_OVERLAP as _RUN_ENDED_OVERLAP
-from ._functions import _RUNNER_STARTUP_TIMEOUT as _RUNNER_STARTUP_TIMEOUT
 from ._functions import _RUNNER_STARTUP_TIMEOUT_ENV as _RUNNER_STARTUP_TIMEOUT_ENV
+from ._functions import _RUNNER_STARTUP_TIMEOUT_S as _RUNNER_STARTUP_TIMEOUT_S
 from ._functions import RUNNER_PROCESS_ENV_PREFIX as RUNNER_PROCESS_ENV_PREFIX
 from ._functions import UNAVAILABLE_REASON_PREFIX as UNAVAILABLE_REASON_PREFIX
 from ._functions import _allocate_port as _allocate_port
@@ -63,7 +63,7 @@ from .xcuitest_environment import _DEFAULT_RUNNER_LOG_DIR as _DEFAULT_RUNNER_LOG
 from .xcuitest_environment import _RESULT_BUNDLE_ENV as _RESULT_BUNDLE_ENV
 from .xcuitest_environment import _RUNNER_LOG_ENV as _RUNNER_LOG_ENV
 from .xcuitest_environment import _RUNNER_LOG_TAIL_LINES as _RUNNER_LOG_TAIL_LINES
-from .xcuitest_environment import _WARM_HEALTH_TIMEOUT as _WARM_HEALTH_TIMEOUT
+from .xcuitest_environment import _WARM_HEALTH_TIMEOUT_S as _WARM_HEALTH_TIMEOUT_S
 from .xcuitest_environment import XcuitestEnvironment
 
 __all__ = [

@@ -25,12 +25,12 @@ from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.devices.runner_protocol import IOS_RUNNER_PROTOCOL
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.xcuitest import (
-    _ACTUATION_TIMEOUT_SECONDS,
-    _APP_SWITCH_TIMEOUT_SECONDS,
+    _ACTUATION_TIMEOUT_S,
+    _APP_SWITCH_TIMEOUT_S,
     _KEEPALIVE_IDLE_RECONNECT_SECONDS,
     _MAX_ATTEMPTS,
-    _RECOVERY_TIMEOUT_SECONDS,
-    _SOCKET_TIMEOUT_SECONDS,
+    _RECOVERY_TIMEOUT_S,
+    _SOCKET_TIMEOUT_S,
     _STALE_MAX_ATTEMPTS,
     TransportFn,
     XcuitestChannelError,
@@ -972,7 +972,7 @@ def test_socket_timeout_is_bounded_after_the_single_snapshot_query() -> None:
     # BE-0105 replaced the ~10s+ per-attribute /elements walk with one app.snapshot(), so the
     # generous 60s stopgap is no longer needed: the timeout must stay bounded to a reasonable window
     # (it still covers a cold first snapshot) so a wedged runner fails loudly rather than hanging.
-    assert 0 < _SOCKET_TIMEOUT_SECONDS <= 30
+    assert 0 < _SOCKET_TIMEOUT_S <= 30
 
 
 def test_actuation_write_gets_a_longer_bounded_timeout_than_reads() -> None:
@@ -980,31 +980,31 @@ def test_actuation_write_gets_a_longer_bounded_timeout_than_reads() -> None:
     # re-issue a write after delivery (double-actuation risk) — so a write gets ONE longer window
     # rather than the retry a read leans on. Reads stay tight; the write window stays bounded so a
     # genuinely wedged runner still fails loudly.
-    assert _timeout_for("GET") == _SOCKET_TIMEOUT_SECONDS
-    assert _timeout_for("POST") == _ACTUATION_TIMEOUT_SECONDS
-    assert _ACTUATION_TIMEOUT_SECONDS > _SOCKET_TIMEOUT_SECONDS
-    assert _ACTUATION_TIMEOUT_SECONDS <= 60  # still bounded
+    assert _timeout_for("GET") == _SOCKET_TIMEOUT_S
+    assert _timeout_for("POST") == _ACTUATION_TIMEOUT_S
+    assert _ACTUATION_TIMEOUT_S > _SOCKET_TIMEOUT_S
+    assert _ACTUATION_TIMEOUT_S <= 60  # still bounded
 
 
 def test_a_resolving_read_gets_the_actuation_window() -> None:
     # A resolving `/elements` may press a button, so it gives up the retry a read leans on and gets a
     # write's single longer window instead (BE-0461 Unit 2); a plain or explicitly non-resolving read
     # keeps the tight one.
-    assert _timeout_for("GET", "/elements?resolveAlerts=true") == _ACTUATION_TIMEOUT_SECONDS
-    assert _timeout_for("GET", "/elements?resolveAlerts=inTree") == _ACTUATION_TIMEOUT_SECONDS
-    assert _timeout_for("GET", "/elements?resolveAlerts=false") == _SOCKET_TIMEOUT_SECONDS
-    assert _timeout_for("GET", "/elements") == _SOCKET_TIMEOUT_SECONDS
+    assert _timeout_for("GET", "/elements?resolveAlerts=true") == _ACTUATION_TIMEOUT_S
+    assert _timeout_for("GET", "/elements?resolveAlerts=inTree") == _ACTUATION_TIMEOUT_S
+    assert _timeout_for("GET", "/elements?resolveAlerts=false") == _SOCKET_TIMEOUT_S
+    assert _timeout_for("GET", "/elements") == _SOCKET_TIMEOUT_S
 
 
 def test_an_app_switch_gets_a_window_that_outlasts_a_cold_launch() -> None:
     # XCTest's `activate()` waits for the other app to launch and idle. On a loaded CI Simulator that
     # outlived the 30-second write window, and the host respawned the runner mid-launch, so the two
     # switch routes get their own longer, still bounded window. Other writes keep theirs.
-    assert _timeout_for("POST", "/app/enter") == _APP_SWITCH_TIMEOUT_SECONDS
-    assert _timeout_for("POST", "/app/leave") == _APP_SWITCH_TIMEOUT_SECONDS
-    assert _timeout_for("POST", "/tap") == _ACTUATION_TIMEOUT_SECONDS
-    assert _timeout_for("POST", "/app/target") == _ACTUATION_TIMEOUT_SECONDS
-    assert _ACTUATION_TIMEOUT_SECONDS < _APP_SWITCH_TIMEOUT_SECONDS <= 180  # still bounded
+    assert _timeout_for("POST", "/app/enter") == _APP_SWITCH_TIMEOUT_S
+    assert _timeout_for("POST", "/app/leave") == _APP_SWITCH_TIMEOUT_S
+    assert _timeout_for("POST", "/tap") == _ACTUATION_TIMEOUT_S
+    assert _timeout_for("POST", "/app/target") == _ACTUATION_TIMEOUT_S
+    assert _ACTUATION_TIMEOUT_S < _APP_SWITCH_TIMEOUT_S <= 180  # still bounded
 
 
 class _FakeSocket:
@@ -1111,7 +1111,7 @@ def test_raw_transport_applies_the_per_method_socket_timeout(
     transport("POST", "/gesture", {"kind": "pinch"})
     # One connection, built with the first call's timeout — the second's own timeout, applied to the
     # reused connection instead of a fresh construction, is pinned by the dedicated test below.
-    assert constructed == [_SOCKET_TIMEOUT_SECONDS]
+    assert constructed == [_SOCKET_TIMEOUT_S]
 
 
 def test_raw_transport_resets_the_timeout_on_a_reused_connection(
@@ -1153,7 +1153,7 @@ def test_raw_transport_resets_the_timeout_on_a_reused_connection(
     transport("GET", "/elements", None)
     transport("POST", "/gesture", {"kind": "pinch"})
     assert len(sockets) == 1  # one connection, reused for the second call
-    assert sockets[0].timeouts == [_ACTUATION_TIMEOUT_SECONDS]  # the reuse's own timeout, reset
+    assert sockets[0].timeouts == [_ACTUATION_TIMEOUT_S]  # the reuse's own timeout, reset
 
 
 def test_raw_transport_splits_delivery_on_connect_versus_send(
@@ -1894,7 +1894,7 @@ def test_health_is_the_recovery_probe_so_it_never_recurses_into_recovery() -> No
 def test_recovery_timeout_is_bounded() -> None:
     # Long enough to outlast the ~30s outage the flake showed, short enough to fail loudly rather than
     # wait forever on a runner that is truly gone.
-    assert 30 <= _RECOVERY_TIMEOUT_SECONDS <= 300
+    assert 30 <= _RECOVERY_TIMEOUT_S <= 300
 
 
 def test_await_health_reports_ready_once_the_runner_is_ready() -> None:
@@ -3394,7 +3394,7 @@ def _paste_transport(
 def _fast_paste(monkeypatch: pytest.MonkeyPatch) -> None:
     # One read per wait, so a menu that never comes costs no wall time on the gate.
     monkeypatch.setattr(xcuitest_driver_module, "_EDIT_MENU_AFTER_TAP", 0.0)
-    monkeypatch.setattr(xcuitest_driver_module, "_EDIT_MENU_TIMEOUT", 0.0)
+    monkeypatch.setattr(xcuitest_driver_module, "_EDIT_MENU_TIMEOUT_S", 0.0)
 
 
 def test_paste_focuses_then_long_presses_to_raise_the_menu_then_taps_paste(

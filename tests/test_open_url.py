@@ -417,7 +417,7 @@ class _Device:
 
 @pytest.fixture
 def _fast_poll(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_TIMEOUT", 0.3)
+    monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_TIMEOUT_S", 0.3)
     monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_POLL", 0.001)
     monkeypatch.setattr(adb_driver_impl, "_APP_FRONT_POLL_MAX", 0.001)
 

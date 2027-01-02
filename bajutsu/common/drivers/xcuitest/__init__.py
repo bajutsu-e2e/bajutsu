@@ -26,16 +26,16 @@ and `backends.capabilities_for` reads its `CAPABILITIES` without a device.
 
 from ._conn_state import _ConnState as _ConnState
 from ._drain_carry import _DrainCarry as _DrainCarry
-from ._functions import _ACTUATION_TIMEOUT_SECONDS as _ACTUATION_TIMEOUT_SECONDS
-from ._functions import _APP_SWITCH_TIMEOUT_SECONDS as _APP_SWITCH_TIMEOUT_SECONDS
+from ._functions import _ACTUATION_TIMEOUT_S as _ACTUATION_TIMEOUT_S
+from ._functions import _APP_SWITCH_TIMEOUT_S as _APP_SWITCH_TIMEOUT_S
 from ._functions import _BACKOFF_BASE_SECONDS as _BACKOFF_BASE_SECONDS
 from ._functions import _KEEPALIVE_IDLE_RECONNECT_SECONDS as _KEEPALIVE_IDLE_RECONNECT_SECONDS
 from ._functions import _LIVENESS_POLL_SECONDS as _LIVENESS_POLL_SECONDS
 from ._functions import _MAX_ATTEMPTS as _MAX_ATTEMPTS
 from ._functions import _MAX_CRASH_RECOVERIES as _MAX_CRASH_RECOVERIES
 from ._functions import _MAX_HUNG_CALLS as _MAX_HUNG_CALLS
-from ._functions import _RECOVERY_TIMEOUT_SECONDS as _RECOVERY_TIMEOUT_SECONDS
-from ._functions import _SOCKET_TIMEOUT_SECONDS as _SOCKET_TIMEOUT_SECONDS
+from ._functions import _RECOVERY_TIMEOUT_S as _RECOVERY_TIMEOUT_S
+from ._functions import _SOCKET_TIMEOUT_S as _SOCKET_TIMEOUT_S
 from ._functions import _TIPKIT_TIP_CONTAINER as _TIPKIT_TIP_CONTAINER
 from ._functions import _as_float as _as_float
 from ._functions import _await_health as _await_health

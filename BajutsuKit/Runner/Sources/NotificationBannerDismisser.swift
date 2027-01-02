@@ -57,7 +57,7 @@ internal enum NotificationBannerDismisser {
     /// so declining after a clearance wait — fatal to the runner, see `swipeAway` — is reached only by
     /// a banner that will not leave by itself. The worst case per interruption, settle
     /// (`bannerSettleTimeout`, 2s) plus clearance (10s), is about 12s, well inside the 30s actuation
-    /// window (`_ACTUATION_TIMEOUT_SECONDS` in `bajutsu/common/drivers/xcuitest/_functions.py`).
+    /// window (`_ACTUATION_TIMEOUT_S` in `bajutsu/common/drivers/xcuitest/_functions.py`).
     private static let bannerClearanceTimeout: TimeInterval = 10
 
     /// Clear an interrupting notification banner with an upward swipe, and report whether it went.

@@ -604,8 +604,8 @@ def test_default_cache_root_sits_beside_the_simulator_cache(
 
 
 def test_capture_and_execute_time_out_instead_of_hanging(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(build, "_CAPTURE_TIMEOUT_SECONDS", 0.2)
-    monkeypatch.setattr(build, "_BUILD_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(build, "_CAPTURE_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(build, "_BUILD_TIMEOUT_S", 0.2)
     hang = [sys.executable, "-c", "import time; time.sleep(30)"]
     with pytest.raises(DeviceRunnerError, match=r"timed out after 0\.2s: .*time\.sleep"):
         build._capture(hang)

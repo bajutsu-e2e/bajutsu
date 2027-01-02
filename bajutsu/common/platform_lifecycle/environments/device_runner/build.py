@@ -41,10 +41,10 @@ _BUILD_FORMAT = 1
 _PARTIAL_MARKER = ".partial-"
 # Generous: a cold signing build runs for many minutes. The bound only exists so a hung xcodebuild
 # cannot block a run with no diagnostic (it is a hang detector, not a performance budget).
-_BUILD_TIMEOUT_SECONDS = 60 * 60
+_BUILD_TIMEOUT_S = 60 * 60
 # Reads such as `security find-identity` return at once; one that waits on a Keychain dialog nobody
 # can answer on a headless host would otherwise hang forever.
-_CAPTURE_TIMEOUT_SECONDS = 60
+_CAPTURE_TIMEOUT_S = 60
 # A signing build legitimately runs for many minutes (package resolution plus two signed products),
 # so a partial is presumed abandoned only after a full day, never while a concurrent build is live.
 _STALE_PARTIAL_AGE_SECONDS = 24 * 60 * 60
@@ -63,7 +63,7 @@ def _timeout_message(argv: list[str], exc: subprocess.TimeoutExpired) -> str:
 
 def _capture(argv: list[str]) -> str:
     try:
-        return run_bounded(argv, timeout=_CAPTURE_TIMEOUT_SECONDS, capture=True)
+        return run_bounded(argv, timeout=_CAPTURE_TIMEOUT_S, capture=True)
     except subprocess.TimeoutExpired as exc:
         raise DeviceRunnerError(_timeout_message(argv, exc)) from exc
     except subprocess.CalledProcessError as exc:
@@ -81,7 +81,7 @@ def _execute(argv: list[str]) -> None:
     # Inherits stdio: an `xcodebuild` signing build runs for minutes and its own log is the
     # diagnostic a user needs when it fails, so it streams rather than being captured.
     try:
-        run_bounded(argv, timeout=_BUILD_TIMEOUT_SECONDS)
+        run_bounded(argv, timeout=_BUILD_TIMEOUT_S)
     except subprocess.TimeoutExpired as exc:
         raise DeviceRunnerError(_timeout_message(argv, exc)) from exc
     except (subprocess.CalledProcessError, OSError) as exc:

@@ -49,18 +49,18 @@ _LAUNCH_MARKER_FIELDS = 3
 # How long the `logcat` crash-block extraction re-dumps for, and how often. Bounded the same way, and
 # for the same reason, as the driver's exit-info poll: `crash_dump` writes a native block after the
 # death the detection already keyed off, so one snapshot can legitimately come up empty (BE-0424).
-_LOGCAT_TIMEOUT = 5.0
+_LOGCAT_TIMEOUT_S = 5.0
 _LOGCAT_POLL = 0.25
 
 # How long `background` waits for the app to stop being the resumed activity, and how often it asks.
 # `input keyevent` returns before the transition lands, so the step waits on that condition (BE-0478).
-_BACKGROUND_TIMEOUT = 10.0
+_BACKGROUND_TIMEOUT_S = 10.0
 _BACKGROUND_POLL = 0.1
 _BACKGROUND_POLL_MAX = 0.5
 
 # How long the pre-launch orientation reset waits for the window manager to hold the portrait
 # rotation, and how often it reads (BE-0585).
-_ROTATION_RESET_TIMEOUT = 5.0
+_ROTATION_RESET_TIMEOUT_S = 5.0
 _ROTATION_RESET_POLL = 0.1
 
 
@@ -733,7 +733,7 @@ class AndroidEnvironment(_BaseEnvironment):
         e.lock_rotation(wanted)
         # The window manager reads the setting through its own observer, after `settings put` returns.
         held = -1
-        for _ in base.deadline_ticks(_ROTATION_RESET_TIMEOUT, _ROTATION_RESET_POLL):
+        for _ in base.deadline_ticks(_ROTATION_RESET_TIMEOUT_S, _ROTATION_RESET_POLL):
             held = e.display_rotation().user_rotation
             if held == wanted:
                 return
@@ -799,13 +799,13 @@ class AndroidEnvironment(_BaseEnvironment):
         try:
             e.home()
             for _ in base.deadline_ticks(
-                _BACKGROUND_TIMEOUT, _BACKGROUND_POLL, _BACKGROUND_POLL_MAX
+                _BACKGROUND_TIMEOUT_S, _BACKGROUND_POLL, _BACKGROUND_POLL_MAX
             ):
                 if package not in e.resumed_packages():
                     break
             else:
                 raise base.UnsupportedAction(
-                    f"background: {package} was still in front {_BACKGROUND_TIMEOUT:g}s after Home"
+                    f"background: {package} was still in front {_BACKGROUND_TIMEOUT_S:g}s after Home"
                 )
         except subprocess.CalledProcessError as exc:
             raise adb.device_error(exc) from exc
@@ -1017,7 +1017,7 @@ class AndroidEnvironment(_BaseEnvironment):
         """Poll the crash buffer for a block belonging to this app since this launch (BE-0424)."""
         if self._package is None or self._logcat_marker is None:
             return []
-        for _ in base.deadline_ticks(_LOGCAT_TIMEOUT, _LOGCAT_POLL):
+        for _ in base.deadline_ticks(_LOGCAT_TIMEOUT_S, _LOGCAT_POLL):
             # Re-dumped rather than trusted on one `-d` snapshot: `crash_dump` writes a native
             # `>>> <process> <<<` block only *after* the death `pidof` already reported, the same
             # asynchrony the driver's own exit-info poll exists to close.
