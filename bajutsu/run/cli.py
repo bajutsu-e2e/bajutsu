@@ -12,7 +12,7 @@ import typing
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, NoReturn, cast
+from typing import TYPE_CHECKING, Annotated, Any, NamedTuple, NoReturn, cast
 
 if TYPE_CHECKING:
     from bajutsu.common.doctor import Score
@@ -4012,6 +4012,20 @@ def device_demand(params: Mapping[str, Any]) -> dict[str, Any]:
     return {"pools": list(pools.values()), "workers": max(1, params["workers"])}
 
 
+class _LoadedRun(NamedTuple):
+    """The config and filtered scenarios as one primary target resolves them."""
+
+    loaded: LoadedConfig
+    eff: Effective
+    config_source: dict[str, str] | None
+    engines: list[str]
+    scenarios: list[Scenario]
+    description: str | None
+    source_name: str
+    files: list[Path]
+    plan_sources: dict[str, ScenarioPlanSource]
+
+
 def run_body(  # noqa: PLR0915  # a flat sequence of setup steps, each already its own helper
     # --- Target & scenario selection ---
     target_name: str = typer.Option(
@@ -4335,19 +4349,7 @@ def run_body(  # noqa: PLR0915  # a flat sequence of setup steps, each already i
     worker = _load_device_worker_or_exit(worker_config)
     _reject_url_udid(udid)
 
-    def load_under(
-        primary: str,
-    ) -> tuple[
-        LoadedConfig,
-        Effective,
-        dict[str, str] | None,
-        list[str],
-        list[Scenario],
-        str | None,
-        str,
-        list[Path],
-        dict[str, ScenarioPlanSource],
-    ]:
+    def load_under(primary: str) -> _LoadedRun:
         # The config and the filtered scenarios as *primary* resolves them: its setup runs at load
         # and its run defaults feed the filter, so a changed primary reloads both.
         loaded, eff, config_source, engines = _resolve_config_and_engines(
@@ -4382,7 +4384,7 @@ def run_body(  # noqa: PLR0915  # a flat sequence of setup steps, each already i
             # A rerun asked for cells it may not find: that is a run to record, not a usage error.
             allow_empty=bool(rerun_run.not_found),
         )
-        return (
+        return _LoadedRun(
             loaded,
             eff,
             config_source,
