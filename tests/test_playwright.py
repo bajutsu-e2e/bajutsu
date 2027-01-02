@@ -2527,7 +2527,7 @@ def test_custom_id_attributes_reach_the_iframe_walk() -> None:
 
 
 class _FakeEventContext(_FakeContext):
-    def __init__(self, page: _FakePage) -> None:
+    def __init__(self, page: FakePage) -> None:
         super().__init__(page)
         self.handlers: dict[str, list[Any]] = {}
 
@@ -2553,7 +2553,7 @@ class _FakePopup:
     ],
 )
 def test_a_new_page_is_noted_without_the_parts_that_carry_secrets(url: str, shown: str) -> None:
-    drv, page = _driver([])
+    drv, page = fake_page_driver([])
     context = _FakeEventContext(page)
     drv._context = context
     drv._bind(page)
@@ -2574,7 +2574,7 @@ def test_a_new_page_is_noted_without_the_parts_that_carry_secrets(url: str, show
 
 
 def test_a_popup_opened_blank_is_noted_again_once_it_has_an_address() -> None:
-    drv, page = _driver([])
+    drv, page = fake_page_driver([])
     context = _FakeEventContext(page)
     drv._context = context
     drv._bind(page)
